@@ -39,6 +39,15 @@ Each JSONL record contains:
 - ordered proposed actions with arguments conforming to the exact target-host schemas, dependencies and expected postconditions;
 - a proposed verification plan and attributable human review status, reviewer and timestamp.
 
+### Planning disposition and clarification-only records
+
+Every record must also contain `planning_disposition` with `status`, `mutation_permitted` and `clarification_questions`.
+
+- `actions_proposed`: `proposed_actions` must be non-empty and `mutation_permitted=true`. Every action must be independently grounded in visible drawing facts or confirmed requirements and must not depend on an unresolved critical fact. This disposition only means the plan may advance to the separate user-approval stage; it is not permission to execute or proof of execution.
+- `requires_clarification`: `proposed_actions` must be empty, `mutation_permitted=false`, `interpretation.unknowns` must identify at least one unresolved fact, and `clarification_questions` must contain at least one specific question. Mechanical seed records remain subject to their one controlled, schema-validated native create action and cannot use an empty action list.
+
+A reviewed clarification-only record is a valid planning result. It teaches NextAI to stop and ask instead of inventing dimensions or coordinates. It remains `planning_supervision`, not execution evidence, and does not bypass paired-host, reviewer, split, hash, or full-corpus requirements.
+
 ## Same-reference, four-host pairing
 
 One reference group represents one exact drawing/image bundle and one confirmed-requirements hash. For architecture and coordinated MEP, the group must have four independently authored records: AutoCAD, Revit, FreeCAD and BIMCraft. A mechanical component/assembly group must have exactly two independently authored records: AutoCAD and FreeCAD. Tool-grounding, edit/recovery-planning and integrated task groups have four host records.
