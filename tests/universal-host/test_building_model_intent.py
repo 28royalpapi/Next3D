@@ -16,14 +16,14 @@ from building_model_intent import (
 SCHEMA_PATH = ROOT / "adapters" / "universal-host" / "building-model-intent.schema.v1.json"
 
 
-def floor_plan(name: str) -> dict:
+def floor_plan(name: str, wall_height_mm: int = 3000) -> dict:
     return {
         "schema_version": "1.0.0",
         "units": "mm",
         "building_name": "NextAI test house",
         "storey_name": name,
         "envelope": {"width_mm": 12000, "depth_mm": 18000},
-        "wall_height_mm": 3000,
+        "wall_height_mm": wall_height_mm,
         "wall_thickness_mm": 200,
         "rooms": [
             {"id": f"{name}-living", "name": "Living Room",
@@ -49,7 +49,7 @@ def sample_intent() -> dict:
              "slab_thickness_mm": 200, "floor_plan": floor_plan("Ground Floor")},
             {"id": "first", "name": "First Floor", "elevation_mm": 3200,
              "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2800,
-             "slab_thickness_mm": 200, "floor_plan": floor_plan("First Floor")},
+             "slab_thickness_mm": 200, "floor_plan": floor_plan("First Floor", 2800)},
         ],
         "vertical_circulation": [{
             "id": "main-stair", "kind": "staircase", "shape": "half_turn",
