@@ -10,6 +10,13 @@ import urllib.request
 from pathlib import Path
 
 
+ARCHIVE_PINS = {
+    "ARCH": {
+        "bytes": 1579459850,
+        "sha256": "025e33fb0c0ce3b7a869f4177a0862918cc987408f4cd34e58a0eabd8d9917c4",
+        "pin_source": "DrunkOnJava/rvt-rs research/bim4lca-models.tsv",
+    },
+}
 ARCHIVE_URLS = {
     "ARCH": "https://www.nordicsustainableconstruction.com/Media/638593249820446520/ARCH.zip",
     "STRUCTURAL": "https://www.nordicsustainableconstruction.com/Media/638615141390369983/STRUCTURAL.zip",
