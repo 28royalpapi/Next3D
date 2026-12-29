@@ -64,6 +64,8 @@ This setup has an outbound dependency on OpenAI for the tunnel and ChatGPT reaso
 | `nextai.action_status` | Check whether a proposal is awaiting approval, rejected, queued or has a native receipt. |
 | `nextai.recent_native_receipts` | Read recent successful receipts for the active native document. |
 
+The shared building-model intent schema is versioned at `adapters/universal-host/building-model-intent.schema.v1.json`, embedded into the MCP server, and returned by `nextai.building_model_contract`. The companion Python validator checks multi-storey coordination, vertical circulation, 3D intent and the explicit uncertainty register; a valid planning payload still does not execute native geometry.
+
 ## Approval and execution boundary
 
 The MCP server never writes directly into an AutoCAD, Revit, FreeCAD or BIMCraft document.
