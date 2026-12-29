@@ -1,4 +1,5 @@
 using System.IO;
+using System.Drawing;
 using System.Net.Http;
 using System.Reflection;
 using System.Text;
@@ -110,7 +111,8 @@ public sealed class NextAIApplication : IExternalApplication
                 nativeUiCatalog: _nativeUiCatalog,
                 availableNativeTools: RevitNativeToolDispatcher.BuildLiveTools(),
                 documentId: NextAIEventHandler.LastKnownDocumentId,
-                sessionId: RevitNativeToolDispatcher.SessionId);
+                sessionId: RevitNativeToolDispatcher.SessionId,
+                nativeViewport: NextAIEventHandler.CaptureNativeViewportStatus());
 
             var nativeAction = HostHandoffStore.TryClaimNextNativeAction("revit");
             if (nativeAction is not null)
@@ -237,6 +239,33 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
     internal static readonly string SessionId = Guid.NewGuid().ToString("N");
     internal static string LastKnownDocumentId { get; private set; } = string.Empty;
     internal static DateTime LastContextRefreshUtc { get; private set; } = DateTime.MinValue;
+    internal static Rectangle LastKnownActiveViewBounds { get; private set; } = Rectangle.Empty;
+    internal static IntPtr LastKnownMainWindowHandle { get; private set; }
+
+    internal static object? CaptureNativeViewportStatus() =>
+        NativeViewportWindowLocator.Capture(
+            LastKnownDocumentId, RevitNativeToolDispatcher.SessionId,
+            LastKnownMainWindowHandle, LastKnownActiveViewBounds);
+
+    private static Rectangle ReadActiveViewBounds(UIDocument? uidocument)
+    {
+        if (uidocument is null) return Rectangle.Empty;
+        ElementId? activeViewId = uidocument.ActiveView?.Id;
+        if (activeViewId is null) return Rectangle.Empty;
+        foreach (UIView uiView in uidocument.GetOpenUIViews())
+        {
+            try
+            {
+                if (uiView.ViewId == activeViewId)
+                    return uiView.GetWindowRectangle();
+            }
+            finally
+            {
+                uiView.Dispose();
+            }
+        }
+        return Rectangle.Empty;
+    }
 
     internal void QueueContextRefresh()
     {
@@ -302,8 +331,11 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
             nativeAction = _pendingNativeAction;
             _pendingNativeAction = false;
         }
-        var doc = uiapp.ActiveUIDocument?.Document;
+        var activeUiDocument = uiapp.ActiveUIDocument;
+        var doc = activeUiDocument?.Document;
         LastKnownDocumentId = RevitNativeToolDispatcher.ActiveDocumentId(doc);
+        LastKnownMainWindowHandle = uiapp.MainWindowHandle;
+        LastKnownActiveViewBounds = ReadActiveViewBounds(activeUiDocument);
         LastContextRefreshUtc = DateTime.UtcNow;
         string requestId = handoffEnvelope?.RootElement.GetProperty("request_id").GetString() ?? "";
         string operationId = handoffEnvelope?.RootElement.GetProperty("operation_id").GetString() ?? "";
