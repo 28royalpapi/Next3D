@@ -895,6 +895,29 @@ internal static class Program
         "column", "beam", "dimension_type", "location", "network"
     };
 
+    private static string[] BimCraftUntranslatedIntentSections(JsonElement model, IEnumerable<string> requestedMep)
+    {
+        var sections = new List<string>();
+        if (model.TryGetProperty("vertical_circulation", out JsonElement circulation) &&
+            circulation.ValueKind == JsonValueKind.Array && circulation.GetArrayLength() > 0)
+            sections.Add("vertical_circulation");
+        if (model.TryGetProperty("roof", out JsonElement roof) && roof.ValueKind == JsonValueKind.Object)
+            sections.Add("roof");
+        if (model.TryGetProperty("levels", out JsonElement levels) && levels.ValueKind == JsonValueKind.Array &&
+            levels.EnumerateArray().Any(level =>
+                level.TryGetProperty("voids", out JsonElement voids) &&
+                voids.ValueKind == JsonValueKind.Array && voids.GetArrayLength() > 0))
+            sections.Add("levels[].voids");
+        if (model.TryGetProperty("three_dimensional_intent", out JsonElement design3d) &&
+            design3d.ValueKind == JsonValueKind.Object &&
+            GetString(design3d, "mode") != "two_dimensional_drawing")
+            sections.Add("three_dimensional_intent");
+        string[] mep = requestedMep.ToArray();
+        if (mep.Length > 0)
+            sections.Add("engineering.services_requested:" + string.Join(",", mep));
+        return sections.ToArray();
+    }
+
     private static object InspectBuildingExecutionPlan(JsonElement arguments)
     {
         string host = RequiredHost(arguments);
@@ -971,6 +994,9 @@ internal static class Program
             {
                 compiled_payload_json = compiledArchitecture,
                 live_tools = architectureTools,
+                untranslated_intent_sections = host == "bimcraft"
+                    ? BimCraftUntranslatedIntentSections(model, requestedMep)
+                    : Array.Empty<string>(),
                 status = host == "bimcraft"
                     ? bimCraftCommands.Count > 0
                         ? "live_commands_discovered_shared_building_compiler_incomplete"
