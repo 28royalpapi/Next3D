@@ -307,8 +307,11 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
             discipline = "architecture" if source_model.get("discipline") == "architecture" else "mep"
             model = _load_model(ifcopenshell, local_path)
             storeys, assignments = _storey_assignments(model)
-            for storey_id, storey in sorted(assignments.items(), key=lambda item: float(item[1].Elevation or 0.0)):
-                detail = _geometry_for_storey(ifcopenshell, model, assignments[storey_id], storey, discipline)
+            for storey_id, storey in sorted(storeys.items(), key=lambda item: float(item[1].Elevation or 0.0)):
+                products = assignments.get(storey_id, [])
+                if not products:
+                    continue
+                detail = _geometry_for_storey(ifcopenshell, model, products, storey, discipline)
                 image_stem = f"{discipline}-{storey.Name.strip().lower().replace(' ', '-')}"
                 png_path = output / f"{image_stem}.png"
                 svg_path = output / f"{image_stem}.svg"
