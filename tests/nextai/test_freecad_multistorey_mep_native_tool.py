@@ -20,10 +20,10 @@ validate_multistorey_mep_package = DISPATCHER.validate_multistorey_mep_package
 def _valid_package():
     services = ["electrical", "mechanical", "plumbing"]
     levels = [
-        {"level_id": "ground", "level_name": "Ground Floor", "floor_plate": {
+        {"level_id": "ground", "level_name": "Ground Floor", "finished_floor_elevation_mm": 0, "floor_plate": {
             "x_mm": 0, "y_mm": 0, "width_mm": 10000, "depth_mm": 8000,
         }, "sheets": []},
-        {"level_id": "first", "level_name": "First Floor", "floor_plate": {
+        {"level_id": "first", "level_name": "First Floor", "finished_floor_elevation_mm": 3200, "floor_plate": {
             "x_mm": 0, "y_mm": 0, "width_mm": 10000, "depth_mm": 8000,
         }, "sheets": []},
     ]
@@ -34,6 +34,8 @@ def _valid_package():
             sheet = {
                 "sheet_id": sheet_id,
                 "level_id": level["level_id"],
+                "level_name": level["level_name"],
+                "finished_floor_elevation_mm": level["finished_floor_elevation_mm"],
                 "discipline": discipline,
                 "coordinate_space": "floor_local",
                 "floor_plate": dict(level["floor_plate"]),
@@ -92,6 +94,17 @@ class FreeCADMultiStoreyMepNativeToolTests(unittest.TestCase):
         ]
         package["sheet_count"] = len(package["sheets"])
         with self.assertRaisesRegex(ValueError, "discipline coverage must be complete"):
+            validate_multistorey_mep_package(package)
+
+    def test_package_rejects_mislabelled_or_mislevelled_sheets(self):
+        package = _valid_package()
+        package["sheets"][0]["finished_floor_elevation_mm"] = 3200
+        with self.assertRaisesRegex(ValueError, "elevation differs from its approved building-level datum"):
+            validate_multistorey_mep_package(package)
+
+        package = _valid_package()
+        package["sheets"][0]["level_name"] = "First Floor"
+        with self.assertRaisesRegex(ValueError, "level_name differs from its approved building-level metadata"):
             validate_multistorey_mep_package(package)
 
     def test_package_rejects_duplicate_storey_discipline_pair(self):
