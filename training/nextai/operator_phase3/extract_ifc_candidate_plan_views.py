@@ -82,6 +82,51 @@ def triangle_plane_intersection(
     return best if best_distance > GEOMETRY_EPSILON else None
 
 
+def _projected_footprint_segments(
+    vertices: list[tuple[float, float, float]],
+    faces: list[int],
+    simplify_tolerance_m: float = 0.002,
+) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """Return simplified XY footprint boundaries for one IFC component.
+
+    The mesh is projected to XY, polygonal facets are unioned, and only the
+    resulting exterior/interior boundaries are retained. This removes most
+    internal tessellation edges that made service plan views unreadable.
+    """
+    try:
+        from shapely.geometry import Polygon
+        from shapely.ops import unary_union
+    except ImportError as exc:
+        raise RuntimeError("Shapely 2.x is required for MEP footprint projection") from exc
+
+    polygons = []
+    for offset in range(0, len(faces), 3):
+        triangle = [
+            vertices[faces[offset]],
+            vertices[faces[offset + 1]],
+            vertices[faces[offset + 2]],
+        ]
+        coords = [(point[0], point[1]) for point in triangle]
+        polygon = Polygon(coords)
+        if not polygon.is_empty and polygon.area > GEOMETRY_EPSILON:
+            polygons.append(polygon)
+    if not polygons:
+        return []
+
+    footprint = unary_union(polygons)
+    if simplify_tolerance_m > 0:
+        footprint = footprint.simplify(simplify_tolerance_m, preserve_topology=True)
+    boundary = footprint.boundary
+    lines = list(boundary.geoms) if hasattr(boundary, "geoms") else [boundary]
+    segments = []
+    for line in lines:
+        coords = list(line.coords)
+        for first, second in zip(coords, coords[1:]):
+            if math.hypot(first[0] - second[0], first[1] - second[1]) > GEOMETRY_EPSILON:
+                segments.append(((first[0], first[1]), (second[0], second[1])))
+    return segments
+
+
 def _entity_segments(
     vertices: list[tuple[float, float, float]],
     faces: list[int],
@@ -101,13 +146,17 @@ def _entity_segments(
             segment = triangle_plane_intersection(triangle, plane_z)
             if segment:
                 segments.append(segment)
+        elif mode == "footprint":
+            # Component-level polygon union removes internal mesh diagonals.
+            continue
         else:
-            # XY projection of each mesh triangle edge. Duplicates are removed
-            # later, retaining the original IFC tessellated shape outlines.
+            # Legacy raw XY edge projection, retained for diagnostic testing.
             for i in range(3):
                 a, b = triangle[i], triangle[(i + 1) % 3]
                 if math.hypot(a[0] - b[0], a[1] - b[1]) > GEOMETRY_EPSILON:
                     segments.append(((a[0], a[1]), (b[0], b[1])))
+    if mode == "footprint":
+        return _projected_footprint_segments(vertices, faces)
     return segments
 
 
@@ -255,7 +304,7 @@ def _geometry_for_storey(ifcopenshell, model, products, storey, discipline: str,
     settings.set(settings.USE_WORLD_COORDS, True)
     settings.set(settings.CONVERT_BACK_UNITS, False)
     plane_z = _elevation_to_metres(storey.Elevation, length_unit_scale) + 1.0
-    mode = "section" if discipline == "architecture" else "projection"
+    mode = "section" if discipline == "architecture" else "footprint"
     accepted_types = ARCHITECTURE_TYPES if discipline == "architecture" else MEP_TYPES
     line_segments = []
     space_labels = []
