@@ -15,7 +15,7 @@ class BuildingSmartDuplexAuditTests(unittest.TestCase):
     def test_source_urls_are_pinned_and_paths_are_encoded(self):
         url = AUDIT.source_url("Duplex_A_20110907.ifc")
         self.assertIn(AUDIT.SOURCE_COMMIT, url)
-        self.assertIn("IFC%202.3.0.1%20(IFC%202x3)", url)
+        self.assertIn("IFC%202.3.0.1%20%28IFC%202x3%29", url)
         self.assertTrue(url.endswith("Duplex_A_20110907.ifc"))
 
     def test_expected_files_are_four_models_from_same_pinned_building(self):
