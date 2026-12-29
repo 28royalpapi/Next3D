@@ -595,6 +595,13 @@ jobs:
                 $bimCraftPlan.mep.status -ne "live_bimcraft_commands_found_but_coordinated_typed_execution_not_ready") {
               throw "BIMCraft command discovery was incorrectly reported as coordinated typed MEP execution."
             }
+            if ($bimCraftPlan.mep.execution_profile.mode -ne "live_native_command_catalogue" -or
+                $bimCraftPlan.mep.execution_profile.generic_execute_tool.tool_id -ne "bimcraft.execute" -or
+                $bimCraftPlan.mep.execution_profile.coordinated_same_building_execution_verified -ne $false -or
+                $bimCraftPlan.mep.execution_profile.connected_engineering_systems_verified -ne $false -or
+                $bimCraftPlan.mep.execution_profile.engineering_validation -ne "not_performed") {
+              throw "BIMCraft MEP execution profile did not disclose live route and coordination limits."
+            }
             $bimCraftElectrical = @($bimCraftPlan.mep.bimcraft_command_coverage | Where-Object { $_.discipline -eq "electrical" })[0]
             $bimCraftMechanical = @($bimCraftPlan.mep.bimcraft_command_coverage | Where-Object { $_.discipline -eq "mechanical" })[0]
             $bimCraftPlumbing = @($bimCraftPlan.mep.bimcraft_command_coverage | Where-Object { $_.discipline -eq "plumbing" })[0]
