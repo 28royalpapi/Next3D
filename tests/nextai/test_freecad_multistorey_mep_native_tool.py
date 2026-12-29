@@ -161,8 +161,8 @@ class FreeCADMultiStoreyMepNativeToolTests(unittest.TestCase):
         single_sheet = self.builder_source[start:end]
         self.assertIn("manage_transaction: bool = True", single_sheet)
         self.assertIn("if manage_transaction:", single_sheet)
-        self.assertIn("if manage_transaction:\\n            doc.commitTransaction()", single_sheet)
-        self.assertIn("if manage_transaction:\\n            doc.abortTransaction()", single_sheet)
+        self.assertRegex(single_sheet, r"if manage_transaction:\\s+doc.commitTransaction\\(\\)")
+        self.assertRegex(single_sheet, r"if manage_transaction:\\s+doc.abortTransaction\\(\\)")
 
         start = self.builder_source.index("def build_native_multistorey_mep_sheets(")
         multistorey = self.builder_source[start:]
