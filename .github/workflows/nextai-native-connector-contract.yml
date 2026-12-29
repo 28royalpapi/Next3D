@@ -596,6 +596,11 @@ jobs:
                 "pipe" -notin $bimCraftPlumbing.live_command_ids) {
               throw "BIMCraft electrical, mechanical and plumbing command coverage was not separated correctly."
             }
+            if ("vertical_circulation" -notin $bimCraftPlan.architecture.untranslated_intent_sections -or
+                "roof" -notin $bimCraftPlan.architecture.untranslated_intent_sections -or
+                "engineering.services_requested:electrical,mechanical,plumbing" -notin $bimCraftPlan.architecture.untranslated_intent_sections) {
+              throw "BIMCraft shared compiler gaps were not identified explicitly."
+            }
             if ($bimCraftElectrical.direct_typed_execution_ready -or
                 $bimCraftMechanical.direct_typed_execution_ready -or
                 $bimCraftPlumbing.direct_typed_execution_ready) {
