@@ -33,8 +33,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile IFC auditor
-        run: python -m py_compile training/nextai/operator_phase3/audit_ifc_source_models.py
+      - name: Compile IFC source and geometry auditors
+        run: |
+          python -m py_compile \
+            training/nextai/operator_phase3/audit_ifc_source_models.py \
+            training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py
       - name: Test IFC STEP parsing and storey mapping
         run: |
           python -m unittest discover \
