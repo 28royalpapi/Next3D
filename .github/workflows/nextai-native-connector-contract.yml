@@ -170,6 +170,61 @@ jobs:
           if ($responses[5].result.structuredContent.schema.properties.levels.type -ne "array" -or "uncertainty_register" -notin $responses[5].result.structuredContent.schema.required) { throw "Embedded building-model JSON Schema is incomplete." }
           if ($responses[6].id -ne 7 -or $responses[6].result.structuredContent.schema_version -ne "nextai.native-capability-catalog.v1" -or $responses[6].result.structuredContent.total_tool_count -ne 0) { throw "MCP native capability catalogue response is invalid for a CI runner with no CAD host connected." }
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
+
+          # Seed one synthetic live host tool through the same shared registry
+          # used by the native adapters, then prove MCP advertises and proxies it.
+          $workspaceAssembly = "apps/NextAI.McpServer/bin/Release/net10.0-windows/NextAI.DotNetWorkspace.dll"
+          if (-not (Test-Path $workspaceAssembly)) { throw "Shared NextAI workspace assembly is missing." }
+          Add-Type -Path $workspaceAssembly
+          $schemaJson = '{"type":"object","properties":{"start":{"type":"number"},"end":{"type":"number"}},"required":["start","end"],"additionalProperties":false}'
+          $schemaDocument = [System.Text.Json.JsonDocument]::Parse($schemaJson)
+          $schemaHash = [NextAI.DotNetWorkspace.HostHandoffStore]::ComputeSchemaHash($schemaDocument.RootElement)
+          $syntheticTool = [pscustomobject]@{
+            tool_id = "autocad.draw_line"
+            host = "autocad"
+            description = "Draw a straight 2D line between two points."
+            schema_version = "1.0.0"
+            schema_sha256 = $schemaHash
+            read_only = $false
+            schema = $schemaDocument.RootElement.Clone()
+          }
+          $syntheticTools = [System.Collections.Generic.List[object]]::new()
+          $syntheticTools.Add($syntheticTool)
+          [NextAI.DotNetWorkspace.HostHandoffStore]::WriteConnectorStatus(
+            "autocad", "AutoCAD", "2027", "nextai-ci", "1.0.0",
+            $true, $null, $syntheticTools, "ci-document", "ci-session"
+          )
+
+          $proxyMessages = @(
+            '{"jsonrpc":"2.0","id":10,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"nextai-native-proxy-smoke","version":"1.0"}}}',
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+            '{"jsonrpc":"2.0","id":11,"method":"tools/list","params":{}}',
+            '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"autocad.draw_line","arguments":{"start":1,"end":2}}}'
+          )
+          try {
+            $proxyOutput = $proxyMessages | dotnet $server
+            if ($LASTEXITCODE -ne 0) { throw "Dynamic native MCP proxy exited with code $LASTEXITCODE." }
+            $proxyResponses = @($proxyOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+            if ($proxyResponses.Count -ne 3) { throw "Dynamic native MCP proxy returned $($proxyResponses.Count) responses; expected 3." }
+            $advertisedTool = @($proxyResponses[1].result.tools | Where-Object { $_.name -eq "autocad.draw_line" })
+            if ($advertisedTool.Count -ne 1 -or $advertisedTool[0].inputSchema.required -notcontains "start") {
+              throw "The exact live AutoCAD tool and its native input schema were not exposed through MCP tools/list."
+            }
+            $proposal = $proxyResponses[2].result.structuredContent
+            if ($proxyResponses[2].id -ne 12 -or $proposal.status -ne "awaiting_local_approval" -or $proposal.tool_id -ne "autocad.draw_line") {
+              throw "The direct native tool call did not return a local approval proposal."
+            }
+            $pendingProposal = Join-Path $env:LOCALAPPDATA ("NextAI\\mcp\\pending\\" + $proposal.request_id + ".json")
+            if (-not (Test-Path $pendingProposal)) { throw "The native tool proxy did not write its local pending approval record." }
+            Write-Host "NEXTAI_DYNAMIC_NATIVE_TOOL_PROXY=PASS"
+          }
+          finally {
+            $schemaDocument.Dispose()
+            $connectorFixture = Join-Path $env:LOCALAPPDATA "NextAI\\handoff\\connectors\\autocad.json"
+            if (Test-Path $connectorFixture) { Remove-Item $connectorFixture -Force }
+            $pendingDirectory = Join-Path $env:LOCALAPPDATA "NextAI\\mcp\\pending"
+            if (Test-Path $pendingDirectory) { Get-ChildItem $pendingDirectory -Filter "*.json" | Where-Object { $_.BaseName -eq $proposal.request_id } | Remove-Item -Force }
+          }
       - name: Compile AutoCAD 2027 native adapter against pinned API package
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj -c Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
       - name: Compile Revit 2027 native adapter against pinned API packages
