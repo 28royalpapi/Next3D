@@ -175,6 +175,7 @@ def validate_multistorey_mep_package(package: Mapping[str, Any]) -> dict[str, An
     if not isinstance(levels, list) or len(levels) < 2:
         raise ValueError("The native multi-storey MEP tool requires at least two explicitly identified storeys.")
     level_ids: list[str] = []
+    level_plates: dict[str, Mapping[str, Any]] = {}
     for index, level in enumerate(levels):
         if not isinstance(level, Mapping):
             raise ValueError(f"drawings_by_level[{index}] must be an object.")
@@ -191,6 +192,7 @@ def validate_multistorey_mep_package(package: Mapping[str, Any]) -> dict[str, An
                 raise ValueError(f"Storey '{level_id}' floor_plate.{key} must be a finite number.")
         if float(plate["width_mm"]) <= 0 or float(plate["depth_mm"]) <= 0:
             raise ValueError(f"Storey '{level_id}' floor-plate width and depth must be positive.")
+        level_plates[level_id] = plate
 
     if package.get("level_count") != len(level_ids):
         raise ValueError("The package level_count does not match its explicit drawings_by_level entries.")
@@ -227,9 +229,12 @@ def validate_multistorey_mep_package(package: Mapping[str, Any]) -> dict[str, An
         sheet_plate = sheet.get("floor_plate")
         if not isinstance(sheet_plate, Mapping):
             raise ValueError(f"Sheet '{sheet_id}' is missing its floor_plate metadata.")
-        level_plate = next(level["floor_plate"] for level in levels if level["level_id"] == level_id)
+        level_plate = level_plates[level_id]
         for key in ("x_mm", "y_mm", "width_mm", "depth_mm"):
-            if key not in sheet_plate or abs(float(sheet_plate[key]) - float(level_plate[key])) > 1.0:
+            value = sheet_plate.get(key)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                raise ValueError(f"Sheet '{sheet_id}' floor_plate.{key} must be a finite number.")
+            if abs(float(value) - float(level_plate[key])) > 1.0:
                 raise ValueError(f"Sheet '{sheet_id}' floor-plate {key} differs from its building-level metadata.")
         sheet_ids.add(sheet_id)
         sheets_by_pair[pair] = sheet
