@@ -1,0 +1,53 @@
+name: NextAI Phase 3 pinned IFC source audit
+
+on:
+  pull_request:
+    paths:
+      - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+      - "tests/nextai/test_phase3_ifc_source_audit.py"
+      - ".github/workflows/nextai-phase3-ifc-source-audit.yml"
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+      - "tests/nextai/test_phase3_ifc_source_audit.py"
+      - ".github/workflows/nextai-phase3-ifc-source-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile IFC auditor
+        run: python -m py_compile training/nextai/operator_phase3/audit_ifc_source_models.py
+      - name: Test IFC STEP parsing and storey mapping
+        run: |
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_ifc_source_audit.py" \
+            -v
+      - name: Download and audit complete pinned Duplex IFC models
+        run: |
+          python training/nextai/operator_phase3/audit_ifc_source_models.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-duplex-twin-houses \
+            --output phase3-ifc-source-audit/duplex-source-audit.json
+      - name: Upload source audit report (no raw IFC files)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-duplex-ifc-source-audit
+          path: phase3-ifc-source-audit/duplex-source-audit.json
+          if-no-files-found: warn
+          retention-days: 30
