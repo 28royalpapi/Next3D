@@ -283,7 +283,9 @@ jobs:
           if ($executionPlan.mutation_permitted -ne $false -or $executionPlan.architecture.compiled_payload_json -eq $null) { throw "Building execution-plan preflight did not compile the architectural payload safely." }
           if ($executionPlan.architecture.execution_profile.mode -ne "editable_2d_multi_storey_drawing" -or
               $executionPlan.architecture.execution_profile.live_tool_ids.Count -ne 0 -or
-              $executionPlan.architecture.status -ne "compiled_but_host_tool_unavailable" -or
+              $executionPlan.architecture.status -ne "compiled_but_exact_live_create_floor_plan_tool_unavailable" -or
+              $executionPlan.architecture.required_native_tool_id -ne "autocad.create_floor_plan" -or
+              $executionPlan.architecture.required_native_create_tool_available -ne $false -or
               "roof_geometry" -notin $executionPlan.architecture.untranslated_intent_sections -or
               "levels[].slab_thickness_mm/native_floor_slabs" -notin $executionPlan.architecture.untranslated_intent_sections -or
               "vertical_circulation/3d_stair_geometry" -notin $executionPlan.architecture.untranslated_intent_sections) {
@@ -735,6 +737,8 @@ jobs:
             if ($bimCraftPlan.schema_version -ne "nextai.building-execution-plan.v1" -or
                 $bimCraftPlan.host -ne "bimcraft" -or
                 $bimCraftPlan.architecture.status -ne "shared_native_multistorey_payload_compiled_live_bimcraft_builder_available" -or
+                $bimCraftPlan.architecture.required_native_tool_id -ne "bimcraft.create_floor_plan" -or
+                $bimCraftPlan.architecture.required_native_create_tool_available -ne $true -or
                 $bimCraftPlan.architecture.execution_profile.mode -ne "native_bimcraft_multistorey_command_script" -or
                 $bimCraftPlan.architecture.execution_profile.native_levels_walls_floors_rooms -ne $true -or
                 $bimCraftPlan.architecture.execution_profile.native_stair_command_discovered -ne $true -or
@@ -829,6 +833,9 @@ jobs:
             }
             $revitPlan = $revitResponse.result.structuredContent
             if ($revitPlan.host -ne "revit" -or
+                $revitPlan.architecture.required_native_tool_id -ne "revit.create_floor_plan" -or
+                $revitPlan.architecture.required_native_create_tool_available -ne $true -or
+                $revitPlan.architecture.required_native_create_tool.tool_id -ne "revit.create_floor_plan" -or
                 $revitPlan.architecture.execution_profile.mode -ne "native_revit_multistorey_architecture" -or
                 "revit.create_floor_plan" -notin $revitPlan.architecture.execution_profile.live_tool_ids -or
                 $revitPlan.architecture.execution_profile.native_levels -ne $true -or
@@ -852,6 +859,9 @@ jobs:
             }
             $freecadPlan = $freecadResponse.result.structuredContent
             if ($freecadPlan.host -ne "freecad" -or
+                $freecadPlan.architecture.required_native_tool_id -ne "freecad.create_floor_plan" -or
+                $freecadPlan.architecture.required_native_create_tool_available -ne $true -or
+                $freecadPlan.architecture.required_native_create_tool.tool_id -ne "freecad.create_floor_plan" -or
                 $freecadPlan.architecture.execution_profile.mode -ne "native_3d_arch_part_multistorey_building" -or
                 "freecad.create_floor_plan" -notin $freecadPlan.architecture.execution_profile.live_tool_ids -or
                 $freecadPlan.architecture.execution_profile.native_floor_slabs -ne $true -or
