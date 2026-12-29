@@ -179,21 +179,38 @@ jobs:
           $schemaJson = '{"type":"object","properties":{"start":{"type":"number"},"end":{"type":"number"}},"required":["start","end"],"additionalProperties":false}'
           $schemaDocument = [System.Text.Json.JsonDocument]::Parse($schemaJson)
           $schemaHash = [NextAI.DotNetWorkspace.HostHandoffStore]::ComputeSchemaHash($schemaDocument.RootElement)
-          $syntheticTool = [pscustomobject]@{
+          $syntheticSchema = ConvertFrom-Json -InputObject $schemaJson -AsHashtable
+          $syntheticTool = @{
             tool_id = "autocad.draw_line"
             host = "autocad"
             description = "Draw a straight 2D line between two points."
             schema_version = "1.0.0"
             schema_sha256 = $schemaHash
             read_only = $false
-            schema = $schemaDocument.RootElement.Clone()
+            schema = $syntheticSchema
           }
-          $syntheticTools = [System.Collections.Generic.List[object]]::new()
-          $syntheticTools.Add($syntheticTool)
-          [NextAI.DotNetWorkspace.HostHandoffStore]::WriteConnectorStatus(
-            "autocad", "AutoCAD", "2027", "nextai-ci", "1.0.0",
-            $true, $null, $syntheticTools, "ci-document", "ci-session"
-          )
+          # Write a plain JSON connector heartbeat using the same local file
+          # contract as HostHandoffStore. Avoid serialising PowerShell reflection
+          # objects, which can contain cyclic metadata unrelated to the schema.
+          $handoffRoot = Join-Path $env:LOCALAPPDATA "NextAI\\handoff\\connectors"
+          New-Item -ItemType Directory -Force -Path $handoffRoot | Out-Null
+          $connectorFixture = Join-Path $handoffRoot "autocad.json"
+          $syntheticStatus = @{
+            schema_version = "1.0.0"
+            host_id = "autocad"
+            product_name = "AutoCAD"
+            application_version = "2027"
+            adapter_id = "nextai-ci"
+            adapter_version = "1.0.0"
+            operating_system = "windows"
+            status = "connected"
+            session_id = "ci-session"
+            document_id = "ci-document"
+            available_native_tools = @($syntheticTool)
+            native_ui_catalog = $null
+            last_seen_utc = [DateTimeOffset]::UtcNow.ToString("O")
+          }
+          $syntheticStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $connectorFixture -Encoding utf8
 
           $proxyMessages = @(
             '{"jsonrpc":"2.0","id":10,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"nextai-native-proxy-smoke","version":"1.0"}}}',
