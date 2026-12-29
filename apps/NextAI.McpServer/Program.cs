@@ -224,9 +224,10 @@ internal static class Program
                 name = "nextai.request_floor_plan",
                 title = "Submit a complete native floor plan for local approval",
                 description =
-                    "Submit a complete single-storey floor plan to the exact live create_floor_plan tool advertised by the selected host. " +
-                    "Use nextai.floor_plan_contract, then inspect nextai.list_native_tools and copy the exact host.create_floor_plan schema hash. " +
-                    "The plan is validated for units, envelope, wall dimensions, room identities, bounds and overlaps before a local proposal is created. " +
+                    "Submit a complete single-storey floor plan to the exact live create_floor_plan tool on AutoCAD, Revit or FreeCAD. " +
+                    "Use nextai.floor_plan_contract, then inspect nextai.list_native_tools and copy that host's exact tool schema hash. " +
+                    "BIMCraft currently exposes its own live bimcraft.execute command/params contract; use nextai.request_native_action with that exact schema instead. " +
+                    "The plan is preflight-validated for units, envelope, wall dimensions, room identities, bounds and overlaps before a local proposal is created. " +
                     "NextAI Desktop must show the whole proposal and the Windows user must approve it. This tool does not itself edit the model.",
                 inputSchema = new
                 {
@@ -445,8 +446,12 @@ internal static class Program
         },
         execution = new
         {
-            native_tool_id = "<host>.create_floor_plan",
+            supported_native_tool_ids = new[]
+            {
+                "autocad.create_floor_plan", "revit.create_floor_plan", "freecad.create_floor_plan"
+            },
             native_argument = "floor_plan_json",
+            bimcraft = "Use the live bimcraft.execute schema and list_commands command/params contract through nextai.request_native_action.",
             approval = "Required in NextAI Desktop before the host receives the action",
             receipt = "Only a verified native host receipt proves that geometry was created"
         },
@@ -468,8 +473,12 @@ internal static class Program
         string floorPlanJson = GetRequiredString(request, "floor_plan_json");
         string summary = GetRequiredString(request, "action_summary");
 
+        if (host == "bimcraft")
+            throw new InvalidDataException(
+                "BIMCraft uses its live bimcraft.execute tool and command/params catalogue. " +
+                "Call nextai.list_native_tools, then submit the exact bimcraft.execute schema through nextai.request_native_action.");
         if (!string.Equals(toolId, host + ".create_floor_plan", StringComparison.Ordinal))
-            throw new InvalidDataException("The floor-plan route only accepts the exact host-prefixed create_floor_plan tool.");
+            throw new InvalidDataException("The floor-plan route only accepts the exact host-prefixed create_floor_plan tool on AutoCAD, Revit or FreeCAD.");
         if (floorPlanJson.Length > MaximumArgumentCharacters)
             throw new InvalidDataException("The floor-plan JSON exceeds the 64 KB native action limit.");
 
