@@ -158,6 +158,79 @@ def summarise_dimensions(records):
     }
 
 
+def summarise_source_markers(records):
+    """Keep source-authored block names, labels and coordinates for human review."""
+    import re
+
+    insert_schedule = []
+    text_schedule = []
+    block_counts = collections.Counter()
+    category_counts = collections.Counter()
+    room_labels = []
+    stair_annotations = []
+    for record in records:
+        kind = record.get("entity_type")
+        geometry = record.get("geometry") or {}
+        if kind == "INSERT":
+            block_name = str(geometry.get("block_name") or "")
+            lowered = block_name.casefold()
+            if "door plan" in lowered:
+                category = "door_symbol"
+            elif "window plan" in lowered:
+                category = "window_symbol"
+            elif any(term in lowered for term in ("sink", "toilet", "lavatory", "shower", "tub", "bath")):
+                category = "plumbing_fixture_symbol"
+            elif any(term in lowered for term in ("stove", "boiler", "radiator", "water_heater")):
+                category = "appliance_or_heating_symbol"
+            elif "callout" in lowered or "border" in lowered:
+                category = "sheet_annotation_or_border"
+            else:
+                category = "unclassified_block"
+            block_counts[block_name] += 1
+            category_counts[category] += 1
+            insert_schedule.append({
+                "handle": record.get("handle"),
+                "layer": record.get("layer"),
+                "block_name": block_name,
+                "source_block_category": category,
+                "insert": geometry.get("insert"),
+                "rotation_degrees": geometry.get("rotation_degrees"),
+                "scale": {
+                    "x": geometry.get("xscale"),
+                    "y": geometry.get("yscale"),
+                    "z": geometry.get("zscale"),
+                },
+                "classification_basis": "source-authored DXF block name only; geometry/host semantics remain under human review",
+            })
+        elif kind == "MTEXT":
+            text_value = str(geometry.get("text") or "").replace("\\P", "\\n").strip()
+            if not text_value:
+                continue
+            item = {
+                "handle": record.get("handle"),
+                "layer": record.get("layer"),
+                "text": text_value,
+                "position": geometry.get("insert") or geometry.get("position"),
+            }
+            text_schedule.append(item)
+            if re.search(r"\b(living|kitchen|dining|bedroom|bathroom|bed|laundry|utility|foyer|hall|porch|wc)\b", text_value, re.I):
+                room_labels.append(item)
+            if re.search(r"\b(stair|stairs|riser|tread|landing|winder|up|down)\b", text_value, re.I):
+                stair_annotations.append(item)
+    return {
+        "insert_count": len(insert_schedule),
+        "insert_category_counts": dict(sorted(category_counts.items())),
+        "named_block_counts": dict(sorted(block_counts.items())),
+        "insert_schedule": sorted(insert_schedule, key=lambda item: item["handle"] or ""),
+        "mtext_count": len(text_schedule),
+        "room_label_count": len(room_labels),
+        "room_labels": room_labels,
+        "stair_annotation_count": len(stair_annotations),
+        "stair_annotations": stair_annotations,
+        "semantic_review_status": "PARTIAL_SOURCE_BLOCK_AND_TEXT_MARKERS_EXTRACTED_WALL_AND_OPENING_BOUNDARIES_STILL_REQUIRE_HUMAN_RECONCILIATION",
+    }
+
+
 def extract(dxf_path: Path, dwg_path: Path | None) -> dict:
     dxf_bytes = dxf_path.read_bytes()
     dxf_sha = hashlib.sha256(dxf_bytes).hexdigest()
@@ -214,9 +287,11 @@ def extract(dxf_path: Path, dwg_path: Path | None) -> dict:
                 })
         fx0, fy0, fx1, fy1 = region["footprint"]
         dimension_audit = summarise_dimensions(records)
+        source_markers = summarise_source_markers(records)
         plans.append({
             "sheet": region["sheet"], "level_id": region["level_id"],
             "dimension_audit": dimension_audit,
+            "source_markers": source_markers,
             "window_wcs_in": list(region["window"]),
             "candidate_local_origin": {
                 "wcs_in": list(region["origin"]),
