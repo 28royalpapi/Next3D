@@ -244,14 +244,23 @@ jobs:
                   inspected.append({
                       "source_id": amatect.get("id"),
                       "license": amatect.get("licence"),
+                      "license_compatibility_status": amatect.get("license_compatibility_status"),
+                      "project_license_decision": (amatect.get("project_license_decision") or {}).get("decision_file"),
                       "training_status": amatect.get("training_status"),
+                      "positive_training_eligible": amatect.get("positive_training_eligible"),
                       "dwg_sha256": (amatect.get("source_cad") or {}).get("dwg_sha256"),
                       "vector_audit_sha256": ((amatect.get("source_cad") or {}).get("vector_audit") or {}).get("sha256"),
                   })
-                  if (amatect.get("source_cad") or {}).get("dwg_sha256") and "CC BY-SA 3.0" in str(amatect.get("licence", "")):
-                      blockers.append("AMATECT_CC_BY_SA_3_0_COMPATIBILITY_NOT_APPROVED")
-                  if amatect.get("training_status") == "NOT_ADMITTED_REFERENCE_ONLY":
-                      blockers.append("AMATECT_FOUR_HOST_PLANS_AND_COORDINATE_SEMANTIC_MAPPING_NOT_HUMAN_APPROVED")
+                  required_license_decision = "PROJECT_OWNER_CONDITIONALLY_APPROVED_PRIVATE_TRAINING_USE_CC_BY_SA_3_0"
+                  if amatect.get("license_compatibility_status") != required_license_decision:
+                      blockers.append("AMATECT_CC_BY_SA_3_0_PRIVATE_TRAINING_USE_NOT_APPROVED")
+                  review_queue_path = root / "review_queue" / "AMATECT_FARMHOUSE_V001_FOUR_HOST_ARCHITECTURE_REVIEW.v1.json"
+                  if review_queue_path.is_file():
+                      review_queue = json.loads(review_queue_path.read_text(encoding="utf-8"))
+                      if review_queue.get("status") != "HUMAN_REVIEWED_APPROVED":
+                          blockers.append("AMATECT_FOUR_HOST_PLANS_AND_COORDINATE_SEMANTIC_MAPPING_NOT_HUMAN_APPROVED")
+                  else:
+                      blockers.append("AMATECT_FOUR_HOST_REVIEW_QUEUE_MISSING")
               inventory_path = root / "phase3_reference_asset_inventory.v1.json"
               if inventory_path.is_file():
                   inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
