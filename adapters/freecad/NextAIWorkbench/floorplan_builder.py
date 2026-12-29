@@ -361,13 +361,28 @@ class NativeBuildingError(ValueError):
     """The requested native multi-storey arrangement is not geometrically valid."""
 
 
-def _add_level_property(obj, level_id: str, level_name: str) -> None:
+def _add_level_property(
+    obj,
+    level_id: str,
+    level_name: str,
+    finished_floor_elevation_mm: float | None = None,
+) -> None:
     if "NextAILevelId" not in obj.PropertiesList:
         obj.addProperty("App::PropertyString", "NextAILevelId", "NextAI", "Stable NextAI storey identifier")
     if "NextAILevelName" not in obj.PropertiesList:
         obj.addProperty("App::PropertyString", "NextAILevelName", "NextAI", "Human-readable NextAI storey")
     obj.NextAILevelId = level_id
     obj.NextAILevelName = level_name
+    if finished_floor_elevation_mm is not None:
+        elevation = float(finished_floor_elevation_mm)
+        if not math.isfinite(elevation):
+            raise NativeBuildingError("Finished-floor elevation metadata must be finite millimetres.")
+        if "NextAIFinishedFloorElevationMM" not in obj.PropertiesList:
+            obj.addProperty(
+                "App::PropertyFloat", "NextAIFinishedFloorElevationMM", "NextAI",
+                "Finished floor elevation in millimetres relative to the building datum",
+            )
+        obj.NextAIFinishedFloorElevationMM = elevation
 
 
 def _rectangles_overlap(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
@@ -406,7 +421,7 @@ def _create_checked_slab(
     obj = doc.addObject("Part::Feature", "NextAIFloorSlab")
     obj.Label = f"{level_name} — Native floor slab with coordinated openings"
     obj.Shape = shape
-    _add_level_property(obj, level_id, level_name)
+    _add_level_property(obj, level_id, level_name, floor_elevation_mm)
     if "NextAIOpeningCount" not in obj.PropertiesList:
         obj.addProperty("App::PropertyInteger", "NextAIOpeningCount", "NextAI", "Number of deliberate slab openings")
     obj.NextAIOpeningCount = len(opening_rectangles)
@@ -868,13 +883,19 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
             building_part = doc.getObject(result["building_part"])
             if building_part is None:
                 raise NativeBuildingError(f"FreeCAD lost the {level['level_name']} BuildingPart.")
-            _add_level_property(building_part, str(level["level_id"]), str(level["level_name"]))
+            _add_level_property(
+                building_part, str(level["level_id"]), str(level["level_name"]),
+                float(level["finished_floor_elevation_mm"]),
+            )
             for key in ("wall_objects", "space_objects", "room_labels", "dimension_objects", "opening_objects"):
                 for object_name in result.get(key, []):
                     native_object = doc.getObject(object_name)
                     if native_object is None:
                         raise NativeBuildingError(f"FreeCAD lost native {level['level_name']} object '{object_name}'.")
-                    _add_level_property(native_object, str(level["level_id"]), str(level["level_name"]))
+                    _add_level_property(
+                        native_object, str(level["level_id"]), str(level["level_name"]),
+                        float(level["finished_floor_elevation_mm"]),
+                    )
             building_part.addObject(slab)
             result["floor_slab"] = slab.Name
             result["wall_count"] = len(result["wall_objects"])
