@@ -22,6 +22,8 @@ public partial class MainWindow : Window
 {
     private readonly NextAIRuntimeService _runtime = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly bool _externalReasoningMode = Environment.GetCommandLineArgs()
+        .Any(argument => string.Equals(argument, "--external-reasoning", StringComparison.OrdinalIgnoreCase));
     private bool _ready;
     private bool _userSelectedHost;
     private bool _changingHostProgrammatically;
@@ -56,12 +58,26 @@ public partial class MainWindow : Window
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        ModelState.Text = "Verifying local model…";
-        _ready = await _runtime.EnsureReadyAsync();
-        ModelState.Text = _ready ? "Model ready · local only" : "Model not ready";
-        ModelState.ToolTip = _runtime.Message;
-        if (_ready) BuildAssistant();
-        else AssistantSurface.Content = StatusCard(_runtime.Message);
+        if (_externalReasoningMode)
+        {
+            // External reasoning mode deliberately does not start, load or require
+            // the bundled local model. Native connectors, MCP proposals and the
+            // local approval boundary remain active in this desktop process.
+            _ready = false;
+            ModelState.Text = "External reasoning · local model idle";
+            ModelState.ToolTip = "No local model process is started in this mode. Use a connected MCP reasoning client; native execution and approval remain local.";
+            AssistantSurface.Content = ExternalReasoningCard();
+        }
+        else
+        {
+            ModelState.Text = "Verifying local model…";
+            _ready = await _runtime.EnsureReadyAsync();
+            ModelState.Text = _ready ? "Local reasoner ready" : "Local model unavailable";
+            ModelState.ToolTip = _runtime.Message;
+            if (_ready) BuildAssistant();
+            else AssistantSurface.Content = StatusCard(_runtime.Message);
+        }
+
         _ = EnsureSelectedHostConnectedAsync();
         RefreshHost();
     }
@@ -709,6 +725,33 @@ public partial class MainWindow : Window
             if (value.ValueKind == JsonValueKind.False) return false;
         }
         return fallback;
+    }
+
+    private static UIElement ExternalReasoningCard()
+    {
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "External reasoning mode",
+            FontSize = 18,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Brushes.WhiteSmoke
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = "The local NextAI model has not been started and is not required. Connect ChatGPT or another reasoning client to the local NextAI MCP server. The reasoning client interprets the request and prepares the design; NextAI discovers the active host's exact native tools, validates the proposed plan and asks for approval here.",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 12, 0, 0),
+            Foreground = new SolidColorBrush(Color.FromRgb(190, 205, 218))
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Native CAD/BIM changes still execute inside AutoCAD, Revit, FreeCAD or BIMCraft. A proposal is not a completed drawing: wait for the native host's verified receipt.",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 14, 0, 0),
+            Foreground = new SolidColorBrush(Color.FromRgb(142, 164, 182))
+        });
+        return panel;
     }
 
     private static UIElement StatusCard(string message)
