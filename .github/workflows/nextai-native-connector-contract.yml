@@ -142,8 +142,35 @@ jobs:
           $server = "apps/NextAI.McpServer/bin/Release/net10.0-windows/NextAI.McpServer.dll"
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
+          $sketchObservation = @{
+            schema_version = "nextai.sketch-observation.v1"
+            source_image = @{ path = "C:\\CI\\sketch.png"; sha256 = ("a" * 64) }
+            page = @{ width_px = 1000; height_px = 1000; perspective_corrected = $true }
+            calibration = @{ known_dimension = @{
+              start_px = @(0,0); end_px = @(1000,0); length_mm = 10000
+              confirmed_by_user = $true; dimension_text = "10,000 mm"
+            }}
+            options = @{ snap_tolerance_mm = 25; orthogonal_snap_degrees = 7 }
+            strokes = @(
+              @{ id = "top"; role = "wall_centerline"; confidence = 0.95; points_px = @(@(100,100),@(900,100)) },
+              @{ id = "left"; role = "wall_centerline"; confidence = 0.95; points_px = @(@(100,100),@(100,900)) },
+              @{ id = "bottom"; role = "wall_centerline"; confidence = 0.95; points_px = @(@(100,900),@(900,900)) },
+              @{ id = "right"; role = "wall_centerline"; confidence = 0.95; points_px = @(@(900,900),@(900,100)) },
+              @{ id = "door"; role = "door"; confidence = 0.95; points_px = @(@(400,900),@(500,900)) }
+            )
+            confirmed_specification = @{ wall_thickness_mm = 200; wall_thickness_confirmed_by_user = $true }
+          }
+          $sketchObservationJson = ConvertTo-Json -InputObject $sketchObservation -Depth 40 -Compress
+          $messages += @{
+            jsonrpc = "2.0"; id = 8; method = "tools/call"
+            params = @{ name = "nextai.sketch_observation_contract"; arguments = @{} }
+          } | ConvertTo-Json -Depth 30 -Compress
+          $messages += @{
+            jsonrpc = "2.0"; id = 9; method = "tools/call"
+            params = @{ name = "nextai.preview_sketch_geometry"; arguments = @{ sketch_observation_json = $sketchObservationJson } }
+          } | ConvertTo-Json -Depth 50 -Compress
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 7) { throw "MCP stdio returned $($responses.Count) responses; expected 7 (notification has no response)." }
+          if ($responses.Count -ne 9) { throw "MCP stdio returned $($responses.Count) responses; expected 9 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -154,13 +181,15 @@ jobs:
             "nextai.building_model_contract",
             "nextai.request_floor_plan",
             "nextai.request_building_model",
+            "nextai.sketch_observation_contract",
+            "nextai.preview_sketch_geometry",
             "nextai.request_native_action",
             "nextai.action_status",
             "nextai.recent_native_receipts"
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 10 -or $missingTools.Count -gt 0) {
+          if ($tools.Count -ne 12 -or $missingTools.Count -gt 0) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
           }
           if ($responses[2].id -ne 3 -or $responses[2].result.structuredContent.schema_version -ne "1.0.0" -or $responses[2].result.structuredContent.units -ne "mm") {
@@ -173,7 +202,14 @@ jobs:
           if ($responses[5].id -ne 6 -or $responses[5].result.structuredContent.schema_version -ne "nextai.building-model-intent.v1") { throw "MCP building-model contract response is invalid." }
           if ($responses[5].result.structuredContent.schema.properties.levels.type -ne "array" -or "uncertainty_register" -notin $responses[5].result.structuredContent.schema.required) { throw "Embedded building-model JSON Schema is incomplete." }
           if ($responses[6].id -ne 7 -or $responses[6].result.structuredContent.schema_version -ne "nextai.native-capability-catalog.v1" -or $responses[6].result.structuredContent.total_tool_count -ne 0) { throw "MCP native capability catalogue response is invalid for a CI runner with no CAD host connected." }
+          if ($responses[7].id -ne 8 -or $responses[7].result.structuredContent.properties.schema_version.const -ne "nextai.sketch-observation.v1") { throw "Embedded sketch observation schema is invalid." }
+          $sketchPreview = $responses[8].result.structuredContent
+          $sketchGeometry = $sketchPreview.geometry
+          if ($responses[8].id -ne 9 -or $sketchPreview.status -ne "review_only_preview" -or $sketchGeometry.schema_version -ne "nextai.sketch-geometry.v1") { throw "Sketch geometry preview response is invalid." }
+          if ($sketchGeometry.wall_centerline_segments.Count -ne 4 -or $sketchGeometry.auxiliary_strokes.Count -ne 1 -or $sketchGeometry.topology.connected_components -ne 1) { throw "Sketch geometry normalisation did not preserve the closed wall outline and separate door trace." }
+          if ($sketchGeometry.confirmed_specification.wall_thickness_mm -ne 200 -or $sketchGeometry.requires_human_review -ne $true -or $sketchGeometry.mutation_permitted -ne $false -or $sketchGeometry.native_action_plan_ready -ne $false) { throw "Sketch geometry preview did not preserve review-only mutation safeguards." }
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
+          Write-Host "NEXTAI_SKETCH_GEOMETRY_NORMALISER=PASS"
 
           # Seed one synthetic live host tool through the same shared registry
           # used by the native adapters, then prove MCP advertises and proxies it.
