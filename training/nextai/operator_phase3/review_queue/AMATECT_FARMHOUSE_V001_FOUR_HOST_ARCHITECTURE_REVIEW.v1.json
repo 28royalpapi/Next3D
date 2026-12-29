@@ -94,7 +94,7 @@
       "vector_audit": {
         "script": "training/nextai/operator_phase3/extract_amatect_plans.py",
         "output": "CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json",
-        "sha256": "509c09ebda0683b27484905999e36c7f6460b006579be7987dfef1f05ebf40f5",
+        "sha256": "20b12f9413c9b408e913e5898872a41fd7dbd178f5bc9b0872b0fb4207a43c13",
         "parser": "ezdxf 1.4.4",
         "sheets": [
           {
@@ -108,7 +108,8 @@
             "polylines": 21,
             "inserts": 24,
             "leaders": 11,
-            "mtext": 49
+            "mtext": 49,
+            "hatches": 1
           },
           {
             "sheet": "A1.3",
@@ -121,7 +122,9 @@
             "polylines": 17,
             "inserts": 24,
             "leaders": 14,
-            "mtext": 47
+            "mtext": 47,
+            "ellipses": 1,
+            "hatches": 1
           }
         ],
         "proposed_origins_wcs_inches": {
@@ -143,7 +146,8 @@
           "depth": 16
         },
         "origin_approval_status": "PROPOSED_NOT_HUMAN_APPROVED",
-        "semantic_classification_status": "UNMAPPED_VECTOR_PRIMITIVES"
+        "semantic_classification_status": "UNMAPPED_VECTOR_PRIMITIVES",
+        "bytes": 1031803
       }
     }
   },
