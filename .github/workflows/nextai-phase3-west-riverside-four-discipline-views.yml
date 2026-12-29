@@ -1,0 +1,106 @@
+name: NextAI Phase 3 West Riverside four-discipline review views
+
+on:
+  pull_request:
+    paths:
+      - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+      - "tests/nextai/test_phase3_ifc_source_audit.py"
+      - "tests/nextai/test_phase3_ifc_candidate_plan_views.py"
+      - ".github/workflows/nextai-phase3-west-riverside-four-discipline-views.yml"
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+      - "tests/nextai/test_phase3_ifc_source_audit.py"
+      - "tests/nextai/test_phase3-ifc-candidate-plan-views.py"
+      - ".github/workflows/nextai-phase3-west-riverside-four-discipline-views.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  west-riverside-view-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile IFC audit and view extraction tools
+        run: |
+          python -m py_compile \
+            training/nextai/operator_phase3/audit_ifc_source_models.py \
+            training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py
+      - name: Run IFC parser and view projection tests
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_phase3_ifc_source_audit.py" -v
+          python -m unittest discover -s tests/nextai -p "test_phase3_ifc_candidate_plan_views.py" -v
+      - name: Install pinned IFC geometry and rendering dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "ifcopenshell==0.9.0.post1" "matplotlib>=3.8,<4" "shapely==2.1.2"
+      - name: Audit all four pinned West Riverside IFC4 models and verify bytes
+        run: |
+          python training/nextai/operator_phase3/audit_ifc_source_models.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-west-riverside-hospital-ifc4-four-discipline \
+            --output west-riverside-review/source-audit.json
+      - name: Extract common Level 1 and Level 2 architecture, HVAC, plumbing and electrical views
+        run: |
+          python training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-west-riverside-hospital-ifc4-four-discipline \
+            --output-dir west-riverside-review/views
+      - name: Verify all eight same-level discipline views and source hashes
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("west-riverside-review")
+          report = json.loads((root / "views" / "view-extraction-report.json").read_text())
+          required = {
+              ("architecture", "Level 1"), ("architecture", "Level 2"),
+              ("mep-mechanical_hvac", "Level 1"), ("mep-mechanical_hvac", "Level 2"),
+              ("mep-plumbing", "Level 1"), ("mep-plumbing", "Level 2"),
+              ("mep-electrical", "Level 1"), ("mep-electrical", "Level 2"),
+          }
+          actual = {(v["discipline"], v["storey"]) for v in report["views"]}
+          missing = required - actual
+          if missing:
+              raise SystemExit(f"WEST_RIVERSIDE_REQUIRED_VIEWS_MISSING: {sorted(missing)}")
+          if report.get("positive_training_eligible") is not False:
+              raise SystemExit("WEST_RIVERSIDE_REVIEW_ONLY_GATE_BROKEN")
+          for view in report["views"]:
+              path = root / "views" / view["view_png"]
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"MISSING_VIEW_IMAGE: {view['view_png']}")
+              view["image_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+          (root / "views" / "view-extraction-report.json").write_text(
+              json.dumps(report, indent=2) + "\\n"
+          )
+          print(json.dumps({
+              "status": "PASS_REVIEW_ONLY",
+              "view_count": len(report["views"]),
+              "views": [
+                  {"discipline": v["discipline"], "storey": v["storey"],
+                   "segments": v["segment_count"], "image_sha256": v["image_sha256"]}
+                  for v in report["views"]
+              ],
+              "positive_training_eligible": False,
+          }, indent=2))
+          PY
+      - name: Upload source audit, view report, PNG and SVG evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-west-riverside-four-discipline-review
+          path: west-riverside-review/**
+          if-no-files-found: warn
+          retention-days: 30
