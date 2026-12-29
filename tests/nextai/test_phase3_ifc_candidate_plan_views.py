@@ -33,6 +33,21 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
         ]
         self.assertEqual(len(VIEWS._deduplicate_segments(segments)), 2)
 
+    def test_service_endpoint_containment_against_architecture_bounds(self):
+        bounds = [0.0, 0.0, 10.0, 10.0]
+        inside = [
+            ((1.0, 1.0), (9.0, 9.0)),
+            ((0.0, 5.0), (10.0, 5.0)),
+        ]
+        partially_outside = [
+            ((1.0, 1.0), (9.0, 9.0)),
+            ((0.0, 5.0), (12.0, 5.0)),
+        ]
+        self.assertEqual(VIEWS._segment_endpoint_bounds_containment(inside, bounds), 1.0)
+        self.assertEqual(VIEWS._segment_endpoint_bounds_containment(partially_outside, bounds), 0.75)
+        self.assertIsNone(VIEWS._segment_endpoint_bounds_containment([], bounds))
+        self.assertIsNone(VIEWS._segment_endpoint_bounds_containment(inside, None))
+
     def test_segments_report_world_xy_bounds_for_registration_review(self):
         segments = [
             ((1.0, 2.0), (4.0, -1.0)),
