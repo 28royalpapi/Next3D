@@ -62,6 +62,8 @@ This setup has an outbound dependency on OpenAI for the tunnel and ChatGPT reaso
 | `nextai.building_model_contract` | Read the shared multi-storey design-intent contract, including rooms, walls, openings, voids, stairs, 3D intent, MEP and uncertainty handling. |
 | `nextai.request_building_model` | Validate a shared building intent and compile it into the selected host's live native floor-plan tool for local approval, subject to that host's current capabilities. |
 | `nextai.sketch_observation_contract` | Return the required schema for vision-extracted or human-traced sketch strokes, source provenance and user-confirmed scale. |
+| `nextai.select_sketch_image` | Open a local Windows picker to select a PNG/JPEG sketch and calculate its real SHA-256. Does not transmit image bytes. |
+| `nextai.get_active_sketch_image` | Re-read and verify the selected local image, then return it as MCP image content to the connected reasoning client. This is the explicit image-sharing action. |
 | `nextai.preview_sketch_geometry` | Calibrate and snap supplied vector strokes into millimetre geometry with topology warnings. Returns a review-only preview; it does not inspect pixels or execute native geometry. |
 | `nextai.request_floor_plan` | Submit a full floor-plan JSON to the exact live `<host>.create_floor_plan` tool for local Windows approval. |
 | `nextai.request_native_action` | Propose one exact live native tool call for local Windows approval. |
@@ -72,7 +74,12 @@ The shared building-model intent schema is versioned at `adapters/universal-host
 
 ## Sketch-to-geometry preview
 
-An external vision model or a human trace must first convert the source image into `nextai.sketch-observation.v1` vector strokes. The observation must retain the source image path/SHA-256 and a user-confirmed reference dimension; perspective correction additionally requires the four page corners and aspect ratio to be confirmed. The normaliser validates the SHA-256 string's format but does not read the original file or verify its bytes, so the source-file hash remains supplied provenance at this stage. NextAI then exposes:
+The external-reasoning route can now use the local image handoff:
+1. Call `nextai.select_sketch_image` to open a Windows file picker. The user selects a PNG/JPEG. NextAI calculates its SHA-256 and stores the selection locally; this step does not share the image.
+2. Call `nextai.get_active_sketch_image` to re-read the file, verify its SHA-256 against the selection record, and return the actual image bytes as an MCP image content block. This is the explicit step that shares the image with the connected reasoning model through the active MCP transport.
+3. The vision model examines that image and emits `nextai.sketch-observation.v1` vector strokes, copying the returned `source_ref` and `sha256`. A user-confirmed reference dimension is still required; perspective correction additionally requires confirmed page corners and aspect ratio.
+
+The observation's `source_image.path` field carries the opaque `nextai-local-sketch://...` source reference, not the Windows absolute path. The sketch preview compares that reference and SHA-256 to the currently selected local file and sets `source_file_bytes_verified=true` only when the bytes match. A sketch supplied through some other vision workflow can still be normalised, but its file bytes are not verified by this local selection store. The file picker requires an interactive Windows desktop session.
 
 - `nextai.sketch_observation_contract` — the versioned JSON schema for the observation.
 - `nextai.preview_sketch_geometry` — deterministic calibration, top-left to lower-left coordinate conversion, endpoint clustering, near-horizontal/vertical alignment, duplicate removal, and topology warnings.
