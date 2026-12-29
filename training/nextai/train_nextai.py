@@ -2246,6 +2246,13 @@ def main() -> int:
             native_connector_acceptance_gate.get("schema_version")
             if args.phase3 and native_connector_acceptance_gate else None
         ),
+        "multistorey_building_acceptance_gate_sha256": (
+            multistorey_building_acceptance_gate_sha256 if args.phase3 else None
+        ),
+        "multistorey_building_acceptance_gate_schema_version": (
+            multistorey_building_acceptance_gate.get("schema_version")
+            if args.phase3 and multistorey_building_acceptance_gate else None
+        ),
         "phase3_multimodal_smoke_test": phase3_multimodal_smoke_test,
         "phase3_multimodal_smoke_test_status": (
             phase3_multimodal_smoke_test.get("status")
