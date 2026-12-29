@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private NextAIDesignerControl? _assistant;
     private BIMCraftMcpService? _bimCraft;
     private bool _bimCraftStarting;
+    private string _attachedViewportIdentity = "";
 
     public MainWindow()
     {
@@ -709,6 +710,7 @@ public partial class MainWindow : Window
             ViewportHostLabel.Text = host.Name + (string.IsNullOrWhiteSpace(documentId)
                 ? " · waiting for live document"
                 : " · " + version + " · " + documentId);
+            RefreshNativeViewport(host, connectorStatus, documentId);
 
             var entries = new List<NativeToolDisplay>();
             if (tools.ValueKind == JsonValueKind.Array)
@@ -750,11 +752,61 @@ public partial class MainWindow : Window
         {
             NativeToolsList.ItemsSource = Array.Empty<NativeToolDisplay>();
             ActiveDocumentState.Text = "Native context unavailable: " + ex.Message;
+            NativeViewportControl.Content = null;
+            _attachedViewportIdentity = "";
+            ViewportPlaceholder.Visibility = Visibility.Visible;
             ViewportHostLabel.Text = host.Name + " · context unavailable";
         }
         finally
         {
             bimCraftCatalog?.Dispose();
+        }
+    }
+
+    private void RefreshNativeViewport(HostOption host, JsonDocument? connectorStatus, string documentId)
+    {
+        JsonElement root = connectorStatus?.RootElement ?? default;
+        string sessionId = root.ValueKind == JsonValueKind.Object
+            ? ReadString(root, "session_id", "")
+            : "";
+        if (!NativeViewportDescriptor.TryRead(
+                root, host.Id, documentId, sessionId,
+                out NativeViewportDescriptor? descriptor, out string reason))
+        {
+            if (NativeViewportControl.Content is not null)
+                NativeViewportControl.Content = null;
+            _attachedViewportIdentity = "";
+            ViewportPlaceholder.Visibility = Visibility.Visible;
+            if (!string.IsNullOrWhiteSpace(documentId))
+                ViewportHostLabel.Text = host.Name + " · native viewport not published";
+            ViewportHostLabel.ToolTip = reason +
+                " The black surface will remain empty until the host adapter publishes a verified viewport_child HWND.";
+            return;
+        }
+
+        if (descriptor is null) return;
+        if (string.Equals(_attachedViewportIdentity, descriptor.Identity, StringComparison.Ordinal))
+            return;
+
+        NativeViewportControl.Content = null;
+        try
+        {
+            NativeViewportControl.Content = new NativeViewportHwndHost(
+                descriptor.WindowHandle, descriptor.ProcessId);
+            ViewportPlaceholder.Visibility = Visibility.Collapsed;
+            _attachedViewportIdentity = descriptor.Identity;
+            ViewportHostLabel.Text = host.Name + " · LIVE NATIVE VIEW";
+            ViewportHostLabel.ToolTip = "Embedded viewport child HWND " +
+                descriptor.WindowHandle.ToInt64().ToString("X") +
+                " from process " + descriptor.ProcessId + ". The host application remains the model source of truth.";
+        }
+        catch (Exception ex)
+        {
+            NativeViewportControl.Content = null;
+            _attachedViewportIdentity = "";
+            ViewportPlaceholder.Visibility = Visibility.Visible;
+            ViewportHostLabel.Text = host.Name + " · viewport attach blocked";
+            ViewportHostLabel.ToolTip = ex.Message;
         }
     }
 
