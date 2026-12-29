@@ -490,6 +490,98 @@
       "limitation": "The source has the same nominal 8 x 12 m description as the separately catalogued two-storey power plans, but a shared origin/geometry alignment between the two source sheets has not yet been verified. It is an electrical-only candidate and must not be merged into the primary 17 x 9 m coordinated building package or claimed as a full MEP set.",
       "training_status": "ELECTRICAL_ONLY_REFERENCE_CANDIDATE_NOT_MATERIALIZED",
       "materialization_status": "SOURCE_DXF_PDF_SVG_NOT_YET_MATERIALIZED"
+    },
+    {
+      "id": "ifc-bench-sixty5-multidiscipline-ifc-model",
+      "source": "IFC-Bench dataset, project Sixty5; original model source attributed to buildingSMART Community-Sample-Test-Files IFC2x3 SDK S1",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/sixty5",
+      "source_model_url": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/main/IFC%202.3.0.1%20(IFC%202x3)/SDK%20-%20S1",
+      "source_revision": "9e47a955e2d394e9a7ab66669ab9d71459e39503",
+      "license": "CC BY 4.0 stated in projects/sixty5/model_card.md and projects/sixty5/license.txt; attribution required. The source license file leaves copyright holder unspecified, so attribution/provenance still requires human review.",
+      "source_group_description": "Sixty5 / Blok S1 Strijp-S multi-storey residential complex. The model card describes 105 apartments. The IFC-Bench QA records identify 19 defined storeys: foundation, ground, levels 1–16 and roof; 17 storeys have residential units.",
+      "media_type": "discipline-separated IFC2X3 model set; not a pack of original 2D drawing sheets",
+      "source_models": [
+        {
+          "file": "arc.ifc",
+          "discipline": "architecture",
+          "bytes": 342657851,
+          "lfs_oid": "309a933d6100242b2c67e76bb5f039e1f878a560"
+        },
+        {
+          "file": "electrical.ifc",
+          "discipline": "electrical",
+          "bytes": 97058912,
+          "lfs_oid": "3786919694acbc85516153a385272af720d91450"
+        },
+        {
+          "file": "plumbing.ifc",
+          "discipline": "plumbing",
+          "bytes": 222099255,
+          "lfs_oid": "c4c42a6fea31d749c4bc9f23d688d7580d016f55"
+        },
+        {
+          "file": "ventilation.ifc",
+          "discipline": "ventilation",
+          "bytes": 114891068,
+          "lfs_oid": "714f4028966bf67c76da8dc1f3c3cfe57fcd6537"
+        },
+        {
+          "file": "facade.ifc",
+          "discipline": "facade",
+          "bytes": 6067026,
+          "lfs_oid": "c13adda8182ecd60ea490b530cff77ab9d9598e8"
+        },
+        {
+          "file": "kitchen.ifc",
+          "discipline": "kitchen",
+          "bytes": 49670229,
+          "lfs_oid": "2948471107a75699bb3f40e521935770ebf15df7"
+        },
+        {
+          "file": "str.ifc",
+          "discipline": "structural",
+          "bytes": 7422441,
+          "lfs_oid": "5b538771e21ac698ca31045a791c4a2057dbc119"
+        }
+      ],
+      "supporting_files": [
+        {
+          "file": "model_card.md",
+          "bytes": 1441,
+          "lfs_oid": "2f22c6ed8801832f2b76dc9d276a04a1f00c7593"
+        },
+        {
+          "file": "license.txt",
+          "bytes": 335,
+          "lfs_oid": "d5303806345ecaecb8a9776a3e61fdaafc52c7ac"
+        },
+        {
+          "file": "snapshot.png",
+          "bytes": 530243,
+          "lfs_oid": "e709d2ba76bf89b2fae188e0ce175831dbc4c363"
+        }
+      ],
+      "core_discipline_model_bytes": 776707086,
+      "all_project_file_bytes": 840398801,
+      "verified_source_facts": [
+        "Project model card identifies arc.ifc, electrical.ifc, plumbing.ifc and ventilation.ifc as models of the same Sixty5 residential complex.",
+        "Model card and license.txt state CC BY 4.0.",
+        "IFC-Bench v2 QA row identifies 19 storeys: foundation, ground, levels 1–16 and roof; 17 storeys are described as residential.",
+        "Electrical model QA records include level-based distribution data.",
+        "Plumbing model QA records describe pipework, fittings, pumps, water heating equipment and sanitary terminals.",
+        "Ventilation model QA records describe duct and pipe networks across 19 floors."
+      ],
+      "known_limitations": [
+        "This is a source BIM/IFC model collection, not an eight-sheet 2D drawing package. Model-derived view images would need a reproducible extraction process and separate visual approval.",
+        "The ventilation QA reports zero hydronic heating/cooling systems and no dedicated cooling system. Do not label it complete active HVAC coverage.",
+        "The project card says 105 apartments, while one IFC-Bench QA answer says 110 residential units. Resolve against source model before using either count as a label.",
+        "The source license file identifies the CC BY 4.0 licence but leaves the copyright holder unspecified; attribution chain and reuse conditions need review.",
+        "The IFC source files have not yet been imported, inspected, or independently rebuilt in AutoCAD, Revit, FreeCAD or BIMCraft.",
+        "No floor-specific raster reference views have been generated or reviewed; no positive Phase 3 planning records are admitted."
+      ],
+      "status": "CANDIDATE_PENDING_SOURCE_PROVENANCE_AND_USER_VISUAL_REVIEW",
+      "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
+      "positive_training_eligible": false
     }
   ],
   "bimcraft_and_revit_notes": {
@@ -504,5 +596,5 @@
     "Capture successful host-native action receipts, before/after state chains, geometry or semantic validation, real undo where applicable, and save/close/reopen verification.",
     "Do not launch Phase 3 until Phase 2 step 10000 and adapter fingerprint are receipt-verified and every Phase 3 data gate passes."
   ],
-  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed."
+  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed.\n\n2026-12-29: Registered IFC-Bench Sixty5 as a candidate-only multidisciplinary reference model. Its licence, source revision, per-file LFS OIDs/sizes, storey metadata and QA limitations are recorded. It is not a drawing-sheet pack and is not admitted to planning supervision or positive training."
 }
