@@ -82,6 +82,56 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
         self.assertEqual(list(storeys), [10])
         self.assertEqual({item.id() for item in assigned[10]}, {20, 30})
 
+
+    def test_distribution_system_inventory_counts_assigned_members_and_ports(self):
+        class FakeEntity:
+            def __init__(self, entity_id, name, ifc_type):
+                self._id = entity_id
+                self.Name = name
+                self.LongName = None
+                self.Description = None
+                self.ObjectType = None
+                self.PredefinedType = "NOTDEFINED"
+                self._ifc_type = ifc_type
+
+            def id(self):
+                return self._id
+
+            def is_a(self):
+                return self._ifc_type
+
+        class FakeModel:
+            def __init__(self):
+                self.system = FakeEntity(1, "Domestic cold water", "IfcDistributionSystem")
+                self.pipe = FakeEntity(2, "Pipe segment", "IfcFlowSegment")
+                self.fitting = FakeEntity(3, "Elbow", "IfcFlowFitting")
+                self.group = type("RelAssignsToGroup", (), {
+                    "RelatingGroup": self.system,
+                    "RelatedObjects": [self.pipe, self.fitting, self.pipe],
+                })()
+                self.port_link = object()
+                self.port_element = object()
+
+            def by_type(self, name):
+                values = {
+                    "IfcRelAssignsToGroup": [self.group],
+                    "IfcDistributionSystem": [self.system],
+                    "IfcRelConnectsPorts": [self.port_link],
+                    "IfcRelConnectsPortToElement": [self.port_element],
+                }
+                return values.get(name, [])
+
+        result = VIEWS._distribution_system_catalogue(FakeModel())
+        self.assertEqual(result["distribution_system_count"], 1)
+        self.assertEqual(result["systems"][0]["name"], "Domestic cold water")
+        self.assertEqual(result["systems"][0]["assigned_member_count"], 2)
+        self.assertEqual(
+            result["systems"][0]["assigned_member_type_counts"],
+            {"IfcFlowFitting": 1, "IfcFlowSegment": 1},
+        )
+        self.assertEqual(result["port_connection_relationship_count"], 1)
+        self.assertEqual(result["port_to_element_relationship_count"], 1)
+
     def test_rejects_source_url_without_project_path(self):
         with self.assertRaisesRegex(ValueError, "Invalid source_page_url"):
             VIEWS._source_project_slug({"source_page_url": "https://example.com/model.ifc"})
