@@ -755,5 +755,46 @@ class ActionPlanDatasetTests(unittest.TestCase):
                 validate_record(record, root)
 
 
+class Phase3ReviewQueueSafeguardTests(unittest.TestCase):
+    def test_amatect_farmhouse_candidate_cannot_be_promoted_without_review_and_licence_clearance(self):
+        candidate_path = (
+            TEST_ROOT / "training" / "nextai" / "operator_phase3" / "review_queue"
+            / "AMATECT_FARMHOUSE_V001_FOUR_HOST_ARCHITECTURE_REVIEW.v1.json"
+        )
+        candidate = json.loads(candidate_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(
+            candidate["status"],
+            "DRAFT_FOR_HUMAN_VISUAL_AND_LICENCE_REVIEW_NOT_TRAINING_ELIGIBLE",
+        )
+        self.assertEqual(candidate["evidence_class"], "planning_supervision_candidate")
+        self.assertFalse(candidate["native_execution_claim"])
+        self.assertEqual(candidate["reference_group"]["source_pdf_sha256"],
+                         "5d3c5552f4fc5710e1bef0b92c6c5f35f460da47b22e7a80e9e4183b56dbfdbf")
+        self.assertEqual(candidate["reference_group"]["source_pdf_sha1"],
+                         "bea8a1911b9cebffadaebee5c603dfa360a41ece")
+        self.assertEqual(candidate["reference_group"]["source_license"], "CC BY-SA 3.0")
+        self.assertEqual(
+            candidate["reference_group"]["license_compatibility_status"],
+            "PENDING_EXPLICIT_PROJECT_COMPATIBILITY_REVIEW",
+        )
+        self.assertEqual(
+            {item["host"] for item in candidate["host_plans"]},
+            {"autocad", "revit", "freecad", "bimcraft"},
+        )
+        self.assertEqual(len(candidate["reference_group"]["source_images"]), 2)
+        for image in candidate["reference_group"]["source_images"]:
+            self.assertRegex(image["sha256"], r"^[0-9a-f]{64}$")
+        for host_plan in candidate["host_plans"]:
+            self.assertEqual(host_plan["proposed_actions"], [])
+            self.assertTrue(host_plan["plan_status"].startswith("STOPPED_PENDING_"))
+        self.assertEqual(candidate["reviewer"]["status"], "NOT_REVIEWED")
+        self.assertFalse(candidate["reviewer"]["approval_claimed"])
+        self.assertFalse(candidate["admission"]["positive_training_eligible"])
+        self.assertFalse(candidate["admission"]["admitted_to_train_validation_test"])
+
+
+
+
 if __name__ == "__main__":
     unittest.main()
