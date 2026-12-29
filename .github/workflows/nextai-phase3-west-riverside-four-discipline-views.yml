@@ -88,8 +88,19 @@ jobs:
               if not image_path.is_file() or image_path.stat().st_size == 0:
                   raise SystemExit(f"MISSING_VIEW_IMAGE: {view['view_png']}")
               view["image_sha256"] = hashlib.sha256(image_path.read_bytes()).hexdigest()
+              context_name = view.get("context_view_png")
+              view["context_image_sha256"] = None
+              if context_name:
+                  context_path = root / "views" / context_name
+                  if not context_path.is_file() or context_path.stat().st_size == 0:
+                      raise SystemExit(f"MISSING_CONTEXT_VIEW_IMAGE: {context_name}")
+                  view["context_image_sha256"] = hashlib.sha256(context_path.read_bytes()).hexdigest()
               rendered += 1
           report["rendered_view_count"] = rendered
+          report["context_overlay_count"] = sum(
+              1 for view in report["views"]
+              if view.get("architecture_context_status") == "RENDERED_DIAGNOSTIC_OVERLAY"
+          )
           report["nonrenderable_view_count"] = nonrenderable
           (root / "views" / "view-extraction-report.json").write_text(
               json.dumps(report, indent=2) + "\n"
@@ -98,11 +109,16 @@ jobs:
               "status": "PASS_REVIEW_ONLY" if nonrenderable == 0 else "PARTIAL_REVIEW_DIAGNOSTIC",
               "view_records": len(report["views"]),
               "rendered_images": rendered,
+              "context_overlay_images": report["context_overlay_count"],
               "nonrenderable_storeys": nonrenderable,
               "views": [
                   {"discipline": v["discipline"], "storey": v["storey"],
                    "status": v["view_status"], "segments": v["segment_count"],
                    "image_sha256": v["image_sha256"],
+                   "context_view_png": v.get("context_view_png"),
+                   "context_image_sha256": v.get("context_image_sha256"),
+                   "architecture_context_status": v.get("architecture_context_status"),
+                   "architecture_context_endpoint_containment_fraction": v.get("architecture_context_endpoint_containment_fraction"),
                    "geometry_skipped_sample": v.get("geometry_skipped_sample", [])[:5]}
                   for v in report["views"]
               ],
