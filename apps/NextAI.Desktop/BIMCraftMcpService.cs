@@ -652,9 +652,12 @@ public sealed class BIMCraftMcpService : IDisposable
             double depth = envelope.GetProperty("depth_mm").GetDouble();
             double wallHeight = plan.GetProperty("wall_height_mm").GetDouble();
             double wallThickness = plan.GetProperty("wall_thickness_mm").GetDouble();
+            double slabThickness = level.TryGetProperty("slab_thickness_mm", out JsonElement slabNode)
+                ? slabNode.GetDouble() : 150.0;
             JsonElement rooms = plan.GetProperty("rooms");
             if (rooms.ValueKind != JsonValueKind.Array || rooms.GetArrayLength() == 0 ||
-                width <= 0 || depth <= 0 || wallHeight <= 0 || wallThickness <= 0)
+                width <= 0 || depth <= 0 || wallHeight <= 0 ||
+                wallThickness <= 0 || !double.IsFinite(slabThickness) || slabThickness < 100 || slabThickness > 1500)
                 throw new InvalidDataException("BIMCraft storey dimensions and room programme must be positive and non-empty.");
             double offsetX = 0;
             double offsetY = 0;
@@ -682,7 +685,7 @@ public sealed class BIMCraftMcpService : IDisposable
             floorOpeningKeys[levelId] = new HashSet<string>(StringComparer.Ordinal);
             steps.Add(("level", new { elevation, name = nativeLevelName, extent = new[] { new[] { offsetX, offsetY }, new[] { offsetX + width, offsetY + depth } } }));
             steps.Add(("type", new { category = "wall", name = wallType, thickness = wallThickness }));
-            steps.Add(("type", new { category = "floor", name = floorType, thickness = wallThickness }));
+            steps.Add(("type", new { category = "floor", name = floorType, thickness = slabThickness }));
             var edges = new SortedDictionary<string, (double X1, double Y1, double X2, double Y2)>(StringComparer.Ordinal);
             foreach (JsonElement room in rooms.EnumerateArray())
             {
