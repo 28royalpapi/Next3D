@@ -1,0 +1,54 @@
+# IFC-Bench multi-building source review — 2026-12-29
+
+**Disposition: source candidates only. None of these model sets is user-approved or admitted to Phase 3 training.**
+
+This review expands the Phase 3 source inventory beyond the incomplete Innerscene 17 × 9 m drawing family. It examines project-specific model cards, project-specific licence files, model paths, byte sizes and immutable Hugging Face LFS object IDs. The exact pinned revisions and file identifiers are stored in `reference_source_registry.v1.json`.
+
+These are **IFC source models**, not original eight-sheet raster drawing bundles. They may provide a path to multi-discipline reference geometry, but only after a reproducible view-extraction process, source-model audit and user visual approval.
+
+## Candidate comparison
+
+| Candidate | Building / scope | Models | Project licence | Size of listed discipline models | Main limitation |
+|---|---|---|---|---:|---|
+| [DigitalHub](https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/digital_hub) | RWTH Aachen office building | Architecture, heating, plumbing, ventilation | MIT | 67,829,367 bytes | Storey coverage and alignment have not been verified from raw IFC files. |
+| [Duplex](https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/duplex) | Two-storey duplex, two twin houses | Architecture, combined MEP | CC BY 4.0 | 12,785,521 bytes | Combined MEP file; separate electrical/plumbing/heating/ventilation coverage is not established. |
+| [Dental clinic](https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/dental_clinic) | Two-storey redacted medical/dental clinic | Architecture, combined MEP, structure | CC BY 4.0 | 158,364,746 bytes | MEP systems are combined; no discipline-specific plan coverage has been verified. |
+| [West Riverside Hospital](https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/west_riverside_hospital) | Multi-storey hospital | Architecture, structure, mechanical, plumbing, electrical, fire alarm, sprinklers; IFC2X3 and IFC4 versions | CC BY 3.0 | 455,337,862 bytes | Different disciplines cover different numbers of levels; no IfcSpace elements exist. |
+
+## Provenance and licence notes
+
+### DigitalHub — office building
+The project card identifies four models from one RWTH Aachen University office building: architecture, MEP heating, MEP plumbing and MEP ventilation. The project-specific `license.txt` contains the MIT licence and copyright notice for the 2020 RWTH Aachen University E3D Institute of Energy Efficiency and Sustainable Building. The registry pins each model's object ID. The source model is not yet imported or checked for common floor alignment.
+
+### Duplex — twin houses
+The project card describes a two-storey duplex with two twin houses, and lists architecture and MEP models for the same project. Its project-specific licence file states CC BY 4.0 and attributes the test files to BSI (2020), buildingSMART International. The source directory also contains BOQ spreadsheets and product-data PDFs; review their individual provenance before using them as training references. The two IFC models total 12,785,521 bytes.
+
+### Dental clinic
+The project card describes a two-storey real clinic with medical, dental, pediatric and imaging suites, with identifying information redacted. It lists architecture, MEP and structure models. The licence file states CC BY 4.0 and attributes the test files to BSI (2020), buildingSMART International. The three model files total 158,364,746 bytes. This is a potential healthcare architecture/MEP reference, not a residential example.
+
+### West Riverside Hospital
+The project card and licence file identify the West Riverside Hospital IFC models, donated by Wawan Solihin and hosted by the OpenIFC Model Repository, University of Auckland. The project-specific licence is CC BY 3.0 with attribution; the licence file records confirmation by Professor Robert Amor on 1 April 2026.
+
+The model card reports these different level coverages: architecture 8 levels; mechanical 11; structural 15; plumbing 5; electrical 7; fire alarm 5; sprinklers 5. It provides both IFC2X3 and IFC4 versions. It also explicitly warns that no model contains `IfcSpace` elements, so room semantics cannot be inferred as though room objects were present. This is a strong candidate for systems and schema coverage, but only a common, verified storey subset can be paired across disciplines.
+
+## Candidate priorities for the next source-validation pass
+
+1. **Residential floor-plan reference:** use the existing approved Innerscene A-201/A-202 images as the starting point; the Duplex is the best small two-storey model candidate for a separately sourced twin-house comparison.
+2. **Separated services models:** DigitalHub is the smaller candidate with separate heating, plumbing and ventilation IFC files; Sixty5 adds separate electrical and plumbing models but lacks a complete active heating/cooling system.
+3. **Large coordination/model-interpretation coverage:** West Riverside provides the broadest declared discipline and IFC-schema range, but its differing level coverage and missing IfcSpace objects need special handling.
+4. **Healthcare building coverage:** Dental Clinic provides a second two-storey architecture/MEP/structure source family, subject to raw model inspection.
+
+These priorities are for source review only; they are not training labels or a claim that a source is suitable for every host.
+
+## Mandatory admission gates — still open
+
+- Verify the exact source-file revisions and licences at the pinned references when materializing data. Preserve required attribution.
+- Download and hash only the selected model files; do not add hundreds of megabytes of IFC binaries to the Next3D source repository.
+- Parse the actual IFC content to check units, spatial containment, storey names/elevations, element geometry, system connectivity and cross-discipline registration.
+- Select a common floor subset for each building and record any gaps; do not imply all disciplines cover every architectural floor.
+- Generate reference images from the original model using a reproducible, documented native-view extraction process. These are model-derived views, not the original 2D drawing sheets.
+- Visually inspect and obtain user approval for the exact images and source scope before using them as training inputs.
+- Create drawing-grounded interpretations and separate, independently reviewed action plans for AutoCAD, Revit, FreeCAD and BIMCraft using the actual target-host capability catalogues and exact schema hashes.
+- Keep planning supervision separate from execution evidence. Only real host sessions and verified receipts can prove native execution.
+
+**Current result:** five additional IFC-Bench source candidates are now indexed across the Sixty5, DigitalHub, Duplex, Dental Clinic and West Riverside groups. They improve our source options, but do not close the approved-image gap, do not satisfy the eight-sheet 2D MEP requirement by themselves, and do not make the Phase 3 planning dataset ready for Kaggle.
