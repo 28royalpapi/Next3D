@@ -91,9 +91,11 @@ Each record needs:
 - Exact dimension strings and where each is visible. Distinguish illegible or absent values from measured or confirmed values.
 - Units and confidence; explicit unknowns, questions and assumptions.
 - The linked Phase 3 principles that constrain the reconstruction.
-- A target-host-specific, dependency-ordered proposed action sequence.
-- Schema-valid arguments for every native tool call, expected postconditions and a proposed verification plan.
+- An explicit planning disposition (`actions_proposed` or `requires_clarification`) and a target-host-specific, dependency-ordered proposed action sequence.
+- Schema-valid arguments for every proposed native tool call, expected postconditions and a proposed verification plan.
 - Attributable human review: reviewer and timezone-aware review timestamp.
+
+A reviewed record may correctly contain zero native actions when a critical dimension, location, wall relationship, storey, service route or target-host capability is unknown. In that case set `planning_disposition.status=requires_clarification`, `mutation_permitted=false`, supply at least one specific question, retain the relevant item in `interpretation.unknowns`, and set `proposed_actions=[]`. This is a valid stop-and-ask planning target, not an execution failure. Mechanical MCH seed records are an exception: they still require their one controlled, schema-validated native create action. Never invent a dimension or coordinate just to make the action array non-empty.
 
 Do not silently infer scale, invent coordinates or fabricate a room ID. If a dimension, wall relationship, level, route or parameter is ambiguous, mark it as an unknown and request clarification; do not create downstream coordinate-dependent actions that assume its value.
 
