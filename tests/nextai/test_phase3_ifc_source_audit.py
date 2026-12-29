@@ -93,6 +93,13 @@ class Phase3IfcSourceAuditTests(unittest.TestCase):
         self.assertEqual(system["name"], "Domestic cold water")
         self.assertEqual(system["assigned_member_count"], 1)
         self.assertEqual(system["assigned_member_entity_counts"], {"IFCFLOWSEGMENT": 1})
+        catalogue = result["system_catalogue"]
+        self.assertEqual(catalogue["port_nesting_relationship_count"], 1)
+        self.assertEqual(catalogue["nested_port_count"], 1)
+        self.assertEqual(catalogue["port_parent_entity_counts"], {"IFCFLOWSEGMENT": 1})
+        self.assertEqual(catalogue["service_building_relationship_count"], 1)
+        self.assertEqual(catalogue["systems_linked_to_building_count"], 1)
+        self.assertEqual(catalogue["buildings_linked_to_systems"], ["DigitalHub"])
 
 
     def test_parses_ifc4_distribution_system_predefined_type(self):
@@ -105,11 +112,15 @@ DATA;
 #2=IFCOWNERHISTORY($,$,$,.NOCHANGE.,$,$,$,0);
 #3=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
 #4=IFCUNITASSIGNMENT((#3));
+#12=IFCBUILDING('building',#2,'DigitalHub',$,$,$,$,$,.ELEMENT.,$);
 #50=IFCDISTRIBUTIONSYSTEM('system',#2,'Heating distribution',$,'MEP',$,.ELEMENT.,.HEATING.);
 #51=IFCFLOWSEGMENT('flow',#2,'Heating pipe',$,$,#52,#53,$);
 #52=IFCLOCALPLACEMENT($,$);
 #53=IFCPRODUCTDEFINITIONSHAPE($,$,());
-#54=IFCRELASSIGNSTOGROUP('group',#2,$,$,(#51),#50);
+#54=IFCRELASSIGNSTOGROUP('group',#2,$,$,(#51),.NOTDEFINED.,#50);
+#55=IFCDISTRIBUTIONPORT('port',#2,'Port');
+#56=IFCRELNESTS('nest',#2,$,$,#51,(#55));
+#57=IFCRELSERVICESBUILDINGS('service',#2,$,$,#50,(#12));
 ENDSEC;
 END-ISO-10303-21;"""
         result = AUDITOR.parse_ifc_text(text, "ifc4-mep-test.ifc")
