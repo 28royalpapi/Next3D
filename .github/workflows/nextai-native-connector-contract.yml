@@ -33,6 +33,7 @@ on:
       - "tests/nextai/test_phase3_native_acceptance_gate.py"
       - "tests/nextai/test_phase3_multimodal_smoke_gate.py"
       - "tests/nextai/test_sketch_geometry_normalizer_contract.py"
+      - "tests/nextai/test_bimcraft_multistorey_architecture_compiler.py"
       - "tests/nextai/test_revit_mep_schematic_builder.py"
       - "tests/nextai/test_bimcraft_mep_command_surface.py"
       - "tests/nextai/test_phase3_reference_source_materializer.py"
@@ -68,6 +69,7 @@ on:
       - "tests/nextai/test_phase3_native_acceptance_gate.py"
       - "tests/nextai/test_phase3_multimodal_smoke_gate.py"
       - "tests/nextai/test_sketch_geometry_normalizer_contract.py"
+      - "tests/nextai/test_bimcraft_multistorey_architecture_compiler.py"
       - "training/nextai/kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb"
       - "training/nextai/train_nextai.py"
       - "training/nextai/kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb"
@@ -99,6 +101,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_phase3_native_acceptance_gate.py' -v
           python -m unittest discover -s tests/nextai -p 'test_phase3_multimodal_smoke_gate.py' -v
           python -m unittest discover -s tests/nextai -p 'test_sketch_geometry_normalizer_contract.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_bimcraft_multistorey_architecture_compiler.py' -v
           python -m unittest discover -s tests/nextai -p 'test_revit_mep_schematic_builder.py' -v
           python -m unittest discover -s tests/nextai -p 'test_bimcraft_mep_command_surface.py' -v
           python -m unittest discover -s tests/nextai -p 'test_phase3_reference_source_materializer.py' -v
