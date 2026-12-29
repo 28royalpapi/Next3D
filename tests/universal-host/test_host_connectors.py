@@ -63,6 +63,16 @@ class HostIdentityTests(unittest.TestCase):
         self.assertIn("SetBusy(true)", source)
         self.assertIn("SetBusy(false)", source)
 
+    def test_native_tool_palette_search_uses_plain_language_task_keywords(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeToolPaletteWindow.cs").read_text(encoding="utf-8")
+        self.assertIn("BuildToolSearchTerms", source)
+        self.assertIn("bungalow", source)
+        self.assertIn("dog leg landing", source)
+        self.assertIn("plumbing pipe water drainage", source)
+        self.assertIn("mechanical part component assembly", source)
+        self.assertIn("item.SearchTerms.IndexOf(filter", source)
+        self.assertIn("tool.HostId.Length + 1", source)
+
     def test_canonical_designer_credit_is_used_by_freecad_and_nextcad_patches(self):
         standalone = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
         patch = (ROOT / "patches/nextcad.patch").read_text(encoding="utf-8")
