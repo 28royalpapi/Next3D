@@ -1775,19 +1775,19 @@
       "architecture_context_overlay": true,
       "context_alignment_tolerance_m": 1,
       "visual_review": {
-        "status": "AI_ASSISTED_TECHNICAL_VISUAL_REVIEW_COMPLETE_CONTEXT_OVERLAY_REVIEW_PENDING",
+        "status": "AI_ASSISTED_TECHNICAL_VISUAL_REVIEW_COMPLETE_NOT_HUMAN_APPROVED",
         "review_file": "training/nextai/operator_phase3/reference_images/WEST_RIVERSIDE_MODEL_DERIVED_VIEW_TECHNICAL_REVIEW_2026-12-29.md",
         "extraction_run_id": 52467258803,
         "extraction_artifact_id": 18122313420,
         "dispositions": {
           "architecture_level_1": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
           "architecture_level_2": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
-          "hvac_level_1": "CONDITIONAL_DISCIPLINE_GEOMETRY_CANDIDATE",
-          "hvac_level_2": "WEAK_STANDALONE_CANDIDATE",
-          "plumbing_level_1": "EXCLUDED_FROM_POSITIVE_WHOLE_FLOOR_VISUAL_TRAINING",
-          "plumbing_level_2": "EXCLUDED_FROM_POSITIVE_WHOLE_FLOOR_VISUAL_TRAINING",
-          "electrical_level_1": "DEVICE_LOCATION_ONLY_CANDIDATE_NOT_CIRCUIT_PLAN",
-          "electrical_level_2": "DEVICE_LOCATION_ONLY_CANDIDATE_NOT_CIRCUIT_PLAN"
+          "hvac_level_1": "CONDITIONAL_ROUTING_GEOMETRY_CANDIDATE_IMPROVED_BY_ARCHITECTURE_CONTEXT",
+          "hvac_level_2": "WEAK_STANDALONE_CANDIDATE_REMAINS_SPARSE_WITH_CONTEXT",
+          "plumbing_level_1": "EXCLUDED_FROM_POSITIVE_WHOLE_FLOOR_VISUAL_TRAINING_AFTER_CONTEXT_REVIEW",
+          "plumbing_level_2": "EXCLUDED_FROM_POSITIVE_WHOLE_FLOOR_VISUAL_TRAINING_AFTER_CONTEXT_REVIEW",
+          "electrical_level_1": "LIMITED_DEVICE_LOCATION_CANDIDATE_ONLY_AFTER_CONTEXT_REVIEW",
+          "electrical_level_2": "LIMITED_DEVICE_LOCATION_CANDIDATE_ONLY_AFTER_CONTEXT_REVIEW"
         },
         "xy_registration_status": "BOUNDS_COMPATIBLE_COMMON_FRAME_PLAUSIBLE_DETAILED_SERVICE_TO_ROOM_ALIGNMENT_UNVERIFIED",
         "room_space_semantics": "NO_IFCSPACE_ENTITIES_OBSERVED",
@@ -1795,8 +1795,13 @@
           "Model-derived projections, not original 2D sheets.",
           "No IFCspace room identities.",
           "Bounds containment is not detailed geometry alignment or engineering coordination.",
-          "Visual assessment of diagnostic architecture-underlay overlays still pending."
-        ]
+          "Visual assessment of diagnostic architecture-underlay overlays still pending.",
+          "Architecture-context overlays improve spatial legibility for HVAC Level 1 and device locations but do not add dimensions, room names, circuit routes or verified service connectivity."
+        ],
+        "overlay_workflow_run_id": 52468911898,
+        "overlay_artifact_id": 18123231232,
+        "context_overlay_count": 6,
+        "total_rendered_image_count": 14
       }
     }
   ],
