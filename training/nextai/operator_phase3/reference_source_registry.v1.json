@@ -633,17 +633,57 @@
       "core_discipline_model_bytes": 67829367,
       "verified_source_facts": [
         "Project model card identifies architecture, MEP-heating, MEP-plumbing and MEP-ventilation models for one RWTH Aachen office building.",
-        "Project-specific license.txt provides the MIT grant and identifies RWTH Aachen University E3D Institute as copyright holder."
+        "Project-specific license.txt provides the MIT grant and identifies RWTH Aachen University E3D Institute as copyright holder.",
+        "The first 80,000 bytes of the architecture IFC header and data identify IFC4, Autodesk Revit 2019 (DEU), project DigitalHUB Liegenschaft, building DigitalHub and metre/square-metre/cubic-metre units.",
+        "The same inspected range contains three IfcBuildingStorey records (B01_OKRD -3.37 m, E00_OKRD -0.15 m, E01_OKRD 3.75 m) and 12 IfcSpace records; these are observed minimum counts, not a complete building inventory."
       ],
       "known_limitations": [
         "The model set is IFC, not an original eight-sheet 2D drawing package.",
         "Per-storey and cross-discipline geometry alignment has not yet been verified from raw IFC geometry.",
         "No source model has yet been imported or independently reconstructed in any of the four NextAI target hosts.",
-        "No model-derived images or action-plan labels have been generated or visually reviewed."
+        "No model-derived images or action-plan labels have been generated or visually reviewed.",
+        "Only the first 80 KB of the 9.0 MB architecture IFC has been inspected; the full storey list and geometry inventory remain unverified. Heating, plumbing and ventilation file contents have not yet been raw-parsed."
       ],
       "status": "CANDIDATE_PENDING_SOURCE_MODEL_INSPECTION_AND_USER_VISUAL_REVIEW",
       "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
-      "positive_training_eligible": false
+      "positive_training_eligible": false,
+      "raw_source_inspection": {
+        "architecture_file": "arc.ifc",
+        "total_file_bytes": 9022255,
+        "inspected_range": {
+          "offset": 0,
+          "bytes": 80000
+        },
+        "complete_read": false,
+        "schema": "IFC4",
+        "exporter": "Autodesk Revit 2019 (DEU)",
+        "project_name": "2018_01 / DigitalHUB Liegenschaft",
+        "building_name": "DigitalHub",
+        "units": {
+          "length": "METRE",
+          "area": "SQUARE_METRE",
+          "volume": "CUBIC_METRE"
+        },
+        "observed_storeys": [
+          {
+            "name": "B01_OKRD",
+            "elevation_m": -3.37
+          },
+          {
+            "name": "E00_OKRD",
+            "elevation_m": -0.15
+          },
+          {
+            "name": "E01_OKRD",
+            "elevation_m": 3.75
+          }
+        ],
+        "observed_entity_occurrences": {
+          "IFCSPACE": 12,
+          "IFCBUILDINGSTOREY": 3
+        },
+        "complete_storey_and_element_inventory": false
+      }
     },
     {
       "id": "ifc-bench-duplex-twin-houses",
@@ -684,17 +724,88 @@
       "verified_source_facts": [
         "Project card describes a two-storey duplex apartment building with two twin houses.",
         "Project card identifies separate architecture and MEP IFC models for the same house project.",
-        "Project-specific licence file states CC BY 4.0 and names buildingSMART International as source/copyright attribution."
+        "Project-specific licence file states CC BY 4.0 and names buildingSMART International as source/copyright attribution.",
+        "Raw IFC text was read across the complete 1,656,153-byte architecture file: IFC2X3; metric metre/square-metre/cubic-metre units; four IfcBuildingStorey records at T/FDN -1.25 m, Level 1 0.0 m, Level 2 3.1 m and Roof 6.0 m.",
+        "Raw architecture IFC entity counts include 21 IfcSpace, 56 IfcWallStandardCase, 14 IfcDoor, 24 IfcWindow, 2 IfcStair, 21 IfcSlab, 1 IfcRoof and 8 IfcBeam records.",
+        "The MEP file header identifies IFC2X3 and Autodesk Revit MEP 2011; sampled sections contain flow-segment, flow-fitting and flow-controller entities. The MEP file has not been parsed end-to-end."
       ],
       "known_limitations": [
         "The MEP model is a single combined IFC file; separate electrical, plumbing, heating and ventilation file completeness is not established by the card.",
         "Per-floor and per-system coverage requires raw IFC inspection.",
         "Supplementary BOQ and product-data PDFs have not been reviewed individually for their own rights and must not automatically inherit the IFC licence.",
-        "No original raster drawing sheets or four-host reconstructions have been admitted."
+        "No original raster drawing sheets or four-host reconstructions have been admitted.",
+        "Although the architecture IFC was fully inspected, only selected ranges of the 11.1 MB MEP IFC have been read; the complete MEP storey, system and geometry coverage is not yet established."
       ],
       "status": "CANDIDATE_PENDING_SOURCE_MODEL_INSPECTION_AND_USER_VISUAL_REVIEW",
       "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
-      "positive_training_eligible": false
+      "positive_training_eligible": false,
+      "raw_source_inspection": {
+        "architecture_file": "arc.ifc",
+        "bytes_read": 1656153,
+        "total_file_bytes": 1656153,
+        "complete_read": true,
+        "schema": "IFC2X3",
+        "units": {
+          "length": "METRE",
+          "area": "SQUARE_METRE",
+          "volume": "CUBIC_METRE"
+        },
+        "storeys": [
+          {
+            "name": "T/FDN",
+            "elevation_m": -1.25
+          },
+          {
+            "name": "Level 1",
+            "elevation_m": 0
+          },
+          {
+            "name": "Level 2",
+            "elevation_m": 3.1
+          },
+          {
+            "name": "Roof",
+            "elevation_m": 6.00000000000039
+          }
+        ],
+        "entity_occurrences": {
+          "IFCSPACE": 21,
+          "IFCWALLSTANDARDCASE": 56,
+          "IFCDOOR": 14,
+          "IFCWINDOW": 24,
+          "IFCSTAIR": 2,
+          "IFCSLAB": 21,
+          "IFCROOF": 1,
+          "IFCBEAM": 8
+        },
+        "mep_file_sample": {
+          "file": "mep.ifc",
+          "total_file_bytes": 11129368,
+          "read_ranges": [
+            {
+              "offset": 0,
+              "bytes": 80000
+            },
+            {
+              "offset": 80000,
+              "bytes": 80000
+            },
+            {
+              "offset": 11049368,
+              "bytes": 80000
+            }
+          ],
+          "schema": "IFC2X3",
+          "exporter": "Autodesk Revit MEP 2011 - 1.0",
+          "observed_entity_types": [
+            "IFCFLOWSEGMENT",
+            "IFCFLOWFITTING",
+            "IFCFLOWCONTROLLER",
+            "IFCSPACE"
+          ],
+          "complete_file_inspection": false
+        }
+      }
     },
     {
       "id": "ifc-bench-dental-clinic",
