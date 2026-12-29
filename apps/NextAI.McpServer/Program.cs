@@ -697,6 +697,9 @@ internal static class Program
             planning_only = true,
             mutation_permitted = false,
             requested_services = requested,
+            host_specific_live_tools = host == "bimcraft"
+                ? live.Select(DescribeLiveTool).ToArray()
+                : Array.Empty<object>(),
             architecture = new
             {
                 compiled_payload_json = compiledArchitecture,
