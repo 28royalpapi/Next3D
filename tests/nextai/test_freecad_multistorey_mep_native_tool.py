@@ -20,10 +20,14 @@ validate_multistorey_mep_package = DISPATCHER.validate_multistorey_mep_package
 def _valid_package():
     services = ["electrical", "mechanical", "plumbing"]
     levels = [
-        {"level_id": "ground", "level_name": "Ground Floor", "finished_floor_elevation_mm": 0, "floor_plate": {
+        {"level_id": "ground", "level_name": "Ground Floor", "finished_floor_elevation_mm": 0,
+         "floor_to_floor_height_mm": 3200, "clear_ceiling_height_mm": 2800,
+         "ceiling_service_zone_mm": 200, "slab_thickness_mm": 200, "floor_plate": {
             "x_mm": 0, "y_mm": 0, "width_mm": 10000, "depth_mm": 8000,
         }, "sheets": []},
-        {"level_id": "first", "level_name": "First Floor", "finished_floor_elevation_mm": 3200, "floor_plate": {
+        {"level_id": "first", "level_name": "First Floor", "finished_floor_elevation_mm": 3200,
+         "floor_to_floor_height_mm": 3000, "clear_ceiling_height_mm": 2600,
+         "ceiling_service_zone_mm": 200, "slab_thickness_mm": 200, "floor_plate": {
             "x_mm": 0, "y_mm": 0, "width_mm": 10000, "depth_mm": 8000,
         }, "sheets": []},
     ]
@@ -105,6 +109,20 @@ class FreeCADMultiStoreyMepNativeToolTests(unittest.TestCase):
         package = _valid_package()
         package["sheets"][0]["level_name"] = "First Floor"
         with self.assertRaisesRegex(ValueError, "level_name differs from its approved building-level metadata"):
+            validate_multistorey_mep_package(package)
+
+    def test_package_rejects_inconsistent_vertical_stack_and_service_zone(self):
+        package = _valid_package()
+        package["drawings_by_level"][1]["finished_floor_elevation_mm"] = 3400
+        for sheet in package["sheets"]:
+            if sheet["level_id"] == "first":
+                sheet["finished_floor_elevation_mm"] = 3400
+        with self.assertRaisesRegex(ValueError, "vertically inconsistent"):
+            validate_multistorey_mep_package(package)
+
+        package = _valid_package()
+        package["drawings_by_level"][0]["ceiling_service_zone_mm"] = 500
+        with self.assertRaisesRegex(ValueError, "service zone and slab exceed"):
             validate_multistorey_mep_package(package)
 
     def test_package_rejects_duplicate_storey_discipline_pair(self):
