@@ -799,6 +799,23 @@ class Phase3ReviewQueueSafeguardTests(unittest.TestCase):
         for host_plan in candidate["host_plans"]:
             self.assertEqual(host_plan["proposed_actions"], [])
             self.assertTrue(host_plan["plan_status"].startswith("STOPPED_PENDING_"))
+            inspection = host_plan["non_mutating_preflight"]
+            self.assertIn("read_only", inspection.get("discovery_sequence", [{}])[0] if host_plan["host"] == "bimcraft" else inspection)
+            if host_plan["host"] == "bimcraft":
+                self.assertEqual(
+                    [item["tool_id"] for item in inspection["discovery_sequence"]],
+                    ["bimcraft.desktop_context", "bimcraft.inspect_model", "bimcraft.list_commands"],
+                )
+                self.assertTrue(all(item["read_only"] and item["arguments"] == {} for item in inspection["discovery_sequence"]))
+                self.assertTrue(inspection["schema_hash_status"].startswith("CAPTURE_FROM_LIVE_"))
+            else:
+                self.assertTrue(inspection["read_only"])
+                self.assertEqual(inspection["arguments"], {})
+                self.assertEqual(inspection["input_schema"], {
+                    "type": "object", "properties": {}, "additionalProperties": False
+                })
+                self.assertTrue(inspection["schema_hash_status"].startswith("CAPTURE_FROM_LIVE_"))
+            self.assertEqual(inspection["mutation"], "NONE")
         self.assertEqual(candidate["reviewer"]["status"], "NOT_REVIEWED")
         self.assertFalse(candidate["reviewer"]["approval_claimed"])
         self.assertFalse(candidate["admission"]["positive_training_eligible"])
