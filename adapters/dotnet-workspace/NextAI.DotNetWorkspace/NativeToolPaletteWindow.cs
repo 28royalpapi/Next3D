@@ -206,8 +206,8 @@ public sealed class NativeToolPaletteWindow : Window
         if (hostId.Length == 0) return;
         string connection = ReadString(root, "connection", "unknown connection state");
         string product = ReadString(root, "product", ReadString(root, "product_name", hostId));
-        string version = ReadString(root, "application_version", "unknown version");
-        _hostStatuses.Add(hostId.ToUpperInvariant() + ": " + connection + " • " + product + " " + version);
+        string applicationVersionText = ReadString(root, "application_version", "unknown version");
+        _hostStatuses.Add(hostId.ToUpperInvariant() + ": " + connection + " • " + product + " " + applicationVersionText);
         if (root.TryGetProperty("available_native_tools", out JsonElement tools) &&
             tools.ValueKind == JsonValueKind.Array)
         {
