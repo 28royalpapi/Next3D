@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import ctypes
+import os
 import sys
 
 
@@ -68,6 +70,64 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
             "toolbar_action_count": 0,
         }
 
+    def capture_native_viewport(document_id):
+        """Return only the active document MDI widget HWND, never the FreeCAD main frame."""
+        if os.name != "nt" or not document_id:
+            return None
+        try:
+            gui_document = Gui.activeDocument()
+            if gui_document is None or App.ActiveDocument is None:
+                return None
+            active_view = gui_document.activeView()
+            if active_view is None:
+                return None
+
+            main_window = Gui.getMainWindow()
+            if main_window is None:
+                return None
+            main_handle = int(main_window.winId())
+            active_subwindow = None
+            for mdi_area in main_window.findChildren(QtWidgets.QMdiArea):
+                candidate = mdi_area.activeSubWindow()
+                if candidate is not None and candidate.widget() is not None:
+                    active_subwindow = candidate
+                    break
+            if active_subwindow is None:
+                return None
+
+            viewport_widget = active_subwindow.widget()
+            if viewport_widget is None or viewport_widget is main_window:
+                return None
+            if not viewport_widget.isVisible():
+                return None
+            window_handle = int(viewport_widget.winId())
+            if window_handle == 0 or window_handle == main_handle:
+                return None
+
+            owner_pid = ctypes.c_ulong(0)
+            user32 = ctypes.WinDLL("user32", use_last_error=True)
+            user32.GetWindowThreadProcessId(
+                ctypes.c_void_p(window_handle), ctypes.byref(owner_pid)
+            )
+            if owner_pid.value != os.getpid():
+                return None
+
+            return {
+                "host_id": "freecad",
+                "document_id": document_id,
+                "session_id": NATIVE_ACTION_SESSION_ID,
+                "window_handle": "0x%X" % window_handle,
+                "process_id": os.getpid(),
+                "window_kind": "viewport_child",
+                "is_verified_viewport": True,
+                "visible": True,
+                "verification_source": "active_freecad_document_mdi_widget",
+                "widget_class": type(viewport_widget).__name__,
+            }
+        except Exception:
+            # A host without a verifiable active MDI viewport stays unattached.
+            return None
+
     state = {"busy": False, "native_ui_catalog": native_ui_catalog}
 
     def progress(step, total, tool_name):
@@ -86,6 +146,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                 available_native_tools=build_native_action_tools(),
                 document_id=document_id,
                 session_id=NATIVE_ACTION_SESSION_ID,
+                native_viewport=capture_native_viewport(document_id),
             )
             if state["busy"]:
                 return
