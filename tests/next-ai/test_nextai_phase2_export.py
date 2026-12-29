@@ -39,7 +39,24 @@ class Phase2LocalModelRecoveryTests(unittest.TestCase):
             "phase2_resume_optimizer_state_restored": True,
             "vision_encoder_lora_adapted": True,
             "test_set_used_for_training": False,
-            "data_integrity": {"status": "PASS"},
+            "data_integrity": {
+                "status": "PASS",
+                "splits": {
+                    "train": {"records": 11454},
+                    "validation": {"records": 1667},
+                    "test": {"records": 1572},
+                },
+            },
+            "train_records": 11454,
+            "validation_records": 1667,
+            "held_out_test_records": 1572,
+            "initial_adapter_fingerprint": {
+                "adapter_config_sha256": MODULE.ADAPTER_CONFIG_SHA256,
+                "adapter_weights_sha256": MODULE.PHASE1_ADAPTER_WEIGHTS_SHA256,
+                "adapter_weights_file": "adapter_model.safetensors",
+                "base_model_name_or_path": MODULE.BASE_MODEL,
+            },
+            "vision_encoder_weights_frozen": False,
             "validation_metrics_by_domain": {
                 "status": "PENDING_POST_TRAINING_EVALUATION"
             },
@@ -53,7 +70,10 @@ class Phase2LocalModelRecoveryTests(unittest.TestCase):
             "phase2_optimizer_steps_target": 10000,
             "cumulative_optimizer_step_target": 16000,
             "initial_adapter_fingerprint": {
-                "base_model_name_or_path": MODULE.BASE_MODEL
+                "adapter_config_sha256": MODULE.ADAPTER_CONFIG_SHA256,
+                "adapter_weights_sha256": MODULE.PHASE1_ADAPTER_WEIGHTS_SHA256,
+                "adapter_weights_file": "adapter_model.safetensors",
+                "base_model_name_or_path": MODULE.BASE_MODEL,
             },
         }
         resume_receipt = {
@@ -113,6 +133,8 @@ class Phase2LocalModelRecoveryTests(unittest.TestCase):
             "training_config.json": training_config_bytes,
             "phase2-resume-receipt.json": receipt_bytes,
             **{f"adapter/{name}": data for name, data in adapter_files.items()},
+            "checkpoints/checkpoint-10000/adapter_config.json": adapter_files["adapter/adapter_config.json"],
+            "checkpoints/checkpoint-10000/adapter_model.safetensors": adapter_files["adapter/adapter_model.safetensors"],
         }
         prefix = MODULE.OUTPUT_PREFIX
         with tempfile.TemporaryDirectory() as temp:
@@ -143,6 +165,7 @@ class Phase2LocalModelRecoveryTests(unittest.TestCase):
             self.assertEqual(manifest["export_status"], "SOURCE_VERIFIED_EXPORT_NOT_RUN")
             self.assertTrue((output / "adapter" / "adapter_model.safetensors").is_file())
             self.assertFalse((output / "training-output" / "checkpoints").exists())
+            self.assertFalse((output / "evidence" / "adapter_model.safetensors").exists())
             self.assertEqual(
                 manifest["release_status"],
                 "BLOCKED_PENDING_MODEL_EXPORT_PHASE3_AND_POST_TRAINING_EVALUATION",
