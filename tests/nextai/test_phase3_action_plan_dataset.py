@@ -817,6 +817,19 @@ class Phase3ReviewQueueSafeguardTests(unittest.TestCase):
             [553, 477],
         )
         self.assertEqual(
+            source_cad["vector_audit"]["sha256"],
+            "20b12f9413c9b408e913e5898872a41fd7dbd178f5bc9b0872b0fb4207a43c13",
+        )
+        self.assertEqual(
+            source_cad["vector_audit"]["sheets"][0]["hatches"],
+            1,
+        )
+        self.assertEqual(
+            source_cad["vector_audit"]["sheets"][1]["ellipses"],
+            1,
+        )
+        self.assertEqual(source_cad["vector_audit"]["bytes"], 1031803)
+        self.assertEqual(
             source_cad["vector_audit"]["proposed_local_footprint_mm"],
             {"width": 9753.6, "depth": 4876.8},
         )
