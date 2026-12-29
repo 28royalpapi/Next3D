@@ -857,6 +857,15 @@ internal static class Program
         object[] bimCraftMepCoverage = host == "bimcraft"
             ? DescribeBimCraftDisciplineCoverage(requestedMep, bimCraftCommands)
             : Array.Empty<object>();
+        var bimCraftCommandsById = bimCraftCommands.ToDictionary(command => command.CommandId, StringComparer.Ordinal);
+        bool bimCraftMepCommandFound = host == "bimcraft" && requestedMep.Any(discipline =>
+            BimCraftCommandsForDiscipline(discipline).Any(bimCraftCommandsById.ContainsKey));
+        bool bimCraftMepExecutionReady = host == "bimcraft" && requestedMep.Any(discipline =>
+            BimCraftCommandsForDiscipline(discipline).Any(id =>
+                bimCraftCommandsById.TryGetValue(id, out BimCraftCommandInfo? command) &&
+                command.RegistrationKind == "edit" &&
+                command.Undoable == true &&
+                HasJsonObjectParameterSchema(command.Parameters)));
 
         return new
         {
@@ -892,14 +901,10 @@ internal static class Program
                 requested_disciplines = requestedMep,
                 live_tools = mepTools,
                 bimcraft_command_coverage = bimCraftMepCoverage,
-                available = mepTools.Length > 0 || bimCraftMepCoverage.Any(item =>
-                    JsonDocument.Parse(JsonSerializer.Serialize(item)).RootElement
-                        .GetProperty("direct_typed_execution_ready").GetBoolean()),
+                available = mepTools.Length > 0 || bimCraftMepExecutionReady,
                 status = requestedMep.Length == 0 ? "not_requested" :
                     mepTools.Length > 0 ? "separate_approval_gated_actions" :
-                    host == "bimcraft" && bimCraftMepCoverage.Any(item =>
-                        JsonDocument.Parse(JsonSerializer.Serialize(item)).RootElement
-                            .GetProperty("live_native_command_found").GetBoolean())
+                    bimCraftMepCommandFound
                         ? "live_bimcraft_commands_found_but_coordinated_typed_execution_not_ready"
                         : "no_matching_live_host_tool"
             },
