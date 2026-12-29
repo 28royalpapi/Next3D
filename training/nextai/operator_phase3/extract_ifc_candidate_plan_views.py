@@ -144,6 +144,13 @@ def _storey_assignments(model):
         if name.casefold() not in TARGET_STOREYS:
             continue
         storeys[storey.id()] = storey
+    # IFC2X3 commonly decomposes a storey into IfcSpace objects via
+    # IfcRelAggregates, while contained building elements use
+    # IfcRelContainedInSpatialStructure. Collect both relationships.
+    for relation in model.by_type("IfcRelAggregates"):
+        storey = relation.RelatingObject
+        if storey and storey.id() in storeys:
+            assigned[storey.id()].extend(list(relation.RelatedObjects or []))
     for relation in model.by_type("IfcRelContainedInSpatialStructure"):
         storey = relation.RelatingStructure
         if storey and storey.id() in storeys:
@@ -196,7 +203,7 @@ def _geometry_for_storey(ifcopenshell, model, products, storey, discipline: str)
                 max_x = max(point[0] for point in vertices)
                 min_y = min(point[1] for point in vertices)
                 max_y = max(point[1] for point in vertices)
-                name = (product.Name or "").strip()
+                name = (getattr(product, "LongName", None) or product.Name or "").strip()
                 if name and max_x > min_x and max_y > min_y:
                     space_labels.append({
                         "name": name,
