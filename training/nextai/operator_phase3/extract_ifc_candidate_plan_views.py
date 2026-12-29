@@ -296,6 +296,10 @@ def _elevation_to_metres(elevation: float | None, unit_scale: float) -> float:
     return float(elevation or 0.0) * float(unit_scale)
 
 
+def _view_status(segments: list[Any]) -> str:
+    return "RENDERED_REVIEW_CANDIDATE" if segments else "NO_RENDERABLE_GEOMETRY"
+
+
 def _resolve_view_mode(discipline: str, override: str | None = None) -> str:
     """Choose section or XY-footprint projection from explicit source geometry evidence."""
     if override is not None:
@@ -509,7 +513,8 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                 image_stem = f"{display_discipline}-{storey.Name.strip().lower().replace(' ', '-')}"
                 png_path = output / f"{image_stem}.png"
                 svg_path = output / f"{image_stem}.svg"
-                renderable = bool(detail["segments"])
+                view_status = _view_status(detail["segments"])
+                renderable = view_status == "RENDERED_REVIEW_CANDIDATE"
                 if renderable:
                     _render_view(
                         png_path, svg_path,
@@ -533,7 +538,7 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                     "cut_plane_z_m": detail["plane_z_m"],
                     "view_png": png_path.name if renderable else None,
                     "view_svg": svg_path.name if renderable else None,
-                    "view_status": "RENDERED_REVIEW_CANDIDATE" if renderable else "NO_RENDERABLE_GEOMETRY",
+                    "view_status": view_status,
                     "segment_count": len(detail["segments"]),
                     "geometry_success_count": detail["geometry_success_count"],
                     "assigned_product_count": detail["assigned_product_count"],
