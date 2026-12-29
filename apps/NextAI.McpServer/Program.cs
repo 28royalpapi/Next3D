@@ -1236,7 +1236,7 @@ internal static class Program
                     host == "freecad" && multiStoreyMepRequested ? "freecad.create_multistorey_mep_sheets" :
                     host + ".create_mep_schematic",
                 required_native_tool_available = host == "bimcraft"
-                    ? bimCraftExecuteTool is not null && bimCraftMepAllDisciplinesFound
+                    ? bimCraftExecuteTool is not null && bimCraftMepExecutionReady
                     : host == "freecad" && multiStoreyMepRequested
                         ? freecadMultiStoreyMepTool is not null
                         : mepSchematicTool is not null,
@@ -1249,7 +1249,7 @@ internal static class Program
                 execution_profile = mepExecutionProfile,
                 bimcraft_command_coverage = bimCraftMepCoverage,
                 available = requestedMep.Length > 0 && (host == "bimcraft"
-                    ? bimCraftMepAllDisciplinesFound && bimCraftExecuteTool is not null
+                    ? bimCraftMepExecutionReady && bimCraftExecuteTool is not null
                     : host == "freecad" && multiStoreyMepRequested
                         ? freecadMultiStoreyMepTool is not null
                         : mepSchematicTool is not null),
@@ -1262,16 +1262,27 @@ internal static class Program
                         ? "multi_storey_mep_tool_unavailable"
                     : host != "bimcraft" && mepSchematicTool is not null
                         ? multiStoreyMepRequested ? "per_storey_actions_only" : "separate_approval_gated_actions" :
-                    host == "bimcraft" && bimCraftMepAllDisciplinesFound && bimCraftExecuteTool is not null
-                        ? "live_native_mep_command_route_available_but_uncoordinated"
-                        : host == "bimcraft" && bimCraftMepCommandFound
-                            ? "partial_live_native_mep_discipline_coverage"
-                            : host == "bimcraft" && bimCraftMepAllDisciplinesFound
-                                ? "all_live_discipline_commands_found_but_generic_execute_tool_unavailable"
-                                : "no_exact_live_host_mep_tool"
+                    host == "bimcraft" && bimCraftMepExecutionReady && bimCraftExecuteTool is not null
+                        ? "live_typed_native_mep_action_route_available_but_uncoordinated"
+                        : host == "bimcraft" && bimCraftMepAllDisciplinesFound
+                            ? "live_commands_found_but_typed_undoable_execution_not_ready"
+                            : host == "bimcraft" && bimCraftMepCommandFound
+                                ? "partial_live_mep_discipline_coverage"
+                                : host == "bimcraft" && bimCraftExecuteTool is null
+                                    ? "bimcraft_execute_tool_unavailable"
+                                    : "no_exact_live_host_mep_tool"
             },
-            sequence = host == "freecad" && multiStoreyMepRequested && freecadMultiStoreyMepTool is not null
+            sequence = host == "bimcraft" && requestedMep.Length > 0 && !bimCraftMepExecutionReady
                 ? new[]
+                {
+                    "Resolve every unknown or assumed critical input.",
+                    "Inspect BIMCraft's live command catalogue and exact execute tool schema.",
+                    "Do not submit MEP actions while any requested discipline lacks a typed, undoable parameter schema.",
+                    "Upgrade the BIMCraft native connector to publish typed command schemas and verified undo receipts for every requested MEP discipline.",
+                    "Re-run the building execution preflight before preparing any MEP proposals."
+                }
+                : host == "freecad" && multiStoreyMepRequested && freecadMultiStoreyMepTool is not null
+                    ? new[]
                 {
                     "Resolve every unknown or assumed critical input.",
                     "Inspect the active FreeCAD document and refresh exact live tool schemas.",
