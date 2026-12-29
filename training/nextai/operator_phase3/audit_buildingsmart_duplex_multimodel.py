@@ -131,6 +131,14 @@ def build_type_index(model):
     return result
 
 
+def count_by_type(model, type_name: str) -> int:
+    """Return zero for entity classes not defined in this IFC schema version."""
+    try:
+        return len(model.by_type(type_name))
+    except (RuntimeError, ValueError):
+        return 0
+
+
 def inventory_model(model, discipline: str) -> dict:
     import ifcopenshell.util.unit
 
@@ -235,13 +243,13 @@ def inventory_model(model, discipline: str) -> dict:
             kind: values[:150] for kind, values in sorted(named_elements.items())
         },
         "global_ids": sorted(global_ids),
-        "ifc_system_count": len(model.by_type("IfcSystem")),
-        "ifc_zone_count": len(model.by_type("IfcZone")),
-        "ifc_distribution_port_count": len(model.by_type("IfcDistributionPort")),
-        "ifc_rel_assigns_to_group_count": len(model.by_type("IfcRelAssignsToGroup")),
-        "ifc_rel_connects_ports_count": len(model.by_type("IfcRelConnectsPorts")),
-        "ifc_rel_connects_port_to_element_count": len(model.by_type("IfcRelConnectsPortToElement")),
-        "ifc_rel_nests_count": len(model.by_type("IfcRelNests")),
+        "ifc_system_count": count_by_type(model, "IfcSystem"),
+        "ifc_zone_count": count_by_type(model, "IfcZone"),
+        "ifc_distribution_port_count": count_by_type(model, "IfcDistributionPort"),
+        "ifc_rel_assigns_to_group_count": count_by_type(model, "IfcRelAssignsToGroup"),
+        "ifc_rel_connects_ports_count": count_by_type(model, "IfcRelConnectsPorts"),
+        "ifc_rel_connects_port_to_element_count": count_by_type(model, "IfcRelConnectsPortToElement"),
+        "ifc_rel_nests_count": count_by_type(model, "IfcRelNests"),
     }
 
 
