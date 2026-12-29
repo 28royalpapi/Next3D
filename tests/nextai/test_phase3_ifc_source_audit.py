@@ -39,6 +39,11 @@ DATA;
 #42=IFCLOCALPLACEMENT($,$);
 #43=IFCPRODUCTDEFINITIONSHAPE($,$,());
 #44=IFCRELCONTAINEDINSPATIALSTRUCTURE('rel2',#2,$,$,(#41),#11);
+#50=IFCSYSTEM('system',#2,'Domestic cold water',$,$,$,.ELEMENT.);
+#51=IFCFLOWSEGMENT('flow',#2,'Pipe segment',$,$,#52,#53,$);
+#52=IFCLOCALPLACEMENT($,$);
+#53=IFCPRODUCTDEFINITIONSHAPE($,$,());
+#54=IFCRELASSIGNSTOGROUP('group',#2,$,$,(#51),#50);
 ENDSEC;
 END-ISO-10303-21;
 """
@@ -77,6 +82,17 @@ class Phase3IfcSourceAuditTests(unittest.TestCase):
         entity = list(AUDITOR.iter_step_entities(text))[0]
         self.assertEqual(entity[2][2], "'Wall, (curved)'")
         self.assertEqual(AUDITOR.step_string(entity[2][2]), "Wall, (curved)")
+
+
+    def test_parses_ifc2x3_system_groups_and_member_counts(self):
+        result = AUDITOR.parse_ifc_text(FIXTURE, "duplex-mep-test.ifc")
+        catalogue = result["system_catalogue"]
+        self.assertEqual(catalogue["system_entity_count"], 1)
+        system = catalogue["systems"][0]
+        self.assertEqual(system["entity_type"], "IFCSYSTEM")
+        self.assertEqual(system["name"], "Domestic cold water")
+        self.assertEqual(system["assigned_member_count"], 1)
+        self.assertEqual(system["assigned_member_entity_counts"], {"IFCFLOWSEGMENT": 1})
 
     def test_rejects_truncated_ifc_files(self):
         with self.assertRaisesRegex(ValueError, "truncated"):
