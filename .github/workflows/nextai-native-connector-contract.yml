@@ -274,11 +274,18 @@ jobs:
           if ($responses[10].id -ne 11 -or $responses[10].result.isError -or $executionPlan.schema_version -ne "nextai.building-execution-plan.v1") { throw "Building execution-plan preflight did not return a valid read-only plan." }
           if ($executionPlan.mutation_permitted -ne $false -or $executionPlan.architecture.compiled_payload_json -eq $null) { throw "Building execution-plan preflight did not compile the architectural payload safely." }
           if ($executionPlan.architecture.execution_profile.mode -ne "editable_2d_multi_storey_drawing" -or
-              "autocad.create_floor_plan" -notin $executionPlan.architecture.execution_profile.live_tool_ids -or
+              $executionPlan.architecture.execution_profile.live_tool_ids.Count -ne 0 -or
+              $executionPlan.architecture.status -ne "compiled_but_host_tool_unavailable" -or
               "roof_geometry" -notin $executionPlan.architecture.untranslated_intent_sections -or
               "levels[].slab_thickness_mm/native_floor_slabs" -notin $executionPlan.architecture.untranslated_intent_sections -or
               "vertical_circulation/3d_stair_geometry" -notin $executionPlan.architecture.untranslated_intent_sections) {
-            throw "AutoCAD multi-storey capability profile did not separate 2D plan/stair details from unbuilt 3D elements."
+            $profileDiagnostic = @{
+              profile = $executionPlan.architecture.execution_profile
+              status = $executionPlan.architecture.status
+              untranslated = $executionPlan.architecture.untranslated_intent_sections
+              host_connected = $executionPlan.host_connected
+            } | ConvertTo-Json -Depth 20 -Compress
+            throw "AutoCAD multi-storey offline preflight profile is invalid: $profileDiagnostic"
           }
           if ($executionPlan.mep.execution_profile.mode -ne "unavailable" -or
               "electrical" -notin $executionPlan.mep.requested_disciplines -or
