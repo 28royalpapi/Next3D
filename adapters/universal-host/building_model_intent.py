@@ -168,8 +168,12 @@ def validate_building_model_intent(spec: Mapping[str, Any]) -> dict[str, Any]:
     if mode not in ALLOWED_MODES:
         raise BuildingModelIntentError("three_dimensional_intent.mode is unsupported.")
     objects = three_d.get("objects")
-    if not isinstance(objects, list) or len(objects) != len(set(objects)):
-        raise BuildingModelIntentError("three_dimensional_intent.objects must be a unique array.")
+    if (
+        not isinstance(objects, list)
+        or any(not isinstance(item, str) for item in objects)
+        or len(objects) != len(set(objects))
+    ):
+        raise BuildingModelIntentError("three_dimensional_intent.objects must be a unique array of strings.")
     unsupported = sorted({str(item) for item in objects} - ALLOWED_OBJECTS)
     if unsupported:
         raise BuildingModelIntentError(
