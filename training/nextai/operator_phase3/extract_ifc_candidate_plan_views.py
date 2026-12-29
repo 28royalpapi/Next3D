@@ -509,16 +509,18 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                 image_stem = f"{display_discipline}-{storey.Name.strip().lower().replace(' ', '-')}"
                 png_path = output / f"{image_stem}.png"
                 svg_path = output / f"{image_stem}.svg"
-                _render_view(
-                    png_path, svg_path,
-                    title=f"IFC-Bench {candidate_id.removeprefix('ifc-bench-').replace('-', ' ').title()} — source model view candidate",
-                    discipline=display_discipline,
-                    storey_name=storey.Name.strip(),
-                    elevation_m=_elevation_to_metres(storey.Elevation, length_unit_scale),
-                    source_sha256=source_digest,
-                    segments=detail["segments"],
-                    labels=detail["space_labels"] if geometry_discipline == "architecture" else [],
-                )
+                renderable = bool(detail["segments"])
+                if renderable:
+                    _render_view(
+                        png_path, svg_path,
+                        title=f"IFC-Bench {candidate_id.removeprefix('ifc-bench-').replace('-', ' ').title()} — source model view candidate",
+                        discipline=display_discipline,
+                        storey_name=storey.Name.strip(),
+                        elevation_m=_elevation_to_metres(storey.Elevation, length_unit_scale),
+                        source_sha256=source_digest,
+                        segments=detail["segments"],
+                        labels=detail["space_labels"] if geometry_discipline == "architecture" else [],
+                    )
                 results.append({
                     "file": file_name,
                     "discipline": display_discipline,
@@ -529,8 +531,9 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                     "storey_elevation_m": _elevation_to_metres(storey.Elevation, length_unit_scale),
                     "view_mode": detail["mode"],
                     "cut_plane_z_m": detail["plane_z_m"],
-                    "view_png": png_path.name,
-                    "view_svg": svg_path.name,
+                    "view_png": png_path.name if renderable else None,
+                    "view_svg": svg_path.name if renderable else None,
+                    "view_status": "RENDERED_REVIEW_CANDIDATE" if renderable else "NO_RENDERABLE_GEOMETRY",
                     "segment_count": len(detail["segments"]),
                     "geometry_success_count": detail["geometry_success_count"],
                     "assigned_product_count": detail["assigned_product_count"],
@@ -542,12 +545,20 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                     "review_status": "PENDING_HUMAN_VISUAL_REVIEW",
                 })
 
+    rendered_view_count = sum(1 for view in results if view.get("view_status") == "RENDERED_REVIEW_CANDIDATE")
+    nonrenderable_view_count = sum(1 for view in results if view.get("view_status") == "NO_RENDERABLE_GEOMETRY")
     report = {
         "schema_version": "nextai.phase3.ifc-view-extraction.v1",
         "candidate_id": candidate_id,
         "source_revision": revision,
         "ifcopenshell_version": ifcopenshell.version,
-        "status": "MODEL_DERIVED_VIEWS_GENERATED_REVIEW_REQUIRED",
+        "status": (
+            "MODEL_DERIVED_VIEWS_GENERATED_REVIEW_REQUIRED"
+            if nonrenderable_view_count == 0
+            else "PARTIAL_MODEL_DERIVED_VIEWS_WITH_NONRENDERABLE_STOREYS"
+        ),
+        "rendered_view_count": rendered_view_count,
+        "nonrenderable_view_count": nonrenderable_view_count,
         "source_models": source_model_summaries,
         "views": results,
         "positive_training_eligible": False,
@@ -584,6 +595,7 @@ def main() -> int:
                 "geometry_skipped_count": view["geometry_skipped_count"],
                 "png": view["view_png"],
                 "svg": view["view_svg"],
+                "view_status": view["view_status"],
             }
             for view in result["views"]
         ],
