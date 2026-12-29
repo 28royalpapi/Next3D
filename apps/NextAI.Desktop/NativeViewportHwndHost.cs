@@ -11,15 +11,15 @@ namespace NextAI.Desktop;
 /// The host adapter, not NextAI, identifies the actual viewport child. This class
 /// never embeds the application's top-level frame or guesses a child window.
 /// </summary>
-internal sealed class NativeViewportHwndHost : HwndHost, IDisposable
+internal sealed class NativeViewportHwndHost : HwndHost
 {
     private const int GwlStyle = -16;
     private const int GwlExStyle = -20;
-    private const long WsChild = 0x40000000L;
-    private const long WsPopup = unchecked((long)0x80000000L);
-    private const long WsVisible = 0x10000000L;
-    private const long WsClipSiblings = 0x04000000L;
-    private const long WsClipChildren = 0x02000000L;
+    private const uint WsChild = 0x40000000;
+    private const uint WsPopup = 0x80000000;
+    private const uint WsVisible = 0x10000000;
+    private const uint WsClipSiblings = 0x04000000;
+    private const uint WsClipChildren = 0x02000000;
     private const uint WsExNoParentNotify = 0x00000004;
     private const uint SwShow = 5;
     private const uint SwHide = 0;
@@ -50,7 +50,6 @@ internal sealed class NativeViewportHwndHost : HwndHost, IDisposable
         _expectedProcessId = expectedProcessId;
         Focusable = true;
         ClipToBounds = true;
-        Background = System.Windows.Media.Brushes.Black;
     }
 
     protected override HandleRef BuildWindowCore(HandleRef hwndParent)
@@ -95,17 +94,19 @@ internal sealed class NativeViewportHwndHost : HwndHost, IDisposable
         if (_containerWindow == IntPtr.Zero)
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not create the native viewport container.");
 
-        long childStyle = _originalStyle.ToInt64();
+        uint childStyle = unchecked((uint)_originalStyle.ToInt64());
         childStyle &= ~WsPopup;
         childStyle |= WsChild | WsVisible | WsClipSiblings | WsClipChildren;
-        SetWindowLongPtr(_viewportWindow, GwlStyle, new IntPtr(childStyle));
+        SetWindowLongPtr(_viewportWindow, GwlStyle, new IntPtr(unchecked((long)childStyle)));
 
         Marshal.SetLastPInvokeError(0);
         IntPtr previousParent = SetParent(_viewportWindow, _containerWindow);
         int parentError = Marshal.GetLastPInvokeError();
         if (previousParent == IntPtr.Zero && parentError != 0)
         {
-            RestoreViewportWindow();
+            SetParent(_viewportWindow, _originalParent);
+            SetWindowLongPtr(_viewportWindow, GwlStyle, _originalStyle);
+            SetWindowLongPtr(_viewportWindow, GwlExStyle, _originalExtendedStyle);
             DestroyWindow(_containerWindow);
             _containerWindow = IntPtr.Zero;
             throw new Win32Exception(parentError, "Windows refused to attach the native viewport child.");
@@ -138,13 +139,6 @@ internal sealed class NativeViewportHwndHost : HwndHost, IDisposable
         if (_viewportWindow == IntPtr.Zero || !IsWindow(_viewportWindow)) return false;
         SetFocus(_viewportWindow);
         return true;
-    }
-
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        ((IDisposable)this).Dispose();
     }
 
     private void ResizeViewport()
@@ -192,7 +186,7 @@ internal sealed class NativeViewportHwndHost : HwndHost, IDisposable
 
     [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern IntPtr CreateWindowEx(
-        uint exStyle, string className, string windowName, long style,
+        uint exStyle, string className, string windowName, uint style,
         int x, int y, int width, int height,
         IntPtr parent, IntPtr menu, IntPtr instance, IntPtr parameter);
 
