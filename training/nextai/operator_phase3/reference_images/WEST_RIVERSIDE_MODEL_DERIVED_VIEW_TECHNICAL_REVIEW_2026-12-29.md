@@ -51,3 +51,36 @@
 - If later used for limited planning supervision, author separate host-specific plans from the verified source IFC model and actual target-host capabilities. A projection image must not be made to imply dimensions or tool parameters that it does not visibly contain.
 
 **Review authoring status:** AI-assisted visual/technical review for triage. Human approval and engineering review are still pending. **Training eligibility remains false.**
+
+
+## Architecture-context overlay review — 29 December 2026
+
+The service IFC geometry was rendered again over its same-storey architecture footprint as a separate diagnostic view. The original single-discipline projections remain in the artifact; the new overlay images are additive and carry both the MEP source hash and architecture context hash. They are still model-derived review images, not authored drawings.
+
+- Focused overlay workflow: [52468911898](https://github.com/28royalpapi/Next3D/actions/runs/52468911898), **PASS**.
+- Artifact: [18123231232](https://github.com/28royalpapi/Next3D/actions/runs/52468911898/artifacts/18123231232), archive digest `c8d2879de8d9f3e4fb5911db51455bbef9c8a29992b57eecfeacac76a9fb7162`.
+- Eight standalone level views were regenerated and hashed; six additional service-with-architecture-context overlays were rendered. All eight source files were hash-verified again.
+- The endpoint-in-architecture-bounding-box diagnostic returned 1.0 for all six service views. This means the sampled segment endpoints fall within the rectangular bounds of the architecture projection (with the configured 1.0 m tolerance); it is **not** a polygon-intersection test, point-to-wall registration test or engineering coordination certificate.
+
+### Latest standalone and contextual image hashes
+
+| View | Standalone PNG SHA-256 | Architecture-context overlay PNG SHA-256 | Visual result |
+|---|---|---|---|
+| Architecture — Level 1 | `dddc0ffdc5878caee5e00fdab9ceee45ae60d61deb71869fd8fd38fdeacd3617` | — | Conditional footprint/partition geometry only. |
+| Architecture — Level 2 | `f8572e8cb356536e61e258cdb1d38204698f859d637d1ce6ed78ad0cf1f74909` | — | Conditional footprint/partition geometry only. |
+| HVAC — Level 1 | `bf38bba5ab1ba1788d08c33b2d7899a34566eb312a652e59a9f26c3e3fcddd58` | `c650d64b504bd2306eb8b19aae6d93052f5e249f8be41cb21728af07682e4fac` | **Best service candidate.** Underlay makes distributed duct routing substantially easier to interpret against the floorplate and partitions. Still no readable sizes, tags, system names or schedules. |
+| HVAC — Level 2 | `0eae7e91a9549f9e25e258cdb1d38204698f859d637d1ce6ed78ad0cf1f74909` | `3860b794d82eb89be4a86b257f5e7a52667280556d66bdbc2809f50a1484f4bb` | Still sparse and fragmented; the underlay provides context but does not make this a usable whole-floor HVAC plan. |
+| Plumbing — Level 1 | `71a37b6bc48ecf80a6db5a7bc777aae7f226e772b17b0033a560c80c51739335` | `cbfb1b8130eb117ba1ce197e16904f7cf800909493f2c0c362568fe05818c607` | Still only a small local cluster in a large floorplate; **exclude as a whole-floor plumbing visual**. |
+| Plumbing — Level 2 | `fa94fd3c9aac7f60c9aaeaa555a1d2fae4cc61844b5c55943c1a9d6a6642fc21` | `e7baba641ce63297d5a420c417a94d9cf233aee6b345570ccbba2173dd3a4a36` | Some local pipe runs can be located within the footprint, but large areas remain blank and systems/fixtures are not fully interpretable; **exclude as a whole-floor plumbing visual**. |
+| Electrical — Level 1 | `0a888cf1e3f6b8f2bb20fae8a5f8047b1c1a8b71a361fb064b591aff4ba64f7e` | `de69f8255ee531c4f8843fef104c2ada460e541326d27943a6074b1d94278dde` | The underlay clarifies where device-like symbols sit in the floorplate. Keep only as a **limited device-location candidate**, not circuit/wiring-plan supervision. |
+| Electrical — Level 2 | `5a4715bd9621ebd2c5798b28af0176b2d1905bfaccc6157e6afb6c7c5433d860` | `8e9d8eb1c1abca0a2b1e29f56cd76dce2e800a8095098111654f171bee74791a` | Same limitation: device/fixture locations gain architectural context, but there is no readable circuit topology, panel schedule or wiring route; not a circuit-plan target. |
+
+### Final disposition after overlay inspection
+
+- **Conditional visual candidates:** architecture Level 1/2 (broad geometry only), HVAC Level 1 (service routing geometry), electrical Level 1/2 only for a narrowly scoped device-location task after explicit approval.
+- **Not suitable as whole-floor plan targets:** HVAC Level 2, plumbing Level 1/2, and electrical circuit/wiring interpretation.
+- The overlay does not establish source-authored dimensions, room identities, circuit paths or connected-service correctness. No `IfcSpace` room objects were observed in the reviewed source files.
+- The West Riverside source still does not provide eight original, dimensioned, source-authored 2D architecture/electrical/HVAC/plumbing sheets. It must not be admitted as a complete coordinated MEP group under the current eight-sheet rule.
+- All 14 rendered images (eight standalones and six context overlays) remain `positive_training_eligible=false`. No user visual approval, human engineering review, host-specific action-plan review or native host reconstruction is implied.
+
+The review contact sheet for the six overlays is provided separately for visual inspection. This is an AI-assisted technical triage, not a human design sign-off.
