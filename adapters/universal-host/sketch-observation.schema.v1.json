@@ -25,11 +25,13 @@
       "properties": {
         "path": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Source reference string. For a locally selected sketch, copy structuredContent.source_ref from nextai.get_active_sketch_image (for example nextai-local-sketch://<sha256>); do not expose the user's absolute Windows path."
         },
         "sha256": {
           "type": "string",
-          "pattern": "^[a-fA-F0-9]{64}$"
+          "pattern": "^[a-fA-F0-9]{64}$",
+          "description": "SHA-256 of the exact source image. When obtained from nextai.get_active_sketch_image this is recomputed from the selected local file and verified before MCP image delivery."
         }
       }
     },
