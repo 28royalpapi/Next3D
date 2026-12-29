@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -765,13 +766,10 @@ public partial class MainWindow : Window
 
     private void RefreshNativeViewport(HostOption host, JsonDocument? connectorStatus, string documentId)
     {
-        JsonElement root = connectorStatus?.RootElement ?? default;
-        string sessionId = root.ValueKind == JsonValueKind.Object
-            ? ReadString(root, "session_id", "")
-            : "";
-        if (!NativeViewportDescriptor.TryRead(
-                root, host.Id, documentId, sessionId,
-                out NativeViewportDescriptor? descriptor, out string reason))
+        if (!TryReadNativeViewportDescriptor(
+                connectorStatus, host.Id, documentId,
+                out IntPtr viewportHandle, out uint processId,
+                out string viewportIdentity, out string reason))
         {
             if (NativeViewportControl.Content is not null)
                 NativeViewportControl.Content = null;
@@ -784,21 +782,19 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (descriptor is null) return;
-        if (string.Equals(_attachedViewportIdentity, descriptor.Identity, StringComparison.Ordinal))
+        if (string.Equals(_attachedViewportIdentity, viewportIdentity, StringComparison.Ordinal))
             return;
 
         NativeViewportControl.Content = null;
         try
         {
-            NativeViewportControl.Content = new NativeViewportHwndHost(
-                descriptor.WindowHandle, descriptor.ProcessId);
+            NativeViewportControl.Content = new NativeViewportHwndHost(viewportHandle, processId);
             ViewportPlaceholder.Visibility = Visibility.Collapsed;
-            _attachedViewportIdentity = descriptor.Identity;
+            _attachedViewportIdentity = viewportIdentity;
             ViewportHostLabel.Text = host.Name + " · LIVE NATIVE VIEW";
             ViewportHostLabel.ToolTip = "Embedded viewport child HWND " +
-                descriptor.WindowHandle.ToInt64().ToString("X") +
-                " from process " + descriptor.ProcessId + ". The host application remains the model source of truth.";
+                viewportHandle.ToInt64().ToString("X") +
+                " from process " + processId + ". The host application remains the model source of truth.";
         }
         catch (Exception ex)
         {
@@ -808,6 +804,108 @@ public partial class MainWindow : Window
             ViewportHostLabel.Text = host.Name + " · viewport attach blocked";
             ViewportHostLabel.ToolTip = ex.Message;
         }
+    }
+
+    private static bool TryReadNativeViewportDescriptor(
+        JsonDocument? connectorStatus,
+        string expectedHost,
+        string expectedDocumentId,
+        out IntPtr windowHandle,
+        out uint processId,
+        out string identity,
+        out string reason)
+    {
+        windowHandle = IntPtr.Zero;
+        processId = 0;
+        identity = "";
+        reason = "The native adapter has not published a viewport child handle.";
+        JsonElement root = connectorStatus?.RootElement ?? default;
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("native_viewport", out JsonElement viewport) ||
+            viewport.ValueKind != JsonValueKind.Object)
+            return false;
+
+        string host = ReadString(viewport, "host_id", "");
+        string document = ReadString(viewport, "document_id", "");
+        string session = ReadString(viewport, "session_id", "");
+        string kind = ReadString(viewport, "window_kind", "");
+        bool verified = viewport.TryGetProperty("is_verified_viewport", out JsonElement verifiedNode) &&
+            verifiedNode.ValueKind == JsonValueKind.True;
+        bool visible = viewport.TryGetProperty("visible", out JsonElement visibleNode) &&
+            visibleNode.ValueKind == JsonValueKind.True;
+
+        if (!verified || !visible || kind != "viewport_child")
+        {
+            reason = "The adapter has not verified a visible native viewport child window.";
+            return false;
+        }
+        if (host != expectedHost)
+        {
+            reason = "The viewport host identity does not match the selected native application.";
+            return false;
+        }
+        if (string.IsNullOrWhiteSpace(expectedDocumentId) || document != expectedDocumentId)
+        {
+            reason = "The native viewport belongs to a different or unpublished drawing document.";
+            return false;
+        }
+        string heartbeatSession = ReadString(root, "session_id", "");
+        if (string.IsNullOrWhiteSpace(session) || session != heartbeatSession)
+        {
+            reason = "The native viewport session is stale or does not match the connector heartbeat.";
+            return false;
+        }
+        if (!viewport.TryGetProperty("process_id", out JsonElement processNode) ||
+            processNode.ValueKind != JsonValueKind.Number ||
+            !processNode.TryGetUInt32(out processId) || processId == 0)
+        {
+            reason = "The native viewport did not publish a valid owning process ID.";
+            return false;
+        }
+        if (!viewport.TryGetProperty("window_handle", out JsonElement handleNode))
+        {
+            reason = "The native viewport did not publish its HWND.";
+            return false;
+        }
+
+        ulong rawHandle;
+        if (handleNode.ValueKind == JsonValueKind.Number)
+        {
+            if (!handleNode.TryGetUInt64(out rawHandle))
+            {
+                reason = "The native viewport HWND is outside the unsigned pointer range.";
+                return false;
+            }
+        }
+        else if (handleNode.ValueKind == JsonValueKind.String)
+        {
+            string value = handleNode.GetString()?.Trim() ?? "";
+            bool parsed = value.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+                ? ulong.TryParse(value[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out rawHandle)
+                : ulong.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out rawHandle);
+            if (!parsed)
+            {
+                reason = "The native viewport HWND must be a decimal or 0x-prefixed hexadecimal value.";
+                return false;
+            }
+        }
+        else
+        {
+            reason = "The native viewport HWND must be a number or string.";
+            return false;
+        }
+
+        if (rawHandle == 0 || (IntPtr.Size == 4 && rawHandle > uint.MaxValue))
+        {
+            reason = "The native viewport HWND is null or does not fit this Windows process.";
+            return false;
+        }
+        windowHandle = new IntPtr(unchecked((long)rawHandle));
+        identity = string.Join("|", host, document, session,
+            windowHandle.ToInt64().ToString("X", CultureInfo.InvariantCulture),
+            processId.ToString(CultureInfo.InvariantCulture));
+        reason = "";
+        return true;
     }
 
     private static bool IsHostConnected(string hostId)
