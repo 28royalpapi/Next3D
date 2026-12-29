@@ -90,22 +90,59 @@ def _write_report_and_screenshot():
         widget_class = widget.__class__.__name__ if widget is not None else None
         is_real_nextai_widget = widget_class == "NextAIWidget"
 
-        status_text = None
-        retry_visible = None
+        status_visible = False
+        retry_visible = False
         prompt_placeholder = None
+        transcript_visible = None
+        transcript_read_only = None
+        reference_button_text = None
+        remove_reference_visible = None
+        send_button_text = None
+        designer_credit_present = False
+        composer_line_edit_count = 0
+        header_title = None
+        hidden_extra_controls = {}
         visible_controls = []
         if widget is not None:
             status = getattr(widget, "status", None)
             if status is not None:
-                status_text = str(status.text())
+                status_visible = bool(status.isVisible())
             retry = getattr(widget, "check_model_button", None)
             if retry is not None:
                 retry_visible = bool(retry.isVisible())
             prompt = getattr(widget, "prompt", None)
             if prompt is not None:
                 prompt_placeholder = str(prompt.placeholderText())
+            transcript = getattr(widget, "transcript", None)
+            if transcript is not None:
+                transcript_visible = bool(transcript.isVisible())
+                transcript_read_only = bool(transcript.isReadOnly())
+            reference_button = getattr(widget, "attach_button", None)
+            if reference_button is not None:
+                reference_button_text = str(reference_button.text())
+            remove_reference = getattr(widget, "clear_attachments_button", None)
+            if remove_reference is not None:
+                remove_reference_visible = bool(remove_reference.isVisible())
+            send_button = getattr(widget, "send_button", None)
+            if send_button is not None:
+                send_button_text = str(send_button.text())
+            composer_line_edit_count = len(widget.findChildren(QtWidgets.QLineEdit))
+            header = widget.findChild(QtWidgets.QLabel, "NextAIHeader")
+            if header is not None:
+                header_title = str(header.text())
+            designer_credit_present = any(
+                str(label.text()).strip() == "Designed by Yakub Muhammed Olajuwon"
+                for label in widget.findChildren(QtWidgets.QLabel)
+            )
+            for object_name in (
+                "NextAIWorkspaceCard", "NextAIWelcome", "NextAIReferenceCard",
+                "NextAIComposerCard", "NextAIHero",
+            ):
+                hidden_extra_controls[object_name] = bool(
+                    widget.findChildren(QtWidgets.QWidget, object_name)
+                )
             for name in ("attach_button", "send_button", "clear_attachments_button",
-                         "observe_manual_changes"):
+                         "observe_manual_changes", "status", "check_model_button"):
                 control = getattr(widget, name, None)
                 if control is not None:
                     visible_controls.append({
@@ -161,9 +198,31 @@ def _write_report_and_screenshot():
             "nextai_dock_object_name": str(dock.objectName()),
             "nextai_widget_class": widget_class,
             "nextai_widget_loaded": bool(is_real_nextai_widget),
-            "nextai_status_text": status_text,
+            "status_control_visible": status_visible,
             "retry_control_visible": retry_visible,
+            "header_title": header_title,
             "prompt_placeholder": prompt_placeholder,
+            "transcript_visible_before_first_message": transcript_visible,
+            "transcript_read_only": transcript_read_only,
+            "reference_button_text": reference_button_text,
+            "remove_reference_visible_when_empty": remove_reference_visible,
+            "send_button_text": send_button_text,
+            "designer_credit_present": designer_credit_present,
+            "composer_line_edit_count": composer_line_edit_count,
+            "hidden_extra_controls": hidden_extra_controls,
+            "layout_acceptance": {
+                "minimal_brand_header": header_title == "NextAI",
+                "single_message_composer": composer_line_edit_count == 1,
+                "chat_input_placeholder": prompt_placeholder == "Message NextAI",
+                "conversation_empty_until_first_message": transcript_visible is False,
+                "history_is_read_only": transcript_read_only is True,
+                "small_plus_control_for_optional_reference": reference_button_text == "+",
+                "send_control_is_compact": send_button_text == "↑",
+                "empty_remove_control_hidden": remove_reference_visible is False,
+                "status_and_retry_hidden": status_visible is False and retry_visible is False,
+                "no_workspace_or_task_panels": not any(hidden_extra_controls.values()),
+                "founder_credit_preserved": designer_credit_present,
+            },
             "visible_controls": visible_controls,
             "native_toolbar_catalogue": catalog,
             "native_toolbar_catalogue_error": catalog_error,
@@ -175,7 +234,21 @@ def _write_report_and_screenshot():
             "screenshot_height": int(pixmap.height()),
             "elapsed_seconds": round(time.time() - _started, 2),
             "runtime_ready": bool(getattr(widget, "_runtime_ready", False)) if widget else False,
-            "result": "PASS" if (is_real_nextai_widget and autoload_dock_visible) else "FAIL",
+            "result": "PASS" if (
+                is_real_nextai_widget and autoload_dock_visible
+                and header_title == "NextAI"
+                and prompt_placeholder == "Message NextAI"
+                and composer_line_edit_count == 1
+                and transcript_visible is False
+                and transcript_read_only is True
+                and reference_button_text == "+"
+                and send_button_text == "↑"
+                and remove_reference_visible is False
+                and status_visible is False
+                and retry_visible is False
+                and not any(hidden_extra_controls.values())
+                and designer_credit_present
+            ) else "FAIL",
             "startup_failure_reason": None if autoload_dock_visible else (
                 "NextAI dock was not visible before manual fallback; "
                 "AutoloadModule=%r; BackgroundAutoloadModules=%r; "
