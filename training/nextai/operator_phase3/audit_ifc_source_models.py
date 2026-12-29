@@ -158,7 +158,9 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
                 building_names.append(name)
         elif entity_type == "IFCBUILDINGSTOREY":
             name = step_string(args[2]) if len(args) > 2 else None
-            # Elevation is the final attribute in both IFC2X3 and IFC4; IFC4\n            # inserts LongName before CompositionType, shifting the index.\n            elevation = step_number(args[-1]) if len(args) > 7 else None
+            # Elevation is the final attribute in both IFC2X3 and IFC4; IFC4
+            # inserts LongName before CompositionType, shifting the index.
+            elevation = step_number(args[-1]) if len(args) > 7 else None
             storeys[entity_id] = {
                 "entity_id": entity_id,
                 "name": name,
@@ -186,7 +188,7 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
     unit_assignment_ids: set[int] = set()
     for entity_type, args in entities.values():
         if entity_type == "IFCPROJECT" and args:
-            unit_reference = re.fullmatch(r"\\s*#(\\d+)\\s*", args[-1])
+            unit_reference = re.fullmatch(r"\s*#(\d+)\s*", args[-1])
             if unit_reference:
                 assignment_id = int(unit_reference.group(1))
                 assignment = entities.get(assignment_id)
