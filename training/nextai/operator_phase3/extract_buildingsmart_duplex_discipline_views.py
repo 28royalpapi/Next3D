@@ -25,6 +25,7 @@ from extract_ifc_candidate_plan_views import (
     _geometry_for_storey,
     _render_view,
     _segments_xy_bounds_m,
+    _segment_endpoint_bounds_containment,
     _storey_assignments,
 )
 
@@ -217,17 +218,26 @@ def extract(output_dir: Path) -> dict:
         records = [levels[name].get(level_name) for name in SOURCES]
         gids = {x["global_id"] for x in records if x}
         elevations = [x["elevation_m"] for x in records if x]
+        elevation_spread = max(elevations) - min(elevations) if elevations else None
         common_level_facts[level_name] = {
             "present_in_all_four_models": all(records),
+            "storey_global_ids_by_model": {
+                model_name: levels[model_name][level_name]["global_id"]
+                for model_name in SOURCES if level_name in levels[model_name]
+            },
             "unique_storey_global_ids": len(gids),
-            "storey_global_id": next(iter(gids)) if len(gids) == 1 else None,
+            "storey_global_ids_identical_across_exports": len(gids) == 1,
             "elevations_m": elevations,
-            "elevation_spread_m": max(elevations) - min(elevations) if elevations else None,
-            "alignment_pass": bool(all(records) and len(gids) == 1 and
-                                   (max(elevations) - min(elevations) <= 0.001)),
+            "elevation_spread_m": elevation_spread,
+            "alignment_pass": bool(all(records) and elevation_spread is not None and
+                                   elevation_spread <= 0.001),
+            "alignment_basis": "exact storey name plus elevation within 1 mm; IFC GlobalIds are export-local and differ between architecture and MEP files",
         }
         if not common_level_facts[level_name]["alignment_pass"]:
-            raise RuntimeError(f"Cross-model storey alignment failed for {level_name}")
+            raise RuntimeError(
+                f"Cross-model storey name/elevation alignment failed for {level_name}: "
+                + json.dumps(common_level_facts[level_name], sort_keys=True)
+            )
 
     architecture = models["architecture"]
     architecture_levels = get_level_records(architecture)
@@ -317,6 +327,13 @@ def extract(output_dir: Path) -> dict:
                 svg = output_dir / f"{base_stem}.svg"
                 background = architecture_segments.get(level_name)
                 background_sha = architecture_sha if background else None
+                context_endpoint_containment = None
+                context_bounds = _segments_xy_bounds_m(background) if background else None
+                service_bounds = _segments_xy_bounds_m(segments)
+                if segments and background:
+                    context_endpoint_containment = _segment_endpoint_bounds_containment(
+                        segments, context_bounds, tolerance_m=0.5
+                    )
                 if segments:
                     _render_view(
                         png, svg,
@@ -350,7 +367,20 @@ def extract(output_dir: Path) -> dict:
                     "geometry_skipped_count": len(skipped),
                     "geometry_skipped_sample": skipped[:30],
                     "segment_count": len(segments),
-                    "xy_bounds_m": _segments_xy_bounds_m(segments),
+                    "xy_bounds_m": service_bounds,
+                    "architecture_xy_bounds_m": context_bounds,
+                    "architecture_context_endpoint_containment_fraction_with_0_5m_tolerance": context_endpoint_containment,
+                    "spatial_context_status": (
+                        "MOST_SERVICE_ENDPOINTS_INSIDE_ARCHITECTURE_BOUNDS_DIAGNOSTIC_ONLY"
+                        if context_endpoint_containment is not None and context_endpoint_containment >= 0.95
+                        else "PARTIAL_OR_UNPROVEN_SPATIAL_OVERLAY"
+                        if context_endpoint_containment is not None
+                        else "NOT_COMPUTABLE"
+                    ),
+                    "storey_global_id_matches_architecture": (
+                        levels[source_key][level_name]["global_id"] ==
+                        levels["architecture"][level_name]["global_id"]
+                    ),
                     "context_architecture_sha256": background_sha,
                     "png": png.name if segments else None,
                     "svg": svg.name if segments else None,
