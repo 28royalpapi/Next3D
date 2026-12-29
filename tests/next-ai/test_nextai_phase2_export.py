@@ -133,8 +133,8 @@ class Phase2LocalModelRecoveryTests(unittest.TestCase):
             "training_config.json": training_config_bytes,
             "phase2-resume-receipt.json": receipt_bytes,
             **{f"adapter/{name}": data for name, data in adapter_files.items()},
-            "checkpoints/checkpoint-10000/adapter_config.json": adapter_files["adapter/adapter_config.json"],
-            "checkpoints/checkpoint-10000/adapter_model.safetensors": adapter_files["adapter/adapter_model.safetensors"],
+            "checkpoints/checkpoint-10000/adapter_config.json": adapter_files["adapter_config.json"],
+            "checkpoints/checkpoint-10000/adapter_model.safetensors": adapter_files["adapter_model.safetensors"],
         }
         prefix = MODULE.OUTPUT_PREFIX
         with tempfile.TemporaryDirectory() as temp:
