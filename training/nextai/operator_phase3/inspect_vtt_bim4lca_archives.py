@@ -80,11 +80,13 @@ def inspect_zip(url: str) -> dict:
         sig = fields[0]
         if sig != b"PK\x01\x02":
             raise RuntimeError("Invalid central-directory entry signature")
+        # Central directory layout: after signature, six 16-bit values,
+        # three 32-bit values, five 16-bit values, then two 32-bit values.
         compression = fields[4]
-        compressed_bytes = fields[8]
-        uncompressed_bytes = fields[9]
-        name_len, extra_len, comment_len = fields[10], fields[11], fields[12]
-        local_header_offset = fields[16]
+        compressed_bytes = fields[9]
+        uncompressed_bytes = fields[10]
+        name_len, extra_len, comment_len = fields[11], fields[12], fields[13]
+        local_header_offset = fields[17]
         start = pos + 46
         name = cd[start:start + name_len].decode("utf-8", errors="replace")
         entries.append({
