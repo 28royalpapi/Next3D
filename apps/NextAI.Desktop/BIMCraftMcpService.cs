@@ -795,6 +795,7 @@ public sealed class BIMCraftMcpService : IDisposable
                 if (!double.IsFinite(riser) || riser < 130 || riser > 190)
                     throw new InvalidDataException("BIMCraft stair riser height must be between 130 and 190 mm.");
                 var landings = new List<object>();
+                bool hasHalfTurnLanding = false;
                 if (nativePath.TryGetProperty("landings", out JsonElement landingNodes))
                 {
                     if (landingNodes.ValueKind != JsonValueKind.Array)
@@ -807,12 +808,13 @@ public sealed class BIMCraftMcpService : IDisposable
                         if (afterRisers < 1 || afterRisers >= maximumRisers ||
                             turnDegrees is not (0 or 90 or -90 or 180 or -180))
                             throw new InvalidDataException("BIMCraft stair landing requires an intermediate riser count and a 0, ±90 or ±180 degree turn.");
+                        if (turnDegrees is 180 or -180) hasHalfTurnLanding = true;
                         landings.Add(new { at = afterRisers, turn = turnDegrees });
                     }
                 }
                 string stairType = ReadJsonString(stair, "type");
-                if ((stairType is "dog_leg" or "half_turn") && landings.Count == 0)
-                    throw new InvalidDataException("A dog-leg/half-turn BIMCraft stair needs at least one explicit turning landing.");
+                if ((stairType is "dog_leg" or "half_turn") && !hasHalfTurnLanding)
+                    throw new InvalidDataException("A dog-leg/half-turn BIMCraft stair needs an explicit 180-degree returning landing.");
                 if (stairType == "straight" && landings.Count > 0)
                     throw new InvalidDataException("A straight BIMCraft stair cannot contain a turning landing.");
                 double clearWidth = stair.GetProperty("clear_width_mm").GetDouble();
