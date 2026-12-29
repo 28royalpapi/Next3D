@@ -545,7 +545,7 @@ internal static class SketchGeometryNormalizer
     private static double OptionalNumber(JsonElement value, string property, double fallback, double minimum, double maximum) =>
         value.ValueKind == JsonValueKind.Object &&
         value.TryGetProperty(property, out JsonElement item) && item.ValueKind != JsonValueKind.Null
-            ? Number(item, property, minimum, maximum)
+            ? NumberValue(item, property, minimum, maximum)
             : fallback;
 
     private static double Distance(Point a, Point b) =>
