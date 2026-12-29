@@ -20,7 +20,8 @@ DATA;
 #1=IFCPROJECT('project',#2,'Test project',$,$,$,$,(#3),#5);
 #2=IFCOWNERHISTORY($,$,$,.NOCHANGE.,$,$,$,0);
 #3=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
-#4=IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);\n#5=IFCUNITASSIGNMENT((#3,#4));
+#4=IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);
+#5=IFCUNITASSIGNMENT((#3,#4));
 #10=IFCBUILDINGSTOREY('ground',#2,'Ground floor',$,$,#20,.ELEMENT.,0.);
 #11=IFCBUILDINGSTOREY('first',#2,'First floor',$,$,#21,.ELEMENT.,3.0);
 #12=IFCBUILDING('building',#2,'House (north wing, east side)',$,$,#22,$,$,.ELEMENT.,$);
@@ -58,6 +59,7 @@ class Phase3IfcSourceAuditTests(unittest.TestCase):
             {"unit_type": "LENGTHUNIT", "prefix": None, "name": "METRE"},
             result["si_units"],
         )
+        self.assertEqual(result["active_length_unit"]["name"], "METRE")
 
     def test_parses_nested_arguments_and_direct_storey_containment(self):
         result = AUDITOR.parse_ifc_text(FIXTURE)
