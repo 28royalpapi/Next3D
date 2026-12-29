@@ -775,11 +775,21 @@
           ],
           "properties": {
             "start_mm": {
-              "$ref": "#/$defs/point",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              },
               "description": "Confirmed first-riser centre point in building coordinates, millimetres."
             },
             "end_mm": {
-              "$ref": "#/$defs/point",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              },
               "description": "Confirmed flight direction/target point in building coordinates, millimetres; must lie inside the confirmed stairwell footprint."
             },
             "landings": {
