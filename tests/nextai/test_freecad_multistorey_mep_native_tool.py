@@ -14,6 +14,47 @@ SPEC = importlib.util.spec_from_file_location("nextai_freecad_native_dispatcher"
 DISPATCHER = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader
 SPEC.loader.exec_module(DISPATCHER)
+validate_multistorey_mep_package = DISPATCHER.validate_multistorey_mep_package
+
+
+def _valid_package():
+    services = ["electrical", "mechanical", "plumbing"]
+    levels = [
+        {"level_id": "ground", "level_name": "Ground Floor", "floor_plate": {
+            "x_mm": 0, "y_mm": 0, "width_mm": 10000, "depth_mm": 8000,
+        }, "sheets": []},
+        {"level_id": "first", "level_name": "First Floor", "floor_plate": {
+            "x_mm": 0, "y_mm": 0, "width_mm": 10000, "depth_mm": 8000,
+        }, "sheets": []},
+    ]
+    sheets = []
+    for level in levels:
+        for discipline in services:
+            sheet_id = f"{level['level_id']}-{discipline}"
+            sheet = {
+                "sheet_id": sheet_id,
+                "level_id": level["level_id"],
+                "discipline": discipline,
+                "coordinate_space": "floor_local",
+                "floor_plate": dict(level["floor_plate"]),
+                "architectural_plan": {"schema_version": "1.0.0"},
+                "drawing": {"services": [discipline]},
+            }
+            sheets.append(sheet)
+            level["sheets"].append({"sheet_id": sheet_id, "discipline": discipline})
+    return {
+        "schema_version": "1.0.0",
+        "drawing_type": "multi_storey_mep_sheet_package",
+        "requested_services": services,
+        "level_count": len(levels),
+        "drawings_by_level": levels,
+        "sheet_count": len(sheets),
+        "sheets": sheets,
+        "approval_required_before_native_host_write": True,
+        "construction_approved": False,
+        "engineering_compliance_certified": False,
+        "engineering_validation": "not_performed",
+    }
 
 
 class FreeCADMultiStoreyMepNativeToolTests(unittest.TestCase):
@@ -37,6 +78,47 @@ class FreeCADMultiStoreyMepNativeToolTests(unittest.TestCase):
         self.assertFalse(schema["additionalProperties"])
         expected_hash = hashlib.sha256(DISPATCHER._canonical(schema)).hexdigest()
         self.assertEqual(tool["schema_sha256"], expected_hash)
+
+    def test_package_requires_a_complete_storey_by_discipline_matrix(self):
+        validated = validate_multistorey_mep_package(_valid_package())
+        self.assertEqual(validated["level_ids"], ["ground", "first"])
+        self.assertEqual(validated["requested_services"], ["electrical", "mechanical", "plumbing"])
+        self.assertEqual(validated["expected_sheet_count"], 6)
+
+        package = _valid_package()
+        package["sheets"] = [
+            sheet for sheet in package["sheets"]
+            if not (sheet["level_id"] == "first" and sheet["discipline"] == "plumbing")
+        ]
+        package["sheet_count"] = len(package["sheets"])
+        with self.assertRaisesRegex(ValueError, "discipline coverage must be complete"):
+            validate_multistorey_mep_package(package)
+
+    def test_package_rejects_duplicate_storey_discipline_pair(self):
+        package = _valid_package()
+        duplicate = dict(package["sheets"][0])
+        duplicate["sheet_id"] = "duplicate-ground-electrical"
+        package["sheets"].append(duplicate)
+        package["sheet_count"] = len(package["sheets"])
+        with self.assertRaisesRegex(ValueError, "Duplicate MEP sheet"):
+            validate_multistorey_mep_package(package)
+
+    def test_package_requires_storey_local_geometry_and_no_certification_claim(self):
+        package = _valid_package()
+        package["sheets"][0]["coordinate_space"] = "building_global"
+        with self.assertRaisesRegex(ValueError, "floor-local"):
+            validate_multistorey_mep_package(package)
+
+        package = _valid_package()
+        package["engineering_compliance_certified"] = True
+        with self.assertRaisesRegex(ValueError, "cannot claim construction approval or engineering certification"):
+            validate_multistorey_mep_package(package)
+
+    def test_dispatcher_checks_every_package_level_in_active_document_before_write(self):
+        self.assertIn("validate_multistorey_mep_package(mep_package)", self.dispatcher_source)
+        self.assertIn('getattr(obj, "NextAILevelId", "")', self.dispatcher_source)
+        self.assertIn("missing_levels = sorted(expected_level_ids - document_level_ids)", self.dispatcher_source)
+        self.assertIn("Create and verify the architecture in this document before submitting its MEP package.", self.dispatcher_source)
 
     def test_native_action_dispatch_calls_the_existing_multistorey_builder(self):
         self.assertIn('if tool_id == "freecad.create_multistorey_mep_sheets":', self.dispatcher_source)
