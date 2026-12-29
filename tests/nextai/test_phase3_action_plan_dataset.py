@@ -541,6 +541,9 @@ class ActionPlanDatasetTests(unittest.TestCase):
             self.assertEqual(row["host_scope"], ["autocad"])
             self.assertEqual(row["messages"][-1]["role"], "assistant")
             self.assertIn("proposed_actions", row["messages"][-1]["content"])
+            prepared_target = json.loads(row["messages"][-1]["content"])
+            self.assertEqual(prepared_target["planning_disposition"]["status"], "actions_proposed")
+            self.assertTrue(prepared_target["planning_disposition"]["mutation_permitted"])
             self.assertEqual(len(row["images"]), 2)
             self.assertIn("nextai.multi-storey-building.v1", row["nested_contracts"]["multi_storey_building"]["contract_id"])
             stair_schema = row["nested_contracts"]["multi_storey_building"]["staircase"]
