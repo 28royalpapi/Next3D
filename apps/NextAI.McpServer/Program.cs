@@ -964,6 +964,68 @@ internal static class Program
                 command.RegistrationKind == "edit" &&
                 command.Undoable == true &&
                 HasJsonObjectParameterSchema(command.Parameters)));
+        NativeToolInfo? mepSchematicTool = host == "bimcraft"
+            ? null
+            : live.FirstOrDefault(tool => string.Equals(
+                tool.ToolId, host + ".create_mep_schematic", StringComparison.Ordinal));
+        NativeToolInfo? bimCraftExecuteTool = host == "bimcraft"
+            ? live.FirstOrDefault(tool => string.Equals(
+                tool.ToolId, "bimcraft.execute", StringComparison.Ordinal))
+            : null;
+        object mepExecutionProfile;
+        if (requestedMep.Length == 0)
+        {
+            mepExecutionProfile = new
+            {
+                mode = "not_requested",
+                status = "not_requested",
+                requested_disciplines = Array.Empty<string>()
+            };
+        }
+        else if (host == "bimcraft")
+        {
+            mepExecutionProfile = new
+            {
+                mode = "live_native_command_catalogue",
+                status = bimCraftMepExecutionReady
+                    ? "machine_readable_command_parameters_found_but_cross_discipline_coordination_not_verified"
+                    : bimCraftMepCommandFound
+                        ? "native_commands_found_but_parameters_are_not_machine_readable_json_schema"
+                        : "no_matching_live_bimcraft_mep_commands",
+                requested_disciplines = requestedMep,
+                generic_execute_tool = bimCraftExecuteTool is null ? null : DescribeLiveTool(bimCraftExecuteTool),
+                discipline_coverage = bimCraftMepCoverage,
+                coordinated_same_building_execution_verified = false,
+                connected_engineering_systems_verified = false,
+                engineering_validation = "not_performed"
+            };
+        }
+        else if (mepSchematicTool is not null)
+        {
+            mepExecutionProfile = new
+            {
+                mode = "native_editable_2d_schematic",
+                status = "live_schematic_tool_available_not_connected_engineering_systems",
+                requested_disciplines = requestedMep,
+                tool = DescribeLiveTool(mepSchematicTool),
+                one_approved_drawing_contract_carries_all_requested_disciplines = true,
+                coordinated_same_building_execution_verified = false,
+                connected_engineering_systems_verified = false,
+                engineering_validation = "not_performed"
+            };
+        }
+        else
+        {
+            mepExecutionProfile = new
+            {
+                mode = "unavailable",
+                status = "no_live_mep_schematic_or_machine_readable_discipline_tools",
+                requested_disciplines = requestedMep,
+                coordinated_same_building_execution_verified = false,
+                connected_engineering_systems_verified = false,
+                engineering_validation = "not_performed"
+            };
+        }
 
         return new
         {
@@ -1007,6 +1069,7 @@ internal static class Program
             {
                 requested_disciplines = requestedMep,
                 live_tools = mepTools,
+                execution_profile = mepExecutionProfile,
                 bimcraft_command_coverage = bimCraftMepCoverage,
                 available = mepTools.Length > 0 || bimCraftMepExecutionReady,
                 status = requestedMep.Length == 0 ? "not_requested" :
