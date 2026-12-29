@@ -131,7 +131,7 @@ def main() -> int:
         "schema_version": "nextai.phase3.reference-source-materialization.v1",
         "candidate_id": candidate["id"],
         "source": candidate.get("source"),
-        "license_claim": candidate.get("license"),
+        "license_claim": candidate.get("license") or candidate.get("licence"),
         "declared_sheet_count": candidate.get("declared_sheet_count"),
         "located_sheet_count": len(candidate.get("sheets", [])),
         "materialization_complete": False,
