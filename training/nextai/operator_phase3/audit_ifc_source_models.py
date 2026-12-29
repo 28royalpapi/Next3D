@@ -29,7 +29,7 @@ IMPORTANT_TYPES = {
     "IFCSTAIR", "IFCSTAIRFLIGHT", "IFCSLAB", "IFCROOF", "IFCCOLUMN", "IFCBEAM",
     "IFCFLOWSEGMENT", "IFCFLOWFITTING", "IFCFLOWCONTROLLER", "IFCPIPESEGMENT",
     "IFCDUCTSEGMENT", "IFCCABLECARRIERSEGMENT", "IFCLIGHTFIXTURE",
-    "IFCDISTRIBUTIONSYSTEM", "IFCDISTRIBUTIONPORT", "IFCPUMP", "IFCVALVE",
+    "IFCSYSTEM", "IFCDISTRIBUTIONSYSTEM", "IFCDISTRIBUTIONPORT", "IFCPUMP", "IFCVALVE",\n    "IFCRELASSIGNSTOGROUP", "IFCRELCONNECTSPORTS", "IFCRELCONNECTSPORTTOELEMENT",
 }
 
 
@@ -231,6 +231,57 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
         combined.update(per_storey)
         storeys[relating_id]["directly_contained_entity_counts"] = dict(sorted(combined.items()))
 
+    system_entities = {}
+    for entity_id, (entity_type, args) in entities.items():
+        if entity_type not in {"IFCSYSTEM", "IFCDISTRIBUTIONSYSTEM", "IFCBUILDINGSYSTEM"}:
+            continue
+        system_entities[entity_id] = {
+            "entity_id": entity_id,
+            "entity_type": entity_type,
+            "name": step_string(args[2]) if len(args) > 2 else None,
+            "description": step_string(args[3]) if len(args) > 3 else None,
+            "object_type": step_string(args[4]) if len(args) > 4 else None,
+            "long_name": step_string(args[5]) if len(args) > 5 else None,
+            "predefined_type": step_string(args[7]) if len(args) > 7 else None,
+            "assigned_member_count": 0,
+            "assigned_member_entity_counts": {},
+        }
+
+    for entity_type, args in entities.values():
+        if entity_type != "IFCRELASSIGNSTOGROUP" or len(args) < 6:
+            continue
+        related_ids = [int(value) for value in REF_RE.findall(args[4])]
+        group_match = re.fullmatch(r"\\s*#(\\d+)\\s*", args[5])
+        if not group_match:
+            continue
+        group_id = int(group_match.group(1))
+        if group_id not in system_entities:
+            continue
+        member_counts = Counter()
+        for related_id in related_ids:
+            member = entities.get(related_id)
+            if member:
+                member_counts[member[0]] += 1
+        system = system_entities[group_id]
+        system["assigned_member_count"] += len(related_ids)
+        combined = Counter(system["assigned_member_entity_counts"])
+        combined.update(member_counts)
+        system["assigned_member_entity_counts"] = dict(sorted(combined.items()))
+
+    system_catalogue = {
+        "system_entity_count": len(system_entities),
+        "systems": sorted(
+            system_entities.values(),
+            key=lambda item: (item["name"] or "", item["entity_id"]),
+        ),
+        "port_connection_relationship_count": type_counts["IFCRELCONNECTSPORTS"],
+        "port_to_element_relationship_count": type_counts["IFCRELCONNECTSPORTTOELEMENT"],
+        "note": (
+            "Raw IFC relationship counts are structural metadata only; they do not prove "
+            "a complete connected service system, sizing, flow or engineering correctness."
+        ),
+    }
+
     storey_list = sorted(
         storeys.values(),
         key=lambda item: (
@@ -259,7 +310,7 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
         "entity_counts": dict(sorted(type_counts.items())),
         "important_entity_counts": important_counts,
         "storey_count": len(storey_list),
-        "storeys": storey_list,
+        "storeys": storey_list,\n        "system_catalogue": system_catalogue,
         "limits": [
             "IfcRelContainedInSpatialStructure counts are direct containment only; they are not a substitute for geometry inspection.",
             "Entity occurrence counts do not prove that elements are complete, correctly modelled or coordinated.",
