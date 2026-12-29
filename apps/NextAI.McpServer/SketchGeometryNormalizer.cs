@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 
@@ -192,7 +193,10 @@ internal static class SketchGeometryNormalizer
 
         (List<Point> vertices, int[] pointVertexIds) = ClusterPoints(planePoints, snapTolerance);
         var preSnapEdges = rawEdges.Select(edge => (pointVertexIds[edge.FirstPoint], pointVertexIds[edge.SecondPoint])).ToArray();
-        (vertices, int horizontalCount, int verticalCount) = SnapAxes(vertices, preSnapEdges, angleTolerance);
+        var snappedAxes = SnapAxes(vertices, preSnapEdges, angleTolerance);
+        vertices = snappedAxes.Item1;
+        int horizontalCount = snappedAxes.Item2;
+        int verticalCount = snappedAxes.Item3;
 
         var edges = new List<Edge>();
         var edgeKeys = new HashSet<(int, int)>();
