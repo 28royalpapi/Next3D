@@ -715,6 +715,28 @@ jobs:
           $revitStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $revitConnectorFixture -Encoding utf8
           $freecadStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $freecadConnectorFixture -Encoding utf8
 
+          # A related/read-only MEP inspection tool must not be mistaken for
+          # an executable schematic builder.
+          $autocadInspectSchemaJson = '{"type":"object","properties":{"query":{"type":"string"}},"additionalProperties":false}'
+          $autocadInspectMepTool = New-NextAiCiNativeTool "autocad" "autocad.inspect_mep" "Inspect existing MEP entities and systems; read-only query only." $autocadInspectSchemaJson
+          $autocadInspectMepTool.read_only = $true
+          $autocadConnectorFixture = Join-Path $bimCraftConnectorDirectory "autocad.json"
+          $autocadStatus = @{
+            schema_version = "1.0.0"
+            host_id = "autocad"
+            product_name = "AutoCAD"
+            application_version = "2027"
+            adapter_id = "nextai-ci"
+            adapter_version = "1.0.0"
+            operating_system = "windows"
+            status = "connected"
+            session_id = "ci-autocad-session"
+            document_id = "ci-autocad-document"
+            available_native_tools = @($autocadInspectMepTool)
+            last_seen_utc = [DateTimeOffset]::UtcNow.ToString("O")
+          }
+          $autocadStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $autocadConnectorFixture -Encoding utf8
+
           $freecadIntent = ConvertFrom-Json -InputObject $buildingModelJson -AsHashtable
           $freecadIntent.three_dimensional_intent.mode = "three_dimensional_massing"
           $freecadIntent.three_dimensional_intent.objects = @("walls","doors","windows","dimensions","floor_slabs","slab_openings","roof")
@@ -767,17 +789,27 @@ jobs:
                 name = "nextai.inspect_building_execution_plan"
                 arguments = @{ host = "freecad"; building_model_json = $freecadBuildingJson }
               }
+            } | ConvertTo-Json -Depth 60 -Compress),
+            (@{
+              jsonrpc = "2.0"
+              id = 24
+              method = "tools/call"
+              params = @{
+                name = "nextai.inspect_building_execution_plan"
+                arguments = @{ host = "autocad"; building_model_json = $buildingModelJson }
+              }
             } | ConvertTo-Json -Depth 60 -Compress)
           )
           try {
             $bimCraftOutput = $bimCraftMessages | dotnet $server
             if ($LASTEXITCODE -ne 0) { throw "BIMCraft execution-plan smoke exited with code $LASTEXITCODE." }
             $bimCraftResponses = @($bimCraftOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-            if ($bimCraftResponses.Count -ne 4 -or
+            if ($bimCraftResponses.Count -ne 5 -or
                 $bimCraftResponses[1].id -ne 21 -or
                 $bimCraftResponses[2].id -ne 22 -or
-                $bimCraftResponses[3].id -ne 23) {
-              throw "Four-host execution-plan smoke did not return the three expected JSON-RPC responses."
+                $bimCraftResponses[3].id -ne 23 -or
+                $bimCraftResponses[4].id -ne 24) {
+              throw "Four-host execution-plan smoke did not return all expected JSON-RPC responses."
             }
             if ($bimCraftResponses[1].result.isError -eq $true) {
               $bimCraftError = $bimCraftResponses[1].result.structuredContent | ConvertTo-Json -Depth 20 -Compress
@@ -931,11 +963,27 @@ jobs:
             }
             Write-Host "NEXTAI_FREECAD_NATIVE_3D_MULTI_STOREY_COMPILER=PASS"
             Write-Host "NEXTAI_FREECAD_SEPARATE_MEP_SCHEMATIC_PROFILE=PASS"
+
+            $autocadResponse = $bimCraftResponses[4]
+            if ($autocadResponse.result.isError -eq $true) {
+              throw "AutoCAD MEP inspection-only preflight failed: $($autocadResponse.result.structuredContent | ConvertTo-Json -Depth 20 -Compress)"
+            }
+            $autocadPlan = $autocadResponse.result.structuredContent
+            if ($autocadPlan.host -ne "autocad" -or
+                $autocadPlan.mep.live_tools.Count -ne 1 -or
+                $autocadPlan.mep.live_tools[0].tool_id -ne "autocad.inspect_mep" -or
+                $autocadPlan.mep.available -ne $false -or
+                $autocadPlan.mep.status -ne "no_exact_live_host_mep_tool" -or
+                $autocadPlan.mep.required_native_tool_id -ne "autocad.create_mep_schematic" -or
+                $autocadPlan.mep.required_native_tool_available -ne $false) {
+              throw "A read-only MEP inspection tool was incorrectly accepted as an executable MEP builder."
+            }
+            Write-Host "NEXTAI_MEP_READ_ONLY_TOOL_NOT_EXECUTION_READY=PASS"
           }
           finally {
             $bimCraftExecuteSchemaDocument.Dispose()
             $bimCraftFloorSchemaDocument.Dispose()
-            foreach ($fixturePath in @($bimCraftConnectorFixture,$revitConnectorFixture,$freecadConnectorFixture)) {
+            foreach ($fixturePath in @($bimCraftConnectorFixture,$revitConnectorFixture,$freecadConnectorFixture,$autocadConnectorFixture)) {
               if ($fixturePath -and (Test-Path $fixturePath)) { Remove-Item $fixturePath -Force }
             }
           }
