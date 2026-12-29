@@ -113,7 +113,7 @@
            CornerRadius="10" Padding="8">
     <Grid>
      <Grid.RowDefinitions><RowDefinition Height="24"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-     <TextBlock Text="NEXTAI CHAT" FontSize="9" FontWeight="Bold" LetterSpacing="1"
+     <TextBlock Text="NEXTAI CHAT" FontSize="9" FontWeight="Bold"
                 Foreground="#8EA4B6" VerticalAlignment="Center" Margin="6,0,0,5"/>
      <ContentControl x:Name="AssistantSurface" Grid.Row="1"/>
     </Grid>
