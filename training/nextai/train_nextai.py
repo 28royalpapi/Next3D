@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import random
@@ -1374,6 +1375,68 @@ def conversation_batch_for_collator(
     }
 
 
+def validate_multistorey_building_acceptance_gate(path: Path) -> tuple[dict[str, Any], str]:
+    """Revalidate every real desktop multi-storey receipt before native Phase 3 training."""
+    gate_path = path.resolve()
+    if not gate_path.is_file():
+        raise ValueError("The four-host multi-storey native-building acceptance gate report does not exist.")
+    try:
+        gate = json.loads(gate_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Cannot read the multi-storey native-building acceptance gate report: {exc}") from exc
+    if not isinstance(gate, dict):
+        raise ValueError("The multi-storey native-building acceptance gate report must be a JSON object.")
+
+    required_hosts = {"autocad", "revit", "freecad", "bimcraft"}
+    host_results = gate.get("hosts")
+    if (
+        gate.get("schema_version") != "nextai.multistorey-native-acceptance-gate.v1"
+        or gate.get("status") != "PASS"
+        or gate.get("phase3_training_authorized_by_building_gate") is not True
+        or not isinstance(host_results, dict)
+        or set(host_results) != required_hosts
+    ):
+        raise ValueError(
+            "Native-execution Phase 3 requires an overall multi-storey building PASS "
+            "covering exactly AutoCAD, Revit, FreeCAD and BIMCraft."
+        )
+
+    validator_path = Path(__file__).resolve().parents[2] / "scripts" / "validate_nextai_multistorey_building_acceptance.py"
+    if not validator_path.is_file():
+        raise ValueError("The strict multi-storey native-building receipt validator is missing from this source revision.")
+    spec = importlib.util.spec_from_file_location("nextai_multistorey_building_acceptance_gate", validator_path)
+    if spec is None or spec.loader is None:
+        raise ValueError("Cannot load the strict multi-storey native-building receipt validator.")
+    validator_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(validator_module)
+
+    for host in sorted(required_hosts):
+        result = host_results.get(host)
+        if (
+            not isinstance(result, dict)
+            or result.get("status") != "PASS"
+            or result.get("errors") not in ([], None)
+            or not isinstance(result.get("receipt"), str)
+            or not result.get("receipt", "").strip()
+        ):
+            raise ValueError(f"The multi-storey native-building acceptance gate is not a valid PASS for {host}.")
+        receipt_path = Path(result["receipt"]).expanduser().resolve()
+        if not receipt_path.is_file():
+            raise ValueError(f"The accepted multi-storey native-building receipt for {host} no longer exists.")
+        try:
+            receipt = validator_module.load_json(receipt_path)
+            receipt_errors = validator_module.validate_host(host, receipt)
+        except Exception as exc:
+            raise ValueError(f"Cannot revalidate the {host} multi-storey native-building receipt: {exc}") from exc
+        if receipt_errors:
+            raise ValueError(
+                f"The {host} multi-storey native-building receipt failed fresh verification: "
+                + "; ".join(receipt_errors)
+            )
+
+    return gate, hashlib.sha256(gate_path.read_bytes()).hexdigest()
+
+
 def validate_native_connector_acceptance_gate(path: Path) -> tuple[dict[str, Any], str]:
     """Require a machine-readable PASS from the real four-host desktop receipt validator."""
     gate_path = path.resolve()
@@ -1521,6 +1584,8 @@ def main() -> int:
                         help="Verified Phase 2 10,000-step Kaggle receipt required to initialize a new Phase 3 run.")
     parser.add_argument("--native-acceptance-gate", type=Path,
                         help="Four-host real-desktop PASS report from validate_nextai_native_connector_acceptance.py; mandatory for Phase 3 runs.")
+    parser.add_argument("--multistorey-building-acceptance-gate", type=Path,
+                        help="Strict four-host native multi-storey building PASS report with reopened geometry, real native create/edit/undo, saved projects and application screenshots; mandatory for native-execution Phase 3.")
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument(
         "--initial-adapter", type=Path,
@@ -1582,6 +1647,8 @@ def main() -> int:
     phase2_receipt_adapter_fingerprint = None
     native_connector_acceptance_gate = None
     native_connector_acceptance_gate_sha256 = None
+    multistorey_building_acceptance_gate = None
+    multistorey_building_acceptance_gate_sha256 = None
     initial_adapter_fingerprint = None
     resume_previous_config = None
     resume_checkpoint_step = 0
@@ -1637,15 +1704,22 @@ def main() -> int:
         parser.error("A new Phase 3 run requires --phase2-final-receipt from the completed 10,000-step Phase 2 run.")
     if args.phase3 and args.native_acceptance_gate is None:
         parser.error("Native-execution Phase 3 requires the four-host native desktop acceptance PASS report.")
+    if args.phase3 and args.multistorey_building_acceptance_gate is None:
+        parser.error("Native-execution Phase 3 requires the full four-host multi-storey native-building acceptance PASS report.")
     if args.phase3:
         try:
             native_connector_acceptance_gate, native_connector_acceptance_gate_sha256 = (
                 validate_native_connector_acceptance_gate(args.native_acceptance_gate)
             )
+            multistorey_building_acceptance_gate, multistorey_building_acceptance_gate_sha256 = (
+                validate_multistorey_building_acceptance_gate(args.multistorey_building_acceptance_gate)
+            )
         except ValueError as exc:
             parser.error(str(exc))
     elif args.native_acceptance_gate is not None:
         parser.error("--native-acceptance-gate is only valid with native-execution --phase3.")
+    elif args.multistorey_building_acceptance_gate is not None:
+        parser.error("--multistorey-building-acceptance-gate is only valid with native-execution --phase3.")
 
     if not is_phase3_run and args.phase2_final_receipt is not None:
         parser.error("--phase2-final-receipt is only valid with a Phase 3 training mode.")
@@ -1686,8 +1760,13 @@ def main() -> int:
                 )
                 if args.phase3 and previous_gate_sha256 != native_connector_acceptance_gate_sha256:
                     raise ValueError("Phase 3 resume native desktop acceptance gate differs from the original verified run.")
-                if args.phase3_planning and previous_gate_sha256:
-                    raise ValueError("Planning-supervision resume must not carry a native desktop acceptance gate claim.")
+                previous_building_gate_sha256 = str(
+                    resume_previous_config.get("multistorey_building_acceptance_gate_sha256") or ""
+                )
+                if args.phase3 and previous_building_gate_sha256 != multistorey_building_acceptance_gate_sha256:
+                    raise ValueError("Phase 3 resume multi-storey building acceptance gate differs from the original verified run.")
+                if args.phase3_planning and (previous_gate_sha256 or previous_building_gate_sha256):
+                    raise ValueError("Planning-supervision resume must not carry native desktop or multi-storey building acceptance gate claims.")
                 initial_adapter_fingerprint = resume_previous_config.get("phase2_final_adapter_fingerprint")
                 phase2_final_steps_completed = int(resume_previous_config.get("phase2_final_steps_completed", 0))
                 phase2_cumulative_steps_completed = int(resume_previous_config.get("phase2_cumulative_steps_completed", 0))
@@ -1971,6 +2050,13 @@ def main() -> int:
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if is_phase3_run else None,
         "phase3_profile_sha256": phase3_profile_sha256 if is_phase3_run else None,
         "native_connector_acceptance_gate_sha256": native_connector_acceptance_gate_sha256 if args.phase3 else None,
+        "multistorey_building_acceptance_gate_sha256": (
+            multistorey_building_acceptance_gate_sha256 if args.phase3 else None
+        ),
+        "multistorey_building_acceptance_gate_schema_version": (
+            multistorey_building_acceptance_gate.get("schema_version")
+            if args.phase3 and multistorey_building_acceptance_gate else None
+        ),
         "native_connector_acceptance_gate_schema_version": (
             native_connector_acceptance_gate.get("schema_version")
             if args.phase3 and native_connector_acceptance_gate else None
