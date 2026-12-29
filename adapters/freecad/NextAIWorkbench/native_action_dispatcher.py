@@ -775,14 +775,16 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                     or str(getattr(obj, "NextAIDiscipline", "")).casefold() != expected_discipline):
                 raise RuntimeError("FreeCAD MEP native object is missing or has incorrect storey/discipline identity: " + obj.Label)
             shape = getattr(obj, "Shape", None)
-            shape_valid = shape is not None
-            if shape is not None:
+            shape_present = shape is not None
+            shape_valid = None
+            if shape_present:
                 shape_valid = not shape.isNull() and shape.isValid()
                 if not shape_valid:
                     raise RuntimeError("FreeCAD multi-storey MEP object failed geometry verification: " + obj.Label)
             native_objects.append({
                 "name": obj.Name, "label": obj.Label, "type_id": obj.TypeId,
                 "level_id": expected_level_id, "discipline": expected_discipline,
+                "shape_present": shape_present,
                 "shape_valid": shape_valid,
             })
         if len({item["name"] for item in native_objects}) != len(native_objects):
@@ -814,7 +816,11 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                 "all_native_objects_have_matching_level_and_discipline_identity": all(
                     bool(item["level_id"]) and bool(item["discipline"]) for item in native_objects
                 ),
-                "all_created_shapes_valid": all(item["shape_valid"] for item in native_objects),
+                "native_objects_with_shapes": sum(1 for item in native_objects if item["shape_present"]),
+                "native_shapes_validated": sum(1 for item in native_objects if item["shape_valid"] is True),
+                "all_present_native_shapes_valid": all(
+                    item["shape_valid"] is not False for item in native_objects
+                ),
                 "engineering_validation": "not_performed",
             },
             "saved": bool(doc.FileName) and not bool(getattr(doc, "Modified", False)),
