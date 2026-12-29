@@ -293,6 +293,23 @@ def reviewed_mep_record(root: Path, split: str, host: str) -> dict:
 
 
 class ActionPlanDatasetTests(unittest.TestCase):
+    def test_first_four_host_review_queue_cannot_be_mistaken_for_approved_training(self):
+        path = ROOT / "training/nextai/operator_phase3/review_queue/innerscene-17x9m-four-host-architecture-plan-review.v1.json"
+        draft = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(draft["status"], "DRAFT_FOR_HUMAN_REVIEW_NOT_TRAINING_ELIGIBLE")
+        self.assertEqual(draft["review"]["status"], "PENDING_HUMAN_REVIEW")
+        self.assertIsNone(draft["review"]["reviewer"])
+        self.assertIsNone(draft["review"]["reviewed_at"])
+        self.assertFalse(draft["review"]["eligible_for_training"])
+        self.assertFalse(draft["planning_disposition"]["mutation_permitted"])
+        self.assertEqual(draft["planning_disposition"]["status"], "requires_clarification")
+        self.assertEqual(
+            {item["host"] for item in draft["host_plans"]},
+            {"autocad", "revit", "freecad", "bimcraft"},
+        )
+        self.assertTrue(all(item["proposed_actions"] == [] for item in draft["host_plans"]))
+        self.assertEqual(len(draft["reference_group"]["source_bundle_paths"]), 2)
+
     def test_reviewed_clarification_only_plan_is_valid_and_never_permits_mutation(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
