@@ -812,7 +812,7 @@ public sealed class BIMCraftMcpService : IDisposable
                     }
                 }
                 string stairType = ReadJsonString(stair, "type");
-                if (stairType is "dog_leg" or "half_turn" && landings.Count == 0)
+                if ((stairType is "dog_leg" or "half_turn") && landings.Count == 0)
                     throw new InvalidDataException("A dog-leg/half-turn BIMCraft stair needs at least one explicit turning landing.");
                 if (stairType == "straight" && landings.Count > 0)
                     throw new InvalidDataException("A straight BIMCraft stair cannot contain a turning landing.");
