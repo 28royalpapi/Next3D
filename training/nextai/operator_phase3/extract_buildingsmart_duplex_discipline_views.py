@@ -122,8 +122,41 @@ def render_product_footprints(ifcopenshell, model, products):
     return _deduplicate_segments(segments), succeeded, skipped
 
 
+def include_space_contained_products(model, storeys, assignments):
+    """Inherit IFC2X3 elements contained by IfcSpace into their parent storey."""
+    space_to_storey = {}
+    for storey_id, products in assignments.items():
+        for product in products:
+            try:
+                if product.is_a("IfcSpace"):
+                    space_to_storey[product.id()] = storey_id
+            except Exception:
+                continue
+    nested_count = Counter()
+    for relation in model.by_type("IfcRelContainedInSpatialStructure"):
+        structure = getattr(relation, "RelatingStructure", None)
+        if structure is None:
+            continue
+        try:
+            if not structure.is_a("IfcSpace"):
+                continue
+        except Exception:
+            continue
+        storey_id = space_to_storey.get(structure.id())
+        if storey_id is None:
+            continue
+        assignments[storey_id].extend(list(getattr(relation, "RelatedElements", None) or []))
+        nested_count[storey_id] += len(getattr(relation, "RelatedElements", None) or [])
+    for storey_id in list(assignments):
+        assignments[storey_id] = list({
+            item.id(): item for item in assignments[storey_id]
+        }.values())
+    return dict(nested_count)
+
+
 def get_level_records(model, selected_names=("Level 1", "Level 2")):
     storeys, assignments = _storey_assignments(model, set(selected_names))
+    include_space_contained_products(model, storeys, assignments)
     by_name = {}
     for storey_id, storey in storeys.items():
         by_name[storey.Name] = {
