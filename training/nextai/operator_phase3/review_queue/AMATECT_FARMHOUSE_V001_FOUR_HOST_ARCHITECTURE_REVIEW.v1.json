@@ -483,10 +483,10 @@
     "status": "requires_clarification",
     "mutation_permitted": false,
     "clarification_questions": [
-      "Does the project approve CC BY-SA 3.0 share-alike material for internal training and any planned distributed/commercial model weights, subject to attribution and compatible licensing?",
-      "Approve A1.2/A1.3/A3.0/A3.2/A4.0 as the architecture-only five-sheet source bundle after checking the full-resolution sheet images.",
-      "Confirm the proposed local origin (bottom-left outside corner of the first-floor principal enclosed footprint) or specify a different grid datum.",
-      "Before coordinate-dependent actions, review the PDF vector-derived wall, room, opening and stairwell coordinate schedule and confirm host-specific wall/opening types."
+      "Approve or reject the five-sheet A1.2/A1.3/A3.0/A3.2/A4.0 bundle as a private, architecture-only Phase 3 reference after checking the full-resolution pages.",
+      "Confirm or change the proposed common local datum: bottom-left outside corner of the first-floor 32 ft × 16 ft principal enclosed footprint, with the upper-floor plan transformed to the same local origin.",
+      "Confirm that the source annotations are to be preserved as written: finished floor elevations +0'-0\" and +10'-0\", 16 risers at 7.5 inches, 10-inch typical tread, 6-inch minimum at winder, and 80-inch minimum stair/hall clearance.",
+      "Approve the vector-derived wall, room, door/window and winder-stair schedule only after the original DWG/PDF geometry is reconciled and each host plan explicitly records unresolved object-type or family choices."
     ]
   },
   "host_plans": [
@@ -696,7 +696,7 @@
   "admission": {
     "positive_training_eligible": false,
     "admitted_to_train_validation_test": false,
-    "reason": "The source now includes a verified original DWG and a reproducible vector-coordinate audit with exact source handles, local coordinates, per-sheet entity counts and 32 ft × 16 ft principal footprints. However, the local coordinate origins are proposed rather than approved, vector primitives are not semantically mapped into room/wall/opening schedules, CC BY-SA 3.0 compatibility and user visual approval are pending, and all four host actions still await attributable plan review. No train/validation/test admission. Read-only preflight tool identifiers and schemas are now source-grounded for AutoCAD, Revit and FreeCAD; BIMCraft remains runtime-discovered. Actual host-session schema hashes and observations have not been captured, so these inspection steps are a draft and do not make the plan human-reviewed or training-eligible."
+    "reason": "The original source PDF and DWG, their hashes, and the reproducible vector-coordinate audit are verified. The project owner has conditionally approved private/internal architecture-planning use under CC BY-SA 3.0 with attribution and ShareAlike controls. The source now has a five-sheet architecture-only plan candidate and source-grounded four-host read-only preflight plans. However, user visual approval of the five-sheet bundle, common local datum approval, reviewed wall/room/opening/winder-stair semantic schedule, exact live host tool catalogue/schema hashes, and attributable human approval for all four host plans remain outstanding. No train/validation/test admission."
   },
   "positive_training_eligible": false,
   "admission_blockers": [
