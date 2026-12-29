@@ -582,6 +582,317 @@
       "status": "CANDIDATE_PENDING_SOURCE_PROVENANCE_AND_USER_VISUAL_REVIEW",
       "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
       "positive_training_eligible": false
+    },
+    {
+      "id": "ifc-bench-digital-hub-office",
+      "source": "IFC-Bench / RWTH Aachen University E3D Institute of Energy Efficiency and Sustainable Building",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/digital_hub",
+      "source_model_url": "https://github.com/RWTH-E3D/DigitalHub/tree/master",
+      "source_revision": "9e47a955e2d394e9a7ab66669ab9d71459e39503",
+      "license": "MIT License stated in projects/digital_hub/license.txt; copyright 2020 RWTH Aachen University - E3D Institute of Energy Efficiency and Sustainable Building; preserve the copyright and permission notice.",
+      "source_group_description": "One RWTH Aachen University office-building BIM model split into architecture, heating, plumbing and ventilation IFC files.",
+      "media_type": "discipline-separated IFC2X3 model set; not a pack of original 2D drawing sheets",
+      "source_models": [
+        {
+          "file": "arc.ifc",
+          "discipline": "architecture",
+          "bytes": 9022255,
+          "lfs_oid": "58f735b859f1f419839810b0af0dec58711a5a86"
+        },
+        {
+          "file": "heating.ifc",
+          "discipline": "heating",
+          "bytes": 20890415,
+          "lfs_oid": "aa91023fc0e02d6d0bf5680c72d4d5bbf705d77f"
+        },
+        {
+          "file": "plumbing.ifc",
+          "discipline": "plumbing",
+          "bytes": 25178864,
+          "lfs_oid": "585964051d68d208a659335af3c1e93d722376dc"
+        },
+        {
+          "file": "ventilation.ifc",
+          "discipline": "ventilation",
+          "bytes": 12737833,
+          "lfs_oid": "ea1f54b926cfecb9456a5ef82b63c3c0a5c61205"
+        }
+      ],
+      "supporting_files": [
+        {
+          "file": "model_card.md",
+          "bytes": 1005,
+          "lfs_oid": "36ec31a2efe6494d53397b7e885d3e9a19bcdf7f"
+        },
+        {
+          "file": "license.txt",
+          "bytes": 1141,
+          "lfs_oid": "14122c2ad0ffd9bedb31b11eeeaab9df1541796c"
+        }
+      ],
+      "core_discipline_model_bytes": 67829367,
+      "verified_source_facts": [
+        "Project model card identifies architecture, MEP-heating, MEP-plumbing and MEP-ventilation models for one RWTH Aachen office building.",
+        "Project-specific license.txt provides the MIT grant and identifies RWTH Aachen University E3D Institute as copyright holder."
+      ],
+      "known_limitations": [
+        "The model set is IFC, not an original eight-sheet 2D drawing package.",
+        "Per-storey and cross-discipline geometry alignment has not yet been verified from raw IFC geometry.",
+        "No source model has yet been imported or independently reconstructed in any of the four NextAI target hosts.",
+        "No model-derived images or action-plan labels have been generated or visually reviewed."
+      ],
+      "status": "CANDIDATE_PENDING_SOURCE_MODEL_INSPECTION_AND_USER_VISUAL_REVIEW",
+      "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
+      "positive_training_eligible": false
+    },
+    {
+      "id": "ifc-bench-duplex-twin-houses",
+      "source": "IFC-Bench / BSI (2020) Duplex Apartment Test Files, buildingSMART International",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/duplex",
+      "source_model_url": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/main/IFC%202.3.0.1%20(IFC%202x3)/Duplex%20Apartment",
+      "source_revision": "9e47a955e2d394e9a7ab66669ab9d71459e39503",
+      "license": "CC BY 4.0 stated in projects/duplex/license.txt; attribution to BSI (2020) Duplex Apartment Test Files, buildingSMART International is required.",
+      "source_group_description": "Two-storey duplex apartment building model describing two twin houses, with a separate architecture IFC and a combined MEP IFC; supplementary BOQ and product-data documents are also present.",
+      "media_type": "architecture IFC + combined MEP IFC with supporting BOQ/product documents; not a pack of original 2D drawing sheets",
+      "source_models": [
+        {
+          "file": "arc.ifc",
+          "discipline": "architecture",
+          "bytes": 1656153,
+          "lfs_oid": "89a499f09e33debcba7ff6d070ba4142c66cf1b6"
+        },
+        {
+          "file": "mep.ifc",
+          "discipline": "combined_mep",
+          "bytes": 11129368,
+          "lfs_oid": "2964ce6513ad8a01b7f755b061cf8657a3d994cc"
+        }
+      ],
+      "supporting_files": [
+        {
+          "file": "model_card.md",
+          "bytes": 794,
+          "lfs_oid": "c813568073a59050fae9a67564995da2b96ba981"
+        },
+        {
+          "file": "license.txt",
+          "bytes": 401,
+          "lfs_oid": "1b12cb89caf6c84c47923e6a1d86e8055e1bdb34"
+        }
+      ],
+      "core_discipline_model_bytes": 12785521,
+      "verified_source_facts": [
+        "Project card describes a two-storey duplex apartment building with two twin houses.",
+        "Project card identifies separate architecture and MEP IFC models for the same house project.",
+        "Project-specific licence file states CC BY 4.0 and names buildingSMART International as source/copyright attribution."
+      ],
+      "known_limitations": [
+        "The MEP model is a single combined IFC file; separate electrical, plumbing, heating and ventilation file completeness is not established by the card.",
+        "Per-floor and per-system coverage requires raw IFC inspection.",
+        "Supplementary BOQ and product-data PDFs have not been reviewed individually for their own rights and must not automatically inherit the IFC licence.",
+        "No original raster drawing sheets or four-host reconstructions have been admitted."
+      ],
+      "status": "CANDIDATE_PENDING_SOURCE_MODEL_INSPECTION_AND_USER_VISUAL_REVIEW",
+      "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
+      "positive_training_eligible": false
+    },
+    {
+      "id": "ifc-bench-dental-clinic",
+      "source": "IFC-Bench / BSI (2020) Medical-Dental Test Files, buildingSMART International",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/dental_clinic",
+      "source_model_url": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/main/IFC%202.3.0.1%20(IFC%202x3)/Medical-Dental%20Clinic",
+      "source_revision": "9e47a955e2d394e9a7ab66669ab9d71459e39503",
+      "license": "CC BY 4.0 stated in projects/dental_clinic/license.txt; attribution to BSI (2020) Medical-Dental Test Files, buildingSMART International is required.",
+      "source_group_description": "Two-storey real dental clinic with medical, dental, pediatric and imaging suites; project information is redacted. Contains separate architecture, MEP and structural IFC models.",
+      "media_type": "discipline-separated IFC2X3 model set; not a pack of original 2D drawing sheets",
+      "source_models": [
+        {
+          "file": "arc.ifc",
+          "discipline": "architecture",
+          "bytes": 13208096,
+          "lfs_oid": "b04b47588f6cd6f3c59a9e48705de39fa6b329d2"
+        },
+        {
+          "file": "mep.ifc",
+          "discipline": "combined_mep",
+          "bytes": 125780663,
+          "lfs_oid": "fff6d07fb55fe4620905781db998695d0bca5557"
+        },
+        {
+          "file": "str.ifc",
+          "discipline": "structural",
+          "bytes": 19375987,
+          "lfs_oid": "8acb6adff8cd88d09ea1e6960c80bc5f2b6da5c4"
+        }
+      ],
+      "supporting_files": [
+        {
+          "file": "model_card.md",
+          "bytes": 931,
+          "lfs_oid": "c62405dfeb76b0fd0c5a0bbf9b1d0a0c8ad6e9a8"
+        },
+        {
+          "file": "license.txt",
+          "bytes": 404,
+          "lfs_oid": "db9c01ec98c4394c2eeb3a674554a2a72cf4df6d"
+        }
+      ],
+      "core_discipline_model_bytes": 158364746,
+      "verified_source_facts": [
+        "Project card describes a two-storey clinic with medical, dental, pediatric and imaging suites.",
+        "Project card identifies architecture, MEP and structure files for the same clinic.",
+        "Project-specific licence file states CC BY 4.0 and names buildingSMART International."
+      ],
+      "known_limitations": [
+        "The combined MEP model does not establish separate electrical, plumbing, heating and ventilation sheet coverage without raw model inspection.",
+        "This is a redacted healthcare building, not a residential example.",
+        "No original raster drawing sheets or model-derived view images have been reviewed.",
+        "No four-host native reconstruction or action-plan labels exist for this candidate."
+      ],
+      "status": "CANDIDATE_PENDING_SOURCE_MODEL_INSPECTION_AND_USER_VISUAL_REVIEW",
+      "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
+      "positive_training_eligible": false
+    },
+    {
+      "id": "ifc-bench-west-riverside-hospital",
+      "source": "IFC-Bench / Wawan Solihin; OpenIFC Model Repository, University of Auckland",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/west_riverside_hospital",
+      "source_model_url": "https://openifcmodel.cs.auckland.ac.nz/",
+      "source_revision": "ebacaf2de71cedd7226897497fcdf8b143c5b66f",
+      "license": "CC BY 3.0 Unported stated in projects/west_riverside_hospital/license.txt. Attribution required to Solihin, W. West Riverside Hospital IFC Models, OpenIFC Model Repository, University of Auckland. The licence file says Professor Robert Amor confirmed this on 2026-04-01.",
+      "source_group_description": "Large multi-storey hospital BIM project with seven discipline models, each supplied in IFC2X3 and IFC4 schemas: architecture, structure, mechanical/HVAC, plumbing, electrical, fire alarm and sprinklers.",
+      "media_type": "seven-discipline IFC model set with paired IFC2X3/IFC4 versions; not a pack of original 2D drawing sheets",
+      "source_models": [
+        {
+          "file": "arc_ifc2x3.ifc",
+          "discipline": "architecture",
+          "schema": "IFC2X3",
+          "bytes": 80318141,
+          "lfs_oid": "1a89c2c3e3180870c5ef555025d9d7f0312241fe"
+        },
+        {
+          "file": "arc_ifc4.ifc",
+          "discipline": "architecture",
+          "schema": "IFC4",
+          "bytes": 80937122,
+          "lfs_oid": "72818a3ba1105bc2007ba4335a796af94406235b"
+        },
+        {
+          "file": "str_ifc2x3.ifc",
+          "discipline": "structural",
+          "schema": "IFC2X3",
+          "bytes": 6398139,
+          "lfs_oid": "177e67728fcce1b45a0205018c593e9e863da59a"
+        },
+        {
+          "file": "str_ifc4.ifc",
+          "discipline": "structural",
+          "schema": "IFC4",
+          "bytes": 6484576,
+          "lfs_oid": "ecaa60a1d3f792d50e5502f5d957e5f4469d00b2"
+        },
+        {
+          "file": "mech_ifc2x3.ifc",
+          "discipline": "mechanical_hvac",
+          "schema": "IFC2X3",
+          "bytes": 78764170,
+          "lfs_oid": "af1abd42d8bc76b8de9c8dc21fb53ecba4b288a3"
+        },
+        {
+          "file": "mech_ifc4.ifc",
+          "discipline": "mechanical_hvac",
+          "schema": "IFC4",
+          "bytes": 73047260,
+          "lfs_oid": "a350cbdac127c629512aff4109ca5a7d77f4e5a0"
+        },
+        {
+          "file": "plumb_ifc2x3.ifc",
+          "discipline": "plumbing",
+          "schema": "IFC2X3",
+          "bytes": 24998920,
+          "lfs_oid": "358f67562e769de3587649ec7d062e83b177a92c"
+        },
+        {
+          "file": "plumb_ifc4.ifc",
+          "discipline": "plumbing",
+          "schema": "IFC4",
+          "bytes": 23762808,
+          "lfs_oid": "a665035dd45e08a44f90dc2c587d55db8f30eb6c"
+        },
+        {
+          "file": "elec_ifc2x3.ifc",
+          "discipline": "electrical",
+          "schema": "IFC2X3",
+          "bytes": 4725101,
+          "lfs_oid": "a4a2922bff946e1124d7f39c9687fb64d6546fbc"
+        },
+        {
+          "file": "elec_ifc4.ifc",
+          "discipline": "electrical",
+          "schema": "IFC4",
+          "bytes": 4435308,
+          "lfs_oid": "81af2f9a322ebec72390a7687f3138559da483c5"
+        },
+        {
+          "file": "fire_ifc2x3.ifc",
+          "discipline": "fire_alarm",
+          "schema": "IFC2X3",
+          "bytes": 906328,
+          "lfs_oid": "395fdf4b13a85ccc63024a1f71dd3647e32467d5"
+        },
+        {
+          "file": "fire_ifc4.ifc",
+          "discipline": "fire_alarm",
+          "schema": "IFC4",
+          "bytes": 905021,
+          "lfs_oid": "363033a90ed307fa190e8e68b24ba9f1181aee0a"
+        },
+        {
+          "file": "sprinkle_ifc2x3.ifc",
+          "discipline": "sprinklers",
+          "schema": "IFC2X3",
+          "bytes": 35659244,
+          "lfs_oid": "3c55db1d89a72ef046d358ac82aea4d49a9d33dc"
+        },
+        {
+          "file": "sprinkle_ifc4.ifc",
+          "discipline": "sprinklers",
+          "schema": "IFC4",
+          "bytes": 33990094,
+          "lfs_oid": "1d69335f46f9c9cfd760c678c4aba56ea2c88cb2"
+        }
+      ],
+      "supporting_files": [
+        {
+          "file": "model_card.md",
+          "bytes": 4571,
+          "lfs_oid": "4bd38292be72223e037bfb453bedc9cd349d5242"
+        },
+        {
+          "file": "license.txt",
+          "bytes": 1059,
+          "lfs_oid": "6840efa8e4e9e343c98057ba7b7146ce7c3b45a2"
+        }
+      ],
+      "all_model_bytes": 455337862,
+      "verified_source_facts": [
+        "Project card identifies seven disciplines, each available in IFC2X3 and IFC4.",
+        "Architecture model covers 8 levels; mechanical model covers 11; structural covers 15; plumbing covers 5; electrical covers 7; fire alarm and sprinkler models cover 5 each.",
+        "Mechanical IFC2X3 has 59,215 products, including 8,732 duct/pipe segments and 1,064 terminals.",
+        "Plumbing IFC2X3 has 26,942 products including 4,308 pipe segments and 474 terminals.",
+        "Project card states no IfcSpace elements exist in any model; spatial analysis must rely on storey containment.",
+        "License file states CC BY 3.0 and names the donor and OpenIFC/University of Auckland attribution."
+      ],
+      "known_limitations": [
+        "Discipline models cover different numbers of storeys (architecture 8, mechanical 11, plumbing 5, electrical 7, fire/sprinkler 5); a common level subset and alignment must be verified before pairing.",
+        "No IfcSpace elements exist, so room/space semantics cannot be assumed from the supplied IFCs.",
+        "The paired IFC4 files have fewer property sets than the IFC2X3 files for some MEP disciplines; preserve schema-specific capability and data differences.",
+        "This is a hospital BIM model, not a set of source 2D drawing sheets.",
+        "No raw IFC files have yet been imported or visually inspected and no four-host reconstruction has been performed."
+      ],
+      "status": "CANDIDATE_PENDING_SOURCE_MODEL_INSPECTION_AND_USER_VISUAL_REVIEW",
+      "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
+      "positive_training_eligible": false
     }
   ],
   "bimcraft_and_revit_notes": {
@@ -596,5 +907,5 @@
     "Capture successful host-native action receipts, before/after state chains, geometry or semantic validation, real undo where applicable, and save/close/reopen verification.",
     "Do not launch Phase 3 until Phase 2 step 10000 and adapter fingerprint are receipt-verified and every Phase 3 data gate passes."
   ],
-  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed.\n\n2026-12-29: Registered IFC-Bench Sixty5 as a candidate-only multidisciplinary reference model. Its licence, source revision, per-file LFS OIDs/sizes, storey metadata and QA limitations are recorded. It is not a drawing-sheet pack and is not admitted to planning supervision or positive training."
+  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed.\n\n2026-12-29: Registered IFC-Bench Sixty5 as a candidate-only multidisciplinary reference model. Its licence, source revision, per-file LFS OIDs/sizes, storey metadata and QA limitations are recorded. It is not a drawing-sheet pack and is not admitted to planning supervision or positive training.\n\n2026-12-29: Added four more IFC-Bench model-set candidates after inspecting project-specific model cards, licence files, source file sizes and immutable object IDs: RWTH DigitalHub (MIT), buildingSMART Duplex (CC BY 4.0), buildingSMART Dental Clinic (CC BY 4.0), and West Riverside Hospital (CC BY 3.0). Each is model-only and remains excluded from training pending raw IFC inspection, a defined image-view extraction process and user visual approval."
 }
