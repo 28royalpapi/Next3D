@@ -4,11 +4,12 @@
 
 ## Verified preflight run
 
-- GitHub Actions workflow: [52499932961](https://github.com/28royalpapi/Next3D/actions/runs/52499932961)
-- Commit checked: `36979a289fdbacf4b6cf81bdc2e44cfcb0d1deaf`
+- Latest GitHub Actions workflow: [52500409589](https://github.com/28royalpapi/Next3D/actions/runs/52500409589)
+- Latest PR branch head: `32165674cfc6f0ff1f856f73fda39d9c519ba64a` (the pull-request workflow checked out merge ref `c076a97a10126dde51f60e3a05d0e22b43da1d72`, recorded in its receipt).
 - Conclusion: `success` for the preflight workflow (success means the fail-closed decision and receipt were produced, not that training was approved).
-- Receipt artifact: [18135332552](https://github.com/28royalpapi/Next3D/actions/runs/52499932961/artifacts/18135332552)
-- Artifact SHA-256: `f27ae6163861a24c41c0d1c414327a28677df8a2d90ed020a10b059d4393117d`
+- Receipt artifact: [18136340719](https://github.com/28royalpapi/Next3D/actions/runs/52500409589/artifacts/18136340719)
+- Artifact SHA-256: `669b8baa9da0e93abadf9adbb267a3afdee1e8173812d58fc1036ce288748833`.
+- The earlier completed preflight [52499932961](https://github.com/28royalpapi/Next3D/actions/runs/52499932961) also passed its static and Kaggle-account checks and produced the same eight-blocker decision.
 - Receipt status: `BLOCKED`
 - Kaggle account verification: `habeeblateef` — `PASS`
 - Kernel push attempted: `false`
