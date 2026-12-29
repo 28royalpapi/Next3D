@@ -516,6 +516,112 @@
         "interpretation_boundary": "Exact dimension entities and endpoints are now available from the verified vector audit. They have not yet been semantically assigned to each room boundary, wall face/centreline, opening, stairwell or host-native parameter. Do not infer that a dimension's endpoint pair identifies a wall or opening until the original DWG/PDF is reviewed.",
         "semantic_mapping_status": "NOT_REVIEWED",
         "human_review_status": "PENDING"
+      },
+      "source_marker_audit": {
+        "status": "SOURCE_BLOCK_INSERTS_AND_TEXT_LABELS_EXTRACTED_FROM_HASH_VERIFIED_DWG_DXF_DERIVATIVE",
+        "source_file_sha256": "20b12f9413c9b408e913e5898872a41fd7dbd178f5bc9b0872b0fb4207a43c13",
+        "extraction_method": "Original DWG was converted to a DXF inspection derivative; the vector audit retains INSERT block name, handle, source layer, insertion coordinate in local millimetres, rotation and X/Y/Z scales, plus MTEXT handle/layer/text/position.",
+        "sheets": {
+          "A1.2": {
+            "source_entity_count": 553,
+            "entity_counts": {
+              "LINE": 373,
+              "DIMENSION": 59,
+              "MTEXT": 49,
+              "INSERT": 24,
+              "LWPOLYLINE": 21,
+              "LEADER": 11,
+              "CIRCLE": 10,
+              "ARC": 5,
+              "HATCH": 1
+            },
+            "block_inserts": {
+              "door_symbols": 6,
+              "window_symbols": 5,
+              "plumbing_fixture_symbols": 3,
+              "appliance_or_heating_symbols": 1,
+              "sheet_annotation_or_border": 8,
+              "unclassified_blocks": 1
+            },
+            "exact_named_blocks": {
+              "door plan 36 thirdclosed": 2,
+              "door plan 30": 1,
+              "door plan 24": 3,
+              "window plan 30": 3,
+              "window plan 24": 2,
+              "Sink - Kitchen - 2": 1,
+              "Sink - Corner - 1": 1,
+              "TOILET wall hung plan": 1,
+              "Woodstove Jotul F3 Plan": 1
+            },
+            "visible_room_or_space_labels": [
+              "LIVING ROOM",
+              "KITCHEN",
+              "DINING",
+              "FRONT PORCH",
+              "UTILITY",
+              "COATS",
+              "WC",
+              "LAUNDRY",
+              "BACK PORCH"
+            ],
+            "stair_annotations": [
+              "16 RISERS @ 7.5 inches",
+              "3 RISERS @ 7.5 inches (two annotations)",
+              "UP",
+              "RAILING",
+              "STAIRCASE DETAIL PLAN: SEE 3/A1.7"
+            ]
+          },
+          "A1.3": {
+            "source_entity_count": 477,
+            "entity_counts": {
+              "LINE": 295,
+              "DIMENSION": 55,
+              "MTEXT": 47,
+              "INSERT": 24,
+              "LWPOLYLINE": 17,
+              "LEADER": 14,
+              "ARC": 13,
+              "CIRCLE": 10,
+              "ELLIPSE": 1,
+              "HATCH": 1
+            },
+            "block_inserts": {
+              "door_symbols": 6,
+              "window_symbols": 7,
+              "plumbing_fixture_symbols": 1,
+              "appliance_or_heating_symbols": 0,
+              "sheet_annotation_or_border": 10,
+              "unclassified_blocks": 0
+            },
+            "exact_named_blocks": {
+              "door plan 24": 3,
+              "door plan 30": 3,
+              "window plan 24": 3,
+              "window plan 30": 4,
+              "TOILET round TOTO top": 1
+            },
+            "visible_room_or_space_labels": [
+              "MAIN BEDROOM",
+              "BEDROOM",
+              "BATHROOM",
+              "STAIR HALL"
+            ],
+            "stair_annotations": [
+              "16 RISERS @ 7.5 inches",
+              "DOWN",
+              "STAIRCASE DETAIL PLAN ON 3/A1.7"
+            ]
+          }
+        },
+        "semantic_boundaries": [
+          "Door/window block names identify the source symbol category, not the host-specific wall-hosted family, cut geometry or exact opening width without checking the referenced block definition and the original wall geometry.",
+          "Fixture block names identify sink/toilet symbols; this is not a complete plumbing plan or pipe network.",
+          "Numeric geometry layers 0-5 do not themselves prove wall, centreline, room-boundary, partition or stairwell roles.",
+          "All extracted object coordinates are a source-derived candidate transform; common project origin and all symbol-to-wall relationships still require review."
+        ],
+        "human_review_status": "PENDING"
       }
     },
     "dimension_facts_from_vector_source": [
@@ -767,7 +873,7 @@
   "admission": {
     "positive_training_eligible": false,
     "admitted_to_train_validation_test": false,
-    "reason": "The original source PDF and DWG, their hashes, and reproducible vector geometry are verified. Project-owner conditional approval for private/internal architecture-planning use under CC BY-SA 3.0 is recorded. In addition to the earlier five-sheet source plan, the vector audit now retains 59 measured DIMENSION entities on A1.2 and 55 on A1.3, including both 32 ft × 16 ft principal envelopes. These are not yet assigned to room/wall/opening semantics. User visual approval of the five-sheet bundle, confirmation of a shared floor-plan datum, human-reviewed semantic wall/room/opening/winder-stair schedule, exact live host catalogue/schema hashes and attributable review of all four plans remain outstanding. No train/validation/test admission."
+    "reason": "Source integrity, principal dimensions, source block insert markers and room/stair annotation strings are now extractable from the original DWG-derived vector audit. A1.2 has 59 measured dimensions, 6 door symbol inserts and 5 window symbol inserts; A1.3 has 55 measured dimensions, 6 door symbols and 7 window symbols. Sink/toilet fixtures and stair riser annotations are also preserved with source handles and positions. However, numerical CAD layers 0–5 do not establish wall/room semantics; door/window block insertion still needs reconciliation to wall cuts; a shared datum across levels remains proposed; exact native application versions/catalogue schema hashes and the four human-reviewed host plans remain pending. No train/validation/test admission."
   },
   "positive_training_eligible": false,
   "admission_blockers": [
