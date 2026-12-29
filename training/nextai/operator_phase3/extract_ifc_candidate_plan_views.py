@@ -21,7 +21,7 @@ SCRIPT_DIRECTORY = str(Path(__file__).resolve().parent)
 if SCRIPT_DIRECTORY not in sys.path:
     sys.path.insert(0, SCRIPT_DIRECTORY)
 
-from audit_ifc_source_models import download_source, sha256_bytes
+from audit_ifc_source_models import download_source, sha256_bytes, verify_expected_sha256
 
 
 ARCHITECTURE_TYPES = {
@@ -449,7 +449,7 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                 f"{urllib.parse.quote(file_name, safe='')}"
             )
             raw = download_source(source_url, int(source_model["bytes"]))
-            source_digest = sha256_bytes(raw)
+            source_digest = verify_expected_sha256(raw, source_model.get("sha256"), file_name)
             local_path = temp / file_name
             local_path.write_bytes(raw)
             source_discipline = source_model.get("discipline", "mep")
