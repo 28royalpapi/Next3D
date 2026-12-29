@@ -809,6 +809,92 @@ internal static class Program
             .ToArray();
     }
 
+    private static string[] ValidateSharedBuildingIntentForPlanning(JsonElement model)
+    {
+        if (model.ValueKind != JsonValueKind.Object ||
+            GetString(model, "contract_version") != "nextai.building-model-intent.v1" ||
+            GetString(model, "schema_version") != "1.0.0" ||
+            GetString(model, "units") != "mm")
+            throw new InvalidDataException("Expected contract_version='nextai.building-model-intent.v1', schema_version='1.0.0', units='mm'.");
+
+        if (!model.TryGetProperty("mutation_permitted", out JsonElement mutation) ||
+            mutation.ValueKind != JsonValueKind.False)
+            throw new InvalidDataException("A building intent never grants write permission. mutation_permitted must be the boolean false.");
+        if (GetString(model, "planning_disposition") != "actions_proposed")
+            throw new InvalidDataException("The building model still requires clarification. Resolve the uncertainty register before native execution planning.");
+
+        if (!model.TryGetProperty("uncertainty_register", out JsonElement uncertainties) ||
+            uncertainties.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("A complete uncertainty_register is required.");
+        foreach (JsonElement item in uncertainties.EnumerateArray())
+        {
+            string status = GetString(item, "status");
+            if (status is "unknown" or "assumed")
+                throw new InvalidDataException(
+                    $"'{GetString(item, "field")}' is {status}. Ask the listed clarification question before native execution planning: {GetString(item, "question")}");
+        }
+
+        if (!model.TryGetProperty("engineering", out JsonElement engineering) ||
+            engineering.ValueKind != JsonValueKind.Object ||
+            !engineering.TryGetProperty("services_requested", out JsonElement services) ||
+            services.ValueKind != JsonValueKind.Array || services.GetArrayLength() == 0)
+            throw new InvalidDataException("engineering.services_requested must be a non-empty array.");
+        string[] requested = services.EnumerateArray()
+            .Select(item => item.ValueKind == JsonValueKind.String ? (item.GetString() ?? "").Trim().ToLowerInvariant() : "")
+            .Distinct(StringComparer.Ordinal).ToArray();
+        string[] allowed = { "architectural", "electrical", "mechanical", "plumbing" };
+        string[] unknown = requested.Where(service => !allowed.Contains(service, StringComparer.Ordinal)).ToArray();
+        if (unknown.Length > 0)
+            throw new InvalidDataException("Unknown services: " + string.Join(", ", unknown));
+
+        if (!model.TryGetProperty("building", out JsonElement building) ||
+            building.ValueKind != JsonValueKind.Object ||
+            !building.TryGetProperty("footprint", out JsonElement footprint) ||
+            footprint.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("The building identity and footprint are required.");
+        _ = RequiredFiniteNumber(footprint, "width_mm", 1500, 100000);
+        _ = RequiredFiniteNumber(footprint, "depth_mm", 1500, 100000);
+
+        if (!model.TryGetProperty("levels", out JsonElement levels) ||
+            levels.ValueKind != JsonValueKind.Array || levels.GetArrayLength() is < 1 or > 100)
+            throw new InvalidDataException("levels must contain 1 to 100 independently defined storeys.");
+        var levelIds = new HashSet<string>(StringComparer.Ordinal);
+        int levelIndex = 0;
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            string id = GetString(level, "id");
+            string name = GetString(level, "name");
+            if (level.ValueKind != JsonValueKind.Object ||
+                string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name) || !levelIds.Add(id))
+                throw new InvalidDataException($"levels[{levelIndex}] requires a unique id and name.");
+            if (!level.TryGetProperty("floor_plan", out JsonElement floorPlan) ||
+                floorPlan.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException($"Level '{name}' requires its own floor_plan object.");
+            ValidateFloorPlanProposal(floorPlan);
+            levelIndex++;
+        }
+
+        if (!model.TryGetProperty("three_dimensional_intent", out JsonElement design3d) ||
+            design3d.ValueKind != JsonValueKind.Object ||
+            string.IsNullOrWhiteSpace(GetString(design3d, "mode")))
+            throw new InvalidDataException("three_dimensional_intent and its mode are required.");
+        if (!model.TryGetProperty("roof", out JsonElement roof) || roof.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("A roof specification is required.");
+        if (levels.GetArrayLength() > 1 &&
+            (!model.TryGetProperty("vertical_circulation", out JsonElement circulation) ||
+             circulation.ValueKind != JsonValueKind.Array))
+            throw new InvalidDataException("A multi-storey building requires an explicit vertical_circulation array.");
+
+        return requested;
+    }
+
+    private static string[] BimCraftBuildingCommandIds() => new[]
+    {
+        "level", "type", "wall", "floor", "room", "door", "window",
+        "stair", "ramp", "roof", "edit_shape", "falls", "railing",
+        "column", "beam", "dimension_type", "location"
+    };
+
     private static object InspectBuildingExecutionPlan(JsonElement arguments)
     {
         string host = RequiredHost(arguments);
@@ -818,18 +904,7 @@ internal static class Program
 
         using JsonDocument document = JsonDocument.Parse(raw);
         JsonElement model = document.RootElement;
-        if (!model.TryGetProperty("engineering", out JsonElement engineering) ||
-            !engineering.TryGetProperty("services_requested", out JsonElement services) ||
-            services.ValueKind != JsonValueKind.Array || services.GetArrayLength() == 0)
-            throw new InvalidDataException("engineering.services_requested must be a non-empty array.");
-
-        string[] requested = services.EnumerateArray()
-            .Select(item => item.ValueKind == JsonValueKind.String ? (item.GetString() ?? "").Trim().ToLowerInvariant() : "")
-            .Distinct(StringComparer.Ordinal).ToArray();
-        string[] allowed = { "architectural", "electrical", "mechanical", "plumbing" };
-        string[] unknown = requested.Except(allowed, StringComparer.Ordinal).ToArray();
-        if (unknown.Length > 0)
-            throw new InvalidDataException("Unknown services: " + string.Join(", ", unknown));
+        string[] requested = ValidateSharedBuildingIntentForPlanning(model);
 
         List<NativeToolInfo> live = ReadLiveNativeTools(host);
         var architectureTools = live.Where(tool =>
@@ -878,15 +953,19 @@ internal static class Program
             host_specific_live_tools = host == "bimcraft"
                 ? live.Select(DescribeLiveTool).ToArray()
                 : Array.Empty<object>(),
+            host_specific_native_command_catalog_count = host == "bimcraft" ? bimCraftCommands.Count : 0,
             host_specific_native_commands = host == "bimcraft"
-                ? bimCraftCommands.Select(command => new
-                {
-                    command_id = command.CommandId,
-                    registration_kind = command.RegistrationKind,
-                    undoable = command.Undoable,
-                    parameter_description = command.Parameters,
-                    typed_parameter_schema_available = HasJsonObjectParameterSchema(command.Parameters)
-                }).ToArray()
+                ? bimCraftCommands
+                    .Where(command => BimCraftBuildingCommandIds().Contains(command.CommandId, StringComparer.Ordinal) ||
+                        requestedMep.SelectMany(BimCraftCommandsForDiscipline).Contains(command.CommandId, StringComparer.Ordinal))
+                    .Select(command => new
+                    {
+                        command_id = command.CommandId,
+                        registration_kind = command.RegistrationKind,
+                        undoable = command.Undoable,
+                        parameter_description = command.Parameters,
+                        typed_parameter_schema_available = HasJsonObjectParameterSchema(command.Parameters)
+                    }).ToArray()
                 : Array.Empty<object>(),
             architecture = new
             {
@@ -923,7 +1002,7 @@ internal static class Program
                     ? "Revit MEP route is a 2D detail schematic, not connected Pipe/Duct/CableTray/Conduit systems."
                     : host == "freecad"
                         ? "FreeCAD MEP is a separate per-storey schematic operation; engineering sizing and coordination are not certified."
-                        : "BIMCraft execution is determined only by its currently discovered command/params schemas.",
+                        : "BIMCraft live command discovery is available, but its shared building compiler does not yet translate stairs, voids, roofs or coordinated MEP intent; use only separately approved live host commands with typed schemas.",
             warning = "A plan is not an execution receipt. Every write requires local Windows approval and native host verification."
         };
     }
