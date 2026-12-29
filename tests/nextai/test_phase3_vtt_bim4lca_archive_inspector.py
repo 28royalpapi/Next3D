@@ -46,19 +46,30 @@ class VTTBIM4LCAArchiveInspectorTests(unittest.TestCase):
 
         self.assertEqual(result["archive_bytes"], len(blob))
         self.assertEqual(result["zip_entry_count"], 3)
+        # These checks pin every central-directory field index. In particular,
+        # the name/extra/comment lengths are fields 10-12, while compressed and
+        # uncompressed byte counts are fields 8-9 in <4s6H3I5H2I.
         self.assertEqual(
-            [(x["path"], x["uncompressed_bytes"]) for x in result["entries"]],
             [
-                ("ARCH/IFC/office.ifc", len(b"ISO-10303-21;")),
-                ("ARCH/REVIT/office.rvt", len(b"dummy-rvt")),
-                ("ARCH/IFC/terrain.ifc", len(b"ISO-10303-21;")),
+                (
+                    item["path"],
+                    item["compression_method"],
+                    item["compressed_bytes"],
+                    item["uncompressed_bytes"],
+                    item["local_header_offset"],
+                )
+                for item in result["entries"]
+            ],
+            [
+                ("ARCH/IFC/office.ifc", zipfile.ZIP_DEFLATED, 15, len(b"ISO-10303-21;"), 0),
+                ("ARCH/REVIT/office.rvt", zipfile.ZIP_DEFLATED, 11, len(b"dummy-rvt"), 64),
+                ("ARCH/IFC/terrain.ifc", zipfile.ZIP_DEFLATED, 15, len(b"ISO-10303-21;"), 126),
             ],
         )
         self.assertEqual(
             [x["path"] for x in result["ifc_entries"]],
             ["ARCH/IFC/office.ifc", "ARCH/IFC/terrain.ifc"],
         )
-        self.assertEqual(len({x["local_header_offset"] for x in result["entries"]}), 3)
 
     def test_source_archive_is_pinned_to_known_arch_sha256(self):
         self.assertEqual(INSPECT.ARCHIVE_PINS["ARCH"]["bytes"], 1579459850)
