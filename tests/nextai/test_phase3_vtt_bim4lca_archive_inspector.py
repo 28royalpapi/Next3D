@@ -47,9 +47,18 @@ class VTTBIM4LCAArchiveInspectorTests(unittest.TestCase):
         self.assertEqual(result["archive_bytes"], len(blob))
         self.assertEqual(result["zip_entry_count"], 3)
         self.assertEqual(
+            [(x["path"], x["uncompressed_bytes"]) for x in result["entries"]],
+            [
+                ("ARCH/IFC/office.ifc", len(b"ISO-10303-21;")),
+                ("ARCH/REVIT/office.rvt", len(b"dummy-rvt")),
+                ("ARCH/IFC/terrain.ifc", len(b"ISO-10303-21;")),
+            ],
+        )
+        self.assertEqual(
             [x["path"] for x in result["ifc_entries"]],
             ["ARCH/IFC/office.ifc", "ARCH/IFC/terrain.ifc"],
         )
+        self.assertEqual(len({x["local_header_offset"] for x in result["entries"]}), 3)
 
     def test_source_archive_is_pinned_to_known_arch_sha256(self):
         self.assertEqual(INSPECT.ARCHIVE_PINS["ARCH"]["bytes"], 1579459850)
