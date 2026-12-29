@@ -148,12 +148,25 @@ class FreeCADMultiStoreyMepNativeToolTests(unittest.TestCase):
         self.assertIn("len(sheet_receipts) != expected_sheet_count", self.dispatcher_source)
         self.assertIn("obj.Name in before_names", self.dispatcher_source)
         self.assertIn("not shape.isNull() and shape.isValid()", self.dispatcher_source)
+        self.assertIn("receipt_sheet_ids", self.dispatcher_source)
+        self.assertIn('str(getattr(obj, "NextAILevelId", "")) != expected_level_id', self.dispatcher_source)
+        self.assertIn('str(getattr(obj, "NextAIDiscipline", "")).casefold() != expected_discipline', self.dispatcher_source)
         self.assertIn('"sheet_receipts_verified": len(sheet_receipts)', self.dispatcher_source)
 
     def test_multistorey_mep_action_is_receipt_bound_undoable(self):
         self.assertIn('"freecad.create_multistorey_mep_sheets", "freecad.create_mechanical_part"', self.dispatcher_source)
         self.assertIn("target_tool in {", self.dispatcher_source)
         self.assertIn("target_action_reversed", self.dispatcher_source)
+
+    def test_all_native_mep_objects_receive_level_and_discipline_identity(self):
+        self.assertGreaterEqual(
+            self.builder_source.count('_add_text_property(symbol, "NextAILevelId"'),
+            1,
+        )
+        self.assertIn('_add_text_property(text, "NextAILevelId"', self.builder_source)
+        self.assertIn('_add_text_property(wire, "NextAILevelId"', self.builder_source)
+        self.assertIn('_add_text_property(title, "NextAILevelId"', self.builder_source)
+        self.assertIn('_add_text_property(title, "NextAIDiscipline"', self.builder_source)
 
     def test_multistorey_builder_uses_one_package_transaction(self):
         start = self.builder_source.index("def build_native_mep_schematic(")
