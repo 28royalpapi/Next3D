@@ -178,6 +178,7 @@ def validate_multistorey_mep_package(package: Mapping[str, Any]) -> dict[str, An
     level_names: dict[str, str] = {}
     level_plates: dict[str, Mapping[str, Any]] = {}
     level_elevations: dict[str, float] = {}
+    level_floor_to_floor: dict[str, float] = {}
     for index, level in enumerate(levels):
         if not isinstance(level, Mapping):
             raise ValueError(f"drawings_by_level[{index}] must be an object.")
@@ -198,11 +199,39 @@ def validate_multistorey_mep_package(package: Mapping[str, Any]) -> dict[str, An
                 raise ValueError(f"Storey '{level_id}' floor_plate.{key} must be a finite number.")
         if float(plate["width_mm"]) <= 0 or float(plate["depth_mm"]) <= 0:
             raise ValueError(f"Storey '{level_id}' floor-plate width and depth must be positive.")
-        elevation = level.get("finished_floor_elevation_mm")
-        if isinstance(elevation, bool) or not isinstance(elevation, (int, float)) or not math.isfinite(float(elevation)):
-            raise ValueError(f"Storey '{level_id}' finished_floor_elevation_mm must be a finite number.")
+        numeric_level_fields = {
+            "finished_floor_elevation_mm": level.get("finished_floor_elevation_mm"),
+            "floor_to_floor_height_mm": level.get("floor_to_floor_height_mm"),
+            "clear_ceiling_height_mm": level.get("clear_ceiling_height_mm"),
+            "ceiling_service_zone_mm": level.get("ceiling_service_zone_mm", 0),
+            "slab_thickness_mm": level.get("slab_thickness_mm"),
+        }
+        for field, value in numeric_level_fields.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                raise ValueError(f"Storey '{level_id}' {field} must be a finite number.")
+            if field != "finished_floor_elevation_mm" and float(value) < 0:
+                raise ValueError(f"Storey '{level_id}' {field} must be non-negative.")
+        elevation = float(numeric_level_fields["finished_floor_elevation_mm"])
+        floor_to_floor = float(numeric_level_fields["floor_to_floor_height_mm"])
+        clear_height = float(numeric_level_fields["clear_ceiling_height_mm"])
+        service_zone = float(numeric_level_fields["ceiling_service_zone_mm"])
+        slab_thickness = float(numeric_level_fields["slab_thickness_mm"])
+        if floor_to_floor <= 0 or clear_height <= 0 or slab_thickness <= 0:
+            raise ValueError(f"Storey '{level_id}' floor-to-floor, clear-ceiling and slab dimensions must be positive.")
+        if clear_height + service_zone + slab_thickness > floor_to_floor + 0.01:
+            raise ValueError(
+                f"Storey '{level_id}' clear ceiling, service zone and slab exceed its floor-to-floor height."
+            )
+        if index > 0:
+            previous_id = level_ids[index - 1]
+            expected_elevation = level_elevations[previous_id] + level_floor_to_floor[previous_id]
+            if abs(elevation - expected_elevation) > 1.0:
+                raise ValueError(
+                    f"Storey '{level_id}' elevation is vertically inconsistent; expected {expected_elevation:g} mm."
+                )
         level_plates[level_id] = plate
-        level_elevations[level_id] = float(elevation)
+        level_elevations[level_id] = elevation
+        level_floor_to_floor[level_id] = floor_to_floor
 
     if package.get("level_count") != len(level_ids):
         raise ValueError("The package level_count does not match its explicit drawings_by_level entries.")
@@ -289,6 +318,7 @@ def validate_multistorey_mep_package(package: Mapping[str, Any]) -> dict[str, An
         "level_ids": level_ids,
         "level_names": level_names,
         "level_elevations": level_elevations,
+        "level_floor_to_floor": level_floor_to_floor,
         "requested_services": services,
         "expected_sheet_count": len(expected_pairs),
         "sheets_by_pair": sheets_by_pair,
