@@ -57,6 +57,14 @@ class BimCraftMultiStoreyArchitectureCompilerTests(unittest.TestCase):
         self.assertIn("Math.Ceiling(rise / riser)", method)
         self.assertIn("explicit 180-degree returning landing", method)
 
+    def test_floor_type_uses_shared_slab_thickness_not_wall_thickness(self):
+        start = self.builder.index("private static string BuildMultiStoreyScript(")
+        end = self.builder.index("private static void AddEdge(", start)
+        method = self.builder[start:end]
+        self.assertIn('level.TryGetProperty("slab_thickness_mm"', method)
+        self.assertIn('category = "wall", name = wallType, thickness = wallThickness', method)
+        self.assertIn('category = "floor", name = floorType, thickness = slabThickness', method)
+
     def test_stair_and_open_to_below_rectangles_become_upper_floor_openings(self):
         start = self.builder.index("private static string BuildMultiStoreyScript(")
         end = self.builder.index("private static void AddEdge(", start)
