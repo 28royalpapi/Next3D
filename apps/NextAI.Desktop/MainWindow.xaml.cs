@@ -45,7 +45,7 @@ public partial class MainWindow : Window
         _timer.Tick += async (_, _) =>
         {
             RefreshHost();
-            if (SelectedHostId() == "bimcraft" && _bimCraft is { IsConnected: true })
+            if (_bimCraft is { IsConnected: true })
                 await _bimCraft.PollApprovedQueueAsync();
             if (McpApprovalBridge.ProcessNextPendingRequest(this))
                 HostState.Text = "MCP proposal reviewed · native action not yet verified";
@@ -78,12 +78,18 @@ public partial class MainWindow : Window
     {
         if (SelectedHostId() != "bimcraft")
         {
+            // BIMCraft is an independent local MCP server connection. Keep it
+            // alive while another native host is selected so All Host Tools can
+            // show the complete four-application capability inventory.
             VerifyBIMCraftReopenButton.IsEnabled = false;
-            _bimCraft?.Dispose();
-            _bimCraft = null;
             return;
         }
-        if (_bimCraft is { IsConnected: true } || _bimCraftStarting) return;
+        if (_bimCraft is { IsConnected: true })
+        {
+            VerifyBIMCraftReopenButton.IsEnabled = true;
+            return;
+        }
+        if (_bimCraftStarting) return;
 
         _bimCraftStarting = true;
         HostState.Text = "BIMCraft · connecting…";
@@ -284,10 +290,29 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AllHostTools_Click(object sender, RoutedEventArgs e)
+    private async void AllHostTools_Click(object sender, RoutedEventArgs e)
     {
         try
         {
+            // Discover BIMCraft independently of the selected CAD/BIM panel. Its
+            // MCP tools should remain visible beside the other connected hosts.
+            if (_bimCraft is not { IsConnected: true } &&
+                !_bimCraftStarting &&
+                IsBimCraftProcessRunning())
+            {
+                _bimCraftStarting = true;
+                try
+                {
+                    var service = new BIMCraftMcpService();
+                    await Task.Run(service.Start);
+                    _bimCraft = service;
+                }
+                finally
+                {
+                    _bimCraftStarting = false;
+                }
+            }
+
             var contexts = new List<JsonElement>();
             foreach (HostOption host in HostSelector.Items.OfType<HostOption>())
             {
