@@ -27,6 +27,10 @@ The CC BY-SA 3.0 deed permits copying and adaptation for commercial or non-comme
 5. **Do not treat this as MEP approval.** The source set supports an architecture-only two-level family plus reflected-ceiling/electrical sheets. It does not contain the eight-sheet same-building electrical/HVAC/plumbing package required for coordinated MEP supervision.
 6. **Do not publish the model adapter under incompatible terms by assumption.** Creative Commons' AI-training guidance describes a conservative approach under which publicly shared AI models or outputs based on ShareAlike content would follow the same ShareAlike licence. The legal status of model weights and whether an exception applies can depend on jurisdiction and facts. Accordingly, the Phase 3 adapter trained using this source must remain private until one of these release paths is selected: (a) release it under CC BY-SA 3.0, (b) obtain a written legal assessment supporting another licence, or (c) exclude this source and retrain the distributable adapter without it. Do not represent this decision as resolving that separate model-distribution question.
 
+## Kaggle dataset visibility rule
+
+The Phase 3 Kaggle dataset containing this source must be created and kept **private** under the current project-owner approval. Do not make the Kaggle dataset public while it contains the Amatect PDF/DWG, rendered pages, or adapted drawing data. A public release would require a separate project-owner distribution decision and ShareAlike-compliant licensing/attribution for the shared drawing material. The existing Phase 3 Kaggle notebook is also configured as private.
+
 ## Scope approved now
 
 - Private/internal copying, hashing, full-sheet rendering, CAD-source inspection, geometry observation and inclusion in a **private** Phase 3 architecture-planning dataset.
