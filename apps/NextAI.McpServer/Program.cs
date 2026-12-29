@@ -935,9 +935,9 @@ internal static class Program
                 sections.Add("vertical_circulation/3d_stair_geometry");
         }
 
-        string[] mep = requestedMep.ToArray();
-        if (host == "bimcraft" && mep.Length > 0)
-            sections.Add("engineering.services_requested:" + string.Join(",", mep));
+        // MEP coverage is reported separately on the execution-plan mep object.
+        // Keep this list strictly architectural so compiled geometry and deferred
+        // service intent cannot be conflated.
         return sections.ToArray();
     }
 
