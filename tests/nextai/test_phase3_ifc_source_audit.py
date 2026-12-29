@@ -150,6 +150,13 @@ END-ISO-10303-21;"""
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
             AUDITOR.verify_expected_sha256(payload, "0" * 64, "fixture.ifc")
 
+    def test_source_download_rejects_declared_size_above_200_mib(self):
+        with self.assertRaisesRegex(ValueError, "Unexpected source size declaration"):
+            AUDITOR.download_source(
+                "https://example.invalid/large.ifc",
+                AUDITOR.MAX_SOURCE_BYTES + 1,
+            )
+
     def test_candidate_download_uses_source_page_project_slug_and_pinned_revision(self):
         registry = {
             "candidates": [{
