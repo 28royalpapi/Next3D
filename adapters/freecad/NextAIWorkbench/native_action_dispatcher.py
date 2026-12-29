@@ -735,16 +735,46 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
         mep_package = json.loads(raw_package)
         package_validation = validate_multistorey_mep_package(mep_package)
         expected_level_ids = set(package_validation["level_ids"])
-        document_level_ids = {
-            str(getattr(obj, "NextAILevelId", "")).strip()
-            for obj in doc.Objects
-            if "NextAILevelId" in getattr(obj, "PropertiesList", [])
-            and getattr(obj, "NextAILevelId", None)
-        }
-        missing_levels = sorted(expected_level_ids - document_level_ids)
+        document_level_anchors: dict[str, list[dict[str, Any]]] = {}
+        for obj in doc.Objects:
+            properties = set(getattr(obj, "PropertiesList", []))
+            if not {
+                "NextAILevelId", "NextAILevelName", "NextAIFinishedFloorElevationMM"
+            }.issubset(properties):
+                continue
+            level_id = str(getattr(obj, "NextAILevelId", "")).strip()
+            if not level_id:
+                continue
+            try:
+                elevation = float(getattr(obj, "NextAIFinishedFloorElevationMM"))
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(elevation):
+                continue
+            document_level_anchors.setdefault(level_id, []).append({
+                "name": str(getattr(obj, "NextAILevelName", "")),
+                "elevation_mm": elevation,
+                "object_name": str(obj.Name),
+                "type_id": str(obj.TypeId),
+            })
+        missing_levels = []
+        for level_id in sorted(expected_level_ids):
+            expected_name = package_validation["level_names"][level_id]
+            expected_elevation = package_validation["level_elevations"][level_id]
+            matching_anchors = [
+                anchor for anchor in document_level_anchors.get(level_id, [])
+                if anchor["name"] == expected_name
+                and abs(anchor["elevation_mm"] - expected_elevation) <= 0.01
+            ]
+            # The architecture builder stamps both the BuildingPart and the
+            # corresponding floor slab. Requiring two anchors proves this is
+            # not merely an unrelated object carrying a copied level ID.
+            if len(matching_anchors) < 2:
+                missing_levels.append(level_id)
         if missing_levels:
             raise RuntimeError(
-                "The active FreeCAD document does not contain the approved native architecture for MEP storeys: "
+                "The active FreeCAD document does not contain matching native storey anchors and floor slabs "
+                "with the approved level IDs, names and finished-floor elevations: "
                 + ", ".join(missing_levels)
                 + ". Create and verify the architecture in this document before submitting its MEP package."
             )
@@ -842,6 +872,15 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                 "sheet_receipts_verified": len(sheet_receipts),
                 "expected_level_discipline_sheet_count": expected_sheet_count,
                 "document_level_ids_verified": sorted(expected_level_ids),
+                "document_level_anchor_counts": {
+                    level_id: len([
+                        anchor for anchor in document_level_anchors.get(level_id, [])
+                        if anchor["name"] == package_validation["level_names"][level_id]
+                        and abs(anchor["elevation_mm"] - package_validation["level_elevations"][level_id]) <= 0.01
+                    ])
+                    for level_id in sorted(expected_level_ids)
+                },
+                "document_level_datum_verified": True,
                 "all_requested_level_discipline_pairs_present": receipt_sheet_ids == {
                     str(sheet.get("sheet_id")) for sheet in mep_package.get("sheets", [])
                 },
