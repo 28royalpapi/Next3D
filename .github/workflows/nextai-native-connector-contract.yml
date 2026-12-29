@@ -109,17 +109,34 @@ jobs:
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"nextai-ci-smoke","version":"1.0"}}}',
             '{"jsonrpc":"2.0","method":"notifications/initialized"}',
             '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}',
-            '{"jsonrpc":"2.0","id":3,"method":"ping"}'
+            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"nextai.floor_plan_contract","arguments":{}}}',
+            '{"jsonrpc":"2.0","id":4,"method":"ping"}'
           )
           $server = "apps/NextAI.McpServer/bin/Release/net10.0-windows/NextAI.McpServer.dll"
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 3) { throw "MCP stdio returned $($responses.Count) responses; expected 3 (notification has no response)." }
+          if ($responses.Count -ne 4) { throw "MCP stdio returned $($responses.Count) responses; expected 4 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
-          if ($tools.Count -ne 5) { throw "MCP tools/list exposed $($tools.Count) tools; expected 5." }
-          if ($responses[2].id -ne 3) { throw "MCP ping response ID is invalid." }
+          $expectedTools = @(
+            "nextai.workspace_status",
+            "nextai.list_native_tools",
+            "nextai.floor_plan_contract",
+            "nextai.request_floor_plan",
+            "nextai.request_native_action",
+            "nextai.action_status",
+            "nextai.recent_native_receipts"
+          )
+          $toolNames = @($tools | ForEach-Object { $_.name })
+          $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
+          if ($tools.Count -ne 7 -or $missingTools.Count -gt 0) {
+            throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
+          }
+          if ($responses[2].id -ne 3 -or $responses[2].result.structuredContent.schema_version -ne "1.0.0" -or $responses[2].result.structuredContent.units -ne "mm") {
+            throw "MCP floor-plan contract response is invalid."
+          }
+          if ($responses[3].id -ne 4) { throw "MCP ping response ID is invalid." }
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
       - name: Compile AutoCAD 2027 native adapter against pinned API package
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj -c Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
