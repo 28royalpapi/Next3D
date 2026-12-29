@@ -2819,8 +2819,8 @@
         }
       ],
       "expected_upstream_SHA256_source": "https://raw.githubusercontent.com/ara3d/bim-open-data/main/samples/public/samples.json",
-      "status": "SOURCE_BYTES_AND_IFC2X3_AUDIT_PASS_DISCIPLINE_VIEW_REVIEW_PENDING",
-      "training_status": "NOT_ADMITTED_MODEL_DERIVED_VIEWS_AND_HUMAN_REVIEW_PENDING",
+      "status": "SOURCE_AUDIT_AND_DISCIPLINE_VIEW_REVIEW_COMPLETE_NOT_COMPLETE_COORDINATED_MEP",
+      "training_status": "ARCHITECTURE_AND_PARTIAL_DISCIPLINE_CANDIDATES_ONLY_PENDING_USER_VISUAL_AND_HOST_PLAN_REVIEW_NOT_ADMITTED",
       "positive_training_eligible": false,
       "known_source_limitations": [
         "The combined MEP file mixes plumbing, heating, electrical/fire-alarm fixtures and a small number of duct/conduit elements; IFC2X3 entity classes alone do not identify every run's discipline.",
@@ -2828,7 +2828,10 @@
         "The combined MEP export and the separate electrical export have no IfcSystem/IfcZone/IfcDistributionPort entities or port connectivity, so connected services cannot be claimed.",
         "The rooms-and-spaces export includes the heating system, not a separate plumbing or HVAC ventilation system.",
         "There are only two round ducts in the combined MEP export and 18 conduit pieces; do not claim complete ventilation/cooling or full electrical circuit coverage without further type-level evidence.",
-        "The files are model exports, not the required eight original 2D drawings. Any derived plans are candidates and require visual approval."
+        "The files are model exports, not the required eight original 2D drawings. Any derived plans are candidates and require visual approval.",
+        "Discipline-separated projections were reviewed: partial plumbing and electrical-device/heating candidates are visible, but ventilation geometry is negligible and there is no system or port connectivity.",
+        "Visual review is AI-assisted technical triage; user and human engineering approval remain pending.",
+        "The model-derived source image set cannot be treated as the eight author-authored 2D sheets required by the coordinated MEP family."
       ],
       "next_gates": [
         "Download all four raw files from the pinned source revision, verify exact byte count and SHA-256.",
@@ -2943,6 +2946,164 @@
           "Only two duct-segment and two duct-fitting type assignments are present across combined MEP and rooms/heating exports.",
           "No named IFC systems, distribution ports or explicit port connections exist in any of the four exports."
         ]
+      },
+      "discipline_view_review": {
+        "status": "AI_ASSISTED_VISUAL_REVIEW_COMPLETE_HUMAN_AND_USER_APPROVAL_PENDING",
+        "workflow_run_id": 52512263247,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52512263247",
+        "artifact_id": 18140943212,
+        "artifact_sha256": "sha256:c8176341b386821f7fbea58d282456075c2f84c8b395d0fbbda5bca6602653bc",
+        "report_sha256": "3808a4475c55efc0bc03c71e45e8ca74134bfd6365be857399a00bcdcd834d18",
+        "contact_sheet": "/mnt/data/phase3_buildingsmart_duplex_discipline_review_contact_sheet.png",
+        "views": [
+          {
+            "discipline": "architecture",
+            "storey": "Level 1",
+            "filename": "architecture-level-1.png",
+            "segment_count": 856,
+            "geometry_success_count": 37,
+            "assigned_product_count": 103,
+            "sha256": ""
+          },
+          {
+            "discipline": "architecture",
+            "storey": "Level 2",
+            "filename": "architecture-level-2.png",
+            "segment_count": 1316,
+            "geometry_success_count": 45,
+            "assigned_product_count": 103,
+            "sha256": ""
+          },
+          {
+            "discipline": "plumbing",
+            "storey": "Level 1",
+            "source_model": "combined_mep",
+            "filename": "plumbing-combined_mep-level-1.png",
+            "typed_products": 419,
+            "geometry_success_count": 419,
+            "segments": 3173,
+            "sha256": "c1b018aca93718dd003bc0d5cbad03e09944eb1339bb263710678e821d137cf4",
+            "disposition": "PARTIAL_WET_CORE_PLUMBING_CANDIDATE"
+          },
+          {
+            "discipline": "plumbing",
+            "storey": "Level 2",
+            "source_model": "combined_mep",
+            "filename": "plumbing-combined_mep-level-2.png",
+            "typed_products": 366,
+            "geometry_success_count": 366,
+            "segments": 2552,
+            "sha256": "8d33bc7ae28d79f3f7fd58b75099e278ae714bb8aa452532daf314c49c18145f",
+            "disposition": "PARTIAL_WET_CORE_PLUMBING_CANDIDATE"
+          },
+          {
+            "discipline": "electrical_devices",
+            "storey": "Level 1",
+            "source_model": "electrical",
+            "filename": "electrical-electrical-level-1.png",
+            "typed_products": 54,
+            "geometry_success_count": 54,
+            "segments": 524,
+            "sha256": "a3cd7ea85a35f90872aabfa2e7547e6d22e964feb24eccfc178dac53c8840798",
+            "disposition": "DEVICE_LAYOUT_NO_CABLE_NETWORK"
+          },
+          {
+            "discipline": "electrical_devices",
+            "storey": "Level 2",
+            "source_model": "electrical",
+            "filename": "electrical-electrical-level-2.png",
+            "typed_products": 39,
+            "geometry_success_count": 39,
+            "segments": 491,
+            "sha256": "11b601ad41762797fea23139b722a939c2ac76e49616dcfd267fb44febb3fac6",
+            "disposition": "DEVICE_LAYOUT_NO_CABLE_NETWORK"
+          },
+          {
+            "discipline": "electrical_with_limited_cable",
+            "storey": "Level 1",
+            "source_model": "combined_mep",
+            "filename": "electrical-combined_mep-level-1.png",
+            "typed_products": 72,
+            "geometry_success_count": 72,
+            "segments": 738,
+            "sha256": "5c130870abb3af3f9e81457e67c697f7acb8378681f492e7006f662c92e8af82",
+            "disposition": "PARTIAL_CABLE_SEGMENT_CANDIDATE_NO_CONNECTIVITY"
+          },
+          {
+            "discipline": "electrical_with_limited_cable",
+            "storey": "Level 2",
+            "source_model": "combined_mep",
+            "filename": "electrical-combined_mep-level-2.png",
+            "typed_products": 43,
+            "geometry_success_count": 43,
+            "segments": 464,
+            "sha256": "10121466930a6c72c61450f819352157aa0a8de481003f06802785b202552323",
+            "disposition": "PARTIAL_CABLE_SEGMENT_CANDIDATE_NO_CONNECTIVITY"
+          },
+          {
+            "discipline": "heating",
+            "storey": "Level 1",
+            "source_model": "rooms_and_heating",
+            "filename": "heating-rooms_and_heating-level-1.png",
+            "typed_products": 225,
+            "geometry_success_count": 225,
+            "segments": 1522,
+            "sha256": "fb1ce6a7e6ed79d3b2d132663d23c4499869d8c9e8fc5338dcea5cd5b57ecacc",
+            "disposition": "HEATING_DISTRIBUTION_CANDIDATE_NO_CONNECTIVITY"
+          },
+          {
+            "discipline": "heating",
+            "storey": "Level 2",
+            "source_model": "rooms_and_heating",
+            "filename": "heating-rooms_and_heating-level-2.png",
+            "typed_products": 256,
+            "geometry_success_count": 256,
+            "segments": 1868,
+            "sha256": "73d1a0d26ba05783ef152af64ebb07d698e1bf74a349ea8748967601c691f84e",
+            "disposition": "HEATING_DISTRIBUTION_CANDIDATE_NO_CONNECTIVITY"
+          },
+          {
+            "discipline": "ventilation",
+            "storey": "Level 1",
+            "filename": null,
+            "typed_products": 0,
+            "geometry_success_count": 0,
+            "segments": 0,
+            "disposition": "NO_RENDERABLE_VENTILATION_GEOMETRY"
+          },
+          {
+            "discipline": "ventilation",
+            "storey": "Level 2",
+            "source_model": "combined_mep",
+            "filename": "ventilation-combined_mep-level-2.png",
+            "typed_products": 1,
+            "geometry_success_count": 1,
+            "segments": 24,
+            "sha256": "0f12ed7605ff4616ac19dbffa442544f5cba33e2bdcaf9d04f531b0b8922597c",
+            "disposition": "SINGLE_DUCT_SEGMENT_NOT_FLOOR_HVAC_PLAN"
+          },
+          {
+            "discipline": "ventilation",
+            "storey": "Level 2",
+            "source_model": "rooms_and_heating",
+            "filename": "ventilation-rooms_and_heating-level-2.png",
+            "typed_products": 1,
+            "geometry_success_count": 1,
+            "segments": 24,
+            "sha256": "ec80a785a7cf1c63e2f142d7d48b97d2e620d7b707f28dc27a1f9ab6b33a633df",
+            "disposition": "SINGLE_DUCT_SEGMENT_NOT_FLOOR_HVAC_PLAN"
+          }
+        ],
+        "global_system_connectivity": "ZERO_IFC_SYSTEMS_PORTS_OR_PORT_CONNECTIONS_ACROSS_SOURCE_EXPORTS",
+        "spatial_overlap_note": "All rendered service endpoints fell within the broad architecture XY bounding rectangle at the 0.5m tolerance threshold. This is a coarse extent sanity check, not room-by-room alignment or clash validation.",
+        "visual_findings": [
+          "Architecture Level1/Level2 are legible topology candidates.",
+          "Plumbing paths cluster around the central wet/service core, not a complete building-wide connected sanitary/water system.",
+          "Electrical exports provide mostly device locations; only 18 type-assigned cable segments exist in the combined MEP model across both levels, and there are no IFC port relationships.",
+          "Heating distribution entities are present across both levels; no connectivity or hydronic sizing proven.",
+          "Ventilation has no renderable Level1 geometry and only one duct-segment assignment at Level2 per source export."
+        ],
+        "positive_training_eligible": false
       }
     },
     {
