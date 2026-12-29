@@ -299,7 +299,7 @@ internal static class Program
             {
                 name = "nextai.preview_sketch_geometry",
                 title = "Calibrate and snap sketch stroke geometry",
-                description = "Deterministically convert a nextai.sketch-observation.v1 vector trace into millimetre geometry: optional user-confirmed perspective rectification, known-dimension scale calibration, top-left to lower-left conversion, endpoint clustering, near-horizontal/vertical alignment, duplicate removal and topology warnings. Door/window/dimension/annotation strokes are preserved separately. This is a review-only geometry preview; it does not identify pixels, assign rooms, generate native objects or permit mutation.",
+                description = "Deterministically convert a nextai.sketch-observation.v1 vector trace into millimetre geometry: optional user-confirmed perspective rectification, known-dimension scale calibration, top-left to lower-left conversion, endpoint clustering, near-horizontal/vertical alignment, duplicate removal and topology warnings. It polygonizes already-connected wall-centreline loops into review-only closed room-boundary candidates, without assigning room names or uses. T-junctions must be represented by explicit trace vertices; crossings and open loops remain warnings. Door/window/dimension/annotation strokes are preserved separately. This tool does not identify pixels, generate native objects or permit mutation.",
                 inputSchema = new
                 {
                     type = "object",
