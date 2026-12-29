@@ -396,9 +396,7 @@ internal static class Program
             if (!names.Add(tool.ToolId)) continue;
             string category = CapabilityCategory(tool.ToolId, tool.Description, tool.ReadOnly);
             string[] keywords = CapabilityKeywords(tool.ToolId, tool.Description);
-            string usage = tool.ToolId.EndsWith(".create_floor_plan", StringComparison.Ordinal)
-                ? "This is the host's low-level floor-plan payload. For a shared multi-storey design brief on AutoCAD, Revit or FreeCAD, prefer nextai.request_building_model, which compiles the common design-intent contract into this exact host schema. "
-                : string.Empty;
+            string usage = NativeToolGuidance(tool.ToolId);
             result.Add(new
             {
                 name = tool.ToolId,
@@ -467,6 +465,39 @@ internal static class Program
             .ToList();
     }
 
+    private static string NativeToolGuidance(string toolId)
+    {
+        if (toolId.EndsWith(".create_floor_plan", StringComparison.Ordinal))
+            return "LOW-LEVEL HOST FLOOR-PLAN TOOL. For a shared multi-storey design brief on AutoCAD, Revit or FreeCAD, prefer nextai.request_building_model, which validates and compiles the common intent into this exact host schema. ";
+        string leaf = toolId[(toolId.IndexOf('.') + 1)..];
+        return leaf switch
+        {
+            "create_line" or "create_model_curve" or "create_detail_curve" or "create_draft_line" =>
+                "Creates one native straight line/curve in the coordinate system declared by the schema. ",
+            "create_polyline" or "create_draft_wire" =>
+                "Creates an editable native polyline/wire from ordered vertices; closed controls whether the final point joins the first. ",
+            "create_circle" or "create_draft_circle" =>
+                "Creates one native circle using a centre and positive radius. ",
+            "create_arc" =>
+                "Creates one native arc using a centre, radius and start/end angles. ",
+            "modify_line" or "modify_model_curve" or "modify_draft_line" =>
+                "Edits the identified existing native line/curve; the schema identifies the target object and replacement geometry. ",
+            "create_draft_dimension" =>
+                "Creates a native dimension object from two measured points and a dimension-line location. ",
+            "create_mep_schematic" =>
+                "Creates an MEP schematic/documentation drawing, not a fully coordinated live routing system unless the host receipt explicitly confirms connected native services. ",
+            "create_mechanical_part" =>
+                "Creates only the controlled mechanical seed geometries accepted by the host schema; this is not a general-purpose mechanical part generator. ",
+            "undo_native_action" =>
+                "Requests a native undo of a previously receipted NextAI action identified in the arguments. ",
+            "inspect_drawing" or "inspect_project" or "inspect_document" =>
+                "Read-only inspection of the active native drawing/project/document. ",
+            _ when toolId.StartsWith("bimcraft.", StringComparison.Ordinal) =>
+                "Runtime-discovered BIMCraft command. Follow the exact command and parameter schema returned by the live tool; do not invent command names. ",
+            _ => "Executes the native operation described by its exact input schema; do not infer additional geometry or side effects. "
+        };
+    }
+
     private static string CapabilityCategory(string toolId, string description, bool readOnly)
     {
         string value = (toolId + " " + description).ToLowerInvariant();
@@ -496,11 +527,12 @@ internal static class Program
     {
         string value = (toolId + " " + description).ToLowerInvariant();
         string[] tokens = {
-            "line", "polyline", "arc", "circle", "rectangle", "sketch", "constraint",
+            "line", "curve", "segment", "polyline", "wire", "arc", "circle", "rectangle", "sketch", "constraint",
             "trim", "offset", "extend", "move", "copy", "rotate", "mirror", "undo",
             "dimension", "annotation", "sheet", "wall", "floor", "room", "door",
-            "window", "stair", "roof", "level", "void", "solid", "mechanical",
-            "duct", "pipe", "cable", "conduit", "electrical", "plumbing", "hvac",
+            "window", "stair", "roof", "level", "void", "solid", "mechanical", "part",
+            "2d", "3d", "draft", "model", "detail", "plan", "building",
+            "duct", "pipe", "cable", "conduit", "electrical", "plumbing", "hvac", "mep",
             "view", "section", "elevation", "save", "export", "inspect"
         };
         return tokens.Where(token => value.Contains(token, StringComparison.Ordinal))
