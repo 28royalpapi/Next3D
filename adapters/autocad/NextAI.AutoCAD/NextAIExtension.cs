@@ -93,7 +93,8 @@ public sealed class NextAIExtension : IExtensionApplication
                 "autocad-managed-dotnet", "0.1.0", nativeUiCatalog: _nativeUiCatalog,
                 availableNativeTools: AutoCADNativeToolDispatcher.BuildLiveTools(),
                 documentId: AutoCADNativeToolDispatcher.ActiveDocumentId(doc),
-                sessionId: AutoCADNativeToolDispatcher.SessionId);
+                sessionId: AutoCADNativeToolDispatcher.SessionId,
+                nativeViewport: NativeViewportWindowLocator.Capture(doc, AutoCADNativeToolDispatcher.SessionId));
             if (doc is null) return;
 
             // Native typed actions have their own queue and receipt lifecycle. The
