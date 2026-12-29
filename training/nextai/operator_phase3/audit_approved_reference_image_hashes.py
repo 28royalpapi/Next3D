@@ -22,15 +22,16 @@ def inspect_image(root: Path, item: dict) -> dict:
     width, height = struct.unpack(">II", payload[16:24])
     actual_sha256 = hashlib.sha256(payload).hexdigest()
     actual_sha1 = hashlib.sha1(payload).hexdigest()
-    recorded = str(item.get("sha256") or "").lower()
-    if recorded == actual_sha256:
+    recorded_sha256 = str(item.get("sha256") or "").lower()
+    legacy_digest = str(item.get("legacy_digest_unverified") or "").lower()
+    if legacy_digest == actual_sha256:
         legacy_match = "sha256"
-    elif recorded == actual_sha1:
+    elif legacy_digest == actual_sha1:
         legacy_match = "sha1"
-    elif recorded:
+    elif legacy_digest:
         legacy_match = "neither"
     else:
-        legacy_match = "missing"
+        legacy_match = "not_recorded"
     return {
         "sheet": item.get("sheet"),
         "path": relative,
@@ -38,9 +39,10 @@ def inspect_image(root: Path, item: dict) -> dict:
         "dimensions_px": [width, height],
         "actual_sha256": actual_sha256,
         "actual_sha1": actual_sha1,
-        "legacy_field_name": "sha256",
-        "legacy_field_value": recorded or None,
-        "legacy_field_actual_match": legacy_match,
+        "recorded_sha256": recorded_sha256 or None,
+        "recorded_sha256_matches_actual": recorded_sha256 == actual_sha256,
+        "legacy_digest_unverified": legacy_digest or None,
+        "legacy_digest_actual_match": legacy_match,
     }
 
 
@@ -48,16 +50,16 @@ def build_report(root: Path) -> dict:
     observations_path = root / "training/nextai/operator_phase3/reference_images/approved_reference_image_observations.v1.json"
     observations = json.loads(observations_path.read_text(encoding="utf-8"))
     rows = [inspect_image(root, item) for item in observations.get("images", [])]
-    bad = [row for row in rows if row["legacy_field_actual_match"] in {"neither", "missing"}]
+    bad = [row for row in rows if not row["recorded_sha256_matches_actual"]]
     return {
         "schema_version": "nextai.phase3.approved-reference-image-hash-audit.v1",
         "status": "PASS_HASHES_RECOMPUTED" if not bad else "SOURCE_DIGEST_METADATA_MISMATCH",
         "purpose": "Actual SHA-256 values computed from committed PNG bytes; legacy field is inspected but never trusted.",
         "images": rows,
         "image_count": len(rows),
-        "legacy_digest_matches_sha1": sum(row["legacy_field_actual_match"] == "sha1" for row in rows),
-        "legacy_digest_matches_sha256": sum(row["legacy_field_actual_match"] == "sha256" for row in rows),
-        "legacy_digest_mismatches": len(bad),
+        "legacy_digest_matches_sha1": sum(row["legacy_digest_actual_match"] == "sha1" for row in rows),
+        "legacy_digest_matches_sha256": sum(row["legacy_digest_actual_match"] == "sha256" for row in rows),
+        "legacy_digest_mismatches": sum(row["legacy_digest_actual_match"] == "neither" for row in rows),
         "training_eligibility_changed": False,
     }
 
