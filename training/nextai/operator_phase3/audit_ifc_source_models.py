@@ -30,7 +30,8 @@ IMPORTANT_TYPES = {
     "IFCFLOWSEGMENT", "IFCFLOWFITTING", "IFCFLOWCONTROLLER", "IFCPIPESEGMENT",
     "IFCDUCTSEGMENT", "IFCCABLECARRIERSEGMENT", "IFCLIGHTFIXTURE",
     "IFCSYSTEM", "IFCDISTRIBUTIONSYSTEM", "IFCDISTRIBUTIONPORT", "IFCPUMP", "IFCVALVE",
-    "IFCRELASSIGNSTOGROUP", "IFCRELCONNECTSPORTS", "IFCRELCONNECTSPORTTOELEMENT",\n    "IFCRELNESTS", "IFCRELSERVICESBUILDINGS",
+    "IFCRELASSIGNSTOGROUP", "IFCRELCONNECTSPORTS", "IFCRELCONNECTSPORTTOELEMENT",
+    "IFCRELNESTS", "IFCRELSERVICESBUILDINGS",
 }
 
 
@@ -276,7 +277,7 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
     for entity_type, args in entities.values():
         if entity_type != "IFCRELNESTS" or len(args) < 6:
             continue
-        parent_match = re.fullmatch(r"\\s*#(\\d+)\\s*", args[4])
+        parent_match = re.fullmatch(r"\s*#(\d+)\s*", args[4])
         if not parent_match:
             continue
         parent = entities.get(int(parent_match.group(1)))
