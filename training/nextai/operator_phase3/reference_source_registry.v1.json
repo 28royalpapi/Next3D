@@ -2838,6 +2838,41 @@
         "Render separately labelled architecture, plumbing, heating, duct/conduit and electrical-device floor views for both shared levels.",
         "Human visual review; admit only clearly scoped discipline candidates, not a complete coordinated MEP package unless all required categories are proved."
       ]
+    },
+    {
+      "id": "ifc-bench-samuel-macalister-sample-house-architecture-mep",
+      "source": "BIMserver.org (2009-2017), TestFiles; Samuel Macalister sample house",
+      "source_repository": "https://github.com/opensourceBIM/TestFiles/tree/master",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/samuel_macalister_sample_house",
+      "source_revision": "2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1",
+      "source_group_description": "Modern residential house with separate architecture and MEP IFC models. Candidate for same-building multi-storey architectural and coordinated building-services review after source audit.",
+      "license": "GNU General Public License v3 (GPL-3.0-or-later) as stated in project license.txt and model card. Copyright (C) 2009-2017 BIMserver.org.",
+      "attribution": "BIMserver.org (2009-2017), TestFiles; Samuel Macalister sample house. Source: https://github.com/opensourceBIM/TestFiles/tree/master. License GPLv3.",
+      "source_models": [
+        {
+          "file": "arc.ifc",
+          "discipline": "architecture",
+          "bytes": 25400254,
+          "lfs_oid": "b5c2d8bd33960d83ffbf44b77cf98308de73390d"
+        },
+        {
+          "file": "mep.ifc",
+          "discipline": "combined_mep",
+          "bytes": 29610955,
+          "lfs_oid": "e2753271b9a34922fa34019996c005f30dc98e0e"
+        }
+      ],
+      "license_review_status": "PENDING_PROJECT_OWNER_REVIEW_GPLV3_SOURCE_AND_DERIVATIVE_DISTRIBUTION_IMPLICATIONS",
+      "status": "REGISTERED_PINNED_SOURCE_AUDIT_PENDING",
+      "training_status": "NOT_ADMITTED_SOURCE_AUDIT_AND_LICENSE_REVIEW_PENDING",
+      "positive_training_eligible": false,
+      "next_gates": [
+        "Download exact pinned original IFC byte streams and verify byte count and compute SHA-256.",
+        "Audit schema, units, storeys, per-storey architecture and MEP coverage, system groups, type assignments and port relationships.",
+        "Establish if the MEP model contains separate electrical, plumbing, hydronic heating and ventilation system categories at both ground and upper levels.",
+        "Review model-derived views and same-building cross-model XY alignment.",
+        "Obtain a separate explicit project-owner source-licence decision for GPLv3 before any dataset admission or redistribution."
+      ]
     }
   ],
   "bimcraft_and_revit_notes": {
