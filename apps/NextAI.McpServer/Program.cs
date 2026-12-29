@@ -363,9 +363,9 @@ internal static class Program
     private static object[] BuildMcpToolList()
     {
         var result = new List<object>(ToolDefinitions());
-        var names = new HashSet<string>(
-            ToolDefinitions().Select(tool => (string)tool.GetType().GetProperty("name")!.GetValue(tool)!),
-            StringComparer.Ordinal);
+        // Native IDs are namespaced by host (autocad.*, revit.*, freecad.*, bimcraft.*),
+        // so they cannot collide with the fixed nextai.* management tools.
+        var names = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (NativeToolInfo tool in ReadLiveNativeTools())
         {
@@ -413,6 +413,7 @@ internal static class Program
                 if (string.IsNullOrWhiteSpace(toolId) ||
                     toolId.Length > 128 ||
                     !toolId.StartsWith(host + ".", StringComparison.Ordinal) ||
+                    !string.Equals(GetString(tool, "host"), host, StringComparison.Ordinal) ||
                     !tool.TryGetProperty("schema", out JsonElement schema) ||
                     schema.ValueKind != JsonValueKind.Object) continue;
 
