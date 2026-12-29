@@ -1229,6 +1229,9 @@ internal static class Program
                 requested_disciplines = requestedMep,
                 live_tools = mepTools,
                 requested_scope = multiStoreyMepRequested ? "multi_storey_building" : "single_storey",
+                execution_units = BuildMepExecutionUnits(
+                    host, model, requestedMep, multiStoreyMepRequested,
+                    mepSchematicTool, freecadMultiStoreyMepTool),
                 required_native_tool_id = host == "bimcraft" ? "bimcraft.execute" :
                     host == "freecad" && multiStoreyMepRequested ? "freecad.create_multistorey_mep_sheets" :
                     host + ".create_mep_schematic",
@@ -1295,6 +1298,70 @@ internal static class Program
                         : "BIMCraft exposes live pipe, duct and wire commands, but machine-readable typed arguments and coordinated same-building MEP execution are not verified. Its multi-storey architectural route does not imply coordinated MEP readiness.",
             warning = "A plan is not an execution receipt. Every write requires local Windows approval and native host verification."
         };
+    }
+
+    private static object[] BuildMepExecutionUnits(
+        string host,
+        JsonElement model,
+        string[] requestedDisciplines,
+        bool multiStoreyRequested,
+        NativeToolInfo? perStoreyTool,
+        NativeToolInfo? freecadMultiStoreyTool)
+    {
+        if (requestedDisciplines.Length == 0)
+            return Array.Empty<object>();
+
+        var levels = new List<(string LevelId, string LevelName)>();
+        foreach (JsonElement level in model.GetProperty("levels").EnumerateArray())
+        {
+            string levelId = level.TryGetProperty("level_id", out JsonElement idNode) &&
+                idNode.ValueKind == JsonValueKind.String ? idNode.GetString() ?? "" : "";
+            string levelName = level.TryGetProperty("level_name", out JsonElement nameNode) &&
+                nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString() ?? levelId : levelId;
+            if (string.IsNullOrWhiteSpace(levelId))
+                return Array.Empty<object>();
+            levels.Add((levelId, string.IsNullOrWhiteSpace(levelName) ? levelId : levelName));
+        }
+
+        if (host == "freecad" && multiStoreyRequested && freecadMultiStoreyTool is not null)
+        {
+            return new object[]
+            {
+                new
+                {
+                    execution_unit_id = "building-mep-sheet-package",
+                    sequence = 1,
+                    scope = "whole_building_multi_storey_sheet_package",
+                    host_tool_id = freecadMultiStoreyTool.ToolId,
+                    level_ids = levels.Select(level => level.LevelId).ToArray(),
+                    level_count = levels.Count,
+                    requested_disciplines = requestedDisciplines,
+                    coordinate_space = "per_sheet_floor_local_with_level_elevation_and_offset_metadata",
+                    approval_scope = "one_separate_user_approval_for_the_complete_MEP_package",
+                    cross_level_service_network_calculation = false,
+                    engineering_validation = "not_performed"
+                }
+            };
+        }
+
+        if (perStoreyTool is null)
+            return Array.Empty<object>();
+
+        return levels.Select((level, index) => (object)new
+        {
+            execution_unit_id = $"{level.LevelId}-mep",
+            sequence = index + 1,
+            scope = "one_storey_per_native_action",
+            host_tool_id = perStoreyTool.ToolId,
+            level_id = level.LevelId,
+            level_name = level.LevelName,
+            requested_disciplines = requestedDisciplines,
+            coordinate_space = "floor_local",
+            approval_scope = "separate_user_approval_per_storey",
+            requires_matching_active_view = host == "revit",
+            cross_level_service_network_calculation = false,
+            engineering_validation = "not_performed"
+        }).ToArray();
     }
 
     private static object DescribeLiveTool(NativeToolInfo tool) => new
