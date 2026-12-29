@@ -310,7 +310,7 @@ class ActionPlanDatasetTests(unittest.TestCase):
             )
 
     def test_first_four_host_review_queue_cannot_be_mistaken_for_approved_training(self):
-        path = ROOT / "training/nextai/operator_phase3/review_queue/innerscene-17x9m-four-host-architecture-plan-review.v1.json"
+        path = PHASE3_DIR / "review_queue" / "innerscene-17x9m-four-host-architecture-plan-review.v1.json"
         draft = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(draft["status"], "DRAFT_FOR_HUMAN_REVIEW_NOT_TRAINING_ELIGIBLE")
         self.assertEqual(draft["review"]["status"], "PENDING_HUMAN_REVIEW")
