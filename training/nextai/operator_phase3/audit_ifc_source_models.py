@@ -158,12 +158,12 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
                 building_names.append(name)
         elif entity_type == "IFCBUILDINGSTOREY":
             name = step_string(args[2]) if len(args) > 2 else None
-            elevation = step_number(args[7]) if len(args) > 7 else None
+            # Elevation is the final attribute in both IFC2X3 and IFC4; IFC4\n            # inserts LongName before CompositionType, shifting the index.\n            elevation = step_number(args[-1]) if len(args) > 7 else None
             storeys[entity_id] = {
                 "entity_id": entity_id,
                 "name": name,
                 "elevation": elevation,
-                "elevation_unit": "metre_if_model_length_unit_is_metre",
+                "elevation_unit": None,
                 "directly_contained_element_count": 0,
                 "directly_contained_entity_counts": {},
             }
@@ -174,11 +174,46 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
                 "name": step_string(args[3]),
             })
 
+    unit_entities: dict[int, dict[str, Any]] = {}
+    for entity_id, (entity_type, args) in entities.items():
+        if entity_type == "IFCSIUNIT" and len(args) > 3:
+            unit_entities[entity_id] = {
+                "unit_type": step_string(args[1]),
+                "prefix": step_string(args[2]),
+                "name": step_string(args[3]),
+            }
+
+    unit_assignment_ids: set[int] = set()
+    for entity_type, args in entities.values():
+        if entity_type == "IFCPROJECT" and args:
+            unit_reference = re.fullmatch(r"\\s*#(\\d+)\\s*", args[-1])
+            if unit_reference:
+                assignment_id = int(unit_reference.group(1))
+                assignment = entities.get(assignment_id)
+                if assignment and assignment[0] == "IFCUNITASSIGNMENT" and assignment[1]:
+                    unit_assignment_ids.update(
+                        int(value) for value in REF_RE.findall(assignment[1][0])
+                    )
+
+    assigned_units = [
+        {"entity_id": unit_id, **unit_entities[unit_id]}
+        for unit_id in sorted(unit_assignment_ids)
+        if unit_id in unit_entities
+    ]
+    active_length_units = [unit for unit in assigned_units if unit.get("unit_type") == "LENGTHUNIT"]
+    active_length_unit = active_length_units[0] if len(active_length_units) == 1 else None
+    if active_length_unit:
+        prefix = active_length_unit.get("prefix")
+        name = active_length_unit.get("name") or "UNKNOWN"
+        unit_label = f"{prefix}_{name}" if prefix else name
+        for storey in storeys.values():
+            storey["elevation_unit"] = unit_label
+
     for entity_type, args in entities.values():
         if entity_type != "IFCRELCONTAINEDINSPATIALSTRUCTURE" or len(args) < 6:
             continue
         related_ids = [int(value) for value in REF_RE.findall(args[4])]
-        relating_match = re.fullmatch(r"\s*#(\d+)\s*", args[5])
+        relating_match = re.fullmatch(r"\\s*#(\\d+)\\s*", args[5])
         if not relating_match:
             continue
         relating_id = int(relating_match.group(1))
@@ -214,7 +249,7 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
         "schema": schema_values,
         "project_names": sorted(set(project_names)),
         "building_names": sorted(set(building_names)),
-        "si_units": si_units,
+        "si_units": si_units,\n        "assigned_units": assigned_units,\n        "active_length_unit": active_length_unit,
         "entity_count": len(entities),
         "entity_type_count": len(type_counts),
         "entity_counts": dict(sorted(type_counts.items())),
