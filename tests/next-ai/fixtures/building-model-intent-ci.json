@@ -1,0 +1,93 @@
+{
+  "contract_version": "nextai.building-model-intent.v1",
+  "schema_version": "1.0.0",
+  "units": "mm",
+  "building": {
+    "name": "NextAI CI two-storey house",
+    "footprint": { "width_mm": 12000, "depth_mm": 18000 }
+  },
+  "levels": [
+    {
+      "id": "ground",
+      "name": "Ground Floor",
+      "elevation_mm": 0,
+      "floor_to_floor_height_mm": 3200,
+      "clear_ceiling_height_mm": 3000,
+      "slab_thickness_mm": 200,
+      "floor_plan": {
+        "schema_version": "1.0.0",
+        "units": "mm",
+        "envelope": { "width_mm": 12000, "depth_mm": 18000 },
+        "wall_height_mm": 3000,
+        "wall_thickness_mm": 200,
+        "rooms": [
+          { "id": "ground-living", "name": "Living Room", "rect": { "x_mm": 0, "y_mm": 0, "width_mm": 6000, "depth_mm": 6000 } },
+          { "id": "ground-kitchen", "name": "Kitchen", "rect": { "x_mm": 6000, "y_mm": 0, "width_mm": 4000, "depth_mm": 6000 } }
+        ]
+      }
+    },
+    {
+      "id": "first",
+      "name": "First Floor",
+      "elevation_mm": 3200,
+      "floor_to_floor_height_mm": 3000,
+      "clear_ceiling_height_mm": 2800,
+      "slab_thickness_mm": 200,
+      "floor_plan": {
+        "schema_version": "1.0.0",
+        "units": "mm",
+        "envelope": { "width_mm": 12000, "depth_mm": 18000 },
+        "wall_height_mm": 2800,
+        "wall_thickness_mm": 200,
+        "rooms": [
+          { "id": "first-bedroom", "name": "Bedroom", "rect": { "x_mm": 0, "y_mm": 0, "width_mm": 5000, "depth_mm": 5000 } },
+          { "id": "first-study", "name": "Study", "rect": { "x_mm": 5000, "y_mm": 0, "width_mm": 4000, "depth_mm": 5000 } }
+        ]
+      }
+    }
+  ],
+  "vertical_circulation": [
+    {
+      "id": "main-stair",
+      "kind": "staircase",
+      "shape": "half_turn",
+      "lower_level_id": "ground",
+      "upper_level_id": "first",
+      "clear_width_mm": 1000,
+      "footprint": { "x_mm": 9000, "y_mm": 6000, "width_mm": 2200, "depth_mm": 4200 },
+      "opening": { "x_mm": 9500, "y_mm": 6500, "width_mm": 1200, "depth_mm": 3000 }
+    }
+  ],
+  "roof": { "type": "gable", "height_mm": 2400 },
+  "engineering": {
+    "services_requested": ["architectural", "electrical"],
+    "jurisdiction": { "country": "Nigeria", "code": "CI fixture design basis only" }
+  },
+  "three_dimensional_intent": {
+    "mode": "two_dimensional_drawing",
+    "objects": ["walls", "stairs"],
+    "editable_native_geometry": true
+  },
+  "dimensions": [
+    {
+      "id": "overall-width",
+      "target": "building.footprint.width_mm",
+      "axis": "x",
+      "value_mm": 12000,
+      "status": "confirmed",
+      "source": "CI fixture",
+      "confidence": 1.0
+    }
+  ],
+  "uncertainty_register": [
+    {
+      "field": "building.footprint.width_mm",
+      "status": "confirmed",
+      "value": 12000,
+      "source": "CI fixture",
+      "confidence": 1.0
+    }
+  ],
+  "planning_disposition": "actions_proposed",
+  "mutation_permitted": false
+}
