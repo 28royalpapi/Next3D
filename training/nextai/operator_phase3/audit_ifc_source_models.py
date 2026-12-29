@@ -311,7 +311,8 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
         "entity_counts": dict(sorted(type_counts.items())),
         "important_entity_counts": important_counts,
         "storey_count": len(storey_list),
-        "storeys": storey_list,\n        "system_catalogue": system_catalogue,
+        "storeys": storey_list,
+        "system_catalogue": system_catalogue,
         "limits": [
             "IfcRelContainedInSpatialStructure counts are direct containment only; they are not a substitute for geometry inspection.",
             "Entity occurrence counts do not prove that elements are complete, correctly modelled or coordinated.",
