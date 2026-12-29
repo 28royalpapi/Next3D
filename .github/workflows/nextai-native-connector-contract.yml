@@ -307,12 +307,13 @@ jobs:
               }
             }
           } | ConvertTo-Json -Depth 60 -Compress
-          $proxyMessages += @{
+          $catalogCall = @{
             jsonrpc = "2.0"
             id = 14
             method = "tools/call"
             params = @{ name = "nextai.native_capability_catalog"; arguments = @{} }
           } | ConvertTo-Json -Depth 30 -Compress
+          $proxyMessages += $catalogCall
           $proposal = $null
           $buildingProposal = $null
           try {
