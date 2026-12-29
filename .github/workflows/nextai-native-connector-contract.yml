@@ -577,11 +577,11 @@ jobs:
             $bimCraftPlan = $bimCraftResponses[1].result.structuredContent
             if ($bimCraftPlan.schema_version -ne "nextai.building-execution-plan.v1" -or
                 $bimCraftPlan.host -ne "bimcraft" -or
-                $bimCraftPlan.architecture.status -ne "use_live_bimcraft_command_schema") {
+                $bimCraftPlan.architecture.status -ne "live_commands_discovered_shared_building_compiler_incomplete") {
               throw "BIMCraft execution-plan preflight did not use the live host command route."
             }
             $bimCraftNativeCommands = @($bimCraftPlan.host_specific_native_commands | ForEach-Object { $_.command_id })
-            foreach ($commandId in @("wire","duct","pipe","network")) {
+            foreach ($commandId in @("level","wall","floor","room","stair","roof","wire","duct","pipe","network")) {
               if ($commandId -notin $bimCraftNativeCommands) { throw "BIMCraft live command $commandId was not surfaced in the execution plan." }
             }
             if ($bimCraftPlan.mep.available -ne $false -or
