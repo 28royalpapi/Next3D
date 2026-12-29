@@ -749,9 +749,12 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             if (expected_sheet is None or expected_sheet.get("sheet_id") != sheet_id
                     or sheet_id in receipt_sheet_ids):
                 raise RuntimeError("FreeCAD MEP builder receipt does not match a unique approved storey/discipline sheet.")
+            receipt_elevation = sheet.get("finished_floor_elevation_mm")
             if (str(sheet.get("level_name") or "") != package_validation["level_names"][level_id]
-                    or abs(float(sheet.get("finished_floor_elevation_mm", float("nan"))) -
-                           package_validation["level_elevations"][level_id]) > 0.01):
+                    or isinstance(receipt_elevation, bool)
+                    or not isinstance(receipt_elevation, (int, float))
+                    or not math.isfinite(float(receipt_elevation))
+                    or abs(float(receipt_elevation) - package_validation["level_elevations"][level_id]) > 0.01):
                 raise RuntimeError("FreeCAD MEP sheet receipt has the wrong storey name or finished-floor elevation.")
             receipt_sheet_ids.add(sheet_id)
             receipt_object_names.extend((str(name), level_id, discipline) for name in sheet.get("native_objects", []))
