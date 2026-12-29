@@ -1867,6 +1867,7 @@ internal static class Program
                 int maximumRisers = (int)Math.Ceiling(
                     (RequiredFiniteNumber(levels[upperIndex], "elevation_mm", 0, 1000000) -
                      RequiredFiniteNumber(levels[lowerIndex], "elevation_mm", 0, 1000000)) / riserHeight);
+                bool hasHalfTurnLanding = false;
                 foreach (JsonElement landingPath in landingPaths.EnumerateArray())
                 {
                     int afterRisers = landingPath.TryGetProperty("after_risers", out JsonElement afterNode)
@@ -1877,10 +1878,11 @@ internal static class Program
                         turnDegrees is not (0 or 90 or -90 or 180 or -180))
                         throw new InvalidDataException(
                             $"BIMCraft staircase '{GetString(route, "id")}' landing turns must be 0, ±90 or ±180 degrees after an intermediate riser.");
+                    if (turnDegrees is 180 or -180) hasHalfTurnLanding = true;
                 }
-                if ((shape is "dog_leg" or "half_turn") && landingPaths.GetArrayLength() == 0)
+                if ((shape is "dog_leg" or "half_turn") && !hasHalfTurnLanding)
                     throw new InvalidDataException(
-                        $"BIMCraft {shape} staircase '{GetString(route, "id")}' requires at least one confirmed turning landing.");
+                        $"BIMCraft {shape} staircase '{GetString(route, "id")}' requires an explicit 180-degree returning landing.");
                 if (shape == "straight" && landingPaths.GetArrayLength() > 0)
                     throw new InvalidDataException(
                         $"BIMCraft straight staircase '{GetString(route, "id")}' cannot contain a turning landing.");
