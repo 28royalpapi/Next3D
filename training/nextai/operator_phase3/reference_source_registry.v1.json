@@ -1803,6 +1803,215 @@
         "context_overlay_count": 6,
         "total_rendered_image_count": 14
       }
+    },
+    {
+      "id": "innerscene-modern-house-14x10m-ground-first-floor-one-sheet",
+      "source": "Innerscene original model",
+      "licence": "CC0 public domain dedication explicitly stated on source page",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/modern-house-14-x-10-m-ground-and-first-floor-plans-1-100-3a2ca76f",
+      "viewer_url": "https://www.innerscene.com/v/RETRIEVE_FROM_SOURCE_PAGE",
+      "download_url": "https://www.innerscene.com/api/library/modern-house-14-x-10-m-ground-and-first-floor-plans-1-100-3a2ca76f/download",
+      "format": "DXF, PDF and SVG",
+      "declared_sheet_count": 1,
+      "sheets": [
+        {
+          "sheet": "A-01-GF+FF",
+          "discipline": "architecture",
+          "title": "Ground and first floor plans",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/modern-house-14-x-10-m-ground-and-first-floor-plans-1-100-3a2ca76f",
+          "download_url": "https://www.innerscene.com/api/library/modern-house-14-x-10-m-ground-and-first-floor-plans-1-100-3a2ca76f/download",
+          "status": "FOUND"
+        }
+      ],
+      "source_group_description": "One A3 sheet at 1:100 contains both ground and first-floor plans of a generic modern two-storey flat-roof house with a cantilevered upper floor; nominal building 14 x 10 m.",
+      "source_confirmed_details": [
+        "External and internal walls.",
+        "Windows and doors with swing arcs.",
+        "Straight stair with UP/DN indication.",
+        "Room names and overall dimensions.",
+        "North arrow, scale bar and notes.",
+        "Matches Innerscene 3D model 2812_house_two_storey_modern."
+      ],
+      "file_metadata": {
+        "declared_dxf": "modern-house-14-x-10-m-ground-and-first-floor-plans-1-100.dxf",
+        "dxf_bytes": 256000,
+        "source_drawing_scale": "1:100",
+        "model_space_units": "millimetres",
+        "model_space_geometry_scale": "1:1",
+        "source_page_overall_extent_m": [
+          27.5,
+          10,
+          0
+        ],
+        "nominal_building_extent_m": [
+          14,
+          10,
+          0
+        ],
+        "added_at": "2026-11-14",
+        "available_until": "2031-11-14"
+      },
+      "limitations": [
+        "The page-space overall width (27.5 m) includes the sheet/modelspace extents and must not be mistaken for the 14 m building width.",
+        "Original DXF/PDF/SVG bytes have not yet been materialized or hash-verified.",
+        "No approved viewer-rendered image or full visual inspection has been completed.",
+        "A one-sheet paired-floor drawing can satisfy the two-floor architecture image requirement only after byte integrity, sheet identity and human review."
+      ],
+      "status": "CANDIDATE_PENDING_SOURCE_BYTES_AND_VISUAL_REVIEW",
+      "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
+      "positive_training_eligible": false
+    },
+    {
+      "id": "innerscene-colonial-house-12x9m-ground-first-floor-one-sheet",
+      "source": "Innerscene original model",
+      "licence": "CC0 public domain dedication explicitly stated on source page",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/colonial-house-12-x-9-m-ground-and-first-floor-plans-1-100-1339beb2",
+      "viewer_url": "https://www.innerscene.com/v/2RrxBaXKB6dmvjZWGeGTEe",
+      "download_url": "https://www.innerscene.com/api/library/colonial-house-12-x-9-m-ground-and-first-floor-plans-1-100-1339beb2/download",
+      "format": "DXF, PDF and SVG",
+      "declared_sheet_count": 1,
+      "sheets": [
+        {
+          "sheet": "A-01-GF+FF",
+          "discipline": "architecture",
+          "title": "Ground and first floor plans",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/colonial-house-12-x-9-m-ground-and-first-floor-plans-1-100-1339beb2",
+          "download_url": "https://www.innerscene.com/api/library/colonial-house-12-x-9-m-ground-and-first-floor-plans-1-100-1339beb2/download",
+          "status": "FOUND"
+        }
+      ],
+      "source_group_description": "One A3 sheet at 1:100 contains both ground and first-floor plans of a generic two-storey centre-hall colonial house; nominal building 12 x 9 m.",
+      "source_confirmed_details": [
+        "External and internal walls.",
+        "Windows and doors with swing arcs.",
+        "Straight stair with UP/DN indication.",
+        "Room names and overall dimensions.",
+        "North arrow, scale bar and notes.",
+        "Matches Innerscene 3D model 2812_house_two_storey_colonial."
+      ],
+      "file_metadata": {
+        "declared_dxf": "colonial-house-12-x-9-m-ground-and-first-floor-plans-1-100.dxf",
+        "dxf_bytes": 252928,
+        "source_drawing_scale": "1:100",
+        "model_space_units": "millimetres",
+        "model_space_geometry_scale": "1:1",
+        "source_page_overall_extent_m": [
+          27.5,
+          9,
+          0
+        ],
+        "nominal_building_extent_m": [
+          12,
+          9,
+          0
+        ],
+        "added_at": "2026-11-13",
+        "available_until": "2031-11-13"
+      },
+      "limitations": [
+        "The page-space overall width (27.5 m) includes the sheet/modelspace extents and must not be mistaken for the 12 m building width.",
+        "Original DXF/PDF/SVG bytes have not yet been materialized or hash-verified.",
+        "No approved viewer-rendered image or full visual inspection has been completed.",
+        "A one-sheet paired-floor drawing can satisfy the two-floor architecture image requirement only after byte integrity, sheet identity and human review."
+      ],
+      "status": "CANDIDATE_PENDING_SOURCE_BYTES_AND_VISUAL_REVIEW",
+      "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
+      "positive_training_eligible": false
+    },
+    {
+      "id": "innerscene-5bedroom-duplex-15x14m-five-sheet-set",
+      "source": "Innerscene original model",
+      "licence": "CC0 public domain dedication explicitly stated on each located source page",
+      "source_group_description": "A five-sheet, 15 x 14 m, two-storey five-bedroom duplex drawing set. Four exact source pages are located; sheet 1 ground-floor source page remains unlocated.",
+      "declared_sheet_count": 5,
+      "sheets": [
+        {
+          "sheet": "A-02",
+          "discipline": "architecture",
+          "title": "First floor plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/5-bedroom-duplex-house-first-floor-plan-871f1ba9",
+          "download_url": "https://www.innerscene.com/api/library/5-bedroom-duplex-house-first-floor-plan-871f1ba9/download",
+          "status": "FOUND"
+        },
+        {
+          "sheet": "A-03",
+          "discipline": "architecture",
+          "title": "Roof plan",
+          "source_page_url": "",
+          "status": "NOT_LOCATED"
+        },
+        {
+          "sheet": "A-04",
+          "discipline": "architecture",
+          "title": "Front and side elevations",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/5-bedroom-duplex-house-front-and-side-elevations-89d0ded2",
+          "download_url": "https://www.innerscene.com/api/library/5-bedroom-duplex-house-front-and-side-elevations-89d0ded2/download",
+          "status": "FOUND"
+        },
+        {
+          "sheet": "A-05",
+          "discipline": "architecture",
+          "title": "Section A-A through stair",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/5-bedroom-duplex-house-section-a-a-570d8777",
+          "download_url": "https://www.innerscene.com/api/library/5-bedroom-duplex-house-section-a-a-570d8777/download",
+          "status": "FOUND"
+        }
+      ],
+      "missing_required_sheet": "A-01 ground-floor plan exact source URL not yet located; A-03 roof plan URL also not yet located. Only A-02/A-04/A-05 are currently downloadable candidates.",
+      "source_confirmed_details": [
+        "Generic two-storey five-bedroom duplex; main block 15 x 14 m.",
+        "Ground floor includes a guest bedroom en-suite; first floor includes master suite and three other bedrooms with ensuites.",
+        "First floor sheet has room names/areas, grids and dimensioning.",
+        "Section A-A includes foundations, ground slab, first-floor slab, dog-leg stair, cut walls/openings, roof structure, levels and storey heights.",
+        "Elevation sheet contains windows/doors, porch columns, balcony railing, hipped roof, levels and heights."
+      ],
+      "limitations": [
+        "Do not join sheets until the exact first-sheet and project family match is confirmed.",
+        "Not a complete source set yet. A-01 and A-03 source page URLs are still unresolved.",
+        "The original files are not materialized or hash-verified."
+      ],
+      "status": "PARTIAL_SOURCE_FAMILY_LOCATED_GROUND_FLOOR_AND_ROOF_PAGE_URLS_MISSING",
+      "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
+      "positive_training_eligible": false
+    },
+    {
+      "id": "innerscene-two-storey-house-power-and-lighting-8x12m-pair",
+      "source": "Innerscene original model",
+      "licence": "CC0 public domain dedication explicitly stated on both source pages",
+      "source_group_description": "Two separate 8 x 12 m two-storey electrical reference sheets: ground/first floor power and lighting plans. They share the same stated overall extents and stair/panel context but exact common-model source relationship must be checked before pairing.",
+      "declared_sheet_count": 2,
+      "sheets": [
+        {
+          "sheet": "E-POWER",
+          "discipline": "electrical",
+          "title": "Ground and first floor power plans",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/two-storey-house-power-plans-per-floor-1-100-4f01c56a",
+          "download_url": "https://www.innerscene.com/api/library/two-storey-house-power-plans-per-floor-1-100-4f01c56a/download",
+          "status": "FOUND"
+        },
+        {
+          "sheet": "E-LIGHT",
+          "discipline": "electrical",
+          "title": "Ground and first floor lighting plans",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/two-storey-house-lighting-plans-per-floor-1-100-ec302769",
+          "download_url": "https://www.innerscene.com/api/library/two-storey-house-lighting-plans-per-floor-1-100-ec302769/download",
+          "status": "FOUND"
+        }
+      ],
+      "source_confirmed_details": [
+        "Power sheet includes sockets by room, kitchen/appliance circuits, cooker outlet, shaver socket, panel under stair and numbered circuits.",
+        "Lighting sheet includes lights, two-way stair switching, bathroom fans, detectors and circuits L1-L3.",
+        "Both sheets describe an 8 x 12 m two-storey house, DXF in millimetres at 1:1 with named layers."
+      ],
+      "limitations": [
+        "Both source pages use generic titles and do not identify a common model/building ID; identical extents are not enough to prove common-building correspondence.",
+        "No architecture sheets have been identified for this exact building; do not pair with A-201/A-202 or another unrelated building.",
+        "Original DXF/PDF/SVG bytes have not yet been materialized or hash-verified.",
+        "Not a complete eight-sheet coordinated MEP package."
+      ],
+      "status": "CANDIDATE_PENDING_SOURCE_BYTES_AND_COMMON_BUILDING_PROVENANCE_REVIEW",
+      "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
+      "positive_training_eligible": false
     }
   ],
   "bimcraft_and_revit_notes": {
