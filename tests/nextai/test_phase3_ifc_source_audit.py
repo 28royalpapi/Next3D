@@ -143,6 +143,13 @@ END-ISO-10303-21;"""
         with self.assertRaisesRegex(ValueError, "Duplicate STEP entity id"):
             AUDITOR.parse_ifc_text(duplicate)
 
+    def test_expected_source_sha256_is_verified_and_mismatch_is_rejected(self):
+        payload = FIXTURE.encode("utf-8")
+        digest = AUDITOR.sha256_bytes(payload)
+        self.assertEqual(AUDITOR.verify_expected_sha256(payload, digest, "fixture.ifc"), digest)
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            AUDITOR.verify_expected_sha256(payload, "0" * 64, "fixture.ifc")
+
     def test_candidate_download_uses_source_page_project_slug_and_pinned_revision(self):
         registry = {
             "candidates": [{
