@@ -860,9 +860,11 @@ jobs:
             foreach ($commandId in @("level","wall","floor","room","stair","roof","wire","duct","pipe","network")) {
               if ($commandId -notin $bimCraftNativeCommands) { throw "BIMCraft live command $commandId was not surfaced in the execution plan." }
             }
-            if ($bimCraftPlan.mep.available -ne $true -or
-                $bimCraftPlan.mep.status -ne "live_native_mep_command_route_available_but_uncoordinated") {
-              throw "BIMCraft live MEP commands were not distinguished from coordinated execution readiness."
+            if ($bimCraftPlan.mep.available -ne $false -or
+                $bimCraftPlan.mep.status -ne "live_commands_found_but_typed_undoable_execution_not_ready" -or
+                $bimCraftPlan.mep.required_native_tool_available -ne $false -or
+                $bimCraftPlan.mep.execution_units.Count -ne 0) {
+              throw "BIMCraft prose-only MEP command listings were incorrectly reported as executable native actions."
             }
             if ($bimCraftPlan.mep.execution_profile.mode -ne "live_native_command_catalogue" -or
                 $bimCraftPlan.mep.execution_profile.generic_execute_tool.tool_id -ne "bimcraft.execute" -or
@@ -895,7 +897,8 @@ jobs:
                 $bimCraftPlumbing.direct_typed_execution_ready) {
               throw "Prose command documentation was incorrectly accepted as a typed JSON Schema."
             }
-            if ($bimCraftPlan.mep.execution_profile.all_requested_disciplines_have_live_commands -ne $true -or
+            if ($bimCraftPlan.mep.execution_profile.status -ne "all_requested_disciplines_have_live_commands_but_typed_parameters_or_undoability_incomplete" -or
+                $bimCraftPlan.mep.execution_profile.all_requested_disciplines_have_live_commands -ne $true -or
                 $bimCraftPlan.mep.execution_profile.all_requested_disciplines_have_typed_undoable_commands -ne $false) {
               throw "BIMCraft all-discipline MEP coverage flags do not distinguish discovered prose commands from typed executable contracts."
             }
