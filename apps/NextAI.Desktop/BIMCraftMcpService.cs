@@ -613,10 +613,35 @@ public sealed class BIMCraftMcpService : IDisposable
         RequireCommand(records, "wall", "points", "height", "type", "level");
         RequireCommand(records, "floor", "boundary", "type", "level");
         RequireCommand(records, "room", "point", "level", "name");
+
+        JsonElement staircases = specification.TryGetProperty("staircases", out JsonElement stairNode) &&
+            stairNode.ValueKind == JsonValueKind.Array ? stairNode : default;
+        JsonElement voids = specification.TryGetProperty("voids", out JsonElement voidNode) &&
+            voidNode.ValueKind == JsonValueKind.Array ? voidNode : default;
+        JsonElement roof = specification.TryGetProperty("roof", out JsonElement roofNode) &&
+            roofNode.ValueKind == JsonValueKind.Object ? roofNode : default;
+        if (staircases.ValueKind == JsonValueKind.Array && staircases.GetArrayLength() > 0)
+        {
+            RequireCommand(records, "stair", "start", "end", "level", "top_level", "height", "width", "riser", "tread", "landings");
+            RequireCommand(records, "floor", "openings");
+        }
+        if (voids.ValueKind == JsonValueKind.Array && voids.GetArrayLength() > 0)
+            RequireCommand(records, "floor", "openings");
+        if (roof.ValueKind == JsonValueKind.Object)
+            RequireCommand(records, "roof", "level", "boundary", "slope", "overhang", "gables");
+
+        static double[][] RectanglePoints(double x, double y, double width, double depth) =>
+        [
+            [x, y], [x + width, y], [x + width, y + depth], [x, y + depth]
+        ];
+
         string requestSuffix = requestId[..8];
         var steps = new List<(string Command, object Parameters)>();
         var levelIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var levelNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var nativeLevels = new Dictionary<string, (string Name, double Elevation, double X, double Y, double Width, double Depth)>(StringComparer.OrdinalIgnoreCase);
+        var floorOpeningsByLevel = new Dictionary<string, List<double[][]>>(StringComparer.OrdinalIgnoreCase);
+        var floorOpeningKeys = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         double nextElevation = 0;
         foreach (JsonElement level in levels.EnumerateArray())
         {
@@ -657,6 +682,9 @@ public sealed class BIMCraftMcpService : IDisposable
             string wallType = "NextAI Wall " + levelName + " " + wallThickness.ToString("0.###", CultureInfo.InvariantCulture) + " " + suffix;
             string floorType = "NextAI Floor " + levelName + " " + suffix;
             string nativeLevelName = "NextAI " + levelName + " " + suffix;
+            nativeLevels.Add(levelId, (nativeLevelName, elevation, offsetX, offsetY, width, depth));
+            floorOpeningsByLevel[levelId] = new List<double[][]>();
+            floorOpeningKeys[levelId] = new HashSet<string>(StringComparer.Ordinal);
             steps.Add(("level", new { elevation, name = nativeLevelName, extent = new[] { new[] { offsetX, offsetY }, new[] { offsetX + width, offsetY + depth } } }));
             steps.Add(("type", new { category = "wall", name = wallType, thickness = wallThickness }));
             steps.Add(("type", new { category = "floor", name = floorType, thickness = wallThickness }));
@@ -677,7 +705,41 @@ public sealed class BIMCraftMcpService : IDisposable
             }
             foreach (var edge in edges.Values)
                 steps.Add(("wall", new { points = new[] { new[] { edge.X1, edge.Y1 }, new[] { edge.X2, edge.Y2 } }, height = wallHeight, type = wallType, level = nativeLevelName }));
-            steps.Add(("floor", new { boundary = new[] { new[] { offsetX, offsetY }, new[] { offsetX + width, offsetY }, new[] { offsetX + width, offsetY + depth }, new[] { offsetX, offsetY + depth } }, type = floorType, level = nativeLevelName }));
+            if (voids.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement voidItem in voids.EnumerateArray())
+                {
+                    if (!string.Equals(ReadJsonString(voidItem, "upper_level_id"), levelId, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    JsonElement rect = voidItem.GetProperty("rect");
+                    AddFloorOpening(levelId,
+                        rect.GetProperty("x_mm").GetDouble(), rect.GetProperty("y_mm").GetDouble(),
+                        rect.GetProperty("width_mm").GetDouble(), rect.GetProperty("depth_mm").GetDouble(),
+                        offsetX, offsetY, width, depth, floorOpeningsByLevel, floorOpeningKeys);
+                }
+            }
+            if (staircases.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement stair in staircases.EnumerateArray())
+                {
+                    if (!string.Equals(ReadJsonString(stair, "upper_level_id"), levelId, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    JsonElement opening = stair.GetProperty("slab_opening_rect");
+                    AddFloorOpening(levelId,
+                        opening.GetProperty("x_mm").GetDouble(), opening.GetProperty("y_mm").GetDouble(),
+                        opening.GetProperty("width_mm").GetDouble(), opening.GetProperty("depth_mm").GetDouble(),
+                        offsetX, offsetY, width, depth, floorOpeningsByLevel, floorOpeningKeys);
+                }
+            }
+            var floorParameters = new Dictionary<string, object>
+            {
+                ["boundary"] = new[] { new[] { offsetX, offsetY }, new[] { offsetX + width, offsetY }, new[] { offsetX + width, offsetY + depth }, new[] { offsetX, offsetY + depth } },
+                ["type"] = floorType,
+                ["level"] = nativeLevelName
+            };
+            if (floorOpeningsByLevel[levelId].Count > 0)
+                floorParameters["openings"] = floorOpeningsByLevel[levelId].ToArray();
+            steps.Add(("floor", floorParameters));
             int roomIndex = 0;
             foreach (JsonElement room in rooms.EnumerateArray())
             {
@@ -693,8 +755,146 @@ public sealed class BIMCraftMcpService : IDisposable
             if (plan.TryGetProperty("openings", out JsonElement openings))
                 AddOpeningSteps(openings, rooms, records, nativeLevelName, offsetX, offsetY, wallHeight, suffix, steps);
         }
+        if (staircases.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement stair in staircases.EnumerateArray())
+            {
+                string sourceId = stair.GetProperty("source_level_id").GetString() ?? "";
+                string upperId = stair.GetProperty("upper_level_id").GetString() ?? "";
+                if (!nativeLevels.TryGetValue(sourceId, out var lower) ||
+                    !nativeLevels.TryGetValue(upperId, out var upper) ||
+                    string.CompareOrdinal(upperId, sourceId) == 0)
+                    throw new InvalidDataException("BIMCraft stair must connect two declared levels.");
+                double rise = upper.Elevation - lower.Elevation;
+                if (!double.IsFinite(rise) || rise < 2000)
+                    throw new InvalidDataException("BIMCraft stair floor-to-floor rise must be finite and at least 2000 mm.");
+
+                JsonElement nativePath = stair.TryGetProperty("native_path", out JsonElement pathNode) &&
+                    pathNode.ValueKind == JsonValueKind.Object ? pathNode : default;
+                if (nativePath.ValueKind != JsonValueKind.Object ||
+                    !nativePath.TryGetProperty("start_mm", out JsonElement startNode) ||
+                    !nativePath.TryGetProperty("end_mm", out JsonElement endNode) ||
+                    startNode.ValueKind != JsonValueKind.Array || startNode.GetArrayLength() != 2 ||
+                    endNode.ValueKind != JsonValueKind.Array || endNode.GetArrayLength() != 2)
+                    throw new InvalidDataException("BIMCraft native stair execution requires confirmed native_path.start_mm and native_path.end_mm coordinates; the rectangular stair footprint alone does not define the flight direction.");
+
+                double startX = startNode[0].GetDouble(), startY = startNode[1].GetDouble();
+                double endX = endNode[0].GetDouble(), endY = endNode[1].GetDouble();
+                if (!double.IsFinite(startX) || !double.IsFinite(startY) ||
+                    !double.IsFinite(endX) || !double.IsFinite(endY) ||
+                    Math.Abs(startX - endX) + Math.Abs(startY - endY) < 900)
+                    throw new InvalidDataException("BIMCraft stair native path requires distinct finite start/end points at least 900 mm apart.");
+
+                JsonElement footprint = stair.GetProperty("stairwell_rect");
+                double fx = footprint.GetProperty("x_mm").GetDouble();
+                double fy = footprint.GetProperty("y_mm").GetDouble();
+                double fw = footprint.GetProperty("width_mm").GetDouble();
+                double fd = footprint.GetProperty("depth_mm").GetDouble();
+                bool Inside(double x, double y) => x >= fx - 1.0 && y >= fy - 1.0 &&
+                    x <= fx + fw + 1.0 && y <= fy + fd + 1.0;
+                if (!Inside(startX, startY) || !Inside(endX, endY))
+                    throw new InvalidDataException("BIMCraft stair native path start/end points must lie inside the confirmed stairwell footprint.");
+
+                var landings = new List<object>();
+                if (nativePath.TryGetProperty("landings", out JsonElement landingNodes))
+                {
+                    if (landingNodes.ValueKind != JsonValueKind.Array)
+                        throw new InvalidDataException("BIMCraft native stair landings must be an array.");
+                    int maximumRisers = (int)Math.Ceiling(rise / 180.0);
+                    foreach (JsonElement landing in landingNodes.EnumerateArray())
+                    {
+                        int afterRisers = landing.GetProperty("after_risers").GetInt32();
+                        int turnDegrees = landing.GetProperty("turn_degrees").GetInt32();
+                        if (afterRisers < 1 || afterRisers >= maximumRisers ||
+                            turnDegrees is not (0 or 90 or -90 or 180 or -180))
+                            throw new InvalidDataException("BIMCraft stair landing requires an intermediate riser count and a 0, ±90 or ±180 degree turn.");
+                        landings.Add(new { at = afterRisers, turn = turnDegrees });
+                    }
+                }
+                string stairType = ReadJsonString(stair, "type");
+                if (stairType is "dog_leg" or "half_turn" && landings.Count == 0)
+                    throw new InvalidDataException("A dog-leg/half-turn BIMCraft stair needs at least one explicit turning landing.");
+                if (stairType == "straight" && landings.Count > 0)
+                    throw new InvalidDataException("A straight BIMCraft stair cannot contain a turning landing.");
+                double clearWidth = stair.GetProperty("clear_width_mm").GetDouble();
+                double tread = stair.TryGetProperty("tread_depth_mm", out JsonElement treadNode) ? treadNode.GetDouble() : 280.0;
+                if (!double.IsFinite(clearWidth) || clearWidth < 700 || !double.IsFinite(tread) || tread < 200 || tread > 400)
+                    throw new InvalidDataException("BIMCraft stair width/tread values are outside the supported native command range.");
+
+                steps.Add(("stair", new
+                {
+                    start = new[] { startX, startY },
+                    end = new[] { endX, endY },
+                    level = lower.Name,
+                    top_level = upper.Name,
+                    height = rise,
+                    width = clearWidth,
+                    riser = 180,
+                    tread,
+                    landings = landings.ToArray()
+                }));
+            }
+        }
+
+        if (roof.ValueKind == JsonValueKind.Object)
+        {
+            string roofType = ReadJsonString(roof, "type");
+            if (roofType is not ("flat" or "gable"))
+                throw new InvalidDataException("The current BIMCraft roof compiler supports confirmed flat and gable roofs only; other roof forms remain unsupported.");
+            var topLevel = levels.GetArrayLength() > 0
+                ? levels[levels.GetArrayLength() - 1] : default;
+            string topLevelId = ReadJsonString(topLevel, "level_id");
+            if (!nativeLevels.TryGetValue(topLevelId, out var top))
+                throw new InvalidDataException("BIMCraft roof requires a compiled top storey.");
+            double slope = roof.TryGetProperty("pitch_degrees", out JsonElement slopeNode)
+                ? slopeNode.GetDouble()
+                : roofType == "flat" ? 0.0 : double.NaN;
+            double overhang = roof.TryGetProperty("overhang_mm", out JsonElement overhangNode)
+                ? overhangNode.GetDouble() : 0.0;
+            string ridgeDirection = ReadJsonString(roof, "ridge_direction");
+            if (!double.IsFinite(slope) || (roofType == "flat" ? slope != 0.0 : slope < 1.0 || slope > 60.0) ||
+                !double.IsFinite(overhang) || overhang < 0 || overhang > 1500)
+                throw new InvalidDataException("BIMCraft roof slope/overhang is outside the supported confirmed range.");
+            int[] gables = roofType == "flat" ? Array.Empty<int>() :
+                ridgeDirection == "y" ? new[] { 0, 2 } : new[] { 1, 3 };
+            steps.Add(("roof", new
+            {
+                level = top.Name,
+                boundary = new[]
+                {
+                    new[] { top.X, top.Y },
+                    new[] { top.X + top.Width, top.Y },
+                    new[] { top.X + top.Width, top.Y + top.Depth },
+                    new[] { top.X, top.Y + top.Depth }
+                },
+                slope,
+                overhang,
+                gables
+            }));
+        }
+
         return string.Join("\n", steps.Select(step => step.Command + " " + JsonSerializer.Serialize(step.Parameters)));
     }
+
+    private static void AddFloorOpening(
+        string levelId,
+        double x, double y, double width, double depth,
+        double offsetX, double offsetY, double floorWidth, double floorDepth,
+        Dictionary<string, List<double[][]>> openingsByLevel,
+        Dictionary<string, HashSet<string>> keysByLevel)
+    {
+        if (!double.IsFinite(x) || !double.IsFinite(y) ||
+            !double.IsFinite(width) || !double.IsFinite(depth) ||
+            width < 900 || depth < 900 ||
+            x < offsetX - 1.0 || y < offsetY - 1.0 ||
+            x + width > offsetX + floorWidth + 1.0 ||
+            y + depth > offsetY + floorDepth + 1.0)
+            throw new InvalidDataException("BIMCraft slab opening/void must be a finite rectangle fully inside its upper floor plate.");
+        string key = string.Join("|", new[] { x, y, width, depth }.Select(value => value.ToString("0.###", CultureInfo.InvariantCulture)));
+        if (!keysByLevel[levelId].Add(key)) return;
+        openingsByLevel[levelId].Add(RectanglePoints(x, y, width, depth));
+    }
+
     private static void AddEdge(
         SortedDictionary<string, (double X1, double Y1, double X2, double Y2)> edges,
         double x1, double y1, double x2, double y2)
