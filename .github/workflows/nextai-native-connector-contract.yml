@@ -16,6 +16,7 @@ on:
       - "adapters/revit/NextAI.Revit/**"
       - "apps/NextAI.Desktop/**"
       - "tests/nextai/test_nextai_workspace_shell.py"
+      - "tests/nextai/test_native_viewport_bridge_contract.py"
       - "tests/universal-host/test_native_action_handoff.py"
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
       - "tests/nextai/test_nextai_phase3_notebook_syntax.py"
@@ -40,6 +41,7 @@ on:
       - "adapters/revit/NextAI.Revit/**"
       - "apps/NextAI.Desktop/**"
       - "tests/nextai/test_nextai_workspace_shell.py"
+      - "tests/nextai/test_native_viewport_bridge_contract.py"
       - "tests/universal-host/test_native_action_handoff.py"
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
       - "tests/nextai/test_nextai_phase3_notebook_syntax.py"
@@ -65,6 +67,7 @@ jobs:
       - name: Run native action handoff and existing host contract tests
         run: |
           python -m unittest discover -s tests/nextai -p 'test_nextai_workspace_shell.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_native_viewport_bridge_contract.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_native_action_handoff.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_host_handoff.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_phase3_native_tool_schema_broker.py' -v
