@@ -110,6 +110,14 @@ def build_live_tools() -> list[dict[str, Any]]:
         "required": ["architectural_plan_json", "mep_drawing_json"],
         "additionalProperties": False,
     }
+    multi_storey_mep_schema = {
+        "type": "object",
+        "properties": {
+            "mep_package_json": {"type": "string", "minLength": 100, "maxLength": 2_000_000},
+        },
+        "required": ["mep_package_json"],
+        "additionalProperties": False,
+    }
     undo_schema = {
         "type": "object",
         "properties": {
@@ -137,6 +145,7 @@ def build_live_tools() -> list[dict[str, Any]]:
         _tool("freecad.modify_draft_line", modify_line_schema, read_only=False),
         _tool("freecad.create_floor_plan", floor_plan_schema, read_only=False),
         _tool("freecad.create_mep_schematic", mep_schema, read_only=False),
+        _tool("freecad.create_multistorey_mep_sheets", multi_storey_mep_schema, read_only=False),
         _tool("freecad.create_mechanical_part", mechanical_part_schema, read_only=False),
         _tool("freecad.undo_native_action", undo_schema, read_only=False),
         _tool("freecad.inspect_document", inspect_schema, read_only=True),
@@ -546,6 +555,82 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             ],
         }
 
+    if tool_id == "freecad.create_multistorey_mep_sheets":
+        raw_package = arguments.get("mep_package_json")
+        if not isinstance(raw_package, str) or len(raw_package) < 100:
+            raise ValueError("mep_package_json must contain a complete approved multi-storey MEP sheet package.")
+        mep_package = json.loads(raw_package)
+        before_names = {obj.Name for obj in doc.Objects}
+        from mep_native_builder import build_native_multistorey_mep_sheets
+        mep_receipt = build_native_multistorey_mep_sheets(
+            mep_package, user_approved=True
+        )
+        doc.recompute()
+
+        new_objects = [obj for obj in doc.Objects if obj.Name not in before_names]
+        if not new_objects:
+            raise RuntimeError("FreeCAD multi-storey MEP builder returned without creating native document objects.")
+        sheet_receipts = mep_receipt.get("sheets", [])
+        expected_sheet_count = len(mep_package.get("sheets", [])) if isinstance(mep_package, Mapping) else 0
+        if (mep_receipt.get("status") != "succeeded"
+                or mep_receipt.get("sheet_count") != expected_sheet_count
+                or len(sheet_receipts) != expected_sheet_count
+                or expected_sheet_count == 0):
+            raise RuntimeError("FreeCAD multi-storey MEP builder did not return one successful receipt for every requested sheet.")
+
+        receipt_object_names = []
+        for sheet in sheet_receipts:
+            if not isinstance(sheet, Mapping) or not sheet.get("sheet_id") or not sheet.get("native_objects"):
+                raise RuntimeError("A FreeCAD multi-storey MEP sheet has no stable ID or native object receipt.")
+            receipt_object_names.extend(str(name) for name in sheet.get("native_objects", []))
+        if not receipt_object_names or len(set(receipt_object_names)) != len(receipt_object_names):
+            raise RuntimeError("FreeCAD multi-storey MEP sheet receipts contain no objects or duplicate object references.")
+
+        native_objects = []
+        for name in receipt_object_names:
+            obj = doc.getObject(name)
+            if obj is None or obj.Name not in before_names and obj not in new_objects:
+                raise RuntimeError("FreeCAD did not retain the native MEP object " + str(name))
+            shape = getattr(obj, "Shape", None)
+            shape_valid = shape is None
+            if shape is not None:
+                shape_valid = not shape.isNull() and shape.isValid()
+                if not shape_valid:
+                    raise RuntimeError("FreeCAD multi-storey MEP object failed geometry verification: " + obj.Label)
+            native_objects.append({
+                "name": obj.Name, "label": obj.Label, "type_id": obj.TypeId,
+                "shape_valid": shape_valid,
+            })
+        if len({item["name"] for item in native_objects}) != len(native_objects):
+            raise RuntimeError("FreeCAD multi-storey MEP verification did not return unique native objects.")
+
+        return {
+            "request_id": request_id,
+            "operation_id": operation_id,
+            "host_id": "freecad",
+            "host_version": ".".join(str(part) for part in App.Version()),
+            "document_id": doc.Name,
+            "tool_id": tool_id,
+            "status": "succeeded",
+            "verified": True,
+            "native_operation": "NextAI FreeCAD native coordinated multi-storey MEP sheet builder transaction",
+            "native_object_ids": [item["name"] for item in native_objects],
+            "native_objects": native_objects,
+            "builder_receipt": mep_receipt,
+            "verification": {
+                "native_objects_read_back": len(native_objects),
+                "sheet_receipts_verified": len(sheet_receipts),
+                "all_created_shapes_valid": all(item["shape_valid"] for item in native_objects),
+                "engineering_validation": "not_performed",
+            },
+            "saved": bool(doc.FileName) and not bool(getattr(doc, "Modified", False)),
+            "save_reopen": "not_performed",
+            "limitations": [
+                "This action creates editable per-storey MEP schematics at coordinated storey elevations and offsets.",
+                "It does not perform engineering sizing, connected-system calculations, clash detection or code compliance.",
+            ],
+        }
+
     if tool_id == "freecad.undo_native_action":
         from host_handoff import read_native_action_result
         target_request_id = str(arguments.get("target_request_id") or "")
@@ -594,7 +679,7 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
         elif target_tool in {
             "freecad.create_draft_line", "freecad.create_draft_wire", "freecad.create_draft_circle",
             "freecad.create_draft_dimension", "freecad.create_floor_plan", "freecad.create_mep_schematic",
-            "freecad.create_mechanical_part"
+            "freecad.create_multistorey_mep_sheets", "freecad.create_mechanical_part"
         }:
             existing_names = [name for name in object_ids if doc.getObject(name) is not None]
             if not existing_names:
