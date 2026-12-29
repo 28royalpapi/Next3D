@@ -2358,7 +2358,9 @@
         ],
         "adapter_distribution": "Keep a Phase 3 adapter trained on this source private pending a separate legal release decision, or distribute it under CC BY-SA 3.0; do not assume proprietary model-weight release is compatible.",
         "legal_status_note": "Project admission decision, not legal advice or a legal opinion. Creative Commons AI-training guidance adopts a conservative approach and notes copyright exceptions and model-adaptation questions may depend on facts and jurisdiction.",
-        "source_attribution": "Amatect / Jay Osborne (2014-2015), Farmhouse Drawing Set V-001."
+        "source_attribution": "Amatect / Jay Osborne (2014-2015), Farmhouse Drawing Set V-001.",
+        "kaggle_dataset_visibility": "PRIVATE_REQUIRED_WHILE_AMATECT_SOURCE_OR_ADAPTED_DRAWING_DATA_IS_INCLUDED",
+        "public_kaggle_distribution": "NOT_APPROVED_UNDER_CURRENT_PRIVATE-USE_DECISION; a separate ShareAlike-compliant project-owner release decision is required."
       }
     },
     {
