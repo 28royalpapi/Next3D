@@ -642,47 +642,318 @@
         "Per-storey and cross-discipline geometry alignment has not yet been verified from raw IFC geometry.",
         "No source model has yet been imported or independently reconstructed in any of the four NextAI target hosts.",
         "No model-derived images or action-plan labels have been generated or visually reviewed.",
-        "Only the first 80 KB of the 9.0 MB architecture IFC has been inspected; the full storey list and geometry inventory remain unverified. Heating, plumbing and ventilation file contents have not yet been raw-parsed."
+        "Only the first 80 KB of the 9.0 MB architecture IFC has been inspected; the full storey list and geometry inventory remain unverified. Heating, plumbing and ventilation file contents have not yet been raw-parsed.",
+        "Complete pinned-source IFC4 audit now confirms that all four files share B01_OKRD, E00_OKRD and E01_OKRD storeys with matching normalized elevations (basement -3.37 m, ground -0.15 m, first floor 3.75 m). Heating has 42 named systems/1,873 port links; plumbing 19/1,025; ventilation 4/1,310. System-group membership was corrected to use IFC4 RelatingGroup as the final IfcRelAssignsToGroup attribute. Port-to-element relationships remain absent in the parsed files; XY registration and engineering correctness are unverified."
       ],
-      "status": "CANDIDATE_PENDING_SOURCE_MODEL_INSPECTION_AND_USER_VISUAL_REVIEW",
+      "status": "CANDIDATE_PENDING_MODEL_VIEW_REVIEW_AND_HOST_PLAN_REVIEW",
       "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
       "positive_training_eligible": false,
       "raw_source_inspection": {
-        "architecture_file": "arc.ifc",
-        "total_file_bytes": 9022255,
-        "inspected_range": {
-          "offset": 0,
-          "bytes": 80000
-        },
-        "complete_read": false,
-        "schema": "IFC4",
-        "exporter": "Autodesk Revit 2019 (DEU)",
-        "project_name": "2018_01 / DigitalHUB Liegenschaft",
-        "building_name": "DigitalHub",
-        "units": {
-          "length": "METRE",
-          "area": "SQUARE_METRE",
-          "volume": "CUBIC_METRE"
-        },
-        "observed_storeys": [
+        "audit_status": "COMPLETE_PINNED_SOURCE_FILE_DOWNLOAD_AND_STEP_AUDIT_CI_PASS",
+        "audit_workflow_run_id": 52455206094,
+        "audit_workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52455206094",
+        "audit_artifact_id": 18117701390,
+        "source_revision": "9e47a955e2d394e9a7ab66669ab9d71459e39503",
+        "complete_source_file_read": true,
+        "files": [
           {
-            "name": "B01_OKRD",
-            "elevation_m": -3.37
+            "file": "arc.ifc",
+            "discipline": "architecture",
+            "bytes": 9022255,
+            "sha256": "19d7d02d53c2b88e86890ee236297b12bbb0f7748030cd32ff6a22762e9966bb",
+            "schema": "IFC4",
+            "active_length_unit": "METRE",
+            "entity_count": 91602,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 3,
+              "IFCSPACE": 64,
+              "IFCWALL": 178,
+              "IFCDOOR": 64,
+              "IFCWINDOW": 47,
+              "IFCSTAIR": 5,
+              "IFCSTAIRFLIGHT": 10,
+              "IFCCOLUMN": 62,
+              "IFCSLAB": 23,
+              "IFCBEAM": 14
+            },
+            "storeys": [
+              {
+                "name": "B01_OKRD",
+                "elevation": -3.37,
+                "unit": "METRE",
+                "directly_contained_element_count": 63
+              },
+              {
+                "name": "E00_OKRD",
+                "elevation": -0.15,
+                "unit": "METRE",
+                "directly_contained_element_count": 314
+              },
+              {
+                "name": "E01_OKRD",
+                "elevation": 3.75,
+                "unit": "METRE",
+                "directly_contained_element_count": 208
+              }
+            ],
+            "system_catalogue": {
+              "system_entity_count": 0,
+              "group_assignments": 0,
+              "port_connection_relationships": 0
+            }
           },
           {
-            "name": "E00_OKRD",
-            "elevation_m": -0.15
+            "file": "heating.ifc",
+            "discipline": "heating",
+            "bytes": 20890415,
+            "sha256": "a5603e8f6aa4cbf63aece92f92f503e9a578702d8fe96a6d4661490f1843710d",
+            "schema": "IFC4",
+            "active_length_unit": "MILLIMETRE",
+            "entity_count": 161831,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 3,
+              "IFCSYSTEM": 42,
+              "IFCRELASSIGNSTOGROUP": 42,
+              "IFCRELCONNECTSPORTS": 1873,
+              "IFCDISTRIBUTIONPORT": 3760,
+              "IFCPIPESEGMENT": 914,
+              "IFCPUMP": 5,
+              "IFCVALVE": 65
+            },
+            "storeys": [
+              {
+                "name": "B01_OKRD",
+                "elevation": -3370,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 302
+              },
+              {
+                "name": "E00_OKRD",
+                "elevation": -150,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 732
+              },
+              {
+                "name": "E01_OKRD",
+                "elevation": 3750,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 761
+              }
+            ],
+            "system_catalogue": {
+              "system_count": 42,
+              "group_membership_total": 5659,
+              "port_connection_relationship_count": 1873,
+              "port_to_element_relationship_count": 0,
+              "system_categories": [
+                {
+                  "object_type": "H_Transport_RL",
+                  "system_count": 19,
+                  "group_member_count": 3240
+                },
+                {
+                  "object_type": "H_Transport_VL",
+                  "system_count": 19,
+                  "group_member_count": 2044
+                },
+                {
+                  "object_type": "H_WP_RL",
+                  "system_count": 1,
+                  "group_member_count": 103
+                },
+                {
+                  "object_type": "H_WP_VL",
+                  "system_count": 1,
+                  "group_member_count": 31
+                },
+                {
+                  "object_type": "H_Wandlung_RL",
+                  "system_count": 1,
+                  "group_member_count": 137
+                },
+                {
+                  "object_type": "H_Wandlung_VL",
+                  "system_count": 1,
+                  "group_member_count": 104
+                }
+              ]
+            }
           },
           {
-            "name": "E01_OKRD",
-            "elevation_m": 3.75
+            "file": "plumbing.ifc",
+            "discipline": "plumbing",
+            "bytes": 25178864,
+            "sha256": "0b1d6b0abd8d4cc3f5f798c7581bed2b39b40110ba6348d5470bbef646cfed79",
+            "schema": "IFC4",
+            "active_length_unit": "MILLIMETRE",
+            "entity_count": 94171,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 3,
+              "IFCSYSTEM": 19,
+              "IFCRELASSIGNSTOGROUP": 19,
+              "IFCRELCONNECTSPORTS": 1025,
+              "IFCDISTRIBUTIONPORT": 2081,
+              "IFCPIPESEGMENT": 504,
+              "IFCVALVE": 3
+            },
+            "storeys": [
+              {
+                "name": "B01_OKRD",
+                "elevation": -3370,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 100
+              },
+              {
+                "name": "E00_OKRD",
+                "elevation": -150,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 565
+              },
+              {
+                "name": "E01_OKRD",
+                "elevation": 3750,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 345
+              }
+            ],
+            "system_catalogue": {
+              "system_count": 19,
+              "group_membership_total": 3105,
+              "port_connection_relationship_count": 1025,
+              "port_to_element_relationship_count": 0,
+              "system_categories": [
+                {
+                  "object_type": "S_PWC",
+                  "system_count": 1,
+                  "group_member_count": 1347
+                },
+                {
+                  "object_type": "S_PWH",
+                  "system_count": 16,
+                  "group_member_count": 472
+                },
+                {
+                  "object_type": "S_Regenwasser",
+                  "system_count": 1,
+                  "group_member_count": 89
+                },
+                {
+                  "object_type": "S_Schmutzwasser",
+                  "system_count": 1,
+                  "group_member_count": 1197
+                }
+              ]
+            }
+          },
+          {
+            "file": "ventilation.ifc",
+            "discipline": "ventilation",
+            "bytes": 12737833,
+            "sha256": "c0a1807875957c4154d45d14a3b5ed480dd3178a5bdc3262302a7eccf76d5cb1",
+            "schema": "IFC4",
+            "active_length_unit": "MILLIMETRE",
+            "entity_count": 135390,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 3,
+              "IFCSYSTEM": 4,
+              "IFCRELASSIGNSTOGROUP": 4,
+              "IFCRELCONNECTSPORTS": 1310,
+              "IFCDISTRIBUTIONPORT": 2656,
+              "IFCDUCTSEGMENT": 595
+            },
+            "storeys": [
+              {
+                "name": "B01_OKRD",
+                "elevation": -3370,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 102
+              },
+              {
+                "name": "E00_OKRD",
+                "elevation": -150,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 616
+              },
+              {
+                "name": "E01_OKRD",
+                "elevation": 3750,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 592
+              }
+            ],
+            "system_catalogue": {
+              "system_count": 4,
+              "group_membership_total": 3933,
+              "port_connection_relationship_count": 1310,
+              "port_to_element_relationship_count": 0,
+              "system_categories": [
+                {
+                  "object_type": "Abluft",
+                  "system_count": 1,
+                  "group_member_count": 1911
+                },
+                {
+                  "object_type": "Aussenluft",
+                  "system_count": 1,
+                  "group_member_count": 58
+                },
+                {
+                  "object_type": "Fortluft",
+                  "system_count": 1,
+                  "group_member_count": 52
+                },
+                {
+                  "object_type": "Zuluft",
+                  "system_count": 1,
+                  "group_member_count": 1912
+                }
+              ]
+            }
           }
         ],
-        "observed_entity_occurrences": {
-          "IFCSPACE": 12,
-          "IFCBUILDINGSTOREY": 3
+        "normalized_storey_alignment": {
+          "target_storeys": [
+            "E00_OKRD",
+            "E01_OKRD"
+          ],
+          "level_elevations_m": {
+            "E00_OKRD": -0.15,
+            "E01_OKRD": 3.75
+          },
+          "all_four_ifc_files_have_both_target_storeys": true,
+          "note": "The architecture file declares metres; heating, plumbing and ventilation declare millimetres. Values normalize to the same physical elevations for both target storeys."
         },
-        "complete_storey_and_element_inventory": false
+        "service_model_evidence": {
+          "total_named_systems": 65,
+          "total_group_members_across_service_files": 12697,
+          "total_port_connection_relationships": 4208,
+          "note": "Group-member totals include IfcDistributionPort records as well as physical service elements. Port-connection counts are IFC relationship counts, not a certification of end-to-end network continuity, sizing or system performance."
+        },
+        "not_proven": [
+          "Architecture and discipline IFC files share storey names and normalized elevations, but full XY coordinate alignment and individual element registration have not yet been checked.",
+          "IfcRelConnectsPorts relationships exist, but no IfcRelConnectsPortToElement relationships were found in these audit reports; treat service connectivity and port attachment cautiously.",
+          "No code, capacity, hydraulic balance, electrical load, HVAC performance or engineering compliance is certified.",
+          "No model-derived DigitalHub views have been generated or visually approved yet.",
+          "No four-host independent native reconstructions or host-specific action-plan labels exist."
+        ]
+      },
+      "target_storeys_by_file": {
+        "arc.ifc": [
+          "E00_OKRD",
+          "E01_OKRD"
+        ],
+        "heating.ifc": [
+          "E00_OKRD",
+          "E01_OKRD"
+        ],
+        "plumbing.ifc": [
+          "E00_OKRD",
+          "E01_OKRD"
+        ],
+        "ventilation.ifc": [
+          "E00_OKRD",
+          "E01_OKRD"
+        ]
       }
     },
     {
@@ -1120,5 +1391,5 @@
     "Capture successful host-native action receipts, before/after state chains, geometry or semantic validation, real undo where applicable, and save/close/reopen verification.",
     "Do not launch Phase 3 until Phase 2 step 10000 and adapter fingerprint are receipt-verified and every Phase 3 data gate passes."
   ],
-  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed.\n\n2026-12-29: Registered IFC-Bench Sixty5 as a candidate-only multidisciplinary reference model. Its licence, source revision, per-file LFS OIDs/sizes, storey metadata and QA limitations are recorded. It is not a drawing-sheet pack and is not admitted to planning supervision or positive training.\n\n2026-12-29: Added four more IFC-Bench model-set candidates after inspecting project-specific model cards, licence files, source file sizes and immutable object IDs: RWTH DigitalHub (MIT), buildingSMART Duplex (CC BY 4.0), buildingSMART Dental Clinic (CC BY 4.0), and West Riverside Hospital (CC BY 3.0). Each is model-only and remains excluded from training pending raw IFC inspection, a defined image-view extraction process and user visual approval.\n\n2026-12-29: Completed pinned Duplex IFC STEP source audit in CI run 52452363696. Full source file SHA-256 values, schema, units, entity totals, per-storey elevations and direct containment counts are recorded under raw_source_inspection. Candidate remains reference-only and positive_training_eligible=false.\n\n2026-12-29: Added raw IFC system-group/port-link result for Duplex from audit run 52454304531. Both arc.ifc and mep.ifc have zero system groups and zero port connection relationships. The MEP file remains flow-element geometry only; do not claim connected service-system supervision."
+  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed.\n\n2026-12-29: Registered IFC-Bench Sixty5 as a candidate-only multidisciplinary reference model. Its licence, source revision, per-file LFS OIDs/sizes, storey metadata and QA limitations are recorded. It is not a drawing-sheet pack and is not admitted to planning supervision or positive training.\n\n2026-12-29: Added four more IFC-Bench model-set candidates after inspecting project-specific model cards, licence files, source file sizes and immutable object IDs: RWTH DigitalHub (MIT), buildingSMART Duplex (CC BY 4.0), buildingSMART Dental Clinic (CC BY 4.0), and West Riverside Hospital (CC BY 3.0). Each is model-only and remains excluded from training pending raw IFC inspection, a defined image-view extraction process and user visual approval.\n\n2026-12-29: Completed pinned Duplex IFC STEP source audit in CI run 52452363696. Full source file SHA-256 values, schema, units, entity totals, per-storey elevations and direct containment counts are recorded under raw_source_inspection. Candidate remains reference-only and positive_training_eligible=false.\n\n2026-12-29: Added raw IFC system-group/port-link result for Duplex from audit run 52454304531. Both arc.ifc and mep.ifc have zero system groups and zero port connection relationships. The MEP file remains flow-element geometry only; do not claim connected service-system supervision.\n\n2026-12-29: Complete IFC-Bench DigitalHub source audit passed in CI run 52455206094 (artifact 18117701390). All four pinned IFC4 files, SHA-256 values, units, storey coverage, systems, system-group membership and port connection counts are recorded. Target floors E00_OKRD and E01_OKRD are aligned by normalized elevation across all files. Candidate remains reference-only; no view images or action-plan labels are admitted."
 }
