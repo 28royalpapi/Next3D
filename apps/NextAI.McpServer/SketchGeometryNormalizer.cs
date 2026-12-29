@@ -242,8 +242,12 @@ internal static class SketchGeometryNormalizer
         // Extract enclosed planar faces as room-boundary candidates. These are
         // geometric loops only: no room names, usage, doors or BIM semantics are
         // inferred, and the output remains review-only.
-        object[] roomBoundaryCandidates = ExtractClosedRegionCandidates(vertices, edges);
-        if (roomBoundaryCandidates.Length == 0)
+        object[] roomBoundaryCandidates = crossings.Count == 0
+            ? ExtractClosedRegionCandidates(vertices, edges)
+            : Array.Empty<object>();
+        if (crossings.Count > 0)
+            warnings.Add("Room-boundary polygonisation was withheld because unresolved crossing geometry makes face topology ambiguous.");
+        else if (roomBoundaryCandidates.Length == 0)
             warnings.Add("No closed room-boundary candidate was found in the wall-centreline graph.");
 
         JsonElement confirmedSpec = observation.TryGetProperty("confirmed_specification", out JsonElement specNode) &&
@@ -486,6 +490,9 @@ internal static class SketchGeometryNormalizer
             }
 
             if (!closed || boundary.Count < 3) continue;
+            // A bounded face with a repeated vertex is a non-simple walk
+            // (commonly a wall spur/bridge). Do not label it a room polygon.
+            if (boundary.Distinct().Count() != boundary.Count) continue;
 
             double twiceArea = 0;
             for (int index = 0; index < boundary.Count; index++)
