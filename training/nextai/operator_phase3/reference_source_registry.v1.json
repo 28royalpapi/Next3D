@@ -2969,8 +2969,8 @@
         }
       ],
       "license_review_status": "PENDING_PROJECT_OWNER_REVIEW_GPLV3_SOURCE_AND_DERIVATIVE_DISTRIBUTION_IMPLICATIONS",
-      "status": "REGISTERED_PINNED_SOURCE_AUDIT_PENDING",
-      "training_status": "NOT_ADMITTED_SOURCE_AUDIT_AND_LICENSE_REVIEW_PENDING",
+      "status": "SOURCE_AUDIT_PASS_BUT_ARCHITECTURE_MEP_BUILDING_AND_STOREY_MISMATCH_GPL_REVIEW_PENDING",
+      "training_status": "NOT_ADMITTED_MEP_SYSTEMS_RESEARCH_FIXTURE_ONLY_PENDING_LICENSE_AND_SEPARATE_SCOPE_REVIEW",
       "positive_training_eligible": false,
       "next_gates": [
         "Download exact pinned original IFC byte streams and verify byte count and compute SHA-256.",
@@ -2978,7 +2978,146 @@
         "Establish if the MEP model contains separate electrical, plumbing, hydronic heating and ventilation system categories at both ground and upper levels.",
         "Review model-derived views and same-building cross-model XY alignment.",
         "Obtain a separate explicit project-owner source-licence decision for GPLv3 before any dataset admission or redistribution."
-      ]
+      ],
+      "source_audit": {
+        "status": "PASS",
+        "workflow_run_id": 52512763860,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52512763860",
+        "artifact_id": 18141216819,
+        "artifact_digest": "sha256:6925ed18540d69260a3dddd352aa4eae0acde6071df1d084708650d25c440aa1",
+        "source_revision": "2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1",
+        "files": [
+          {
+            "file": "arc.ifc",
+            "discipline": "architecture",
+            "bytes": 25400254,
+            "sha256": "1421b55315b99044b639db2704dc086aeb42a37d6032bbc2aecdc8649f7c05f2",
+            "schema": "IFC4",
+            "entity_count": 496141,
+            "project_names": [
+              "001-00"
+            ],
+            "building_names": [
+              "Samuel Macalister sample house design"
+            ],
+            "length_unit": "MILLI_METRE"
+          },
+          {
+            "file": "mep.ifc",
+            "discipline": "combined_mep",
+            "bytes": 29610955,
+            "sha256": "de8835f2852a7be4cabceeba1bed3027a3bcc3f3c3cc69ae2b16e58ac4158ecb",
+            "schema": "IFC4",
+            "entity_count": 460168,
+            "project_names": [
+              "Geldropseweg 47"
+            ],
+            "building_names": [
+              "Hybrid BIM building"
+            ],
+            "length_unit": "METRE"
+          }
+        ],
+        "identity_and_storey_mismatch": {
+          "status": "NOT_PROVEN_SAME_BUILDING",
+          "architecture_levels": [
+            {
+              "name": "Level 1",
+              "elevation_mm": 0
+            },
+            {
+              "name": "Level 2",
+              "elevation_mm": 3000
+            }
+          ],
+          "mep_levels": [
+            {
+              "name": "00. Begane grond",
+              "elevation_m": 0
+            },
+            {
+              "name": "01. verdieping",
+              "elevation_m": 3.5
+            },
+            {
+              "name": "02. verdieping",
+              "elevation_m": 7
+            },
+            {
+              "name": "03. Dak",
+              "elevation_m": 10.5
+            }
+          ],
+          "architecture_project_name": "001-00",
+          "mep_project_name": "Geldropseweg 47",
+          "architecture_building_name": "Samuel Macalister sample house design",
+          "mep_building_name": "Hybrid BIM building",
+          "note": "Source model card labels the files as a paired house project, but internal IFC project/building names and occupied storey coverage materially differ. Do not merge the models into one same-building group without authoritative proof of identity and coordinate transform."
+        },
+        "mep_system_inventory": {
+          "ifc_distribution_system_count": 15,
+          "ifc_rel_assigns_to_group_count": 37,
+          "ifc_rel_connects_ports_count": 2024,
+          "ifc_rel_connects_port_to_element_count": 92,
+          "ifc_rel_nests_count": 1990,
+          "nested_port_count": 4140,
+          "ifc_rel_services_buildings_count": 15,
+          "systems": [
+            {
+              "name": "1_ASW Sewer",
+              "members": 90
+            },
+            {
+              "name": "1_EHA Exhaust air",
+              "members": 2
+            },
+            {
+              "name": "1_PWC Coldwater",
+              "members": 220
+            },
+            {
+              "name": "1_SUP Supply air",
+              "members": 309
+            },
+            {
+              "name": "2_ETA Extract air",
+              "members": 97
+            },
+            {
+              "name": "2_KVK Cooling Flow",
+              "members": 53
+            },
+            {
+              "name": "2_PWH Hotwater",
+              "members": 108
+            },
+            {
+              "name": "3_FRK Cooling Return",
+              "members": 53
+            },
+            {
+              "name": "3_ODA Outdoor air",
+              "members": 4
+            },
+            {
+              "name": "3_PWH-C Circulation PW",
+              "members": 33
+            },
+            {
+              "name": "6_HHF Heat Flow",
+              "members": 339
+            },
+            {
+              "name": "7_HHR Heat Return",
+              "members": 329
+            }
+          ],
+          "coverage_observation": "Distinct sewer, cold/hot water, circulation, supply/extract/outdoor air, cooling and heating distribution systems are present. The system model is substantially connected; full engineering correctness is not independently verified."
+        },
+        "licence_review_status": "PENDING_PROJECT_OWNER_REVIEW_GPLV3_SOURCE_AND_DERIVATIVE_DISTRIBUTION_IMPLICATIONS",
+        "positive_training_eligible": false,
+        "admission_scope": "Potential standalone MEP systems capability research fixture only after source-license decision; not eligible as the coordinated same-building MEP reference family paired with the current architecture IFC."
+      }
     }
   ],
   "bimcraft_and_revit_notes": {
