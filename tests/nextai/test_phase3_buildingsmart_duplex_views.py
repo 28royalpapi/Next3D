@@ -35,6 +35,34 @@ class BuildingSmartDuplexDisciplineViewTests(unittest.TestCase):
         self.assertEqual([item.id() for item in selected], [1, 2])
         self.assertEqual(counts, {"IfcPipeFittingType": 1, "IfcPipeSegmentType": 1})
 
+    def test_space_contained_service_elements_inherit_parent_storey(self):
+        class Item:
+            def __init__(self, step_id, ifc_type):
+                self.step_id = step_id
+                self.ifc_type = ifc_type
+            def id(self):
+                return self.step_id
+            def is_a(self, expected=None):
+                if expected is None:
+                    return self.ifc_type
+                return self.ifc_type == expected
+
+        space = Item(10, "IfcSpace")
+        sanitary_fixture = Item(20, "IfcFlowTerminal")
+        level_wall = Item(30, "IfcWallStandardCase")
+        class Relation:
+            RelatingStructure = space
+            RelatedElements = [sanitary_fixture]
+        class Model:
+            def by_type(self, name):
+                return [Relation()] if name == "IfcRelContainedInSpatialStructure" else []
+        assignments = {100: [space, level_wall]}
+        nested = VIEWS.include_space_contained_products(
+            Model(), {100: Item(100, "IfcBuildingStorey")}, assignments
+        )
+        self.assertEqual(nested[100], 1)
+        self.assertEqual({item.id() for item in assignments[100]}, {10, 20, 30})
+
     def test_electrical_and_ventilation_are_not_claimed_as_complete_networks(self):
         self.assertIn("IfcCableSegmentType", VIEWS.DISCIPLINE_TYPE_ALLOWLIST["electrical"])
         self.assertEqual(
