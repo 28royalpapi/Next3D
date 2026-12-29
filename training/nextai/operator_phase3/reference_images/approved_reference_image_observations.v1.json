@@ -32,7 +32,7 @@
       "discipline": "architecture",
       "level": "ground_floor",
       "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png",
-      "sha256": "d6d35ce506f0f9d3b3cc50a6385f80988301a8d9",
+      "sha256": "8f352112bd7db718362c9938b332416bdf62ad17d1739decfaad0165e505f64e",
       "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-201-ground-floor-plan-c206dfa2",
       "viewer_url": "https://www.innerscene.com/v/5wdowMF3LwPDPmqFy01POA",
       "user_approval_status": "USER_APPROVED_FOR_REFERENCE_PREVIEW_USE_2026-12-24",
@@ -159,7 +159,10 @@
           "source": "A-201 source page description",
           "confidence": "source_page_confirmed_not_raster_dimension_transcription"
         }
-      ]
+      ],
+      "legacy_digest_unverified": "d6d35ce506f0f9d3b3cc50a6385f80988301a8d9",
+      "sha256_source": "RECOMPUTED_FROM_COMMITTED_PNG_BYTES_2026-12-29",
+      "legacy_digest_status": "UNVERIFIED_40_CHAR_VALUE_DID_NOT_MATCH_COMMITTED_FILE_SHA1_OR_SHA256"
     },
     {
       "drawing_id": "innerscene-house-drafting-set-17x9m",
@@ -167,7 +170,7 @@
       "discipline": "architecture",
       "level": "upper_or_first_floor",
       "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png",
-      "sha256": "d13da48b4589c40e03cb9b1e701e6f6d5ffe7ff6",
+      "sha256": "6ac68a05fffad24dd08dd216af65314453844255df3d8b18f952fb615bf3e31b",
       "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-202-upper-floor-plan-61ec37fe",
       "viewer_url": "https://www.innerscene.com/v/5lo3ZTwIVG2tmYgHgC1a0G",
       "user_approval_status": "USER_APPROVED_FOR_REFERENCE_PREVIEW_USE_2026-12-24",
@@ -289,7 +292,10 @@
           "source": "A-202 source page description",
           "confidence": "source_page_confirmed_not_raster_dimension_transcription"
         }
-      ]
+      ],
+      "legacy_digest_unverified": "d13da48b4589c40e03cb9b1e701e6f6d5ffe7ff6",
+      "sha256_source": "RECOMPUTED_FROM_COMMITTED_PNG_BYTES_2026-12-29",
+      "legacy_digest_status": "UNVERIFIED_40_CHAR_VALUE_DID_NOT_MATCH_COMMITTED_FILE_SHA1_OR_SHA256"
     },
     {
       "drawing_id": "innerscene-house-drafting-set-17x9m",
@@ -297,7 +303,7 @@
       "discipline": "electrical",
       "level": "ground_floor",
       "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_electrical_E-101.png",
-      "sha256": "2f25e66c5b09c92b57e2016072b96d1567463414",
+      "sha256": "a1fd52c0481773f19b8861ffc3974e20e1678ddd6aceb287219301bf3a77ee70",
       "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-e-101-electrical-and-lighting-plan-c1062a32",
       "viewer_url": "https://www.innerscene.com/v/7NDk0CZu1Yptk4RDuagS7T",
       "user_approval_status": "USER_APPROVED_FOR_REFERENCE_PREVIEW_USE_2026-12-24",
@@ -344,7 +350,10 @@
         "This image provides one ground-floor electrical/lighting sheet only.",
         "No matching upper-floor electrical sheet is currently admitted in the approved image set.",
         "Do not infer wire routing, circuit connectivity, loading, code compliance or electrical sizing."
-      ]
+      ],
+      "legacy_digest_unverified": "2f25e66c5b09c92b57e2016072b96d1567463414",
+      "sha256_source": "RECOMPUTED_FROM_COMMITTED_PNG_BYTES_2026-12-29",
+      "legacy_digest_status": "UNVERIFIED_40_CHAR_VALUE_DID_NOT_MATCH_COMMITTED_FILE_SHA1_OR_SHA256"
     },
     {
       "drawing_id": "separate-generic-plumbing-detail",
@@ -352,13 +361,16 @@
       "discipline": "plumbing",
       "level": "generic_kitchen_bathroom_detail",
       "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_plumbing_detail_generic.png",
-      "sha256": "b1808120654ecde5c0fa65d507d5d68cf4bd96bb",
+      "sha256": "38ade57910140bf1d2e04ea7d0c44545c05026ae7bc4cb5adee57c7d2c706080",
       "source_page_url": "https://www.innerscene.com/tools/library/drawings/kitchen-and-bathroom-enlarged-plumbing-plans-1-25-d8db01aa",
       "viewer_url": "https://www.innerscene.com/v/7DiArzP2qBigfKFSKRHQ4H",
       "user_approval_status": "USER_APPROVED_FOR_REFERENCE_PREVIEW_USE_2026-12-24",
       "relationship_to_17x9m_house": "NOT_ESTABLISHED; DO NOT PAIR WITH A-201/A-202/E-101",
       "observed_scope": "Generic kitchen/bathroom enlarged plumbing detail from a separate source drawing; it is not evidence of plumbing for the 17 x 9 m house.",
-      "training_eligibility": false
+      "training_eligibility": false,
+      "legacy_digest_unverified": "b1808120654ecde5c0fa65d507d5d68cf4bd96bb",
+      "sha256_source": "RECOMPUTED_FROM_COMMITTED_PNG_BYTES_2026-12-29",
+      "legacy_digest_status": "UNVERIFIED_40_CHAR_VALUE_DID_NOT_MATCH_COMMITTED_FILE_SHA1_OR_SHA256"
     }
   ],
   "reference_group_assessment": {
@@ -405,5 +417,6 @@
   "human_review_status": "NOT_REVIEWED_BY_HUMAN_FOR_ACTION_PLAN_APPROVAL",
   "native_execution_claim": false,
   "positive_training_eligible": false,
-  "next_gate": "Create reviewed interpretations and independently authored host-specific plans for A-201/A-202 after exact dimension transcription, confirmed requirements, and exact host catalogue/schema capture. Keep MEP group blocked until all eight same-building sheets are available."
+  "next_gate": "Create reviewed interpretations and independently authored host-specific plans for A-201/A-202 after exact dimension transcription, confirmed requirements, and exact host catalogue/schema capture. Keep MEP group blocked until all eight same-building sheets are available.",
+  "image_hash_integrity_status": "SHA256_RECOMPUTED_FROM_COMMITTED_PNG_BYTES"
 }
