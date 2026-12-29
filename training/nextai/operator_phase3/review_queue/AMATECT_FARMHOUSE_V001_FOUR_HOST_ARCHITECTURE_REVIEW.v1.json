@@ -621,7 +621,328 @@
           "Numeric geometry layers 0-5 do not themselves prove wall, centreline, room-boundary, partition or stairwell roles.",
           "All extracted object coordinates are a source-derived candidate transform; common project origin and all symbol-to-wall relationships still require review."
         ],
-        "human_review_status": "PENDING"
+        "human_review_status": "PENDING",
+        "placement_basis": {
+          "status": "TRANSFORMED_BLOCK_BOUNDS_AVAILABLE_INSERT_ANCHORS_NOT_VALID_PLACEMENT_POINTS",
+          "source_bbox": "ezdxf bounding-box extents of the transformed INSERT block geometry in WCS inches",
+          "candidate_transform": "Each WCS bbox was transformed to millimetres relative to the proposed floor origin stored for that sheet. The floor origin itself remains unapproved.",
+          "reason": "The original INSERT anchor coordinates may be far outside the visible plan because block definitions can have non-zero base-point offsets. Use transformed block bounds for visual alignment, not raw INSERT anchors.",
+          "interpretation_boundary": "Bounds show source symbol geometry extents; they do not prove the exact wall opening/cut or host wall-family placement."
+        },
+        "transformed_symbol_bounds_local_mm": {
+          "A1.2": [
+            {
+              "handle": "134F",
+              "symbol": "door plan 36 thirdclosed",
+              "bbox": [
+                4953,
+                4311.65,
+                6019.8,
+                4953
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3435",
+              "symbol": "door plan 36 thirdclosed",
+              "bbox": [
+                4343.4,
+                -76.2,
+                5410.2,
+                565.15
+              ],
+              "rotation_degrees": 180
+            },
+            {
+              "handle": "369C",
+              "symbol": "door plan 30",
+              "bbox": [
+                3784.6,
+                750.2346,
+                4584.7,
+                1416.05
+              ],
+              "rotation_degrees": 90
+            },
+            {
+              "handle": "3DE",
+              "symbol": "door plan 24",
+              "bbox": [
+                5556.9977,
+                2165.35,
+                6115.05,
+                2813.05
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3DF",
+              "symbol": "door plan 24",
+              "bbox": [
+                6197.6,
+                857.9977,
+                6845.3,
+                1416.05
+              ],
+              "rotation_degrees": 90
+            },
+            {
+              "handle": "3E0",
+              "symbol": "door plan 24",
+              "bbox": [
+                5988.05,
+                3714.75,
+                6546.1023,
+                4362.45
+              ],
+              "rotation_degrees": 180
+            },
+            {
+              "handle": "393",
+              "symbol": "window plan 30",
+              "bbox": [
+                1524,
+                -76.2,
+                2438.4,
+                133.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "395",
+              "symbol": "window plan 30",
+              "bbox": [
+                7315.2,
+                -76.2,
+                8229.6,
+                133.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3B5",
+              "symbol": "window plan 24",
+              "bbox": [
+                1600.188,
+                4743.45,
+                2362.188,
+                4953
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3BF",
+              "symbol": "window plan 24",
+              "bbox": [
+                7391.388,
+                4743.45,
+                8153.388,
+                4953
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3C6",
+              "symbol": "window plan 30",
+              "bbox": [
+                9620.25,
+                1981.2,
+                9829.8,
+                2895.6
+              ],
+              "rotation_degrees": 90
+            },
+            {
+              "handle": "3420",
+              "symbol": "Sink - Kitchen - 2",
+              "bbox": [
+                7143.75,
+                3740.15,
+                7600.95,
+                4273.55
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3436",
+              "symbol": "Sink - Corner - 1",
+              "bbox": [
+                6546.85,
+                4413.25,
+                6902.45,
+                4768.85
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "8904",
+              "symbol": "TOILET wall hung plan",
+              "bbox": [
+                6327.5433,
+                3067.05,
+                6690.0055,
+                3612.4918
+              ],
+              "rotation_degrees": 90
+            }
+          ],
+          "A1.3": [
+            {
+              "handle": "29F",
+              "symbol": "door plan 24",
+              "bbox": [
+                533.6417,
+                3822.3035,
+                1233.0442,
+                4343.1583
+              ],
+              "rotation_degrees": 315
+            },
+            {
+              "handle": "2B4",
+              "symbol": "door plan 30",
+              "bbox": [
+                3099.7346,
+                3905.25,
+                3765.55,
+                4705.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3414",
+              "symbol": "door plan 24",
+              "bbox": [
+                6203.95,
+                2597.8977,
+                6851.65,
+                3155.95
+              ],
+              "rotation_degrees": 270
+            },
+            {
+              "handle": "3627",
+              "symbol": "door plan 30",
+              "bbox": [
+                5988.05,
+                171.45,
+                6653.8654,
+                971.55
+              ],
+              "rotation_degrees": 180
+            },
+            {
+              "handle": "3641",
+              "symbol": "door plan 24",
+              "bbox": [
+                533.6417,
+                533.6417,
+                1233.0442,
+                1054.4965
+              ],
+              "rotation_degrees": 225
+            },
+            {
+              "handle": "3662",
+              "symbol": "door plan 30",
+              "bbox": [
+                5988.05,
+                3905.25,
+                6653.8654,
+                4705.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "222",
+              "symbol": "window plan 24",
+              "bbox": [
+                1600.188,
+                4743.45,
+                2362.188,
+                4953
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "232",
+              "symbol": "window plan 24",
+              "bbox": [
+                4495.8,
+                4743.45,
+                5257.8,
+                4953
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "238",
+              "symbol": "window plan 24",
+              "bbox": [
+                7391.388,
+                4743.45,
+                8153.388,
+                4953
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "245",
+              "symbol": "window plan 30",
+              "bbox": [
+                1524,
+                -76.2,
+                2438.4,
+                133.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "274",
+              "symbol": "window plan 30",
+              "bbox": [
+                4419.6,
+                -76.2,
+                5334,
+                133.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "27B",
+              "symbol": "window plan 30",
+              "bbox": [
+                7315.2,
+                -76.2,
+                8229.6,
+                133.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "296",
+              "symbol": "window plan 30",
+              "bbox": [
+                9620.25,
+                1981.2,
+                9829.8,
+                2895.6
+              ],
+              "rotation_degrees": 90
+            },
+            {
+              "handle": "20D7",
+              "symbol": "TOILET round TOTO top",
+              "bbox": [
+                8214.633,
+                3255.649,
+                8692.8958,
+                3922.6905
+              ],
+              "rotation_degrees": 90
+            }
+          ]
+        }
       }
     },
     "dimension_facts_from_vector_source": [
@@ -873,7 +1194,7 @@
   "admission": {
     "positive_training_eligible": false,
     "admitted_to_train_validation_test": false,
-    "reason": "Source integrity, principal dimensions, source block insert markers and room/stair annotation strings are now extractable from the original DWG-derived vector audit. A1.2 has 59 measured dimensions, 6 door symbol inserts and 5 window symbol inserts; A1.3 has 55 measured dimensions, 6 door symbols and 7 window symbols. Sink/toilet fixtures and stair riser annotations are also preserved with source handles and positions. However, numerical CAD layers 0–5 do not establish wall/room semantics; door/window block insertion still needs reconciliation to wall cuts; a shared datum across levels remains proposed; exact native application versions/catalogue schema hashes and the four human-reviewed host plans remain pending. No train/validation/test admission."
+    "reason": "Source integrity, dimension entities, and source-authored door/window/fixture symbols and text annotations are now extracted. The transformed virtual-block bounding boxes place those symbols in the floor drawing; raw INSERT anchors are known to be offset by block base points and are not used as placement coordinates. A1.2 has 59 measured dimensions and six door/five window blocks; A1.3 has 55 measured dimensions and six door/seven window blocks. The proposed datum is still not human approved; symbol-to-wall cuts and the numeric wall geometry layers need human reconciliation; and exact host versions/live schema hashes plus four host-plan approvals are pending. No training admission."
   },
   "positive_training_eligible": false,
   "admission_blockers": [
