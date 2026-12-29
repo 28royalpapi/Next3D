@@ -859,9 +859,9 @@ internal static class Program
             GetString(model, "units") != "mm")
             throw new InvalidDataException("Expected contract_version='nextai.building-model-intent.v1', schema_version='1.0.0', units='mm'.");
 
-        if (GetString(model, "mutation_permitted") != "false" &&
-            (!model.TryGetProperty("mutation_permitted", out JsonElement mutation) || mutation.ValueKind != JsonValueKind.False))
-            throw new InvalidDataException("A building intent never grants write permission. mutation_permitted must be false.");
+        if (!model.TryGetProperty("mutation_permitted", out JsonElement mutation) ||
+            mutation.ValueKind != JsonValueKind.False)
+            throw new InvalidDataException("A building intent never grants write permission. mutation_permitted must be the boolean false.");
         if (GetString(model, "planning_disposition") != "actions_proposed")
             throw new InvalidDataException("The building model still requires clarification. Resolve the uncertainty register before requesting native drawing.");
 
@@ -1000,6 +1000,20 @@ internal static class Program
             levelRows.Add(levelPayload);
             levelIds.Add(id);
             levelIndex++;
+        }
+
+        if (levelRows.Count == 1)
+        {
+            if (host == "freecad" && mode == "two_dimensional_drawing")
+                throw new InvalidDataException("FreeCAD native geometry mode requires three_dimensional_massing or native_parametric_model.");
+            var single = CopyObject(levels[0].GetProperty("floor_plan"));
+            single["building_name"] = buildingName;
+            single["storey_id"] = levelIds[0];
+            single["storey_name"] = GetString(levels[0], "name");
+            single["floor_plate"] = plates[levelIds[0]];
+            single["plot"] = new { width_mm = plotWidth, depth_mm = plotDepth };
+            single["roof"] = model.GetProperty("roof").Clone();
+            return JsonSerializer.Serialize(single);
         }
 
         var stairRows = new List<Dictionary<string, object>>();
