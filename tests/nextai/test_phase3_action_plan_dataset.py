@@ -313,6 +313,10 @@ class ActionPlanDatasetTests(unittest.TestCase):
             self.assertEqual(result["actions"], 0)
             self.assertEqual(result["planning_disposition"]["status"], "requires_clarification")
             self.assertFalse(result["planning_disposition"]["mutation_permitted"])
+            completion = json.loads(build_completion(record))
+            self.assertEqual(completion["planning_disposition"], record["planning_disposition"])
+            self.assertEqual(completion["proposed_actions"], [])
+            self.assertEqual(completion["execution_status"], "NOT_EXECUTED_PLANNING_ONLY")
 
             missing_disposition = json.loads(json.dumps(record))
             del missing_disposition["planning_disposition"]
