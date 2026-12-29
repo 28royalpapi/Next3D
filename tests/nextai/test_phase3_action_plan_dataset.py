@@ -293,6 +293,22 @@ def reviewed_mep_record(root: Path, split: str, host: str) -> dict:
 
 
 class ActionPlanDatasetTests(unittest.TestCase):
+    def test_approved_reference_observation_sha256_matches_committed_png_bytes(self):
+        observations_path = PHASE3_DIR / "reference_images" / "approved_reference_image_observations.v1.json"
+        observations = json.loads(observations_path.read_text(encoding="utf-8"))
+        self.assertEqual(observations["image_hash_integrity_status"], "SHA256_RECOMPUTED_FROM_COMMITTED_PNG_BYTES")
+        self.assertEqual(len(observations["images"]), 4)
+        for image in observations["images"]:
+            payload = (TEST_ROOT / image["path"]).read_bytes()
+            actual = hashlib.sha256(payload).hexdigest()
+            self.assertEqual(len(image["sha256"]), 64)
+            self.assertEqual(image["sha256"], actual, image["path"])
+            self.assertTrue(image.get("legacy_digest_unverified"))
+            self.assertEqual(
+                image["legacy_digest_status"],
+                "UNVERIFIED_40_CHAR_VALUE_DID_NOT_MATCH_COMMITTED_FILE_SHA1_OR_SHA256",
+            )
+
     def test_first_four_host_review_queue_cannot_be_mistaken_for_approved_training(self):
         path = ROOT / "training/nextai/operator_phase3/review_queue/innerscene-17x9m-four-host-architecture-plan-review.v1.json"
         draft = json.loads(path.read_text(encoding="utf-8"))
