@@ -75,6 +75,16 @@ internal static class SketchImageSource
             throw new InvalidDataException($"The selected image must be between 1 byte and {MaximumImageBytes / (1024 * 1024)} MB.");
 
         byte[] bytes = File.ReadAllBytes(fullPath);
+        bool validSignature = mimeType switch
+        {
+            "image/png" => bytes.Length >= 8 &&
+                bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47 &&
+                bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A,
+            "image/jpeg" => bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF,
+            _ => false
+        };
+        if (!validSignature)
+            throw new InvalidDataException("The selected file extension does not match a valid PNG/JPEG image signature.");
         string hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         string sourceRef = "nextai-local-sketch://" + hash;
         var record = new ActiveImageRecord(
