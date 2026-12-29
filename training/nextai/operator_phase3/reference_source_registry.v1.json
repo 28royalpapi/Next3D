@@ -3118,6 +3118,91 @@
         "positive_training_eligible": false,
         "admission_scope": "Potential standalone MEP systems capability research fixture only after source-license decision; not eligible as the coordinated same-building MEP reference family paired with the current architecture IFC."
       }
+    },
+    {
+      "id": "bimpedia-clinic-three-storey-architecture-structure-mep-cc-by-4",
+      "source": "BIMpedia Clinic by BIMpedia (bimpedia.org), fictional three-storey clinic IFC sample",
+      "source_page_url": "https://bimpedia.org/tools/sample-ifc-files/",
+      "source_files_page": "https://bimpedia.org/tools/sample-ifc-files/",
+      "license": "Creative Commons Attribution 4.0 International (CC BY 4.0). Commercial use, adaptation and sharing are permitted with attribution.",
+      "attribution": "BIMpedia Clinic by BIMpedia (bimpedia.org), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/",
+      "source_revision": "IFC FILE_NAME timestamp 2026-11-06T03:29:17-05:00; source is a mutable website download, not a versioned repository commit.",
+      "source_group_description": "Fictional 3-storey clinic plus roof. Whole building and split architecture/structure/MEP IFC4 models share the same origin and stable element IDs, so split files can be recombined as one source building. Potential training scope is architecture plus heating/supply-air MEP context; no electrical or sanitary/plumbing discipline file is published.",
+      "media_type": "IFC4 whole model plus architecture, structure and MEP split models. Model-derived views only; not source-authored 2D plan sheets.",
+      "source_models": [
+        {
+          "file": "bimpedia-clinic.ifc",
+          "discipline": "whole_building",
+          "url": "https://bimpedia.org/samples/bimpedia-clinic.ifc",
+          "published_approx_bytes": 620000
+        },
+        {
+          "file": "bimpedia-clinic-architecture.ifc",
+          "discipline": "architecture",
+          "url": "https://bimpedia.org/samples/bimpedia-clinic-architecture.ifc",
+          "published_approx_bytes": 298000
+        },
+        {
+          "file": "bimpedia-clinic-structure.ifc",
+          "discipline": "structure",
+          "url": "https://bimpedia.org/samples/bimpedia-clinic-structure.ifc",
+          "published_approx_bytes": 207000
+        },
+        {
+          "file": "bimpedia-clinic-mep.ifc",
+          "discipline": "mep_heating_supply_air",
+          "url": "https://bimpedia.org/samples/bimpedia-clinic-mep.ifc",
+          "published_approx_bytes": 127000
+        }
+      ],
+      "source_rights_review_status": "CC_BY_4_0_COMMERCIAL_USE_ALLOWED_WITH_REQUIRED_ATTRIBUTION",
+      "status": "REGISTERED_SOURCE_DOWNLOAD_AND_HASH_AUDIT_PENDING",
+      "training_status": "NOT_ADMITTED_PARTIAL_HVAC_HEATING_REFERENCE_ONLY_PENDING_SOURCE_HASH_AUDIT_AND_HUMAN_REVIEW",
+      "positive_training_eligible": false,
+      "officially_stated_scope": {
+        "building": "Fictional simplified clinic; never use as a real construction design.",
+        "storeys": [
+          "00 Ground floor",
+          "01 First floor",
+          "02 Second floor",
+          "03 Roof"
+        ],
+        "approximate_rooms": 40,
+        "approximate_total_elements": 385,
+        "disciplines": [
+          "architecture",
+          "structure",
+          "MEP"
+        ],
+        "mep_systems": [
+          "LTHW heating",
+          "Supply air"
+        ],
+        "mep_components": [
+          "fan coil units",
+          "air handling units",
+          "ducts",
+          "pipes",
+          "fire dampers",
+          "pumps"
+        ]
+      },
+      "explicitly_missing_or_unproven": [
+        "No electrical plan/model is listed or present in the published MEP discipline file.",
+        "No sanitary drainage/domestic water/plumbing package is listed or present in the published MEP discipline file.",
+        "The MEP file contains two distribution systems only: LTHW heating and Supply air; no supply/extract/return split beyond the named systems is established.",
+        "The published sample is an IFC model, not the required eight source-authored 2D drawing sheets.",
+        "The file has 25 deliberate model defects; this is an educational validation fixture, not a clean construction design.",
+        "No cable/circuit/lighting/socket network can be claimed without an electrical model.",
+        "No connected sanitary/plumbing network can be claimed from the published MEP file."
+      ],
+      "next_gates": [
+        "Download whole, architecture, structure and MEP files and record exact byte counts and SHA-256 hashes.",
+        "Open all four with IfcOpenShell and verify project/building/storey IDs, origins, units and GlobalId intersection.",
+        "Audit all MEP elements by storey, system assignment and type; explicitly verify that electrical and sanitary/plumbing entity categories are absent or present.",
+        "Render architecture and heating/supply-air service views at ground, first and second floors with the same model-world coordinates.",
+        "Human visual review and host-specific action-plan review before any training admission."
+      ]
     }
   ],
   "bimcraft_and_revit_notes": {
