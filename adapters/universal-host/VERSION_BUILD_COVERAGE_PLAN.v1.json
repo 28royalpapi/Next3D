@@ -7,8 +7,20 @@
   "rule": "Every exact application year and runtime/update combination has a separate build check. A successful SDK compile is not native desktop acceptance. Release support requires install, visible UI, live tool/schema discovery, local inference, native create, edit, actual undo, independent validation, save, close and reopen.",
   "hosts": {
     "autocad": {
-      "requested_year_range": "2015-2027",
+      "requested_year_range": "2014-2027",
       "exact_years": [
+        {
+          "year": "2014",
+          "runtimes": [
+            "net40"
+          ],
+          "build_lane": "legacy_objectarx_2014_sdk_compile",
+          "api_build_status": "PENDING_OBJECTARX_2014_NET40_COMPILE",
+          "native_desktop_acceptance": "NOT_ACCEPTED_CREATE_EDIT_UNDO_SAVE_REOPEN_REQUIRED",
+          "build_evidence": {
+            "result": "PENDING_EXACT_2014_API_BUILD_AND_DESKTOP_TEST"
+          }
+        },
         {
           "year": "2015",
           "runtimes": [
@@ -194,7 +206,7 @@
           }
         }
       ],
-      "special_blocker": "AutoCAD 2014 is outside the requested NextAI release target; customer installer detection and native add-in packages start at 2015."
+      "special_blocker": "AutoCAD 2014 requires its own .NET Framework 4.0 legacy connector and ObjectARX 2014 API references; the 2015+ NuGet API package must not be substituted. The installer can resolve the installed host DLLs, but exact compile and native desktop acceptance remain pending."
     },
     "revit": {
       "requested_year_range": "2014-2027",
