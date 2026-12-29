@@ -55,14 +55,39 @@ public static class HostHandoffStore
         object? nativeViewport = null)
     {
         string host = ValidateHost(hostId);
+        string resolvedSessionId = connected
+            ? (sessionId ?? (host + ":" + adapterId + ":" + applicationVersion + ":" +
+                Environment.MachineName + ":" + Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture)))
+            : "";
+        if (nativeViewport is not null)
+        {
+            if (!connected) throw new InvalidDataException("A disconnected connector cannot publish a native viewport.");
+            using JsonDocument viewportDocument = JsonDocument.Parse(JsonSerializer.Serialize(nativeViewport));
+            JsonElement viewport = viewportDocument.RootElement;
+            string viewportHost = viewport.TryGetProperty("host_id", out JsonElement hostNode) ? hostNode.GetString() ?? "" : "";
+            string viewportDocumentId = viewport.TryGetProperty("document_id", out JsonElement documentNode) ? documentNode.GetString() ?? "" : "";
+            string viewportSession = viewport.TryGetProperty("session_id", out JsonElement sessionNode) ? sessionNode.GetString() ?? "" : "";
+            string windowKind = viewport.TryGetProperty("window_kind", out JsonElement kindNode) ? kindNode.GetString() ?? "" : "";
+            bool verified = viewport.TryGetProperty("is_verified_viewport", out JsonElement verifiedNode) && verifiedNode.ValueKind == JsonValueKind.True;
+            bool visible = viewport.TryGetProperty("visible", out JsonElement visibleNode) && visibleNode.ValueKind == JsonValueKind.True;
+            bool hasProcess = viewport.TryGetProperty("process_id", out JsonElement processNode) &&
+                processNode.ValueKind == JsonValueKind.Number && processNode.TryGetUInt32(out uint processId) &&
+                processId == (uint)Process.GetCurrentProcess().Id;
+            bool hasHandle = viewport.TryGetProperty("window_handle", out JsonElement handleNode) &&
+                ((handleNode.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(handleNode.GetString())) ||
+                 (handleNode.ValueKind == JsonValueKind.Number && handleNode.TryGetUInt64(out ulong handleValue) && handleValue != 0));
+            if (viewportHost != host || viewportDocumentId != (documentId ?? "") ||
+                viewportSession != resolvedSessionId || windowKind != "viewport_child" ||
+                !verified || !visible || !hasProcess || !hasHandle)
+                throw new InvalidDataException("The supplied native viewport must be a visible verified viewport_child HWND owned by this host process and matching its exact host, document and session.");
+        }
         var value = new
         {
             schema_version = SchemaVersion, host_id = host, product_name = productName,
             application_version = applicationVersion, adapter_id = adapterId,
             adapter_version = adapterVersion, operating_system = "windows",
             status = connected ? "connected" : "disconnected",
-            session_id = connected ? (sessionId ?? (host + ":" + adapterId + ":" + applicationVersion + ":" +
-                Environment.MachineName + ":" + Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture))) : null,
+            session_id = connected ? resolvedSessionId : null,
             document_id = connected ? (documentId ?? string.Empty) : null,
             available_native_tools = connected ? availableNativeTools : null,
             // Read-only UI observations are supplied to the local model as context,
