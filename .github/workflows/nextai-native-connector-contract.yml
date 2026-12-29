@@ -940,6 +940,59 @@ jobs:
             }
             Write-Host "NEXTAI_BIMCRAFT_PARTIAL_MEP_COVERAGE_FAILS_CLOSED=PASS"
 
+            # When every requested service exposes a typed, undoable command,
+            # the planner must produce one storey/discipline action unit.
+            $typedWireSchema = '{"type":"object","properties":{"points":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2},"minItems":2,"maxItems":200},"system":{"type":"string"}},"required":["points"],"additionalProperties":false}'
+            $typedDuctSchema = '{"type":"object","properties":{"points":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2},"minItems":2,"maxItems":200},"system":{"type":"string"}},"required":["points"],"additionalProperties":false}'
+            $typedPipeSchema = '{"type":"object","properties":{"points":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2},"minItems":2,"maxItems":200},"system":{"type":"string"}},"required":["points"],"additionalProperties":false}'
+            $typedBimCraftCommands = @(
+              $bimCraftCommandRecords | ForEach-Object {
+                $command = @{} + $_
+                if ($command.id -eq "wire") { $command.parameters = $typedWireSchema }
+                if ($command.id -eq "duct") { $command.parameters = $typedDuctSchema }
+                if ($command.id -eq "pipe") { $command.parameters = $typedPipeSchema }
+                $command
+              }
+            )
+            $bimCraftStatus.native_ui_catalog.native_command_catalog.commands = $typedBimCraftCommands
+            $bimCraftStatus.last_seen_utc = [DateTimeOffset]::UtcNow.ToString("O")
+            $bimCraftStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $bimCraftConnectorFixture -Encoding utf8
+            $typedMepMessages = @(
+              '{"jsonrpc":"2.0","id":33,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"nextai-bimcraft-typed-mep-smoke","version":"1.0"}}}',
+              '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+              (@{
+                jsonrpc = "2.0"
+                id = 34
+                method = "tools/call"
+                params = @{
+                  name = "nextai.inspect_building_execution_plan"
+                  arguments = @{ host = "bimcraft"; building_model_json = $bimCraftBuildingModelJson }
+                }
+              } | ConvertTo-Json -Depth 60 -Compress)
+            )
+            $typedMepOutput = $typedMepMessages | dotnet $server
+            if ($LASTEXITCODE -ne 0) { throw "BIMCraft typed-MEP smoke exited with code $LASTEXITCODE." }
+            $typedMepResponses = @($typedMepOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+            if ($typedMepResponses.Count -ne 2 -or $typedMepResponses[1].id -ne 34 -or $typedMepResponses[1].result.isError) {
+              throw "BIMCraft typed-MEP preflight did not return its read-only response."
+            }
+            $typedMepPlan = $typedMepResponses[1].result.structuredContent
+            if ($typedMepPlan.mep.available -ne $true -or
+                $typedMepPlan.mep.status -ne "live_typed_native_mep_action_route_available_but_uncoordinated" -or
+                $typedMepPlan.mep.required_native_tool_available -ne $true -or
+                $typedMepPlan.mep.execution_profile.all_requested_disciplines_have_typed_undoable_commands -ne $true -or
+                $typedMepPlan.mep.execution_units.Count -ne 6 -or
+                $typedMepPlan.mep.execution_units[0].level_id -ne "ground" -or
+                $typedMepPlan.mep.execution_units[0].discipline -ne "electrical" -or
+                $typedMepPlan.mep.execution_units[0].host_tool_id -ne "bimcraft.execute" -or
+                $typedMepPlan.mep.execution_units[0].command_contracts[0].command_id -ne "wire" -or
+                $typedMepPlan.mep.execution_units[5].level_id -ne "first" -or
+                $typedMepPlan.mep.execution_units[5].discipline -ne "plumbing" -or
+                $typedMepPlan.mep.execution_profile.connected_engineering_systems_verified -ne $false) {
+              throw "BIMCraft typed MEP execution units did not enumerate every storey/discipline with a non-certified limit."
+            }
+            Write-Host "NEXTAI_BIMCRAFT_TYPED_MEP_ACTION_UNITS=PASS"
+
             $revitResponse = $bimCraftResponses[2]
             if ($revitResponse.result.isError -eq $true) {
               throw "Revit building preflight failed: $($revitResponse.result.structuredContent | ConvertTo-Json -Depth 20 -Compress)"
