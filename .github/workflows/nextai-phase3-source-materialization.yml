@@ -1,4 +1,4 @@
-name: NextAI Phase 3 CC0 source materialization
+name: NextAI Phase 3 reference source materialization
 
 on:
   push:
@@ -23,41 +23,102 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Download and verify indexed CC0 source files
+      - name: Compile source materializer and provenance checks
+        run: |
+          python -m py_compile training/nextai/operator_phase3/materialize_reference_sources.py
+      - name: Download original CC BY-SA farmhouse PDF from Wikimedia Commons
         run: |
           python training/nextai/operator_phase3/materialize_reference_sources.py \
             --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
-            --candidate-id innerscene-house-drafting-set-17x9m-14-sheet \
-            --output-dir phase3-reference-source-materialization
-      - name: Materialize modern two-storey 14 x 10 m CC0 architecture reference
+            --candidate-id amatect-virginia-farmhouse-drawing-set-v001-25page-pdf \
+            --output-dir phase3-reference-source-materialization/amatect-farmhouse-v001
+      - name: Install pinned PDF inspection renderer
         run: |
-          python training/nextai/operator_phase3/materialize_reference_sources.py \
-            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
-            --candidate-id innerscene-modern-house-14x10m-ground-first-floor-one-sheet \
-            --output-dir phase3-reference-source-materialization/modern-house-14x10m
-      - name: Materialize colonial two-storey 12 x 9 m CC0 architecture reference
+          python -m pip install --upgrade pip
+          python -m pip install "PyMuPDF==1.26.7"
+      - name: Verify PDF source bytes and render identified review pages
         run: |
-          python training/nextai/operator_phase3/materialize_reference_sources.py \
-            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
-            --candidate-id innerscene-colonial-house-12x9m-ground-first-floor-one-sheet \
-            --output-dir phase3-reference-source-materialization/colonial-house-12x9m
-      - name: Materialize located sheets from the 5-bedroom duplex CC0 drawing set
-        run: |
-          python training/nextai/operator_phase3/materialize_reference_sources.py \
-            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
-            --candidate-id innerscene-5bedroom-duplex-15x14m-five-sheet-set \
-            --output-dir phase3-reference-source-materialization/5bedroom-duplex-15x14m
-      - name: Materialize two-storey 8 x 12 m CC0 electrical power and lighting candidates
-        run: |
-          python training/nextai/operator_phase3/materialize_reference_sources.py \
-            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
-            --candidate-id innerscene-two-storey-house-power-and-lighting-8x12m-pair \
-            --output-dir phase3-reference-source-materialization/electrical-power-lighting-8x12m
-      - name: Upload original source files and materialization manifest
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          import fitz
+
+          root = Path("phase3-reference-source-materialization/amatect-farmhouse-v001")
+          pdf_path = root / "PDF-SET" / "source.pdf"
+          manifest_path = root / "source-materialization-manifest.json"
+          registry = json.loads(Path("training/nextai/operator_phase3/reference_source_registry.v1.json").read_text())
+          candidate = next(x for x in registry["candidates"] if x["id"] == "amatect-virginia-farmhouse-drawing-set-v001-25page-pdf")
+          source_asset = candidate["sheets"][0]
+
+          if not pdf_path.is_file():
+              raise SystemExit("FARMHOUSE_PDF_NOT_MATERIALIZED")
+          raw = pdf_path.read_bytes()
+          sha256 = hashlib.sha256(raw).hexdigest()
+          sha1 = hashlib.sha1(raw).hexdigest()
+          if len(raw) != int(source_asset["expected_bytes"]):
+              raise SystemExit(f"PDF_BYTE_COUNT_MISMATCH: {len(raw)}")
+          if sha1 != source_asset["source_sha1"]:
+              raise SystemExit(f"PDF_SHA1_MISMATCH: {sha1}")
+
+          doc = fitz.open(pdf_path)
+          if doc.page_count != int(candidate["declared_pdf_pages"]):
+              raise SystemExit(f"PDF_PAGE_COUNT_MISMATCH: {doc.page_count}")
+
+          page_specs = [
+              {"sheet": "A1.2", "page_index": 5, "title": "First-floor plan"},
+              {"sheet": "A1.3", "page_index": 6, "title": "Second-floor plan"},
+              {"sheet": "A1.5", "page_index": 8, "title": "First-floor reflected ceiling/electrical plan"},
+              {"sheet": "A1.6", "page_index": 9, "title": "Second-floor reflected ceiling/electrical plan"},
+          ]
+          preview_dir = root / "review-pages"
+          preview_dir.mkdir(parents=True, exist_ok=True)
+          rendered = []
+          for spec in page_specs:
+              page = doc.load_page(spec["page_index"])
+              pix = page.get_pixmap(matrix=fitz.Matrix(2.5, 2.5), alpha=False)
+              output = preview_dir / f"{spec['sheet']}.png"
+              pix.save(output)
+              rendered.append({
+                  **spec,
+                  "png": str(output.relative_to(root)),
+                  "width_px": pix.width,
+                  "height_px": pix.height,
+                  "png_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+              })
+
+          source_manifest = json.loads(manifest_path.read_text())
+          source_record = source_manifest["source_page_access_and_download_results"][0]
+          if source_record.get("status") != "DOWNLOADED_AND_FILE_SIGNATURES_VERIFIED":
+              raise SystemExit("MATERIALIZER_MANIFEST_DOES_NOT_CONFIRM_PDF_SIGNATURE")
+
+          report = {
+              "schema_version": "nextai.phase3.external-pdf-review-render.v1",
+              "candidate_id": candidate["id"],
+              "status": "SOURCE_BYTES_AND_REVIEW_PAGES_VERIFIED_NOT_TRAINING_ADMITTED",
+              "source_file": {
+                  "path": "PDF-SET/source.pdf",
+                  "bytes": len(raw),
+                  "sha1": sha1,
+                  "sha256": sha256,
+                  "page_count": doc.page_count,
+              },
+              "attribution": candidate["attribution"],
+              "license": candidate["licence"],
+              "rendered_pages": rendered,
+              "positive_training_eligible": False,
+              "human_visual_review": "PENDING",
+              "commercial_training_licence_compatibility": "PENDING_EXPLICIT_REVIEW",
+          }
+          (root / "review-pages" / "review-render-manifest.json").write_text(
+              json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+          )
+          print(json.dumps(report, indent=2, ensure_ascii=False))
+          PY
+      - name: Upload original PDF, materialization manifest and review renders
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nextai-phase3-17x9m-cc0-source-materialization
-          path: phase3-reference-source-materialization/
+          name: nextai-phase3-amatect-farmhouse-source-review
+          path: phase3-reference-source-materialization/amatect-farmhouse-v001/**
           if-no-files-found: warn
           retention-days: 30
