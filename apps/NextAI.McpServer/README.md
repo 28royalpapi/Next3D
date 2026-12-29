@@ -1,0 +1,83 @@
+# NextAI local MCP server
+
+This is the local MCP entry point for the Windows NextAI workspace. It uses the MCP **stdio** transport and reads the same per-user native-host registry and action handoff used by NextAI Desktop and the four native adapters.
+
+It is intentionally not a hosted service. The executable does not open an HTTP listener, require a public URL, send telemetry, or call a cloud model.
+
+## Build and publish
+
+From the repository root on Windows:
+
+```powershell
+dotnet publish apps/NextAI.McpServer/NextAI.McpServer.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true -o "$env:LOCALAPPDATA\NextAI\Mcp"
+```
+
+This creates a local `NextAI.McpServer.exe`. The standalone NextAI Desktop and a selected native host must be installed/running for tool discovery and approval-gated native operations.
+
+## Local MCP clients
+
+For an MCP client that supports stdio servers, add a server entry using the full path to the executable. The exact settings-file location depends on the MCP client.
+
+Example configuration shape:
+
+```json
+{
+  "mcpServers": {
+    "nextai": {
+      "command": "C:\\Users\\YOUR_USER\\AppData\\Local\\NextAI\\Mcp\\NextAI.McpServer.exe",
+      "args": []
+    }
+  }
+}
+```
+
+Replace `YOUR_USER` with the Windows profile folder on that computer. Keep this local configuration private; it should not be committed with credentials or user-specific paths.
+
+## Optional ChatGPT connection through OpenAI Secure MCP Tunnel
+
+ChatGPT does not directly connect to a local `localhost` endpoint. OpenAI's Secure MCP Tunnel supports a local stdio command, so the tunnel client can launch this executable in the same Windows trust boundary without making the NextAI MCP server public.
+
+1. Publish the executable using the command above.
+2. Obtain a tunnel ID and a runtime API key through the intended OpenAI Platform organization/workspace. Do not put the key in this repository or in the MCP JSON settings file.
+3. Install the current `tunnel-client` release from the official OpenAI instructions.
+4. Configure a local stdio profile. The documented command shape is:
+
+```powershell
+tunnel-client init --sample sample_mcp_stdio_local --profile nextai-local --tunnel-id <TUNNEL_ID> --mcp-command "$env:LOCALAPPDATA\NextAI\Mcp\NextAI.McpServer.exe"
+tunnel-client doctor --profile nextai-local --explain
+tunnel-client run --profile nextai-local
+```
+
+5. Keep `tunnel-client` running, then add the corresponding custom MCP server in ChatGPT and select **Tunnel** as its connection method. Associate the tunnel with the ChatGPT workspace that will use it.
+
+This setup has an outbound dependency on OpenAI for the tunnel and ChatGPT reasoning. The CAD/BIM host bridge and MCP server remain on the Windows computer; no NextAI VPS or public MCP endpoint is required. The local NextAI Desktop product continues to work without ChatGPT, the tunnel or an OpenAI API key.
+
+## Available tools
+
+| Tool | Purpose |
+|---|---|
+| `nextai.workspace_status` | Read recent status for the four native hosts. |
+| `nextai.list_native_tools` | Discover the exact typed tools, schemas and hashes from one connected host. |
+| `nextai.request_native_action` | Propose one tool call for local Windows approval. |
+| `nextai.action_status` | Check whether a proposal is awaiting approval, rejected, queued or has a native receipt. |
+| `nextai.recent_native_receipts` | Read recent successful receipts for the active native document. |
+
+## Approval and execution boundary
+
+The MCP server never writes directly into an AutoCAD, Revit, FreeCAD or BIMCraft document.
+
+`nextai.request_native_action` checks the live connector heartbeat, exact host namespace, exact tool ID, current schema SHA-256 and JSON arguments. It then writes a proposal under:
+
+`%LOCALAPPDATA%\NextAI\mcp\pending\`
+
+NextAI Desktop polls this directory and displays the host, document, tool, action summary and full arguments in a Windows approval dialog. The default decision is **No**. On approval, NextAI Desktop uses the existing `HostHandoffStore.PublishApprovedNativeAction` path. The native host still validates its version, document identity, schema and arguments before it executes.
+
+The MCP proposal result is not a native execution receipt. The caller must use `nextai.action_status` and wait for a host-produced receipt with `verified=true` before describing an operation as completed.
+
+## Current limitations
+
+- This is a stdio server for local MCP clients and OpenAI Secure MCP Tunnel; it is not a public HTTP server.
+- The empty black NextAI workspace shell is not yet an embedded native CAD viewport. Viewport embedding and window focus/selection routing remain separate host integration tasks.
+- A proposed action requires the NextAI Desktop application to be running and the intended host connector to have a fresh heartbeat.
+- The model still needs a drawing-grounded action plan. MCP supplies tool discovery, handoff and receipts; it does not itself supply architectural reasoning or invent missing geometry.
+- No Kaggle dataset, Phase 3 training run or native desktop acceptance is implied by this MCP implementation.
