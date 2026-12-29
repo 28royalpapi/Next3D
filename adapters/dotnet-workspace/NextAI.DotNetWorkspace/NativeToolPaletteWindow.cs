@@ -41,7 +41,7 @@ public sealed class NativeToolPaletteWindow : Window
     private readonly Action<string, string> _askNextAI;
     private readonly List<ToolEntry> _tools = new();
     private readonly List<SurfaceEntry> _surfaces = new();
-    private readonly TextBox _search = new();
+    private readonly System.Windows.Controls.TextBox _search = new();
     private readonly StackPanel _toolItems = new();
     private readonly StackPanel _surfaceItems = new();
     private readonly TextBlock _toolSummary = new();
