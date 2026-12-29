@@ -143,9 +143,29 @@ jobs:
             '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"nextai.native_capability_catalog","arguments":{}}}'
           )
           $server = "apps/NextAI.McpServer/bin/Release/net10.0-windows/NextAI.McpServer.dll"
+          # Seed a real, hash-pinned local image record exactly as the picker writes it.
+          $sketchImageBytes = [Convert]::FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+nm2cAAAAASUVORK5CYII=")
+          $sketchImagePath = Join-Path $env:TEMP "nextai-sketch-ci.png"
+          [System.IO.File]::WriteAllBytes($sketchImagePath, $sketchImageBytes)
+          $sketchImageHash = (Get-FileHash -LiteralPath $sketchImagePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sketchSourceRef = "nextai-local-sketch://$sketchImageHash"
+          $sketchSourceDirectory = Join-Path $env:LOCALAPPDATA "NextAI\\handoff\\mcp\\sketch"
+          New-Item -ItemType Directory -Force -Path $sketchSourceDirectory | Out-Null
+          $sketchSourceRecord = @{
+            SchemaVersion = "nextai.local-sketch-source.v1"
+            FilePath = $sketchImagePath
+            FileName = "nextai-sketch-ci.png"
+            MimeType = "image/png"
+            SizeBytes = $sketchImageBytes.Length
+            Sha256 = $sketchImageHash
+            SourceRef = $sketchSourceRef
+            SelectedAtUtc = [DateTimeOffset]::UtcNow.ToString("O")
+          }
+          $sketchSourceRecord | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $sketchSourceDirectory "active.json") -Encoding utf8
+
           $sketchObservation = @{
             schema_version = "nextai.sketch-observation.v1"
-            source_image = @{ path = "C:\\CI\\sketch.png"; sha256 = ("a" * 64) }
+            source_image = @{ path = $sketchSourceRef; sha256 = $sketchImageHash }
             page = @{ width_px = 1000; height_px = 1000; perspective_corrected = $true }
             calibration = @{ known_dimension = @{
               start_px = @(0,0); end_px = @(1000,0); length_mm = 10000
@@ -162,26 +182,31 @@ jobs:
             confirmed_specification = @{ wall_thickness_mm = 200; wall_thickness_confirmed_by_user = $true }
           }
           $sketchObservationJson = ConvertTo-Json -InputObject $sketchObservation -Depth 40 -Compress
-          $sketchContractCall = @{
+          $sketchImageCall = @{
             jsonrpc = "2.0"; id = 8; method = "tools/call"
+            params = @{ name = "nextai.get_active_sketch_image"; arguments = @{} }
+          } | ConvertTo-Json -Depth 30 -Compress
+          $sketchContractCall = @{
+            jsonrpc = "2.0"; id = 9; method = "tools/call"
             params = @{ name = "nextai.sketch_observation_contract"; arguments = @{} }
           } | ConvertTo-Json -Depth 30 -Compress
           $sketchPreviewCall = @{
-            jsonrpc = "2.0"; id = 9; method = "tools/call"
+            jsonrpc = "2.0"; id = 10; method = "tools/call"
             params = @{ name = "nextai.preview_sketch_geometry"; arguments = @{ sketch_observation_json = $sketchObservationJson } }
           } | ConvertTo-Json -Depth 50 -Compress
+          $messages += $sketchImageCall
           $messages += $sketchContractCall
           $messages += $sketchPreviewCall
           $buildingModelJson = Get-Content "tests/next-ai/fixtures/building-model-intent-ci.json" -Raw
           $executionPlanCall = @{
-            jsonrpc = "2.0"; id = 10; method = "tools/call"
+            jsonrpc = "2.0"; id = 11; method = "tools/call"
             params = @{ name = "nextai.inspect_building_execution_plan"; arguments = @{ host = "autocad"; building_model_json = $buildingModelJson } }
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $executionPlanCall
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 10) { throw "MCP stdio returned $($responses.Count) responses; expected 10 (notification has no response)." }
+          if ($responses.Count -ne 11) { throw "MCP stdio returned $($responses.Count) responses; expected 11 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -193,6 +218,8 @@ jobs:
             "nextai.building_model_contract",
             "nextai.request_floor_plan",
             "nextai.request_building_model",
+            "nextai.select_sketch_image",
+            "nextai.get_active_sketch_image",
             "nextai.sketch_observation_contract",
             "nextai.preview_sketch_geometry",
             "nextai.request_native_action",
@@ -201,7 +228,7 @@ jobs:
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 13 -or $missingTools.Count -gt 0) {
+          if ($tools.Count -ne 15 -or $missingTools.Count -gt 0) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
           }
           if ($responses[2].id -ne 3 -or $responses[2].result.structuredContent.schema_version -ne "1.0.0" -or $responses[2].result.structuredContent.units -ne "mm") {
@@ -214,20 +241,27 @@ jobs:
           if ($responses[5].id -ne 6 -or $responses[5].result.structuredContent.schema_version -ne "nextai.building-model-intent.v1") { throw "MCP building-model contract response is invalid." }
           if ($responses[5].result.structuredContent.schema.properties.levels.type -ne "array" -or "uncertainty_register" -notin $responses[5].result.structuredContent.schema.required) { throw "Embedded building-model JSON Schema is incomplete." }
           if ($responses[6].id -ne 7 -or $responses[6].result.structuredContent.schema_version -ne "nextai.native-capability-catalog.v1" -or $responses[6].result.structuredContent.total_tool_count -ne 0) { throw "MCP native capability catalogue response is invalid for a CI runner with no CAD host connected." }
-          if ($responses[7].id -ne 8 -or $responses[7].result.structuredContent.properties.schema_version.const -ne "nextai.sketch-observation.v1") { throw "Embedded sketch observation schema is invalid." }
-          $sketchPreview = $responses[8].result.structuredContent
+          $sketchImageResult = $responses[7].result
+          if ($responses[7].id -ne 8 -or $sketchImageResult.structuredContent.sha256 -ne $sketchImageHash -or $sketchImageResult.structuredContent.source_file_bytes_verified -ne $true) { throw "Local sketch image provenance was not verified before MCP sharing." }
+          $imageItems = @($sketchImageResult.content | Where-Object { $_.type -eq "image" })
+          if ($imageItems.Count -ne 1 -or $imageItems[0].mimeType -ne "image/png" -or $imageItems[0].data -ne [Convert]::ToBase64String($sketchImageBytes)) { throw "The selected sketch image was not returned as an MCP image content block." }
+          if ($responses[8].id -ne 9 -or $responses[8].result.structuredContent.properties.schema_version.const -ne "nextai.sketch-observation.v1") { throw "Embedded sketch observation schema is invalid." }
+          $sketchPreview = $responses[9].result.structuredContent
           $sketchGeometry = $sketchPreview.geometry
-          if ($responses[8].id -ne 9 -or $sketchPreview.status -ne "review_only_preview" -or $sketchGeometry.schema_version -ne "nextai.sketch-geometry.v1") { throw "Sketch geometry preview response is invalid." }
+          if ($responses[9].id -ne 10 -or $sketchPreview.status -ne "review_only_preview" -or $sketchGeometry.schema_version -ne "nextai.sketch-geometry.v1") { throw "Sketch geometry preview response is invalid." }
           if ($sketchGeometry.wall_centerline_segments.Count -ne 4 -or $sketchGeometry.auxiliary_strokes.Count -ne 1 -or $sketchGeometry.topology.connected_components -ne 1) { throw "Sketch geometry normalisation did not preserve the closed wall outline and separate door trace." }
           if ($sketchGeometry.confirmed_specification.wall_thickness_mm -ne 200 -or $sketchGeometry.requires_human_review -ne $true -or $sketchGeometry.mutation_permitted -ne $false -or $sketchGeometry.native_action_plan_ready -ne $false) { throw "Sketch geometry preview did not preserve review-only mutation safeguards." }
-          if ($sketchGeometry.source_image.sha256_format_validated -ne $true -or $sketchGeometry.source_image.source_file_bytes_verified -ne $false) { throw "Sketch source hash provenance verification status is not explicit." }
-          $executionPlan = $responses[9].result.structuredContent
-          if ($responses[9].id -ne 10 -or $responses[9].result.isError -or $executionPlan.schema_version -ne "nextai.building-execution-plan.v1") { throw "Building execution-plan preflight did not return a valid read-only plan." }
+          if ($sketchGeometry.source_image.sha256_format_validated -ne $true -or $sketchGeometry.source_image.source_file_bytes_verified -ne $true) { throw "Sketch preview did not verify that its source hash matches the selected local image." }
+          $executionPlan = $responses[10].result.structuredContent
+          if ($responses[10].id -ne 11 -or $responses[10].result.isError -or $executionPlan.schema_version -ne "nextai.building-execution-plan.v1") { throw "Building execution-plan preflight did not return a valid read-only plan." }
           if ($executionPlan.mutation_permitted -ne $false -or $executionPlan.architecture.compiled_payload_json -eq $null) { throw "Building execution-plan preflight did not compile the architectural payload safely." }
           if ("electrical" -notin $executionPlan.mep.requested_disciplines -or $executionPlan.mep.available -ne $false) { throw "Building execution-plan preflight did not keep MEP as a separate, unavailable live-host action in CI." }
           Write-Host "NEXTAI_BUILDING_EXECUTION_PLAN_PREFLIGHT=PASS"
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
+          Write-Host "NEXTAI_SKETCH_IMAGE_MCP_HANDOFF=PASS"
           Write-Host "NEXTAI_SKETCH_GEOMETRY_NORMALISER=PASS"
+          Remove-Item -LiteralPath (Join-Path $sketchSourceDirectory "active.json") -Force -ErrorAction SilentlyContinue
+          Remove-Item -LiteralPath $sketchImagePath -Force -ErrorAction SilentlyContinue
 
           # Seed one synthetic live host tool through the same shared registry
           # used by the native adapters, then prove MCP advertises and proxies it.
