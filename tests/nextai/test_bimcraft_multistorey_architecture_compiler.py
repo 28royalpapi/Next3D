@@ -50,8 +50,10 @@ class BimCraftMultiStoreyArchitectureCompilerTests(unittest.TestCase):
         method = self.builder[start:end]
         self.assertIn('stair.TryGetProperty("native_path"', method)
         self.assertIn("requires confirmed native_path.start_mm and native_path.end_mm coordinates", method)
-        self.assertIn("InsideFootprint(startX, startY)", method)
-        self.assertIn("InsideFootprint(endX, endY)", method)
+        self.assertIn("bool Inside(double x, double y)", method)
+        self.assertIn("if (!Inside(startX, startY) || !Inside(endX, endY))", method)
+        self.assertIn("x >= fx - 1.0 && y >= fy - 1.0", method)
+        self.assertIn("x <= fx + fw + 1.0 && y <= fy + fd + 1.0", method)
         self.assertIn("landings.Count == 0", method)
         self.assertIn("landing_depth_mm must equal clear_width_mm", method)
         self.assertIn("Math.Ceiling(rise / riser)", method)
