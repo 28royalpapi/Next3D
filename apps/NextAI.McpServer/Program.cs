@@ -930,11 +930,11 @@ internal static class Program
         string[] requested = ValidateSharedBuildingIntentForPlanning(model);
 
         List<NativeToolInfo> live = ReadLiveNativeTools(host);
-        var architectureTools = live.Where(tool =>
+        NativeToolInfo[] architectureNativeTools = live.Where(tool =>
             tool.ToolId.Contains("floor_plan", StringComparison.OrdinalIgnoreCase) ||
             tool.ToolId.Contains("building", StringComparison.OrdinalIgnoreCase) ||
-            tool.ToolId.Contains("architect", StringComparison.OrdinalIgnoreCase))
-            .Select(DescribeLiveTool).ToArray();
+            tool.ToolId.Contains("architect", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var architectureTools = architectureNativeTools.Select(DescribeLiveTool).ToArray();
         var mepTools = live.Where(tool =>
             (tool.ToolId + " " + tool.Description).Contains("mep", StringComparison.OrdinalIgnoreCase) ||
             (tool.ToolId + " " + tool.Description).Contains("electrical", StringComparison.OrdinalIgnoreCase) ||
@@ -1027,6 +1027,76 @@ internal static class Program
             };
         }
 
+        object architectureExecutionProfile;
+        if (host == "autocad")
+        {
+            architectureExecutionProfile = new
+            {
+                mode = "editable_2d_multi_storey_drawing",
+                live_tool_ids = architectureNativeTools.Select(tool => tool.ToolId).ToArray(),
+                independent_storey_plans = true,
+                stair_plan_details = true,
+                native_3d_stairs = false,
+                native_floor_slabs = false,
+                slab_open_to_below_voids = false,
+                native_roof_geometry = false,
+                building_elevation_views = false,
+                semantic_bim_rooms = false,
+                execution_limit = "AutoCAD creates editable 2D storey plans and 2D stair details only; roof, slabs, 3D stairs and elevations are not generated."
+            };
+        }
+        else if (host == "revit")
+        {
+            architectureExecutionProfile = new
+            {
+                mode = "native_revit_multistorey_architecture",
+                live_tool_ids = architectureNativeTools.Select(tool => tool.ToolId).ToArray(),
+                native_levels = true,
+                native_walls = true,
+                bounded_rooms = true,
+                hosted_door_window_families = true,
+                stair_plan_details = true,
+                native_3d_stairs = false,
+                native_floor_slabs = false,
+                slab_open_to_below_voids = false,
+                native_roof_geometry = false,
+                execution_limit = "Current Revit route creates native levels, walls, bounded Rooms and hosted opening families; stairs remain 2D plan details, and floor slabs/voids/roof are not generated."
+            };
+        }
+        else if (host == "freecad")
+        {
+            architectureExecutionProfile = new
+            {
+                mode = "native_3d_arch_part_multistorey_building",
+                live_tool_ids = architectureNativeTools.Select(tool => tool.ToolId).ToArray(),
+                independent_storeys = true,
+                native_arch_walls_and_spaces = true,
+                native_floor_slabs = true,
+                slab_open_to_below_voids = true,
+                native_stair_solids = true,
+                native_roof_solid = true,
+                elevation_views_when_roof_created = true,
+                native_solid_validation_in_builder = true,
+                execution_limit = "FreeCAD has a native 3D multi-storey builder for levels, walls, slabs, openings, stairs, voids and roof; save/close/reopen identity acceptance remains separate."
+            };
+        }
+        else
+        {
+            architectureExecutionProfile = new
+            {
+                mode = "live_bimcraft_command_catalogue_partial_building",
+                live_tool_ids = live.Select(tool => tool.ToolId).ToArray(),
+                native_levels_walls_floors_rooms = new[] { "level", "wall", "floor", "room" }
+                    .All(id => bimCraftCommandsById.ContainsKey(id)),
+                native_door_window_commands = new[] { "door", "window" }
+                    .Where(id => bimCraftCommandsById.ContainsKey(id)).ToArray(),
+                native_stair_command_discovered = bimCraftCommandsById.ContainsKey("stair"),
+                native_roof_command_discovered = bimCraftCommandsById.ContainsKey("roof"),
+                native_stair_roof_void_compiler = false,
+                execution_limit = "BIMCraft exposes live building commands and a multi-level plan route, but the shared compiler does not yet map stairs, slab openings/voids or roof into its generated script."
+            };
+        }
+
         return new
         {
             schema_version = "nextai.building-execution-plan.v1",
@@ -1056,6 +1126,7 @@ internal static class Program
             {
                 compiled_payload_json = compiledArchitecture,
                 live_tools = architectureTools,
+                execution_profile = architectureExecutionProfile,
                 untranslated_intent_sections = host == "bimcraft"
                     ? BimCraftUntranslatedIntentSections(model, requestedMep)
                     : Array.Empty<string>(),
