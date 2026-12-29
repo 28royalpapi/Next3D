@@ -299,7 +299,7 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
     for entity_type, args in entities.values():
         if entity_type != "IFCRELSERVICESBUILDINGS" or len(args) < 6:
             continue
-        system_match = re.fullmatch(r"\\s*#(\\d+)\\s*", args[4])
+        system_match = re.fullmatch(r"\s*#(\d+)\s*", args[4])
         if not system_match:
             continue
         system_id = int(system_match.group(1))
