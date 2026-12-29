@@ -244,7 +244,32 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
 
     tool_index = _validate_catalogue(record, host)
     actions = record.get("proposed_actions")
-    require(isinstance(actions, list) and actions, f"{rid}: proposed action sequence is empty")
+    require(isinstance(actions, list), f"{rid}: proposed_actions must be an array")
+    disposition = record.get("planning_disposition")
+    require(isinstance(disposition, dict),
+            f"{rid}: planning_disposition must explicitly state whether actions are proposed or clarification is required")
+    disposition_status = disposition.get("status")
+    mutation_permitted = disposition.get("mutation_permitted")
+    clarification_questions = disposition.get("clarification_questions")
+    require(disposition_status in {"actions_proposed", "requires_clarification"},
+            f"{rid}: planning_disposition.status must be actions_proposed or requires_clarification")
+    require(isinstance(clarification_questions, list) and
+            all(isinstance(question, str) and question.strip() for question in clarification_questions),
+            f"{rid}: planning_disposition.clarification_questions must be an array of non-empty strings")
+    if actions:
+        require(disposition_status == "actions_proposed" and mutation_permitted is True,
+                f"{rid}: non-empty native action plans must use actions_proposed with mutation_permitted=true")
+        if disposition_status == "requires_clarification":
+            require(False, f"{rid}: clarification-only disposition cannot contain proposed native actions")
+    else:
+        require(task_family != "mechanical_part_assembly_interpretation",
+                f"{rid}: mechanical part/assembly records must contain their controlled native create action")
+        require(disposition_status == "requires_clarification" and mutation_permitted is False,
+                f"{rid}: empty action plans must explicitly stop for clarification with mutation_permitted=false")
+        require(isinstance(interpretation.get("unknowns"), list) and interpretation["unknowns"],
+                f"{rid}: clarification-only plans require explicit drawing/requirements unknowns")
+        require(clarification_questions,
+                f"{rid}: clarification-only plans must ask at least one specific clarification question")
     action_ids: set[str] = set()
     mechanical_part_action_count = 0
     nested_registry: dict[str, Any] | None = None
