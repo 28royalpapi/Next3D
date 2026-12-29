@@ -225,10 +225,25 @@ jobs:
             params = @{ name = "nextai.preview_sketch_geometry"; arguments = @{ sketch_observation_json = $openSketchObservationJson } }
           } | ConvertTo-Json -Depth 50 -Compress
           $messages += $openSketchPreviewCall
+          $twoRoomObservation = $sketchObservation.Clone()
+          $twoRoomObservation.strokes = @(
+            @{ id = "top-split"; role = "wall_centerline"; confidence = 0.95; points_px = @(@(100,100),@(500,100),@(900,100)) },
+            @{ id = "left"; role = "wall_centerline"; confidence = 0.95; points_px = @(@(100,100),@(100,900)) },
+            @{ id = "bottom-split"; role = "wall_centerline"; confidence = 0.95; points_px = @(@(100,900),@(500,900),@(900,900)) },
+            @{ id = "right"; role = "wall_centerline"; confidence = 0.95; points_px = @(@(900,900),@(900,100)) },
+            @{ id = "partition"; role = "wall_centerline"; confidence = 0.95; points_px = @(@(500,100),@(500,900)) },
+            @{ id = "door"; role = "door"; confidence = 0.95; points_px = @(@(400,900),@(500,900)) }
+          )
+          $twoRoomObservationJson = ConvertTo-Json -InputObject $twoRoomObservation -Depth 40 -Compress
+          $twoRoomPreviewCall = @{
+            jsonrpc = "2.0"; id = 13; method = "tools/call"
+            params = @{ name = "nextai.preview_sketch_geometry"; arguments = @{ sketch_observation_json = $twoRoomObservationJson } }
+          } | ConvertTo-Json -Depth 50 -Compress
+          $messages += $twoRoomPreviewCall
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 12) { throw "MCP stdio returned $($responses.Count) responses; expected 12 (notification has no response)." }
+          if ($responses.Count -ne 13) { throw "MCP stdio returned $($responses.Count) responses; expected 13 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -299,6 +314,17 @@ jobs:
               $openPreviewResponse.result.structuredContent.geometry.topology.closed_region_candidate_count -ne 0 -or
               $openPreviewResponse.result.structuredContent.geometry.native_action_plan_ready -ne $false) {
             throw "An open sketch perimeter was incorrectly promoted to a closed room-boundary candidate."
+          }
+          $twoRoomResponse = $responses[12]
+          $twoRoomGeometry = $twoRoomResponse.result.structuredContent.geometry
+          if ($twoRoomResponse.id -ne 13 -or $twoRoomResponse.result.isError -eq $true -or
+              $twoRoomGeometry.topology.closed_region_candidate_count -ne 2 -or
+              $twoRoomGeometry.room_boundary_candidates.Count -ne 2 -or
+              $twoRoomGeometry.room_boundary_candidates[0].area_mm2 -ne 32000000 -or
+              $twoRoomGeometry.room_boundary_candidates[1].area_mm2 -ne 32000000 -or
+              $twoRoomGeometry.room_boundary_candidates[0].requires_human_room_assignment -ne $true -or
+              $twoRoomGeometry.native_action_plan_ready -ne $false) {
+            throw "Sketch graph polygonisation did not return two separately reviewable room boundaries around a shared partition."
           }
           if ($sketchGeometry.confirmed_specification.wall_thickness_mm -ne 200 -or $sketchGeometry.requires_human_review -ne $true -or $sketchGeometry.mutation_permitted -ne $false -or $sketchGeometry.native_action_plan_ready -ne $false) { throw "Sketch geometry preview did not preserve review-only mutation safeguards." }
           if ($sketchGeometry.source_image.sha256_format_validated -ne $true -or $sketchGeometry.source_image.source_file_bytes_verified -ne $true) { throw "Sketch preview did not verify that its source hash matches the selected local image." }
