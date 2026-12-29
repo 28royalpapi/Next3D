@@ -465,6 +465,69 @@ internal static class Program
             .ToList();
     }
 
+    private static object SummarizeObservedUiControls(JsonElement catalogue)
+    {
+        const int maximumControls = 250;
+        var controls = new List<object>();
+        bool truncated = false;
+
+        if (catalogue.TryGetProperty("tabs", out JsonElement tabs) && tabs.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement tab in tabs.EnumerateArray())
+            {
+                string tabName = GetString(tab, "title");
+                if (!tab.TryGetProperty("panels", out JsonElement panels) || panels.ValueKind != JsonValueKind.Array)
+                    continue;
+                foreach (JsonElement panel in panels.EnumerateArray())
+                {
+                    string panelName = GetString(panel, "title");
+                    if (panel.TryGetProperty("items", out JsonElement items) && items.ValueKind == JsonValueKind.Array)
+                        foreach (JsonElement item in items.EnumerateArray())
+                            AddObservedUiItem(item, tabName, panelName, controls, ref truncated, maximumControls);
+                }
+            }
+        }
+
+        return new
+        {
+            controls,
+            returned_count = controls.Count,
+            maximum_count = maximumControls,
+            truncated
+        };
+    }
+
+    private static void AddObservedUiItem(
+        JsonElement item,
+        string tabName,
+        string panelName,
+        List<object> destination,
+        ref bool truncated,
+        int maximumControls)
+    {
+        if (destination.Count >= maximumControls)
+        {
+            truncated = true;
+            return;
+        }
+        destination.Add(new
+        {
+            tab = tabName,
+            panel = panelName,
+            id = GetString(item, "id"),
+            text = GetString(item, "text"),
+            tooltip = GetString(item, "tooltip"),
+            command_parameter = GetString(item, "command_parameter"),
+            runtime_type = GetString(item, "runtime_type"),
+            is_visible = GetBool(item, "is_visible"),
+            is_enabled = GetBool(item, "is_enabled"),
+            is_checkable = GetBool(item, "is_checkable")
+        });
+        if (item.TryGetProperty("children", out JsonElement children) && children.ValueKind == JsonValueKind.Array)
+            foreach (JsonElement child in children.EnumerateArray())
+                AddObservedUiItem(child, tabName, panelName, destination, ref truncated, maximumControls);
+    }
+
     private static string NativeToolGuidance(string toolId)
     {
         if (toolId.EndsWith(".create_floor_plan", StringComparison.Ordinal))
@@ -582,7 +645,17 @@ internal static class Program
                 application_version = GetString(root, "application_version"),
                 execution_eligible = false,
                 note = "Read-only observation of visible ribbon/menu/toolbar controls. These labels are context only and are not callable MCP tools or permission to click/execute.",
-                controls = observed.Clone()
+                source_catalogue = new
+                {
+                    available = GetBool(observed, "available"),
+                    read_only = GetBool(observed, "read_only"),
+                    actions_invoked = GetBool(observed, "actions_invoked"),
+                    tab_count = GetInt(observed, "tab_count", 0),
+                    panel_count = GetInt(observed, "panel_count", 0),
+                    item_count = GetInt(observed, "item_count", 0),
+                    catalogue_sha256 = GetString(observed, "catalogue_sha256")
+                },
+                controls = SummarizeObservedUiControls(observed)
             });
         }
 
