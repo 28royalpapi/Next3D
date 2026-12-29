@@ -293,6 +293,74 @@ def reviewed_mep_record(root: Path, split: str, host: str) -> dict:
 
 
 class ActionPlanDatasetTests(unittest.TestCase):
+    def test_reviewed_clarification_only_plan_is_valid_and_never_permits_mutation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = reviewed_record(root, "train", "autocad")
+            record["proposed_actions"] = []
+            record["interpretation"]["unknowns"] = [
+                "The internal wall offset is not legible in the approved preview."
+            ]
+            record["planning_disposition"] = {
+                "status": "requires_clarification",
+                "mutation_permitted": False,
+                "clarification_questions": [
+                    "Please confirm the internal wall offset from the original dimensioned drawing."
+                ],
+            }
+
+            result = validate_record(record, root)
+            self.assertEqual(result["actions"], 0)
+            self.assertEqual(result["planning_disposition"]["status"], "requires_clarification")
+            self.assertFalse(result["planning_disposition"]["mutation_permitted"])
+
+            missing_disposition = json.loads(json.dumps(record))
+            del missing_disposition["planning_disposition"]
+            with self.assertRaisesRegex(ValueError, "planning_disposition"):
+                validate_record(missing_disposition, root)
+
+            unsafe_disposition = json.loads(json.dumps(record))
+            unsafe_disposition["planning_disposition"]["mutation_permitted"] = True
+            with self.assertRaisesRegex(ValueError, "mutation_permitted=false"):
+                validate_record(unsafe_disposition, root)
+
+            no_unknowns = json.loads(json.dumps(record))
+            no_unknowns["interpretation"]["unknowns"] = []
+            with self.assertRaisesRegex(ValueError, "explicit drawing/requirements unknowns"):
+                validate_record(no_unknowns, root)
+
+            no_question = json.loads(json.dumps(record))
+            no_question["planning_disposition"]["clarification_questions"] = []
+            with self.assertRaisesRegex(ValueError, "ask at least one specific clarification question"):
+                validate_record(no_question, root)
+
+    def test_clarification_only_disposition_cannot_contain_native_actions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = reviewed_record(root, "train", "autocad")
+            record["planning_disposition"] = {
+                "status": "requires_clarification",
+                "mutation_permitted": False,
+                "clarification_questions": ["Confirm the missing dimension."],
+            }
+            record["interpretation"]["unknowns"] = ["A critical dimension is unreadable."]
+            with self.assertRaisesRegex(ValueError, "non-empty native action plans"):
+                validate_record(record, root)
+
+    def test_mechanical_record_cannot_use_a_clarification_only_empty_action_plan(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = reviewed_mechanical_record(root, "train", "autocad", "MCH-001")
+            record["proposed_actions"] = []
+            record["planning_disposition"] = {
+                "status": "requires_clarification",
+                "mutation_permitted": False,
+                "clarification_questions": ["Confirm the missing mechanical dimension."],
+            }
+            record["interpretation"]["unknowns"] = ["A critical feature dimension is unreadable."]
+            with self.assertRaisesRegex(ValueError, "mechanical part/assembly records must contain"):
+                validate_record(record, root)
+
     def test_mechanical_record_validates_nested_spec_and_exact_source_group_binding(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
