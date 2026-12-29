@@ -42,6 +42,7 @@ on:
       - "adapters/autocad/NextAI.AutoCAD/**"
       - "adapters/revit/NextAI.Revit/**"
       - "apps/NextAI.Desktop/**"
+      - "apps/NextAI.McpServer/**"
       - "tests/universal-host/test_native_action_handoff.py"
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
       - "tests/nextai/test_nextai_phase3_notebook_syntax.py"
@@ -101,6 +102,25 @@ jobs:
         run: dotnet build apps/NextAI.Desktop/NextAI.Desktop.csproj -c Release
       - name: Build local NextAI MCP server
         run: dotnet build apps/NextAI.McpServer/NextAI.McpServer.csproj -c Release
+      - name: Smoke-test MCP stdio initialization and tool discovery
+        shell: pwsh
+        run: |
+          $messages = @(
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"nextai-ci-smoke","version":"1.0"}}}',
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}',
+            '{"jsonrpc":"2.0","id":3,"method":"ping"}'
+          )
+          $server = "apps/NextAI.McpServer/bin/Release/net10.0-windows/NextAI.McpServer.dll"
+          $output = $messages | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
+          $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($responses.Count -ne 3) { throw "MCP stdio returned $($responses.Count) responses; expected 3 (notification has no response)." }
+          if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
+          $tools = $responses[1].result.tools
+          if ($tools.Count -ne 5) { throw "MCP tools/list exposed $($tools.Count) tools; expected 5." }
+          if ($responses[2].id -ne 3) { throw "MCP ping response ID is invalid." }
+          Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
       - name: Compile AutoCAD 2027 native adapter against pinned API package
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj -c Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
       - name: Compile Revit 2027 native adapter against pinned API packages
