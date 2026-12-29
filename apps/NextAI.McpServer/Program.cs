@@ -1123,7 +1123,7 @@ internal static class Program
                 ["pitch_degrees"] = pitch,
                 ["ridge_direction"] = GetString(roof, "ridge_direction") is "x" or "y" ? GetString(roof, "ridge_direction") : "x",
                 ["thickness_mm"] = roof.TryGetProperty("thickness_mm", out JsonElement thickness) ? RequiredFiniteNumber(roof, "thickness_mm", 50, 500) : 150,
-                ["overhang_mm"] = roof.TryGetProperty("overhang_mm", out JsonElement overhang) ? RequiredFiniteNumber(roof, "overhang_mm", 0, 1500) : 0
+                ["overhang_mm"] = roof.TryGetProperty("overhang_mm", out JsonElement overhangNode) ? RequiredFiniteNumber(roof, "overhang_mm", 0, 1500) : 0
             };
             // Flat roofs permit a zero rise. Other roof forms must preserve the confirmed target rise.
             if (roofType != "flat" && (pitch < 1 || pitch > 60))
