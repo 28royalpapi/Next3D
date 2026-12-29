@@ -111,6 +111,22 @@ The pinned vector audit now retains the original DXF `DIMENSION` entity measurem
 
 This is an important improvement over the raster-only draft, but it does **not** automatically identify which dimension belongs to a specific room, wall face/centreline, door/window opening or stair boundary. The semantic association and common coordinate transform remain review gates. Keep the source geometry as measured, not as invented room rectangles or host parameters.
 
+
+## Source-authored symbol and annotation extraction update (29 December 2026)
+
+The original DWG-derived DXF vector audit also contains named source block inserts and text labels. The new extractor preserves each block insert's DXF handle, source layer, local-mm insertion point, rotation and X/Y/Z scale, plus MTEXT handle/layer/text/position. It classifies only explicit source block-name patterns; it does not infer wall semantics from numeric layers.
+
+| Sheet | Door-symbol inserts | Window-symbol inserts | Plumbing-fixture symbols | Source entities |
+|---|---:|---:|---:|---:|
+| A1.2 — first floor | 6 | 5 | 3 | 553 |
+| A1.3 — second floor | 6 | 7 | 1 | 477 |
+
+A1.2 has source block names `door plan 36 thirdclosed`, `door plan 30`, `door plan 24`, `window plan 30`, `window plan 24`, `Sink - Kitchen - 2`, `Sink - Corner - 1` and `TOILET wall hung plan`. A1.3 contains the corresponding door/window blocks and `TOILET round TOTO top`.
+
+The plan text preserves room labels including living room, kitchen, dining, front porch, utility, coats, WC, laundry, main bedroom, bedroom, bathroom and stair hall. Stair notes include `16 RISERS @ 7.5\"`, `3 RISERS @ 7.5\"` (ground floor), UP/DOWN markers, railing and the referenced stair detail on A1.7.
+
+**Interpretation boundary:** those block names prove the source drawing contains those symbols. They do not prove host-native family/type choices, exact wall cut geometry or exact opening dimensions. The DXF's numeric layers 0–5 still cannot be safely labelled as walls/partitions/room boundaries without reviewing the block definitions and full vector geometry against the original PDF. The shared local datum and semantic schedule remain unapproved.
+
 ## Host-specific native action plans
 
 Every host plan below is a separate native plan. Exact live versions, runtime tool schemas and host catalogue hashes still need to be captured from the installed applications before any action plan can be approved.
