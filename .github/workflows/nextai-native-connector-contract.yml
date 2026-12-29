@@ -17,6 +17,8 @@ on:
       - "adapters/revit/NextAI.Revit/**"
       - "apps/NextAI.Desktop/**"
       - "apps/NextAI.McpServer/**"
+      - "scripts/export_nextai_phase2_local_model.py"
+      - "tests/next-ai/test_nextai_phase2_export.py"
       - "tests/universal-host/test_native_action_handoff.py"
       - "tests/universal-host/test_sketch_reconstruction.py"
       - "tests/universal-host/test_host_connectors.py"
@@ -44,6 +46,8 @@ on:
       - "adapters/revit/NextAI.Revit/**"
       - "apps/NextAI.Desktop/**"
       - "apps/NextAI.McpServer/**"
+      - "scripts/export_nextai_phase2_local_model.py"
+      - "tests/next-ai/test_nextai_phase2_export.py"
       - "tests/universal-host/test_native_action_handoff.py"
       - "tests/universal-host/test_host_connectors.py"
       - "tests/universal-host/test_sketch_reconstruction.py"
@@ -83,6 +87,11 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_phase3_reference_source_materializer.py' -v
           python -m unittest discover -s tests/nextai -p 'test_phase3_supplemental_dataset_registry.py' -v
           python -m unittest discover -s tests/nextai -p 'test_phase3_mechanical_native_tools.py' -v
+      - name: Verify Phase 2 model recovery and multimodal export gates
+        run: |
+          python -m unittest discover -s tests/next-ai -p 'test_nextai_phase2_export.py' -v
+          python -m py_compile scripts/export_nextai_phase2_local_model.py
+
       - name: Compile Python connector modules
         run: |
           python -m py_compile \
