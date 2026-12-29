@@ -178,7 +178,7 @@ internal static class SketchGeometryNormalizer
                     points_mm = transformedPoints.Select(point => new
                     {
                         x_mm = Round2(point.X),
-                        y_mm = Round2((planeHeight - (point.Y / millimetresPerUnit)) * millimetresPerUnit)
+                        y_mm = Round2(point.Y)
                     }).ToArray(),
                     requires_human_host_or_dimension_assignment = true
                 });
