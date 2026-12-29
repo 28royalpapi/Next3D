@@ -765,10 +765,15 @@ class Phase3ReviewQueueSafeguardTests(unittest.TestCase):
 
         self.assertEqual(
             candidate["status"],
-            "DRAFT_FOR_HUMAN_VISUAL_AND_LICENCE_REVIEW_NOT_TRAINING_ELIGIBLE",
+            "DRAFT_FOR_HUMAN_VISUAL_COORDINATE_AND_HOST_PLAN_REVIEW_NOT_TRAINING_ELIGIBLE",
         )
         self.assertEqual(candidate["evidence_class"], "planning_supervision_candidate")
         self.assertFalse(candidate["native_execution_claim"])
+        self.assertFalse(candidate["positive_training_eligible"])
+        self.assertFalse(candidate["admission"]["admitted_to_train_validation_test"])
+        self.assertEqual(candidate["reviewer"]["status"], "NOT_REVIEWED")
+        self.assertEqual(candidate["proposed_scope"]["vector_geometry"]["dimension_audit"]["sheets"]["A1.2"]["dimension_entity_count"], 59)
+        self.assertEqual(candidate["proposed_scope"]["vector_geometry"]["dimension_audit"]["sheets"]["A1.3"]["dimension_entity_count"], 55)
         self.assertEqual(candidate["reference_group"]["source_pdf_sha256"],
                          "5d3c5552f4fc5710e1bef0b92c6c5f35f460da47b22e7a80e9e4183b56dbfdbf")
         self.assertEqual(candidate["reference_group"]["source_pdf_sha1"],
@@ -776,7 +781,7 @@ class Phase3ReviewQueueSafeguardTests(unittest.TestCase):
         self.assertEqual(candidate["reference_group"]["source_license"], "CC BY-SA 3.0")
         self.assertEqual(
             candidate["reference_group"]["license_compatibility_status"],
-            "PENDING_EXPLICIT_PROJECT_COMPATIBILITY_REVIEW",
+            "PROJECT_OWNER_CONDITIONALLY_APPROVED_PRIVATE_TRAINING_USE_CC_BY_SA_3_0",
         )
         self.assertEqual(
             {item["host"] for item in candidate["host_plans"]},
