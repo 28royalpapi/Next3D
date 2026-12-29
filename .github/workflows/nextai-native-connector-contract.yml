@@ -201,6 +201,7 @@ jobs:
             '{"jsonrpc":"2.0","id":11,"method":"tools/list","params":{}}',
             '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"autocad.draw_line","arguments":{"start":1,"end":2}}}'
           )
+          $proposal = $null
           try {
             $proxyOutput = $proxyMessages | dotnet $server
             if ($LASTEXITCODE -ne 0) { throw "Dynamic native MCP proxy exited with code $LASTEXITCODE." }
@@ -214,16 +215,19 @@ jobs:
             if ($proxyResponses[2].id -ne 12 -or $proposal.status -ne "awaiting_local_approval" -or $proposal.tool_id -ne "autocad.draw_line") {
               throw "The direct native tool call did not return a local approval proposal."
             }
-            $pendingProposal = Join-Path $env:LOCALAPPDATA ("NextAI\\mcp\\pending\\" + $proposal.request_id + ".json")
+            $pendingProposal = Join-Path $env:LOCALAPPDATA ("NextAI\mcp\pending" + $proposal.request_id + ".json")
             if (-not (Test-Path $pendingProposal)) { throw "The native tool proxy did not write its local pending approval record." }
             Write-Host "NEXTAI_DYNAMIC_NATIVE_TOOL_PROXY=PASS"
           }
           finally {
             $schemaDocument.Dispose()
-            $connectorFixture = Join-Path $env:LOCALAPPDATA "NextAI\\handoff\\connectors\\autocad.json"
+            $connectorFixture = Join-Path $env:LOCALAPPDATA "NextAI\handoff\connectors\autocad.json"
             if (Test-Path $connectorFixture) { Remove-Item $connectorFixture -Force }
-            $pendingDirectory = Join-Path $env:LOCALAPPDATA "NextAI\\mcp\\pending"
-            if (Test-Path $pendingDirectory) { Get-ChildItem $pendingDirectory -Filter "*.json" | Where-Object { $_.BaseName -eq $proposal.request_id } | Remove-Item -Force }
+            $pendingDirectory = Join-Path $env:LOCALAPPDATA "NextAI\mcp\pending"
+            if ($proposal -and $proposal.request_id) {
+              $pendingRecord = Join-Path $pendingDirectory ($proposal.request_id + ".json")
+              if (Test-Path $pendingRecord) { Remove-Item $pendingRecord -Force }
+            }
           }
       - name: Compile AutoCAD 2027 native adapter against pinned API package
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj -c Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
