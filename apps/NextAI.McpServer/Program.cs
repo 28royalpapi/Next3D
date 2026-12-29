@@ -337,8 +337,8 @@ internal static class Program
                 name = "nextai.request_floor_plan",
                 title = "Submit a complete native floor plan for local approval",
                 description =
-                    "Submit a complete single-storey floor plan to the exact live create_floor_plan tool on AutoCAD, Revit, FreeCAD or BIMCraft. " +
-                    "Use nextai.floor_plan_contract, then inspect nextai.list_native_tools and copy that host's exact tool schema hash; BIMCraft uses bimcraft.create_floor_plan when its live command catalogue confirms the required native builder commands. " +
+                    "Submit a complete single-storey floor plan to the exact live create_floor_plan tool on AutoCAD, Revit or FreeCAD. " +
+                    "Use nextai.floor_plan_contract, then inspect nextai.list_native_tools and copy that host's exact tool schema hash. For BIMCraft, use nextai.request_building_model with the shared multi-storey intent contract instead of this single-storey shortcut. " +
                     "The plan is preflight-validated for units, envelope, wall dimensions, room identities, bounds and overlaps before a local proposal is created. " +
                     "NextAI Desktop must show the whole proposal and the Windows user must approve it. This tool does not itself edit the model.",
                 inputSchema = new
@@ -1712,10 +1712,10 @@ internal static class Program
         {
             supported_native_tool_ids = new[]
             {
-                "autocad.create_floor_plan", "revit.create_floor_plan", "freecad.create_floor_plan", "bimcraft.create_floor_plan"
+                "autocad.create_floor_plan", "revit.create_floor_plan", "freecad.create_floor_plan"
             },
             native_argument = "floor_plan_json",
-            bimcraft = "Use the exact live bimcraft.create_floor_plan schema for shared multi-storey building intent; this compiles the live level/wall/floor/room/opening/stair/roof command catalogue. Use bimcraft.execute through nextai.request_native_action for separate single native command proposals, including MEP commands; MEP coordination is not verified.",
+            bimcraft = "The single-storey nextai.request_floor_plan shortcut does not accept BIMCraft. Use nextai.request_building_model for shared multi-storey BIMCraft intent, which compiles against the exact live BIMCraft command catalogue; use bimcraft.execute through nextai.request_native_action only for separately approved native command proposals. MEP coordination is not verified.",
             approval = "Required in NextAI Desktop before the host receives the action",
             receipt = "Only a verified native host receipt proves that geometry was created"
         },
