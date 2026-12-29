@@ -817,6 +817,31 @@
           "type": "number",
           "minimum": 0,
           "maximum": 30000
+        },
+        "ridge_direction": {
+          "enum": [
+            "x",
+            "y"
+          ],
+          "default": "x"
+        },
+        "pitch_degrees": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Optional explicit pitch; otherwise FreeCAD derives pitch from the confirmed roof rise and roof span."
+        },
+        "thickness_mm": {
+          "type": "number",
+          "minimum": 50,
+          "maximum": 500,
+          "default": 150
+        },
+        "overhang_mm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1500,
+          "default": 0
         }
       }
     },
