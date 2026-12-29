@@ -957,6 +957,11 @@ jobs:
                 $revitPlan.mep.execution_profile.status -ne "live_per_storey_schematic_tool_available_repeat_for_each_storey" -or
                 $revitPlan.mep.execution_profile.tool.tool_id -ne "revit.create_mep_schematic" -or
                 $revitPlan.mep.execution_profile.execution_scope -ne "one_storey_per_native_action" -or
+                $revitPlan.mep.execution_units.Count -ne 2 -or
+                $revitPlan.mep.execution_units[0].level_id -ne "ground" -or
+                $revitPlan.mep.execution_units[1].level_id -ne "first" -or
+                $revitPlan.mep.execution_units[0].host_tool_id -ne "revit.create_mep_schematic" -or
+                $revitPlan.mep.execution_units[1].approval_scope -ne "separate_user_approval_per_storey" -or
                 $revitPlan.mep.required_native_tool_id -ne "revit.create_mep_schematic" -or
                 $revitPlan.mep.required_native_tool_available -ne $true -or
                 $revitPlan.mep.available -ne $true -or
@@ -994,6 +999,10 @@ jobs:
                 $freecadPlan.mep.required_native_tool_available -ne $true -or
                 $freecadPlan.mep.freecad_multi_storey_tool_available -ne $true -or
                 $freecadPlan.mep.multi_storey_sheet_package_available -ne $true -or
+                $freecadPlan.mep.execution_units.Count -ne 1 -or
+                $freecadPlan.mep.execution_units[0].scope -ne "whole_building_multi_storey_sheet_package" -or
+                $freecadPlan.mep.execution_units[0].host_tool_id -ne "freecad.create_multistorey_mep_sheets" -or
+                $freecadPlan.mep.execution_units[0].level_count -ne 2 -or
                 $freecadPlan.mep.execution_profile.cross_level_service_network_coordination_verified -ne $false) {
               throw "FreeCAD host-specific 3D multi-storey architecture or separately approved MEP sheet-package tool was not reported accurately."
             }
@@ -1019,7 +1028,8 @@ jobs:
                 $autocadPlan.mep.available -ne $false -or
                 $autocadPlan.mep.status -ne "no_exact_live_host_mep_tool" -or
                 $autocadPlan.mep.required_native_tool_id -ne "autocad.create_mep_schematic" -or
-                $autocadPlan.mep.required_native_tool_available -ne $false) {
+                $autocadPlan.mep.required_native_tool_available -ne $false -or
+                $autocadPlan.mep.execution_units.Count -ne 0) {
               throw "A read-only MEP inspection tool was incorrectly accepted as an executable MEP builder."
             }
             Write-Host "NEXTAI_MEP_READ_ONLY_TOOL_NOT_EXECUTION_READY=PASS"
@@ -1058,6 +1068,10 @@ jobs:
                 $autocadLivePlan.mep.required_native_tool_available -ne $true -or
                 $autocadLivePlan.mep.required_native_tool.tool_id -ne "autocad.create_mep_schematic" -or
                 $autocadLivePlan.mep.execution_profile.execution_scope -ne "one_storey_per_native_action" -or
+                $autocadLivePlan.mep.execution_units.Count -ne 2 -or
+                $autocadLivePlan.mep.execution_units[0].level_id -ne "ground" -or
+                $autocadLivePlan.mep.execution_units[1].level_id -ne "first" -or
+                $autocadLivePlan.mep.execution_units[1].host_tool_id -ne "autocad.create_mep_schematic" -or
                 $autocadLivePlan.mep.multi_storey_sheet_package_available -ne $false) {
               throw "AutoCAD live MEP schematic tool was not distinguished from multi-storey coordinated MEP execution."
             }
