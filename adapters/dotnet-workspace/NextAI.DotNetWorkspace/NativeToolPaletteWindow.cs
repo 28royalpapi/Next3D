@@ -17,6 +17,7 @@ public sealed class NativeToolPaletteWindow : Window
 {
     private sealed class ToolEntry
     {
+        public string HostId { get; set; } = "";
         public string ToolId { get; set; } = "";
         public string SchemaVersion { get; set; } = "";
         public string SchemaHash { get; set; } = "";
@@ -26,6 +27,7 @@ public sealed class NativeToolPaletteWindow : Window
 
     private sealed class SurfaceEntry
     {
+        public string HostId { get; set; } = "";
         public string Label { get; set; } = "";
         public string Location { get; set; } = "";
         public string CommandId { get; set; } = "";
@@ -36,7 +38,7 @@ public sealed class NativeToolPaletteWindow : Window
 
     private readonly string _hostId;
     private readonly string _hostVersion;
-    private readonly Action<string> _askNextAI;
+    private readonly Action<string, string> _askNextAI;
     private readonly List<ToolEntry> _tools = new();
     private readonly List<SurfaceEntry> _surfaces = new();
     private readonly TextBox _search = new();
@@ -49,7 +51,7 @@ public sealed class NativeToolPaletteWindow : Window
         string hostId,
         string hostVersion,
         string hostContextJson,
-        Action<string> askNextAI)
+        Action<string, string> askNextAI)
     {
         _hostId = hostId ?? "";
         _hostVersion = hostVersion ?? "unknown";
@@ -156,54 +158,65 @@ public sealed class NativeToolPaletteWindow : Window
             using JsonDocument document = JsonDocument.Parse(contextJson);
             JsonElement root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return;
-
-            if (root.TryGetProperty("available_native_tools", out JsonElement tools) &&
-                tools.ValueKind == JsonValueKind.Array)
+            if (root.TryGetProperty("host_contexts", out JsonElement contexts) &&
+                contexts.ValueKind == JsonValueKind.Array)
             {
-                foreach (JsonElement item in tools.EnumerateArray())
-                {
-                    string host = ReadString(item, "host");
-                    string id = ReadString(item, "tool_id");
-                    string version = ReadString(item, "schema_version");
-                    string hash = ReadString(item, "schema_sha256");
-                    if (!string.Equals(host, _hostId, StringComparison.Ordinal) ||
-                        !id.StartsWith(_hostId + ".", StringComparison.Ordinal) ||
-                        version.Length == 0 || hash.Length != 64 ||
-                        !item.TryGetProperty("schema", out JsonElement schema) ||
-                        schema.ValueKind != JsonValueKind.Object)
-                        continue;
-                    _tools.Add(new ToolEntry
-                    {
-                        ToolId = id,
-                        SchemaVersion = version,
-                        SchemaHash = hash,
-                        ReadOnly = item.TryGetProperty("read_only", out JsonElement ro) &&
-                            ro.ValueKind == JsonValueKind.True,
-                        Category = Categorise(id)
-                    });
-                }
+                foreach (JsonElement context in contexts.EnumerateArray())
+                    ReadOneHostContext(context);
             }
-
-            if (root.TryGetProperty("native_ui_catalog", out JsonElement catalog) &&
-                catalog.ValueKind == JsonValueKind.Object)
-                ReadCatalog(catalog);
-            else
-                ReadCatalog(root);
+            else ReadOneHostContext(root);
         }
         catch (JsonException)
         {
-            // A plain-text or unavailable project context must not be represented
-            // as a captured UI inventory or a live executable tool catalogue.
+            // Unavailable context must never be represented as a live tool/UI inventory.
         }
-
         _tools.Sort((a, b) =>
         {
+            int host = string.Compare(a.HostId, b.HostId, StringComparison.Ordinal);
+            if (host != 0) return host;
             int category = string.Compare(a.Category, b.Category, StringComparison.Ordinal);
             return category != 0 ? category : string.Compare(a.ToolId, b.ToolId, StringComparison.Ordinal);
         });
     }
 
-    private void ReadCatalog(JsonElement catalog)
+    private void ReadOneHostContext(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object) return;
+        string hostId = ReadString(root, "host_id", _hostId);
+        if (hostId.Length == 0) return;
+        if (root.TryGetProperty("available_native_tools", out JsonElement tools) &&
+            tools.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in tools.EnumerateArray())
+            {
+                string host = ReadString(item, "host");
+                string id = ReadString(item, "tool_id");
+                string version = ReadString(item, "schema_version");
+                string hash = ReadString(item, "schema_sha256");
+                if (!string.Equals(host, hostId, StringComparison.Ordinal) ||
+                    !id.StartsWith(hostId + ".", StringComparison.Ordinal) ||
+                    version.Length == 0 || hash.Length != 64 ||
+                    !item.TryGetProperty("schema", out JsonElement schema) ||
+                    schema.ValueKind != JsonValueKind.Object)
+                    continue;
+                _tools.Add(new ToolEntry
+                {
+                    HostId = hostId,
+                    ToolId = id,
+                    SchemaVersion = version,
+                    SchemaHash = hash,
+                    ReadOnly = item.TryGetProperty("read_only", out JsonElement ro) &&
+                        ro.ValueKind == JsonValueKind.True,
+                    Category = Categorise(id)
+                });
+            }
+        }
+        if (root.TryGetProperty("native_ui_catalog", out JsonElement catalog) &&
+            catalog.ValueKind == JsonValueKind.Object)
+            ReadCatalog(catalog, hostId);
+    }
+
+    private void ReadCatalog(JsonElement catalog, string hostId)
     {
         if (catalog.TryGetProperty("observed_controls", out JsonElement observed) &&
             observed.ValueKind == JsonValueKind.Array)
@@ -217,7 +230,7 @@ public sealed class NativeToolPaletteWindow : Window
                     ReadString(item, "command", ReadString(item, "native_command_identifier")),
                     ReadBool(item, "is_visible", ReadBool(item, "visible")),
                     ReadBool(item, "is_enabled", ReadBool(item, "enabled")),
-                    "Live UI control");
+                    "Live UI control", hostId);
             }
         }
 
@@ -256,7 +269,7 @@ public sealed class NativeToolPaletteWindow : Window
                         ReadString(action, "command_data"),
                         ReadBool(action, "visible"),
                         ReadBool(action, "enabled"),
-                        "FreeCAD QAction");
+                        "FreeCAD QAction", hostId);
                 }
             }
         }
@@ -270,7 +283,7 @@ public sealed class NativeToolPaletteWindow : Window
                 string id = command.GetString() ?? "";
                 if (id.Length > 0)
                     AddSurface(id, ReadString(catalog, "active_workbench", "FreeCAD"),
-                        "Registered FreeCAD command", id, false, false, "Registered command ID");
+                        "Registered FreeCAD command", id, false, false, "Registered command ID", hostId);
             }
         }
 
@@ -295,7 +308,7 @@ public sealed class NativeToolPaletteWindow : Window
                 string id = ReadString(tool, "name");
                 if (id.Length > 0)
                     AddSurface(id, "BIMCraft live MCP", "tools/list",
-                        id, true, true, "Live MCP tool");
+                        id, true, true, "Live MCP tool", hostId);
             }
         }
 
@@ -316,7 +329,7 @@ public sealed class NativeToolPaletteWindow : Window
                         AddSurface(ReadString(command, "label", id), "BIMCraft live command catalogue",
                             ReadString(command, "menu", "Command"), id,
                             ReadBool(command, "visible", false), ReadBool(command, "enabled", false),
-                            "Native command ID");
+                            "Native command ID", hostId);
                 }
             }
         }
@@ -330,7 +343,7 @@ public sealed class NativeToolPaletteWindow : Window
         string command = ReadString(item, "command_parameter", ReadString(item, "command"));
         if (id.Length > 0 || label.Length > 0 || command.Length > 0)
             AddSurface(label, tab, panel, command,
-                ReadBool(item, "is_visible"), ReadBool(item, "is_enabled"), "Autodesk ribbon control");
+                ReadBool(item, "is_visible"), ReadBool(item, "is_enabled"), "Autodesk ribbon control", hostId);
         if (item.TryGetProperty("children", out JsonElement children) && children.ValueKind == JsonValueKind.Array)
         {
             foreach (JsonElement child in children.EnumerateArray())
@@ -339,7 +352,7 @@ public sealed class NativeToolPaletteWindow : Window
     }
 
     private void AddSurface(string label, string location, string panel, string command,
-        bool visible, bool enabled, string kind)
+        bool visible, bool enabled, string kind, string hostId)
     {
         if (string.IsNullOrWhiteSpace(label) && string.IsNullOrWhiteSpace(command)) return;
         if (_surfaces.Count >= 3000) return;
@@ -352,6 +365,7 @@ public sealed class NativeToolPaletteWindow : Window
             return;
         _surfaces.Add(new SurfaceEntry
         {
+            HostId = hostId,
             Label = cleanLabel,
             Location = cleanLocation,
             CommandId = command,
@@ -378,7 +392,7 @@ public sealed class NativeToolPaletteWindow : Window
         foreach (ToolEntry tool in tools)
         {
             string friendly = tool.ToolId.Substring(_hostId.Length + 1).Replace('_', ' ');
-            var card = MakeCard(tool.Category, friendly, tool.ToolId,
+            var card = MakeCard(tool.HostId.ToUpperInvariant() + "  •  " + tool.Category, friendly, tool.ToolId,
                 tool.SchemaVersion + " • " + (tool.ReadOnly ? "read-only" : "approval required"));
             var ask = new Button
             {
@@ -389,7 +403,7 @@ public sealed class NativeToolPaletteWindow : Window
             };
             ask.Click += (_, _) =>
             {
-                _askNextAI("Use the active " + _hostId + " host's exact live native tool " + tool.ToolId +
+                _askNextAI(tool.HostId, "Use the active " + tool.HostId + " host's exact live native tool " + tool.ToolId +
                     " (schema version " + tool.SchemaVersion + ") for this task. Check the active document and required arguments, ask only for missing information, then present the native action for approval. Do not execute until I approve it.");
                 Close();
             };
@@ -414,7 +428,7 @@ public sealed class NativeToolPaletteWindow : Window
             string status = surface.Kind + " • " +
                 (surface.Visible ? "visible" : "visibility not confirmed") + " • " +
                 (surface.Enabled ? "enabled" : "not enabled / not confirmed");
-            var card = MakeCard(surface.Location, surface.Label,
+            var card = MakeCard(surface.HostId.ToUpperInvariant() + "  •  " + surface.Location, surface.Label,
                 surface.CommandId.Length > 0 ? surface.CommandId : "No command identifier exposed",
                 status);
             var ask = new Button
@@ -426,7 +440,7 @@ public sealed class NativeToolPaletteWindow : Window
             };
             ask.Click += (_, _) =>
             {
-                _askNextAI("In the current " + _hostId + " application, explain the observed control " +
+                _askNextAI(surface.HostId, "In the current " + surface.HostId + " application, explain the observed control " +
                     surface.Label + " in " + surface.Location + " (command ID: " +
                     (surface.CommandId.Length > 0 ? surface.CommandId : "not exposed") +
                     "). Check whether a matching live typed native tool exists. If it does not, do not simulate a click or claim execution; explain the missing adapter capability.");
