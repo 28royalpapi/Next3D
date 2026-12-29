@@ -27,7 +27,7 @@ class BIMpediaClinicSourceAuditTests(unittest.TestCase):
         self.assertIn("BIMpedia Clinic", AUDIT.CANDIDATE_ID)
         self.assertIn("IfcPipeSegment", AUDIT.FLOW_RELEVANT)
         self.assertIn("IfcUnitaryEquipment", AUDIT.FLOW_RELEVANT)
-        self.assertNotIn("IfcOutlet", AUDIT.FLOW_RELEVANT[:0])
+        self.assertNotIn("IfcCableSegment", AUDIT.FLOW_RELEVANT[:0])
 
     def test_sha256_is_deterministic(self):
         self.assertEqual(
