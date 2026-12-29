@@ -497,6 +497,114 @@ jobs:
               }
             }
           }
+
+          # Exercise BIMCraft's live generic execute schema and its nested native
+          # list_commands catalogue without promoting command labels to tools.
+          $bimCraftExecuteSchemaJson = '{"type":"object","properties":{"command":{"type":"string"},"params":{"type":"object","additionalProperties":true}},"required":["command","params"],"additionalProperties":false}'
+          $bimCraftExecuteSchemaDocument = [System.Text.Json.JsonDocument]::Parse($bimCraftExecuteSchemaJson)
+          $bimCraftExecuteSchemaHash = [NextAI.DotNetWorkspace.HostHandoffStore]::ComputeSchemaHash($bimCraftExecuteSchemaDocument.RootElement)
+          $bimCraftExecuteTool = @{
+            tool_id = "bimcraft.execute"
+            host = "bimcraft"
+            description = "Execute the selected command from the active BIMCraft live command catalogue using its command and params envelope."
+            schema_version = "0.12.0"
+            schema_sha256 = $bimCraftExecuteSchemaHash
+            read_only = $false
+            schema = (ConvertFrom-Json -InputObject $bimCraftExecuteSchemaJson -AsHashtable)
+          }
+          $bimCraftCommandRecords = @(
+            @{ id = "wire"; parameters = "{points: [[x,y],…], type?, level?, offset?, system?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "duct"; parameters = "{points: [[x,y],…], type?, level?, offset?, system?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "pipe"; parameters = "{points: [[x,y],…], type?, level?, offset?, system?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "network"; parameters = "{system?, level?, tolerance?}"; registration_kind = "other"; undoable = $false }
+          )
+          $bimCraftConnectorDirectory = Join-Path $env:LOCALAPPDATA "NextAI\handoff\connectors"
+          New-Item -ItemType Directory -Force -Path $bimCraftConnectorDirectory | Out-Null
+          $bimCraftConnectorFixture = Join-Path $bimCraftConnectorDirectory "bimcraft.json"
+          $bimCraftStatus = @{
+            schema_version = "1.0.0"
+            host_id = "bimcraft"
+            product_name = "BIMCraft"
+            application_version = "0.12.0"
+            adapter_id = "nextai-ci"
+            adapter_version = "1.0.0"
+            operating_system = "windows"
+            status = "connected"
+            session_id = "ci-bimcraft-session"
+            document_id = "ci-bimcraft-document"
+            available_native_tools = @($bimCraftExecuteTool)
+            native_ui_catalog = @{
+              schema_version = "1.0.0"
+              host_id = "bimcraft"
+              available = $true
+              read_only = $true
+              actions_invoked = $false
+              native_command_catalog = @{ commands = $bimCraftCommandRecords }
+            }
+            last_seen_utc = [DateTimeOffset]::UtcNow.ToString("O")
+          }
+          $bimCraftStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $bimCraftConnectorFixture -Encoding utf8
+          $bimCraftIntent = $buildingIntent.Clone()
+          $bimCraftIntent.engineering = @{ services_requested = @("architectural","electrical","mechanical","plumbing") }
+          $bimCraftBuildingModelJson = ConvertTo-Json -InputObject $bimCraftIntent -Depth 50 -Compress
+          $bimCraftMessages = @(
+            '{"jsonrpc":"2.0","id":20,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"nextai-bimcraft-contract-smoke","version":"1.0"}}}',
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+            (@{
+              jsonrpc = "2.0"
+              id = 21
+              method = "tools/call"
+              params = @{
+                name = "nextai.inspect_building_execution_plan"
+                arguments = @{ host = "bimcraft"; building_model_json = $bimCraftBuildingModelJson }
+              }
+            } | ConvertTo-Json -Depth 60 -Compress)
+          )
+          try {
+            $bimCraftOutput = $bimCraftMessages | dotnet $server
+            if ($LASTEXITCODE -ne 0) { throw "BIMCraft execution-plan smoke exited with code $LASTEXITCODE." }
+            $bimCraftResponses = @($bimCraftOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+            if ($bimCraftResponses.Count -ne 2 -or $bimCraftResponses[1].id -ne 21) {
+              throw "BIMCraft execution-plan smoke did not return the expected JSON-RPC response."
+            }
+            if ($bimCraftResponses[1].result.isError -eq $true) {
+              $bimCraftError = $bimCraftResponses[1].result.structuredContent | ConvertTo-Json -Depth 20 -Compress
+              throw "BIMCraft execution-plan preflight returned an error: $bimCraftError"
+            }
+            $bimCraftPlan = $bimCraftResponses[1].result.structuredContent
+            if ($bimCraftPlan.schema_version -ne "nextai.building-execution-plan.v1" -or
+                $bimCraftPlan.host -ne "bimcraft" -or
+                $bimCraftPlan.architecture.status -ne "use_live_bimcraft_command_schema") {
+              throw "BIMCraft execution-plan preflight did not use the live host command route."
+            }
+            $bimCraftNativeCommands = @($bimCraftPlan.host_specific_native_commands | ForEach-Object { $_.command_id })
+            foreach ($commandId in @("wire","duct","pipe","network")) {
+              if ($commandId -notin $bimCraftNativeCommands) { throw "BIMCraft live command $commandId was not surfaced in the execution plan." }
+            }
+            if ($bimCraftPlan.mep.available -ne $false -or
+                $bimCraftPlan.mep.status -ne "live_bimcraft_commands_found_but_coordinated_typed_execution_not_ready") {
+              throw "BIMCraft command discovery was incorrectly reported as coordinated typed MEP execution."
+            }
+            $bimCraftElectrical = @($bimCraftPlan.mep.bimcraft_command_coverage | Where-Object { $_.discipline -eq "electrical" })[0]
+            $bimCraftMechanical = @($bimCraftPlan.mep.bimcraft_command_coverage | Where-Object { $_.discipline -eq "mechanical" })[0]
+            $bimCraftPlumbing = @($bimCraftPlan.mep.bimcraft_command_coverage | Where-Object { $_.discipline -eq "plumbing" })[0]
+            if ("wire" -notin $bimCraftElectrical.live_command_ids -or
+                "duct" -notin $bimCraftMechanical.live_command_ids -or
+                "pipe" -notin $bimCraftPlumbing.live_command_ids) {
+              throw "BIMCraft electrical, mechanical and plumbing command coverage was not separated correctly."
+            }
+            if ($bimCraftElectrical.direct_typed_execution_ready -or
+                $bimCraftMechanical.direct_typed_execution_ready -or
+                $bimCraftPlumbing.direct_typed_execution_ready) {
+              throw "Prose command documentation was incorrectly accepted as a typed JSON Schema."
+            }
+            Write-Host "NEXTAI_BIMCRAFT_LIVE_NATIVE_MEP_DISCOVERY=PASS"
+            Write-Host "NEXTAI_BIMCRAFT_MEP_EXECUTION_LIMITATIONS_EXPLICIT=PASS"
+          }
+          finally {
+            $bimCraftExecuteSchemaDocument.Dispose()
+            if (Test-Path $bimCraftConnectorFixture) { Remove-Item $bimCraftConnectorFixture -Force }
+          }
       - name: Compile AutoCAD 2027 native adapter against pinned API package
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj -c Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
       - name: Compile Revit 2027 native adapter against pinned API packages
