@@ -6,7 +6,11 @@ on:
       - nextai-native-connectors-20261228
     paths:
       - "adapters/universal-host/host_handoff.py"
+      - "adapters/universal-host/building_model_intent.py"
+      - "adapters/universal-host/building-model-intent.schema.v1.json"
       - "adapters/universal-host/sketch_geometry.py"
+      - "adapters/universal-host/building_model_intent.py"
+      - "adapters/universal-host/building-model-intent.schema.v1.json"
       - "adapters/universal-host/nextai_host_core.py"
       - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
       - "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py"
@@ -20,7 +24,9 @@ on:
       - "scripts/export_nextai_phase2_local_model.py"
       - "tests/next-ai/test_nextai_phase2_export.py"
       - "tests/universal-host/test_native_action_handoff.py"
+      - "tests/universal-host/test_building_model_intent.py"
       - "tests/universal-host/test_sketch_reconstruction.py"
+      - "tests/universal-host/test_building_model_intent.py"
       - "tests/universal-host/test_host_connectors.py"
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
       - "tests/nextai/test_nextai_phase3_notebook_syntax.py"
@@ -76,6 +82,9 @@ jobs:
         run: |
           python -m unittest discover -s tests/universal-host -p 'test_native_action_handoff.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_sketch_reconstruction.py' -v
+          python -m unittest discover -s tests/universal-host -p 'test_building_model_intent.py' -v
+          python -m json.tool adapters/universal-host/building-model-intent.schema.v1.json > /dev/null
+          python -m py_compile adapters/universal-host/building_model_intent.py
           python -m unittest discover -s tests/universal-host -p 'test_host_handoff.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_phase3_native_tool_schema_broker.py' -v
           python -m unittest discover -s tests/nextai -p 'test_native_connector_acceptance_receipt_contract.py' -v
@@ -158,6 +167,7 @@ jobs:
           }
           if ($responses[4].id -ne 5) { throw "MCP ping response ID is invalid." }
           if ($responses[5].id -ne 6 -or $responses[5].result.structuredContent.schema_version -ne "nextai.building-model-intent.v1") { throw "MCP building-model contract response is invalid." }
+          if ($responses[5].result.structuredContent.schema.properties.levels.type -ne "array" -or "uncertainty_register" -notin $responses[5].result.structuredContent.schema.required) { throw "Embedded building-model JSON Schema is incomplete." }
           if ($responses[6].id -ne 7 -or $responses[6].result.structuredContent.schema_version -ne "nextai.native-capability-catalog.v1" -or $responses[6].result.structuredContent.total_tool_count -ne 0) { throw "MCP native capability catalogue response is invalid for a CI runner with no CAD host connected." }
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
       - name: Compile AutoCAD 2027 native adapter against pinned API package
