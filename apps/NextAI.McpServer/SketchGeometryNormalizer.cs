@@ -64,8 +64,8 @@ internal static class SketchGeometryNormalizer
             throw new InvalidDataException("source_image.path is required.");
 
         JsonElement page = RequiredObject(observation, "page");
-        double pageWidth = Number(page, "width_px", 1, 100000);
-        double pageHeight = Number(page, "height_px", 1, 100000);
+        double pageWidth = ReadBoundedNumber(page, "width_px", 1, 100000);
+        double pageHeight = ReadBoundedNumber(page, "height_px", 1, 100000);
         double planeWidth;
         double planeHeight;
         double[]? homography = null;
@@ -82,8 +82,8 @@ internal static class SketchGeometryNormalizer
             if (quad.GetArrayLength() != 4)
                 throw new InvalidDataException("rectification.image_quad_px must contain four ordered page corners.");
             var sourceQuad = quad.EnumerateArray().Select((p, i) => ReadPoint(p, $"rectification.image_quad_px[{i}]")).ToArray();
-            planeWidth = Number(rectification, "target_width_units", 1, 1e7);
-            planeHeight = Number(rectification, "target_height_units", 1, 1e7);
+            planeWidth = ReadBoundedNumber(rectification, "target_width_units", 1, 1e7);
+            planeHeight = ReadBoundedNumber(rectification, "target_height_units", 1, 1e7);
             Point[] targetQuad =
             {
                 new(0, 0), new(planeWidth, 0),
@@ -108,7 +108,7 @@ internal static class SketchGeometryNormalizer
             throw new InvalidDataException("A written or user-confirmed reference dimension is required before coordinates can be expressed in mm.");
         Point calibrationStart = ToPlane(ReadPointProperty(dimension, "start_px", "calibration.known_dimension.start_px"), homography);
         Point calibrationEnd = ToPlane(ReadPointProperty(dimension, "end_px", "calibration.known_dimension.end_px"), homography);
-        double referenceLength = Number(dimension, "length_mm", 1, 1e7);
+        double referenceLength = ReadBoundedNumber(dimension, "length_mm", 1, 1e7);
         double referenceDistance = Distance(calibrationStart, calibrationEnd);
         if (referenceDistance < 1e-9)
             throw new InvalidDataException("The known-dimension reference endpoints must be distinct.");
@@ -246,7 +246,7 @@ internal static class SketchGeometryNormalizer
         if (confirmedSpec.ValueKind == JsonValueKind.Object &&
             confirmedSpec.TryGetProperty("wall_thickness_mm", out JsonElement thicknessNode) &&
             thicknessNode.ValueKind != JsonValueKind.Null && wallThicknessConfirmed)
-            wallThickness = Number(confirmedSpec, "wall_thickness_mm", 50, 1000);
+            wallThickness = ReadBoundedNumber(confirmedSpec, "wall_thickness_mm", 50, 1000);
         else
             warnings.Add("Wall thickness is not confirmed; native wall creation must wait for clarification.");
 
@@ -526,7 +526,7 @@ internal static class SketchGeometryNormalizer
         value.TryGetProperty(property, out JsonElement item) &&
         item.ValueKind == JsonValueKind.True;
 
-    private static double Number(JsonElement value, string property, double minimum, double maximum)
+    private static double ReadBoundedNumber(JsonElement value, string property, double minimum, double maximum)
     {
         if (value.ValueKind != JsonValueKind.Object ||
             !value.TryGetProperty(property, out JsonElement item))
