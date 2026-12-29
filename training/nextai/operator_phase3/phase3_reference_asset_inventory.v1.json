@@ -316,7 +316,10 @@
       "user_approved": true,
       "source_license": "CC0-1.0",
       "source_original_materialized": false,
-      "positive_training_eligible": false
+      "positive_training_eligible": false,
+      "sha256": "8f352112bd7db718362c9938b332416bdf62ad17d1739decfaad0165e505f64e",
+      "sha256_source": "RECOMPUTED_FROM_COMMITTED_PNG_BYTES_2026-12-29",
+      "legacy_digest_status": "UNVERIFIED_40_CHAR_VALUE_DID_NOT_MATCH_COMMITTED_FILE_SHA1_OR_SHA256"
     },
     {
       "id": "A-202",
@@ -327,7 +330,10 @@
       "user_approved": true,
       "source_license": "CC0-1.0",
       "source_original_materialized": false,
-      "positive_training_eligible": false
+      "positive_training_eligible": false,
+      "sha256": "6ac68a05fffad24dd08dd216af65314453844255df3d8b18f952fb615bf3e31b",
+      "sha256_source": "RECOMPUTED_FROM_COMMITTED_PNG_BYTES_2026-12-29",
+      "legacy_digest_status": "UNVERIFIED_40_CHAR_VALUE_DID_NOT_MATCH_COMMITTED_FILE_SHA1_OR_SHA256"
     },
     {
       "id": "E-101",
@@ -338,7 +344,10 @@
       "user_approved": true,
       "source_license": "CC0-1.0",
       "source_original_materialized": false,
-      "positive_training_eligible": false
+      "positive_training_eligible": false,
+      "sha256": "a1fd52c0481773f19b8861ffc3974e20e1678ddd6aceb287219301bf3a77ee70",
+      "sha256_source": "RECOMPUTED_FROM_COMMITTED_PNG_BYTES_2026-12-29",
+      "legacy_digest_status": "UNVERIFIED_40_CHAR_VALUE_DID_NOT_MATCH_COMMITTED_FILE_SHA1_OR_SHA256"
     },
     {
       "id": "PL-DETAIL",
@@ -350,7 +359,10 @@
       "source_license": "CC0-1.0",
       "source_original_materialized": false,
       "positive_training_eligible": false,
-      "coordination_note": "Separate generic plumbing drawing; not part of the 17 x 9 m house."
+      "coordination_note": "Separate generic plumbing drawing; not part of the 17 x 9 m house.",
+      "sha256": "38ade57910140bf1d2e04ea7d0c44545c05026ae7bc4cb5adee57c7d2c706080",
+      "sha256_source": "RECOMPUTED_FROM_COMMITTED_PNG_BYTES_2026-12-29",
+      "legacy_digest_status": "UNVERIFIED_40_CHAR_VALUE_DID_NOT_MATCH_COMMITTED_FILE_SHA1_OR_SHA256"
     }
   ],
   "reference_admission_summary": {
@@ -359,7 +371,7 @@
     "positive_native_training_record_count": 0,
     "reason": "Source previews are user-approved, but source vector files, complete same-building discipline/level reconciliation, per-host native execution traces, independent geometry checks, undo and save/close/reopen evidence are not all present."
   },
-  "source_update_note": "2026-12-28: Four user-approved preview PNGs remain committed and hash-tracked. M-101 was already in the 12/14 index; no new sheet count is claimed. Corrected automated materialization rejected 11 anti-bulk guard decoys and recorded one HTTP 429 for M-101; zero original DXF/PDF/SVG files were accepted.",
+  "source_update_note": "2026-12-29: Four approved preview PNG SHA-256 values recomputed from the exact committed bytes and reconciled in the reference observations and inventory. Original DXF/PDF/SVG sources remain unmaterialized; this integrity repair does not change training eligibility.",
   "materialization_status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
   "source_materialization_audit": {
     "status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
@@ -377,5 +389,12 @@
     "open_dataset_candidates": 7,
     "innerscene_cc0_mep_source_pages": 18,
     "status": "CANDIDATES_REGISTERED_NOT_ADMITTED"
+  },
+  "image_hash_integrity": {
+    "status": "SHA256_RECOMPUTED_FROM_COMMITTED_PNG_BYTES",
+    "verified_image_count": 4,
+    "audit_workflow_run_id": 52466752287,
+    "audit_artifact_id": 18121627269,
+    "note": "The earlier 40-character values were preserved only in approved_reference_image_observations.v1.json as legacy_digest_unverified; they are not accepted as hashes."
   }
 }
