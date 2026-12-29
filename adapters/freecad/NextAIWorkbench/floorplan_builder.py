@@ -500,8 +500,8 @@ def _create_native_staircase(App, Part, doc, *, stair_spec: Mapping[str, Any],
     opening_y = float(slab_opening.get("y_mm", -1))
     opening_width = float(slab_opening.get("width_mm", 0))
     opening_depth = float(slab_opening.get("depth_mm", 0))
-    if opening_x < x - 1e-6 or opening_y < y - 1e-6 or opening_width <= 0 or opening_depth <= 0 or
-        opening_x + opening_width > x + well_width + 1e-6 or opening_y + opening_depth > y + well_depth + 1e-6:
+    if (opening_x < x - 1e-6 or opening_y < y - 1e-6 or opening_width <= 0 or opening_depth <= 0 or
+        opening_x + opening_width > x + well_width + 1e-6 or opening_y + opening_depth > y + well_depth + 1e-6):
         raise NativeBuildingError("The upper slab opening must be positive and contained within the staircase footprint.")
     upper_plate = upper_level["floor_plate"]
     if (opening_x < upper_plate["x_mm"] - 1e-6 or opening_y < upper_plate["y_mm"] - 1e-6 or
