@@ -227,6 +227,25 @@ def _distribution_system_catalogue(model):
         ),
     }
 
+def _is_mep_product(product) -> bool:
+    """Match IFC4 MEP subclasses, not only generic IFC2X3 flow entity names."""
+    try:
+        exact_type = product.is_a()
+    except Exception:
+        return False
+    if exact_type in MEP_TYPES:
+        return True
+    # Pipe/duct segments, fittings, valves, pumps, air terminals and
+    # space-heating equipment are specialised subclasses of these bases.
+    for base_type in ("IfcDistributionElement", "IfcDistributionControlElement"):
+        try:
+            if product.is_a(base_type):
+                return True
+        except (TypeError, RuntimeError):
+            continue
+    return False
+
+
 def _geometry_for_storey(ifcopenshell, model, products, storey, discipline: str):
     settings = ifcopenshell.geom.settings()
     settings.set(settings.USE_WORLD_COORDS, True)
@@ -245,7 +264,11 @@ def _geometry_for_storey(ifcopenshell, model, products, storey, discipline: str)
             type_name = product.is_a()
         except Exception:
             continue
-        if type_name not in accepted_types:
+        if discipline == "architecture":
+            accepted = type_name in accepted_types
+        else:
+            accepted = _is_mep_product(product)
+        if not accepted:
             continue
         element_type_counts[type_name] += 1
         try:
@@ -413,7 +436,7 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                 svg_path = output / f"{image_stem}.svg"
                 _render_view(
                     png_path, svg_path,
-                    title="IFC-Bench Duplex — source model view candidate",
+                    title=f"IFC-Bench {candidate_id.removeprefix('ifc-bench-').replace('-', ' ').title()} — source model view candidate",
                     discipline=display_discipline,
                     storey_name=storey.Name.strip(),
                     elevation_m=float(storey.Elevation or 0.0),
