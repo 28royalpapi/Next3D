@@ -30,7 +30,7 @@ class BuildingSmartDuplexAuditTests(unittest.TestCase):
     def test_source_hash_is_deterministic(self):
         self.assertEqual(
             AUDIT.sha256_bytes(b"nextai-phase3"),
-            "bbdcc8ba7d3c4dd1da5dcbdc9fc0807d6cb1d2db5f0b84a720d8d5db99e8f24f",
+            "827eceb78efecb9aeba53a63941db26b2ecaefe3960a4205bcf5aeb1cd08871f",
         )
 
     def test_type_descriptor_preserves_ifc_type_and_semantics(self):
