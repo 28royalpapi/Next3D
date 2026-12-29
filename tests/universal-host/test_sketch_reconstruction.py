@@ -1,6 +1,11 @@
+import sys
 import unittest
+from pathlib import Path
 
-from adapters.universal_host.sketch_geometry import (
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "adapters" / "universal-host"))
+
+from sketch_geometry import (
     SketchReconstructionError,
     reconstruct_sketch_geometry,
 )
