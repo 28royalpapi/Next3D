@@ -1,62 +1,122 @@
-# Amatect Farmhouse V-001 — five-sheet, four-host architecture plan candidate
+# Amatect Farmhouse V-001 — source-grounded four-host architecture plan candidate
 
-**Status:** DRAFT FOR VISUAL, LICENCE AND HOST-PLAN REVIEW — NOT A TRAINING RECORD  
+**Status:** DRAFT FOR VISUAL, LICENCE, COORDINATE AND HOST-PLAN REVIEW — NOT A TRAINING RECORD  
 **Evidence class:** planning-supervision candidate; no native execution is claimed.  
 **Reference group:** `amatect-virginia-farmhouse-v001-two-storey-architecture-review-01`  
-**Source:** Amatect / Jay Osborne, *Farmhouse Drawing Set V-001* (2014–2015), 25-page PDF.  
+**Source:** Amatect / Jay Osborne, *Farmhouse Drawing Set V-001* (2014–2015).  
 **Source licence:** CC BY-SA 3.0. Training/model-distribution compatibility is not approved.
 
-## Source integrity and ordered input bundle
+## Immutable source integrity
 
-The original PDF was materialised by GitHub Actions workflow [52472728514](https://github.com/28royalpapi/Next3D/actions/runs/52472728514), artifact [18123373538](https://github.com/28royalpapi/Next3D/actions/runs/52472728514/artifacts/18123373538). It is 2,660,844 bytes; SHA-1 `bea8a1911b9cebffadaebee5c603dfa360a41ece`; SHA-256 `5d3c5552f4fc5710e1bef0b92c6c5f35f460da47b22e7a80e9e4183b56dbfdbf`; 25 pages.
+The author download page is [Amatect Farmhouse](https://www.amatect.com/farmhouse). Its official CAD download is `FarmhouseV-001a.dwg`.
 
-The five-page architecture bundle is ordered as follows:
+- Original DWG signature: `AC1027`; bytes: `1,928,787`.
+- Original DWG SHA-256: `a8a06a5aebf91fd79398b505d299f8becd9e5deee9832603bd813dfc6bd6ab43`.
+- Original DWG SHA-1: `e332e9f1e86ccad05c13a9b94a530aa28d16065c`.
+- Source PDF SHA-256: `5d3c5552f4fc5710e1bef0b92c6c5f35f460da47b22e7a80e9e4183b56dbfdbf`; 2,660,844 bytes; 25 pages.
 
-| Order | Sheet | PDF page | Purpose | Rendered PNG SHA-256 |
+The DWG was downloaded by the source-materialization workflow and signature/hash-checked. It was converted only for inspection using LibreDWG `dwg2dxf`, pinned to upstream commit `0e062c4cd7e9f39eb2dcf2ae17d5f76ab4ce7b90` and archive Git-blob SHA-1 `f30d50ed8e86094a43ca88a90c5f5cdf9d6ef048` (LibreDWG is GPL-3.0-or-later).
+
+- DXF size: `12,212,477` bytes; SHA-256: `ed9fd441c86ba971dd006d77dc92e2168f2cb1ca152d9bd24d76216e813357bf`.
+- DXF header: `$ACADVER=AC1027`, `$INSUNITS=1` (inches), `$MEASUREMENT=0`.
+- Source modelspace: 19,940 entities.
+- DXF audit: 0 reported errors, 317 repairs/fixes.
+
+**Conversion caveat:** LibreDWG logged unknown SAB tags and unstable/unsupported class warnings. Some advanced or vertical-specific objects may be lost or altered. The source DWG and original PDF remain authoritative; DXF is an inspection derivative only. Any geometry relying on unsupported objects must be checked in native AutoCAD.
+
+## Exact ordered source drawing bundle
+
+| Order | Sheet | PDF page | Use | Rendered PNG SHA-256 |
 |---:|---|---:|---|---|
 | 1 | A1.2 | 6 | First-floor plan | `f97bee32cef9c562186dbee668b740808d097320a69edb57134a4e543ac54cff` |
 | 2 | A1.3 | 7 | Second-floor plan | `5892ae853ffda7150adefe1a58593bfae76b9fb9283da7b9a0d1c73d72e7b2f7` |
-| 3 | A3.0 | 18 | Building section looking north | `81dcfc4a37cd2a16a73caf6c8d2fde2cdce7097703d7e623aa14ef14400d3559` |
+| 3 | A3.0 | 18 | Building section | `81dcfc4a37cd2a16a73caf6c8d2fde2cdce7097703d7e623aa14ef14400d3559` |
 | 4 | A3.2 | 20 | Central hall and stair section | `f5e3482960232b8aaa7c764ee0dfda227d528e74685fdf6ec8e9c70afa0d282f` |
 | 5 | A4.0 | 21 | Stair and wall details | `d2462d2be733c472721385d204d12a052eef27a13e82911dc8406fb297f7c742` |
 
-All five hashes were recomputed from the extracted/rendered bytes. A1.2/A1.3 are printed at 1/4 in = 1 ft; the sections/details declare their own scales. The source notes that written dimensions take precedence and drawings must not be scaled as a substitute for dimensions.
+The first and second floor sheets were independently rendered from the DWG-derived DXF and visually compared against the original PDF sheets. The main room layout, perimeter geometry, stair core, doors/windows and porch geometry visibly correspond. This is a technical source comparison, not user approval and not proof that every converted DXF object survived losslessly.
 
-## Source-grounded interpretation
+## Source-grounded building interpretation
 
-**A1.2 first floor:** living room, kitchen, dining, front/back porch, utility, coats, WC, laundry, central stair flight, woodstove/chimney and corner cupboard. Perimeter/interior walls, doors/swing arcs and windows are visible.
+### Levels and footprint
 
-**A1.3 second floor:** main bedroom, bedroom, bathroom, stair hall, front/back porch roofs, central stair/landing and masonry chimney. Perimeter/interior walls, doors/swing arcs and windows are visible.
+A1.2 and A1.3 each show a principal footprint of 32 ft × 16 ft:
 
-**Vertical levels resolved from sections:** A3.0/A3.2 label first-floor finish `+0′-0″`, second-floor finish `+10′-0″`, ceiling top-of-plate `+19′-0″`, and roof ridge `+29′-2″`. The level separation is therefore explicitly 10 ft in the source.
+- Width: 384 in = 32 ft = 9,753.6 mm.
+- Depth: 192 in = 16 ft = 4,876.8 mm.
+- A3.0/A3.2 level callouts: first-floor finish `+0′-0″` (0 mm), second-floor finish `+10′-0″` (3,048 mm); top of plate `+19′-0″`; roof ridge `+29′-2″`.
 
-**Stair data resolved from A1.2/A1.3/A3.2/A4.0:** the plans annotate 16 risers at 7.5 in; A4.0 states 10 in typical tread, 7.5 in typical riser and 6 in minimum at the winder; A3.2 identifies the winder stair and notes 80 in minimum clear. This replaces the earlier assumption that floor-to-floor height and stair rise were unknown. The exact horizontal winder outline and opening boundary still need coordinate reconciliation across the sheets.
+The candidate local origin derived from DWG dimension/geometry alignment is:
 
-A4.0 also identifies 2×4 stud construction at 16 in on centre, with different exterior/interior/tile-wall build-ups. A single generic wall thickness must not be used for every host wall.
-
-## Four independent host plan strategies
-
-| Host | Native path | Critical limitation |
+| Sheet | Candidate WCS origin (inches) | Local footprint (mm) |
 |---|---|---|
-| AutoCAD | `autocad.inspect_drawing` then a validated multi-level `autocad.create_floor_plan` payload | Current builder produces editable 2D storey plans and 2D stair details; not a 3D building, slabs, roof or elevations. |
-| Revit | `revit.inspect_project` then a validated multi-level `revit.create_floor_plan` payload | Current builder creates Levels, Walls, Rooms, tags and hosted openings; stairs are 2D details, not native 3D Revit stairs; no slabs/roof/elevations. |
-| FreeCAD | `freecad.inspect_document` then a validated multi-storey `freecad.create_floor_plan` payload | Requires per-level geometry/floor plates, plot, void schedule and source winder-stair geometry; one primary stair per adjacent-level transition. |
-| BIMCraft | Live MCP `tools/list` and `list_commands`, then use only discovered native schemas | Runtime-only; command IDs and schemas are not assumed. Current documented builder does not prove stair/roof/elevation support. |
+| A1.2 first floor | (1824.000078, 6577.274715) | 0,0 to 9753.6,4876.8 |
+| A1.3 second floor | (3456.000078, 6577.274715) | 0,0 to 9753.6,4876.8 |
 
-The proposed local datum is the bottom-left outside corner of the first-floor principal enclosed footprint, but it is not yet approved. The PDF vector geometry still needs to be extracted/reconciled into a wall-face/centreline, room-boundary, opening and stairwell coordinate schedule. Host-specific wall and opening types must be selected from each live project/runtime.
+These two WCS origins are separate drawing sheet locations. They are **not** an approved common project datum or coordinate transform. The proposed shared local coordinate system must be approved before the plans are used to generate native geometry.
 
-All four host plans are intentionally stopped before coordinate-dependent native actions. The same five source pages and confirmed-requirements hash must be replayed independently in each host; each host uses its own native tool IDs and schema hashes.
+### Extracted spatial labels
+
+The reproducible vector extraction preserves drawing handles and local coordinates for each selected entity. Examples of room-label insertion points (mm, from the candidate sheet origin):
+
+| A1.2 first floor | X | Y |
+|---|---:|---:|
+| Living room | 1825.0 | 3725.2 |
+| Kitchen | 8321.5 | 3725.2 |
+| Dining | 8321.5 | 1677.5 |
+| Utility | 6191.9 | 2823.7 |
+| Coats | 6191.9 | 1947.4 |
+| WC | 6191.9 | 4661.4 |
+| Laundry | 3794.6 | 2219.4 |
+| Front porch | 1825.0 | -1121.3 |
+| Back porch | 5474.3 | 5682.0 |
+
+| A1.3 second floor | X | Y |
+|---|---:|---:|
+| Main bedroom | 1889.8 | 2538.4 |
+| Bedroom | 7922.0 | 1593.6 |
+| Bathroom | 7939.0 | 4602.6 |
+| Stair hall | 4814.7 | 4602.6 |
+
+These are the label insertion points, not room centroids, boundaries or rectangular extents. Do not send them as room rectangles to a host adapter.
+
+### Extracted vector-entity coverage
+
+The reproducible extraction script `training/nextai/operator_phase3/extract_amatect_plans.py` emits the original entity handle, DXF entity type, source layer, WCS coordinates, candidate local millimetres, geometry/control points and entity bounding box.
+
+| Sheet | Total entities | Lines | Dimensions | Arcs | Circles | Polylines | Inserts | MTEXT |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A1.2 | 553 | 373 | 59 | 5 | 10 | 21 | 24 | 49 |
+| A1.3 | 477 | 295 | 55 | 13 | 10 | 17 | 24 | 47 |
+
+The extraction is stored as `CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json` in the source-materialization artifact. Its local run SHA-256 is `509c09ebda0683b27484905999e36c7f6460b006579be7987dfef1f05ebf40f5` (parser ezdxf 1.4.4). It intentionally stores vector primitives and original handles instead of guessing semantic wall/room/opening categories from the source's partly generic/numeric layer names.
+
+**Remaining geometry work:** identify and connect wall-face/centreline segments; classify the actual doors/windows and their clear widths/offsets; reconcile interior room polygons and stairwell/winder geometry across A1.2/A1.3/A3.0/A3.2/A4.0; and confirm the common datum. No wall type, opening schedule, room rectangle or stairwell rectangle has been fabricated.
+
+## Host-specific native action plans
+
+Every host plan below is a separate native plan. Exact live versions, runtime tool schemas and host catalogue hashes still need to be captured from the installed applications before any action plan can be approved.
+
+| Host | Native entry | What the current builder actually supports | What remains blocked |
+|---|---|---|---|
+| AutoCAD | `autocad.inspect_drawing`, then `autocad.create_floor_plan` | Live schema is `autocad-native-api-1.1.0`; create tool takes `floor_plan_json`. `FloorPlanBuilder.BuildMultiStorey` accepts 2–100 independent levels and a staircase list, generates editable 2D storey plans arranged side-by-side plus 2D stair detail views. | This is not a native 3D building, 3D stair, slab, roof or elevations. Room records are rectangles; openings are attached to a named room edge with offset/width. Vector mapping is required first. |
+| Revit | `revit.inspect_project`, then `revit.create_floor_plan` | Live schema is `revit-native-api-1.0.0`; create tool takes `floor_plan_json`. Multi-storey route creates native Levels, Walls, bounded Rooms, RoomTags and hosted door/window families when compatible family symbols are loaded. | The stair output is native 2D DetailCurves on connected floor-plan views, not a 3D Revit Stair. This path does not create slabs, roof or elevation geometry. |
+| FreeCAD | `freecad.inspect_document`, then multi-storey building path | Adapter exposes single-storey `freecad.create_floor_plan`; separate `build_multistorey_building` supports 2–100 levels with independent floor plans, floor plates, checked slab solids, voids/open-to-below and native checked stair solids. Roof solids and TechDraw elevations are conditional on an approved roof specification. | Current solid stair types are straight, dog-leg and half-turn; quarter-turn/spiral solids remain gated. The source's winder stair/well geometry must be verified against the supported footprint before selecting one. |
+| BIMCraft | Live MCP `tools/list` and `list_commands`; then `bimcraft.create_floor_plan` | Runtime-discovered command builder requires level, type, wall, floor and room capabilities with live parameter schemas; it can dry-run, execute and inspect the model after execution. | No command ID is assumed. Stair, roof, openings, family/type and elevation commands must be found in the running app catalogue and checked against exact schemas before they can appear in a plan. |
+
+All four host pathways use independent native calls. The intended level elevations are source-derived at 0 and 3,048 mm, but the common plan origin, geometry schedule and exact native types remain review gates. The source's annotated 16 risers at 7.5 in, 10 in typical tread, 7.5 in typical riser, 6 in minimum winder depth and 80 in minimum clear are retained as requirements. Do not substitute a generic dog-leg/half-turn merely because that is the available host tool if it fails to match the source winder.
 
 ## Scope boundary
 
-A1.5 and A1.6 are reflected-ceiling/electrical sheets. They are not included in this architecture-only bundle and do not constitute a complete coordinated MEP package. The source identifies HVAC/plumbing as design-build items and provides no complete two-floor HVAC and plumbing sheets. Do not count this candidate as coordinated MEP.
+This five-sheet bundle is for **architecture only**. A1.5/A1.6 are reflected-ceiling/electrical sheets, not a complete coordinated MEP package. This source set supplies no complete same-building two-floor HVAC and plumbing plans. It must not be counted as the eight-sheet coordinated MEP reference group.
 
-## Required review before admission
+## Human decisions required before admission
 
-1. Approve or reject CC BY-SA 3.0 compatibility for the intended NextAI training and model-distribution use; retain attribution, licence link, changes notice and share-alike obligations if approved.
-2. Visually approve or reject the five-sheet architecture bundle. The rendered PNGs have been produced at 3060×1980 pixels per sheet.
-3. Review the extracted PDF vector geometry and the proposed local datum; verify walls, rooms, openings, levels and winder-stair boundary across the five sheets.
-4. Capture each host's exact application version and task-relevant native catalogue/schema hashes.
-5. Obtain attributable human review of the interpretation and each host-specific plan with reviewer identity and timestamp.
+1. Explicitly approve or reject CC BY-SA 3.0 compatibility for intended NextAI training and any distributed/commercial weights. If accepted, retain attribution, source link, licence link, modification notice and share-alike obligations.
+2. Visually approve or reject the five-sheet architecture bundle; the full-resolution PDF and CAD-derived comparisons must be checked.
+3. Approve the common coordinate datum/origin transform.
+4. Review the vector-derived wall, room, door/window and winder-stair schedule against the original DWG and PDF.
+5. Inspect each host's exact installed version, active project context and live tool catalogue/schema hashes.
+6. Obtain attributable reviewer identity, timestamp and approval for the drawing interpretation and each host-specific plan.
 
-**Admission remains false.** This candidate is not in train/validation/test JSONL and does not count toward 2,400/298/298. No reviewer or user approval is fabricated.
+**Admission remains false.** This candidate is not in train/validation/test JSONL and does not count toward 2,400/298/298. It contains no positive execution claim or fabricated human approval.
