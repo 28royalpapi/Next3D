@@ -9,6 +9,7 @@ on:
       - "adapters/universal-host/building_model_intent.py"
       - "adapters/universal-host/building-model-intent.schema.v1.json"
       - "adapters/universal-host/sketch_geometry.py"
+      - "adapters/universal-host/sketch-observation.schema.v1.json"
       - "adapters/universal-host/nextai_host_core.py"
       - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
       - "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py"
@@ -42,6 +43,7 @@ on:
   pull_request:
     paths:
       - "adapters/universal-host/host_handoff.py"
+      - "adapters/universal-host/sketch-observation.schema.v1.json"
       - "adapters/universal-host/building_model_intent.py"
       - "adapters/universal-host/building-model-intent.schema.v1.json"
       - "adapters/universal-host/nextai_host_core.py"
@@ -140,8 +142,6 @@ jobs:
             '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"nextai.native_capability_catalog","arguments":{}}}'
           )
           $server = "apps/NextAI.McpServer/bin/Release/net10.0-windows/NextAI.McpServer.dll"
-          $output = $messages | dotnet $server
-          if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $sketchObservation = @{
             schema_version = "nextai.sketch-observation.v1"
             source_image = @{ path = "C:\\CI\\sketch.png"; sha256 = ("a" * 64) }
@@ -161,14 +161,18 @@ jobs:
             confirmed_specification = @{ wall_thickness_mm = 200; wall_thickness_confirmed_by_user = $true }
           }
           $sketchObservationJson = ConvertTo-Json -InputObject $sketchObservation -Depth 40 -Compress
-          $messages += @{
+          $sketchContractCall = @{
             jsonrpc = "2.0"; id = 8; method = "tools/call"
             params = @{ name = "nextai.sketch_observation_contract"; arguments = @{} }
           } | ConvertTo-Json -Depth 30 -Compress
-          $messages += @{
+          $sketchPreviewCall = @{
             jsonrpc = "2.0"; id = 9; method = "tools/call"
             params = @{ name = "nextai.preview_sketch_geometry"; arguments = @{ sketch_observation_json = $sketchObservationJson } }
           } | ConvertTo-Json -Depth 50 -Compress
+          $messages += $sketchContractCall
+          $messages += $sketchPreviewCall
+          $output = $messages | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
           if ($responses.Count -ne 9) { throw "MCP stdio returned $($responses.Count) responses; expected 9 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
