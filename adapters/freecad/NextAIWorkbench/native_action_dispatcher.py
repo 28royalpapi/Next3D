@@ -152,6 +152,125 @@ def build_live_tools() -> list[dict[str, Any]]:
     ]
 
 
+def validate_multistorey_mep_package(package: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate complete level-by-discipline coverage before any FreeCAD document write."""
+    if not isinstance(package, Mapping):
+        raise ValueError("The multi-storey MEP package must be a JSON object.")
+    if package.get("schema_version") != "1.0.0" or package.get("drawing_type") != "multi_storey_mep_sheet_package":
+        raise ValueError("Unsupported multi-storey MEP package schema or drawing_type.")
+    if package.get("approval_required_before_native_host_write") is not True:
+        raise PermissionError("The multi-storey MEP package must preserve its separate host-write approval gate.")
+    if package.get("construction_approved") is not False or package.get("engineering_compliance_certified") is not False:
+        raise ValueError("A schematic MEP package cannot claim construction approval or engineering certification.")
+
+    allowed = {"electrical", "mechanical", "plumbing"}
+    raw_services = package.get("requested_services")
+    if not isinstance(raw_services, list) or not raw_services:
+        raise ValueError("The multi-storey MEP package must list one or more requested services.")
+    services = [str(item).strip().casefold() for item in raw_services]
+    if len(set(services)) != len(services) or any(item not in allowed for item in services):
+        raise ValueError("The multi-storey MEP package contains duplicate or unsupported requested services.")
+
+    levels = package.get("drawings_by_level")
+    if not isinstance(levels, list) or len(levels) < 2:
+        raise ValueError("The native multi-storey MEP tool requires at least two explicitly identified storeys.")
+    level_ids: list[str] = []
+    for index, level in enumerate(levels):
+        if not isinstance(level, Mapping):
+            raise ValueError(f"drawings_by_level[{index}] must be an object.")
+        level_id = str(level.get("level_id") or "").strip()
+        if not level_id or level_id in level_ids:
+            raise ValueError("Every MEP storey must have a unique, non-empty level_id.")
+        level_ids.append(level_id)
+        plate = level.get("floor_plate")
+        if not isinstance(plate, Mapping):
+            raise ValueError(f"Storey '{level_id}' is missing its floor_plate metadata.")
+        for key in ("x_mm", "y_mm", "width_mm", "depth_mm"):
+            value = plate.get(key)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                raise ValueError(f"Storey '{level_id}' floor_plate.{key} must be a finite number.")
+        if float(plate["width_mm"]) <= 0 or float(plate["depth_mm"]) <= 0:
+            raise ValueError(f"Storey '{level_id}' floor-plate width and depth must be positive.")
+
+    if package.get("level_count") != len(level_ids):
+        raise ValueError("The package level_count does not match its explicit drawings_by_level entries.")
+
+    sheets = package.get("sheets")
+    if not isinstance(sheets, list) or not sheets:
+        raise ValueError("The multi-storey MEP package contains no native sheet proposals.")
+    if package.get("sheet_count") != len(sheets):
+        raise ValueError("The package sheet_count does not match its sheet list.")
+
+    sheets_by_pair: dict[tuple[str, str], Mapping[str, Any]] = {}
+    sheet_ids: set[str] = set()
+    for index, sheet in enumerate(sheets):
+        if not isinstance(sheet, Mapping):
+            raise ValueError(f"sheets[{index}] must be an object.")
+        sheet_id = str(sheet.get("sheet_id") or "").strip()
+        level_id = str(sheet.get("level_id") or "").strip()
+        discipline = str(sheet.get("discipline") or "").strip().casefold()
+        if not sheet_id or sheet_id in sheet_ids:
+            raise ValueError("Every native MEP sheet must have a unique, non-empty sheet_id.")
+        if level_id not in level_ids or discipline not in services:
+            raise ValueError(f"Sheet '{sheet_id}' references an unknown storey or unrequested discipline.")
+        pair = (level_id, discipline)
+        if pair in sheets_by_pair:
+            raise ValueError(f"Duplicate MEP sheet for storey '{level_id}' and discipline '{discipline}'.")
+        drawing = sheet.get("drawing")
+        architectural_plan = sheet.get("architectural_plan")
+        if not isinstance(drawing, Mapping) or not isinstance(architectural_plan, Mapping):
+            raise ValueError(f"Sheet '{sheet_id}' must retain its MEP drawing and approved architectural plan.")
+        if drawing.get("services") != [discipline]:
+            raise ValueError(f"Sheet '{sheet_id}' must contain exactly its labelled discipline.")
+        if sheet.get("coordinate_space") != "floor_local":
+            raise ValueError(f"Sheet '{sheet_id}' must preserve its explicit floor-local coordinate system.")
+        sheet_plate = sheet.get("floor_plate")
+        if not isinstance(sheet_plate, Mapping):
+            raise ValueError(f"Sheet '{sheet_id}' is missing its floor_plate metadata.")
+        level_plate = next(level["floor_plate"] for level in levels if level["level_id"] == level_id)
+        for key in ("x_mm", "y_mm", "width_mm", "depth_mm"):
+            if key not in sheet_plate or abs(float(sheet_plate[key]) - float(level_plate[key])) > 1.0:
+                raise ValueError(f"Sheet '{sheet_id}' floor-plate {key} differs from its building-level metadata.")
+        sheet_ids.add(sheet_id)
+        sheets_by_pair[pair] = sheet
+
+    expected_pairs = {(level_id, service) for level_id in level_ids for service in services}
+    missing_pairs = sorted(expected_pairs - set(sheets_by_pair))
+    extra_pairs = sorted(set(sheets_by_pair) - expected_pairs)
+    if missing_pairs or extra_pairs:
+        raise ValueError(
+            "Multi-storey MEP discipline coverage must be complete for every storey; "
+            f"missing={missing_pairs}, unexpected={extra_pairs}."
+        )
+
+    for level in levels:
+        level_id = str(level["level_id"])
+        level_sheets = level.get("sheets")
+        if not isinstance(level_sheets, list):
+            raise ValueError(f"Storey '{level_id}' must publish its per-discipline sheet index.")
+        indexed_pairs = set()
+        for item in level_sheets:
+            if not isinstance(item, Mapping):
+                raise ValueError(f"Storey '{level_id}' contains a malformed sheet index entry.")
+            discipline = str(item.get("discipline") or "").strip().casefold()
+            sheet_id = str(item.get("sheet_id") or "").strip()
+            if discipline not in services or (level_id, discipline) in indexed_pairs:
+                raise ValueError(f"Storey '{level_id}' has duplicate or unrequested discipline index entries.")
+            actual_sheet = sheets_by_pair.get((level_id, discipline))
+            if actual_sheet is None or actual_sheet.get("sheet_id") != sheet_id:
+                raise ValueError(f"Storey '{level_id}' sheet index does not match the top-level MEP sheets.")
+            indexed_pairs.add((level_id, discipline))
+        if indexed_pairs != {(level_id, service) for service in services}:
+            raise ValueError(f"Storey '{level_id}' is missing one or more requested discipline sheet-index entries.")
+
+    return {
+        "level_ids": level_ids,
+        "requested_services": services,
+        "expected_sheet_count": len(expected_pairs),
+        "sheets_by_pair": sheets_by_pair,
+    }
+
+
 def _build_controlled_mechanical_seed(App, Part, spec: Mapping[str, Any]):
     drawing_id = str(spec.get("drawing_id") or "")
     geometry = spec.get("geometry")
@@ -560,6 +679,21 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(raw_package, str) or len(raw_package) < 100:
             raise ValueError("mep_package_json must contain a complete approved multi-storey MEP sheet package.")
         mep_package = json.loads(raw_package)
+        package_validation = validate_multistorey_mep_package(mep_package)
+        expected_level_ids = set(package_validation["level_ids"])
+        document_level_ids = {
+            str(getattr(obj, "NextAILevelId", "")).strip()
+            for obj in doc.Objects
+            if "NextAILevelId" in getattr(obj, "PropertiesList", [])
+            and getattr(obj, "NextAILevelId", None)
+        }
+        missing_levels = sorted(expected_level_ids - document_level_ids)
+        if missing_levels:
+            raise RuntimeError(
+                "The active FreeCAD document does not contain the approved native architecture for MEP storeys: "
+                + ", ".join(missing_levels)
+                + ". Create and verify the architecture in this document before submitting its MEP package."
+            )
         before_names = {obj.Name for obj in doc.Objects}
         from mep_native_builder import build_native_multistorey_mep_sheets
         mep_receipt = build_native_multistorey_mep_sheets(
@@ -571,7 +705,7 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
         if not new_objects:
             raise RuntimeError("FreeCAD multi-storey MEP builder returned without creating native document objects.")
         sheet_receipts = mep_receipt.get("sheets", [])
-        expected_sheet_count = len(mep_package.get("sheets", [])) if isinstance(mep_package, Mapping) else 0
+        expected_sheet_count = int(package_validation["expected_sheet_count"])
         if (mep_receipt.get("status") != "succeeded"
                 or mep_receipt.get("sheet_count") != expected_sheet_count
                 or len(sheet_receipts) != expected_sheet_count
@@ -617,9 +751,14 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             "native_object_ids": [item["name"] for item in native_objects],
             "native_objects": native_objects,
             "builder_receipt": mep_receipt,
+            "requested_level_ids": package_validation["level_ids"],
+            "requested_services": package_validation["requested_services"],
             "verification": {
                 "native_objects_read_back": len(native_objects),
                 "sheet_receipts_verified": len(sheet_receipts),
+                "expected_level_discipline_sheet_count": expected_sheet_count,
+                "document_level_ids_verified": sorted(expected_level_ids),
+                "all_requested_level_discipline_pairs_present": len(sheet_receipts) == expected_sheet_count,
                 "all_created_shapes_valid": all(item["shape_valid"] for item in native_objects),
                 "engineering_validation": "not_performed",
             },
