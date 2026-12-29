@@ -223,7 +223,16 @@ jobs:
             session_id = "ci-session"
             document_id = "ci-document"
             available_native_tools = @($syntheticTool, $syntheticFloorTool)
-            native_ui_catalog = $null
+            native_ui_catalog = @(@{
+              surface = "Ribbon"
+              panel = "Draw"
+              id = "LINE"
+              text = "Line"
+              tooltip = "Draw a straight line"
+              command = "LINE"
+              is_visible = $true
+              is_enabled = $true
+            })
             last_seen_utc = [DateTimeOffset]::UtcNow.ToString("O")
           }
           $syntheticStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $connectorFixture -Encoding utf8
@@ -294,17 +303,23 @@ jobs:
               arguments = @{
                 host = "autocad"
                 building_model_json = $buildingModelJson
-                action_summary = "CI single-storey building intent compile"
+                action_summary = "CI two-storey building intent compile"
               }
             }
           } | ConvertTo-Json -Depth 60 -Compress
+          $proxyMessages += @{
+            jsonrpc = "2.0"
+            id = 14
+            method = "tools/call"
+            params = @{ name = "nextai.native_capability_catalog"; arguments = @{} }
+          } | ConvertTo-Json -Depth 30 -Compress
           $proposal = $null
           $buildingProposal = $null
           try {
             $proxyOutput = $proxyMessages | dotnet $server
             if ($LASTEXITCODE -ne 0) { throw "Dynamic native MCP proxy exited with code $LASTEXITCODE." }
             $proxyResponses = @($proxyOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-            if ($proxyResponses.Count -ne 4) { throw "Dynamic native MCP proxy returned $($proxyResponses.Count) responses; expected 4." }
+            if ($proxyResponses.Count -ne 5) { throw "Dynamic native MCP proxy returned $($proxyResponses.Count) responses; expected 5." }
             $advertisedTool = @($proxyResponses[1].result.tools | Where-Object { $_.name -eq "autocad.draw_line" })
             if ($advertisedTool.Count -ne 1 -or $advertisedTool[0].inputSchema.required -notcontains "start") {
               throw "The exact live AutoCAD tool and its native input schema were not exposed through MCP tools/list."
@@ -335,8 +350,21 @@ jobs:
             if ($compiledStair.type -ne "dog_leg" -or $compiledStair.stairwell_rect.width_mm -ne 2000 -or $compiledStair.slab_opening_rect.width_mm -ne 1000) {
               throw "Dog-leg stair footprint and separate upper slab opening were not preserved by the native compiler."
             }
+            $catalogResponse = $proxyResponses[4]
+            $catalogue = $catalogResponse.result.structuredContent
+            if ($catalogResponse.id -ne 14 -or $catalogue.observed_ui_catalogues.Count -ne 1 -or $catalogue.observed_ui_catalogues[0].execution_eligible -ne $false) {
+              throw "Observed host UI controls were not returned as non-callable catalogue context."
+            }
+            if ($catalogue.observed_ui_catalogues[0].controls[0].id -ne "LINE") {
+              throw "The observed Ribbon Line control is missing from the read-only UI catalogue."
+            }
+            $promotedUiLabel = @($proxyResponses[1].result.tools | Where-Object { $_.name -eq "autocad.LINE" })
+            if ($promotedUiLabel.Count -ne 0) {
+              throw "An observed Ribbon label was incorrectly promoted to an executable native MCP tool."
+            }
             Write-Host "NEXTAI_DYNAMIC_NATIVE_TOOL_PROXY=PASS"
             Write-Host "NEXTAI_SHARED_BUILDING_INTENT_COMPILER=PASS"
+            Write-Host "NEXTAI_OBSERVED_UI_CATALOGUE_IS_READ_ONLY=PASS"
           }
           finally {
             $schemaDocument.Dispose()
