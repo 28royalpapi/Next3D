@@ -214,10 +214,9 @@
     },
     {
       "host": "bimcraft",
-      "host_specific_strategy": "Use BIMCraft's native multi-storey floor-plan path through bimcraft.create_floor_plan only after runtime tools/list and list_commands prove the required level/type/wall/floor/room operations and exact parameter schemas. BuildScript routes a levels array to BuildMultiStoreyScript, which assembles an atomic command batch from independent per-level floor_plan objects, runs a live dry-run first, executes, re-inspects the model and requires newly observed native object IDs. This path creates level/wall/floor/room objects; do not infer that it creates a staircase, roof or elevation unless corresponding live commands and schemas are separately discovered.",
+      "host_specific_strategy": "Use the live BIMCraft MCP tool bimcraft.execute with its exact tools/list input schema. Native command IDs and parameter contracts come from the active server's list_commands response; they are not separate static bimcraft.create_floor_plan tool IDs. BuildScript routes a levels array to BuildMultiStoreyScript, which assembles an atomic command batch from independent per-level floor_plan objects, runs a live dry-run first, executes, re-inspects the model and requires newly observed native object IDs. This path creates levels, wall/floor types, walls, floors and rooms only where the exact commands are present. Do not infer that it creates a staircase, roof or elevation unless corresponding live commands and schemas are separately discovered.",
       "candidate_tool_ids": [
-        "bimcraft.create_floor_plan",
-        "bimcraft.inspect_document"
+        "bimcraft.execute"
       ],
       "adapter_contract_schema_version": "bimcraft-live-command-builder-DYNAMIC",
       "exact_application_version": "CAPTURE_FROM_INSTALLED_BIMCRAFT_AND_MCP_SERVER",
@@ -227,7 +226,7 @@
       "level_execution_strategy": {
         "operation_count": 1,
         "mode": "native_multi_storey_atomic_command_batch",
-        "dispatch": "BIMCraftMcpService.BuildScript routes a levels array with >1 entries to BuildMultiStoreyScript.",
+        "dispatch": "BIMCraftMcpService.BuildScript invokes the live bimcraft.execute MCP tool using exact command IDs and the server's command/params contract; the multi-storey payload is compiled to an atomic command batch only after live preflight.",
         "per_level_requirement": "Each level requires its own independent floor_plan, unique level_id/name and confirmed floor plate/elevation data.",
         "live_commands_required": [
           "level",
@@ -245,7 +244,10 @@
           "The current multi-storey script builds levels, wall/floor types, walls, floors and rooms; it does not expose a verified staircase/elevation/roof operation in this path."
         ],
         "native_output": "Native BIMCraft levels, wall/floor types, walls, floors, rooms and only those openings proved by compatible live presets/commands; staircase tools are not assumed."
-      }
+      },
+      "required_live_tool_ids": [
+        "bimcraft.execute"
+      ]
     }
   ],
   "review": {
