@@ -68,7 +68,7 @@ public sealed class NativeToolPaletteWindow : Window
         MinHeight = 440;
         MaxHeight = 1000;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = new SolidColorBrush(Color.FromRgb(246, 248, 251));
+        Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(246, 248, 251));
 
         ReadContext(hostContextJson);
 
@@ -83,13 +83,13 @@ public sealed class NativeToolPaletteWindow : Window
             Text = "NextAI Native Tool Palette",
             FontSize = 22,
             FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(Color.FromRgb(16, 36, 58))
+            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 36, 58))
         });
         header.Children.Add(new TextBlock
         {
             Text = "Designed by Yakub Muhammed Olajuwon",
             FontSize = 10,
-            Foreground = new SolidColorBrush(Color.FromRgb(92, 113, 132)),
+            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(92, 113, 132)),
             Margin = new Thickness(0, 2, 0, 0)
         });
         header.Children.Add(new TextBlock
@@ -97,11 +97,11 @@ public sealed class NativeToolPaletteWindow : Window
             Text = _hostId.ToUpperInvariant() + "  •  " + _hostVersion,
             FontSize = 11,
             FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(25, 91, 125)),
+            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(25, 91, 125)),
             Margin = new Thickness(0, 6, 0, 0)
         });
         _hostSummary.FontSize = 10;
-        _hostSummary.Foreground = new SolidColorBrush(Color.FromRgb(85, 105, 123));
+        _hostSummary.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(85, 105, 123));
         _hostSummary.TextWrapping = TextWrapping.Wrap;
         _hostSummary.Margin = new Thickness(0, 5, 0, 0);
         header.Children.Add(_hostSummary);
@@ -117,12 +117,12 @@ public sealed class NativeToolPaletteWindow : Window
         Grid.SetRow(_search, 1);
         root.Children.Add(_search);
 
-        var tabs = new TabControl();
+        var tabs = new System.Windows.Controls.TabControl();
         var toolTab = new TabItem { Header = "Executable host tools" };
         var toolPanel = new DockPanel { LastChildFill = true };
         _toolSummary.Margin = new Thickness(0, 0, 0, 8);
         _toolSummary.FontSize = 11;
-        _toolSummary.Foreground = Brushes.DimGray;
+        _toolSummary.Foreground = System.Windows.Media.Brushes.DimGray;
         DockPanel.SetDock(_toolSummary, Dock.Top);
         toolPanel.Children.Add(_toolSummary);
         var toolScroll = new ScrollViewer
@@ -138,7 +138,7 @@ public sealed class NativeToolPaletteWindow : Window
         var surfacePanel = new DockPanel { LastChildFill = true };
         _surfaceSummary.Margin = new Thickness(0, 0, 0, 8);
         _surfaceSummary.FontSize = 11;
-        _surfaceSummary.Foreground = Brushes.DimGray;
+        _surfaceSummary.Foreground = System.Windows.Media.Brushes.DimGray;
         DockPanel.SetDock(_surfaceSummary, Dock.Top);
         surfacePanel.Children.Add(_surfaceSummary);
         var surfaceScroll = new ScrollViewer
@@ -423,7 +423,7 @@ public sealed class NativeToolPaletteWindow : Window
             {
                 Content = "Ask NextAI to use this",
                 Padding = new Thickness(10, 5, 10, 5),
-                HorizontalAlignment = HorizontalAlignment.Left,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
                 Margin = new Thickness(0, 8, 0, 0)
             };
             ask.Click += (_, _) =>
@@ -462,7 +462,7 @@ public sealed class NativeToolPaletteWindow : Window
             {
                 Content = "Ask about this control",
                 Padding = new Thickness(10, 5, 10, 5),
-                HorizontalAlignment = HorizontalAlignment.Left,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
                 Margin = new Thickness(0, 8, 0, 0)
             };
             ask.Click += (_, _) =>
@@ -486,21 +486,21 @@ public sealed class NativeToolPaletteWindow : Window
             Text = category,
             FontSize = 9,
             FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(23, 109, 141))
+            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(23, 109, 141))
         });
         body.Children.Add(new TextBlock
         {
             Text = title,
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(22, 38, 56)),
+            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(22, 38, 56)),
             Margin = new Thickness(0, 3, 0, 0)
         });
         body.Children.Add(new TextBlock
         {
             Text = detail,
             FontSize = 10,
-            Foreground = Brushes.DimGray,
+            Foreground = System.Windows.Media.Brushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 2, 0, 0)
         });
@@ -508,13 +508,13 @@ public sealed class NativeToolPaletteWindow : Window
         {
             Text = status,
             FontSize = 10,
-            Foreground = new SolidColorBrush(Color.FromRgb(75, 89, 104)),
+            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(75, 89, 104)),
             Margin = new Thickness(0, 3, 0, 0)
         });
         return new Border
         {
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(218, 226, 234)),
+            Background = System.Windows.Media.Brushes.White,
+            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(218, 226, 234)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10),
@@ -527,12 +527,12 @@ public sealed class NativeToolPaletteWindow : Window
     {
         return new Border
         {
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(225, 231, 238)),
+            Background = System.Windows.Media.Brushes.White,
+            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(225, 231, 238)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(14),
-            Child = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DimGray }
+            Child = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.DimGray }
         };
     }
 
