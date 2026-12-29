@@ -895,7 +895,8 @@ internal static class Program
         "column", "beam", "dimension_type", "location", "network"
     };
 
-    private static string[] BimCraftUntranslatedIntentSections(JsonElement model, IEnumerable<string> requestedMep)
+    private static string[] UntranslatedBuildingIntentSections(
+        string host, JsonElement model, IEnumerable<string> requestedMep)
     {
         var sections = new List<string>();
         if (model.TryGetProperty("vertical_circulation", out JsonElement circulation) &&
@@ -912,8 +913,30 @@ internal static class Program
             design3d.ValueKind == JsonValueKind.Object &&
             GetString(design3d, "mode") != "two_dimensional_drawing")
             sections.Add("three_dimensional_intent");
+        if (host is "autocad" or "revit")
+        {
+            if (model.TryGetProperty("roof", out JsonElement hostRoof) &&
+                hostRoof.ValueKind == JsonValueKind.Object &&
+                !string.IsNullOrWhiteSpace(GetString(hostRoof, "type")))
+                sections.Add("roof_geometry");
+            if (model.TryGetProperty("levels", out JsonElement hostLevels) &&
+                hostLevels.ValueKind == JsonValueKind.Array &&
+                hostLevels.EnumerateArray().Any(level =>
+                    level.TryGetProperty("slab_thickness_mm", out JsonElement slab) &&
+                    slab.ValueKind == JsonValueKind.Number && slab.GetDouble() > 0))
+                sections.Add("levels[].slab_thickness_mm/native_floor_slabs");
+            if (hostLevels.ValueKind == JsonValueKind.Array &&
+                hostLevels.EnumerateArray().Any(level =>
+                    level.TryGetProperty("voids", out JsonElement voids) &&
+                    voids.ValueKind == JsonValueKind.Array && voids.GetArrayLength() > 0))
+                sections.Add("levels[].voids/slab_openings");
+            if (model.TryGetProperty("vertical_circulation", out JsonElement routes) &&
+                routes.ValueKind == JsonValueKind.Array && routes.GetArrayLength() > 0)
+                sections.Add("vertical_circulation/3d_stair_geometry");
+        }
+
         string[] mep = requestedMep.ToArray();
-        if (mep.Length > 0)
+        if (host == "bimcraft" && mep.Length > 0)
             sections.Add("engineering.services_requested:" + string.Join(",", mep));
         return sections.ToArray();
     }
@@ -1127,9 +1150,7 @@ internal static class Program
                 compiled_payload_json = compiledArchitecture,
                 live_tools = architectureTools,
                 execution_profile = architectureExecutionProfile,
-                untranslated_intent_sections = host == "bimcraft"
-                    ? BimCraftUntranslatedIntentSections(model, requestedMep)
-                    : Array.Empty<string>(),
+                untranslated_intent_sections = UntranslatedBuildingIntentSections(host, model, requestedMep),
                 status = host == "bimcraft"
                     ? bimCraftCommands.Count > 0
                         ? "live_commands_discovered_shared_building_compiler_incomplete"
