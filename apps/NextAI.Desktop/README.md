@@ -15,9 +15,11 @@ are written to a per-user handoff queue. A queued proposal is not native executi
 the native connector must create and validate native objects and write a result receipt.
 
 
-## External reasoning mode
+## Choosing a reasoning mode
 
-Launch the desktop with the `--external-reasoning` argument:
+The workspace header includes a **Local reasoning / External reasoning** selector. Choose Local reasoning to start the bundled NextAI model, or External reasoning to stop the local model runtime and use ChatGPT or another MCP-capable reasoning client. Switching back to Local reasoning creates a fresh local runtime and verifies it before opening the local assistant.
+
+The original `--external-reasoning` launch argument remains available for automation and older shortcuts:
 
 ```powershell
 & ".\NextAI.Desktop.exe" --external-reasoning
