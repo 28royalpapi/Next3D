@@ -93,13 +93,6 @@ class Phase3IfcSourceAuditTests(unittest.TestCase):
         self.assertEqual(system["name"], "Domestic cold water")
         self.assertEqual(system["assigned_member_count"], 1)
         self.assertEqual(system["assigned_member_entity_counts"], {"IFCFLOWSEGMENT": 1})
-        catalogue = result["system_catalogue"]
-        self.assertEqual(catalogue["port_nesting_relationship_count"], 1)
-        self.assertEqual(catalogue["nested_port_count"], 1)
-        self.assertEqual(catalogue["port_parent_entity_counts"], {"IFCFLOWSEGMENT": 1})
-        self.assertEqual(catalogue["service_building_relationship_count"], 1)
-        self.assertEqual(catalogue["systems_linked_to_building_count"], 1)
-        self.assertEqual(catalogue["buildings_linked_to_systems"], ["DigitalHub"])
 
 
     def test_parses_ifc4_distribution_system_predefined_type(self):
@@ -130,8 +123,15 @@ END-ISO-10303-21;"""
         self.assertEqual(system["predefined_type"], "HEATING")
         self.assertEqual(system["assigned_member_count"], 1)
         self.assertEqual(system["assigned_member_entity_counts"], {"IFCFLOWSEGMENT": 1})
+        catalogue = result["system_catalogue"]
+        self.assertEqual(catalogue["port_nesting_relationship_count"], 1)
+        self.assertEqual(catalogue["nested_port_count"], 1)
+        self.assertEqual(catalogue["port_parent_entity_counts"], {"IFCFLOWSEGMENT": 1})
+        self.assertEqual(catalogue["service_building_relationship_count"], 1)
+        self.assertEqual(catalogue["systems_linked_to_building_count"], 1)
+        self.assertEqual(catalogue["buildings_linked_to_systems"], ["DigitalHub"])
 
-    def test_rejects_truncated_ifc_files(self):
+    def test_rejects_truncated_ifc_files):
         with self.assertRaisesRegex(ValueError, "truncated"):
             AUDITOR.parse_ifc_text(FIXTURE.replace("END-ISO-10303-21;", ""), "truncated.ifc")
 
