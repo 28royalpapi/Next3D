@@ -803,6 +803,32 @@ class Phase3ReviewQueueSafeguardTests(unittest.TestCase):
         self.assertFalse(candidate["reviewer"]["approval_claimed"])
         self.assertFalse(candidate["admission"]["positive_training_eligible"])
         self.assertFalse(candidate["admission"]["admitted_to_train_validation_test"])
+        source_cad = candidate["reference_group"]["source_cad"]
+        self.assertEqual(
+            source_cad["dwg_sha256"],
+            "a8a06a5aebf91fd79398b505d299f8becd9e5deee9832603bd813dfc6bd6ab43",
+        )
+        self.assertEqual(
+            source_cad["conversion"]["dxf_sha256"],
+            "ed9fd441c86ba971dd006d77dc92e2168f2cb1ca152d9bd24d76216e813357bf",
+        )
+        self.assertEqual(
+            [item["entities"] for item in source_cad["vector_audit"]["sheets"]],
+            [553, 477],
+        )
+        self.assertEqual(
+            source_cad["vector_audit"]["proposed_local_footprint_mm"],
+            {"width": 9753.6, "depth": 4876.8},
+        )
+        self.assertEqual(
+            source_cad["vector_audit"]["origin_approval_status"],
+            "PROPOSED_NOT_HUMAN_APPROVED",
+        )
+        self.assertEqual(
+            source_cad["vector_audit"]["semantic_classification_status"],
+            "UNMAPPED_VECTOR_PRIMITIVES",
+        )
+        self.assertTrue(candidate["admission"]["positive_training_eligible"] is False)
 
 
 
