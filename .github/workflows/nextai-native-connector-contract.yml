@@ -12,6 +12,7 @@ on:
       - "adapters/universal-host/nextai_host_core.py"
       - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
       - "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py"
+      - "adapters/freecad/NextAIWorkbench/floorplan_builder.py"
       - "scripts/accept_nextai_freecad_native_line.FCMacro"
       - "scripts/validate_nextai_native_connector_acceptance.py"
       - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
@@ -46,6 +47,7 @@ on:
       - "adapters/universal-host/nextai_host_core.py"
       - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
       - "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py"
+      - "adapters/freecad/NextAIWorkbench/floorplan_builder.py"
       - "adapters/dotnet-workspace/NextAI.DotNetWorkspace/**"
       - "adapters/autocad/NextAI.AutoCAD/**"
       - "adapters/revit/NextAI.Revit/**"
@@ -107,7 +109,8 @@ jobs:
             adapters/universal-host/host_handoff.py \
             adapters/universal-host/nextai_host_core.py \
             adapters/freecad/NextAIWorkbench/nextai_panel.py \
-            adapters/freecad/NextAIWorkbench/native_action_dispatcher.py
+            adapters/freecad/NextAIWorkbench/native_action_dispatcher.py \
+            adapters/freecad/NextAIWorkbench/floorplan_builder.py
           python -c "import py_compile; py_compile.compile('scripts/accept_nextai_freecad_native_line.FCMacro', cfile='/tmp/nextai_freecad_acceptance.pyc', doraise=True)"
           python -m py_compile scripts/validate_nextai_native_connector_acceptance.py
 
@@ -261,7 +264,19 @@ jobs:
             mutation_permitted = $false
           }
           $buildingModelJson = ConvertTo-Json -InputObject $buildingIntent -Depth 50 -Compress
-          $proxyMessages[4] = $proxyMessages[4].Replace("__NEXTAI_BUILDING_MODEL__", $buildingModelJson.Replace('"','\"'))
+          $proxyMessages[4] = @{
+            jsonrpc = "2.0"
+            id = 13
+            method = "tools/call"
+            params = @{
+              name = "nextai.request_building_model"
+              arguments = @{
+                host = "autocad"
+                building_model_json = $buildingModelJson
+                action_summary = "CI single-storey building intent compile"
+              }
+            }
+          } | ConvertTo-Json -Depth 60 -Compress
           $proposal = $null
           $buildingProposal = $null
           try {
