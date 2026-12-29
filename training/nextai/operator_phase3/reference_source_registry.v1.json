@@ -644,8 +644,8 @@
         "No model-derived images or action-plan labels have been generated or visually reviewed.",
         "Only the first 80 KB of the 9.0 MB architecture IFC has been inspected; the full storey list and geometry inventory remain unverified. Heating, plumbing and ventilation file contents have not yet been raw-parsed.",
         "Complete pinned-source IFC4 audit now confirms that all four files share B01_OKRD, E00_OKRD and E01_OKRD storeys with matching normalized elevations (basement -3.37 m, ground -0.15 m, first floor 3.75 m). Heating has 42 named systems/1,873 port links; plumbing 19/1,025; ventilation 4/1,310. System-group membership was corrected to use IFC4 RelatingGroup as the final IfcRelAssignsToGroup attribute. Port-to-element relationships remain absent in the parsed files; XY registration and engineering correctness are unverified.",
-        "The complete raw IFC relationship audit (run 52457361858) found 42/19/4 heating/plumbing/ventilation systems, respectively; 4,208 port-to-port relationships, 7,? nested ports, and 65 service-to-building links. IFC RelNests relationships attach distribution ports to owning pipe/fitting/equipment types. These records are structural model metadata, not an engineering validation.",
-        "Eight simplified footprint/section images for ground and first floor were generated in CI artifact 18118486330. They are diagnostic model-derived views, not original 2D drawing sheets; geometry-skipped elements are recorded per view, and they remain unapproved for training."
+        "Eight simplified footprint/section images for ground and first floor were generated in CI artifact 18118486330. They are diagnostic model-derived views, not original 2D drawing sheets; geometry-skipped elements are recorded per view, and they remain unapproved for training.",
+        "The relationship audit reports 8,497 nested distribution ports across the heating/plumbing/ventilation files, with 65/65 systems linked to the DigitalHub building. This is model-relationship evidence, not design or performance verification."
       ],
       "status": "CANDIDATE_PENDING_MODEL_VIEW_REVIEW_AND_HOST_PLAN_REVIEW",
       "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
@@ -789,10 +789,14 @@
               "port_nesting_relationship_count": 1795,
               "nested_port_count": 3760,
               "port_parent_entity_counts": {
-                "IFCPIPESEGMENT": 1628,
-                "IFCFLOWFITTING": 1043,
-                "IFCPUMP": 28,
-                "IFCVALVE": 1061
+                "IFCPIPEFITTING": 1628,
+                "IFCPIPESEGMENT": 1836,
+                "IFCPUMP": 16,
+                "IFCSENSOR": 5,
+                "IFCSPACEHEATER": 126,
+                "IFCTANK": 6,
+                "IFCUNITARYEQUIPMENT": 5,
+                "IFCVALVE": 138
               },
               "service_building_relationship_count": 42,
               "systems_linked_to_building_count": 42,
@@ -869,9 +873,14 @@
               "port_nesting_relationship_count": 992,
               "nested_port_count": 2081,
               "port_parent_entity_counts": {
-                "IFCPIPESEGMENT": 902,
-                "IFCFLOWFITTING": 643,
-                "IFCVALVE": 43
+                "IFCFILTER": 2,
+                "IFCFLOWMETER": 2,
+                "IFCPIPEFITTING": 917,
+                "IFCPIPESEGMENT": 1008,
+                "IFCSANITARYTERMINAL": 96,
+                "IFCUNITARYEQUIPMENT": 48,
+                "IFCVALVE": 6,
+                "IFCWASTETERMINAL": 2
               },
               "service_building_relationship_count": 19,
               "systems_linked_to_building_count": 19,
@@ -947,10 +956,17 @@
               "port_nesting_relationship_count": 1310,
               "nested_port_count": 2656,
               "port_parent_entity_counts": {
-                "IFCDUCTSEGMENT": 1174,
-                "IFCFLOWFITTING": 702,
-                "IFCDAMPER": 131,
-                "IFCFAN": 44
+                "IFCAIRTERMINAL": 149,
+                "IFCAIRTOAIRHEATRECOVERY": 4,
+                "IFCCOIL": 9,
+                "IFCDAMPER": 62,
+                "IFCDUCTFITTING": 1115,
+                "IFCDUCTSEGMENT": 1296,
+                "IFCDUCTSILENCER": 4,
+                "IFCFAN": 6,
+                "IFCFILTER": 4,
+                "IFCHUMIDIFIER": 4,
+                "IFCINTERCEPTOR": 3
               },
               "service_building_relationship_count": 4,
               "systems_linked_to_building_count": 4,
@@ -997,7 +1013,7 @@
               "portConnectionRelationships": 1873,
               "nestedPortRelationships": 1795,
               "nestedPorts": 3760,
-              "serviceBuildingRelationships": 42
+              "systemsLinkedToBuilding": 42
             },
             "plumbing": {
               "systems": 19,
@@ -1005,7 +1021,7 @@
               "portConnectionRelationships": 1025,
               "nestedPortRelationships": 992,
               "nestedPorts": 2081,
-              "serviceBuildingRelationships": 19
+              "systemsLinkedToBuilding": 19
             },
             "ventilation": {
               "systems": 4,
@@ -1013,15 +1029,16 @@
               "portConnectionRelationships": 1310,
               "nestedPortRelationships": 1310,
               "nestedPorts": 2656,
-              "serviceBuildingRelationships": 4
+              "systemsLinkedToBuilding": 4
             }
           },
           "interpretation": [
-            "IfcRelConnectsPorts relationships connect service distribution ports to other ports.",
-            "IfcRelNests relationships attach multiple distribution ports to owning elements; counts and parent entity types are recorded per file.",
-            "IfcRelServicesBuildings links all 65 named service systems to the same DigitalHub IfcBuilding.",
-            "These relationships provide stronger structural evidence of system membership and component-port attachment, but do not certify end-to-end flow continuity, physical connectivity, design adequacy or engineering compliance."
-          ]
+            "All 65 named service systems are related to the same IFC building named DigitalHub through IfcRelServicesBuildings.",
+            "IfcRelConnectsPorts records port-to-port relationships; IfcRelNests records distribution ports nested under owning components. Parent entity type counts are recorded per model.",
+            "These IFC relationship records make the service groups materially more useful for planning supervision, but do not prove design adequacy, load/capacity, end-to-end operational performance or code compliance."
+          ],
+          "total_nested_ports": 8497,
+          "total_systems_linked_to_building": 65
         }
       },
       "target_storeys_by_file": {
@@ -1050,7 +1067,7 @@
         "ifcopenshell_version": "0.9.0.post1",
         "geometry_mode": {
           "architecture": "horizontal_section_1m_above_storey",
-          "mep": "simplified_xy_component_footprint"
+          "mep": "shapely_component_footprint_outline_union_2mm_tolerance"
         },
         "views": [
           {
@@ -1058,88 +1075,104 @@
             "discipline": "architecture",
             "storey": "E00_OKRD",
             "elevation_m": -0.15,
-            "segments": 3952,
-            "geometry_success": 288,
-            "skipped": 26,
-            "assigned_products": 324,
-            "sha256": "f9dd..."
+            "segments": 5777,
+            "geometry_success": 166,
+            "skipped": 31,
+            "assigned_products": 340,
+            "image_file": "architecture-e00_okrd.png",
+            "image_sha256": "4f68674510d8dcaf8f37517714aaf3c2c92df77f984625efb995188f8f27356c",
+            "image_bytes": 159871
           },
           {
             "file": "arc.ifc",
             "discipline": "architecture",
             "storey": "E01_OKRD",
             "elevation_m": 3.75,
-            "segments": 5989,
-            "geometry_success": 342,
-            "skipped": 31,
-            "assigned_products": 418,
-            "sha256": "f3c6..."
+            "segments": 5178,
+            "geometry_success": 172,
+            "skipped": 50,
+            "assigned_products": 234,
+            "image_file": "architecture-e01_okrd.png",
+            "image_sha256": "999665a8e33d2624f29310c3fd82b78f4f768227be71f4fe44a559a6b40c40c7",
+            "image_bytes": 166321
           },
           {
             "file": "heating.ifc",
             "discipline": "heating",
             "storey": "E00_OKRD",
             "elevation_m": -0.15,
-            "segments": 5014,
-            "geometry_success": 649,
-            "skipped": 83,
+            "segments": 6349,
+            "geometry_success": 732,
+            "skipped": 0,
             "assigned_products": 732,
-            "sha256": "c0e1..."
+            "image_file": "mep-heating-e00_okrd.png",
+            "image_sha256": "42e3e965d3d4a7e85c442d8a68f80f54bfcce91cc4d6bf4a3b3b0bd178b5a9c6",
+            "image_bytes": 105645
           },
           {
             "file": "heating.ifc",
             "discipline": "heating",
             "storey": "E01_OKRD",
             "elevation_m": 3.75,
-            "segments": 7041,
-            "geometry_success": 690,
-            "skipped": 71,
+            "segments": 6609,
+            "geometry_success": 761,
+            "skipped": 0,
             "assigned_products": 761,
-            "sha256": "42ac..."
+            "image_file": "mep-heating-e01_okrd.png",
+            "image_sha256": "4ef396fe5c93d5e9a23a0729f1b554c4d1549e1c3b704070b2437d4290dcf19c",
+            "image_bytes": 106999
           },
           {
             "file": "plumbing.ifc",
             "discipline": "plumbing",
             "storey": "E00_OKRD",
             "elevation_m": -0.15,
-            "segments": 2821,
-            "geometry_success": 449,
-            "skipped": 116,
+            "segments": 7128,
+            "geometry_success": 565,
+            "skipped": 0,
             "assigned_products": 565,
-            "sha256": "dfb4..."
+            "image_file": "mep-plumbing-e00_okrd.png",
+            "image_sha256": "d7cc8e73d432c08ba01c146321963108f5a69e29d43b0b8b61908264cf7413e0",
+            "image_bytes": 129482
           },
           {
             "file": "plumbing.ifc",
             "discipline": "plumbing",
             "storey": "E01_OKRD",
             "elevation_m": 3.75,
-            "segments": 3155,
-            "geometry_success": 288,
-            "skipped": 57,
+            "segments": 4081,
+            "geometry_success": 345,
+            "skipped": 0,
             "assigned_products": 345,
-            "sha256": "b467..."
+            "image_file": "mep-plumbing-e01_okrd.png",
+            "image_sha256": "0bbeadfb838b71f27a3293aa125345ced153745f1b391ac699216a6be65c336a",
+            "image_bytes": 121377
           },
           {
             "file": "ventilation.ifc",
             "discipline": "ventilation",
             "storey": "E00_OKRD",
             "elevation_m": -0.15,
-            "segments": 4268,
-            "geometry_success": 522,
-            "skipped": 94,
+            "segments": 5685,
+            "geometry_success": 616,
+            "skipped": 0,
             "assigned_products": 616,
-            "sha256": "2f41..."
+            "image_file": "mep-ventilation-e00_okrd.png",
+            "image_sha256": "c33a5c3f40955efb09e8bfd908afa6ab26c735de97d4e127fd1bfef2d131edaa",
+            "image_bytes": 162180
           },
           {
             "file": "ventilation.ifc",
             "discipline": "ventilation",
             "storey": "E01_OKRD",
             "elevation_m": 3.75,
-            "segments": 3812,
-            "geometry_success": 513,
-            "skipped": 79,
+            "segments": 5578,
+            "geometry_success": 592,
+            "skipped": 0,
             "assigned_products": 592,
-            "sha256": "1fc8..."
+            "image_file": "mep-ventilation-e01_okrd.png",
+            "image_sha256": "0513583881072f2dfdca8dbe8140063bedb6f4874a9d8c03a889fd5247bb287c",
+            "image_bytes": 160236
           }
         ],
         "artifact_files": [
@@ -1155,7 +1188,9 @@
           "phase3-ifc-digitalhub-views/mep-ventilation-e01_okrd.png"
         ],
         "positive_training_eligible": false,
-        "review_status": "PENDING_USER_VISUAL_APPROVAL_AND_NATIVE_PLAN_REVIEW"
+        "review_status": "PENDING_USER_VISUAL_APPROVAL_AND_NATIVE_PLAN_REVIEW",
+        "report_sha256": "d20b88c12700a3fa26ca1de941a7ddae77eac034d86160dac816bfa8c675cd48",
+        "visual_review": "A first internal visual inspection of the contact sheet found the architecture plans readable; heating and ventilation show floor-level networks; plumbing is localised around wet/service zones. The images remain diagnostic model-derived views and require user/human approval before training."
       }
     },
     {
@@ -1593,5 +1628,5 @@
     "Capture successful host-native action receipts, before/after state chains, geometry or semantic validation, real undo where applicable, and save/close/reopen verification.",
     "Do not launch Phase 3 until Phase 2 step 10000 and adapter fingerprint are receipt-verified and every Phase 3 data gate passes."
   ],
-  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed.\n\n2026-12-29: Registered IFC-Bench Sixty5 as a candidate-only multidisciplinary reference model. Its licence, source revision, per-file LFS OIDs/sizes, storey metadata and QA limitations are recorded. It is not a drawing-sheet pack and is not admitted to planning supervision or positive training.\n\n2026-12-29: Added four more IFC-Bench model-set candidates after inspecting project-specific model cards, licence files, source file sizes and immutable object IDs: RWTH DigitalHub (MIT), buildingSMART Duplex (CC BY 4.0), buildingSMART Dental Clinic (CC BY 4.0), and West Riverside Hospital (CC BY 3.0). Each is model-only and remains excluded from training pending raw IFC inspection, a defined image-view extraction process and user visual approval.\n\n2026-12-29: Completed pinned Duplex IFC STEP source audit in CI run 52452363696. Full source file SHA-256 values, schema, units, entity totals, per-storey elevations and direct containment counts are recorded under raw_source_inspection. Candidate remains reference-only and positive_training_eligible=false.\n\n2026-12-29: Added raw IFC system-group/port-link result for Duplex from audit run 52454304531. Both arc.ifc and mep.ifc have zero system groups and zero port connection relationships. The MEP file remains flow-element geometry only; do not claim connected service-system supervision.\n\n2026-12-29: Complete IFC-Bench DigitalHub source audit passed in CI run 52455206094 (artifact 18117701390). All four pinned IFC4 files, SHA-256 values, units, storey coverage, systems, system-group membership and port connection counts are recorded. Target floors E00_OKRD and E01_OKRD are aligned by normalized elevation across all files. Candidate remains reference-only; no view images or action-plan labels are admitted.\n\n2026-12-29: Updated DigitalHub with the complete IFC4 relationship audit and the eight model-derived review images from run 52457361858 / artifact 18118486330. Added per-file nested-port/owning-element and service-to-building counts, view extraction segment counts and artifact paths. Candidate remains excluded from positive training pending human review and native plan review."
+  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed.\n\n2026-12-29: Registered IFC-Bench Sixty5 as a candidate-only multidisciplinary reference model. Its licence, source revision, per-file LFS OIDs/sizes, storey metadata and QA limitations are recorded. It is not a drawing-sheet pack and is not admitted to planning supervision or positive training.\n\n2026-12-29: Added four more IFC-Bench model-set candidates after inspecting project-specific model cards, licence files, source file sizes and immutable object IDs: RWTH DigitalHub (MIT), buildingSMART Duplex (CC BY 4.0), buildingSMART Dental Clinic (CC BY 4.0), and West Riverside Hospital (CC BY 3.0). Each is model-only and remains excluded from training pending raw IFC inspection, a defined image-view extraction process and user visual approval.\n\n2026-12-29: Completed pinned Duplex IFC STEP source audit in CI run 52452363696. Full source file SHA-256 values, schema, units, entity totals, per-storey elevations and direct containment counts are recorded under raw_source_inspection. Candidate remains reference-only and positive_training_eligible=false.\n\n2026-12-29: Added raw IFC system-group/port-link result for Duplex from audit run 52454304531. Both arc.ifc and mep.ifc have zero system groups and zero port connection relationships. The MEP file remains flow-element geometry only; do not claim connected service-system supervision.\n\n2026-12-29: Complete IFC-Bench DigitalHub source audit passed in CI run 52455206094 (artifact 18117701390). All four pinned IFC4 files, SHA-256 values, units, storey coverage, systems, system-group membership and port connection counts are recorded. Target floors E00_OKRD and E01_OKRD are aligned by normalized elevation across all files. Candidate remains reference-only; no view images or action-plan labels are admitted.\n\n2026-12-29: Updated DigitalHub with the complete IFC4 relationship audit and the eight model-derived review images from run 52457361858 / artifact 18118486330. Added per-file nested-port/owning-element and service-to-building counts, view extraction segment counts and artifact paths. Candidate remains excluded from positive training pending human review and native plan review.\n\n2026-12-29: Corrected and completed DigitalHub relationship and view metadata using the downloaded CI artifact 18118486330. It records per-file port nesting/parent types, 65 service-to-building links, 8,497 nested distribution ports, exact hashes and byte sizes of all 8 PNGs, geometry counts and report SHA-256. View images are simplified model-derived diagnostics, not admitted training assets."
 }
