@@ -15,7 +15,8 @@
     "roof",
     "engineering",
     "three_dimensional_intent",
-    "uncertainty_register"
+    "uncertainty_register",
+    "planning_disposition"
   ],
   "properties": {
     "contract_version": {
@@ -406,6 +407,12 @@
             "overhang_mm": {
               "type": "number",
               "minimum": 0
+            },
+            "ridge_direction": {
+              "enum": [
+                "x",
+                "y"
+              ]
             }
           }
         },
@@ -415,8 +422,80 @@
             "reviewed",
             "approved"
           ]
+        },
+        "plot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "width_mm",
+            "depth_mm"
+          ],
+          "properties": {
+            "width_mm": {
+              "type": "number",
+              "minimum": 1500,
+              "maximum": 100000
+            },
+            "depth_mm": {
+              "type": "number",
+              "minimum": 1500,
+              "maximum": 100000
+            }
+          }
+        },
+        "floor_plate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x_mm",
+            "y_mm",
+            "width_mm",
+            "depth_mm"
+          ],
+          "properties": {
+            "x_mm": {
+              "type": "number",
+              "minimum": 0
+            },
+            "y_mm": {
+              "type": "number",
+              "minimum": 0
+            },
+            "width_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "depth_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "plot"
+                ]
+              },
+              {
+                "required": [
+                  "floor_plate"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "plot",
+              "floor_plate"
+            ]
+          }
+        }
+      ]
     },
     "gridAxis": {
       "type": "object",
@@ -786,7 +865,32 @@
           }
         }
       },
-      "description": "MEP outputs require a declared jurisdiction and appropriate design basis. Structural engineering is outside this product scope."
+      "description": "MEP outputs require a declared jurisdiction and appropriate design basis. Structural engineering is outside this product scope.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "services_requested": {
+                "contains": {
+                  "enum": [
+                    "electrical",
+                    "mechanical",
+                    "plumbing"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "services_requested"
+            ]
+          },
+          "then": {
+            "required": [
+              "jurisdiction"
+            ]
+          }
+        }
+      ]
     },
     "mepIntent": {
       "type": "object",
@@ -939,8 +1043,7 @@
             "confirmed",
             "derived",
             "proposed",
-            "assumed",
-            "unknown"
+            "assumed"
           ]
         },
         "source": {
@@ -951,7 +1054,8 @@
           "minimum": 0,
           "maximum": 1
         }
-      }
+      },
+      "description": "Unknown dimensions belong in uncertainty_register with a specific question; do not assign a numeric value to an unknown measurement."
     },
     "uncertainty": {
       "type": "object",
