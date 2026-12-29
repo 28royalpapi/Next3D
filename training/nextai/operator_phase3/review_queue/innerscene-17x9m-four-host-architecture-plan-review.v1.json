@@ -18,10 +18,23 @@
       "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png"
     ],
     "user_approval": "USER_APPROVED_FOR_REFERENCE_PREVIEW_USE_2026-12-24",
-    "source_image_sha256_status": "RECOMPUTE_FROM_IMMUTABLE_IMAGE_BYTES_DURING_DATASET_ASSEMBLY",
+    "source_image_sha256_status": "VERIFIED_FROM_COMMITTED_IMAGE_BYTES_2026-12-29",
     "confirmed_requirements_status": "PENDING_HUMAN_CONFIRMATION",
     "confirmed_requirements_sha256": null,
-    "split": null
+    "split": null,
+    "source_images": [
+      {
+        "sheet": "A-201",
+        "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png",
+        "sha256": "8f352112bd7db718362c9938b332416bdf62ad17d1739decfaad0165e505f64e"
+      },
+      {
+        "sheet": "A-202",
+        "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png",
+        "sha256": "6ac68a05fffad24dd08dd216af65314453844255df3d8b18f952fb615bf3e31b"
+      }
+    ],
+    "source_bundle_sha256_status": "COMPUTE_USING_CANONICAL_REFERENCE_BUNDLE_FUNCTION_DURING_JSONL_ASSEMBLY"
   },
   "proposed_scope": {
     "task_family": "architectural_plan_interpretation",
