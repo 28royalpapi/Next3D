@@ -213,11 +213,11 @@ public sealed class NativeToolPaletteWindow : Window
             {
                 string host = ReadString(item, "host");
                 string id = ReadString(item, "tool_id");
-                string version = ReadString(item, "schema_version");
+                string schemaVersion = ReadString(item, "schema_version");
                 string hash = ReadString(item, "schema_sha256");
                 if (!string.Equals(host, hostId, StringComparison.Ordinal) ||
                     !id.StartsWith(hostId + ".", StringComparison.Ordinal) ||
-                    version.Length == 0 || hash.Length != 64 ||
+                    schemaVersion.Length == 0 || hash.Length != 64 ||
                     !item.TryGetProperty("schema", out JsonElement schema) ||
                     schema.ValueKind != JsonValueKind.Object)
                     continue;
@@ -225,7 +225,7 @@ public sealed class NativeToolPaletteWindow : Window
                 {
                     HostId = hostId,
                     ToolId = id,
-                    SchemaVersion = version,
+                    SchemaVersion = schemaVersion,
                     SchemaHash = hash,
                     ReadOnly = item.TryGetProperty("read_only", out JsonElement ro) &&
                         ro.ValueKind == JsonValueKind.True,
