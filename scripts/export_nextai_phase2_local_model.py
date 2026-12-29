@@ -21,6 +21,7 @@ WORKFLOW_RUN_ID = 51989513087
 ARTIFACT_SHA256 = "241bb6598f5f67f370da7bbdba6f8cfbaa2ad004a0fd3626cf88cbdaa5c9c0d6"
 ADAPTER_SHA256 = "3c4631b2a3fc7f1b4760c17bff5717baf88db976e12816b295b6177d343f6b74"
 ADAPTER_CONFIG_SHA256 = "50b81cafc1ded836085dfa11bd19c9cad99ffd5263dc7fa063508e7ab58e8734"
+PHASE1_ADAPTER_WEIGHTS_SHA256 = "ddfc498ee1b900c7e585c5cef9db8f2006471052d07eebeee642f81acd20a971"
 OUTPUT_PREFIX = "phase2-kernel-output/nextai-four-host-operator-resume-5200/training-output/"
 ADAPTER_PREFIX = OUTPUT_PREFIX + "adapter/"
 MAX_MODEL_BYTES = 1_500_000_000
@@ -113,12 +114,25 @@ def validate_phase2_evidence(
         raise ExportGateError("Cumulative Phase 1 + Phase 2 lineage must equal 16,000 steps.")
     if training_result.get("phase2_resume_optimizer_state_restored") is not True:
         raise ExportGateError("Phase 2 optimizer/scheduler/RNG/scaler resume evidence is missing.")
-    if training_result.get("vision_encoder_lora_adapted") is not True:
-        raise ExportGateError("Phase 2 did not record a trainable vision LoRA path.")
+    if training_result.get("vision_encoder_lora_adapted") is not True or training_result.get("vision_encoder_weights_frozen") is not False:
+        raise ExportGateError("Phase 2 did not record trainable vision LoRA weights.")
     if training_result.get("test_set_used_for_training") is not False:
         raise ExportGateError("Held-out test data must not be used for gradient updates.")
     if training_result.get("data_integrity", {}).get("status") != "PASS":
         raise ExportGateError("Phase 2 split-integrity evidence did not pass.")
+    if (
+        int(training_result.get("train_records", 0)) != 11454
+        or int(training_result.get("validation_records", 0)) != 1667
+        or int(training_result.get("held_out_test_records", 0)) != 1572
+    ):
+        raise ExportGateError("The Phase 2 train/validation/held-out split counts do not match provenance.")
+    splits = training_result.get("data_integrity", {}).get("splits", {})
+    if {
+        "train": int(splits.get("train", {}).get("records", 0)),
+        "validation": int(splits.get("validation", {}).get("records", 0)),
+        "test": int(splits.get("test", {}).get("records", 0)),
+    } != {"train": 11454, "validation": 1667, "test": 1572}:
+        raise ExportGateError("Phase 2 split-integrity record counts are incomplete or inconsistent.")
 
     fingerprint = training_config.get("initial_adapter_fingerprint") or {}
     if training_config.get("phase") != "operator_phase2":
@@ -131,6 +145,13 @@ def validate_phase2_evidence(
         raise ExportGateError("Training config base model does not match the pinned model.")
     if fingerprint.get("base_model_name_or_path") != BASE_MODEL:
         raise ExportGateError("Phase 1 adapter fingerprint points to a different base model.")
+    if fingerprint.get("adapter_config_sha256") != ADAPTER_CONFIG_SHA256:
+        raise ExportGateError("Phase 1 adapter configuration fingerprint is not the pinned lineage.")
+    if fingerprint.get("adapter_weights_sha256") != PHASE1_ADAPTER_WEIGHTS_SHA256:
+        raise ExportGateError("Phase 1 adapter weights fingerprint is not the pinned lineage.")
+    result_fingerprint = training_result.get("initial_adapter_fingerprint") or {}
+    if result_fingerprint != fingerprint:
+        raise ExportGateError("Training result and saved config disagree about the Phase 1 starting adapter.")
 
     if resume_receipt.get("status") != "PASS":
         raise ExportGateError("The Phase 2 resume receipt is not PASS.")
@@ -178,6 +199,12 @@ def verify_and_extract(artifact_zip: Path, output_dir: Path) -> dict[str, Any]:
             "training-output/phase2-resume-receipt.json": _unique_member(names, OUTPUT_PREFIX + "phase2-resume-receipt.json"),
             "adapter/adapter_config.json": _unique_member(names, ADAPTER_PREFIX + "adapter_config.json"),
             "adapter/adapter_model.safetensors": _unique_member(names, ADAPTER_PREFIX + "adapter_model.safetensors"),
+            "checkpoint-10000/adapter_config.json": _unique_member(
+                names, OUTPUT_PREFIX + "checkpoints/checkpoint-10000/adapter_config.json"
+            ),
+            "checkpoint-10000/adapter_model.safetensors": _unique_member(
+                names, OUTPUT_PREFIX + "checkpoints/checkpoint-10000/adapter_model.safetensors"
+            ),
         }
         result_bytes = archive.read(required["training-output/training_result.json"])
         config_evidence_bytes = archive.read(required["training-output/training_config.json"])
@@ -200,6 +227,10 @@ def verify_and_extract(artifact_zip: Path, output_dir: Path) -> dict[str, Any]:
             raise ExportGateError("Phase 2 adapter_config.json SHA-256 does not match provenance.")
         if sha256_bytes(weights_bytes) != ADAPTER_SHA256:
             raise ExportGateError("Phase 2 adapter_model.safetensors SHA-256 does not match provenance.")
+        if sha256_bytes(archive.read(required["checkpoint-10000/adapter_config.json"])) != ADAPTER_CONFIG_SHA256:
+            raise ExportGateError("The step-10,000 checkpoint adapter config does not match the final adapter.")
+        if sha256_bytes(archive.read(required["checkpoint-10000/adapter_model.safetensors"])) != ADAPTER_SHA256:
+            raise ExportGateError("The step-10,000 checkpoint weights do not match the final adapter.")
         validate_phase2_evidence(adapter_config, training_result, training_config, resume_receipt)
 
         adapter_dir = output_dir / "adapter"
