@@ -401,6 +401,13 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _send.Content = busy ? "Working…" : "Send";
     }
 
+    public void SetPromptText(string prompt)
+    {
+        _input.Text = prompt ?? string.Empty;
+        _input.Focus();
+        _input.CaretIndex = _input.Text.Length;
+    }
+
     private void OpenNativeToolPalette()
     {
         string context = "";
@@ -420,7 +427,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             _hostId,
             _hostVersion,
             context,
-            prompt =>
+            (selectedHostId, prompt) =>
             {
                 _input.Text = prompt;
                 _input.Focus();
