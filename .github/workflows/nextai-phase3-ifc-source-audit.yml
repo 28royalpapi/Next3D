@@ -14,8 +14,10 @@ on:
       - nextai-phase3-action-planning-20261228
     paths:
       - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py"
       - "training/nextai/operator_phase3/reference_source_registry.v1.json"
       - "tests/nextai/test_phase3_ifc_source_audit.py"
+      - "tests/nextai/test_phase3_ifc_candidate_plan_views.py"
       - ".github/workflows/nextai-phase3-ifc-source-audit.yml"
   workflow_dispatch:
 
@@ -66,6 +68,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nextai-phase3-duplex-ifc-source-audit
-          path: |\n            phase3-ifc-source-audit/duplex-source-audit.json\n            phase3-ifc-candidate-views/**
+          path: |
+            phase3-ifc-source-audit/duplex-source-audit.json
+            phase3-ifc-candidate-views/**
           if-no-files-found: warn
           retention-days: 30
