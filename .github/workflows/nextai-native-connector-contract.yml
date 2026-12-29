@@ -23,6 +23,7 @@ on:
       - "apps/NextAI.McpServer/**"
       - "scripts/export_nextai_phase2_local_model.py"
       - "tests/next-ai/test_nextai_phase2_export.py"
+      - "tests/next-ai/fixtures/**"
       - "tests/universal-host/test_native_action_handoff.py"
       - "tests/universal-host/test_sketch_reconstruction.py"
       - "tests/universal-host/test_building_model_intent.py"
@@ -171,10 +172,11 @@ jobs:
           } | ConvertTo-Json -Depth 50 -Compress
           $messages += $sketchContractCall
           $messages += $sketchPreviewCall
+          $buildingModelJson = Get-Content "tests/next-ai/fixtures/building-model-intent-ci.json" -Raw
           $executionPlanCall = @{
             jsonrpc = "2.0"; id = 10; method = "tools/call"
-            params = @{ name = "nextai.inspect_building_execution_plan"; arguments = @{ host = "autocad"; building_model_json = "{}" } }
-          } | ConvertTo-Json -Depth 20 -Compress
+            params = @{ name = "nextai.inspect_building_execution_plan"; arguments = @{ host = "autocad"; building_model_json = $buildingModelJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
           $messages += $executionPlanCall
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
@@ -219,7 +221,10 @@ jobs:
           if ($sketchGeometry.wall_centerline_segments.Count -ne 4 -or $sketchGeometry.auxiliary_strokes.Count -ne 1 -or $sketchGeometry.topology.connected_components -ne 1) { throw "Sketch geometry normalisation did not preserve the closed wall outline and separate door trace." }
           if ($sketchGeometry.confirmed_specification.wall_thickness_mm -ne 200 -or $sketchGeometry.requires_human_review -ne $true -or $sketchGeometry.mutation_permitted -ne $false -or $sketchGeometry.native_action_plan_ready -ne $false) { throw "Sketch geometry preview did not preserve review-only mutation safeguards." }
           if ($sketchGeometry.source_image.sha256_format_validated -ne $true -or $sketchGeometry.source_image.source_file_bytes_verified -ne $false) { throw "Sketch source hash provenance verification status is not explicit." }
-          if ($responses[9].id -ne 10 -or -not $responses[9].result.isError) { throw "Building execution-plan inspection did not fail closed on an incomplete building model." }
+          $executionPlan = $responses[9].result.structuredContent
+          if ($responses[9].id -ne 10 -or $responses[9].result.isError -or $executionPlan.schema_version -ne "nextai.building-execution-plan.v1") { throw "Building execution-plan preflight did not return a valid read-only plan." }
+          if ($executionPlan.mutation_permitted -ne $false -or $executionPlan.architecture.compiled_payload_json -eq $null) { throw "Building execution-plan preflight did not compile the architectural payload safely." }
+          if ("electrical" -notin $executionPlan.mep.requested_disciplines -or $executionPlan.mep.available -ne $false) { throw "Building execution-plan preflight did not keep MEP as a separate, unavailable live-host action in CI." }
           Write-Host "NEXTAI_BUILDING_EXECUTION_PLAN_PREFLIGHT=PASS"
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
           Write-Host "NEXTAI_SKETCH_GEOMETRY_NORMALISER=PASS"
