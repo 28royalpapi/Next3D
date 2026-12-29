@@ -647,7 +647,7 @@
         "Eight simplified footprint/section images for ground and first floor were generated in CI artifact 18118486330. They are diagnostic model-derived views, not original 2D drawing sheets; geometry-skipped elements are recorded per view, and they remain unapproved for training.",
         "The relationship audit reports 8,497 nested distribution ports across the heating/plumbing/ventilation files, with 65/65 systems linked to the DigitalHub building. This is model-relationship evidence, not design or performance verification."
       ],
-      "status": "CANDIDATE_PENDING_MODEL_VIEW_REVIEW_AND_HOST_PLAN_REVIEW",
+      "status": "TECHNICAL_VISUAL_REVIEW_COMPLETE_NOT_APPROVED",
       "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
       "positive_training_eligible": false,
       "raw_source_inspection": {
@@ -1191,7 +1191,30 @@
         "review_status": "PENDING_USER_VISUAL_APPROVAL_AND_NATIVE_PLAN_REVIEW",
         "report_sha256": "d20b88c12700a3fa26ca1de941a7ddae77eac034d86160dac816bfa8c675cd48",
         "visual_review": "A first internal visual inspection of the contact sheet found the architecture plans readable; heating and ventilation show floor-level networks; plumbing is localised around wet/service zones. The images remain diagnostic model-derived views and require user/human approval before training."
-      }
+      },
+      "visual_review": {
+        "status": "AI_ASSISTED_TECHNICAL_VISUAL_REVIEW_COMPLETE_HUMAN_APPROVAL_PENDING",
+        "review_file": "training/nextai/operator_phase3/reference_images/DIGITALHUB_MODEL_DERIVED_VIEW_TECHNICAL_REVIEW_2026-12-29.md",
+        "dispositions": {
+          "architecture_E00": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
+          "architecture_E01": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
+          "ventilation_E00": "CONDITIONAL_DISCIPLINE_GEOMETRY_CANDIDATE",
+          "ventilation_E01": "CONDITIONAL_WEAK_STANDALONE_CANDIDATE",
+          "heating_E00": "WEAK_STANDALONE_CANDIDATE",
+          "heating_E01": "WEAK_STANDALONE_CANDIDATE",
+          "plumbing_E00": "WEAK_STANDALONE_CANDIDATE",
+          "plumbing_E01": "WEAK_STANDALONE_CANDIDATE"
+        },
+        "limitations": [
+          "No electrical IFC source model.",
+          "No original 2D drawing sheets.",
+          "Cross-file XY registration and service-to-room alignment not independently certified.",
+          "No IfcSpace room identities in the reviewed selection."
+        ]
+      },
+      "review_notes": [
+        "AI-assisted visual triage completed 2026-12-29. Ventilation is the strongest service projection; heating/plumbing are weak standalone images. This model set lacks electrical and is not a complete eight-sheet MEP package."
+      ]
     },
     {
       "id": "ifc-bench-duplex-twin-houses",
@@ -1246,7 +1269,7 @@
         "A complete pinned-source CI audit has now parsed both files and confirmed that architecture and combined MEP Level 1, Level 2 and Roof storey elevations align (0.0 m, 3.1 m and 6.0 m). The MEP file directly contains 419 items at Level 1 and 339 at Level 2. This still does not establish separate electrical/plumbing/HVAC discipline completeness, visual registration or native reconstruction.",
         "The complete raw IFC2X3 audit found zero IFC system groups and zero IFC port connection relationships in both files. It contains 427 IfcFlowSegment, 358 IfcFlowFitting and 14 IfcFlowController instances, but does not prove named or connected service systems."
       ],
-      "status": "CANDIDATE_PENDING_GEOMETRY_VISUAL_REVIEW_AND_HOST_PLAN_REVIEW",
+      "status": "TECHNICAL_VISUAL_REVIEW_COMPLETE_NOT_APPROVED",
       "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
       "positive_training_eligible": false,
       "raw_source_inspection": {
@@ -1415,7 +1438,25 @@
         ],
         "complete_source_file_read": true,
         "positive_training_eligible": false
-      }
+      },
+      "visual_review": {
+        "status": "AI_ASSISTED_TECHNICAL_VISUAL_REVIEW_COMPLETE_HUMAN_APPROVAL_PENDING",
+        "review_file": "training/nextai/operator_phase3/reference_images/DUPLEX_MODEL_DERIVED_VIEW_TECHNICAL_REVIEW_2026-12-29.md",
+        "dispositions": {
+          "architecture_level_1": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
+          "architecture_level_2": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
+          "combined_mep_level_1": "EXCLUDED_FRAGMENTED_CLUTTERED",
+          "combined_mep_level_2": "EXCLUDED_FRAGMENTED_CLUTTERED"
+        },
+        "limitations": [
+          "Model-derived section/projection, not source-authored 2D sheets.",
+          "Original dimensions and annotations are absent.",
+          "Combined MEP lacks reliable discipline separation and is not an eight-sheet package."
+        ]
+      },
+      "review_notes": [
+        "AI-assisted visual triage completed 2026-12-29. Architecture views remain conditional; combined MEP views excluded. No human or user visual approval is claimed."
+      ]
     },
     {
       "id": "ifc-bench-dental-clinic",
@@ -1672,7 +1713,7 @@
         "Only the IFC4 variants are selected here to avoid mixing schemas; the IFC2X3 files are intentionally excluded from this candidate subset.",
         "Derived views are not positive planning data unless separately reviewed and admitted."
       ],
-      "status": "SOURCE_HASHES_AND_COMMON_LEVELS_PINNED_PENDING_GEOMETRY_ALIGNMENT_AND_VISUAL_REVIEW",
+      "status": "TECHNICAL_VISUAL_REVIEW_COMPLETE_NOT_APPROVED",
       "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
       "positive_training_eligible": false,
       "target_storeys_by_file": {
@@ -1722,10 +1763,35 @@
       },
       "review_notes": [
         "The first architecture horizontal section at storey elevation +1.0 m produced no intersecting geometry in the IFC4 source. The focused view workflow therefore tests an explicit XY-footprint projection for architecture; this is a model-derived review mode, not an authored floor plan. The output must remain ineligible until visually reviewed.",
-        "Diagnostic MEP context overlays are generated by placing the service discipline's own IFC world-coordinate projection over the same-storey architecture footprint, with both source hashes printed on the image. The 1.0 m tolerance is used only for the bounding-box endpoint-containment diagnostic; it is not an alignment correction or engineering coordination approval."
+        "Diagnostic MEP context overlays are generated by placing the service discipline's own IFC world-coordinate projection over the same-storey architecture footprint, with both source hashes printed on the image. The 1.0 m tolerance is used only for the bounding-box endpoint-containment diagnostic; it is not an alignment correction or engineering coordination approval.",
+        "The eight standalone West Riverside views have completed AI-assisted technical visual triage. Architecture and HVAC Level 1 remain conditional candidates; plumbing is excluded as a whole-floor visual; electrical is only a narrow device-location candidate. The new architecture-context overlay run is pending review. No image is training eligible."
       ],
       "architecture_context_overlay": true,
-      "context_alignment_tolerance_m": 1
+      "context_alignment_tolerance_m": 1,
+      "visual_review": {
+        "status": "AI_ASSISTED_TECHNICAL_VISUAL_REVIEW_COMPLETE_CONTEXT_OVERLAY_REVIEW_PENDING",
+        "review_file": "training/nextai/operator_phase3/reference_images/WEST_RIVERSIDE_MODEL_DERIVED_VIEW_TECHNICAL_REVIEW_2026-12-29.md",
+        "extraction_run_id": 52467258803,
+        "extraction_artifact_id": 18122313420,
+        "dispositions": {
+          "architecture_level_1": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
+          "architecture_level_2": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
+          "hvac_level_1": "CONDITIONAL_DISCIPLINE_GEOMETRY_CANDIDATE",
+          "hvac_level_2": "WEAK_STANDALONE_CANDIDATE",
+          "plumbing_level_1": "EXCLUDED_FROM_POSITIVE_WHOLE_FLOOR_VISUAL_TRAINING",
+          "plumbing_level_2": "EXCLUDED_FROM_POSITIVE_WHOLE_FLOOR_VISUAL_TRAINING",
+          "electrical_level_1": "DEVICE_LOCATION_ONLY_CANDIDATE_NOT_CIRCUIT_PLAN",
+          "electrical_level_2": "DEVICE_LOCATION_ONLY_CANDIDATE_NOT_CIRCUIT_PLAN"
+        },
+        "xy_registration_status": "BOUNDS_COMPATIBLE_COMMON_FRAME_PLAUSIBLE_DETAILED_SERVICE_TO_ROOM_ALIGNMENT_UNVERIFIED",
+        "room_space_semantics": "NO_IFCSPACE_ENTITIES_OBSERVED",
+        "limitations": [
+          "Model-derived projections, not original 2D sheets.",
+          "No IFCspace room identities.",
+          "Bounds containment is not detailed geometry alignment or engineering coordination.",
+          "Visual assessment of diagnostic architecture-underlay overlays still pending."
+        ]
+      }
     }
   ],
   "bimcraft_and_revit_notes": {
