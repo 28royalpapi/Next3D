@@ -150,13 +150,14 @@ jobs:
             "nextai.floor_plan_contract",
             "nextai.building_model_contract",
             "nextai.request_floor_plan",
+            "nextai.request_building_model",
             "nextai.request_native_action",
             "nextai.action_status",
             "nextai.recent_native_receipts"
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 9 -or $missingTools.Count -gt 0) {
+          if ($tools.Count -ne 10 -or $missingTools.Count -gt 0) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
           }
           if ($responses[2].id -ne 3 -or $responses[2].result.structuredContent.schema_version -ne "1.0.0" -or $responses[2].result.structuredContent.units -ne "mm") {
@@ -189,6 +190,18 @@ jobs:
             read_only = $false
             schema = $syntheticSchema
           }
+          $floorSchemaJson = '{"type":"object","properties":{"floor_plan_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["floor_plan_json"],"additionalProperties":false}'
+          $floorSchemaDocument = [System.Text.Json.JsonDocument]::Parse($floorSchemaJson)
+          $floorSchemaHash = [NextAI.DotNetWorkspace.HostHandoffStore]::ComputeSchemaHash($floorSchemaDocument.RootElement)
+          $syntheticFloorTool = @{
+            tool_id = "autocad.create_floor_plan"
+            host = "autocad"
+            description = "Create editable AutoCAD 2D floor plan geometry."
+            schema_version = "1.1.0"
+            schema_sha256 = $floorSchemaHash
+            read_only = $false
+            schema = (ConvertFrom-Json -InputObject $floorSchemaJson -AsHashtable)
+          }
           # Write a plain JSON connector heartbeat using the same local file
           # contract as HostHandoffStore. Avoid serialising PowerShell reflection
           # objects, which can contain cyclic metadata unrelated to the schema.
@@ -206,7 +219,7 @@ jobs:
             status = "connected"
             session_id = "ci-session"
             document_id = "ci-document"
-            available_native_tools = @($syntheticTool)
+            available_native_tools = @($syntheticTool, $syntheticFloorTool)
             native_ui_catalog = $null
             last_seen_utc = [DateTimeOffset]::UtcNow.ToString("O")
           }
@@ -216,14 +229,46 @@ jobs:
             '{"jsonrpc":"2.0","id":10,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"nextai-native-proxy-smoke","version":"1.0"}}}',
             '{"jsonrpc":"2.0","method":"notifications/initialized"}',
             '{"jsonrpc":"2.0","id":11,"method":"tools/list","params":{}}',
-            '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"autocad.draw_line","arguments":{"start":1,"end":2}}}'
+            '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"autocad.draw_line","arguments":{"start":1,"end":2}}}',
+            '{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"nextai.request_building_model","arguments":{"host":"autocad","building_model_json":"__NEXTAI_BUILDING_MODEL__","action_summary":"CI single-storey building intent compile"}}}'
           )
+          $buildingIntent = @{
+            contract_version = "nextai.building-model-intent.v1"
+            schema_version = "1.0.0"
+            units = "mm"
+            building = @{ name = "CI Test House"; footprint = @{ width_mm = 6000; depth_mm = 8000 } }
+            levels = @(@{
+              id = "ground"; name = "Ground Floor"; elevation_mm = 0
+              floor_to_floor_height_mm = 3200; clear_ceiling_height_mm = 3000
+              slab_thickness_mm = 200
+              floor_plan = @{
+                schema_version = "1.0.0"; units = "mm"
+                envelope = @{ width_mm = 6000; depth_mm = 8000 }
+                wall_height_mm = 3000; wall_thickness_mm = 200
+                rooms = @(
+                  @{ id = "living"; name = "Living Room"; rect = @{ x_mm = 0; y_mm = 0; width_mm = 3000; depth_mm = 4000 } },
+                  @{ id = "kitchen"; name = "Kitchen"; rect = @{ x_mm = 3000; y_mm = 0; width_mm = 3000; depth_mm = 4000 } },
+                  @{ id = "bedroom"; name = "Bedroom"; rect = @{ x_mm = 0; y_mm = 4000; width_mm = 6000; depth_mm = 4000 } }
+                )
+              }
+            })
+            vertical_circulation = @()
+            roof = @{ type = "flat"; height_mm = 0 }
+            engineering = @{ services_requested = @("architectural") }
+            three_dimensional_intent = @{ mode = "two_dimensional_drawing"; objects = @("walls","doors","windows","dimensions") }
+            uncertainty_register = @(@{ field = "building.footprint.width_mm"; status = "confirmed"; value = 6000; source = "CI test fixture"; confidence = 1.0 })
+            planning_disposition = "actions_proposed"
+            mutation_permitted = $false
+          }
+          $buildingModelJson = ConvertTo-Json -InputObject $buildingIntent -Depth 50 -Compress
+          $proxyMessages[4] = $proxyMessages[4].Replace("__NEXTAI_BUILDING_MODEL__", $buildingModelJson.Replace('"','\"'))
           $proposal = $null
+          $buildingProposal = $null
           try {
             $proxyOutput = $proxyMessages | dotnet $server
             if ($LASTEXITCODE -ne 0) { throw "Dynamic native MCP proxy exited with code $LASTEXITCODE." }
             $proxyResponses = @($proxyOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-            if ($proxyResponses.Count -ne 3) { throw "Dynamic native MCP proxy returned $($proxyResponses.Count) responses; expected 3." }
+            if ($proxyResponses.Count -ne 4) { throw "Dynamic native MCP proxy returned $($proxyResponses.Count) responses; expected 4." }
             $advertisedTool = @($proxyResponses[1].result.tools | Where-Object { $_.name -eq "autocad.draw_line" })
             if ($advertisedTool.Count -ne 1 -or $advertisedTool[0].inputSchema.required -notcontains "start") {
               throw "The exact live AutoCAD tool and its native input schema were not exposed through MCP tools/list."
@@ -232,19 +277,35 @@ jobs:
             if ($proxyResponses[2].id -ne 12 -or $proposal.status -ne "awaiting_local_approval" -or $proposal.tool_id -ne "autocad.draw_line") {
               throw "The direct native tool call did not return a local approval proposal."
             }
+            $buildingProposal = $proxyResponses[3].result.structuredContent
+            if ($proxyResponses[3].id -ne 13 -or $buildingProposal.status -ne "awaiting_local_approval" -or $buildingProposal.tool_id -ne "autocad.create_floor_plan") {
+              throw "The shared building-intent compiler did not route to the exact live AutoCAD floor-plan tool."
+            }
             $pendingDirectory = Join-Path $env:LOCALAPPDATA "NextAI\mcp\pending"
             $pendingProposal = Join-Path $pendingDirectory ($proposal.request_id + ".json")
-            if (-not (Test-Path $pendingProposal)) { throw "The native tool proxy did not write its local pending approval record." }
+            $buildingPendingProposal = Join-Path $pendingDirectory ($buildingProposal.request_id + ".json")
+            if (-not (Test-Path $pendingProposal) -or -not (Test-Path $buildingPendingProposal)) {
+              throw "The native action or compiled building model did not write its local pending approval record."
+            }
+            $buildingRecord = Get-Content -Raw -Path $buildingPendingProposal | ConvertFrom-Json
+            $compiledFloorPlan = $buildingRecord.arguments.floor_plan_json | ConvertFrom-Json
+            if ($compiledFloorPlan.building_name -ne "CI Test House" -or $compiledFloorPlan.rooms.Count -ne 3 -or $compiledFloorPlan.storey_name -ne "Ground Floor") {
+              throw "The canonical single-storey design was not translated into the host's native floor-plan payload."
+            }
             Write-Host "NEXTAI_DYNAMIC_NATIVE_TOOL_PROXY=PASS"
+            Write-Host "NEXTAI_SHARED_BUILDING_INTENT_COMPILER=PASS"
           }
           finally {
             $schemaDocument.Dispose()
+            $floorSchemaDocument.Dispose()
             $connectorFixture = Join-Path $env:LOCALAPPDATA "NextAI\handoff\connectors\autocad.json"
             if (Test-Path $connectorFixture) { Remove-Item $connectorFixture -Force }
             $pendingDirectory = Join-Path $env:LOCALAPPDATA "NextAI\mcp\pending"
-            if ($proposal -and $proposal.request_id) {
-              $pendingRecord = Join-Path $pendingDirectory ($proposal.request_id + ".json")
-              if (Test-Path $pendingRecord) { Remove-Item $pendingRecord -Force }
+            foreach ($pendingRequest in @($proposal, $buildingProposal)) {
+              if ($pendingRequest -and $pendingRequest.request_id) {
+                $pendingRecord = Join-Path $pendingDirectory ($pendingRequest.request_id + ".json")
+                if (Test-Path $pendingRecord) { Remove-Item $pendingRecord -Force }
+              }
             }
           }
       - name: Compile AutoCAD 2027 native adapter against pinned API package
