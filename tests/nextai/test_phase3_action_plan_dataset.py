@@ -22,7 +22,7 @@ from validate_action_plan_dataset import (
     validate_dataset,
     validate_record,
 )
-from prepare_action_plan_sft import prepare_dataset, nested_contracts_for_record
+from prepare_action_plan_sft import build_completion, prepare_dataset, nested_contracts_for_record
 from train_nextai import (
     validate_operator_phase3_planning_manifest,
     build_progressive_curriculum_order,
