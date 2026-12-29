@@ -3364,6 +3364,79 @@
         "Render architecture and heating/supply-air service views at ground, first and second floors with the same model-world coordinates.",
         "Human visual review and host-specific action-plan review before any training admission."
       ]
+    },
+    {
+      "id": "vtt-bim4lca-nordic-office-and-housing-architecture-electrical-hvac",
+      "source": "VTT / Nordic Sustainable Construction BIM4LCA project (2024), Nordic Innovation funded",
+      "source_page_url": "https://www.nordicsustainableconstruction.com/knowledge/2024/august/bim4lca-files",
+      "source_portal": "https://cris.vtt.fi/en/publications/bim-files-to-download/",
+      "description": "Two example buildings: a residential building and an office building, each in timber and concrete structural variants. Official project page states that architecture, structural, electrical and HVAC models are separate discipline models.",
+      "license": "Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), stated by Nordic Sustainable Construction page. Commercial use is allowed subject to attribution, modification notices and ShareAlike requirements.",
+      "attribution": "VTT BIM4LCA / Nordic Sustainable Construction (2024); design by Huvila Oy, structural design by Gravicon, HVAC/sprinkler/electrical design by Granlund; funded by Nordic Council of Ministers. CC BY-SA 4.0.",
+      "source_archive_revision": "BIM4LCA source website published 2024-08-14; source archives are mutable website downloads. ARCH.zip SHA-256 pin already independently recorded by rvt-rs.",
+      "source_archives": [
+        {
+          "discipline": "architecture",
+          "url": "https://www.nordicsustainableconstruction.com/Media/638593249820446520/ARCH.zip",
+          "archive_bytes": 1579459850,
+          "archive_sha256": "025e33fb0c0ce3b7a869f4177a0862918cc987408f4cd34e58a0eabd8d9917c4",
+          "pin_source": "DrunkOnJava/rvt-rs research/bim4lca-models.tsv"
+        },
+        {
+          "discipline": "structural",
+          "url": "https://www.nordicsustainableconstruction.com/Media/638615141390369983/STRUCTURAL.zip",
+          "archive_bytes": null,
+          "archive_sha256": null
+        },
+        {
+          "discipline": "electrical_and_hvac",
+          "url": "https://www.nordicsustainableconstruction.com/Media/638596535832776143/HVAC.zip",
+          "archive_bytes": null,
+          "archive_sha256": null
+        }
+      ],
+      "building_variants": [
+        "office concrete",
+        "office timber",
+        "residential concrete",
+        "residential timber"
+      ],
+      "source_grouping_rule": "Do not pair the timber/office/residential/terrain/building-permit variants across files. Pair exact building variant + design phase + floor/model identity only after IFC GlobalIds and storey elevations are checked.",
+      "confirmed_official_scope": {
+        "separate_models": [
+          "architectural",
+          "structural",
+          "electrical",
+          "HVAC"
+        ],
+        "electrical_file_location": "Electrical model files are located under HCAC and MAGICAD-FOR-REVIT folders inside the HVAC archive, according to the official publication page.",
+        "official_design_scope": [
+          "architecture",
+          "structure",
+          "electrical",
+          "HVAC",
+          "sprinkler"
+        ],
+        "source_project_page_date": "2024-08-14"
+      },
+      "explicitly_missing_or_unproven": [
+        "The official publication page does not list or identify a separate plumbing model. Plumbing/water/waste content in any mechanical archive must be proven per IFC types and systems; do not assume it is present.",
+        "The archives contain multiple building types, structural-material variants and design phases. Exact model pairing must be proven, not inferred from similar names.",
+        "The CC BY-SA 4.0 source licence needs a separate project-owner compatibility decision; the existing Amatect CC BY-SA 3.0 approval does not apply.",
+        "The archive file member list and discipline-specific IFCs are not yet audited in NextAI."
+      ],
+      "status": "REGISTERED_VTT_MULTI_DISCIPLINE_ARCHIVE_INDEX_PENDING",
+      "license_compatibility_status": "PENDING_PROJECT_OWNER_REVIEW_CC_BY_SA_4_0",
+      "training_status": "NOT_ADMITTED_ARCHIVE_MEMBERS_AND_SAME_BUILDING_PAIRING_PENDING",
+      "positive_training_eligible": false,
+      "next_gates": [
+        "List exact ZIP members for ARCH, STRUCTURAL and HVAC archives using bounded HTTP range requests; do not download 1.58GB ARCH.zip.",
+        "Identify exact same office or residential building variant/design phase in architecture, structure, electrical and HVAC models.",
+        "Extract only selected pinned IFC members and verify byte counts/SHA-256 hashes.",
+        "Audit GlobalIds, project/building IDs, storeys/elevations, units, system groups, port connections and discipline type assignments.",
+        "Determine whether a same-building plumbing/water/waste model exists; official source page does not list one.",
+        "Obtain separate project-owner approval of CC BY-SA 4.0 use conditions before any dataset admission."
+      ]
     }
   ],
   "bimcraft_and_revit_notes": {
