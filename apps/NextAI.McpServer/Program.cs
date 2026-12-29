@@ -248,6 +248,29 @@ internal static class Program
             },
             new
             {
+                name = "nextai.request_building_model",
+                title = "Compile a shared building design and request native drawing",
+                description =
+                    "Accept a complete nextai.building-model-intent.v1 design, validate its levels, floor plans, dimensions, uncertainty register, stair coordination and host limitations, " +
+                    "translate it into the selected native host's multi-storey floor-plan contract, then submit one approval-gated native create_floor_plan action. " +
+                    "Currently supports AutoCAD 2D storey-plan sets, Revit native walls/rooms/openings with 2D stair details, and FreeCAD multi-storey native 3D building geometry. " +
+                    "This route does not yet create coordinated MEP services. Unknown or assumed critical values must be clarified first. It never bypasses local Windows approval.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        host = hostSchema,
+                        building_model_json = new { type = "string", minLength = 100, maxLength = 65536 },
+                        action_summary = new { type = "string", minLength = 1, maxLength = 800 }
+                    },
+                    required = new[] { "host", "building_model_json", "action_summary" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.request_floor_plan",
                 title = "Submit a complete native floor plan for local approval",
                 description =
@@ -339,6 +362,7 @@ internal static class Program
             "nextai.list_native_tools" => ListNativeTools(RequiredHost(arguments)),
             "nextai.floor_plan_contract" => FloorPlanContract(),
             "nextai.building_model_contract" => BuildingModelContract(),
+            "nextai.request_building_model" => RequestBuildingModel(arguments),
             "nextai.native_capability_catalog" => NativeCapabilityCatalog(arguments),
             "nextai.request_floor_plan" => RequestFloorPlan(arguments),
 
@@ -794,6 +818,368 @@ internal static class Program
             "The target host performs the full authoritative floor-plan contract validation before mutation."
         }
     };
+
+    private static object RequestBuildingModel(JsonElement request)
+    {
+        string host = RequiredHost(request);
+        string rawModel = GetRequiredString(request, "building_model_json");
+        string summary = GetRequiredString(request, "action_summary");
+        if (rawModel.Length > MaximumArgumentCharacters)
+            throw new InvalidDataException("The shared building model exceeds the 64 KB action limit.");
+        if (host == "bimcraft")
+            throw new InvalidDataException(
+                "BIMCraft uses its runtime-discovered command/params interface. Inspect nextai.native_capability_catalog and use the exact live BIMCraft tools; the shared floor-plan compiler does not yet translate BIMCraft project operations.");
+
+        using JsonDocument source = JsonDocument.Parse(rawModel);
+        string nativePayload = CompileBuildingModelPayload(host, source.RootElement);
+        if (nativePayload.Length > MaximumArgumentCharacters)
+            throw new InvalidDataException("The compiled native building payload exceeds the 64 KB action limit.");
+
+        NativeToolInfo? nativeTool = ReadLiveNativeTools(host)
+            .FirstOrDefault(tool => string.Equals(tool.ToolId, host + ".create_floor_plan", StringComparison.Ordinal));
+        if (nativeTool is null)
+            throw new InvalidOperationException("The selected host does not currently publish its live create_floor_plan tool.");
+
+        using JsonDocument wrapper = JsonDocument.Parse(JsonSerializer.Serialize(new
+        {
+            host,
+            tool_id = nativeTool.ToolId,
+            schema_hash = nativeTool.SchemaHash,
+            action_summary = summary,
+            arguments = new { floor_plan_json = nativePayload }
+        }));
+        return RequestNativeAction(wrapper.RootElement);
+    }
+
+    private static string CompileBuildingModelPayload(string host, JsonElement model)
+    {
+        if (model.ValueKind != JsonValueKind.Object ||
+            GetString(model, "contract_version") != "nextai.building-model-intent.v1" ||
+            GetString(model, "schema_version") != "1.0.0" ||
+            GetString(model, "units") != "mm")
+            throw new InvalidDataException("Expected contract_version='nextai.building-model-intent.v1', schema_version='1.0.0', units='mm'.");
+
+        if (GetString(model, "mutation_permitted") != "false" &&
+            (!model.TryGetProperty("mutation_permitted", out JsonElement mutation) || mutation.ValueKind != JsonValueKind.False))
+            throw new InvalidDataException("A building intent never grants write permission. mutation_permitted must be false.");
+        if (GetString(model, "planning_disposition") != "actions_proposed")
+            throw new InvalidDataException("The building model still requires clarification. Resolve the uncertainty register before requesting native drawing.");
+
+        if (!model.TryGetProperty("uncertainty_register", out JsonElement uncertainties) ||
+            uncertainties.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("A complete uncertainty_register is required.");
+        foreach (JsonElement item in uncertainties.EnumerateArray())
+        {
+            string status = GetString(item, "status");
+            if (status is "unknown" or "assumed")
+                throw new InvalidDataException(
+                    $"'{GetString(item, "field")}' is {status}. Ask the listed clarification question before creating native geometry: {GetString(item, "question")}");
+        }
+
+        if (!model.TryGetProperty("engineering", out JsonElement engineering) ||
+            engineering.ValueKind != JsonValueKind.Object ||
+            !engineering.TryGetProperty("services_requested", out JsonElement services) ||
+            services.ValueKind != JsonValueKind.Array ||
+            services.GetArrayLength() == 0)
+            throw new InvalidDataException("engineering.services_requested must be a non-empty array.");
+        string[] requestedServices = services.EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
+        if (requestedServices.Any(x => !string.Equals(x, "architectural", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException(
+                "The shared building compiler currently submits architectural geometry only. MEP intent is retained in the contract, but electrical, mechanical and plumbing must be separately planned through their exact live native tools; they are not silently omitted.");
+
+        JsonElement design3d = model.GetProperty("three_dimensional_intent");
+        string mode = GetString(design3d, "mode");
+        var objects = design3d.TryGetProperty("objects", out JsonElement objectList) &&
+            objectList.ValueKind == JsonValueKind.Array
+            ? objectList.EnumerateArray().Select(x => x.GetString() ?? "").ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
+        if (host == "autocad")
+        {
+            if (mode != "two_dimensional_drawing")
+                throw new InvalidDataException("The current AutoCAD multi-storey building builder creates editable 2D storey plans and 2D stair details, not a 3D building model. Select two_dimensional_drawing or use a host with verified 3D building capabilities.");
+            string[] unsupported = objects.Where(x => x is "floor_slabs" or "slab_openings" or "roof" or "ducts" or "pipes" or "cable_trays" or "conduits" or "equipment").ToArray();
+            if (unsupported.Length > 0)
+                throw new InvalidDataException("The current AutoCAD building-plan builder does not create these requested objects: " + string.Join(", ", unsupported));
+        }
+        else if (host == "revit")
+        {
+            if (mode != "two_dimensional_drawing")
+                throw new InvalidDataException("The current Revit multi-storey builder creates native levels, walls, rooms and hosted openings, but only 2D stair details; it does not yet create 3D stairs, floor slabs or roofs. Select two_dimensional_drawing for this route.");
+            string[] unsupported = objects.Where(x => x is "floor_slabs" or "slab_openings" or "roof" or "ducts" or "pipes" or "cable_trays" or "conduits" or "equipment").ToArray();
+            if (unsupported.Length > 0)
+                throw new InvalidDataException("The current Revit building-plan builder does not create these requested objects: " + string.Join(", ", unsupported));
+        }
+        else if (host == "freecad")
+        {
+            if (mode == "two_dimensional_drawing")
+                throw new InvalidDataException("The FreeCAD multi-storey building route is a native 3D geometry route; choose three_dimensional_massing or native_parametric_model.");
+            string[] unsupported = objects.Where(x => x is "ducts" or "pipes" or "cable_trays" or "conduits" or "equipment").ToArray();
+            if (unsupported.Length > 0)
+                throw new InvalidDataException("The FreeCAD multi-storey building route does not generate these MEP/equipment objects yet: " + string.Join(", ", unsupported));
+        }
+
+        if (!model.TryGetProperty("building", out JsonElement building) ||
+            building.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("The building identity and footprint are required.");
+        string buildingName = GetString(building, "name");
+        if (string.IsNullOrWhiteSpace(buildingName)) buildingName = "NextAI Building";
+        JsonElement footprint = building.GetProperty("footprint");
+        double buildingWidth = RequiredFiniteNumber(footprint, "width_mm", 1500, 100000);
+        double buildingDepth = RequiredFiniteNumber(footprint, "depth_mm", 1500, 100000);
+        JsonElement plot = building.TryGetProperty("plot", out JsonElement definedPlot) &&
+            definedPlot.ValueKind == JsonValueKind.Object ? definedPlot : footprint;
+        double plotWidth = RequiredFiniteNumber(plot, "width_mm", 1500, 100000);
+        double plotDepth = RequiredFiniteNumber(plot, "depth_mm", 1500, 100000);
+        if (buildingWidth > plotWidth || buildingDepth > plotDepth)
+            throw new InvalidDataException("The plot/coordination boundary must contain the complete building footprint.");
+
+        if (!model.TryGetProperty("levels", out JsonElement levels) ||
+            levels.ValueKind != JsonValueKind.Array || levels.GetArrayLength() is < 1 or > 100)
+            throw new InvalidDataException("levels must contain 1 to 100 independently defined storeys.");
+
+        var levelRows = new List<Dictionary<string, object>>();
+        var levelIds = new List<string>();
+        var plates = new Dictionary<string, Dictionary<string, double>>(StringComparer.Ordinal);
+        double expectedElevation = 0;
+        int levelIndex = 0;
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            string id = GetString(level, "id");
+            string name = GetString(level, "name");
+            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name) || levelIds.Contains(id, StringComparer.Ordinal))
+                throw new InvalidDataException($"levels[{levelIndex}] requires a unique id and name.");
+            double elevation = RequiredFiniteNumber(level, "elevation_mm", 0, 1000000);
+            double floorToFloor = RequiredFiniteNumber(level, "floor_to_floor_height_mm", 2000, 20000);
+            double clearHeight = RequiredFiniteNumber(level, "clear_ceiling_height_mm", 1800, 15000);
+            double slab = RequiredFiniteNumber(level, "slab_thickness_mm", 1, 1500);
+            double serviceZone = level.TryGetProperty("ceiling_service_zone_mm", out JsonElement serviceNode)
+                ? RequiredFiniteNumber(level, "ceiling_service_zone_mm", 0, 3000) : 0;
+            if (clearHeight + slab + serviceZone > floorToFloor + 1e-6)
+                throw new InvalidDataException($"Level '{name}' clear ceiling, slab and service zone exceed the floor-to-floor height.");
+            if (Math.Abs(elevation - expectedElevation) > 1.0)
+                throw new InvalidDataException($"Level '{name}' is not vertically coordinated; expected elevation {expectedElevation:g} mm.");
+            expectedElevation = elevation + floorToFloor;
+
+            JsonElement floorPlan = level.GetProperty("floor_plan");
+            ValidateFloorPlanProposal(floorPlan);
+            double planWidth = RequiredFiniteNumber(floorPlan.GetProperty("envelope"), "width_mm", 1500, 100000);
+            double planDepth = RequiredFiniteNumber(floorPlan.GetProperty("envelope"), "depth_mm", 1500, 100000);
+            if (RequiredFiniteNumber(floorPlan, "wall_height_mm", 2000, 10000) > clearHeight + 1.0)
+                throw new InvalidDataException($"Level '{name}' wall height exceeds its clear ceiling height.");
+            JsonElement floorPlate = level.TryGetProperty("floor_plate", out JsonElement fp) &&
+                fp.ValueKind == JsonValueKind.Object ? fp : default;
+            double plateX = floorPlate.ValueKind == JsonValueKind.Object ? RequiredFiniteNumber(floorPlate, "x_mm", 0, plotWidth) : 0;
+            double plateY = floorPlate.ValueKind == JsonValueKind.Object ? RequiredFiniteNumber(floorPlate, "y_mm", 0, plotDepth) : 0;
+            double plateW = floorPlate.ValueKind == JsonValueKind.Object ? RequiredFiniteNumber(floorPlate, "width_mm", 1500, 100000) : planWidth;
+            double plateD = floorPlate.ValueKind == JsonValueKind.Object ? RequiredFiniteNumber(floorPlate, "depth_mm", 1500, 100000) : planDepth;
+            if (Math.Abs(planWidth - plateW) > 1.0 || Math.Abs(planDepth - plateD) > 1.0)
+                throw new InvalidDataException($"Level '{name}' floor-plan envelope must match its floor_plate dimensions.");
+            if (plateX + plateW > plotWidth + 1e-6 || plateY + plateD > plotDepth + 1e-6)
+                throw new InvalidDataException($"Level '{name}' floor plate extends outside the plot/coordination boundary.");
+            plates[id] = new Dictionary<string, double>
+            {
+                ["x_mm"] = plateX, ["y_mm"] = plateY, ["width_mm"] = plateW, ["depth_mm"] = plateD
+            };
+
+            var plan = CopyObject(floorPlan);
+            plan["building_name"] = buildingName;
+            plan["storey_id"] = id;
+            plan["storey_name"] = name;
+            var levelPayload = new Dictionary<string, object>
+            {
+                ["level_id"] = id,
+                ["level_name"] = name,
+                ["finished_floor_elevation_mm"] = elevation,
+                ["floor_to_floor_height_mm"] = floorToFloor,
+                ["clear_ceiling_height_mm"] = clearHeight,
+                ["slab_thickness_mm"] = slab,
+                ["ceiling_service_zone_mm"] = serviceZone,
+                ["floor_plate"] = plates[id],
+                ["floor_plan"] = plan
+            };
+            levelRows.Add(levelPayload);
+            levelIds.Add(id);
+            levelIndex++;
+        }
+
+        var stairRows = new List<Dictionary<string, object>>();
+        if (!model.TryGetProperty("vertical_circulation", out JsonElement routes) ||
+            routes.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("vertical_circulation must be an explicit array; use [] only for a single-storey project.");
+        foreach (JsonElement route in routes.EnumerateArray())
+        {
+            string kind = GetString(route, "kind");
+            if (kind != "staircase")
+                throw new InvalidDataException($"Vertical route '{GetString(route, "id")}' is a {kind}; the shared building compiler currently requires a verified staircase route and does not generate lifts.");
+            string lower = GetString(route, "lower_level_id");
+            string upper = GetString(route, "upper_level_id");
+            int lowerIndex = levelIds.IndexOf(lower);
+            int upperIndex = levelIds.IndexOf(upper);
+            if (lowerIndex < 0 || upperIndex != lowerIndex + 1)
+                throw new InvalidDataException("Each staircase must connect two adjacent declared levels.");
+            string shape = GetString(route, "shape").ToLowerInvariant();
+            if (shape is not ("straight" or "dog_leg" or "half_turn"))
+                throw new InvalidDataException($"Staircase shape '{shape}' is not currently executable by the {host} multi-storey builder. Use straight, dog_leg or half_turn, or request clarification.");
+            if (host == "freecad" && stairRows.Any(item =>
+                string.Equals((string)item["upper_level_id"], upper, StringComparison.Ordinal)))
+                throw new InvalidDataException("The current FreeCAD multi-storey stair builder accepts one primary staircase per adjacent level pair.");
+
+            Dictionary<string, double> footprintRect = ReadRectangle(route.GetProperty("footprint"), $"staircase '{GetString(route, "id")}' footprint");
+            Dictionary<string, double> openingRect = ReadRectangle(route.GetProperty("opening"), $"staircase '{GetString(route, "id")}' opening");
+            EnsureRectangleInside(footprintRect, plates[lower], "staircase footprint");
+            EnsureRectangleInside(openingRect, plates[upper], "upper slab stair opening");
+            EnsureRectangleInside(openingRect, footprintRect, "upper slab stair opening within staircase footprint");
+            double clearWidth = RequiredFiniteNumber(route, "clear_width_mm", 900, 5000);
+            var stair = new Dictionary<string, object>
+            {
+                ["source_level_id"] = lower,
+                ["upper_level_id"] = upper,
+                ["type"] = shape,
+                ["clear_width_mm"] = clearWidth,
+                ["stairwell_rect"] = footprintRect,
+                ["slab_opening_rect"] = openingRect,
+                ["tread_depth_mm"] = route.TryGetProperty("tread_depth_mm", out JsonElement tread) ? tread.GetDouble() : 280,
+                ["landing_depth_mm"] = route.TryGetProperty("landing_depth_mm", out JsonElement landing) ? landing.GetDouble() : clearWidth
+            };
+            stairRows.Add(stair);
+        }
+
+        if (levels.GetArrayLength() > 1)
+        {
+            for (int i = 0; i < levelIds.Count - 1; i++)
+                if (!stairRows.Any(item =>
+                    string.Equals((string)item["source_level_id"], levelIds[i], StringComparison.Ordinal) &&
+                    string.Equals((string)item["upper_level_id"], levelIds[i + 1], StringComparison.Ordinal)))
+                    throw new InvalidDataException($"A staircase must connect {levelIds[i]} to {levelIds[i + 1]} before native creation.");
+        }
+
+        var voidRows = new List<Dictionary<string, object>>();
+        for (int i = 0; i < levels.GetArrayLength(); i++)
+        {
+            JsonElement level = levels[i];
+            string upperId = levelIds[i];
+            if (!level.TryGetProperty("voids", out JsonElement voids) ||
+                voids.ValueKind != JsonValueKind.Array) continue;
+            if (i == 0 && voids.GetArrayLength() > 0)
+                throw new InvalidDataException("The ground level cannot contain an open-to-below void with no lower source level.");
+            foreach (JsonElement voidItem in voids.EnumerateArray())
+            {
+                Dictionary<string, double> rect = ReadRectangle(voidItem.GetProperty("rect"), "level void");
+                rect["x_mm"] += plates[upperId]["x_mm"];
+                rect["y_mm"] += plates[upperId]["y_mm"];
+                var globalVoid = new Dictionary<string, object>
+                {
+                    ["id"] = GetString(voidItem, "id"),
+                    ["source_level_id"] = levelIds[i - 1],
+                    ["upper_level_id"] = upperId,
+                    ["rect"] = rect
+                };
+                voidRows.Add(globalVoid);
+            }
+        }
+
+        JsonElement roof = model.GetProperty("roof");
+        string roofType = GetString(roof, "type");
+        double roofHeight = RequiredFiniteNumber(roof, "height_mm", 0, 30000);
+        if (host == "freecad")
+        {
+            double pitch;
+            if (roof.TryGetProperty("pitch_degrees", out JsonElement explicitPitch))
+                pitch = RequiredFiniteNumber(roof, "pitch_degrees", roofType == "flat" ? 0 : 1, 60);
+            else
+            {
+                string ridge = GetString(roof, "ridge_direction");
+                if (string.IsNullOrWhiteSpace(ridge)) ridge = "x";
+                double overhang = roof.TryGetProperty("overhang_mm", out JsonElement oh) ? RequiredFiniteNumber(roof, "overhang_mm", 0, 1500) : 0;
+                double width = plates[levelIds[^1]]["width_mm"] + 2 * overhang;
+                double depth = plates[levelIds[^1]]["depth_mm"] + 2 * overhang;
+                double run = roofType switch
+                {
+                    "flat" => 1,
+                    "gable" => (ridge == "x" ? depth : width) / 2.0,
+                    "shed" => (ridge == "x" ? depth : width),
+                    "hip" or "mansard" => Math.Min(width, depth) / 2.0,
+                    _ => throw new InvalidDataException($"FreeCAD does not implement roof type '{roofType}'.")
+                };
+                pitch = roofType == "flat" ? 0 : Math.Atan(roofHeight / run) * 180.0 / Math.PI;
+            }
+            var freeCadRoof = new Dictionary<string, object>
+            {
+                ["type"] = roofType,
+                ["pitch_degrees"] = pitch,
+                ["ridge_direction"] = GetString(roof, "ridge_direction") is "x" or "y" ? GetString(roof, "ridge_direction") : "x",
+                ["thickness_mm"] = roof.TryGetProperty("thickness_mm", out JsonElement thickness) ? RequiredFiniteNumber(roof, "thickness_mm", 50, 500) : 150,
+                ["overhang_mm"] = roof.TryGetProperty("overhang_mm", out JsonElement overhang) ? RequiredFiniteNumber(roof, "overhang_mm", 0, 1500) : 0
+            };
+            // Flat roofs permit a zero rise. Other roof forms must preserve the confirmed target rise.
+            if (roofType != "flat" && (pitch < 1 || pitch > 60))
+                throw new InvalidDataException("The confirmed roof rise produces a FreeCAD roof pitch outside the supported 1–60 degree range.");
+            roof = default;
+            var compiled = new Dictionary<string, object>
+            {
+                ["schema_version"] = "1.0.0",
+                ["units"] = "mm",
+                ["building_name"] = buildingName,
+                ["plot"] = new { width_mm = plotWidth, depth_mm = plotDepth },
+                ["levels"] = levelRows,
+                ["staircases"] = stairRows,
+                ["voids"] = voidRows,
+                ["roof"] = freeCadRoof
+            };
+            return JsonSerializer.Serialize(compiled);
+        }
+
+        if (host == "autocad" || host == "revit")
+        {
+            var compiled = new Dictionary<string, object>
+            {
+                ["schema_version"] = "1.0.0",
+                ["units"] = "mm",
+                ["building_name"] = buildingName,
+                ["plot"] = new { width_mm = plotWidth, depth_mm = plotDepth },
+                ["levels"] = levelRows,
+                ["staircases"] = stairRows,
+                ["voids"] = voidRows
+            };
+            return JsonSerializer.Serialize(compiled);
+        }
+
+        throw new InvalidDataException("The selected host has no shared building-model compiler.");
+    }
+
+    private static Dictionary<string, object?> CopyObject(JsonElement source)
+    {
+        var result = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (JsonProperty property in source.EnumerateObject())
+            result[property.Name] = property.Value.Clone();
+        return result;
+    }
+
+    private static Dictionary<string, double> ReadRectangle(JsonElement source, string label)
+    {
+        if (source.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"{label} must be a rectangle object.");
+        double x = RequiredFiniteNumber(source, "x_mm", 0, 100000);
+        double y = RequiredFiniteNumber(source, "y_mm", 0, 100000);
+        double width = RequiredFiniteNumber(source, "width_mm", 900, 100000);
+        double depth = RequiredFiniteNumber(source, "depth_mm", 900, 100000);
+        return new Dictionary<string, double>
+        {
+            ["x_mm"] = x, ["y_mm"] = y, ["width_mm"] = width, ["depth_mm"] = depth
+        };
+    }
+
+    private static void EnsureRectangleInside(
+        IReadOnlyDictionary<string, double> inner,
+        IReadOnlyDictionary<string, double> outer,
+        string label)
+    {
+        if (inner["x_mm"] < outer["x_mm"] - 1e-6 ||
+            inner["y_mm"] < outer["y_mm"] - 1e-6 ||
+            inner["x_mm"] + inner["width_mm"] > outer["x_mm"] + outer["width_mm"] + 1e-6 ||
+            inner["y_mm"] + inner["depth_mm"] > outer["y_mm"] + outer["depth_mm"] + 1e-6)
+            throw new InvalidDataException($"The {label} does not fit inside its required rectangle.");
+    }
 
     private static object RequestFloorPlan(JsonElement request)
     {
