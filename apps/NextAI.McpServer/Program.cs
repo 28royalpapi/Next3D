@@ -130,7 +130,9 @@ internal static class Program
                 serverInfo = new { name = ServerName, version = ServerVersion },
                 instructions =
                     "NextAI is a local-first Windows CAD/BIM operator. Use exact live host tools only. " +
-                    "Native writes require explicit approval in the local NextAI Desktop application."
+                    "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
+                    "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview, resolve its warnings and all assumed/unknown dimensions with the user, then build a complete nextai.building-model-intent.v1 and call nextai.inspect_building_execution_plan before nextai.request_building_model. " +
+                    "A preview is not a native drawing receipt. Native writes require explicit approval in the local NextAI Desktop application."
             });
         }
 
@@ -313,9 +315,9 @@ internal static class Program
                 title = "Compile a shared building design and request native drawing",
                 description =
                     "Accept a complete nextai.building-model-intent.v1 design, validate its levels, floor plans, dimensions, uncertainty register, stair coordination and host limitations, " +
-                    "translate it into the selected native host's multi-storey floor-plan contract, then submit one approval-gated native create_floor_plan action. " +
-                    "Currently supports AutoCAD 2D storey-plan sets, Revit native walls/rooms/openings with 2D stair details, and FreeCAD multi-storey native 3D building geometry. " +
-                    "This route does not yet create coordinated MEP services. Unknown or assumed critical values must be clarified first. It never bypasses local Windows approval.",
+                    "translate it into the selected native host's multi-storey payload, then submit one approval-gated native create_floor_plan action. " +
+                    "Host modes: AutoCAD editable 2D storey-plan sets; Revit native levels/walls/Rooms/hosted openings with 2D stair details; FreeCAD native 3D multi-storey walls/slabs/voids/stairs/roof; BIMCraft native command script for levels/walls/floors/rooms/openings/stairs/slab holes/flat or gable roofs (confirmed stair run_path required). " +
+                    "MEP is proposed separately and is not yet verified as coordinated or engineering-solved. Unknown or assumed critical values must be clarified first. It never bypasses local Windows approval.",
                 inputSchema = new
                 {
                     type = "object",
@@ -335,9 +337,8 @@ internal static class Program
                 name = "nextai.request_floor_plan",
                 title = "Submit a complete native floor plan for local approval",
                 description =
-                    "Submit a complete single-storey floor plan to the exact live create_floor_plan tool on AutoCAD, Revit or FreeCAD. " +
-                    "Use nextai.floor_plan_contract, then inspect nextai.list_native_tools and copy that host's exact tool schema hash. " +
-                    "BIMCraft currently exposes its own live bimcraft.execute command/params contract; use nextai.request_native_action with that exact schema instead. " +
+                    "Submit a complete single-storey floor plan to the exact live create_floor_plan tool on AutoCAD, Revit, FreeCAD or BIMCraft. " +
+                    "Use nextai.floor_plan_contract, then inspect nextai.list_native_tools and copy that host's exact tool schema hash; BIMCraft uses bimcraft.create_floor_plan when its live command catalogue confirms the required native builder commands. " +
                     "The plan is preflight-validated for units, envelope, wall dimensions, room identities, bounds and overlaps before a local proposal is created. " +
                     "NextAI Desktop must show the whole proposal and the Windows user must approve it. This tool does not itself edit the model.",
                 inputSchema = new
@@ -1547,10 +1548,10 @@ internal static class Program
         {
             supported_native_tool_ids = new[]
             {
-                "autocad.create_floor_plan", "revit.create_floor_plan", "freecad.create_floor_plan"
+                "autocad.create_floor_plan", "revit.create_floor_plan", "freecad.create_floor_plan", "bimcraft.create_floor_plan"
             },
             native_argument = "floor_plan_json",
-            bimcraft = "Use the live bimcraft.execute schema and list_commands command/params contract through nextai.request_native_action.",
+            bimcraft = "Use the exact live bimcraft.create_floor_plan schema for shared multi-storey building intent; this compiles the live level/wall/floor/room/opening/stair/roof command catalogue. Use bimcraft.execute through nextai.request_native_action for separate single native command proposals, including MEP commands; MEP coordination is not verified.",
             approval = "Required in NextAI Desktop before the host receives the action",
             receipt = "Only a verified native host receipt proves that geometry was created"
         },
