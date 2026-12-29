@@ -1818,6 +1818,10 @@ internal static class Program
             EnsureRectangleInside(openingRect, plates[upper], "upper slab stair opening");
             EnsureRectangleInside(openingRect, footprintRect, "upper slab stair opening within staircase footprint");
             double clearWidth = RequiredFiniteNumber(route, "clear_width_mm", 900, 5000);
+            double riserHeight = route.TryGetProperty("riser_height_mm", out JsonElement riserNode)
+                ? RequiredFiniteNumber(route, "riser_height_mm", 130, 190) : 180.0;
+            double landingDepth = route.TryGetProperty("landing_depth_mm", out JsonElement landingDepthNode)
+                ? RequiredFiniteNumber(route, "landing_depth_mm", 700, 5000) : clearWidth;
             var stair = new Dictionary<string, object>
             {
                 ["source_level_id"] = lower,
@@ -1826,8 +1830,9 @@ internal static class Program
                 ["clear_width_mm"] = clearWidth,
                 ["stairwell_rect"] = footprintRect,
                 ["slab_opening_rect"] = openingRect,
-                ["tread_depth_mm"] = route.TryGetProperty("tread_depth_mm", out JsonElement tread) ? tread.GetDouble() : 280,
-                ["landing_depth_mm"] = route.TryGetProperty("landing_depth_mm", out JsonElement landing) ? landing.GetDouble() : clearWidth
+                ["tread_depth_mm"] = route.TryGetProperty("tread_depth_mm", out JsonElement tread) ? RequiredFiniteNumber(route, "tread_depth_mm", 200, 400) : 280,
+                ["riser_height_mm"] = riserHeight,
+                ["landing_depth_mm"] = landingDepth
             };
             if (host == "bimcraft")
             {
@@ -1856,9 +1861,12 @@ internal static class Program
                     landingPaths.ValueKind != JsonValueKind.Array)
                     throw new InvalidDataException(
                         $"BIMCraft staircase '{GetString(route, "id")}' requires an explicit run_path.landings array (use [] for a straight stair).");
+                if (landingPaths.GetArrayLength() > 0 && Math.Abs(landingDepth - clearWidth) > 1.0)
+                    throw new InvalidDataException(
+                        $"BIMCraft staircase '{GetString(route, "id")}' requires landing_depth_mm to equal clear_width_mm because the live native stair command sets landing depth from stair width.");
                 int maximumRisers = (int)Math.Ceiling(
                     (RequiredFiniteNumber(levels[upperIndex], "elevation_mm", 0, 1000000) -
-                     RequiredFiniteNumber(levels[lowerIndex], "elevation_mm", 0, 1000000)) / 180.0);
+                     RequiredFiniteNumber(levels[lowerIndex], "elevation_mm", 0, 1000000)) / riserHeight);
                 foreach (JsonElement landingPath in landingPaths.EnumerateArray())
                 {
                     int afterRisers = landingPath.TryGetProperty("after_risers", out JsonElement afterNode)
