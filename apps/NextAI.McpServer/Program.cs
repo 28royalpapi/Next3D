@@ -449,6 +449,147 @@ internal static class Program
         bool ReadOnly,
         JsonElement Schema);
 
+    private sealed record BimCraftCommandInfo(
+        string CommandId,
+        string Parameters,
+        string RegistrationKind,
+        bool? Undoable);
+
+    private static List<BimCraftCommandInfo> ReadLiveBimCraftCommandCatalog()
+    {
+        using JsonDocument? status = HostHandoffStore.ReadConnectorStatus("bimcraft", maxAgeSeconds: 30);
+        if (status is null ||
+            !status.RootElement.TryGetProperty("native_ui_catalog", out JsonElement uiCatalog) ||
+            uiCatalog.ValueKind != JsonValueKind.Object ||
+            !uiCatalog.TryGetProperty("native_command_catalog", out JsonElement commandCatalog))
+            return new List<BimCraftCommandInfo>();
+
+        var commands = new Dictionary<string, BimCraftCommandInfo>(StringComparer.Ordinal);
+        CollectBimCraftCommandRecords(commandCatalog, commands, 0);
+        return commands.Values.OrderBy(command => command.CommandId, StringComparer.Ordinal).ToList();
+    }
+
+    private static void CollectBimCraftCommandRecords(
+        JsonElement value,
+        Dictionary<string, BimCraftCommandInfo> commands,
+        int depth)
+    {
+        if (depth > 24) return;
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            string id = GetString(value, "id").Trim();
+            if (id.Length > 0 && id.Length <= 128)
+            {
+                string parameters = "";
+                foreach (string key in new[] { "parameters", "params_doc", "params" })
+                {
+                    if (!value.TryGetProperty(key, out JsonElement parameterNode)) continue;
+                    parameters = parameterNode.ValueKind switch
+                    {
+                        JsonValueKind.String => parameterNode.GetString() ?? "",
+                        JsonValueKind.Object => parameterNode.GetRawText(),
+                        _ => ""
+                    };
+                    if (parameters.Length > 0) break;
+                }
+
+                string registrationKind = GetString(value, "registration_kind");
+                bool? undoable = value.TryGetProperty("undoable", out JsonElement undoNode) &&
+                    undoNode.ValueKind is JsonValueKind.True or JsonValueKind.False
+                        ? undoNode.GetBoolean()
+                        : null;
+                if (parameters.Length > 0 || registrationKind.Length > 0 || undoable.HasValue)
+                    commands[id] = new BimCraftCommandInfo(id, parameters, registrationKind, undoable);
+            }
+
+            foreach (JsonProperty property in value.EnumerateObject())
+                CollectBimCraftCommandRecords(property.Value, commands, depth + 1);
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement child in value.EnumerateArray())
+                CollectBimCraftCommandRecords(child, commands, depth + 1);
+        }
+    }
+
+    private static bool HasJsonObjectParameterSchema(string parameters)
+    {
+        if (string.IsNullOrWhiteSpace(parameters)) return false;
+        try
+        {
+            using JsonDocument schema = JsonDocument.Parse(parameters);
+            JsonElement root = schema.RootElement;
+            return root.ValueKind == JsonValueKind.Object &&
+                GetString(root, "type") == "object" &&
+                root.TryGetProperty("properties", out JsonElement properties) &&
+                properties.ValueKind == JsonValueKind.Object;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static string[] BimCraftCommandsForDiscipline(string discipline) => discipline switch
+    {
+        "electrical" => new[]
+        {
+            "wire", "wire_type", "circuit", "panel", "distribution_system",
+            "cable_tray", "cabling", "conduit", "ground_conductor", "down_conductor", "voltage"
+        },
+        "mechanical" => new[] { "duct" },
+        "plumbing" => new[]
+        {
+            "pipe", "water_size", "drain_size", "storm_size", "vent_size",
+            "reservoir_size", "hydrant_size"
+        },
+        _ => Array.Empty<string>()
+    };
+
+    private static object[] DescribeBimCraftDisciplineCoverage(
+        IEnumerable<string> requestedDisciplines,
+        IReadOnlyCollection<BimCraftCommandInfo> commands)
+    {
+        var byId = commands.ToDictionary(command => command.CommandId, StringComparer.Ordinal);
+        return requestedDisciplines.Select(discipline =>
+        {
+            string[] commandIds = BimCraftCommandsForDiscipline(discipline);
+            BimCraftCommandInfo[] found = commandIds
+                .Where(byId.ContainsKey)
+                .Select(id => byId[id])
+                .ToArray();
+            var described = found.Select(command =>
+            {
+                bool nativeEdit = string.Equals(command.RegistrationKind, "edit", StringComparison.Ordinal);
+                bool undoable = command.Undoable == true;
+                bool typedParameters = HasJsonObjectParameterSchema(command.Parameters);
+                return new
+                {
+                    command_id = command.CommandId,
+                    registration_kind = command.RegistrationKind,
+                    undoable = command.Undoable,
+                    parameter_description = command.Parameters,
+                    typed_parameter_schema_available = typedParameters,
+                    direct_typed_execution_ready = nativeEdit && undoable && typedParameters
+                };
+            }).ToArray();
+            bool executable = described.Any(command => command.direct_typed_execution_ready);
+            return new
+            {
+                discipline,
+                live_command_ids = found.Select(command => command.CommandId).ToArray(),
+                commands = described,
+                live_native_command_found = found.Length > 0,
+                direct_typed_execution_ready = executable,
+                status = found.Length == 0
+                    ? "no_matching_live_native_command"
+                    : executable
+                        ? "live_typed_edit_commands_available_but_not_coordinated"
+                        : "live_command_catalogue_found_but_typed_execution_schema_unavailable"
+            };
+        }).ToArray();
+    }
+
     private static object[] BuildMcpToolList()
     {
         var result = new List<object>(ToolDefinitions());
@@ -710,6 +851,12 @@ internal static class Program
             : CompileBuildingModelPayload(host, model, allowDeferredMep: true);
         var requestedMep = requested.Where(service =>
             service is "electrical" or "mechanical" or "plumbing").ToArray();
+        List<BimCraftCommandInfo> bimCraftCommands = host == "bimcraft"
+            ? ReadLiveBimCraftCommandCatalog()
+            : new List<BimCraftCommandInfo>();
+        object[] bimCraftMepCoverage = host == "bimcraft"
+            ? DescribeBimCraftDisciplineCoverage(requestedMep, bimCraftCommands)
+            : Array.Empty<object>();
 
         return new
         {
@@ -721,6 +868,16 @@ internal static class Program
             requested_services = requested,
             host_specific_live_tools = host == "bimcraft"
                 ? live.Select(DescribeLiveTool).ToArray()
+                : Array.Empty<object>(),
+            host_specific_native_commands = host == "bimcraft"
+                ? bimCraftCommands.Select(command => new
+                {
+                    command_id = command.CommandId,
+                    registration_kind = command.RegistrationKind,
+                    undoable = command.Undoable,
+                    parameter_description = command.Parameters,
+                    typed_parameter_schema_available = HasJsonObjectParameterSchema(command.Parameters)
+                }).ToArray()
                 : Array.Empty<object>(),
             architecture = new
             {
@@ -734,9 +891,17 @@ internal static class Program
             {
                 requested_disciplines = requestedMep,
                 live_tools = mepTools,
-                available = mepTools.Length > 0,
+                bimcraft_command_coverage = bimCraftMepCoverage,
+                available = mepTools.Length > 0 || bimCraftMepCoverage.Any(item =>
+                    JsonDocument.Parse(JsonSerializer.Serialize(item)).RootElement
+                        .GetProperty("direct_typed_execution_ready").GetBoolean()),
                 status = requestedMep.Length == 0 ? "not_requested" :
-                    mepTools.Length > 0 ? "separate_approval_gated_actions" : "no_matching_live_host_tool"
+                    mepTools.Length > 0 ? "separate_approval_gated_actions" :
+                    host == "bimcraft" && bimCraftMepCoverage.Any(item =>
+                        JsonDocument.Parse(JsonSerializer.Serialize(item)).RootElement
+                            .GetProperty("live_native_command_found").GetBoolean())
+                        ? "live_bimcraft_commands_found_but_coordinated_typed_execution_not_ready"
+                        : "no_matching_live_host_tool"
             },
             sequence = new[]
             {
