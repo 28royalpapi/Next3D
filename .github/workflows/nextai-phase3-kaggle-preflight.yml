@@ -1,0 +1,258 @@
+name: NextAI Phase 3 Kaggle preflight — no training submission
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - ".github/workflows/nextai-phase3-kaggle-preflight.yml"
+      - "training/nextai/kaggle-operator-phase3-6000/**"
+      - "training/nextai/operator_phase3/**"
+      - "training/nextai/train_nextai.py"
+      - "training/nextai/operator_phase3/reference_images/**"
+      - "training/nextai/operator_phase3/review_queue/**"
+  pull_request:
+    paths:
+      - ".github/workflows/nextai-phase3-kaggle-preflight.yml"
+      - "training/nextai/kaggle-operator-phase3-6000/**"
+      - "training/nextai/operator_phase3/**"
+      - "training/nextai/train_nextai.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-phase3-kaggle-preflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Verify source, adapter lineage, Kaggle account and Phase 3 dataset gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+      - name: Check out exact Phase 3 source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install notebook and Kaggle preflight dependencies
+        run: |
+          python -m pip install --disable-pip-version-check "kagglehub>=0.3.0" "nbformat>=5.9"
+
+      - name: Verify pinned source, Phase 2 adapter provenance, notebook syntax and T4 metadata
+        id: static
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, json, re, subprocess
+          from pathlib import Path
+
+          root = Path("training/nextai")
+          notebook_path = root / "kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb"
+          metadata_path = root / "kaggle-operator-phase3-6000/kernel-metadata.json"
+          provenance_path = root / "operator_phase3/phase2_final_adapter_provenance.v1.json"
+          profile_path = root / "operator_phase3/phase3_training_budget.v1.json"
+          notebook_bytes = notebook_path.read_bytes()
+          metadata_bytes = metadata_path.read_bytes()
+          provenance_bytes = provenance_path.read_bytes()
+          notebook = json.loads(notebook_bytes)
+          metadata = json.loads(metadata_bytes)
+          provenance = json.loads(provenance_bytes)
+          profile = json.loads(profile_path.read_text(encoding="utf-8"))
+
+          def sha(data):
+              return hashlib.sha256(data).hexdigest()
+
+          expected_slug = "habeeblateef/nextai-phase3-native-operator-6000"
+          phase2_slug = "habeeblateef/nextai-phase2-final-adapter-verified-20261228"
+          assert metadata["id"] == expected_slug
+          assert metadata["is_private"] is True
+          assert metadata["enable_gpu"] is True
+          assert metadata["machine_shape"] == "NvidiaTeslaT4"
+          assert metadata["dataset_sources"] == [phase2_slug]
+          kaggle_meta = notebook.get("metadata", {}).get("kaggle", {})
+          assert kaggle_meta.get("enableGpu") is True
+          assert kaggle_meta.get("accelerator") == "gpu"
+          assert kaggle_meta.get("dataSources") == [{"sourceId": phase2_slug, "sourceType": "dataset"}]
+
+          code_cells = []
+          compile_count = 0
+          for index, cell in enumerate(notebook.get("cells", [])):
+              if cell.get("cell_type") != "code":
+                  continue
+              raw = cell.get("source", [])
+              source = raw if isinstance(raw, str) else "".join(raw)
+              code_cells.append(source)
+              kept = []
+              for line in source.splitlines():
+                  if line.lstrip().startswith(("!", "%")):
+                      continue
+                  kept.append(line)
+              candidate = "\n".join(kept)
+              if candidate.strip():
+                  compile(candidate, f"phase3_notebook_cell_{index}", "exec")
+                  compile_count += 1
+          all_code = "\n".join(code_cells)
+          source_commits = re.findall(r'SOURCE_COMMIT\s*=\s*["\\']([0-9a-f]{40})["\\']', all_code)
+          if len(source_commits) != 1:
+              raise SystemExit("EXPECTED_ONE_IMMUTABLE_PHASE3_SOURCE_COMMIT")
+          source_commit = source_commits[0]
+          subprocess.run(["git", "fetch", "--depth", "1", "origin", source_commit], check=True)
+          resolved = subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], text=True).strip()
+          if resolved != source_commit:
+              raise SystemExit("PHASE3_SOURCE_COMMIT_FETCH_MISMATCH")
+          for path in (
+              "training/nextai/train_nextai.py",
+              "training/nextai/operator_phase3/validate_action_plan_dataset.py",
+              "training/nextai/operator_phase3/prepare_action_plan_sft.py",
+              "training/nextai/operator_phase3/build_action_plan_dataset_manifest.py",
+              "training/nextai/operator_phase3/nested_native_tool_contracts.v1.json",
+              "training/nextai/operator_phase3/phase3_training_budget.v1.json",
+          ):
+              pinned = subprocess.check_output(["git", "show", f"{source_commit}:{path}"])
+              current = Path(path).read_bytes()
+              if pinned != current:
+                  raise SystemExit("PINNED_PHASE3_SOURCE_FILE_CHANGED: " + path)
+
+          training = provenance.get("training") or {}
+          adapter = provenance.get("final_adapter") or {}
+          lineage = provenance.get("lineage") or {}
+          if provenance.get("schema_version") != "nextai.phase2.final-adapter-provenance.v1":
+              raise SystemExit("PHASE2_ADAPTER_PROVENANCE_SCHEMA_MISMATCH")
+          if (
+              training.get("base_model") != "Qwen/Qwen3.5-0.8B"
+              or training.get("phase1_optimizer_steps_completed") != 6000
+              or training.get("phase2_optimizer_steps_completed") != 10000
+              or training.get("cumulative_optimizer_steps_completed") != 16000
+              or training.get("resume_training_completed") is not True
+              or training.get("resume_receipt_status") != "PASS"
+              or adapter.get("adapter_config_base_model") != "Qwen/Qwen3.5-0.8B"
+          ):
+              raise SystemExit("PHASE2_FINAL_ADAPTER_TRAINING_LINEAGE_INVALID")
+          for key in ("training_result_sha256", "final_training_config_file_sha256"):
+              if not re.fullmatch(r"[0-9a-f]{64}", str(lineage.get(key, ""))):
+                  raise SystemExit("PHASE2_LINEAGE_HASH_MISSING_OR_INVALID: " + key)
+          for key in ("adapter_config_sha256", "adapter_model_sha256"):
+              if not re.fullmatch(r"[0-9a-f]{64}", str(adapter.get(key, ""))):
+                  raise SystemExit("PHASE2_ADAPTER_HASH_MISSING_OR_INVALID: " + key)
+
+          steps = profile.get("optimizer_steps") or {}
+          plan = profile.get("planning_supervision") or {}
+          if steps.get("planned_additional_steps") != 6000 or plan.get("optimizer_steps") != 6000:
+              raise SystemExit("PHASE3_TARGET_MUST_BE_6000_ADDITIONAL_STEPS")
+          if "22000" not in all_code:
+              raise SystemExit("PHASE3_NOTEBOOK_MUST_VERIFY_22000_CUMULATIVE_STEPS")
+          print("PHASE3_SOURCE_COMMIT=" + source_commit)
+          print("PHASE3_NOTEBOOK_SHA256=" + sha(notebook_bytes))
+          print("PHASE3_KERNEL_METADATA_SHA256=" + sha(metadata_bytes))
+          print("PHASE2_PROVENANCE_SHA256=" + sha(provenance_bytes))
+          print("PHASE3_PROFILE_SHA256=" + sha(profile_path.read_bytes()))
+          print("PHASE2_LINEAGE=PASS (6,000 + 10,000 = 16,000 verified)")
+          print("PHASE3_TARGET=6,000 additional; cumulative target=22,000")
+          print("KAGGLE_KERNEL=T4_GPU_PRIVATE; Phase 2 dataset attached")
+          print("KAGGLE_NOTEBOOK_PYTHON_CELLS_COMPILED=" + str(compile_count))
+          PY
+
+      - name: Verify Kaggle account without exposing the API token
+        id: kaggle_auth
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          if [ -z "${KAGGLE_API_TOKEN:-}" ]; then
+            echo "KAGGLE_AUTH=BLOCKED_SECRET_MISSING"
+            exit 0
+          fi
+          python - <<'PY'
+          from kagglehub.auth import whoami
+          identity = whoami()
+          username = identity.get("username") if isinstance(identity, dict) else None
+          print("KAGGLE_AUTH_USERNAME=" + str(username))
+          if username != "habeeblateef":
+              raise SystemExit("KAGGLE_ACCOUNT_MISMATCH")
+          print("KAGGLE_AUTH=PASS")
+          PY
+
+      - name: Evaluate full dataset coverage and emit a fail-closed submission decision
+        id: decision
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          root = Path("training/nextai/operator_phase3")
+          required = {"train": 2400, "validation": 298, "test": 298}
+          manifest_candidates = list(root.rglob("dataset_manifest.json"))
+          blockers = []
+          inspected = []
+          if len(manifest_candidates) != 1:
+              blockers.append(
+                  "EXPECTED_EXACTLY_ONE_REVIEWED_PHASE3_DATASET_MANIFEST; found "
+                  + str(len(manifest_candidates))
+              )
+          else:
+              path = manifest_candidates[0]
+              manifest = json.loads(path.read_text(encoding="utf-8"))
+              inspected.append({
+                  "path": str(path),
+                  "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                  "status": manifest.get("status"),
+                  "split_counts": manifest.get("split_counts"),
+                  "group_counts": manifest.get("group_counts"),
+              })
+              if manifest.get("status") != "PASS":
+                  blockers.append("PHASE3_DATASET_MANIFEST_NOT_PASS")
+              if manifest.get("full_training_coverage") is not True:
+                  blockers.append("PHASE3_DATASET_FULL_TRAINING_COVERAGE_FALSE")
+              if manifest.get("split_counts") != required:
+                  blockers.append("PHASE3_SPLIT_COUNTS_DO_NOT_MATCH_2400_298_298")
+              if manifest.get("native_execution_claimed") is not False:
+                  blockers.append("PHASE3_PLANNING_DATASET_MUST_NOT_CLAIM_NATIVE_EXECUTION")
+              for split in ("train", "validation", "test"):
+                  split_path = path.parent / f"{split}.jsonl"
+                  if not split_path.is_file():
+                      blockers.append("PHASE3_SPLIT_FILE_MISSING_" + split.upper())
+                  elif manifest.get("source_split_sha256", {}).get(split) != hashlib.sha256(split_path.read_bytes()).hexdigest():
+                      blockers.append("PHASE3_SPLIT_SHA256_MISMATCH_" + split.upper())
+          blockers.append("PHASE3_KAGGLE_DATASET_SOURCE_HAS_NOT_BEEN_PUBLISHED_OR_ATTACHED")
+          blockers.append("NO_FULL_REVIEWED_2_400_298_298_CORPUS_IS_PRESENT_IN_THIS_SUBMISSION_CHECKOUT")
+          receipt = {
+              "schema_version": "nextai.phase3.kaggle-preflight-receipt.v1",
+              "created_at_utc": datetime.now(timezone.utc).isoformat(),
+              "github_commit": os.environ["GITHUB_SHA"],
+              "status": "BLOCKED" if blockers else "PASS",
+              "training_submission_allowed": False,
+              "training_kernel_push_attempted": False,
+              "gpu_training_started": False,
+              "required_step_count": 6000,
+              "expected_cumulative_optimizer_steps": 22000,
+              "expected_splits": required,
+              "dataset_manifests_inspected": inspected,
+              "blockers": blockers,
+              "decision": "Do not push the Kaggle kernel or consume T4 time until all Phase 3 data, rights, human review, manifest and Kaggle input-source gates pass.",
+          }
+          out = Path("phase3-kaggle-preflight-receipt.json")
+          out.write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+          print(json.dumps(receipt, indent=2, ensure_ascii=False))
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write("blocked=" + ("true" if blockers else "false") + "\n")
+          PY
+
+      - name: Upload the actual preflight decision and hash receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-kaggle-preflight
+          path: phase3-kaggle-preflight-receipt.json
+          if-no-files-found: error
+          retention-days: 30
