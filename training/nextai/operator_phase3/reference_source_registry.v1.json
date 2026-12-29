@@ -2525,8 +2525,8 @@
       ],
       "core_discipline_model_bytes": 45993887,
       "source_rights_review_status": "PERMISSIVE_ATTRIBUTION_ONLY_COMMERCIAL_USE_GRANT_RECORDED_SOURCE_CITATION_REQUIRED",
-      "status": "PENDING_PINNED_SOURCE_AUDIT_AND_MEP_DISCIPLINE_VIEW_EXTRACTION",
-      "training_status": "NOT_ADMITTED_SOURCE_AUDIT_PENDING",
+      "status": "SOURCE_AUDIT_AND_ARCHITECTURE_VIEW_REVIEW_COMPLETE_MEP_DISCIPLINES_UNCLASSIFIED",
+      "training_status": "ARCHITECTURE_ONLY_CANDIDATE_PENDING_USER_VISUAL_AND_HOST_PLAN_REVIEW_MEP_NOT_ADMITTED",
       "positive_training_eligible": false,
       "next_gates": [
         "Download exact pinned IFC source bytes and verify declared byte counts and LFS object IDs.",
@@ -2535,7 +2535,220 @@
         "Split combined MEP model into electrical, HVAC/mechanical-services and plumbing categories using source model system/type membership; report unclassified elements.",
         "Render eight model-derived review views with original source hashes and exact output hashes.",
         "Human visual review and host-specific action-plan review before admission."
-      ]
+      ],
+      "raw_source_inspection": {
+        "status": "COMPLETE_PINNED_SOURCE_AUDIT_CI_PASS",
+        "source_revision": "2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1",
+        "workflow_run_id": 52505920606,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52505920606",
+        "artifact_id": 18136793805,
+        "files": [
+          {
+            "file": "arc.ifc",
+            "discipline": "architecture",
+            "bytes": 4099293,
+            "sha256": "7108485ac8d2856922a83f1353aea8c6eaab60ff393546750bf648200617a544",
+            "schema": "IFC2X3",
+            "active_length_unit": "METRE",
+            "entity_count": 62930,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 3,
+              "IFCSPACE": 99,
+              "IFCWALLSTANDARDCASE": 487,
+              "IFCDOOR": 102,
+              "IFCWINDOW": 69,
+              "IFCSTAIR": 2,
+              "IFCSTAIRFLIGHT": 0,
+              "IFCSLAB": 2
+            },
+            "storeys": [
+              {
+                "name": "Level 1",
+                "elevation": 0,
+                "unit": "METRE",
+                "directly_contained_element_count": 403
+              },
+              {
+                "name": "Level 2",
+                "elevation": 4.267220999999476,
+                "unit": "METRE",
+                "directly_contained_element_count": 333
+              },
+              {
+                "name": "Roof",
+                "elevation": 7.924820999999477,
+                "unit": "METRE",
+                "directly_contained_element_count": 10
+              }
+            ]
+          },
+          {
+            "file": "mep.ifc",
+            "discipline": "combined_mep",
+            "bytes": 41894594,
+            "sha256": "835263f1a9f84663e19b2d1a73420a09919293d7932a3a514d1fa26ede3dcc1e",
+            "schema": "IFC2X3",
+            "active_length_unit": "METRE",
+            "entity_count": 702618,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 3,
+              "IFCSPACE": 198,
+              "IFCFLOWCONTROLLER": 12,
+              "IFCFLOWFITTING": 2241,
+              "IFCFLOWSEGMENT": 1959,
+              "IFCENERGYCONVERSIONDEVICE": 1,
+              "IFCFLOWMOVINGDEVICE": 11
+            },
+            "storeys": [
+              {
+                "name": "Level 1",
+                "elevation": 0,
+                "unit": "METRE",
+                "directly_contained_element_count": 2208
+              },
+              {
+                "name": "Level 2",
+                "elevation": 4.267220999999476,
+                "unit": "METRE",
+                "directly_contained_element_count": 1386
+              },
+              {
+                "name": "Roof",
+                "elevation": 7.924820999999477,
+                "unit": "METRE",
+                "directly_contained_element_count": 347
+              }
+            ],
+            "system_catalogue": {
+              "system_entity_count": 0,
+              "port_connection_relationship_count": 0,
+              "port_to_element_relationship_count": 0,
+              "nested_port_count": 0,
+              "systems_linked_to_building_count": 0
+            }
+          },
+          {
+            "file": "str.ifc",
+            "discipline": "structural",
+            "bytes": 11067475,
+            "sha256": "3286777da15bac8a5b2bffaa14fd10a34fa72cbdfbabc8b072c05737f4c280cb",
+            "schema": "IFC2X3",
+            "active_length_unit": "METRE",
+            "entity_count": 184489,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 4,
+              "IFCBEAM": 356,
+              "IFCCOLUMN": 80,
+              "IFCROOF": 3,
+              "IFCSLAB": 6
+            },
+            "storeys": [
+              {
+                "name": "T/FDN",
+                "elevation": -1,
+                "unit": "METRE",
+                "directly_contained_element_count": 92
+              },
+              {
+                "name": "Level 1",
+                "elevation": 0,
+                "unit": "METRE",
+                "directly_contained_element_count": 261
+              },
+              {
+                "name": "Level 2",
+                "elevation": 4.267220999999097,
+                "unit": "METRE",
+                "directly_contained_element_count": 138
+              },
+              {
+                "name": "Roof",
+                "elevation": 7.924820999999096,
+                "unit": "METRE",
+                "directly_contained_element_count": 3
+              }
+            ]
+          }
+        ],
+        "matched_levels": {
+          "architecture_and_mep": [
+            "Level 1",
+            "Level 2"
+          ],
+          "elevations_m": {
+            "Level1": 0,
+            "Level2": 4.267220999999476
+          },
+          "same_building_identity": true
+        },
+        "limitations": [
+          "The MEP model contains generic IfcFlowSegment, IfcFlowFitting, IfcFlowController, IfcEnergyConversionDevice and IfcFlowMovingDevice entities only; no IfcSystem/IfcDistributionSystem, no port relationships and no discipline classification were found.",
+          "No distinct electrical model or electrical element inventory is present in this project candidate.",
+          "Do not infer electrical, HVAC and plumbing discipline allocation from generic flow entity counts.",
+          "The structural model was source-audited but its selected Level 1 and Level 2 projections had no renderable geometry in the current extraction.",
+          "These are model-derived projections, not author-authored 2D drawing sheets. Source dimensions/scales and 2D annotation schedules are not present in the generated views."
+        ]
+      },
+      "model_view_extraction": {
+        "status": "GENERATED_REVIEW_REQUIRED",
+        "workflow_run_id": 52505609323,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52505609323",
+        "artifact_id": 18136843788,
+        "report_sha256": "c85acfefe606f76502842669881a2f14dd40028c34e8e74e465701f183336fbb",
+        "view_count": 4,
+        "views": [
+          {
+            "file": "architecture-level-1.png",
+            "discipline": "architecture",
+            "storey": "Level 1",
+            "elevation_m": 0,
+            "segments": 7811,
+            "geometry_success": 407,
+            "assigned_products": 463,
+            "sha256": "6d5ac8bbfe4dc2348eb1bf580f53d3078c43104a663e7c9b5f6db029829bbf85",
+            "bytes": 183858,
+            "visual_disposition": "CONDITIONAL_ARCHITECTURE_REVIEW_CANDIDATE"
+          },
+          {
+            "file": "architecture-level-2.png",
+            "discipline": "architecture",
+            "storey": "Level 2",
+            "elevation_m": 4.267220999999476,
+            "segments": 7100,
+            "geometry_success": 331,
+            "assigned_products": 372,
+            "sha256": "3ae564d898cc32f97ddbf6f2acfbb7e32d2503edb677aa316f07d164c0445a1e",
+            "bytes": 150798,
+            "visual_disposition": "CONDITIONAL_ARCHITECTURE_REVIEW_CANDIDATE"
+          },
+          {
+            "file": "mep-mep_combined-level-1.png",
+            "discipline": "combined_mep",
+            "storey": "Level 1",
+            "elevation_m": 0,
+            "segments": 13896,
+            "geometry_success": 2208,
+            "assigned_products": 2328,
+            "sha256": "7a9095fae553f6479e17ad49c86224cca0a78c42ef9951ca743809a8ed949af8",
+            "bytes": 195950,
+            "visual_disposition": "EXCLUDE_AS_UNCLASSIFIED_COMBINED_MEP_VISUAL"
+          },
+          {
+            "file": "mep-mep_combined-level-2.png",
+            "discipline": "combined_mep",
+            "storey": "Level 2",
+            "elevation_m": 4.267220999999476,
+            "segments": 9497,
+            "geometry_success": 1386,
+            "assigned_products": 1464,
+            "sha256": "600e6b0b2bea34d554dc1679fdeda4d8aeb3eac00426d103288f6e0da8a2a834",
+            "bytes": 154479,
+            "visual_disposition": "EXCLUDE_AS_UNCLASSIFIED_COMBINED_MEP_VISUAL"
+          }
+        ],
+        "visual_review_status": "AI_ASSISTED_TECHNICAL_REVIEW_COMPLETE_USER_VISUAL_APPROVAL_PENDING",
+        "positive_training_eligible": false
+      }
     }
   ],
   "bimcraft_and_revit_notes": {
