@@ -122,6 +122,6 @@
 
   <TextBlock Grid.Row="3" Margin="4,9,4,0" TextWrapping="Wrap" FontSize="9"
              Foreground="#687D8F"
-             Text="Local Windows model • No cloud dependency • The black viewport is the workspace shell; embedding the live native drawing view remains a separate host-integration step."/>
+             Text="Local model optional • External reasoning via MCP • Native execution stays local. The black viewport is still a shell; live host-view embedding remains an open integration gate."/>
  </Grid>
 </Window>
