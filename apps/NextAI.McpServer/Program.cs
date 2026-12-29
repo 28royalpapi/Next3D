@@ -213,6 +213,39 @@ internal static class Program
             },
             new
             {
+                name = "nextai.floor_plan_contract",
+                title = "Get the NextAI floor-plan drawing contract",
+                description = "Read the host-neutral floor-plan format before planning. Coordinates are millimetres from the lower-left envelope origin. The native host remains responsible for final schema and geometry validation.",
+                inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.request_floor_plan",
+                title = "Submit a complete native floor plan for local approval",
+                description =
+                    "Submit a complete single-storey floor plan to the exact live create_floor_plan tool advertised by the selected host. " +
+                    "Use nextai.floor_plan_contract, then inspect nextai.list_native_tools and copy the exact host.create_floor_plan schema hash. " +
+                    "The plan is validated for units, envelope, wall dimensions, room identities, bounds and overlaps before a local proposal is created. " +
+                    "NextAI Desktop must show the whole proposal and the Windows user must approve it. This tool does not itself edit the model.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        host = hostSchema,
+                        tool_id = new { type = "string", minLength = 1, maxLength = 240 },
+                        schema_hash = new { type = "string", pattern = "^[a-fA-F0-9]{64}$" },
+                        floor_plan_json = new { type = "string", minLength = 2, maxLength = 65536 },
+                        action_summary = new { type = "string", minLength = 1, maxLength = 800 }
+                    },
+                    required = new[] { "host", "tool_id", "schema_hash", "floor_plan_json", "action_summary" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.request_native_action",
                 title = "Request a native action for local approval",
                 description =
@@ -276,6 +309,9 @@ internal static class Program
         {
             "nextai.workspace_status" => WorkspaceStatus(),
             "nextai.list_native_tools" => ListNativeTools(RequiredHost(arguments)),
+            "nextai.floor_plan_contract" => FloorPlanContract(),
+            "nextai.request_floor_plan" => RequestFloorPlan(arguments),
+
             "nextai.request_native_action" => RequestNativeAction(arguments),
             "nextai.action_status" => ActionStatus(GetRequiredString(arguments, "request_id")),
             "nextai.recent_native_receipts" => RecentNativeReceipts(
@@ -368,6 +404,157 @@ internal static class Program
             tool_count = discovered.Count,
             tools = discovered
         };
+    }
+
+    private static object FloorPlanContract() => new
+    {
+        schema_version = "1.0.0",
+        units = "mm",
+        coordinate_origin = "lower_left_of_building_envelope",
+        required_top_level_fields = new[]
+        {
+            "schema_version", "units", "envelope", "wall_height_mm",
+            "wall_thickness_mm", "rooms"
+        },
+        envelope = new
+        {
+            required = new[] { "width_mm", "depth_mm" },
+            minimum_edge_mm = 1500,
+            maximum_edge_mm = 100000
+        },
+        wall_height_mm = new { minimum = 2000, maximum = 10000 },
+        wall_thickness_mm = new { minimum = 50, maximum = 1000 },
+        rooms = new
+        {
+            minimum_count = 1,
+            maximum_count = 500,
+            required_fields = new[] { "id", "name", "rect" },
+            rect_required_fields = new[] { "x_mm", "y_mm", "width_mm", "depth_mm" },
+            minimum_edge_mm = 900,
+            rule = "Each rectangle must fit inside the envelope. Room rectangles may share edges but may not overlap."
+        },
+        optional_room_fields = new[]
+        {
+            "space_type", "is_entry", "adjacent_to", "target_area_m2",
+            "min_area_m2", "max_area_m2", "dimension_status", "ensuite_for_room_id"
+        },
+        optional_top_level_fields = new[]
+        {
+            "building_name", "building_type", "storey_name", "plot",
+            "floor_plate", "grid", "openings", "roof", "design_status"
+        },
+        execution = new
+        {
+            native_tool_id = "<host>.create_floor_plan",
+            native_argument = "floor_plan_json",
+            approval = "Required in NextAI Desktop before the host receives the action",
+            receipt = "Only a verified native host receipt proves that geometry was created"
+        },
+        notes = new[]
+        {
+            "Do not invent site dimensions, setbacks, wall thickness, openings, or code compliance.",
+            "A schematic must be explicitly identified as unscaled by the user before submission.",
+            "This single-storey contract is not a substitute for the separately validated multi-storey workflow.",
+            "The target host performs the full authoritative floor-plan contract validation before mutation."
+        }
+    };
+
+    private static object RequestFloorPlan(JsonElement request)
+    {
+        string host = RequiredHost(request);
+        string toolId = GetRequiredString(request, "tool_id");
+        string schemaHash = GetRequiredString(request, "schema_hash");
+        string floorPlanJson = GetRequiredString(request, "floor_plan_json");
+        string summary = GetRequiredString(request, "action_summary");
+
+        if (!string.Equals(toolId, host + ".create_floor_plan", StringComparison.Ordinal))
+            throw new InvalidDataException("The floor-plan route only accepts the exact host-prefixed create_floor_plan tool.");
+        if (floorPlanJson.Length > MaximumArgumentCharacters)
+            throw new InvalidDataException("The floor-plan JSON exceeds the 64 KB native action limit.");
+
+        using JsonDocument plan = JsonDocument.Parse(floorPlanJson);
+        ValidateFloorPlanProposal(plan.RootElement);
+
+        using JsonDocument wrapper = JsonDocument.Parse(JsonSerializer.Serialize(new
+        {
+            host,
+            tool_id = toolId,
+            schema_hash = schemaHash,
+            action_summary = summary,
+            arguments = new { floor_plan_json = floorPlanJson }
+        }));
+        return RequestNativeAction(wrapper.RootElement);
+    }
+
+    private static void ValidateFloorPlanProposal(JsonElement plan)
+    {
+        if (plan.ValueKind != JsonValueKind.Object ||
+            GetString(plan, "schema_version") != "1.0.0" ||
+            GetString(plan, "units") != "mm")
+            throw new InvalidDataException("The floor plan must be an object with schema_version 1.0.0 and explicit units='mm'.");
+
+        if (!plan.TryGetProperty("envelope", out JsonElement envelope) ||
+            envelope.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("The floor plan requires an envelope object.");
+
+        double width = RequiredFiniteNumber(envelope, "width_mm", 1500, 100000);
+        double depth = RequiredFiniteNumber(envelope, "depth_mm", 1500, 100000);
+        RequiredFiniteNumber(plan, "wall_height_mm", 2000, 10000);
+        RequiredFiniteNumber(plan, "wall_thickness_mm", 50, 1000);
+
+        if (!plan.TryGetProperty("rooms", out JsonElement rooms) ||
+            rooms.ValueKind != JsonValueKind.Array ||
+            rooms.GetArrayLength() is < 1 or > 500)
+            throw new InvalidDataException("The floor plan must contain between 1 and 500 rooms.");
+
+        var rectangles = new List<(string Id, double X, double Y, double Width, double Depth)>();
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        int index = 0;
+        foreach (JsonElement room in rooms.EnumerateArray())
+        {
+            if (room.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException($"rooms[{index}] must be an object.");
+            string id = GetString(room, "id");
+            string name = GetString(room, "name");
+            if (string.IsNullOrWhiteSpace(id) || !ids.Add(id))
+                throw new InvalidDataException($"rooms[{index}].id must be non-empty and unique.");
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 80)
+                throw new InvalidDataException($"rooms[{index}].name must contain 1 to 80 characters.");
+            if (!room.TryGetProperty("rect", out JsonElement rect) || rect.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException($"rooms[{index}].rect is required by the MCP floor-plan route.");
+
+            double x = RequiredFiniteNumber(rect, "x_mm", 0, width);
+            double y = RequiredFiniteNumber(rect, "y_mm", 0, depth);
+            double roomWidth = RequiredFiniteNumber(rect, "width_mm", 900, width);
+            double roomDepth = RequiredFiniteNumber(rect, "depth_mm", 900, depth);
+            if (x + roomWidth > width + 0.000001 || y + roomDepth > depth + 0.000001)
+                throw new InvalidDataException($"Room '{name}' extends outside the declared building envelope.");
+            rectangles.Add((id, x, y, roomWidth, roomDepth));
+            index++;
+        }
+
+        for (int i = 0; i < rectangles.Count; i++)
+        for (int j = i + 1; j < rectangles.Count; j++)
+        {
+            var a = rectangles[i];
+            var b = rectangles[j];
+            double overlapX = Math.Min(a.X + a.Width, b.X + b.Width) - Math.Max(a.X, b.X);
+            double overlapY = Math.Min(a.Y + a.Depth, b.Y + b.Depth) - Math.Max(a.Y, b.Y);
+            if (overlapX > 0.001 && overlapY > 0.001)
+                throw new InvalidDataException($"Rooms '{a.Id}' and '{b.Id}' overlap. Resolve the geometry before submission.");
+        }
+    }
+
+    private static double RequiredFiniteNumber(JsonElement value, string property, double minimum, double maximum)
+    {
+        if (value.ValueKind != JsonValueKind.Object ||
+            !value.TryGetProperty(property, out JsonElement node) ||
+            node.ValueKind != JsonValueKind.Number ||
+            !node.TryGetDouble(out double result) ||
+            double.IsNaN(result) || double.IsInfinity(result) ||
+            result < minimum || result > maximum)
+            throw new InvalidDataException($"{property} must be a finite number between {minimum:g} and {maximum:g} mm.");
+        return result;
     }
 
     private static object RequestNativeAction(JsonElement request)
