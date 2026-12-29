@@ -126,6 +126,38 @@ def geometry(entity, origin):
     return {"raw_type": kind}
 
 
+def summarise_dimensions(records):
+    """Expose measured source dimensions separately from semantic interpretation."""
+    schedule = []
+    for record in records:
+        if record.get("entity_type") != "DIMENSION":
+            continue
+        value = record.get("geometry") or {}
+        schedule.append({
+            "handle": record.get("handle"),
+            "layer": record.get("layer"),
+            "dimension_type": value.get("dimension_type"),
+            "measurement_in": value.get("measurement_in"),
+            "measurement_mm": value.get("measurement_mm"),
+            "text_override": value.get("text_override"),
+            "extension_point_1": value.get("extension_point_1"),
+            "extension_point_2": value.get("extension_point_2"),
+            "dimension_line_point": value.get("dimension_line_point"),
+        })
+    measured = [item for item in schedule if isinstance(item["measurement_in"], (int, float))]
+    rounded_values = sorted({round(float(item["measurement_in"]), 4) for item in measured})
+    return {
+        "count": len(schedule),
+        "measured_count": len(measured),
+        "unmeasured_count": len(schedule) - len(measured),
+        "measurement_unit": "inch (source DXF $INSUNITS=1)",
+        "converted_unit": "mm",
+        "unique_measurements_in": rounded_values,
+        "schedule": sorted(schedule, key=lambda item: item["handle"] or ""),
+        "semantic_assignment_status": "NOT_REVIEWED_DIMENSIONS_ARE_SOURCE_GEOMETRY_NOT_ROOM_OR_WALL_LABELS",
+    }
+
+
 def extract(dxf_path: Path, dwg_path: Path | None) -> dict:
     dxf_bytes = dxf_path.read_bytes()
     dxf_sha = hashlib.sha256(dxf_bytes).hexdigest()
@@ -181,8 +213,10 @@ def extract(dxf_path: Path, dwg_path: Path | None) -> dict:
                     "position": point3(entity.dxf.insert, (ox, oy)),
                 })
         fx0, fy0, fx1, fy1 = region["footprint"]
+        dimension_audit = summarise_dimensions(records)
         plans.append({
             "sheet": region["sheet"], "level_id": region["level_id"],
+            "dimension_audit": dimension_audit,
             "window_wcs_in": list(region["window"]),
             "candidate_local_origin": {
                 "wcs_in": list(region["origin"]),
@@ -229,7 +263,7 @@ def extract(dxf_path: Path, dwg_path: Path | None) -> dict:
         },
         "plans": plans, "not_training_eligible": True,
         "admission_blockers": [
-            "CC BY-SA 3.0 licence compatibility not cleared for intended training and model distribution.",
+            "Private/internal Phase 3 architecture-planning use is conditionally approved by the project owner under CC BY-SA 3.0 with attribution and ShareAlike controls; this is not legal advice and does not approve proprietary adapter distribution. Keep an adapter trained on this source private pending a separate release decision or distribute it under CC BY-SA 3.0.",
             "Plan origin/datum and vector-to-semantic room/wall/opening mapping are not human approved.",
             "LibreDWG derivative generated 317 audit repairs; unsupported/unstable classes require review against original DWG/PDF and native AutoCAD.",
             "No host-native application execution evidence is contained in this geometry extraction.",
