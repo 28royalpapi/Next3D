@@ -222,6 +222,7 @@ def build_native_mep_schematic(
         title.Label = "NextAI MEP — SCHEMATIC ONLY — NOT FOR CONSTRUCTION"
         _add_text_property(title, "NextAILevelId", level_id, "Stable NextAI storey identifier")
         _add_text_property(title, "NextAILevelName", display_level, "Human-readable NextAI storey")
+        _add_text_property(title, "NextAIDiscipline", service, "Electrical, mechanical or plumbing")
         _add_text_property(title, "NextAIValidationStatus", "not_performed",
                            "Engineering validation required before construction")
         created.append(title)
