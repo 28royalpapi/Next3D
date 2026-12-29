@@ -2141,7 +2141,7 @@
       "materialization_status": "ORIGINAL_PDF_AND_OFFICIAL_DWG_DOWNLOADED_HASH_VERIFIED_DXF_DERIVATIVE_AND_PLAN_VECTOR_AUDIT_MATERIALIZED",
       "visual_review_status": "ASSISTANT_VISUAL_SOURCE_COMPARISON_COMPLETE_HUMAN_VISUAL_AND_ENGINEERING_APPROVAL_PENDING",
       "status": "SOURCE_BYTES_AND_REVIEW_PREVIEWS_VERIFIED_RIGHTS_REVIEW_PENDING",
-      "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
+      "training_status": "CONDITIONAL_ARCHITECTURE_ONLY_USE_APPROVED_PRIVATE_PHASE3_PLANNING_REVIEW_STILL_REQUIRED",
       "positive_training_eligible": false,
       "declared_sheet_count": 1,
       "sheets": [
@@ -2313,6 +2313,27 @@
           "semantic_mapping_status": "UNMAPPED_VECTOR_PRIMITIVES",
           "training_eligible": false
         }
+      },
+      "license_compatibility_status": "PROJECT_OWNER_CONDITIONALLY_APPROVED_PRIVATE_TRAINING_USE_CC_BY_SA_3_0",
+      "project_license_decision": {
+        "decision_file": "training/nextai/operator_phase3/licensing/AMATECT_FARMHOUSE_V001_CC_BY_SA_3_0_CONDITIONAL_APPROVAL_2026-12-29.md",
+        "decision_date": "2026-12-29",
+        "authority": "Explicit project-owner instruction in the current conversation to approve CC BY-SA 3.0 compatibility.",
+        "approved_scope": [
+          "private/internal training-data preparation",
+          "private Phase 3 architecture-planning dataset",
+          "commercial project development subject to CC BY-SA terms"
+        ],
+        "requirements": [
+          "Attribution to Amatect / Jay Osborne (2014-2015)",
+          "Source and CC BY-SA 3.0 links included",
+          "Identify modifications to rendered/derived assets",
+          "Publicly redistributed adaptations remain under CC BY-SA 3.0 or a compatible licence",
+          "No implied creator endorsement or additional restrictions"
+        ],
+        "adapter_distribution": "Keep a Phase 3 adapter trained on this source private pending a separate legal release decision, or distribute it under CC BY-SA 3.0; do not assume proprietary model-weight release is compatible.",
+        "legal_status_note": "Project admission decision, not legal advice or a legal opinion. Creative Commons AI-training guidance adopts a conservative approach and notes copyright exceptions and model-adaptation questions may depend on facts and jurisdiction.",
+        "source_attribution": "Amatect / Jay Osborne (2014-2015), Farmhouse Drawing Set V-001."
       }
     },
     {
