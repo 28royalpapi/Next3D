@@ -63,6 +63,7 @@ public sealed class NextAIDesignerControl : UserControl
 {
     private const string Endpoint = "http://127.0.0.1:8001/v1/chat/completions";
     private const string Model = "next3d-nextai";
+    private const int MaxDrawingSheetsPerRequest = 8;
     private static readonly HttpClient Http = new(new HttpClientHandler { UseProxy = false })
     {
         Timeout = TimeSpan.FromSeconds(900)
@@ -138,7 +139,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         string hostId,
         string hostVersion,
         Func<string>? projectContext = null,
-        Func<string, string>? questionContext = null)
+        Func<string, string>? questionContext = null,
+        bool workspaceMode = false)
     {
         _hostId = hostId ?? throw new ArgumentNullException(nameof(hostId));
         _hostVersion = hostVersion ?? "unknown";
@@ -147,11 +149,13 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         var root = new Grid
         {
-            Width = 356,
-            MinWidth = 320,
-            MaxWidth = 380,
-            Margin = new Thickness(5),
-            Background = new SolidColorBrush(Color.FromRgb(246, 248, 251))
+            Width = workspaceMode ? double.NaN : 356,
+            MinWidth = workspaceMode ? 320 : 320,
+            MaxWidth = workspaceMode ? double.PositiveInfinity : 380,
+            Margin = workspaceMode ? new Thickness(0) : new Thickness(5),
+            Background = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(14, 22, 31)
+                : Color.FromRgb(246, 248, 251))
         };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -196,7 +200,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             Text = "NextAI is ready. The local model starts automatically when you send a request.",
             TextWrapping = TextWrapping.Wrap,
             FontSize = 10,
-            Foreground = new SolidColorBrush(Color.FromRgb(65, 79, 96))
+            Foreground = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(147, 164, 181)
+                : Color.FromRgb(65, 79, 96))
         };
         _busyIndicator = new ProgressBar
         {
@@ -213,17 +219,23 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             Text = "WHAT NEXTAI IS DOING",
             FontSize = 9,
             FontWeight = FontWeights.SemiBold,
-            Foreground = Brushes.Gray
+            Foreground = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(111, 132, 152)
+                : Colors.Gray)
         });
         activityContent.Children.Add(_status);
         activityContent.Children.Add(_busyIndicator);
         activityContent.Children.Add(_activity);
         var activityBorder = new Border
         {
-            BorderBrush = new SolidColorBrush(Color.FromRgb(222, 228, 235)),
+            BorderBrush = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(38, 52, 68)
+                : Color.FromRgb(222, 228, 235)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(7),
-            Background = Brushes.White,
+            Background = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(17, 25, 35)
+                : Colors.White),
             Padding = new Thickness(8),
             Margin = new Thickness(0, 0, 0, 7),
             Child = activityContent
@@ -241,9 +253,19 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             MinHeight = 105,
             FontSize = 11,
             Padding = new Thickness(8),
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(222, 228, 235)),
-            BorderThickness = new Thickness(1)
+            Background = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(10, 17, 25)
+                : Colors.White),
+            Foreground = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(218, 229, 239)
+                : Colors.Black),
+            BorderBrush = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(38, 52, 68)
+                : Color.FromRgb(222, 228, 235)),
+            BorderThickness = new Thickness(1),
+            CaretBrush = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(105, 205, 224)
+                : Colors.Black)
         };
         Grid.SetRow(_transcript, 2);
         root.Children.Add(_transcript);
@@ -252,7 +274,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         {
             Height = 145,
             MinHeight = 145,
-            Background = Brushes.White,
+            Background = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(10, 17, 25)
+                : Colors.White),
             Margin = new Thickness(0, 7, 0, 0),
             ClipToBounds = true,
             Visibility = Visibility.Collapsed
@@ -275,9 +299,19 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             FontSize = 12,
             Padding = new Thickness(8),
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(210, 219, 229)),
+            Background = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(10, 17, 25)
+                : Colors.White),
+            Foreground = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(231, 238, 245)
+                : Colors.Black),
+            BorderBrush = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(48, 68, 88)
+                : Color.FromRgb(210, 219, 229)),
             BorderThickness = new Thickness(1),
+            CaretBrush = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(105, 205, 224)
+                : Colors.Black),
             ToolTip = "Describe the engineering task. NextAI will ask one missing question at a time."
         };
         var drawingRow = new StackPanel
@@ -303,7 +337,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         {
             Text = "No drawing image attached",
             FontSize = 9,
-            Foreground = Brushes.DimGray,
+            Foreground = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(125, 145, 164)
+                : Colors.DimGray),
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(6, 0, 0, 0)
@@ -321,7 +357,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             MinWidth = 64,
             Padding = new Thickness(11, 6, 11, 6),
             Margin = new Thickness(0, 0, 7, 0),
-            Background = new SolidColorBrush(Color.FromRgb(30, 91, 130)),
+            Background = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(23, 91, 119)
+                : Color.FromRgb(30, 91, 130)),
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
             FontWeight = FontWeights.SemiBold
@@ -330,7 +368,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         {
             Content = "Approve & Create",
             Padding = new Thickness(10, 6, 10, 6),
-            Background = new SolidColorBrush(Color.FromRgb(29, 112, 98)),
+            Background = new SolidColorBrush(workspaceMode
+                ? Color.FromRgb(27, 94, 80)
+                : Color.FromRgb(29, 112, 98)),
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
             FontWeight = FontWeights.SemiBold,
@@ -400,9 +440,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             CheckFileExists = true
         };
         if (dialog.ShowDialog() != true) return;
-        if (dialog.FileNames.Length > 3)
+        if (dialog.FileNames.Length > MaxDrawingSheetsPerRequest)
         {
-            MessageBox.Show("Attach no more than three drawing sheets in one request.",
+            MessageBox.Show("Attach no more than eight drawing sheets in one request.",
                 "NextAI drawing input", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -886,14 +926,20 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (_attachedDrawingPaths.Count > 0)
         {
             activeSystemPrompt += Environment.NewLine +
-                "VISUAL DRAWING INPUT CONTRACT: The user attached one or more architectural drawing sheets as image pixels. " +
-                "Read the actual pixels; do not infer the drawing from its filename. Identify room labels, dimensions, walls, " +
-                "doors, windows, stairs, level identifiers, symbols, notes and relationships that are visibly present. " +
-                "Use the images as source evidence when preparing the native floor_plan or building_spec. Preserve explicit " +
-                "dimensions and labels. Mark uncertain or unreadable information as unknown and ask one concise clarification " +
-                "when it is essential. Do not silently invent obscured geometry, scale, room sizes or missing upper-floor details. " +
-                "This attached-image mode is for architectural floor-plan references; mechanical, electrical and plumbing " +
-                "drawing execution requires the separate native engineering action-plan path and must not be claimed here.";
+                "VISUAL DRAWING INPUT CONTRACT: The user attached one or more engineering drawing sheets as image pixels. " +
+                "Read the actual pixels; never infer content from a filename. Identify drawing discipline and sheet identity, " +
+                "dimensions and their locations, building levels, room/space labels, wall/opening relationships, stairs/landings/voids, " +
+                "electrical devices and circuits, HVAC equipment and routes, plumbing fixtures and pipe routes, mechanical part views, " +
+                "symbols, legends, schedules, annotations and cross-sheet relationships only where they are visibly supported. " +
+                "For coordinated building work, compare sheets from the same building and level; call out missing, mismatched or unreadable " +
+                "sheets rather than silently filling gaps. Preserve exact dimension strings and units. Mark uncertainty explicitly and ask " +
+                "one concise clarification when it affects geometry, host capability or a native action parameter. Never invent a scale, " +
+                "coordinate, size, circuit, pipe/duct connection, equipment specification or missing floor. " +
+                "Before proposing an action, use only the selected host's live typed native tools and exact input schemas. Respect the " +
+                "current adapter scope: AutoCAD and FreeCAD MEP builders create editable schematics; the current Revit MEP tool creates " +
+                "editable 2D detail-curve/text-note documentation, not connected Pipe, Duct, CableTray or Conduit systems; BIMCraft " +
+                "capabilities must be returned by its installed live MCP tools/list and command catalogue. Do not claim engineering sizing, " +
+                "code compliance, clash checking or connected MEP systems unless a verified host-native capability actually performs it.";
         }
         if (confirmedGridMode)
         {

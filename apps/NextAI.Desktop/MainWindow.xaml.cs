@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -18,6 +19,11 @@ public sealed record HostOption(string Id, string Name)
     public override string ToString() => Name;
 }
 
+public sealed record NativeToolDisplay(
+    string ToolId,
+    string Purpose,
+    string SchemaSummary);
+
 public partial class MainWindow : Window
 {
     private readonly NextAIRuntimeService _runtime = new();
@@ -29,6 +35,7 @@ public partial class MainWindow : Window
     private NextAIDesignerControl? _assistant;
     private BIMCraftMcpService? _bimCraft;
     private bool _bimCraftStarting;
+    private string _attachedViewportIdentity = "";
 
     public MainWindow()
     {
@@ -204,7 +211,8 @@ public partial class MainWindow : Window
             host.Id,
             "detected by native connector",
             () => "Selected host: " + host.Name + ". Its active document remains the source of truth.",
-            question => BuildLiveHostQuestionContext(host.Id, host.Name, question));
+            question => BuildLiveHostQuestionContext(host.Id, host.Name, question),
+            workspaceMode: true);
         control.PlanApproved += (_, args) =>
         {
             try
@@ -663,8 +671,241 @@ public partial class MainWindow : Window
         HostState.Text = status is null ? host.Name + " · waiting for native app" : host.Name + " · connected";
         HostState.ToolTip = status is null
             ? "Open the native application after installing its NextAI connector. The assistant automatically detects a live connector."
-            : status.RootElement.GetProperty("product_name").GetString() + " " +
-              status.RootElement.GetProperty("application_version").GetString();
+            : ReadString(status.RootElement, "product_name", host.Name) + " " +
+              ReadString(status.RootElement, "application_version", "unknown");
+
+        RefreshWorkspaceContext(host, status);
+    }
+
+    private void RefreshWorkspaceContext(HostOption host, JsonDocument? connectorStatus)
+    {
+        string version = "not connected";
+        string documentId = "";
+        JsonElement tools = default;
+        JsonDocument? bimCraftCatalog = null;
+        try
+        {
+            if (host.Id == "bimcraft" && _bimCraft is { IsConnected: true })
+            {
+                bimCraftCatalog = JsonDocument.Parse(JsonSerializer.Serialize(_bimCraft.CaptureNativeUiCatalog()));
+                JsonElement root = bimCraftCatalog.RootElement;
+                version = ReadString(root, "application_version", _bimCraft.ServerVersion);
+                documentId = ReadString(root, "document_id", "");
+                if (root.TryGetProperty("available_native_tools", out JsonElement liveTools) &&
+                    liveTools.ValueKind == JsonValueKind.Array)
+                    tools = liveTools.Clone();
+            }
+            else if (connectorStatus is not null)
+            {
+                JsonElement root = connectorStatus.RootElement;
+                version = ReadString(root, "application_version", "unknown");
+                documentId = ReadString(root, "document_id", "");
+                if (root.TryGetProperty("available_native_tools", out JsonElement liveTools) &&
+                    liveTools.ValueKind == JsonValueKind.Array)
+                    tools = liveTools.Clone();
+            }
+
+            ActiveDocumentState.Text = string.IsNullOrWhiteSpace(documentId)
+                ? "No active native document is published by this host."
+                : "Document: " + documentId + Environment.NewLine + "Version: " + version;
+            ViewportHostLabel.Text = host.Name + (string.IsNullOrWhiteSpace(documentId)
+                ? " · waiting for live document"
+                : " · " + version + " · " + documentId);
+            RefreshNativeViewport(host, connectorStatus, documentId);
+
+            var entries = new List<NativeToolDisplay>();
+            if (tools.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement tool in tools.EnumerateArray())
+                {
+                    string toolId = ReadString(tool, "tool_id",
+                        ReadString(tool, "name", ReadString(tool, "id", "")));
+                    if (string.IsNullOrWhiteSpace(toolId)) continue;
+                    string purpose = ReadString(tool, "description",
+                        ReadString(tool, "purpose",
+                            ReadString(tool, "native_operation", "Host-native operation discovered from the live connector.")));
+                    string schemaVersion = ReadString(tool, "schema_version", "schema version not supplied");
+                    string schemaHash = ReadString(tool, "schema_sha256",
+                        ReadString(tool, "schema_hash", "schema hash not supplied"));
+                    JsonElement schema = default;
+                    if (!tool.TryGetProperty("input_schema", out schema) &&
+                        !tool.TryGetProperty("inputSchema", out schema) &&
+                        !tool.TryGetProperty("schema", out schema))
+                        schema = default;
+                    string parameters = "";
+                    if (schema.ValueKind == JsonValueKind.Object &&
+                        schema.TryGetProperty("properties", out JsonElement properties) &&
+                        properties.ValueKind == JsonValueKind.Object)
+                        parameters = string.Join(", ", properties.EnumerateObject().Take(8).Select(item => item.Name));
+                    string summary = schemaVersion + " · " + schemaHash +
+                        (parameters.Length == 0 ? "" : " · " + parameters);
+                    entries.Add(new NativeToolDisplay(toolId, purpose, summary));
+                }
+            }
+            NativeToolsList.ItemsSource = entries
+                .OrderBy(item => item.ToolId, StringComparer.Ordinal)
+                .ToList();
+            if (entries.Count == 0)
+                ActiveDocumentState.Text += Environment.NewLine +
+                    "The connector has not published a typed native tool catalogue yet.";
+        }
+        catch (Exception ex)
+        {
+            NativeToolsList.ItemsSource = Array.Empty<NativeToolDisplay>();
+            ActiveDocumentState.Text = "Native context unavailable: " + ex.Message;
+            NativeViewportControl.Content = null;
+            _attachedViewportIdentity = "";
+            ViewportPlaceholder.Visibility = Visibility.Visible;
+            ViewportHostLabel.Text = host.Name + " · context unavailable";
+        }
+        finally
+        {
+            bimCraftCatalog?.Dispose();
+        }
+    }
+
+    private void RefreshNativeViewport(HostOption host, JsonDocument? connectorStatus, string documentId)
+    {
+        if (!TryReadNativeViewportDescriptor(
+                connectorStatus, host.Id, documentId,
+                out IntPtr viewportHandle, out uint processId,
+                out string viewportIdentity, out string reason))
+        {
+            if (NativeViewportControl.Content is not null)
+                NativeViewportControl.Content = null;
+            _attachedViewportIdentity = "";
+            ViewportPlaceholder.Visibility = Visibility.Visible;
+            if (!string.IsNullOrWhiteSpace(documentId))
+                ViewportHostLabel.Text = host.Name + " · native viewport not published";
+            ViewportHostLabel.ToolTip = reason +
+                " The black surface will remain empty until the host adapter publishes a verified viewport_child HWND.";
+            return;
+        }
+
+        if (string.Equals(_attachedViewportIdentity, viewportIdentity, StringComparison.Ordinal))
+            return;
+
+        NativeViewportControl.Content = null;
+        try
+        {
+            NativeViewportControl.Content = new NativeViewportHwndHost(viewportHandle, processId);
+            ViewportPlaceholder.Visibility = Visibility.Collapsed;
+            _attachedViewportIdentity = viewportIdentity;
+            ViewportHostLabel.Text = host.Name + " · LIVE NATIVE VIEW";
+            ViewportHostLabel.ToolTip = "Embedded viewport child HWND " +
+                viewportHandle.ToInt64().ToString("X") +
+                " from process " + processId + ". The host application remains the model source of truth.";
+        }
+        catch (Exception ex)
+        {
+            NativeViewportControl.Content = null;
+            _attachedViewportIdentity = "";
+            ViewportPlaceholder.Visibility = Visibility.Visible;
+            ViewportHostLabel.Text = host.Name + " · viewport attach blocked";
+            ViewportHostLabel.ToolTip = ex.Message;
+        }
+    }
+
+    private static bool TryReadNativeViewportDescriptor(
+        JsonDocument? connectorStatus,
+        string expectedHost,
+        string expectedDocumentId,
+        out IntPtr windowHandle,
+        out uint processId,
+        out string identity,
+        out string reason)
+    {
+        windowHandle = IntPtr.Zero;
+        processId = 0;
+        identity = "";
+        reason = "The native adapter has not published a viewport child handle.";
+        JsonElement root = connectorStatus?.RootElement ?? default;
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("native_viewport", out JsonElement viewport) ||
+            viewport.ValueKind != JsonValueKind.Object)
+            return false;
+
+        string host = ReadString(viewport, "host_id", "");
+        string document = ReadString(viewport, "document_id", "");
+        string session = ReadString(viewport, "session_id", "");
+        string kind = ReadString(viewport, "window_kind", "");
+        bool verified = viewport.TryGetProperty("is_verified_viewport", out JsonElement verifiedNode) &&
+            verifiedNode.ValueKind == JsonValueKind.True;
+        bool visible = viewport.TryGetProperty("visible", out JsonElement visibleNode) &&
+            visibleNode.ValueKind == JsonValueKind.True;
+
+        if (!verified || !visible || kind != "viewport_child")
+        {
+            reason = "The adapter has not verified a visible native viewport child window.";
+            return false;
+        }
+        if (host != expectedHost)
+        {
+            reason = "The viewport host identity does not match the selected native application.";
+            return false;
+        }
+        if (string.IsNullOrWhiteSpace(expectedDocumentId) || document != expectedDocumentId)
+        {
+            reason = "The native viewport belongs to a different or unpublished drawing document.";
+            return false;
+        }
+        string heartbeatSession = ReadString(root, "session_id", "");
+        if (string.IsNullOrWhiteSpace(session) || session != heartbeatSession)
+        {
+            reason = "The native viewport session is stale or does not match the connector heartbeat.";
+            return false;
+        }
+        if (!viewport.TryGetProperty("process_id", out JsonElement processNode) ||
+            processNode.ValueKind != JsonValueKind.Number ||
+            !processNode.TryGetUInt32(out processId) || processId == 0)
+        {
+            reason = "The native viewport did not publish a valid owning process ID.";
+            return false;
+        }
+        if (!viewport.TryGetProperty("window_handle", out JsonElement handleNode))
+        {
+            reason = "The native viewport did not publish its HWND.";
+            return false;
+        }
+
+        ulong rawHandle;
+        if (handleNode.ValueKind == JsonValueKind.Number)
+        {
+            if (!handleNode.TryGetUInt64(out rawHandle))
+            {
+                reason = "The native viewport HWND is outside the unsigned pointer range.";
+                return false;
+            }
+        }
+        else if (handleNode.ValueKind == JsonValueKind.String)
+        {
+            string value = handleNode.GetString()?.Trim() ?? "";
+            bool parsed = value.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+                ? ulong.TryParse(value[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out rawHandle)
+                : ulong.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out rawHandle);
+            if (!parsed)
+            {
+                reason = "The native viewport HWND must be a decimal or 0x-prefixed hexadecimal value.";
+                return false;
+            }
+        }
+        else
+        {
+            reason = "The native viewport HWND must be a number or string.";
+            return false;
+        }
+
+        if (rawHandle == 0 || (IntPtr.Size == 4 && rawHandle > uint.MaxValue))
+        {
+            reason = "The native viewport HWND is null or does not fit this Windows process.";
+            return false;
+        }
+        windowHandle = new IntPtr(unchecked((long)rawHandle));
+        identity = string.Join("|", host, document, session,
+            windowHandle.ToInt64().ToString("X", CultureInfo.InvariantCulture),
+            processId.ToString(CultureInfo.InvariantCulture));
+        reason = "";
+        return true;
     }
 
     private static bool IsHostConnected(string hostId)
