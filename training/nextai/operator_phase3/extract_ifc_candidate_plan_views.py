@@ -1,0 +1,393 @@
+#!/usr/bin/env python3
+"""Create review-only 2D views from pinned IFC geometry.
+
+This tool does not create training labels or claim native CAD execution. The
+outputs are model-derived visual candidates requiring human visual review.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import tempfile
+import urllib.parse
+from collections import defaultdict
+from pathlib import Path
+from typing import Any, Iterable
+
+from audit_ifc_source_models import download_source, sha256_bytes
+
+
+ARCHITECTURE_TYPES = {
+    "IfcSpace", "IfcWall", "IfcWallStandardCase", "IfcDoor", "IfcWindow",
+    "IfcOpeningElement", "IfcStair", "IfcStairFlight", "IfcSlab", "IfcColumn",
+    "IfcBeam", "IfcCovering", "IfcRoof",
+}
+MEP_TYPES = {
+    "IfcFlowSegment", "IfcFlowFitting", "IfcFlowController",
+    "IfcFlowTerminal", "IfcEnergyConversionDevice",
+}
+TARGET_STOREYS = {"level 1", "level 2"}
+GEOMETRY_EPSILON = 1e-8
+
+
+def _unique_points(points: Iterable[tuple[float, float, float]], digits: int = 8):
+    found: dict[tuple[float, float, float], tuple[float, float, float]] = {}
+    for point in points:
+        key = tuple(round(float(value), digits) for value in point)
+        found[key] = tuple(float(value) for value in point)
+    return list(found.values())
+
+
+def triangle_plane_intersection(
+    triangle: list[tuple[float, float, float]],
+    plane_z: float,
+) -> tuple[tuple[float, float], tuple[float, float]] | None:
+    """Return the farthest XY segment where a triangle intersects a Z plane."""
+    intersections: list[tuple[float, float, float]] = []
+    for index in range(3):
+        first = triangle[index]
+        second = triangle[(index + 1) % 3]
+        d1 = first[2] - plane_z
+        d2 = second[2] - plane_z
+        if abs(d1) <= GEOMETRY_EPSILON and abs(d2) <= GEOMETRY_EPSILON:
+            intersections.extend((first, second))
+        elif abs(d1) <= GEOMETRY_EPSILON:
+            intersections.append(first)
+        elif abs(d2) <= GEOMETRY_EPSILON:
+            intersections.append(second)
+        elif d1 * d2 < 0:
+            ratio = (plane_z - first[2]) / (second[2] - first[2])
+            intersections.append(tuple(
+                first[axis] + ratio * (second[axis] - first[axis])
+                for axis in range(3)
+            ))
+    unique = _unique_points(intersections)
+    if len(unique) < 2:
+        return None
+    best = None
+    best_distance = 0.0
+    for i, first in enumerate(unique):
+        for second in unique[i + 1:]:
+            distance = (first[0] - second[0]) ** 2 + (first[1] - second[1]) ** 2
+            if distance > best_distance:
+                best_distance = distance
+                best = ((first[0], first[1]), (second[0], second[1]))
+    return best if best_distance > GEOMETRY_EPSILON else None
+
+
+def _entity_segments(
+    vertices: list[tuple[float, float, float]],
+    faces: list[int],
+    mode: str,
+    plane_z: float | None,
+) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    segments = []
+    for offset in range(0, len(faces), 3):
+        triangle = [
+            vertices[faces[offset]],
+            vertices[faces[offset + 1]],
+            vertices[faces[offset + 2]],
+        ]
+        if mode == "section":
+            if plane_z is None:
+                raise ValueError("section mode requires plane_z")
+            segment = triangle_plane_intersection(triangle, plane_z)
+            if segment:
+                segments.append(segment)
+        else:
+            # XY projection of each mesh triangle edge. Duplicates are removed
+            # later, retaining the original IFC tessellated shape outlines.
+            for i in range(3):
+                a, b = triangle[i], triangle[(i + 1) % 3]
+                if math.hypot(a[0] - b[0], a[1] - b[1]) > GEOMETRY_EPSILON:
+                    segments.append(((a[0], a[1]), (b[0], b[1])))
+    return segments
+
+
+def _deduplicate_segments(segments):
+    unique = {}
+    for first, second in segments:
+        a = (round(first[0], 6), round(first[1], 6))
+        b = (round(second[0], 6), round(second[1], 6))
+        if a == b:
+            continue
+        key = tuple(sorted((a, b)))
+        unique[key] = (key[0], key[1])
+    return list(unique.values())
+
+
+def _source_project_slug(candidate: dict[str, Any]) -> str:
+    parts = urllib.parse.urlparse(candidate.get("source_page_url", "")).path.strip("/").split("/")
+    try:
+        return parts[parts.index("projects") + 1]
+    except (ValueError, IndexError) as exc:
+        raise ValueError(f"Invalid source_page_url for candidate {candidate.get('id')}") from exc
+
+
+def _load_model(ifcopenshell, path: Path):
+    model = ifcopenshell.open(str(path))
+    return model
+
+
+def _storey_assignments(model):
+    assigned: dict[int, list[Any]] = defaultdict(list)
+    storeys = {}
+    for storey in model.by_type("IfcBuildingStorey"):
+        name = (storey.Name or "").strip()
+        if name.casefold() not in TARGET_STOREYS:
+            continue
+        storeys[storey.id()] = storey
+    for relation in model.by_type("IfcRelContainedInSpatialStructure"):
+        storey = relation.RelatingStructure
+        if storey and storey.id() in storeys:
+            assigned[storey.id()].extend(list(relation.RelatedElements or []))
+    for storey_id in assigned:
+        assigned[storey_id] = list({item.id(): item for item in assigned[storey_id]}.values())
+    return storeys, assigned
+
+
+def _geometry_for_storey(ifcopenshell, model, products, storey, discipline: str):
+    settings = ifcopenshell.geom.settings()
+    settings.set(settings.USE_WORLD_COORDS, True)
+    settings.set(settings.CONVERT_BACK_UNITS, False)
+    plane_z = float(storey.Elevation or 0.0) + 1.0
+    mode = "section" if discipline == "architecture" else "projection"
+    accepted_types = ARCHITECTURE_TYPES if discipline == "architecture" else MEP_TYPES
+    line_segments = []
+    space_labels = []
+    geometry_success = 0
+    geometry_skipped = []
+    element_type_counts: dict[str, int] = defaultdict(int)
+
+    for product in products:
+        try:
+            type_name = product.is_a()
+        except Exception:
+            continue
+        if type_name not in accepted_types:
+            continue
+        element_type_counts[type_name] += 1
+        try:
+            shape = ifcopenshell.geom.create_shape(settings, product)
+            raw_vertices = list(shape.geometry.verts)
+            raw_faces = list(shape.geometry.faces)
+            if len(raw_vertices) < 9 or len(raw_faces) < 3:
+                geometry_skipped.append({"step_id": product.id(), "ifc_type": type_name, "reason": "empty_tessellation"})
+                continue
+            vertices = [
+                (float(raw_vertices[i]), float(raw_vertices[i + 1]), float(raw_vertices[i + 2]))
+                for i in range(0, len(raw_vertices), 3)
+            ]
+            segments = _entity_segments(vertices, raw_faces, mode, plane_z if mode == "section" else None)
+            if segments:
+                line_segments.extend(segments)
+                geometry_success += 1
+            else:
+                geometry_skipped.append({"step_id": product.id(), "ifc_type": type_name, "reason": "no_intersection_or_projection"})
+            if type_name == "IfcSpace":
+                min_x = min(point[0] for point in vertices)
+                max_x = max(point[0] for point in vertices)
+                min_y = min(point[1] for point in vertices)
+                max_y = max(point[1] for point in vertices)
+                name = (product.Name or "").strip()
+                if name and max_x > min_x and max_y > min_y:
+                    space_labels.append({
+                        "name": name,
+                        "x": (min_x + max_x) / 2,
+                        "y": (min_y + max_y) / 2,
+                        "bbox_xy_m": [min_x, min_y, max_x, max_y],
+                    })
+        except Exception as exc:
+            geometry_skipped.append({
+                "step_id": product.id(),
+                "ifc_type": type_name,
+                "reason": f"geometry_error:{type(exc).__name__}:{str(exc)[:240]}",
+            })
+
+    return {
+        "mode": mode,
+        "plane_z_m": plane_z if mode == "section" else None,
+        "segments": _deduplicate_segments(line_segments),
+        "space_labels": space_labels,
+        "geometry_success_count": geometry_success,
+        "geometry_skipped": geometry_skipped,
+        "assigned_product_count": len(products),
+        "accepted_product_type_counts": dict(sorted(element_type_counts.items())),
+    }
+
+
+def _render_view(
+    output_png: Path,
+    output_svg: Path,
+    *,
+    title: str,
+    discipline: str,
+    storey_name: str,
+    elevation_m: float,
+    source_sha256: str,
+    segments,
+    labels,
+):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import LineCollection
+
+    if not segments:
+        raise RuntimeError(f"No projected geometry was generated for {discipline}/{storey_name}")
+    output_png.parent.mkdir(parents=True, exist_ok=True)
+    fig, ax = plt.subplots(figsize=(14, 10), dpi=180)
+    ax.add_collection(LineCollection(segments, linewidths=0.55))
+    for label in labels:
+        ax.text(label["x"], label["y"], label["name"], fontsize=5.0,
+                horizontalalignment="center", verticalalignment="center")
+    all_x = [p[0] for segment in segments for p in segment]
+    all_y = [p[1] for segment in segments for p in segment]
+    min_x, max_x = min(all_x), max(all_x)
+    min_y, max_y = min(all_y), max(all_y)
+    pad_x = max((max_x - min_x) * 0.05, 0.25)
+    pad_y = max((max_y - min_y) * 0.05, 0.25)
+    ax.set_xlim(min_x - pad_x, max_x + pad_x)
+    ax.set_ylim(min_y - pad_y, max_y + pad_y)
+    ax.set_aspect("equal", adjustable="box")
+    ax.set_xlabel("X (metres)")
+    ax.set_ylabel("Y (metres)")
+    ax.set_title(
+        f"{title}\n{discipline.upper()} — {storey_name} ({elevation_m:.3f} m storey elevation)"
+    )
+    ax.grid(True, linewidth=0.25, alpha=0.35)
+    fig.text(
+        0.5, 0.015,
+        f"MODEL-DERIVED REVIEW VIEW — NOT A CONSTRUCTION DRAWING — SOURCE SHA-256 {source_sha256}",
+        ha="center", fontsize=7,
+    )
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(output_png, dpi=180)
+    fig.savefig(output_svg)
+    plt.close(fig)
+
+
+def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> dict[str, Any]:
+    try:
+        import ifcopenshell
+        import ifcopenshell.geom
+    except ImportError as exc:
+        raise RuntimeError("IfcOpenShell 0.9.x is required for raw IFC geometry extraction") from exc
+
+    candidate = next((item for item in registry.get("candidates", [])
+                      if item.get("id") == candidate_id), None)
+    if not candidate:
+        raise ValueError(f"Candidate not found: {candidate_id}")
+    project_slug = _source_project_slug(candidate)
+    revision = candidate.get("source_revision")
+    if not revision:
+        raise ValueError(f"Candidate {candidate_id} has no immutable source revision")
+
+    results = []
+    with tempfile.TemporaryDirectory(prefix="nextai-ifc-views-") as temp_dir:
+        temp = Path(temp_dir)
+        for source_model in candidate.get("source_models", []):
+            file_name = source_model["file"]
+            source_url = (
+                "https://huggingface.co/datasets/ifc-bench/ifc-bench/resolve/"
+                f"{urllib.parse.quote(revision, safe='')}/projects/{urllib.parse.quote(project_slug, safe='')}/"
+                f"{urllib.parse.quote(file_name, safe='')}"
+            )
+            raw = download_source(source_url, int(source_model["bytes"]))
+            source_digest = sha256_bytes(raw)
+            local_path = temp / file_name
+            local_path.write_bytes(raw)
+            discipline = "architecture" if source_model.get("discipline") == "architecture" else "mep"
+            model = _load_model(ifcopenshell, local_path)
+            storeys, assignments = _storey_assignments(model)
+            for storey_id, storey in sorted(assignments.items(), key=lambda item: float(item[1].Elevation or 0.0)):
+                detail = _geometry_for_storey(ifcopenshell, model, assignments[storey_id], storey, discipline)
+                image_stem = f"{discipline}-{storey.Name.strip().lower().replace(' ', '-')}"
+                png_path = output / f"{image_stem}.png"
+                svg_path = output / f"{image_stem}.svg"
+                _render_view(
+                    png_path, svg_path,
+                    title="IFC-Bench Duplex — source model view candidate",
+                    discipline=discipline,
+                    storey_name=storey.Name.strip(),
+                    elevation_m=float(storey.Elevation or 0.0),
+                    source_sha256=source_digest,
+                    segments=detail["segments"],
+                    labels=detail["space_labels"] if discipline == "architecture" else [],
+                )
+                results.append({
+                    "file": file_name,
+                    "discipline": discipline,
+                    "source_sha256": source_digest,
+                    "ifc_schema": getattr(model, "schema", None),
+                    "storey": storey.Name,
+                    "storey_elevation_m": float(storey.Elevation or 0.0),
+                    "view_mode": detail["mode"],
+                    "cut_plane_z_m": detail["plane_z_m"],
+                    "view_png": png_path.name,
+                    "view_svg": svg_path.name,
+                    "segment_count": len(detail["segments"]),
+                    "geometry_success_count": detail["geometry_success_count"],
+                    "assigned_product_count": detail["assigned_product_count"],
+                    "accepted_product_type_counts": detail["accepted_product_type_counts"],
+                    "geometry_skipped_count": len(detail["geometry_skipped"]),
+                    "geometry_skipped_sample": detail["geometry_skipped"][:50],
+                    "room_labels": detail["space_labels"] if discipline == "architecture" else [],
+                    "training_eligible": False,
+                    "review_status": "PENDING_HUMAN_VISUAL_REVIEW",
+                })
+
+    report = {
+        "schema_version": "nextai.phase3.ifc-view-extraction.v1",
+        "candidate_id": candidate_id,
+        "source_revision": revision,
+        "ifcopenshell_version": ifcopenshell.version,
+        "status": "MODEL_DERIVED_VIEWS_GENERATED_REVIEW_REQUIRED",
+        "views": results,
+        "positive_training_eligible": False,
+        "not_proven": [
+            "The generated views are projections of model geometry and are not the source author's original 2D drawing sheets.",
+            "A view's geometric projection does not establish engineering correctness, connected-system function or code compliance.",
+            "No user visual approval, independent native reconstruction or action-plan human review has occurred.",
+        ],
+    }
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "view-extraction-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--registry", type=Path, required=True)
+    parser.add_argument("--candidate-id", required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args()
+    registry = json.loads(args.registry.read_text(encoding="utf-8"))
+    result = extract_views(registry, args.candidate_id, args.output_dir)
+    print(json.dumps({
+        "candidate_id": result["candidate_id"],
+        "ifcopenshell_version": result["ifcopenshell_version"],
+        "view_count": len(result["views"]),
+        "views": [
+            {
+                "discipline": view["discipline"],
+                "storey": view["storey"],
+                "view_mode": view["view_mode"],
+                "segments": view["segment_count"],
+                "geometry_success_count": view["geometry_success_count"],
+                "geometry_skipped_count": view["geometry_skipped_count"],
+                "png": view["view_png"],
+                "svg": view["view_svg"],
+            }
+            for view in result["views"]
+        ],
+        "positive_training_eligible": False,
+        "output_dir": str(args.output_dir),
+    }, indent=2), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
