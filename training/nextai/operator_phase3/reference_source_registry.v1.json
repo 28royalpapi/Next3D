@@ -2136,11 +2136,47 @@
         "Dimensions are imperial (feet/inches). Record the exact strings and units; do not silently convert.",
         "No local PDF bytes were materialized in the current session; only source page text and first/second-floor page screenshots were inspected through Wikimedia."
       ],
-      "materialization_status": "NOT_MATERIALIZED_CONTAINER_DOWNLOAD_FAILED",
+      "materialization_status": "PENDING_GITHUB_RUNNER_DIRECT_DOWNLOAD",
       "visual_review_status": "ASSISTANT_SCREENSHOT_REVIEW_OF_A1_2_AND_A1_3_ONLY_HUMAN_APPROVAL_PENDING",
       "status": "CANDIDATE_PENDING_LICENSE_COMPATIBILITY_AND_SOURCE_FILE_MATERIALIZATION",
       "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
-      "positive_training_eligible": false
+      "positive_training_eligible": false,
+      "declared_sheet_count": 1,
+      "sheets": [
+        {
+          "sheet": "PDF-SET",
+          "discipline": "architecture_and_electrical_multi_sheet",
+          "title": "Farmhouse Drawing Set V-001 — original 25-page PDF",
+          "source_page_url": "https://commons.wikimedia.org/wiki/File:Farmhouse_Drawing_Set_V-001.pdf",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Farmhouse_Drawing_Set_V-001.pdf",
+          "licence": "Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0); attribution and share-alike obligations apply.",
+          "source_sha1": "bea8a1911b9cebffadaebee5c603dfa360a41ece",
+          "expected_bytes": 2660844,
+          "status": "FOUND_SOURCE_FILE_DIRECT_DOWNLOAD_PENDING_BYTE_VERIFICATION",
+          "identified_pdf_pages": [
+            {
+              "sheet": "A1.2",
+              "title": "First-floor plan",
+              "pdf_page_zero_index": 5
+            },
+            {
+              "sheet": "A1.3",
+              "title": "Second-floor plan",
+              "pdf_page_zero_index": 6
+            },
+            {
+              "sheet": "A1.5",
+              "title": "First-floor reflected ceiling/electrical plan",
+              "pdf_page_zero_index": 8
+            },
+            {
+              "sheet": "A1.6",
+              "title": "Second-floor reflected ceiling/electrical plan",
+              "pdf_page_zero_index": 9
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "20vision-house-plans-multilevel-dxf-collection",
