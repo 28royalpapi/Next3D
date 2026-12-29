@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - nextai-native-connectors-20261228
+      - nextai-phase3-action-planning-20261228
     paths:
       - "training/nextai/operator_phase3/materialize_reference_sources.py"
       - "training/nextai/operator_phase3/reference_source_registry.v1.json"
@@ -28,6 +29,30 @@ jobs:
             --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
             --candidate-id innerscene-house-drafting-set-17x9m-14-sheet \
             --output-dir phase3-reference-source-materialization
+      - name: Materialize modern two-storey 14 x 10 m CC0 architecture reference
+        run: |
+          python training/nextai/operator_phase3/materialize_reference_sources.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id innerscene-modern-house-14x10m-ground-first-floor-one-sheet \
+            --output-dir phase3-reference-source-materialization/modern-house-14x10m
+      - name: Materialize colonial two-storey 12 x 9 m CC0 architecture reference
+        run: |
+          python training/nextai/operator_phase3/materialize_reference_sources.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id innerscene-colonial-house-12x9m-ground-first-floor-one-sheet \
+            --output-dir phase3-reference-source-materialization/colonial-house-12x9m
+      - name: Materialize located sheets from the 5-bedroom duplex CC0 drawing set
+        run: |
+          python training/nextai/operator_phase3/materialize_reference_sources.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id innerscene-5bedroom-duplex-15x14m-five-sheet-set \
+            --output-dir phase3-reference-source-materialization/5bedroom-duplex-15x14m
+      - name: Materialize two-storey 8 x 12 m CC0 electrical power and lighting candidates
+        run: |
+          python training/nextai/operator_phase3/materialize_reference_sources.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id innerscene-two-storey-house-power-and-lighting-8x12m-pair \
+            --output-dir phase3-reference-source-materialization/electrical-power-lighting-8x12m
       - name: Upload original source files and materialization manifest
         if: always()
         uses: actions/upload-artifact@v4
