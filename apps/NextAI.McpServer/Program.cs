@@ -1587,19 +1587,16 @@ internal static class Program
         string summary = GetRequiredString(request, "action_summary");
         if (rawModel.Length > MaximumArgumentCharacters)
             throw new InvalidDataException("The shared building model exceeds the 64 KB action limit.");
-        if (host == "bimcraft")
-            throw new InvalidDataException(
-                "BIMCraft uses its runtime-discovered command/params interface. Inspect nextai.native_capability_catalog and use the exact live BIMCraft tools; the shared floor-plan compiler does not yet translate BIMCraft project operations.");
-
         using JsonDocument source = JsonDocument.Parse(rawModel);
         string nativePayload = CompileBuildingModelPayload(host, source.RootElement);
         if (nativePayload.Length > MaximumArgumentCharacters)
             throw new InvalidDataException("The compiled native building payload exceeds the 64 KB action limit.");
 
+        string requiredToolId = host == "bimcraft" ? "bimcraft.create_floor_plan" : host + ".create_floor_plan";
         NativeToolInfo? nativeTool = ReadLiveNativeTools(host)
-            .FirstOrDefault(tool => string.Equals(tool.ToolId, host + ".create_floor_plan", StringComparison.Ordinal));
+            .FirstOrDefault(tool => string.Equals(tool.ToolId, requiredToolId, StringComparison.Ordinal));
         if (nativeTool is null)
-            throw new InvalidOperationException("The selected host does not currently publish its live create_floor_plan tool.");
+            throw new InvalidOperationException("The selected host does not currently publish its exact live " + requiredToolId + " tool.");
 
         using JsonDocument wrapper = JsonDocument.Parse(JsonSerializer.Serialize(new
         {
