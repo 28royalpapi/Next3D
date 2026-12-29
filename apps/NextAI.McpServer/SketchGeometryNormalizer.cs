@@ -49,7 +49,7 @@ internal static class SketchGeometryNormalizer
     private sealed record RawEdge(int FirstPoint, int SecondPoint, string StrokeId, double Confidence);
     private sealed record Edge(int First, int Second, string Id, string StrokeId, double Confidence, double Length);
 
-    public static object Normalize(JsonElement observation)
+    public static object Normalize(JsonElement observation, bool sourceFileBytesVerified = false)
     {
         RequireKind(observation, JsonValueKind.Object, "The sketch observation must be a JSON object.");
         if (GetString(observation, "schema_version") != "nextai.sketch-observation.v1")
@@ -263,7 +263,7 @@ internal static class SketchGeometryNormalizer
                 path = sourcePath,
                 sha256 = sourceHash,
                 sha256_format_validated = true,
-                source_file_bytes_verified = false
+                source_file_bytes_verified = sourceFileBytesVerified
             },
             calibration = new
             {
