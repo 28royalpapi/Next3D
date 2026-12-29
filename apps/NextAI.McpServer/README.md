@@ -68,6 +68,10 @@ This setup has an outbound dependency on OpenAI for the tunnel and ChatGPT reaso
 
 The MCP server never writes directly into an AutoCAD, Revit, FreeCAD or BIMCraft document.
 
+When a connected host has a fresh heartbeat, its exact live native tool IDs are included directly in MCP `tools/list`. An external reasoning model can therefore call the real discovered tool (for example, an advertised `autocad.*` operation) using the host's actual JSON input schema, rather than guessing command names or manually constructing a generic tool envelope. These live tools are advertised only when the native host is connected at MCP capability discovery time; start/reconnect the host and refresh or reconnect the MCP client to discover newly available host tools.
+
+The live catalogue groups tools by concepts such as 2D drafting, sketch constraints, geometry modification, dimensions/annotation, architecture/BIM, MEP, 3D solids/mechanical, views and project operations. Group labels and keywords help discovery only; they do not turn observed toolbar labels into executable permissions.
+
 For architectural plan generation on AutoCAD, Revit or FreeCAD, an external reasoning model first calls `nextai.floor_plan_contract`, discovers the active host's exact tool with `nextai.list_native_tools`, and submits the complete millimetre-based plan using `nextai.request_floor_plan`. This convenience route validates the basic envelope/room geometry and delegates the authoritative argument-schema check to the live native schema. **BIMCraft is deliberately different:** it exposes its live `bimcraft.execute` command/params contract, so the reasoning model must use `nextai.list_native_tools` and `nextai.request_native_action` with the exact BIMCraft schema and command parameters. Other operations use the same generic typed route. No UI toolbar label is treated as an executable command.
 
 `nextai.request_native_action` checks the live connector heartbeat, exact host namespace, exact tool ID, current schema SHA-256 and JSON arguments. It then writes a proposal under:
@@ -84,6 +88,6 @@ The MCP proposal result is not a native execution receipt. The caller must use `
 - The empty black NextAI workspace shell is not yet an embedded native CAD viewport. Viewport embedding and window focus/selection routing remain separate host integration tasks.
 - A proposed action requires the NextAI Desktop application to be running and the intended host connector to have a fresh heartbeat.
 - External ChatGPT/LLM reasoning and the local NextAI model are alternative planners. Both must produce the same host-neutral design specification or exact typed native-tool arguments; neither bypasses local approval or native validation.
-- The MCP floor-plan route currently handles the shared single-storey rectangular-room contract. Multi-storey, detailed stair, opening, full MEP and mechanical assemblies still require their respective typed host capabilities and acceptance.
+- The `nextai.request_floor_plan` convenience route currently handles the shared single-storey rectangular-room contract. The separate `nextai.building_model_contract` describes the coordinated multi-storey design intent, but it is not itself a universal native executor. Multi-storey levels, detailed stair geometry, openings, full MEP and mechanical assemblies must be translated into exact live host tools and verified against the corresponding host capabilities and acceptance tests.
 - The model still needs a drawing-grounded action plan. MCP supplies tool discovery, handoff and receipts; it does not itself supply architectural reasoning or invent missing geometry.
 - No Kaggle dataset, Phase 3 training run or native desktop acceptance is implied by this MCP implementation.
