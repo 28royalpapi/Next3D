@@ -1,0 +1,321 @@
+{
+  "schema_version": "nextai.phase3.reference-image-observations.v1",
+  "audit_date": "2026-12-29",
+  "status": "PRELIMINARY_VISUAL_OBSERVATIONS_NOT_HUMAN_REVIEWED_ACTION_PLAN_LABELS",
+  "purpose": "Record only visible drawing facts and explicit visual uncertainties from the user-approved reference PNGs. This is a source interpretation aid, not planning supervision and not native execution evidence.",
+  "common_sheet_facts": {
+    "raster_dimensions_px": [
+      2532,
+      1485
+    ],
+    "titleblock_scale": "1:100 (A3)",
+    "titleblock_units": "millimetres",
+    "titleblock_license": "CC0-1.0",
+    "source_relationship": "Innerscene generic example house; not a construction-certified drawing"
+  },
+  "images": [
+    {
+      "drawing_id": "innerscene-house-drafting-set-17x9m",
+      "sheet": "A-201",
+      "discipline": "architecture",
+      "level": "ground_floor",
+      "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png",
+      "sha256": "d6d35ce506f0f9d3b3cc50a6385f80988301a8d9",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-201-ground-floor-plan-c206dfa2",
+      "viewer_url": "https://www.innerscene.com/v/5wdowMF3LwPDPmqFy01POA",
+      "user_approval_status": "USER_APPROVED_FOR_REFERENCE_PREVIEW_USE_2026-12-24",
+      "observed_title": "Generic two-storey house — A-201 Ground floor plan",
+      "observed_geometry": [
+        {
+          "kind": "enclosed_room_areas",
+          "labels": [
+            "FAMILY",
+            "POWDER",
+            "KITCHEN",
+            "PANTRY",
+            "LIVING",
+            "FOYER",
+            "DINING"
+          ],
+          "location": "main ground-floor plan"
+        },
+        {
+          "kind": "service_or_utility_room",
+          "labels": [
+            "LAUNDRY / MUDROOM"
+          ],
+          "location": "small rooms between kitchen/pantry and garage; exact small label is low-resolution"
+        },
+        {
+          "kind": "garage",
+          "labels": [
+            "GARAGE"
+          ],
+          "location": "right/east side of ground-floor layout"
+        },
+        {
+          "kind": "porch",
+          "labels": [
+            "PORCH"
+          ],
+          "location": "front/bottom of plan"
+        },
+        {
+          "kind": "stair",
+          "labels": [
+            "central stair flight"
+          ],
+          "location": "central core between principal rooms"
+        },
+        {
+          "kind": "wall_and_opening_system",
+          "labels": [
+            "interior partitions",
+            "perimeter walls",
+            "door leaves and swing arcs",
+            "window openings"
+          ],
+          "location": "throughout plan"
+        },
+        {
+          "kind": "grid",
+          "labels": [
+            "numeric grids 1–5",
+            "lettered grids A–E"
+          ],
+          "location": "drawing grid"
+        }
+      ],
+      "exact_visible_dimensions": [
+        {
+          "text": "17000",
+          "unit": "mm",
+          "location": "bottom overall horizontal dimension string",
+          "confidence": "visible_at_full_sheet_scale"
+        }
+      ],
+      "uncertain_or_unreadable": [
+        {
+          "location": "individual horizontal and vertical dimension segments",
+          "status": "illegible_at_2532x1485_preview"
+        },
+        {
+          "location": "room area figures and some small room labels",
+          "status": "partially legible; do not convert to exact dimensions"
+        },
+        {
+          "location": "exact wall thicknesses, door widths, window widths and coordinates",
+          "status": "not safely readable from this PNG"
+        }
+      ],
+      "interpretation_limits": [
+        "Do not infer exact room sizes from raster proportions.",
+        "Do not generate coordinate-dependent native actions from dimensions not explicitly legible.",
+        "The garage is visibly attached to the right side of the plan; exact wall/opening offsets still need source dimension verification."
+      ]
+    },
+    {
+      "drawing_id": "innerscene-house-drafting-set-17x9m",
+      "sheet": "A-202",
+      "discipline": "architecture",
+      "level": "upper_or_first_floor",
+      "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png",
+      "sha256": "d13da48b4589c40e03cb9b1e701e6f6d5ffe7ff6",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-a-202-upper-floor-plan-61ec37fe",
+      "viewer_url": "https://www.innerscene.com/v/5lo3ZTwIVG2tmYgHgC1a0G",
+      "user_approval_status": "USER_APPROVED_FOR_REFERENCE_PREVIEW_USE_2026-12-24",
+      "observed_title": "Generic two-storey house — A-202 Upper floor plan",
+      "observed_geometry": [
+        {
+          "kind": "sleeping_rooms",
+          "labels": [
+            "PRIMARY BED",
+            "BED 2",
+            "BED 3"
+          ],
+          "location": "upper-floor plan"
+        },
+        {
+          "kind": "bathrooms_and_closets",
+          "labels": [
+            "HALL BATH",
+            "ENSUITE",
+            "WIC"
+          ],
+          "location": "around primary bedroom and stair/core"
+        },
+        {
+          "kind": "study",
+          "labels": [
+            "STUDY"
+          ],
+          "location": "lower-left portion of upper-floor plan"
+        },
+        {
+          "kind": "landing",
+          "labels": [
+            "LANDING"
+          ],
+          "location": "central stair core"
+        },
+        {
+          "kind": "stair",
+          "labels": [
+            "stair flight and landing"
+          ],
+          "location": "central core"
+        },
+        {
+          "kind": "garage_roof",
+          "labels": [
+            "GARAGE ROOF BELOW"
+          ],
+          "location": "right side outside principal upper-floor enclosed footprint"
+        },
+        {
+          "kind": "wall_and_opening_system",
+          "labels": [
+            "perimeter walls",
+            "interior partitions",
+            "door swings",
+            "window openings"
+          ],
+          "location": "throughout plan"
+        },
+        {
+          "kind": "grid",
+          "labels": [
+            "numeric grids 1–4",
+            "lettered grids A–D"
+          ],
+          "location": "drawing grid"
+        }
+      ],
+      "exact_visible_dimensions": [],
+      "uncertain_or_unreadable": [
+        {
+          "location": "overall width and depth dimension strings",
+          "status": "not safely readable at current preview scale"
+        },
+        {
+          "location": "room area values and individual dimension segments",
+          "status": "partially legible or unreadable"
+        }
+      ],
+      "interpretation_limits": [
+        "This sheet is paired with A-201 by the same source drawing family and approved reference inventory.",
+        "Do not infer exact upper-floor coordinates or dimensions from raster proportions.",
+        "The stair/landing relationship is visible, but tread count, riser dimensions and floor-to-floor height are not established by this image alone."
+      ]
+    },
+    {
+      "drawing_id": "innerscene-house-drafting-set-17x9m",
+      "sheet": "E-101",
+      "discipline": "electrical",
+      "level": "ground_floor",
+      "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_electrical_E-101.png",
+      "sha256": "2f25e66c5b09c92b57e2016072b96d1567463414",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/house-drafting-set-e-101-electrical-and-lighting-plan-c1062a32",
+      "viewer_url": "https://www.innerscene.com/v/7NDk0CZu1Yptk4RDuagS7T",
+      "user_approval_status": "USER_APPROVED_FOR_REFERENCE_PREVIEW_USE_2026-12-24",
+      "observed_title": "Generic two-storey house — E-101 Electrical and lighting plan",
+      "observed_geometry": [
+        {
+          "kind": "electrical_plan_overlay",
+          "labels": [
+            "lighting symbols",
+            "switch symbols",
+            "duplex outlet/receptacle symbols"
+          ],
+          "location": "ground-floor room plan"
+        },
+        {
+          "kind": "electrical_legend",
+          "labels": [
+            "ceiling light",
+            "duplex outlet",
+            "switch",
+            "smoke/CO alarm",
+            "exterior light",
+            "electrical panel"
+          ],
+          "location": "legend at right side of sheet"
+        }
+      ],
+      "exact_visible_dimensions": [],
+      "uncertain_or_unreadable": [
+        {
+          "location": "individual dimension strings",
+          "status": "not safely readable at current preview scale"
+        },
+        {
+          "location": "circuit paths and exact circuit-to-device relationships",
+          "status": "not established from visible geometry"
+        },
+        {
+          "location": "some small legend text",
+          "status": "requires source/vector inspection for exact transcription"
+        }
+      ],
+      "interpretation_limits": [
+        "This image provides one ground-floor electrical/lighting sheet only.",
+        "No matching upper-floor electrical sheet is currently admitted in the approved image set.",
+        "Do not infer wire routing, circuit connectivity, loading, code compliance or electrical sizing."
+      ]
+    },
+    {
+      "drawing_id": "separate-generic-plumbing-detail",
+      "sheet": "PL-DETAIL",
+      "discipline": "plumbing",
+      "level": "generic_kitchen_bathroom_detail",
+      "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_plumbing_detail_generic.png",
+      "sha256": "b1808120654ecde5c0fa65d507d5d68cf4bd96bb",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/kitchen-and-bathroom-enlarged-plumbing-plans-1-25-d8db01aa",
+      "viewer_url": "https://www.innerscene.com/v/7DiArzP2qBigfKFSKRHQ4H",
+      "user_approval_status": "USER_APPROVED_FOR_REFERENCE_PREVIEW_USE_2026-12-24",
+      "relationship_to_17x9m_house": "NOT_ESTABLISHED; DO NOT PAIR WITH A-201/A-202/E-101",
+      "observed_scope": "Generic kitchen/bathroom enlarged plumbing detail from a separate source drawing; it is not evidence of plumbing for the 17 x 9 m house.",
+      "training_eligibility": false
+    }
+  ],
+  "reference_group_assessment": {
+    "architectural_building": {
+      "image_bundle": [
+        "A-201",
+        "A-202"
+      ],
+      "image_bundle_sha256_values_identified": true,
+      "same_building_source_family": true,
+      "user_approved_for_preview_use": true,
+      "suitable_for_human_review_of_architecture_interpretations": true,
+      "planning_supervision_records_created": false,
+      "missing_requirements": [
+        "confirmed project requirements text and hash",
+        "reviewer-approved exact dimension transcription",
+        "live host/version capability catalogues and schema hashes",
+        "four independently reviewed host-specific action plans"
+      ]
+    },
+    "coordinated_mep_building": {
+      "existing_same_building_sheets": [
+        "A-201 ground architecture",
+        "A-202 upper architecture",
+        "E-101 ground electrical"
+      ],
+      "missing_same_building_sheets": [
+        "upper-floor electrical",
+        "ground-floor HVAC/mechanical services",
+        "upper-floor HVAC/mechanical services",
+        "ground-floor plumbing",
+        "upper-floor plumbing"
+      ],
+      "unrelated_generic_plumbing_must_be_excluded": true,
+      "ready_for_eight_sheet_mep_supervision": false
+    }
+  },
+  "evidence_class": "source_image_visual_observation_only",
+  "human_review_status": "NOT_REVIEWED_BY_HUMAN_FOR_ACTION_PLAN_APPROVAL",
+  "native_execution_claim": false,
+  "positive_training_eligible": false,
+  "next_gate": "Create reviewed interpretations and independently authored host-specific plans for A-201/A-202 after exact dimension transcription, confirmed requirements, and exact host catalogue/schema capture. Keep MEP group blocked until all eight same-building sheets are available."
+}
