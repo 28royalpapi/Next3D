@@ -1250,8 +1250,8 @@ internal static class Program
                     : host == "freecad" && multiStoreyMepRequested
                         ? freecadMultiStoreyMepTool is not null
                         : mepSchematicTool is not null),
-                multi_storey_scope_complete = !multiStoreyMepRequested ||
-                    (host == "freecad" && freecadMultiStoreyMepTool is not null),
+                multi_storey_sheet_package_available = multiStoreyMepRequested &&
+                    host == "freecad" && freecadMultiStoreyMepTool is not null,
                 status = requestedMep.Length == 0 ? "not_requested" :
                     host == "freecad" && multiStoreyMepRequested && freecadMultiStoreyMepTool is not null
                         ? "multi_storey_sheet_package_tool_available"
@@ -1267,22 +1267,32 @@ internal static class Program
                                 ? "all_live_discipline_commands_found_but_generic_execute_tool_unavailable"
                                 : "no_exact_live_host_mep_tool"
             },
-            sequence = new[]
-            {
-                "Resolve every unknown or assumed critical input.",
-                "Inspect the active document and refresh exact live tool schemas.",
-                "Submit architecture through its exact live native tool.",
-                "Verify the native architecture receipt.",
-                "Submit each requested MEP discipline as a separate approved action.",
-                "Verify receipts, save, close and reopen the document."
-            },
+            sequence = host == "freecad" && multiStoreyMepRequested && freecadMultiStoreyMepTool is not null
+                ? new[]
+                {
+                    "Resolve every unknown or assumed critical input.",
+                    "Inspect the active FreeCAD document and refresh exact live tool schemas.",
+                    "Submit architecture through freecad.create_floor_plan and verify its native receipt.",
+                    "Generate the multi-storey MEP sheet package from the approved architecture and per-level discipline briefs.",
+                    "Submit the package through the separately approval-gated freecad.create_multistorey_mep_sheets tool.",
+                    "Verify every storey/discipline sheet and native object receipt; then save, close and reopen the document."
+                }
+                : new[]
+                {
+                    "Resolve every unknown or assumed critical input.",
+                    "Inspect the active document and refresh exact live tool schemas.",
+                    "Submit architecture through its exact live native tool.",
+                    "Verify the native architecture receipt.",
+                    "Submit each requested MEP discipline/storey through separate approved native actions.",
+                    "Verify receipts, save, close and reopen the document."
+                },
             limitation = host == "autocad"
-                ? "AutoCAD architecture route is editable 2D storey drawings; MEP route is an editable 2D schematic, not calculated services."
+                ? "AutoCAD architecture currently creates editable 2D storey plans only. Its MEP builder creates an editable 2D schematic overlay, not a calculated or coordinated building-services network; submit one approved MEP drawing per storey."
                 : host == "revit"
-                    ? "Revit MEP route is a 2D detail schematic, not connected Pipe/Duct/CableTray/Conduit systems."
+                    ? "Revit MEP currently creates native 2D detail-curve/text schematic overlays, not connected Pipe/Duct/CableTray/Conduit systems or calculated networks; submit one approved MEP drawing per storey."
                     : host == "freecad"
-                        ? "FreeCAD MEP is a separate per-storey schematic operation; engineering sizing and coordination are not certified."
-                        : "BIMCraft architectural execution now compiles levels, walls, floors, rooms, openings, explicit-path stairs, slab openings and flat/gable roofs into its live command builder. MEP remains a separate uncoordinated route and requires separate live native actions.",
+                        ? "FreeCAD can create one approval-gated package of separate editable MEP sheets per storey and discipline at coordinated level elevations/offsets. It does not calculate connected cross-level service networks, engineering sizing, clash detection or code compliance; save/close/reopen acceptance remains separate."
+                        : "BIMCraft exposes live pipe, duct and wire commands, but machine-readable typed arguments and coordinated same-building MEP execution are not verified. Its multi-storey architectural route does not imply coordinated MEP readiness.",
             warning = "A plan is not an execution receipt. Every write requires local Windows approval and native host verification."
         };
     }
