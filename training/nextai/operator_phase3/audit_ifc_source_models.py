@@ -252,7 +252,8 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
         if entity_type != "IFCRELASSIGNSTOGROUP" or len(args) < 6:
             continue
         related_ids = [int(value) for value in REF_RE.findall(args[4])]
-        # IFC4 adds RelatedObjectsType before RelatingGroup; the group ref is the final attribute in IFC2X3 and IFC4.\n        group_match = re.fullmatch(r"\s*#(\d+)\s*", args[-1])
+        # IFC4 adds RelatedObjectsType before RelatingGroup; the group ref is the final attribute in IFC2X3 and IFC4.
+        group_match = re.fullmatch(r"\s*#(\d+)\s*", args[-1])
         if not group_match:
             continue
         group_id = int(group_match.group(1))
