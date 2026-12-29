@@ -61,12 +61,25 @@ This setup has an outbound dependency on OpenAI for the tunnel and ChatGPT reaso
 | `nextai.floor_plan_contract` | Read the single-storey millimetre-based floor-plan contract and geometry limits. |
 | `nextai.building_model_contract` | Read the shared multi-storey design-intent contract, including rooms, walls, openings, voids, stairs, 3D intent, MEP and uncertainty handling. |
 | `nextai.request_building_model` | Validate a shared building intent and compile it into the selected host's live native floor-plan tool for local approval, subject to that host's current capabilities. |
+| `nextai.sketch_observation_contract` | Return the required schema for vision-extracted or human-traced sketch strokes, source provenance and user-confirmed scale. |
+| `nextai.preview_sketch_geometry` | Calibrate and snap supplied vector strokes into millimetre geometry with topology warnings. Returns a review-only preview; it does not inspect pixels or execute native geometry. |
 | `nextai.request_floor_plan` | Submit a full floor-plan JSON to the exact live `<host>.create_floor_plan` tool for local Windows approval. |
 | `nextai.request_native_action` | Propose one exact live native tool call for local Windows approval. |
 | `nextai.action_status` | Check whether a proposal is awaiting approval, rejected, queued or has a native receipt. |
 | `nextai.recent_native_receipts` | Read recent successful receipts for the active native document. |
 
 The shared building-model intent schema is versioned at `adapters/universal-host/building-model-intent.schema.v1.json`, embedded into the MCP server, and returned by `nextai.building_model_contract`. The companion Python validator checks multi-storey coordination, vertical circulation, 3D intent and the explicit uncertainty register; a valid planning payload still does not execute native geometry.
+
+## Sketch-to-geometry preview
+
+An external vision model or a human trace must first convert the source image into `nextai.sketch-observation.v1` vector strokes. The observation must retain the source image path/SHA-256 and a user-confirmed reference dimension; perspective correction additionally requires the four page corners and aspect ratio to be confirmed. NextAI then exposes:
+
+- `nextai.sketch_observation_contract` — the versioned JSON schema for the observation.
+- `nextai.preview_sketch_geometry` — deterministic calibration, top-left to lower-left coordinate conversion, endpoint clustering, near-horizontal/vertical alignment, duplicate removal, and topology warnings.
+
+The result keeps doors, windows, dimensions and annotations separate from wall centrelines. It reports disconnected components, dangling endpoints, crossings and unconfirmed wall thickness. It is always `requires_human_review=true`, `mutation_permitted=false` and `native_action_plan_ready=false`.
+
+This is **not yet image-to-native end-to-end reconstruction**: the MCP server does not perform image segmentation or room recognition. The user/model must still review the overlay against the original sketch, identify rooms and attach openings to actual walls. Only then can the reviewed geometry be compiled into the shared building intent and the selected host's live native tools.
 
 ## Shared building-model route
 
