@@ -108,16 +108,9 @@
        <TextBlock x:Name="ViewportHostLabel" Text="No live host selected" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="9" Foreground="#8094A7"/>
       </DockPanel>
      </Border>
-     <Grid Grid.Row="1">
-      <Grid.Background><DrawingBrush TileMode="Tile" Viewport="0,0,32,32" ViewportUnits="Absolute" Viewbox="0,0,32,32" ViewboxUnits="Absolute">
-       <DrawingBrush.Drawing>
-        <DrawingGroup>
-         <GeometryDrawing Brush="#0B1119"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,32,32"/></GeometryDrawing.Geometry></GeometryDrawing>
-         <GeometryDrawing><GeometryDrawing.Geometry><GeometryGroup><LineGeometry StartPoint="0,0" EndPoint="32,0"/><LineGeometry StartPoint="0,0" EndPoint="0,32"/></GeometryGroup></GeometryDrawing.Geometry><GeometryDrawing.Pen><Pen Brush="#111E2B" Thickness="1"/></GeometryDrawing.Pen></GeometryDrawing>
-        </DrawingGroup>
-       </DrawingBrush.Drawing>
-      </DrawingBrush></Grid.Background>
-      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460">
+     <Grid Grid.Row="1" Background="#000000">
+      <ContentControl x:Name="NativeViewportControl" Background="#000000"/>
+      <StackPanel x:Name="ViewportPlaceholder" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460">
        <Border Width="58" Height="58" CornerRadius="16" Background="#132637" BorderBrush="#28516A" BorderThickness="1" HorizontalAlignment="Center">
         <TextBlock Text="▦" FontSize="30" Foreground="#69CDE0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        </Border>
