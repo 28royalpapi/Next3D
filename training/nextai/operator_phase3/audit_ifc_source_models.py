@@ -215,7 +215,7 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
         if entity_type != "IFCRELCONTAINEDINSPATIALSTRUCTURE" or len(args) < 6:
             continue
         related_ids = [int(value) for value in REF_RE.findall(args[4])]
-        relating_match = re.fullmatch(r"\\s*#(\\d+)\\s*", args[5])
+        relating_match = re.fullmatch(r"\s*#(\d+)\s*", args[5])
         if not relating_match:
             continue
         relating_id = int(relating_match.group(1))
