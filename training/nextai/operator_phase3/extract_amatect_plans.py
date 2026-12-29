@@ -233,7 +233,7 @@ def summarise_source_markers(records, local_origin_wcs_in):
             text_schedule.append(item)
             if re.search(r"\b(living|kitchen|dining|bedroom|bathroom|bed|laundry|utility|foyer|hall|porch|wc)\b", text_value, re.I):
                 room_labels.append(item)
-            if re.search(r"\b(stair|stairs|riser|tread|landing|winder|up|down)\b", text_value, re.I):
+            if re.search(r"\b(stair|stairs|riser|risers|tread|treads|landing|landings|winder|up|down)\b", text_value, re.I):
                 stair_annotations.append(item)
     return {
         "insert_count": len(insert_schedule),
