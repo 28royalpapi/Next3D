@@ -17,7 +17,7 @@ on:
       - "training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py"
       - "training/nextai/operator_phase3/reference_source_registry.v1.json"
       - "tests/nextai/test_phase3_ifc_source_audit.py"
-      - "tests/nextai/test_phase3-ifc-candidate-plan-views.py"
+      - "tests/nextai/test_phase3_ifc_candidate_plan_views.py"
       - ".github/workflows/nextai-phase3-west-riverside-four-discipline-views.yml"
   workflow_dispatch:
 
