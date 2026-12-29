@@ -59,6 +59,10 @@ public static class McpApprovalBridge
 
             using JsonDocument request = JsonDocument.Parse(File.ReadAllText(processingPath, Encoding.UTF8));
             JsonElement root = request.RootElement;
+            if (RequiredString(root, "schema_version") != "nextai.mcp-action-proposal.v1" ||
+                !string.Equals(RequiredString(root, "request_id"), requestId, StringComparison.Ordinal) ||
+                RequiredString(root, "state") != "awaiting_local_approval")
+                throw new InvalidDataException("The MCP approval proposal schema, ID or state is invalid.");
             string host = RequiredString(root, "host_id").ToLowerInvariant();
             if (!Hosts.Contains(host, StringComparer.Ordinal))
                 throw new InvalidDataException("The MCP request targets an unsupported native host.");
@@ -80,6 +84,11 @@ public static class McpApprovalBridge
             JsonElement statusRoot = status.RootElement;
             string liveVersion = RequiredString(statusRoot, "application_version");
             string liveDocument = OptionalString(statusRoot, "document_id");
+            string liveSession = OptionalString(statusRoot, "session_id");
+            string proposedSession = OptionalString(root, "session_id");
+            if (proposedSession.Length > 0 &&
+                !string.Equals(liveSession, proposedSession, StringComparison.Ordinal))
+                throw new InvalidOperationException("The native application session changed after the MCP proposal was created.");
             if (!string.Equals(liveVersion, applicationVersion, StringComparison.Ordinal))
                 throw new InvalidOperationException("The native application version changed after the MCP proposal was created.");
             if (!string.Equals(liveDocument, documentId, StringComparison.Ordinal))
