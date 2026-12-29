@@ -86,7 +86,7 @@ The exact inspection scope and source object references are also recorded agains
 The repository now contains a repeatable, dependency-free IFC STEP source auditor at `training/nextai/operator_phase3/audit_ifc_source_models.py`, plus six parser/negative tests and a GitHub Actions job. The job downloaded both full source files from the immutable IFC-Bench revision and generated the report artifact:
 
 - [CI run 52452363696](https://github.com/28royalpapi/Next3D/actions/runs/52452363696) — PASS, including compile, all six tests, complete pinned source download, STEP parse and report upload.
-- [Audit report artifact](https://github.com/28royalpapi/Next3D/actions/runs/52452363696/artifacts/18116000000) — if the artifact link is not resolvable, use the CI run's Artifacts section.
+- [Audit report artifact](https://github.com/28royalpapi/Next3D/actions/runs/52452363696/artifacts/18114624431) — if the artifact link is not resolvable, use the CI run's Artifacts section.
 
 ### Source-file identities
 
