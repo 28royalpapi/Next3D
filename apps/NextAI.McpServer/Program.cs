@@ -1878,7 +1878,7 @@ internal static class Program
                         throw new InvalidDataException(
                             $"BIMCraft staircase '{GetString(route, "id")}' landing turns must be 0, ±90 or ±180 degrees after an intermediate riser.");
                 }
-                if (shape is "dog_leg" or "half_turn" && landingPaths.GetArrayLength() == 0)
+                if ((shape is "dog_leg" or "half_turn") && landingPaths.GetArrayLength() == 0)
                     throw new InvalidDataException(
                         $"BIMCraft {shape} staircase '{GetString(route, "id")}' requires at least one confirmed turning landing.");
                 if (shape == "straight" && landingPaths.GetArrayLength() > 0)
