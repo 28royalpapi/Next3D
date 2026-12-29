@@ -240,22 +240,43 @@ jobs:
             schema_version = "1.0.0"
             units = "mm"
             building = @{ name = "CI Test House"; footprint = @{ width_mm = 6000; depth_mm = 8000 } }
-            levels = @(@{
-              id = "ground"; name = "Ground Floor"; elevation_mm = 0
-              floor_to_floor_height_mm = 3200; clear_ceiling_height_mm = 3000
-              slab_thickness_mm = 200
-              floor_plan = @{
-                schema_version = "1.0.0"; units = "mm"
-                envelope = @{ width_mm = 6000; depth_mm = 8000 }
-                wall_height_mm = 3000; wall_thickness_mm = 200
-                rooms = @(
-                  @{ id = "living"; name = "Living Room"; rect = @{ x_mm = 0; y_mm = 0; width_mm = 3000; depth_mm = 4000 } },
-                  @{ id = "kitchen"; name = "Kitchen"; rect = @{ x_mm = 3000; y_mm = 0; width_mm = 3000; depth_mm = 4000 } },
-                  @{ id = "bedroom"; name = "Bedroom"; rect = @{ x_mm = 0; y_mm = 4000; width_mm = 6000; depth_mm = 4000 } }
-                )
+            levels = @(
+              @{
+                id = "ground"; name = "Ground Floor"; elevation_mm = 0
+                floor_to_floor_height_mm = 3200; clear_ceiling_height_mm = 3000
+                slab_thickness_mm = 200
+                floor_plan = @{
+                  schema_version = "1.0.0"; units = "mm"
+                  envelope = @{ width_mm = 6000; depth_mm = 8000 }
+                  wall_height_mm = 3000; wall_thickness_mm = 200
+                  rooms = @(
+                    @{ id = "living-ground"; name = "Living Room"; rect = @{ x_mm = 0; y_mm = 0; width_mm = 3000; depth_mm = 4000 } }
+                  )
+                }
+              },
+              @{
+                id = "first"; name = "First Floor"; elevation_mm = 3200
+                floor_to_floor_height_mm = 3000; clear_ceiling_height_mm = 2800
+                slab_thickness_mm = 200
+                floor_plan = @{
+                  schema_version = "1.0.0"; units = "mm"
+                  envelope = @{ width_mm = 6000; depth_mm = 8000 }
+                  wall_height_mm = 2800; wall_thickness_mm = 200
+                  rooms = @(
+                    @{ id = "bedroom-first"; name = "Bedroom"; rect = @{ x_mm = 0; y_mm = 0; width_mm = 3000; depth_mm = 4000 } }
+                  )
+                }
               }
-            })
-            vertical_circulation = @()
+            )
+            vertical_circulation = @(
+              @{
+                id = "main-stair"; kind = "staircase"; shape = "dog_leg"
+                lower_level_id = "ground"; upper_level_id = "first"
+                footprint = @{ x_mm = 4000; y_mm = 2000; width_mm = 2000; depth_mm = 4000 }
+                opening = @{ x_mm = 4500; y_mm = 3000; width_mm = 1000; depth_mm = 2000 }
+                clear_width_mm = 1000; tread_depth_mm = 280; landing_depth_mm = 1000
+              }
+            )
             roof = @{ type = "flat"; height_mm = 0 }
             engineering = @{ services_requested = @("architectural") }
             three_dimensional_intent = @{ mode = "two_dimensional_drawing"; objects = @("walls","doors","windows","dimensions") }
@@ -304,8 +325,15 @@ jobs:
             }
             $buildingRecord = Get-Content -Raw -Path $buildingPendingProposal | ConvertFrom-Json
             $compiledFloorPlan = $buildingRecord.arguments.floor_plan_json | ConvertFrom-Json
-            if ($compiledFloorPlan.building_name -ne "CI Test House" -or $compiledFloorPlan.rooms.Count -ne 3 -or $compiledFloorPlan.storey_name -ne "Ground Floor") {
-              throw "The canonical single-storey design was not translated into the host's native floor-plan payload."
+            if ($compiledFloorPlan.building_name -ne "CI Test House" -or $compiledFloorPlan.levels.Count -ne 2 -or $compiledFloorPlan.staircases.Count -ne 1) {
+              throw "The canonical two-storey design was not translated into the host's native multi-storey payload."
+            }
+            if ($compiledFloorPlan.levels[0].level_name -ne "Ground Floor" -or $compiledFloorPlan.levels[1].level_name -ne "First Floor") {
+              throw "The native multi-storey payload lost the independently defined storey order."
+            }
+            $compiledStair = $compiledFloorPlan.staircases[0]
+            if ($compiledStair.type -ne "dog_leg" -or $compiledStair.stairwell_rect.width_mm -ne 2000 -or $compiledStair.slab_opening_rect.width_mm -ne 1000) {
+              throw "Dog-leg stair footprint and separate upper slab opening were not preserved by the native compiler."
             }
             Write-Host "NEXTAI_DYNAMIC_NATIVE_TOOL_PROXY=PASS"
             Write-Host "NEXTAI_SHARED_BUILDING_INTENT_COMPILER=PASS"
