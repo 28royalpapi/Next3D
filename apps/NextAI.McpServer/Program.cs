@@ -639,8 +639,18 @@ internal static class Program
             single_storey_mcp_shortcut = "nextai.request_floor_plan",
             multi_storey_execution = "Use the exact discovered native tool sequence; do not submit the full building to the single-storey shortcut.",
             schema_validation = "The host-specific input schema is authoritative at execution time."
-        }
+        },
+        schema = LoadBuildingModelIntentSchema()
     };
+
+    private static JsonElement LoadBuildingModelIntentSchema()
+    {
+        const string resourceName = "NextAI.McpServer.building-model-intent.schema.v1.json";
+        using Stream stream = typeof(Program).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new FileNotFoundException("Embedded NextAI building-model intent schema is missing.");
+        using JsonDocument document = JsonDocument.Parse(stream);
+        return document.RootElement.Clone();
+    }
 
     private static object WorkspaceStatus()
     {
