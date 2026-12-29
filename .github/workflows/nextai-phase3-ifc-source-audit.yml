@@ -90,6 +90,12 @@ jobs:
             --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
             --candidate-id ifc-bench-west-riverside-hospital-ifc4-four-discipline \
             --output-dir phase3-ifc-west-riverside-views
+      - name: Download and audit pinned WBDG two-storey architecture and MEP IFC models
+        run: |
+          python training/nextai/operator_phase3/audit_ifc_source_models.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-wbdg-office-two-storey-architecture-mep \
+            --output phase3-ifc-source-audit/wbdg-office-source-audit.json
       - name: Upload source audit report (no raw IFC files)
         if: always()
         uses: actions/upload-artifact@v4
@@ -99,6 +105,7 @@ jobs:
             phase3-ifc-source-audit/duplex-source-audit.json
             phase3-ifc-source-audit/digitalhub-source-audit.json
             phase3-ifc-source-audit/west-riverside-ifc4-source-audit.json
+            phase3-ifc-source-audit/wbdg-office-source-audit.json
             phase3-ifc-candidate-views/**
             phase3-ifc-digitalhub-views/**
             phase3-ifc-west-riverside-views/**
