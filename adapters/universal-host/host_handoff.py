@@ -33,7 +33,8 @@ def write_connector_status(host_id: str, product_name: str, application_version:
                            adapter_id: str, adapter_version: str, connected: bool = True,
                            native_ui_catalog: Mapping[str, Any] | None = None,
                            available_native_tools: Sequence[Mapping[str, Any]] | None = None,
-                           document_id: str = "", session_id: str | None = None) -> dict:
+                           document_id: str = "", session_id: str | None = None,
+                           native_viewport: Mapping[str, Any] | None = None) -> dict:
     host = _host(host_id)
     if native_ui_catalog is not None:
         if not isinstance(native_ui_catalog, Mapping):
@@ -45,6 +46,26 @@ def write_connector_status(host_id: str, product_name: str, application_version:
             raise HandoffError("native_ui_catalog must declare read-only discovery.")
         if discovery.get("actions_invoked") is not False:
             raise HandoffError("UI inventory capture must not invoke toolbar or menu actions.")
+    if native_viewport is not None:
+        if not isinstance(native_viewport, Mapping):
+            raise HandoffError("native_viewport must be an object when supplied.")
+        if str(native_viewport.get("host_id", "")) != host:
+            raise HandoffError("native_viewport host_id must match the active host.")
+        if str(native_viewport.get("document_id", "")) != str(document_id):
+            raise HandoffError("native_viewport document_id must match the active document.")
+        if str(native_viewport.get("session_id", "")) != str(session_id or ""):
+            raise HandoffError("native_viewport session_id must match the connector session.")
+        if native_viewport.get("window_kind") != "viewport_child":
+            raise HandoffError("Only a viewport_child HWND can be published; application frames are forbidden.")
+        if native_viewport.get("is_verified_viewport") is not True:
+            raise HandoffError("native_viewport must be explicitly verified by the host adapter.")
+        if native_viewport.get("visible") is not True:
+            raise HandoffError("Only a visible active viewport may be published.")
+        if not isinstance(native_viewport.get("process_id"), int) or int(native_viewport["process_id"]) != os.getpid():
+            raise HandoffError("native_viewport process_id must equal the owning host process.")
+        handle = native_viewport.get("window_handle")
+        if not isinstance(handle, (str, int)) or not str(handle).strip():
+            raise HandoffError("native_viewport requires a non-empty HWND.")
     status = {
         "schema_version": HANDOFF_SCHEMA, "host_id": host,
         "product_name": str(product_name)[:120], "application_version": str(application_version)[:80],
@@ -54,6 +75,7 @@ def write_connector_status(host_id: str, product_name: str, application_version:
         "available_native_tools": [dict(tool) for tool in available_native_tools] if connected and available_native_tools is not None else None,
         "document_id": str(document_id) if connected else "",
         "session_id": (str(session_id) if session_id else f"{host}:{adapter_id}:{application_version}:{os.getpid()}") if connected else "",
+        "native_viewport": dict(native_viewport) if connected and native_viewport is not None else None,
         "last_seen_utc": datetime.now(timezone.utc).isoformat(),
     }
     _write_json(root_dir() / "connectors" / f"{host}.json", status)
