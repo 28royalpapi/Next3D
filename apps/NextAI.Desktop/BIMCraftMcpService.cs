@@ -630,11 +630,6 @@ public sealed class BIMCraftMcpService : IDisposable
         if (roof.ValueKind == JsonValueKind.Object)
             RequireCommand(records, "roof", "level", "boundary", "slope", "overhang", "gables");
 
-        static double[][] RectanglePoints(double x, double y, double width, double depth) =>
-        [
-            [x, y], [x + width, y], [x + width, y + depth], [x, y + depth]
-        ];
-
         string requestSuffix = requestId[..8];
         var steps = new List<(string Command, object Parameters)>();
         var levelIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -795,12 +790,16 @@ public sealed class BIMCraftMcpService : IDisposable
                 if (!Inside(startX, startY) || !Inside(endX, endY))
                     throw new InvalidDataException("BIMCraft stair native path start/end points must lie inside the confirmed stairwell footprint.");
 
+                double riser = stair.TryGetProperty("riser_height_mm", out JsonElement riserNode)
+                    ? riserNode.GetDouble() : 180.0;
+                if (!double.IsFinite(riser) || riser < 130 || riser > 190)
+                    throw new InvalidDataException("BIMCraft stair riser height must be between 130 and 190 mm.");
                 var landings = new List<object>();
                 if (nativePath.TryGetProperty("landings", out JsonElement landingNodes))
                 {
                     if (landingNodes.ValueKind != JsonValueKind.Array)
                         throw new InvalidDataException("BIMCraft native stair landings must be an array.");
-                    int maximumRisers = (int)Math.Ceiling(rise / 180.0);
+                    int maximumRisers = (int)Math.Ceiling(rise / riser);
                     foreach (JsonElement landing in landingNodes.EnumerateArray())
                     {
                         int afterRisers = landing.GetProperty("after_risers").GetInt32();
@@ -818,7 +817,6 @@ public sealed class BIMCraftMcpService : IDisposable
                     throw new InvalidDataException("A straight BIMCraft stair cannot contain a turning landing.");
                 double clearWidth = stair.GetProperty("clear_width_mm").GetDouble();
                 double tread = stair.TryGetProperty("tread_depth_mm", out JsonElement treadNode) ? treadNode.GetDouble() : 280.0;
-                double riser = stair.TryGetProperty("riser_height_mm", out JsonElement riserNode) ? riserNode.GetDouble() : 180.0;
                 double landingDepth = stair.TryGetProperty("landing_depth_mm", out JsonElement landingDepthNode)
                     ? landingDepthNode.GetDouble() : clearWidth;
                 if (!double.IsFinite(clearWidth) || clearWidth < 700 ||
