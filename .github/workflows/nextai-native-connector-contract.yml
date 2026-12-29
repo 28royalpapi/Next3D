@@ -533,8 +533,8 @@ jobs:
             @{ id = "wall"; parameters = "{points: [[x,y],…], level?, top_level?, height?}"; registration_kind = "edit"; undoable = $true },
             @{ id = "floor"; parameters = "{boundary?: [[x,y],…], openings?: [[[x,y],…],…], level?, type?}"; registration_kind = "edit"; undoable = $true },
             @{ id = "room"; parameters = "{point: [x,y], level?, name?, number?}"; registration_kind = "edit"; undoable = $true },
-            @{ id = "stair"; parameters = "{start: [x,y], end?: [x,y], level?, top_level?, height?, width?, landings?}"; registration_kind = "edit"; undoable = $true },
-            @{ id = "roof"; parameters = "{level?, boundary?, slope?, overhang?, type?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "stair"; parameters = "{start: [x,y], end?: [x,y], level?, top_level?, height?, width?, riser?, tread?, landings?: [{at,turn}]}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "roof"; parameters = "{level?, boundary?, slope?, overhang?, gables?: [edge,…]}"; registration_kind = "edit"; undoable = $true },
             @{ id = "wire"; parameters = "{points: [[x,y],…], type?, level?, offset?, system?}"; registration_kind = "edit"; undoable = $true },
             @{ id = "duct"; parameters = "{points: [[x,y],…], type?, level?, offset?, system?}"; registration_kind = "edit"; undoable = $true },
             @{ id = "pipe"; parameters = "{points: [[x,y],…], type?, level?, offset?, system?}"; registration_kind = "edit"; undoable = $true },
@@ -642,6 +642,18 @@ jobs:
           $freecadBuildingJson = ConvertTo-Json -InputObject $freecadIntent -Depth 50 -Compress
 
           $bimCraftIntent = $buildingIntent.Clone()
+          $bimCraftIntent.three_dimensional_intent = @{
+            mode = "three_dimensional_massing"
+            objects = @("walls","doors","windows","dimensions","floor_slabs","slab_openings","stairs","roof")
+          }
+          $bimCraftIntent.vertical_circulation[0].run_path = @{
+            start_mm = @(10000, 6600)
+            end_mm = @(10000, 9500)
+            landings = @(@{ after_risers = 9; turn_degrees = 180 })
+          }
+          $bimCraftIntent.levels[1].voids = @(
+            @{ id = "upper-open-to-below"; rect = @{ x_mm = 1000; y_mm = 7000; width_mm = 900; depth_mm = 900 } }
+          )
           $bimCraftIntent.engineering = @{ services_requested = @("architectural","electrical","mechanical","plumbing") }
           $bimCraftBuildingModelJson = ConvertTo-Json -InputObject $bimCraftIntent -Depth 50 -Compress
           $bimCraftMessages = @(
@@ -692,13 +704,13 @@ jobs:
             $bimCraftPlan = $bimCraftResponses[1].result.structuredContent
             if ($bimCraftPlan.schema_version -ne "nextai.building-execution-plan.v1" -or
                 $bimCraftPlan.host -ne "bimcraft" -or
-                $bimCraftPlan.architecture.status -ne "live_commands_discovered_shared_building_compiler_incomplete" -or
-                $bimCraftPlan.architecture.execution_profile.mode -ne "live_bimcraft_command_catalogue_partial_building" -or
+                $bimCraftPlan.architecture.status -ne "shared_native_multistorey_payload_compiled_live_bimcraft_builder_available" -or
+                $bimCraftPlan.architecture.execution_profile.mode -ne "native_bimcraft_multistorey_command_script" -or
                 $bimCraftPlan.architecture.execution_profile.native_levels_walls_floors_rooms -ne $true -or
                 $bimCraftPlan.architecture.execution_profile.native_stair_command_discovered -ne $true -or
                 $bimCraftPlan.architecture.execution_profile.native_roof_command_discovered -ne $true -or
-                $bimCraftPlan.architecture.execution_profile.native_stair_roof_void_compiler -ne $false) {
-              throw "BIMCraft execution-plan preflight did not use the live host command route or disclose shared compiler gaps."
+                $bimCraftPlan.architecture.execution_profile.native_stair_slab_opening_roof_compiler -ne $true) {
+              throw "BIMCraft execution-plan preflight did not compile the shared multi-storey architecture route."
             }
             $bimCraftNativeCommands = @($bimCraftPlan.host_specific_native_commands | ForEach-Object { $_.command_id })
             foreach ($commandId in @("level","wall","floor","room","stair","roof","wire","duct","pipe","network")) {
@@ -723,10 +735,16 @@ jobs:
                 "pipe" -notin $bimCraftPlumbing.live_command_ids) {
               throw "BIMCraft electrical, mechanical and plumbing command coverage was not separated correctly."
             }
-            if ("vertical_circulation" -notin $bimCraftPlan.architecture.untranslated_intent_sections -or
-                "roof" -notin $bimCraftPlan.architecture.untranslated_intent_sections -or
-                "engineering.services_requested:electrical,mechanical,plumbing" -notin $bimCraftPlan.architecture.untranslated_intent_sections) {
-              throw "BIMCraft shared compiler gaps were not identified explicitly."
+            if ($bimCraftPlan.architecture.untranslated_intent_sections.Count -ne 0) {
+              throw "BIMCraft architecture compiler left a requested building geometry section untranslated."
+            }
+            $bimCraftPayload = $bimCraftPlan.architecture.compiled_payload_json | ConvertFrom-Json
+            if ($bimCraftPayload.levels.Count -ne 2 -or
+                $bimCraftPayload.staircases.Count -ne 1 -or
+                $bimCraftPayload.staircases[0].native_path.landings[0].turn_degrees -ne 180 -or
+                $bimCraftPayload.voids.Count -ne 1 -or
+                $bimCraftPayload.roof.type -ne "gable") {
+              throw "BIMCraft shared compiler did not preserve levels, confirmed stair run path, slab void and gable roof."
             }
             if ($bimCraftElectrical.direct_typed_execution_ready -or
                 $bimCraftMechanical.direct_typed_execution_ready -or
