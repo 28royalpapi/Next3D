@@ -215,7 +215,8 @@ jobs:
             if ($proxyResponses[2].id -ne 12 -or $proposal.status -ne "awaiting_local_approval" -or $proposal.tool_id -ne "autocad.draw_line") {
               throw "The direct native tool call did not return a local approval proposal."
             }
-            $pendingProposal = Join-Path $env:LOCALAPPDATA ("NextAI\mcp\pending" + $proposal.request_id + ".json")
+            $pendingDirectory = Join-Path $env:LOCALAPPDATA "NextAI\mcp\pending"
+            $pendingProposal = Join-Path $pendingDirectory ($proposal.request_id + ".json")
             if (-not (Test-Path $pendingProposal)) { throw "The native tool proxy did not write its local pending approval record." }
             Write-Host "NEXTAI_DYNAMIC_NATIVE_TOOL_PROXY=PASS"
           }
