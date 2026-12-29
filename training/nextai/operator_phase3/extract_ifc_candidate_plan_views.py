@@ -133,6 +133,8 @@ def _entity_segments(
     mode: str,
     plane_z: float | None,
 ) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    if mode == "footprint":
+        return _projected_footprint_segments(vertices, faces)
     segments = []
     for offset in range(0, len(faces), 3):
         triangle = [
@@ -146,17 +148,12 @@ def _entity_segments(
             segment = triangle_plane_intersection(triangle, plane_z)
             if segment:
                 segments.append(segment)
-        elif mode == "footprint":
-            # Component-level polygon union removes internal mesh diagonals.
-            continue
         else:
             # Legacy raw XY edge projection, retained for diagnostic testing.
             for i in range(3):
                 a, b = triangle[i], triangle[(i + 1) % 3]
                 if math.hypot(a[0] - b[0], a[1] - b[1]) > GEOMETRY_EPSILON:
                     segments.append(((a[0], a[1]), (b[0], b[1])))
-    if mode == "footprint":
-        return _projected_footprint_segments(vertices, faces)
     return segments
 
 
