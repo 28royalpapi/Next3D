@@ -107,6 +107,12 @@ class HostIdentityTests(unittest.TestCase):
         with self.assertRaises(HostContractError):
             HostIdentity("revit", "Autodesk Revit", "", "revit-dotnet", "0.1", "windows").validate()
 
+    def test_only_the_four_product_hosts_are_accepted(self):
+        for host_id in ("nextcad", "nextbim", "civil3d", "xbim"):
+            with self.subTest(host_id=host_id):
+                with self.assertRaises(HostContractError):
+                    HostIdentity(host_id, host_id, "1", "legacy", "0.1", "windows").validate()
+
     def test_native_host_marker_wins_over_file_extension_guessing(self):
         from nextai_host_core import detect_embedded_host
         self.assertEqual(detect_embedded_host({"NEXTAI_HOST_ID": "autocad"}), "autocad")
