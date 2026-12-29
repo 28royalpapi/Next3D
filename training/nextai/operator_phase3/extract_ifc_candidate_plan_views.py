@@ -11,10 +11,15 @@ import argparse
 import json
 import math
 import tempfile
+import sys
 import urllib.parse
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable
+
+SCRIPT_DIRECTORY = str(Path(__file__).resolve().parent)
+if SCRIPT_DIRECTORY not in sys.path:
+    sys.path.insert(0, SCRIPT_DIRECTORY)
 
 from audit_ifc_source_models import download_source, sha256_bytes
 
