@@ -158,7 +158,7 @@ def summarise_dimensions(records):
     }
 
 
-def summarise_source_markers(records):
+def summarise_source_markers(records, local_origin_wcs_in):
     """Keep source-authored block names, labels and coordinates for human review."""
     import re
 
@@ -188,13 +188,31 @@ def summarise_source_markers(records):
                 category = "unclassified_block"
             block_counts[block_name] += 1
             category_counts[category] += 1
+            source_bbox = record.get("bbox") or {}
+            min_wcs = source_bbox.get("min_wcs_in")
+            max_wcs = source_bbox.get("max_wcs_in")
+            transformed_bbox_local_mm = None
+            if (
+                isinstance(min_wcs, list) and len(min_wcs) >= 2
+                and isinstance(max_wcs, list) and len(max_wcs) >= 2
+            ):
+                ox, oy = map(float, local_origin_wcs_in[:2])
+                transformed_bbox_local_mm = [
+                    round((float(min_wcs[0]) - ox) * INCH_TO_MM, 4),
+                    round((float(min_wcs[1]) - oy) * INCH_TO_MM, 4),
+                    round((float(max_wcs[0]) - ox) * INCH_TO_MM, 4),
+                    round((float(max_wcs[1]) - oy) * INCH_TO_MM, 4),
+                ]
             insert_schedule.append({
                 "handle": record.get("handle"),
                 "layer": record.get("layer"),
                 "block_name": block_name,
                 "source_block_category": category,
-                "insert": geometry.get("insert"),
+                "insert_transform_anchor_wcs_in": geometry.get("insert", {}).get("wcs_in"),
                 "rotation_degrees": geometry.get("rotation_degrees"),
+                "transformed_source_bbox_wcs_in": source_bbox,
+                "transformed_source_bbox_local_mm": transformed_bbox_local_mm,
+                "placement_basis": "transformed virtual-block bounding box; raw INSERT anchor is retained separately because block base points can be offset",
                 "scale": {
                     "x": geometry.get("xscale"),
                     "y": geometry.get("yscale"),
@@ -287,7 +305,7 @@ def extract(dxf_path: Path, dwg_path: Path | None) -> dict:
                 })
         fx0, fy0, fx1, fy1 = region["footprint"]
         dimension_audit = summarise_dimensions(records)
-        source_markers = summarise_source_markers(records)
+        source_markers = summarise_source_markers(records, region["origin"])
         plans.append({
             "sheet": region["sheet"], "level_id": region["level_id"],
             "dimension_audit": dimension_audit,
