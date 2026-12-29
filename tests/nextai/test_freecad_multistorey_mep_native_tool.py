@@ -147,8 +147,10 @@ class FreeCADMultiStoreyMepNativeToolTests(unittest.TestCase):
 
     def test_dispatcher_checks_every_package_level_in_active_document_before_write(self):
         self.assertIn("validate_multistorey_mep_package(mep_package)", self.dispatcher_source)
+        self.assertIn('"NextAIFinishedFloorElevationMM"', self.dispatcher_source)
         self.assertIn('getattr(obj, "NextAILevelId", "")', self.dispatcher_source)
-        self.assertIn("missing_levels = sorted(expected_level_ids - document_level_ids)", self.dispatcher_source)
+        self.assertIn('anchor["elevation_mm"] - expected_elevation', self.dispatcher_source)
+        self.assertIn("len(matching_anchors) < 2", self.dispatcher_source)
         self.assertIn("Create and verify the architecture in this document before submitting its MEP package.", self.dispatcher_source)
 
     def test_native_action_dispatch_calls_the_existing_multistorey_builder(self):
@@ -178,6 +180,15 @@ class FreeCADMultiStoreyMepNativeToolTests(unittest.TestCase):
         self.assertIn('"freecad.create_multistorey_mep_sheets", "freecad.create_mechanical_part"', self.dispatcher_source)
         self.assertIn("target_tool in {", self.dispatcher_source)
         self.assertIn("target_action_reversed", self.dispatcher_source)
+
+    def test_freecad_architecture_storeys_persist_finished_floor_datum(self):
+        architecture_builder = (
+            ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("NextAIFinishedFloorElevationMM", architecture_builder)
+        self.assertIn("_add_level_property(obj, level_id, level_name, floor_elevation_mm)", architecture_builder)
+        self.assertIn("float(level[\"finished_floor_elevation_mm\"])", architecture_builder)
+        self.assertIn("building_part, str(level[\"level_id\"]), str(level[\"level_name\"])", architecture_builder)
 
     def test_all_native_mep_objects_receive_level_and_discipline_identity(self):
         self.assertGreaterEqual(
