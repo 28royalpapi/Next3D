@@ -45,6 +45,8 @@ public sealed class NativeToolPaletteWindow : Window
     private readonly StackPanel _toolItems = new();
     private readonly StackPanel _surfaceItems = new();
     private readonly TextBlock _toolSummary = new();
+    private readonly TextBlock _hostSummary = new();
+    private readonly List<string> _hostStatuses = new();
     private readonly TextBlock _surfaceSummary = new();
 
     public NativeToolPaletteWindow(
@@ -96,6 +98,11 @@ public sealed class NativeToolPaletteWindow : Window
             Foreground = new SolidColorBrush(Color.FromRgb(25, 91, 125)),
             Margin = new Thickness(0, 6, 0, 0)
         });
+        _hostSummary.FontSize = 10;
+        _hostSummary.Foreground = new SolidColorBrush(Color.FromRgb(85, 105, 123));
+        _hostSummary.TextWrapping = TextWrapping.Wrap;
+        _hostSummary.Margin = new Thickness(0, 5, 0, 0);
+        header.Children.Add(_hostSummary);
         Grid.SetRow(header, 0);
         root.Children.Add(header);
 
@@ -184,6 +191,10 @@ public sealed class NativeToolPaletteWindow : Window
         if (root.ValueKind != JsonValueKind.Object) return;
         string hostId = ReadString(root, "host_id", _hostId);
         if (hostId.Length == 0) return;
+        string connection = ReadString(root, "connection", "unknown connection state");
+        string product = ReadString(root, "product", ReadString(root, "product_name", hostId));
+        string version = ReadString(root, "application_version", "unknown version");
+        _hostStatuses.Add(hostId.ToUpperInvariant() + ": " + connection + " • " + product + " " + version);
         if (root.TryGetProperty("available_native_tools", out JsonElement tools) &&
             tools.ValueKind == JsonValueKind.Array)
         {
@@ -359,6 +370,7 @@ public sealed class NativeToolPaletteWindow : Window
         string cleanLabel = string.IsNullOrWhiteSpace(label) ? command : label;
         string cleanLocation = (location + " / " + panel).Trim(' ', '/');
         if (_surfaces.Any(item =>
+            string.Equals(item.HostId, hostId, StringComparison.Ordinal) &&
             string.Equals(item.Label, cleanLabel, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(item.Location, cleanLocation, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(item.CommandId, command, StringComparison.OrdinalIgnoreCase)))
@@ -377,6 +389,7 @@ public sealed class NativeToolPaletteWindow : Window
 
     private void RenderItems()
     {
+        _hostSummary.Text = string.Join("   |   ", _hostStatuses.Distinct(StringComparer.Ordinal));
         string filter = (_search.Text ?? "").Trim();
         _toolItems.Children.Clear();
         var tools = _tools.Where(item =>
@@ -415,6 +428,7 @@ public sealed class NativeToolPaletteWindow : Window
         var surfaces = _surfaces.Where(item =>
             filter.Length == 0 ||
             item.Label.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
+            item.HostId.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
             item.Location.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
             item.CommandId.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
 
