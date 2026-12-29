@@ -60,6 +60,10 @@ class Phase3ReferenceSourceMaterializerTests(unittest.TestCase):
                 MATERIALIZER.safe_extract_zip(buffer.getvalue(), Path(temp) / "out")
             self.assertFalse((Path(temp) / "escape.txt").exists())
 
+    def test_materialization_manifest_reads_license_and_licence_spellings(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('candidate.get("license") or candidate.get("licence")', source)
+
     def test_source_download_does_not_promote_files_to_positive_training_examples(self):
         source = SCRIPT.read_text(encoding="utf-8")
         self.assertIn('"positive_training_eligible": False', source)
