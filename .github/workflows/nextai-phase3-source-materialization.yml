@@ -167,7 +167,7 @@ jobs:
               "captured_at_utc": datetime.now(timezone.utc).isoformat(),
           }
           (output / "dwg-materialization-manifest.json").write_text(
-              json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n",
+              json.dumps(manifest, indent=2, ensure_ascii=False),
               encoding="utf-8",
           )
           print(json.dumps(manifest, indent=2, ensure_ascii=False))
