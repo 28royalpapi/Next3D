@@ -359,6 +359,20 @@ def main() -> int:
         "source_revision": result["source_revision"],
         "files_audited": len(result["files"]),
         "file_names": [item["file"] for item in result["files"]],
+        "file_hashes": {
+            item["file"]: {
+                "bytes": item["actual_bytes"],
+                "sha256": item["sha256"],
+                "schema": item["audit"]["schema"],
+                "entity_count": item["audit"]["entity_count"],
+                "active_length_unit": item["audit"]["active_length_unit"],
+            }
+            for item in result["files"]
+        },
+        "important_entity_counts_by_file": {
+            item["file"]: item["audit"]["important_entity_counts"]
+            for item in result["files"]
+        },
         "storeys_by_file": {
             item["file"]: item["audit"]["storeys"] for item in result["files"]
         },
