@@ -958,6 +958,10 @@ internal static class Program
             tool.ToolId.Contains("floor_plan", StringComparison.OrdinalIgnoreCase) ||
             tool.ToolId.Contains("building", StringComparison.OrdinalIgnoreCase) ||
             tool.ToolId.Contains("architect", StringComparison.OrdinalIgnoreCase)).ToArray();
+        // The plan is executable only when the exact native creation entry point
+        // is live. A related inspection/building tool is not a substitute.
+        NativeToolInfo? architectureCreateTool = live.FirstOrDefault(tool =>
+            string.Equals(tool.ToolId, host + ".create_floor_plan", StringComparison.Ordinal));
         var architectureTools = architectureNativeTools.Select(DescribeLiveTool).ToArray();
         var mepTools = live.Where(tool =>
             (tool.ToolId + " " + tool.Description).Contains("mep", StringComparison.OrdinalIgnoreCase) ||
@@ -1164,17 +1168,23 @@ internal static class Program
             {
                 compiled_payload_json = compiledArchitecture,
                 live_tools = architectureTools,
+                required_native_tool_id = host + ".create_floor_plan",
+                required_native_create_tool_available = architectureCreateTool is not null,
+                required_native_create_tool = architectureCreateTool is null ? null : DescribeLiveTool(architectureCreateTool),
                 execution_profile = architectureExecutionProfile,
                 untranslated_intent_sections = UntranslatedBuildingIntentSections(host, model, requestedMep),
                 status = host == "bimcraft"
-                    ? compiledArchitecture is not null && architectureNativeTools.Any(tool =>
-                        string.Equals(tool.ToolId, "bimcraft.create_floor_plan", StringComparison.Ordinal)) &&
+                    ? compiledArchitecture is not null && architectureCreateTool is not null &&
                         new[] { "level", "type", "wall", "floor", "room", "stair", "roof" }
                             .All(id => bimCraftCommandsById.TryGetValue(id, out BimCraftCommandInfo? command) &&
                                 command.RegistrationKind == "edit" && command.Undoable == true)
                         ? "shared_native_multistorey_payload_compiled_live_bimcraft_builder_available"
                         : "bimcraft_native_multistorey_payload_or_required_live_command_unavailable"
-                    : architectureTools.Length > 0 ? "compiled_and_live_tools_found" : "compiled_but_host_tool_unavailable"
+                    : compiledArchitecture is null
+                        ? "architecture_payload_not_compiled"
+                        : architectureCreateTool is not null
+                            ? "compiled_and_exact_live_create_floor_plan_tool_found"
+                            : "compiled_but_exact_live_create_floor_plan_tool_unavailable"
             },
             mep = new
             {
