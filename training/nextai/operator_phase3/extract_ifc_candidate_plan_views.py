@@ -296,12 +296,31 @@ def _elevation_to_metres(elevation: float | None, unit_scale: float) -> float:
     return float(elevation or 0.0) * float(unit_scale)
 
 
-def _geometry_for_storey(ifcopenshell, model, products, storey, discipline: str, length_unit_scale: float):
+def _resolve_view_mode(discipline: str, override: str | None = None) -> str:
+    """Choose section or XY-footprint projection from explicit source geometry evidence."""
+    if override is not None:
+        if override not in {"section", "footprint"}:
+            raise ValueError(f"Unsupported IFC review view mode: {override}")
+        if override == "section" and discipline != "architecture":
+            raise ValueError("Horizontal section mode is currently reserved for architecture inputs")
+        return override
+    return "section" if discipline == "architecture" else "footprint"
+
+
+def _geometry_for_storey(
+    ifcopenshell,
+    model,
+    products,
+    storey,
+    discipline: str,
+    length_unit_scale: float,
+    view_mode_override: str | None = None,
+):
     settings = ifcopenshell.geom.settings()
     settings.set(settings.USE_WORLD_COORDS, True)
     settings.set(settings.CONVERT_BACK_UNITS, False)
     plane_z = _elevation_to_metres(storey.Elevation, length_unit_scale) + 1.0
-    mode = "section" if discipline == "architecture" else "footprint"
+    mode = _resolve_view_mode(discipline, view_mode_override)
     accepted_types = ARCHITECTURE_TYPES if discipline == "architecture" else MEP_TYPES
     line_segments = []
     space_labels = []
@@ -482,7 +501,11 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                 products = assignments.get(storey_id, [])
                 if not products:
                     continue
-                detail = _geometry_for_storey(ifcopenshell, model, products, storey, geometry_discipline, length_unit_scale)
+                view_mode_override = candidate.get("view_mode_by_file", {}).get(file_name)
+                detail = _geometry_for_storey(
+                    ifcopenshell, model, products, storey, geometry_discipline,
+                    length_unit_scale, view_mode_override=view_mode_override,
+                )
                 image_stem = f"{display_discipline}-{storey.Name.strip().lower().replace(' ', '-')}"
                 png_path = output / f"{image_stem}.png"
                 svg_path = output / f"{image_stem}.svg"
