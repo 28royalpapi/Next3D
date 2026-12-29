@@ -72,7 +72,7 @@ The shared building-model intent schema is versioned at `adapters/universal-host
 
 ## Sketch-to-geometry preview
 
-An external vision model or a human trace must first convert the source image into `nextai.sketch-observation.v1` vector strokes. The observation must retain the source image path/SHA-256 and a user-confirmed reference dimension; perspective correction additionally requires the four page corners and aspect ratio to be confirmed. NextAI then exposes:
+An external vision model or a human trace must first convert the source image into `nextai.sketch-observation.v1` vector strokes. The observation must retain the source image path/SHA-256 and a user-confirmed reference dimension; perspective correction additionally requires the four page corners and aspect ratio to be confirmed. The normaliser validates the SHA-256 string's format but does not read the original file or verify its bytes, so the source-file hash remains supplied provenance at this stage. NextAI then exposes:
 
 - `nextai.sketch_observation_contract` — the versioned JSON schema for the observation.
 - `nextai.preview_sketch_geometry` — deterministic calibration, top-left to lower-left coordinate conversion, endpoint clustering, near-horizontal/vertical alignment, duplicate removal, and topology warnings.
