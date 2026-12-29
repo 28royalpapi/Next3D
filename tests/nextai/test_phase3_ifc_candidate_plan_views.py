@@ -199,6 +199,25 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
         self.assertAlmostEqual(VIEWS._elevation_to_metres(3750.0, 0.001), 3.75)
         self.assertAlmostEqual(VIEWS._elevation_to_metres(3.75, 1.0), 3.75)
 
+
+    def test_projected_footprint_removes_internal_mesh_diagonal(self):
+        vertices = [
+            (0.0, 0.0, 0.0),
+            (2.0, 0.0, 0.0),
+            (2.0, 1.0, 0.0),
+            (0.0, 1.0, 0.0),
+        ]
+        faces = [0, 1, 2, 0, 2, 3]
+        segments = VIEWS._projected_footprint_segments(
+            vertices, faces, simplify_tolerance_m=0.0
+        )
+        self.assertEqual(len(segments), 4)
+        endpoints = {point for segment in segments for point in segment}
+        self.assertEqual(
+            endpoints,
+            {(0.0, 0.0), (2.0, 0.0), (2.0, 1.0), (0.0, 1.0)},
+        )
+
     def test_rejects_source_url_without_project_path(self):
         with self.assertRaisesRegex(ValueError, "Invalid source_page_url"):
             VIEWS._source_project_slug({"source_page_url": "https://example.com/model.ifc"})
