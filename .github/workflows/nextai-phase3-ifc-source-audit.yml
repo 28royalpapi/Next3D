@@ -4,8 +4,10 @@ on:
   pull_request:
     paths:
       - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py"
       - "training/nextai/operator_phase3/reference_source_registry.v1.json"
       - "tests/nextai/test_phase3_ifc_source_audit.py"
+      - "tests/nextai/test_phase3_ifc_candidate_plan_views.py"
       - ".github/workflows/nextai-phase3-ifc-source-audit.yml"
   push:
     branches:
@@ -23,7 +25,7 @@ permissions:
 jobs:
   source-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,6 +39,22 @@ jobs:
             -s tests/nextai \
             -p "test_phase3_ifc_source_audit.py" \
             -v
+      - name: Test model-view projection geometry
+        run: |
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_ifc_candidate_plan_views.py" \
+            -v
+      - name: Install pinned IFC geometry and rendering dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "ifcopenshell==0.9.0.post1" "matplotlib>=3.8,<4"
+      - name: Extract review-only Duplex architecture and MEP plan views
+        run: |
+          python training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-duplex-twin-houses \
+            --output-dir phase3-ifc-candidate-views
       - name: Download and audit complete pinned Duplex IFC models
         run: |
           python training/nextai/operator_phase3/audit_ifc_source_models.py \
@@ -48,6 +66,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nextai-phase3-duplex-ifc-source-audit
-          path: phase3-ifc-source-audit/duplex-source-audit.json
+          path: |\n            phase3-ifc-source-audit/duplex-source-audit.json\n            phase3-ifc-candidate-views/**
           if-no-files-found: warn
           retention-days: 30
