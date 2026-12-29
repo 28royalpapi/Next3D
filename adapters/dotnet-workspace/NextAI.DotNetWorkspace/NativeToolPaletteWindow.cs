@@ -296,7 +296,7 @@ public sealed class NativeToolPaletteWindow : Window
                 {
                     string id = command.GetString() ?? "";
                     if (id.Length > 0)
-                        AddSurface(id, "FreeCAD", "Registered command", id, false, false, "Registered command ID");
+                        AddSurface(id, "FreeCAD", "Registered command", id, false, false, "Registered command ID", hostId);
                 }
             }
         }
