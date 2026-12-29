@@ -442,7 +442,7 @@ internal static class Program
     private static string CapabilityCategory(string toolId, string description, bool readOnly)
     {
         string value = (toolId + " " + description).ToLowerInvariant();
-        static bool Has(string text, params string[] terms) => terms.Any(text.Contains);
+        static bool Has(string text, params string[] terms) => terms.Any(term => text.Contains(term, StringComparison.Ordinal));
         if (Has(value, "duct", "pipe", "cable", "conduit", "hvac", "plumbing", "electrical", "sprinkler", "mep"))
             return "MEP and building services";
         if (Has(value, "solid", "boolean", "pad", "pocket", "revolve", "extrude", "cylinder", "mechanical", "fillet", "chamfer"))
