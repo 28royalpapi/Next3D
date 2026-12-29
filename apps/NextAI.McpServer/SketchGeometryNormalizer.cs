@@ -258,7 +258,13 @@ internal static class SketchGeometryNormalizer
         return new
         {
             schema_version = "nextai.sketch-geometry.v1",
-            source_image = new { path = sourcePath, sha256 = sourceHash },
+            source_image = new
+            {
+                path = sourcePath,
+                sha256 = sourceHash,
+                sha256_format_validated = true,
+                source_file_bytes_verified = false
+            },
             calibration = new
             {
                 status = "user_confirmed",
