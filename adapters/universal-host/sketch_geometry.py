@@ -293,7 +293,11 @@ def reconstruct_sketch_geometry(observation: Mapping[str, Any]) -> dict[str, Any
         if not isinstance(stroke, Mapping):
             raise SketchReconstructionError(f"strokes[{stroke_index}] must be an object.")
         stroke_id = str(stroke.get("id") or f"stroke-{stroke_index + 1}")
-        role = str(stroke.get("role") or "unclassified")
+        role = str(stroke.get("role") or "")
+        if role not in {"wall_centerline", "opening", "door", "window", "dimension", "annotation", "room_label", "other"}:
+            raise SketchReconstructionError(
+                f"strokes[{stroke_index}].role must identify the observed geometry or annotation type."
+            )
         confidence = _number(stroke.get("confidence", 0.0),
                              f"strokes[{stroke_index}].confidence", 0.0, 1.0)
         points = stroke.get("points_px")
@@ -435,6 +439,7 @@ def reconstruct_sketch_geometry(observation: Mapping[str, Any]) -> dict[str, Any
             "status": "user_confirmed",
             "method": transform_method,
             "reference_length_mm": round(length_mm, 3),
+            "reference_dimension_text": str(dimension.get("dimension_text") or ""),
             "millimetres_per_plane_unit": round(mm_per_unit, 9),
             "drawing_units": "mm",
             "origin": "lower_left",
