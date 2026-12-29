@@ -1,7 +1,7 @@
 {
   "schema_version": "nextai.phase3.reference-source-registry.v1",
-  "audit_date": "2026-12-28",
-  "status": "USER_APPROVED_CC0_REFERENCE_IMAGES_COMMITTED_PARTIAL_SAME_BUILDING_MEP",
+  "audit_date": "2026-12-29",
+  "status": "CC0_PREVIEW_ASSETS_APPROVED_PARTIAL_SAME_BUILDING_MEP_PLUS_AMATECT_CC_BY_SA_ARCHITECTURE_SOURCE_CANDIDATE",
   "governing_rule": "Phase 3 reference drawings must come from real, complete engineering drawing/model sources with verified reuse rights. Do not replace them with assistant-authored schematic floor plans or generated-looking approximations.",
   "source_handling": {
     "preferred_assets": [
@@ -2131,13 +2131,15 @@
         "The notes say plumbing and HVAC are design-build items and electrical symbols show basic fixture layouts; do not treat this set as complete coordinated MEP drawings."
       ],
       "limitations": [
-        "CC BY-SA 3.0 creates attribution and share-alike obligations; confirm compatibility with the intended NextAI training-data and model distribution/licensing before admission.",
-        "The sheet itself states educational intent and no warranty; it is not a construction-certified design.",
-        "Dimensions are imperial (feet/inches). Record the exact strings and units; do not silently convert.",
-        "No local PDF bytes were materialized in the current session; only source page text and first/second-floor page screenshots were inspected through Wikimedia."
+        "CC BY-SA 3.0 attribution and share-alike obligations apply; explicit compatibility review is required before internal training or model distribution.",
+        "The original set is educational and not a construction-certified design.",
+        "DXF conversion generated 317 repairs and has unsupported/unstable classes; compare to the original DWG/PDF or a native AutoCAD open before trusting affected geometry.",
+        "Candidate WCS origins and local footprint transformation are not approved; the vector primitives have not been semantically classified into wall, room, door/window or stair schedules.",
+        "Host-specific plans remain drafts and are not human reviewed or approved.",
+        "This set provides architecture, sections/details and electrical reflected-ceiling sheets only. It does not include complete same-building HVAC and plumbing plans required for coordinated MEP."
       ],
-      "materialization_status": "SOURCE_PDF_DOWNLOADED_SIGNATURE_VERIFIED_AND_SELECTED_PAGES_RENDERED",
-      "visual_review_status": "ASSISTANT_SCREENSHOT_REVIEW_OF_A1_2_AND_A1_3_ONLY_HUMAN_APPROVAL_PENDING",
+      "materialization_status": "ORIGINAL_PDF_AND_OFFICIAL_DWG_DOWNLOADED_HASH_VERIFIED_DXF_DERIVATIVE_AND_PLAN_VECTOR_AUDIT_MATERIALIZED",
+      "visual_review_status": "ASSISTANT_VISUAL_SOURCE_COMPARISON_COMPLETE_HUMAN_VISUAL_AND_ENGINEERING_APPROVAL_PENDING",
       "status": "SOURCE_BYTES_AND_REVIEW_PREVIEWS_VERIFIED_RIGHTS_REVIEW_PENDING",
       "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
       "positive_training_eligible": false,
@@ -2183,8 +2185,9 @@
         "sha1": "bea8a1911b9cebffadaebee5c603dfa360a41ece",
         "sha256": "5d3c5552f4fc5710e1bef0b92c6c5f35f460da47b22e7a80e9e4183b56dbfdbf",
         "page_count": 25,
-        "workflow_run_id": 52472728514,
-        "artifact_id": 18123373538
+        "workflow_run_id": 52497913699,
+        "artifact_id": 18134153100,
+        "dwg_path": "CAD-SOURCE/FarmhouseV-001a.dwg"
       },
       "visual_review": {
         "status": "ASSISTANT_VISUAL_REVIEW_COMPLETE_HUMAN_APPROVAL_PENDING",
@@ -2232,7 +2235,85 @@
         "training_eligibility_changed": false,
         "commercial_training_licence_compatibility": "PENDING_EXPLICIT_REVIEW"
       },
-      "source_review_note": "training/nextai/operator_phase3/reference_images/AMATECT_FARMHOUSE_DRAWING_SET_TECHNICAL_REVIEW_2026-12-29.md"
+      "source_review_note": "training/nextai/operator_phase3/reference_images/AMATECT_FARMHOUSE_DRAWING_SET_TECHNICAL_REVIEW_2026-12-29.md",
+      "source_cad": {
+        "official_download_page": "https://www.amatect.com/farmhouse",
+        "official_dwg_url": "https://www.amatect.com/s/FarmhouseV-001a.dwg",
+        "dwg_signature": "AC1027",
+        "dwg_bytes": 1928787,
+        "dwg_sha256": "a8a06a5aebf91fd79398b505d299f8becd9e5deee9832603bd813dfc6bd6ab43",
+        "dwg_sha1": "e332e9f1e86ccad05c13a9b94a530aa28d16065c",
+        "workflow_run_id": 52497913699,
+        "artifact_id": 18134153100,
+        "conversion": {
+          "tool": "LibreDWG dwg2dxf",
+          "upstream_commit": "0e062c4cd7e9f39eb2dcf2ae17d5f76ab4ce7b90",
+          "archive_git_blob_sha1": "f30d50ed8e86094a43ca88a90c5f5cdf9d6ef048",
+          "license": "GPL-3.0-or-later",
+          "dxf_bytes": 12212477,
+          "dxf_sha256": "ed9fd441c86ba971dd006d77dc92e2168f2cb1ca152d9bd24d76216e813357bf",
+          "acadver": "AC1027",
+          "insunits": 1,
+          "unit": "inch",
+          "modelspace_entity_count": 19940,
+          "audit_errors": 0,
+          "audit_fixes": 317,
+          "caveat": "LibreDWG reported unknown SAB tags and unstable/unsupported objects. DXF remains inspection-only, not authoritative."
+        },
+        "vector_audit": {
+          "script": "training/nextai/operator_phase3/extract_amatect_plans.py",
+          "path": "CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json",
+          "bytes": 1031803,
+          "sha256": "20b12f9413c9b408e913e5898872a41fd7dbd178f5bc9b0872b0fb4207a43c13",
+          "parser": "ezdxf 1.4.4",
+          "sheets": [
+            {
+              "sheet": "A1.2",
+              "entities": 553,
+              "lines": 373,
+              "dimensions": 59,
+              "arcs": 5,
+              "circles": 10,
+              "polylines": 21,
+              "inserts": 24,
+              "leaders": 11,
+              "mtext": 49,
+              "hatches": 1
+            },
+            {
+              "sheet": "A1.3",
+              "entities": 477,
+              "lines": 295,
+              "dimensions": 55,
+              "arcs": 13,
+              "circles": 10,
+              "polylines": 17,
+              "inserts": 24,
+              "leaders": 14,
+              "mtext": 47,
+              "ellipses": 1,
+              "hatches": 1
+            }
+          ],
+          "proposed_footprint_mm": {
+            "width": 9753.6,
+            "depth": 4876.8
+          },
+          "proposed_sheet_origins_wcs_inches": {
+            "A1_2": [
+              1824.000078465245,
+              6577.274715468215
+            ],
+            "A1_3": [
+              3456.000078465245,
+              6577.274715468215
+            ]
+          },
+          "origin_status": "PROPOSED_NOT_HUMAN_APPROVED",
+          "semantic_mapping_status": "UNMAPPED_VECTOR_PRIMITIVES",
+          "training_eligible": false
+        }
+      }
     },
     {
       "id": "20vision-house-plans-multilevel-dxf-collection",
@@ -2389,5 +2470,5 @@
     "Capture successful host-native action receipts, before/after state chains, geometry or semantic validation, real undo where applicable, and save/close/reopen verification.",
     "Do not launch Phase 3 until Phase 2 step 10000 and adapter fingerprint are receipt-verified and every Phase 3 data gate passes."
   ],
-  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed.\n\n2026-12-29: Registered IFC-Bench Sixty5 as a candidate-only multidisciplinary reference model. Its licence, source revision, per-file LFS OIDs/sizes, storey metadata and QA limitations are recorded. It is not a drawing-sheet pack and is not admitted to planning supervision or positive training.\n\n2026-12-29: Added four more IFC-Bench model-set candidates after inspecting project-specific model cards, licence files, source file sizes and immutable object IDs: RWTH DigitalHub (MIT), buildingSMART Duplex (CC BY 4.0), buildingSMART Dental Clinic (CC BY 4.0), and West Riverside Hospital (CC BY 3.0). Each is model-only and remains excluded from training pending raw IFC inspection, a defined image-view extraction process and user visual approval.\n\n2026-12-29: Completed pinned Duplex IFC STEP source audit in CI run 52452363696. Full source file SHA-256 values, schema, units, entity totals, per-storey elevations and direct containment counts are recorded under raw_source_inspection. Candidate remains reference-only and positive_training_eligible=false.\n\n2026-12-29: Added raw IFC system-group/port-link result for Duplex from audit run 52454304531. Both arc.ifc and mep.ifc have zero system groups and zero port connection relationships. The MEP file remains flow-element geometry only; do not claim connected service-system supervision.\n\n2026-12-29: Complete IFC-Bench DigitalHub source audit passed in CI run 52455206094 (artifact 18117701390). All four pinned IFC4 files, SHA-256 values, units, storey coverage, systems, system-group membership and port connection counts are recorded. Target floors E00_OKRD and E01_OKRD are aligned by normalized elevation across all files. Candidate remains reference-only; no view images or action-plan labels are admitted.\n\n2026-12-29: Updated DigitalHub with the complete IFC4 relationship audit and the eight model-derived review images from run 52457361858 / artifact 18118486330. Added per-file nested-port/owning-element and service-to-building counts, view extraction segment counts and artifact paths. Candidate remains excluded from positive training pending human review and native plan review.\n\n2026-12-29: Corrected and completed DigitalHub relationship and view metadata using the downloaded CI artifact 18118486330. It records per-file port nesting/parent types, 65 service-to-building links, 8,497 nested distribution ports, exact hashes and byte sizes of all 8 PNGs, geometry counts and report SHA-256. View images are simplified model-derived diagnostics, not admitted training assets."
+  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed.\n\n2026-12-29: Registered IFC-Bench Sixty5 as a candidate-only multidisciplinary reference model. Its licence, source revision, per-file LFS OIDs/sizes, storey metadata and QA limitations are recorded. It is not a drawing-sheet pack and is not admitted to planning supervision or positive training.\n\n2026-12-29: Added four more IFC-Bench model-set candidates after inspecting project-specific model cards, licence files, source file sizes and immutable object IDs: RWTH DigitalHub (MIT), buildingSMART Duplex (CC BY 4.0), buildingSMART Dental Clinic (CC BY 4.0), and West Riverside Hospital (CC BY 3.0). Each is model-only and remains excluded from training pending raw IFC inspection, a defined image-view extraction process and user visual approval.\n\n2026-12-29: Completed pinned Duplex IFC STEP source audit in CI run 52452363696. Full source file SHA-256 values, schema, units, entity totals, per-storey elevations and direct containment counts are recorded under raw_source_inspection. Candidate remains reference-only and positive_training_eligible=false.\n\n2026-12-29: Added raw IFC system-group/port-link result for Duplex from audit run 52454304531. Both arc.ifc and mep.ifc have zero system groups and zero port connection relationships. The MEP file remains flow-element geometry only; do not claim connected service-system supervision.\n\n2026-12-29: Complete IFC-Bench DigitalHub source audit passed in CI run 52455206094 (artifact 18117701390). All four pinned IFC4 files, SHA-256 values, units, storey coverage, systems, system-group membership and port connection counts are recorded. Target floors E00_OKRD and E01_OKRD are aligned by normalized elevation across all files. Candidate remains reference-only; no view images or action-plan labels are admitted.\n\n2026-12-29: Updated DigitalHub with the complete IFC4 relationship audit and the eight model-derived review images from run 52457361858 / artifact 18118486330. Added per-file nested-port/owning-element and service-to-building counts, view extraction segment counts and artifact paths. Candidate remains excluded from positive training pending human review and native plan review.\n\n2026-12-29: Corrected and completed DigitalHub relationship and view metadata using the downloaded CI artifact 18118486330. It records per-file port nesting/parent types, 65 service-to-building links, 8,497 nested distribution ports, exact hashes and byte sizes of all 8 PNGs, geometry counts and report SHA-256. View images are simplified model-derived diagnostics, not admitted training assets.\n\n2026-12-29: Materialized Amatect / Jay Osborne official original DWG from the author's download page (AC1027; SHA-256 a8a06a5a...bd6ab43), alongside the 25-page source PDF. Pinned LibreDWG conversion and ezdxf 1.4.4 vector extraction captured 553 A1.2 and 477 A1.3 entities, source handles, coordinates and dimension objects. Canonical vector audit SHA-256 20b12f...a43c13. The CAD comparison is source-review evidence only; 317 LibreDWG audit repairs, unapproved coordinate origins, unresolved semantic mapping and CC BY-SA 3.0 compatibility keep this candidate out of training. This remains an architecture-only source, not the required coordinated same-building MEP package.\n"
 }
