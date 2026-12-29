@@ -1,0 +1,243 @@
+{
+  "schema_version": "nextai.phase3.action-plan-review-queue.v1",
+  "status": "DRAFT_FOR_HUMAN_VISUAL_AND_LICENCE_REVIEW_NOT_TRAINING_ELIGIBLE",
+  "evidence_class": "planning_supervision_candidate",
+  "native_execution_claim": false,
+  "reference_group": {
+    "id": "amatect-virginia-farmhouse-v001-two-storey-architecture-review-01",
+    "family": "architectural_building",
+    "drawing_id": "amatect-virginia-farmhouse-v001",
+    "source_relationship": "A1.2 and A1.3 are the first- and second-floor plans in the same 25-page Farmhouse Drawing Set V-001 PDF.",
+    "source_bundle_order": [
+      "A1.2",
+      "A1.3"
+    ],
+    "source_pdf_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Farmhouse_Drawing_Set_V-001.pdf",
+    "source_pdf_page_indices_zero_based": [
+      5,
+      6
+    ],
+    "source_pdf_page_numbers": [
+      6,
+      7
+    ],
+    "source_pdf_sha1": "bea8a1911b9cebffadaebee5c603dfa360a41ece",
+    "source_pdf_sha256": "5d3c5552f4fc5710e1bef0b92c6c5f35f460da47b22e7a80e9e4183b56dbfdbf",
+    "source_pdf_bytes": 2660844,
+    "source_pdf_page_count": 25,
+    "source_license": "CC BY-SA 3.0",
+    "license_attribution": "Amatect / Jay Osborne (2014–2015), Farmhouse Drawing Set V-001. Attribute the author/source, link the CC BY-SA 3.0 licence, identify modifications, and check share-alike compatibility before use in a distributed training corpus or commercial model.",
+    "license_compatibility_status": "PENDING_EXPLICIT_PROJECT_COMPATIBILITY_REVIEW",
+    "source_images": [
+      {
+        "sheet": "A1.2",
+        "level": "first_floor",
+        "page_number": 6,
+        "sha256": "f97bee32cef9c562186dbee668b740808d097320a69edb57134a4e543ac54cff"
+      },
+      {
+        "sheet": "A1.3",
+        "level": "second_floor",
+        "page_number": 7,
+        "sha256": "5892ae853ffda7150adefe1a58593bfae76b9fb9283ba7d9b0a1c73d72e7b2f7"
+      }
+    ],
+    "paired_reference_rule": "If admitted, use the identical ordered A1.2/A1.3 image bytes and one confirmed-requirements hash independently for AutoCAD, Revit, FreeCAD and BIMCraft; keep all four records in one split."
+  },
+  "proposed_scope": {
+    "task_family": "architectural_plan_interpretation",
+    "requirement": "Faithfully reconstruct the first- and second-floor plan sheets from the supplied source images. Preserve the original room layout, wall/opening relationships, porch geometry, central stair, and annotated dimensions. Do not redesign, scale the PDF as a substitute for written dimensions, or infer unlabelled geometry.",
+    "source_units": "imperial feet and inches",
+    "drawing_scale": "1/4 in = 1 ft, as printed on both plan sheets; written dimensions take precedence and the PDF general notes warn not to scale drawings.",
+    "confirmed_dimension_text": [
+      {
+        "sheet": "A1.2",
+        "text": "32'",
+        "meaning": "overall horizontal dimension shown across the principal building plan",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.2",
+        "text": "16'",
+        "meaning": "overall depth dimension shown beside principal enclosed plan",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.3",
+        "text": "32'",
+        "meaning": "overall horizontal dimension shown across the second-floor plan",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.3",
+        "text": "16'",
+        "meaning": "overall depth dimension shown beside the second-floor plan",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.2",
+        "text": "16 RISERS @ 7.5\"",
+        "meaning": "main internal stair flight annotation",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.3",
+        "text": "16 RISERS @ 7.5\"",
+        "meaning": "upper-floor stair annotation",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.2",
+        "text": "3 RISERS @ 7.5\"",
+        "meaning": "porch step annotations",
+        "status": "visible_source_annotation"
+      }
+    ],
+    "observations": [
+      {
+        "sheet": "A1.2",
+        "level": "first_floor",
+        "features": [
+          "LIVING ROOM",
+          "KITCHEN",
+          "DINING",
+          "FRONT PORCH",
+          "BACK PORCH",
+          "UTILITY",
+          "COATS",
+          "WC",
+          "LAUNDRY",
+          "central stair flight",
+          "woodstove and chimney",
+          "corner cupboard",
+          "perimeter/interior walls, doors and swing arcs, windows"
+        ],
+        "confidence": "visually legible at full-page render"
+      },
+      {
+        "sheet": "A1.3",
+        "level": "second_floor",
+        "features": [
+          "MAIN BEDROOM",
+          "BEDROOM",
+          "BATHROOM",
+          "STAIR HALL",
+          "FRONT PORCH ROOF",
+          "BACK PORCH ROOF",
+          "central stair flight and landing",
+          "masonry chimney",
+          "perimeter/interior walls, doors and swing arcs, windows"
+        ],
+        "confidence": "visually legible at full-page render"
+      }
+    ],
+    "explicit_unknowns": [
+      "PDF vector geometry has not yet been converted into a validated source-coordinate schedule for each wall centreline/face and opening.",
+      "Coordinate datum/grid-to-origin mapping for each host is not approved.",
+      "Exact host wall types, wall thickness mapping, door/window family/type mapping and object host offsets must be confirmed before native actions.",
+      "The project has a 16-riser stair note, but floor-to-floor elevation, stairwell opening geometry, stair width and exact host representation must be reconciled with the relevant sections/details before modelling.",
+      "The PDF contains multiple sections/details referenced elsewhere in the set; their cross-sheet information has not yet been incorporated into this plan.",
+      "The drawing set is stated to be educational and not a construction contract or architectural service."
+    ],
+    "non_scope": "This is an architecture-only two-floor reference candidate. A1.5/A1.6 are reflected-ceiling/electrical sheets, not the eight-sheet coordinated same-building MEP package. The source explicitly treats HVAC/plumbing as design-build; no full-floor HVAC or plumbing sheets are supplied."
+  },
+  "planning_disposition": {
+    "status": "requires_clarification",
+    "mutation_permitted": false,
+    "clarification_questions": [
+      "Does the project approve CC BY-SA 3.0 share-alike material for internal training and any planned distributed/commercial model weights, subject to attribution and compatible licensing?",
+      "Approve A1.2 and A1.3 as architecture-only reference candidates after visually checking the full-resolution two-sheet review image.",
+      "Before coordinate-dependent native actions, approve the extracted vector geometry, datum/grid origin, wall/opening schedule and stair/level schedule."
+    ]
+  },
+  "host_plans": [
+    {
+      "host": "autocad",
+      "adapter_contract_schema_version": "autocad-native-api-1.1.0",
+      "candidate_tool_ids": [
+        "autocad.inspect_drawing",
+        "autocad.create_floor_plan"
+      ],
+      "preflight_sequence": [
+        "Inspect the active DWG and its units/document identity.",
+        "Capture exact installed AutoCAD version and live tool schemas/schema hashes.",
+        "Resolve the PDF/vector geometry into an explicitly reviewed coordinate and opening schedule."
+      ],
+      "native_plan": "Use the native multi-storey floor-plan builder with separate first-floor and second-floor payloads only after the dimensions, coordinate origin, wall types and opening schedule are approved. Retain imperial source dimensions or record every explicit unit conversion.",
+      "limitations": [
+        "The current builder produces editable 2D storey plans arranged side-by-side and 2D stair details; it does not create a vertically stacked 3D building, native slabs, roof or elevations.",
+        "Do not claim semantic BIM rooms or native 3D stairs from the current AutoCAD builder."
+      ],
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_COORDINATE_SCHEDULE_AND_HUMAN_REVIEW"
+    },
+    {
+      "host": "revit",
+      "adapter_contract_schema_version": "revit-native-api-1.0.0",
+      "candidate_tool_ids": [
+        "revit.inspect_project",
+        "revit.create_floor_plan"
+      ],
+      "preflight_sequence": [
+        "Inspect the active Revit project and levels.",
+        "Capture exact installed Revit version and live tool schemas/schema hashes.",
+        "Resolve levels, project units, wall types, hosted openings and room boundaries from the reviewed source geometry."
+      ],
+      "native_plan": "Use the current native multi-storey builder only after a host-specific two-level payload has valid levels, wall types, bounded room geometry and hosted door/window type mappings.",
+      "limitations": [
+        "The current builder creates Revit Levels, Walls, bounded Rooms, Room Tags and hosted opening families.",
+        "The current stair representation is 2D detail curves, not a native Revit Stair; the builder does not create floor slabs, roof geometry or elevations."
+      ],
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_COORDINATE_SCHEDULE_AND_HUMAN_REVIEW"
+    },
+    {
+      "host": "freecad",
+      "adapter_contract_schema_version": "freecad-draft-api-1.1.0",
+      "candidate_tool_ids": [
+        "freecad.inspect_document",
+        "freecad.create_floor_plan"
+      ],
+      "preflight_sequence": [
+        "Inspect the active FreeCAD document and units.",
+        "Capture exact FreeCAD version, active workbench and live tool schemas/schema hashes.",
+        "Resolve each level's geometry, floor plates, voids, datum and stairwell schedule."
+      ],
+      "native_plan": "Use the FreeCAD native multi-storey builder only after a verified building specification provides independent floor plans, floor plates, plot, void schedule, adjacent-level elevations and stairwell geometry.",
+      "limitations": [
+        "The current builder creates native Arch/Part storeys, slabs, voids and staircase objects.",
+        "It accepts one primary stair arrangement per adjacent storey transition; stairwell rectangle and vertical dimensions are mandatory."
+      ],
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_COORDINATE_SCHEDULE_AND_HUMAN_REVIEW"
+    },
+    {
+      "host": "bimcraft",
+      "adapter_contract_schema_version": "bimcraft-live-command-builder-DYNAMIC",
+      "candidate_tool_ids": [],
+      "preflight_sequence": [
+        "Query the running BIMCraft MCP tools/list and list_commands endpoints.",
+        "Capture exact installed application version, active project context, live command IDs, input schemas and schema hashes.",
+        "Verify that wall/floor/room/level and compatible hosted opening operations exist in this runtime."
+      ],
+      "native_plan": "Construct a BIMCraft-only native command batch from the live runtime catalogue after the coordinate schedule and type/preset selections are approved. Run the live dry-run, execute atomically, re-inspect the project and record native object IDs.",
+      "limitations": [
+        "No static BIMCraft tool or command ID is assumed by this draft.",
+        "The current documented multi-storey path covers levels, wall/floor types, walls, floors and rooms; staircase/roof/elevation support must be discovered, not presumed."
+      ],
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_LIVE_CATALOGUE_COORDINATE_SCHEDULE_AND_HUMAN_REVIEW"
+    }
+  ],
+  "reviewer": {
+    "status": "NOT_REVIEWED",
+    "reviewer_identity": null,
+    "reviewed_at_utc": null,
+    "approval_claimed": false
+  },
+  "admission": {
+    "positive_training_eligible": false,
+    "admitted_to_train_validation_test": false,
+    "reason": "CC BY-SA 3.0 compatibility, user visual approval, vector-to-coordinate reconciliation, host catalogues and attributable human plan review are pending. This draft is not an eligible dataset record."
+  }
+}
