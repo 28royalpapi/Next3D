@@ -54,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           python - <<'PY'
-          import hashlib, json, re, subprocess
+          import hashlib, json, re, subprocess, textwrap
           from pathlib import Path
 
           root = Path("training/nextai")
@@ -100,7 +100,7 @@ jobs:
                   kept.append(line)
               candidate = "\n".join(kept)
               if candidate.strip():
-                  compile(candidate, f"phase3_notebook_cell_{index}", "exec")
+                  compile(textwrap.dedent(candidate), f"phase3_notebook_cell_{index}", "exec")
                   compile_count += 1
           all_code = "\n".join(code_cells)
           source_line = next((line for line in all_code.splitlines() if line.strip().startswith("SOURCE_COMMIT")), None)
