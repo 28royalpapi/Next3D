@@ -58,13 +58,17 @@ This setup has an outbound dependency on OpenAI for the tunnel and ChatGPT reaso
 |---|---|
 | `nextai.workspace_status` | Read recent status for the four native hosts. |
 | `nextai.list_native_tools` | Discover the exact typed tools, schemas and hashes from one connected host. |
-| `nextai.request_native_action` | Propose one tool call for local Windows approval. |
+| `nextai.floor_plan_contract` | Read the single-storey millimetre-based floor-plan contract and geometry limits. |
+| `nextai.request_floor_plan` | Submit a full floor-plan JSON to the exact live `<host>.create_floor_plan` tool for local Windows approval. |
+| `nextai.request_native_action` | Propose one exact live native tool call for local Windows approval. |
 | `nextai.action_status` | Check whether a proposal is awaiting approval, rejected, queued or has a native receipt. |
 | `nextai.recent_native_receipts` | Read recent successful receipts for the active native document. |
 
 ## Approval and execution boundary
 
 The MCP server never writes directly into an AutoCAD, Revit, FreeCAD or BIMCraft document.
+
+For architectural plan generation, an external reasoning model first calls `nextai.floor_plan_contract`, discovers the active host's exact tool with `nextai.list_native_tools`, and submits the complete millimetre-based plan using `nextai.request_floor_plan`. This convenience route accepts only the host's exact `<host>.create_floor_plan` tool, validates the basic envelope/room geometry and delegates the authoritative argument-schema check to the live native schema. Other operations use `nextai.request_native_action` with the exact live tool ID and schema hash. No UI toolbar label is treated as an executable command.
 
 `nextai.request_native_action` checks the live connector heartbeat, exact host namespace, exact tool ID, current schema SHA-256 and JSON arguments. It then writes a proposal under:
 
@@ -79,5 +83,7 @@ The MCP proposal result is not a native execution receipt. The caller must use `
 - This is a stdio server for local MCP clients and OpenAI Secure MCP Tunnel; it is not a public HTTP server.
 - The empty black NextAI workspace shell is not yet an embedded native CAD viewport. Viewport embedding and window focus/selection routing remain separate host integration tasks.
 - A proposed action requires the NextAI Desktop application to be running and the intended host connector to have a fresh heartbeat.
+- External ChatGPT/LLM reasoning and the local NextAI model are alternative planners. Both must produce the same host-neutral design specification or exact typed native-tool arguments; neither bypasses local approval or native validation.
+- The MCP floor-plan route currently handles the shared single-storey rectangular-room contract. Multi-storey, detailed stair, opening, full MEP and mechanical assemblies still require their respective typed host capabilities and acceptance.
 - The model still needs a drawing-grounded action plan. MCP supplies tool discovery, handoff and receipts; it does not itself supply architectural reasoning or invent missing geometry.
 - No Kaggle dataset, Phase 3 training run or native desktop acceptance is implied by this MCP implementation.
