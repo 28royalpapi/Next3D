@@ -109,7 +109,7 @@
   "host_plans": [
     {
       "host": "autocad",
-      "host_specific_strategy": "Create two independent single-level plan drawings/operations in native DWG using AutoCAD's own floor-plan builder and target-version live tool schema. The adapter rejects multi-level input in one operation. Treat output as editable 2D CAD linework, not semantic BIM Rooms. Preserve millimetres and a source-confirmed coordinate datum. Do not import another host's model.",
+      "host_specific_strategy": "Use AutoCAD's native multi-storey builder through autocad.create_floor_plan with a levels array and a separate validated floor_plan for each level. The dispatcher routes this payload to FloorPlanBuilder.BuildMultiStorey. It creates independently editable 2D DWG storey plans arranged side-by-side and can add native 2D stair flight/tread/landing details. Do not describe this output as semantic BIM Rooms, 3D building geometry, slabs, roof or elevations.",
       "candidate_tool_ids": [
         "autocad.create_floor_plan",
         "autocad.inspect_drawing"
@@ -120,20 +120,22 @@
       "proposed_actions": [],
       "plan_status": "STOPPED_PENDING_DIMENSION_AND_DATUM_CLARIFICATION",
       "level_execution_strategy": {
-        "operation_count": 2,
-        "mode": "two_independent_single-level_native_floor_plan_operations",
-        "reason": "AutoCAD FloorPlanBuilder rejects levels arrays longer than one and storeys > 1 before creating DWG entities.",
-        "native_output": "Editable 2D DWG floor-plan linework; not semantic BIM Rooms.",
-        "level_ids": [
-          "ground_floor",
-          "upper_floor"
-        ],
-        "must_preserve_separate_native_level_identity": true
+        "operation_count": 1,
+        "mode": "native_multi_storey_builder",
+        "dispatch": "AutoCADNativeToolDispatcher.CreateFloorPlan routes a levels array with >1 entries to FloorPlanBuilder.BuildMultiStorey.",
+        "per_level_requirement": "Each level must carry its own independent floor_plan, unique level_id/name and optional floor_plate.",
+        "native_output": "Independent editable 2D DWG storey plans arranged side-by-side; native 2D stair flights, treads and landings are included.",
+        "limitations": [
+          "No native 3D building/roof solid.",
+          "No slab objects.",
+          "No whole-building elevation sheets.",
+          "Stair representation is native 2D plan detail, not a 3D BIM stair."
+        ]
       }
     },
     {
       "host": "revit",
-      "host_specific_strategy": "Create two independent single-level operations in the native Revit project. The current Revit floor-plan builder creates Revit Wall, Room and RoomTag elements but rejects a multi-level payload in one operation. Bind each operation to the correct Revit Level and internal-coordinate datum; do not substitute detail curves for semantic model elements.",
+      "host_specific_strategy": "Use Revit's native multi-storey builder through revit.create_floor_plan. The dispatcher routes a levels array with more than one entry to FloorPlanBuilder.BuildMultiStorey, which independently validates each floor_plan, creates or verifies Revit Levels, and builds native Walls, bounded Rooms, Room Tags and hosted opening families in a TransactionGroup. Bind confirmed floor-to-floor elevations and clear heights; roof geometry and elevation sheets are not produced by this builder.",
       "candidate_tool_ids": [
         "revit.create_floor_plan",
         "revit.inspect_project"
@@ -144,20 +146,19 @@
       "proposed_actions": [],
       "plan_status": "STOPPED_PENDING_DIMENSION_AND_DATUM_CLARIFICATION",
       "level_execution_strategy": {
-        "operation_count": 2,
-        "mode": "two_independent_single-level_native_floor_plan_operations",
-        "reason": "Revit FloorPlanBuilder rejects levels arrays longer than one and storeys > 1 before opening a transaction.",
-        "native_output": "Native Revit Wall, Room and RoomTag elements on the specified Revit level.",
-        "level_ids": [
-          "ground_floor",
-          "upper_floor"
-        ],
-        "must_preserve_separate_native_level_identity": true
+        "operation_count": 1,
+        "mode": "native_multi_storey_builder",
+        "dispatch": "RevitNativeToolDispatcher.CreateFloorPlan routes a levels array with >1 entries to Revit FloorPlanBuilder.BuildMultiStorey.",
+        "per_level_requirement": "Each level must carry its own independent floor_plan, unique level_id/name, floor_plate and vertical dimensions/elevations.",
+        "native_output": "Native Revit Levels, Walls, bounded Rooms, Room Tags and hosted opening families.",
+        "limitations": [
+          "Current builder does not create roof geometry or elevation sheets."
+        ]
       }
     },
     {
       "host": "freecad",
-      "host_specific_strategy": "Create one native FreeCAD Arch floor plan for each floor in separate operations. The current builder creates Arch Wall and Arch Space objects and a BuildingPart container but rejects multi-level input in one operation. Use the source-confirmed millimetre datum; leave stair vertical geometry unresolved until floor-to-floor and tread/riser data are confirmed.",
+      "host_specific_strategy": "Use FreeCAD's native multi-storey building builder through freecad.create_floor_plan. The dispatcher routes a multi-level/level_stack payload to build_multistorey_building. Each floor has its own floor_plan and floor_plate; the building specification also requires a plot, confirmed vertical dimensions, void schedule and one staircase arrangement for every adjacent storey pair. It creates native Arch/Part storeys, slabs, open-to-below voids and staircase objects in one document transaction. Do not guess missing floor-to-floor heights or stairwell rectangles.",
       "candidate_tool_ids": [
         "freecad.create_floor_plan",
         "freecad.inspect_document"
@@ -168,20 +169,21 @@
       "proposed_actions": [],
       "plan_status": "STOPPED_PENDING_DIMENSION_AND_DATUM_CLARIFICATION",
       "level_execution_strategy": {
-        "operation_count": 2,
-        "mode": "two_independent_single-level_native_floor_plan_operations",
-        "reason": "FreeCAD native floor-plan builder rejects a request with more than one level before opening its document transaction.",
-        "native_output": "Native Arch Wall, Arch Space and BuildingPart objects for each separate floor.",
-        "level_ids": [
-          "ground_floor",
-          "upper_floor"
-        ],
-        "must_preserve_separate_native_level_identity": true
+        "operation_count": 1,
+        "mode": "native_multi_storey_building_builder",
+        "dispatch": "FreeCAD native_action_dispatcher routes multi-level payloads to build_multistorey_building.",
+        "per_level_requirement": "Each level requires its own floor_plan, independent floor_plate and vertical dimensions; building-level plot and void/stair schedules are also required.",
+        "native_output": "Native multi-storey Arch/Part building with storeys, slabs, voids and staircase objects in one document transaction.",
+        "limitations": [
+          "One primary staircase is currently accepted per adjacent level transition.",
+          "A confirmed stairwell_rect and source/upper level IDs are mandatory.",
+          "Geometry details depend on the selected staircase arrangement."
+        ]
       }
     },
     {
       "host": "bimcraft",
-      "host_specific_strategy": "Discover the installed BIMCraft MCP tools and list_commands catalogue at runtime. Its current connector can generate one atomic multi-storey command batch only when the live catalogue proves the level/type/wall/floor/room commands and each level supplies its own independent floor_plan. Validate through the live dry-run, then native execution and model reinspection; capture actual object IDs and host version. Never fabricate a BIMCraft command schema.",
+      "host_specific_strategy": "Use BIMCraft's native multi-storey floor-plan path through bimcraft.create_floor_plan only after runtime tools/list and list_commands prove the required level/type/wall/floor/room operations and exact parameter schemas. BuildScript routes a levels array to BuildMultiStoreyScript, which assembles an atomic command batch from independent per-level floor_plan objects, runs a live dry-run first, executes, re-inspects the model and requires newly observed native object IDs. Door/window usage must be backed by a compatible live project preset/type; do not guess it.",
       "candidate_tool_ids": [
         "bimcraft.create_floor_plan",
         "bimcraft.inspect_document"
@@ -193,9 +195,10 @@
       "plan_status": "STOPPED_PENDING_LIVE_CATALOGUE_AND_DIMENSION_CLARIFICATION",
       "level_execution_strategy": {
         "operation_count": 1,
-        "mode": "single_multi_level_operation_only_after_live_catalogue_validation",
-        "reason": "BIMCraft BuildScript can create a multi-storey atomic command batch when a levels array is supplied; it requires live level/type/wall/floor/room commands and each level to carry its own independently defined floor_plan.",
-        "required_live_commands": [
+        "mode": "native_multi_storey_atomic_command_batch",
+        "dispatch": "BIMCraftMcpService.BuildScript routes a levels array with >1 entries to BuildMultiStoreyScript.",
+        "per_level_requirement": "Each level requires its own independent floor_plan, unique level_id/name and confirmed floor plate/elevation data.",
+        "live_commands_required": [
           "level",
           "type",
           "wall",
@@ -204,7 +207,11 @@
         ],
         "dry_run_required": true,
         "atomic_execution": true,
-        "must_reinspect_model_and_capture_native_object_ids": true
+        "must_reinspect_model_and_capture_native_object_ids": true,
+        "limitations": [
+          "Only evidenced compatible door/window presets can be used; exact family/type must come from live project context.",
+          "The MCP command catalogue and tool schemas must be captured from the installed BIMCraft version."
+        ]
       }
     }
   ],
@@ -223,16 +230,16 @@
     "Copy only after approval into the source JSONL group, compute actual image SHA-256 values from the immutable PNG files and pass the normal paired-group/split validator."
   ],
   "native_builder_capability_comparison": {
-    "autocad": "one level per floor_plan operation; editable DWG linework, no semantic BIM Rooms",
-    "revit": "one level per floor_plan operation; native Revit Wall, Room and RoomTag elements",
-    "freecad": "one level per floor_plan operation; native Arch Wall/Space and BuildingPart objects",
-    "bimcraft": "multi-level atomic command batch supported by the connector only when live MCP catalogue contains level/type/wall/floor/room command contracts and each level has an independent floor_plan"
+    "autocad": "native multi-storey dispatcher/builder; independent per-level floor_plan payloads; 2D side-by-side storey drawings and 2D stair detail only, no slabs/roof/elevations/3D stair",
+    "revit": "native multi-storey transaction-group builder; independent per-level floor_plan/floor_plate/elevation inputs; Revit Levels, Walls, bounded Rooms, Room Tags and hosted opening families; no roof/elevations",
+    "freecad": "native multistorey_building builder; per-level floor_plan/floor_plate plus plot, voids and staircase schedule; native Arch/Part storeys, slabs, voids and stair objects in one transaction",
+    "bimcraft": "native multi-storey atomic command batch only after live MCP catalogue proves level/type/wall/floor/room schemas; each level has independent floor_plan; live dry-run and post-inspection required"
   },
   "native_builder_capability_evidence": {
-    "autocad_source": "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs — FromContractJson rejects multi-level requests",
-    "revit_source": "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs — FromContractJson rejects multi-level requests",
-    "freecad_source": "adapters/freecad/NextAIWorkbench/floorplan_builder.py — build_floor_plan rejects more than one level before document transaction",
-    "bimcraft_source": "apps/NextAI.Desktop/BIMCraftMcpService.cs — BuildScript/BuildMultiStoreyScript and CanBuildNativeFloorPlan",
+    "autocad_source": "AutoCADNativeToolDispatcher.CreateFloorPlan routes levels[] to FloorPlanBuilder.BuildMultiStorey; FloorPlanBuilder.cs defines independent level plans and 2D stair detail output",
+    "revit_source": "RevitNativeToolDispatcher.CreateFloorPlan routes levels[] to FloorPlanBuilder.BuildMultiStorey; FloorPlanBuilder.cs creates/verifies levels and native walls/rooms/tags/openings in TransactionGroup",
+    "freecad_source": "native_action_dispatcher.py routes multi-level requests to floorplan_builder.build_multistorey_building; floorplan_builder.py validates per-level floor plans, plot, void and staircase schedules",
+    "bimcraft_source": "BIMCraftMcpService.BuildScript routes levels[] to BuildMultiStoreyScript after CanBuildNativeFloorPlan checks live level/type/wall/floor/room commands",
     "status": "SOURCE_CODE_VERIFIED_LIVE_HOST_RUNTIME_VERSION_AND_SCHEMAS_STILL_REQUIRED"
   }
 }
