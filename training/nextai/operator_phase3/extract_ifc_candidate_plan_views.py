@@ -310,6 +310,24 @@ def _segments_xy_bounds_m(segments: list[Any]) -> list[float] | None:
     return [min(xs), min(ys), max(xs), max(ys)]
 
 
+def _segment_endpoint_bounds_containment(
+    segments: list[Any],
+    bounds: list[float] | None,
+    tolerance_m: float = 0.0,
+) -> float | None:
+    """Return the fraction of segment endpoints inside another model's XY bounds."""
+    if not segments or not bounds or len(bounds) != 4:
+        return None
+    min_x, min_y, max_x, max_y = (float(value) for value in bounds)
+    endpoints = [point for segment in segments for point in segment]
+    inside = sum(
+        1 for x, y in endpoints
+        if min_x - tolerance_m <= float(x) <= max_x + tolerance_m
+        and min_y - tolerance_m <= float(y) <= max_y + tolerance_m
+    )
+    return inside / len(endpoints) if endpoints else None
+
+
 def _resolve_view_mode(discipline: str, override: str | None = None) -> str:
     """Choose section or XY-footprint projection from explicit source geometry evidence."""
     if override is not None:
@@ -414,6 +432,8 @@ def _render_view(
     source_sha256: str,
     segments,
     labels,
+    background_segments=None,
+    background_sha256: str | None = None,
 ):
     import matplotlib
     matplotlib.use("Agg")
@@ -424,12 +444,19 @@ def _render_view(
         raise RuntimeError(f"No projected geometry was generated for {discipline}/{storey_name}")
     output_png.parent.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(14, 10), dpi=180)
-    ax.add_collection(LineCollection(segments, linewidths=0.55))
+    if background_segments:
+        ax.add_collection(LineCollection(
+            background_segments, colors="#b8b8b8", linewidths=0.38, alpha=0.8, zorder=1
+        ))
+    ax.add_collection(LineCollection(segments, colors="#1f77b4", linewidths=0.68, zorder=2))
     for label in labels:
         ax.text(label["x"], label["y"], label["name"], fontsize=5.0,
                 horizontalalignment="center", verticalalignment="center")
-    all_x = [p[0] for segment in segments for p in segment]
-    all_y = [p[1] for segment in segments for p in segment]
+    visible_segments = list(segments)
+    if background_segments:
+        visible_segments.extend(background_segments)
+    all_x = [p[0] for segment in visible_segments for p in segment]
+    all_y = [p[1] for segment in visible_segments for p in segment]
     min_x, max_x = min(all_x), max(all_x)
     min_y, max_y = min(all_y), max(all_y)
     pad_x = max((max_x - min_x) * 0.05, 0.25)
@@ -445,7 +472,10 @@ def _render_view(
     ax.grid(True, linewidth=0.25, alpha=0.35)
     fig.text(
         0.5, 0.015,
-        f"MODEL-DERIVED REVIEW VIEW — NOT A CONSTRUCTION DRAWING — SOURCE SHA-256 {source_sha256}",
+        (
+            f"MODEL-DERIVED REVIEW VIEW — NOT A CONSTRUCTION DRAWING — SOURCE SHA-256 {source_sha256}"
+            + (f" — ARCHITECTURE CONTEXT SHA-256 {background_sha256}" if background_segments and background_sha256 else "")
+        ),
         ha="center", fontsize=7,
     )
     fig.tight_layout(rect=(0, 0.04, 1, 1))
@@ -472,6 +502,8 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
 
     results = []
     source_model_summaries = []
+    architecture_segments_by_storey: dict[str, list[Any]] = {}
+    architecture_sha256_by_storey: dict[str, str] = {}
     with tempfile.TemporaryDirectory(prefix="nextai-ifc-views-") as temp_dir:
         temp = Path(temp_dir)
         for source_model in candidate.get("source_models", []):
@@ -520,6 +552,25 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                     ifcopenshell, model, products, storey, geometry_discipline,
                     length_unit_scale, view_mode_override=view_mode_override,
                 )
+                if source_discipline == "architecture" and detail["segments"]:
+                    architecture_segments_by_storey[storey.Name] = detail["segments"]
+                    architecture_sha256_by_storey[storey.Name] = source_digest
+                background_segments = None
+                background_sha256 = None
+                context_containment = None
+                context_status = "NOT_REQUESTED"
+                if candidate.get("architecture_context_overlay") and source_discipline != "architecture":
+                    background_segments = architecture_segments_by_storey.get(storey.Name)
+                    background_sha256 = architecture_sha256_by_storey.get(storey.Name)
+                    if background_segments:
+                        context_tolerance = float(candidate.get("context_alignment_tolerance_m", 1.0))
+                        context_bounds = _segments_xy_bounds_m(background_segments)
+                        context_containment = _segment_endpoint_bounds_containment(
+                            detail["segments"], context_bounds, context_tolerance
+                        )
+                        context_status = "RENDERED_DIAGNOSTIC_OVERLAY"
+                    else:
+                        context_status = "ARCHITECTURE_CONTEXT_UNAVAILABLE_FOR_STOREY"
                 image_stem = f"{display_discipline}-{storey.Name.strip().lower().replace(' ', '-')}"
                 png_path = output / f"{image_stem}.png"
                 svg_path = output / f"{image_stem}.svg"
@@ -536,6 +587,27 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                         segments=detail["segments"],
                         labels=detail["space_labels"] if geometry_discipline == "architecture" else [],
                     )
+                    if background_segments:
+                        context_png_path = output / f"{image_stem}-with-architecture-context.png"
+                        context_svg_path = output / f"{image_stem}-with-architecture-context.svg"
+                        _render_view(
+                            context_png_path, context_svg_path,
+                            title=f"IFC-Bench {candidate_id.removeprefix('ifc-bench-').replace('-', ' ').title()} — {display_discipline} with architecture context",
+                            discipline=display_discipline,
+                            storey_name=storey.Name.strip(),
+                            elevation_m=_elevation_to_metres(storey.Elevation, length_unit_scale),
+                            source_sha256=source_digest,
+                            segments=detail["segments"],
+                            labels=[],
+                            background_segments=background_segments,
+                            background_sha256=background_sha256,
+                        )
+                    else:
+                        context_png_path = None
+                        context_svg_path = None
+                else:
+                    context_png_path = None
+                    context_svg_path = None
                 results.append({
                     "file": file_name,
                     "discipline": display_discipline,
@@ -549,6 +621,11 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                     "view_png": png_path.name if renderable else None,
                     "view_svg": svg_path.name if renderable else None,
                     "view_status": view_status,
+                    "context_view_png": context_png_path.name if context_png_path else None,
+                    "context_view_svg": context_svg_path.name if context_svg_path else None,
+                    "architecture_context_sha256": background_sha256,
+                    "architecture_context_status": context_status,
+                    "architecture_context_endpoint_containment_fraction": context_containment,
                     "segment_count": len(detail["segments"]),
                     "xy_bounds_m": _segments_xy_bounds_m(detail["segments"]),
                     "coordinate_frame": "IFC_WORLD_COORDINATES_SI_METRES",
@@ -613,6 +690,9 @@ def main() -> int:
                 "png": view["view_png"],
                 "svg": view["view_svg"],
                 "view_status": view["view_status"],
+                "context_view_png": view.get("context_view_png"),
+                "architecture_context_status": view.get("architecture_context_status"),
+                "architecture_context_endpoint_containment_fraction": view.get("architecture_context_endpoint_containment_fraction"),
             }
             for view in result["views"]
         ],
