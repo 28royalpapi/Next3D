@@ -731,9 +731,9 @@ jobs:
             foreach ($commandId in @("level","wall","floor","room","stair","roof","wire","duct","pipe","network")) {
               if ($commandId -notin $bimCraftNativeCommands) { throw "BIMCraft live command $commandId was not surfaced in the execution plan." }
             }
-            if ($bimCraftPlan.mep.available -ne $false -or
-                $bimCraftPlan.mep.status -ne "live_bimcraft_commands_found_but_coordinated_typed_execution_not_ready") {
-              throw "BIMCraft command discovery was incorrectly reported as coordinated typed MEP execution."
+            if ($bimCraftPlan.mep.available -ne $true -or
+                $bimCraftPlan.mep.status -ne "live_native_mep_command_route_available_but_uncoordinated") {
+              throw "BIMCraft live MEP commands were not distinguished from coordinated execution readiness."
             }
             if ($bimCraftPlan.mep.execution_profile.mode -ne "live_native_command_catalogue" -or
                 $bimCraftPlan.mep.execution_profile.generic_execute_tool.tool_id -ne "bimcraft.execute" -or
