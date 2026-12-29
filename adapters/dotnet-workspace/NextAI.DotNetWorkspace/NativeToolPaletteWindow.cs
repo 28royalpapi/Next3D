@@ -247,7 +247,7 @@ public sealed class NativeToolPaletteWindow : Window
                     if (!panel.TryGetProperty("items", out JsonElement items) || items.ValueKind != JsonValueKind.Array)
                         continue;
                     foreach (JsonElement item in items.EnumerateArray())
-                        ReadAutodeskItem(item, tabName, panelName, 0);
+                        ReadAutodeskItem(item, tabName, panelName, 0, hostId);
                 }
             }
         }
@@ -335,7 +335,7 @@ public sealed class NativeToolPaletteWindow : Window
         }
     }
 
-    private void ReadAutodeskItem(JsonElement item, string tab, string panel, int depth)
+    private void ReadAutodeskItem(JsonElement item, string tab, string panel, int depth, string hostId)
     {
         if (depth > 4 || item.ValueKind != JsonValueKind.Object) return;
         string id = ReadString(item, "id");
@@ -347,7 +347,7 @@ public sealed class NativeToolPaletteWindow : Window
         if (item.TryGetProperty("children", out JsonElement children) && children.ValueKind == JsonValueKind.Array)
         {
             foreach (JsonElement child in children.EnumerateArray())
-                ReadAutodeskItem(child, tab, panel + " / " + (label.Length > 0 ? label : id), depth + 1);
+                ReadAutodeskItem(child, tab, panel + " / " + (label.Length > 0 ? label : id), depth + 1, hostId);
         }
     }
 
