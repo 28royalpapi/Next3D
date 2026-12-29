@@ -1859,7 +1859,7 @@ internal static class Program
                 if (!InsideFootprint(sx, sy) || !InsideFootprint(ex, ey) ||
                     Math.Abs(sx - ex) + Math.Abs(sy - ey) < 900)
                     throw new InvalidDataException(
-                        $"BIMCraft staircase '{GetString(route, "id")}' run_path must have distinct confirmed points inside its stairwell footprint.");
+                        $"BIMCraft staircase '{GetString(route, "id")}' run_path points [{sx.ToString(CultureInfo.InvariantCulture)},{sy.ToString(CultureInfo.InvariantCulture)}] -> [{ex.ToString(CultureInfo.InvariantCulture)},{ey.ToString(CultureInfo.InvariantCulture)}] must be distinct and lie inside stairwell rectangle [{footprintRect["x_mm"].ToString(CultureInfo.InvariantCulture)},{footprintRect["y_mm"].ToString(CultureInfo.InvariantCulture)},{footprintRect["width_mm"].ToString(CultureInfo.InvariantCulture)},{footprintRect["depth_mm"].ToString(CultureInfo.InvariantCulture)}].");
 
                 if (!runPath.TryGetProperty("landings", out JsonElement landingPaths) ||
                     landingPaths.ValueKind != JsonValueKind.Array)
