@@ -35,8 +35,9 @@ internal static class SketchImageSource
 
     public static object SelectImage()
     {
-        if (System.Threading.Thread.CurrentThread.GetApartmentState() != System.Threading.ApartmentState.STA)
-            throw new InvalidOperationException("The sketch image picker requires an interactive Windows STA session.");
+        if (!Environment.UserInteractive ||
+            System.Threading.Thread.CurrentThread.GetApartmentState() != System.Threading.ApartmentState.STA)
+            throw new InvalidOperationException("The sketch image picker requires an interactive Windows STA desktop session.");
 
         var dialog = new OpenFileDialog
         {
