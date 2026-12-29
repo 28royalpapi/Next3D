@@ -115,9 +115,9 @@
         <TextBlock Text="▦" FontSize="30" Foreground="#69CDE0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        </Border>
        <TextBlock Text="Your native model lives here" FontSize="20" FontWeight="SemiBold" Foreground="#DDE7F0" HorizontalAlignment="Center" Margin="0,18,0,0"/>
-       <TextBlock Text="The active AutoCAD, Revit, FreeCAD or BIMCraft document remains the source of truth. This workspace will display it through a native viewport bridge; it will not draw a pretend replacement or export geometry into the host."
+       <TextBlock Text="The active AutoCAD, Revit, FreeCAD or BIMCraft document remains the source of truth. The workspace attaches only a verified native viewport child window for the matching document and session. It will not display a screenshot or a simulated replacement."
                   FontSize="11" Foreground="#8C9EAF" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"/>
-       <TextBlock Text="LIVE VIEWPORT BINDING · NOT CONNECTED IN THIS BUILD" FontSize="9" FontWeight="SemiBold" Foreground="#D0A66D" HorizontalAlignment="Center" Margin="0,18,0,0"/>
+       <TextBlock Text="WAITING FOR A VERIFIED NATIVE VIEWPORT" FontSize="9" FontWeight="SemiBold" Foreground="#D0A66D" HorizontalAlignment="Center" Margin="0,18,0,0"/>
       </StackPanel>
      </Grid>
      <Border Grid.Row="2" Background="#101923" BorderBrush="#263647" BorderThickness="0,1,0,0">
