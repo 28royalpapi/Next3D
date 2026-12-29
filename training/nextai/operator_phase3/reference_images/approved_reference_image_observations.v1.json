@@ -104,13 +104,6 @@
           "unit": "mm",
           "location": "bottom overall horizontal dimension string",
           "confidence": "visible_at_full_sheet_scale"
-        },
-        {
-          "text": "9000",
-          "unit": "mm",
-          "source": "source-page-stated overall depth 9 m; not fully legible as a raster dimension string",
-          "location": "overall drawing extent",
-          "confidence": "source_page_confirmed_not_independently_read_from_png"
         }
       ],
       "uncertain_or_unreadable": [
@@ -154,7 +147,19 @@
           "grid",
           "dimensions"
         ]
-      }
+      },
+      "source_confirmed_dimensions": [
+        {
+          "text": "17 x 9 x 0 m",
+          "converted_mm": [
+            17000,
+            9000,
+            0
+          ],
+          "source": "A-201 source page description",
+          "confidence": "source_page_confirmed_not_raster_dimension_transcription"
+        }
+      ]
     },
     {
       "drawing_id": "innerscene-house-drafting-set-17x9m",
@@ -272,6 +277,18 @@
         17000,
         9000,
         0
+      ],
+      "source_confirmed_dimensions": [
+        {
+          "text": "17 x 9 x 0 m",
+          "converted_mm": [
+            17000,
+            9000,
+            0
+          ],
+          "source": "A-202 source page description",
+          "confidence": "source_page_confirmed_not_raster_dimension_transcription"
+        }
       ]
     },
     {
