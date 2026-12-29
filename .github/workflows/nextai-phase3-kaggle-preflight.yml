@@ -170,7 +170,7 @@ jobs:
           set -euo pipefail
           if [ -z "${KAGGLE_API_TOKEN:-}" ]; then
             echo "KAGGLE_AUTH=BLOCKED_SECRET_MISSING"
-            exit 0
+            exit 1
           fi
           python - <<'PY'
           from kagglehub.auth import whoami
@@ -184,6 +184,8 @@ jobs:
 
       - name: Evaluate full dataset coverage and emit a fail-closed submission decision
         id: decision
+        env:
+          KAGGLE_AUTH_STEP_OUTCOME: ${{ steps.kaggle_auth.outcome }}
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -196,6 +198,9 @@ jobs:
           manifest_candidates = list(root.rglob("dataset_manifest.json"))
           blockers = []
           inspected = []
+          kaggle_auth_outcome = os.environ.get("KAGGLE_AUTH_STEP_OUTCOME")
+          if kaggle_auth_outcome != "success":
+              blockers.append("KAGGLE_AUTHENTICATION_NOT_VERIFIED")
           if len(manifest_candidates) != 1:
               blockers.append(
                   "EXPECTED_EXACTLY_ONE_REVIEWED_PHASE3_DATASET_MANIFEST; found "
@@ -233,6 +238,7 @@ jobs:
               "github_commit": os.environ["GITHUB_SHA"],
               "status": "BLOCKED" if blockers else "PASS",
               "training_submission_allowed": False,
+              "kaggle_auth_step_outcome": kaggle_auth_outcome,
               "training_kernel_push_attempted": False,
               "gpu_training_started": False,
               "required_step_count": 6000,
