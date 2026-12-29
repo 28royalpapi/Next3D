@@ -278,6 +278,7 @@ public partial class MainWindow : Window
 
     private string BuildLiveHostQuestionContext(string hostId, string hostName, string question)
     {
+        bool fullPalette = string.Equals(question, "__NEXTAI_NATIVE_PALETTE__", StringComparison.Ordinal);
         JsonElement? catalog = null;
         JsonElement? availableNativeTools = null;
         string documentId = "";
@@ -400,7 +401,7 @@ public partial class MainWindow : Window
         var mcpTools = new List<JsonElement>();
         if (ui.TryGetProperty("mcp_tools", out JsonElement toolSchemas) && toolSchemas.ValueKind == JsonValueKind.Array)
         {
-            foreach (JsonElement tool in toolSchemas.EnumerateArray().Take(80))
+            foreach (JsonElement tool in toolSchemas.EnumerateArray().Take(fullPalette ? 300 : 80))
                 mcpTools.Add(tool.Clone());
         }
         JsonElement nativeCommandCatalog = default;
@@ -412,30 +413,34 @@ public partial class MainWindow : Window
             .ToArray();
 
         if (ui.TryGetProperty("native_command_catalog", out JsonElement commandCatalog))
-            nativeCommandCatalog = SelectNativeCommands(commandCatalog, tokens, 90);
+            nativeCommandCatalog = SelectNativeCommands(commandCatalog, tokens, fullPalette ? 600 : 90);
 
 
-        var rankedControls = controls
-            .Select(item => new
-            {
-                Item = item,
-                Score = ScoreUiItem(item, tokens),
-                Priority = IsTruthy(item, "is_visible") && IsTruthy(item, "is_enabled") ? 1 : 0
-            })
-            .OrderByDescending(item => item.Score)
-            .ThenByDescending(item => item.Priority)
-            .ThenBy(item => Convert.ToString(item.Item.GetValueOrDefault("surface"), System.Globalization.CultureInfo.InvariantCulture), StringComparer.Ordinal)
-            .Take(140)
-            .Select(item => item.Item)
-            .ToArray();
+        var rankedControls = fullPalette
+            ? controls.Take(2500).ToArray()
+            : controls
+                .Select(item => new
+                {
+                    Item = item,
+                    Score = ScoreUiItem(item, tokens),
+                    Priority = IsTruthy(item, "is_visible") && IsTruthy(item, "is_enabled") ? 1 : 0
+                })
+                .OrderByDescending(item => item.Score)
+                .ThenByDescending(item => item.Priority)
+                .ThenBy(item => Convert.ToString(item.Item.GetValueOrDefault("surface"), System.Globalization.CultureInfo.InvariantCulture), StringComparer.Ordinal)
+                .Take(140)
+                .Select(item => item.Item)
+                .ToArray();
 
-        var rankedCommands = commandNames
-            .Select(name => new { Name = name, Score = ScoreText(name, tokens) })
-            .OrderByDescending(item => item.Score)
-            .ThenBy(item => item.Name, StringComparer.Ordinal)
-            .Take(140)
-            .Select(item => item.Name)
-            .ToArray();
+        var rankedCommands = fullPalette
+            ? commandNames.Take(600).ToArray()
+            : commandNames
+                .Select(name => new { Name = name, Score = ScoreText(name, tokens) })
+                .OrderByDescending(item => item.Score)
+                .ThenBy(item => item.Name, StringComparer.Ordinal)
+                .Take(140)
+                .Select(item => item.Name)
+                .ToArray();
 
         object compactCatalog = new
         {
@@ -491,7 +496,7 @@ public partial class MainWindow : Window
             .Select(group => group.OrderByDescending(item => item.Score).First())
             .OrderByDescending(item => item.Score)
             .ThenBy(item => item.Id, StringComparer.Ordinal)
-            .Take(Math.Clamp(maximum, 1, 120))
+            .Take(Math.Clamp(maximum, 1, 600))
             .Select(item => item.Value)
             .ToArray();
         return JsonSerializer.SerializeToElement(selected);
