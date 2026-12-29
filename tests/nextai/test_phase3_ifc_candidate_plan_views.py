@@ -174,6 +174,25 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
         self.assertEqual(result["systems"][0]["assigned_member_type_counts"], {"IfcFlowSegment": 1})
         self.assertEqual(result["port_connection_relationship_count"], 0)
 
+
+    def test_mep_filter_accepts_specialised_ifc4_distribution_elements(self):
+        class FakeProduct:
+            def __init__(self, exact, parents):
+                self.exact = exact
+                self.parents = set(parents)
+
+            def is_a(self, type_name=None):
+                return self.exact if type_name is None else type_name in self.parents
+
+        pipe = FakeProduct("IfcPipeSegment", {"IfcPipeSegment", "IfcDistributionElement"})
+        duct = FakeProduct("IfcDuctSegment", {"IfcDuctSegment", "IfcDistributionElement"})
+        heater = FakeProduct("IfcSpaceHeater", {"IfcSpaceHeater", "IfcDistributionElement"})
+        wall = FakeProduct("IfcWall", {"IfcWall", "IfcBuildingElement"})
+        self.assertTrue(VIEWS._is_mep_product(pipe))
+        self.assertTrue(VIEWS._is_mep_product(duct))
+        self.assertTrue(VIEWS._is_mep_product(heater))
+        self.assertFalse(VIEWS._is_mep_product(wall))
+
     def test_rejects_source_url_without_project_path(self):
         with self.assertRaisesRegex(ValueError, "Invalid source_page_url"):
             VIEWS._source_project_slug({"source_page_url": "https://example.com/model.ifc"})
