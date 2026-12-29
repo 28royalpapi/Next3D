@@ -319,12 +319,22 @@ class ActionPlanDatasetTests(unittest.TestCase):
         self.assertFalse(draft["review"]["eligible_for_training"])
         self.assertFalse(draft["planning_disposition"]["mutation_permitted"])
         self.assertEqual(draft["planning_disposition"]["status"], "requires_clarification")
+        by_host = {item["host"]: item for item in draft["host_plans"]}
         self.assertEqual(
-            {item["host"] for item in draft["host_plans"]},
+            set(by_host),
             {"autocad", "revit", "freecad", "bimcraft"},
         )
         self.assertTrue(all(item["proposed_actions"] == [] for item in draft["host_plans"]))
         self.assertEqual(len(draft["reference_group"]["source_bundle_paths"]), 2)
+        execution = draft["native_builder_capability_comparison"]
+        self.assertIn("one level per floor_plan operation", execution["autocad"])
+        self.assertIn("one level per floor_plan operation", execution["revit"])
+        self.assertIn("one level per floor_plan operation", execution["freecad"])
+        self.assertIn("multi-level atomic", execution["bimcraft"])
+        self.assertEqual(by_host["autocad"]["level_execution_strategy"]["operation_count"], 2)
+        self.assertEqual(by_host["revit"]["level_execution_strategy"]["operation_count"], 2)
+        self.assertEqual(by_host["freecad"]["level_execution_strategy"]["operation_count"], 2)
+        self.assertTrue(by_host["bimcraft"]["level_execution_strategy"]["dry_run_required"])
 
     def test_reviewed_clarification_only_plan_is_valid_and_never_permits_mutation(self):
         with tempfile.TemporaryDirectory() as temp:
