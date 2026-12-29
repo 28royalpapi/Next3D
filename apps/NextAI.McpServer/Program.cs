@@ -892,7 +892,7 @@ internal static class Program
     {
         "level", "type", "wall", "floor", "room", "door", "window",
         "stair", "ramp", "roof", "edit_shape", "falls", "railing",
-        "column", "beam", "dimension_type", "location"
+        "column", "beam", "dimension_type", "location", "network"
     };
 
     private static object InspectBuildingExecutionPlan(JsonElement arguments)
@@ -972,7 +972,9 @@ internal static class Program
                 compiled_payload_json = compiledArchitecture,
                 live_tools = architectureTools,
                 status = host == "bimcraft"
-                    ? "use_live_bimcraft_command_schema"
+                    ? bimCraftCommands.Count > 0
+                        ? "live_commands_discovered_shared_building_compiler_incomplete"
+                        : "live_bimcraft_command_catalogue_unavailable"
                     : architectureTools.Length > 0 ? "compiled_and_live_tools_found" : "compiled_but_host_tool_unavailable"
             },
             mep = new
