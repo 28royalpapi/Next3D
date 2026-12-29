@@ -39,6 +39,16 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def verify_expected_sha256(data: bytes, expected_sha256: str | None, source_name: str) -> str:
+    actual = sha256_bytes(data)
+    expected = str(expected_sha256 or "").strip().lower()
+    if expected and actual != expected:
+        raise ValueError(
+            f"SHA-256 mismatch for {source_name}: expected {expected}, downloaded {actual}"
+        )
+    return actual
+
+
 def split_step_arguments(payload: str) -> list[str]:
     """Split one STEP argument list without breaking nested lists or strings."""
     args: list[str] = []
@@ -420,6 +430,7 @@ def audit_candidate(registry: dict[str, Any], candidate_id: str) -> dict[str, An
             f"{urllib.parse.quote(file_name, safe='/')}"
         )
         data = download_source(url, int(source_model["bytes"]))
+        verify_expected_sha256(data, source_model.get("sha256"), file_name)
         audit = parse_ifc_text(data.decode("utf-8"), file_name)
         files.append({
             "file": file_name,
