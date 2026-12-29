@@ -787,6 +787,10 @@ jobs:
           $bimCraftIntent.levels[1].voids = @(
             @{ id = "upper-open-to-below"; rect = @{ x_mm = 1000; y_mm = 7000; width_mm = 900; depth_mm = 900 } }
           )
+          # Exercise the gable-roof compiler with a positive rise and a confirmed ridge axis.
+          $bimCraftIntent.roof = @{
+            type = "gable"; height_mm = 2400; ridge_direction = "y"; overhang_mm = 300
+          }
           $bimCraftIntent.engineering = @{ services_requested = @("architectural","electrical","mechanical","plumbing") }
           $bimCraftBuildingModelJson = ConvertTo-Json -InputObject $bimCraftIntent -Depth 50 -Compress
           $bimCraftMessages = @(
