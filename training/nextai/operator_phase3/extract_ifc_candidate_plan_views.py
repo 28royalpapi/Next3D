@@ -300,6 +300,16 @@ def _view_status(segments: list[Any]) -> str:
     return "RENDERED_REVIEW_CANDIDATE" if segments else "NO_RENDERABLE_GEOMETRY"
 
 
+def _segments_xy_bounds_m(segments: list[Any]) -> list[float] | None:
+    """Return model-world XY bounds in SI metres for cross-discipline registration review."""
+    points = [point for segment in segments for point in segment]
+    if not points:
+        return None
+    xs = [float(point[0]) for point in points]
+    ys = [float(point[1]) for point in points]
+    return [min(xs), min(ys), max(xs), max(ys)]
+
+
 def _resolve_view_mode(discipline: str, override: str | None = None) -> str:
     """Choose section or XY-footprint projection from explicit source geometry evidence."""
     if override is not None:
@@ -540,6 +550,8 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                     "view_svg": svg_path.name if renderable else None,
                     "view_status": view_status,
                     "segment_count": len(detail["segments"]),
+                    "xy_bounds_m": _segments_xy_bounds_m(detail["segments"]),
+                    "coordinate_frame": "IFC_WORLD_COORDINATES_SI_METRES",
                     "geometry_success_count": detail["geometry_success_count"],
                     "assigned_product_count": detail["assigned_product_count"],
                     "accepted_product_type_counts": detail["accepted_product_type_counts"],
