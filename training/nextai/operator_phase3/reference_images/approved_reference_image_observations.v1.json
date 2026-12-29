@@ -11,7 +11,19 @@
     "titleblock_scale": "1:100 (A3)",
     "titleblock_units": "millimetres",
     "titleblock_license": "CC0-1.0",
-    "source_relationship": "Innerscene generic example house; not a construction-certified drawing"
+    "source_relationship": "Innerscene generic example house; not a construction-certified drawing",
+    "source_pages_confirm": {
+      "source_license": "CC0 / public domain",
+      "scale": "1:100",
+      "source_dxf_units": "millimetres",
+      "source_dxf_geometry_scale": "1:1 real-world model space",
+      "stated_overall_source_extent_mm": [
+        17000,
+        9000,
+        0
+      ],
+      "note": "The source page describes an overall 17 x 9 x 0 m extent for both A-201 and A-202. This is source-page metadata, not a claim that every internal dimension or upper-floor boundary can be read from the PNG."
+    }
   },
   "images": [
     {
@@ -92,6 +104,13 @@
           "unit": "mm",
           "location": "bottom overall horizontal dimension string",
           "confidence": "visible_at_full_sheet_scale"
+        },
+        {
+          "text": "9000",
+          "unit": "mm",
+          "source": "source-page-stated overall depth 9 m; not fully legible as a raster dimension string",
+          "location": "overall drawing extent",
+          "confidence": "source_page_confirmed_not_independently_read_from_png"
         }
       ],
       "uncertain_or_unreadable": [
@@ -112,7 +131,30 @@
         "Do not infer exact room sizes from raster proportions.",
         "Do not generate coordinate-dependent native actions from dimensions not explicitly legible.",
         "The garage is visibly attached to the right side of the plan; exact wall/opening offsets still need source dimension verification."
-      ]
+      ],
+      "source_page_confirmed_content": {
+        "room_program": [
+          "living",
+          "family",
+          "foyer",
+          "stair",
+          "powder",
+          "dining",
+          "pantry",
+          "mud/laundry",
+          "kitchen",
+          "two-car garage"
+        ],
+        "details": [
+          "room names and areas",
+          "door and window tags",
+          "door swings",
+          "glazing",
+          "porch",
+          "grid",
+          "dimensions"
+        ]
+      }
     },
     {
       "drawing_id": "innerscene-house-drafting-set-17x9m",
@@ -206,6 +248,30 @@
         "This sheet is paired with A-201 by the same source drawing family and approved reference inventory.",
         "Do not infer exact upper-floor coordinates or dimensions from raster proportions.",
         "The stair/landing relationship is visible, but tread count, riser dimensions and floor-to-floor height are not established by this image alone."
+      ],
+      "source_page_confirmed_content": {
+        "room_program": [
+          "primary bedroom",
+          "ensuite",
+          "walk-in closet",
+          "two bedrooms",
+          "hall bath",
+          "study",
+          "landing",
+          "stair"
+        ],
+        "details": [
+          "room names and areas",
+          "door and window tags",
+          "garage roof below",
+          "grid",
+          "dimensions"
+        ]
+      },
+      "source_page_confirmed_overall_extent_mm": [
+        17000,
+        9000,
+        0
       ]
     },
     {
@@ -294,6 +360,11 @@
         "reviewer-approved exact dimension transcription",
         "live host/version capability catalogues and schema hashes",
         "four independently reviewed host-specific action plans"
+      ],
+      "source_geometry_basis": [
+        "A-201 and A-202 are both identified as pages from the same original Innerscene model/source drafting family.",
+        "Both source pages state the same overall extent of 17 x 9 x 0 m, with DXF units in millimetres and drawing geometry at 1:1.",
+        "This confirms the overall source extents but does not disclose every interior wall, opening or room coordinate in the approved PNG."
       ]
     },
     "coordinated_mep_building": {
