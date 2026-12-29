@@ -88,7 +88,7 @@ class AmatectDimensionAuditTests(unittest.TestCase):
         self.assertEqual(result["stair_annotation_count"], 1)
         self.assertEqual(result["insert_schedule"][0]["handle"], "D1")
         self.assertEqual(result["insert_schedule"][0]["rotation_degrees"], 90.0)
-        self.assertIn("human_reconciliation", result["semantic_review_status"])
+        self.assertIn("HUMAN_RECONCILIATION", result["semantic_review_status"])
 
     def test_dimension_schedule_keeps_unmeasured_dimensions_explicit(self):
         result = EXTRACTOR.summarise_dimensions([
