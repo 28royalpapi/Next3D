@@ -42,6 +42,40 @@ Across all four exports the source audit found:
 
 The separate electrical file does not encode circuit wiring/cable routes. The combined MEP export has only 18 cable/conduit segment type assignments, and the ventilation exports only two duct-segment and two duct-fitting type assignments across the models. Heating elements exist, but that is not proof of a complete air-side HVAC system. The absence of IFC system/port relations does not mean the drawn geometry is unusable; it means connected service networks cannot be claimed or positively labelled from this source.
 
+
+## Discipline-specific model-derived review views
+
+The original IFCs were rendered through the focused workflow [52512263247](https://github.com/28royalpapi/Next3D/actions/runs/52512263247), artifact [18140943212](https://github.com/28royalpapi/Next3D/actions/runs/52512263247/artifacts/18140943212). The audit/image report SHA-256 is `3808a4475c55efc0bc03c71e45e8ca74134bfd6365be857399a00bcdcd834d18`. A 10-image contact sheet is available at the conversation file `phase3_buildingsmart_duplex_discipline_review_contact_sheet.png`.
+
+### Visual disposition
+
+- **Architecture Level 1 and Level 2:** both show readable overall wall/room layouts, labelled spaces and recognisable door/window/stair geometry. Conditional architecture-only model-derived review candidates. These are simplified IFC section projections, not authored dimensioned drawings.
+- **Plumbing Level 1 and Level 2:** source-filtered pipe segments/fittings/sanitary terminals align within the architecture bounding box. The visible routes concentrate around the central wet/service core and do not show an unambiguous building-wide sanitary/water network. Conditional plumbing-detail candidates only; no connectivity is encoded.
+- **Electrical device layouts Level 1 and Level 2:** outlets, lights, protective devices and appliance symbols are visible in their spatial context. The separate electrical export has devices but no cable-segment assignments. The combined MEP export provides 14 cable-segment type assignments on Level 1 and 4 on Level 2, but no IFC port/connectivity relationships. These are electrical-device placement candidates, **not circuit plans**.
+- **Heating Level 1 and Level 2:** heating pipe/fitting/space-heater entities are present on both levels. Level 2 shows more continuous heating distribution geometry; Level 1 has more scattered fixture/pipe symbols. These are heating-layout candidates, not proof of a connected or hydraulically verified network.
+- **Ventilation:** the renderer found no renderable duct geometry on Level 1. It found one duct-segment type assignment on Level 2 in each of the two source files. This is **insufficient to represent a two-floor HVAC ventilation package**.
+
+### Render inventory and image hashes
+
+| Discipline | Level | Source model | Assigned typed elements | Geometry entities rendered | PNG SHA-256 |
+|---|---|---|---:|---:|---|
+| Plumbing | 1 | Combined MEP | 419 | 419 | `c1b018aca93718dd003bc0d5cbad03e09944eb1339bb263710678e821d137cf4` |
+| Plumbing | 2 | Combined MEP | 366 | 366 | `8d33bc7ae28d79f3f7fd58b75099e278ae714bb8aa452532daf314c49c18145f` |
+| Electrical | 1 | Electrical re-export | 54 | 54 | `a3cd7ea85a35f90872aabfa2e7547e6d22e964feb24eccfc178dac53c8840798` |
+| Electrical | 2 | Electrical re-export | 39 | 39 | `11b601ad41762797fea23139b722a939c2ac76e49616dcfd267fb44febb3fac6` |
+| Electrical | 1 | Combined MEP | 72 | 72 | `5c130870abb3af3f9e81457e67c697f7acb8378681f492e7006f662c92e8af82` |
+| Electrical | 2 | Combined MEP | 43 | 43 | `10121466930a6c72c61450f819352157aa0a8de481003f06802785b202552323` |
+| Heating | 1 | Rooms/heating | 225 | 225 | `fb1ce6a7e6ed79d3b2d132663d23c4499869d8c9e8fc5338dcea5cd5b57ecacc` |
+| Heating | 2 | Rooms/heating | 256 | 256 | `73d1a0d26ba05783ef152af64ebb07d698e1bf74a349ea8748967601c691f84e` |
+| Ventilation | 2 | Combined MEP | 1 | 1 | `0f12ed7605ff4616ac19dbffa442544f5cba33e2bdcaf9d04f531b0b8922597c` |
+| Ventilation | 2 | Rooms/heating | 1 | 1 | `ec80a785a7cf1c63e2f142d7d48b97d2e620d7b707f28dc27a1f9ab6b33a633df` |
+
+Architecture projections were also rendered (Level 1: 856 segments; Level 2: 1,316 segments). The generated review report records 100% of service segment endpoints within the broad architecture model bounding rectangle for rendered views; this is only a coarse spatial sanity check, not room-by-room coordination or clash validation.
+
+### Updated decision
+
+This is materially better than the earlier combined-MEP-only views: it provides visible, discipline-filtered plumbing, electrical device and heating candidates on both floors. However, the source still has no IFC system/port connectivity; the separate electrical export has no cable runs; ventilation geometry is negligible; and the service views are model-derived projections. It therefore remains **ineligible as the complete eight-sheet same-building coordinated MEP reference group**. Human visual and host-plan review remain pending; positive training remains false.
+
 ## Admission decision
 
 - Source bytes and file hashes: **PASS**.
