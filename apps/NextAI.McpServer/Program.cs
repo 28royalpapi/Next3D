@@ -980,12 +980,20 @@ internal static class Program
         var bimCraftCommandsById = bimCraftCommands.ToDictionary(command => command.CommandId, StringComparer.Ordinal);
         bool bimCraftMepCommandFound = host == "bimcraft" && requestedMep.Any(discipline =>
             BimCraftCommandsForDiscipline(discipline).Any(bimCraftCommandsById.ContainsKey));
-        bool bimCraftMepExecutionReady = host == "bimcraft" && requestedMep.Any(discipline =>
-            BimCraftCommandsForDiscipline(discipline).Any(id =>
-                bimCraftCommandsById.TryGetValue(id, out BimCraftCommandInfo? command) &&
-                command.RegistrationKind == "edit" &&
-                command.Undoable == true &&
-                HasJsonObjectParameterSchema(command.Parameters)));
+        bool bimCraftMepAllDisciplinesFound = host == "bimcraft" &&
+            requestedMep.Length > 0 &&
+            requestedMep.All(discipline =>
+                BimCraftCommandsForDiscipline(discipline).Any(bimCraftCommandsById.ContainsKey));
+        // Readiness is an all-requested-disciplines condition. One live wire or
+        // pipe command must never make a three-discipline building look covered.
+        bool bimCraftMepExecutionReady = host == "bimcraft" &&
+            requestedMep.Length > 0 &&
+            requestedMep.All(discipline =>
+                BimCraftCommandsForDiscipline(discipline).Any(id =>
+                    bimCraftCommandsById.TryGetValue(id, out BimCraftCommandInfo? command) &&
+                    command.RegistrationKind == "edit" &&
+                    command.Undoable == true &&
+                    HasJsonObjectParameterSchema(command.Parameters)));
         NativeToolInfo? mepSchematicTool = host == "bimcraft"
             ? null
             : live.FirstOrDefault(tool => string.Equals(
@@ -1010,11 +1018,15 @@ internal static class Program
             {
                 mode = "live_native_command_catalogue",
                 status = bimCraftMepExecutionReady
-                    ? "machine_readable_command_parameters_found_but_cross_discipline_coordination_not_verified"
-                    : bimCraftMepCommandFound
-                        ? "native_commands_found_but_parameters_are_not_machine_readable_json_schema"
-                        : "no_matching_live_bimcraft_mep_commands",
+                    ? "all_requested_disciplines_have_typed_undoable_commands_but_coordination_not_verified"
+                    : bimCraftMepAllDisciplinesFound
+                        ? "all_requested_disciplines_have_live_commands_but_typed_parameters_or_undoability_incomplete"
+                        : bimCraftMepCommandFound
+                            ? "partial_requested_discipline_coverage"
+                            : "no_matching_live_bimcraft_mep_commands",
                 requested_disciplines = requestedMep,
+                all_requested_disciplines_have_live_commands = bimCraftMepAllDisciplinesFound,
+                all_requested_disciplines_have_typed_undoable_commands = bimCraftMepExecutionReady,
                 generic_execute_tool = bimCraftExecuteTool is null ? null : DescribeLiveTool(bimCraftExecuteTool),
                 discipline_coverage = bimCraftMepCoverage,
                 coordinated_same_building_execution_verified = false,
@@ -1170,15 +1182,18 @@ internal static class Program
                 live_tools = mepTools,
                 execution_profile = mepExecutionProfile,
                 bimcraft_command_coverage = bimCraftMepCoverage,
-                available = mepTools.Length > 0 ||
-                    (host == "bimcraft" && bimCraftMepCommandFound && bimCraftExecuteTool is not null),
+                available = requestedMep.Length > 0 && (host == "bimcraft"
+                    ? bimCraftMepAllDisciplinesFound && bimCraftExecuteTool is not null
+                    : mepTools.Length > 0),
                 status = requestedMep.Length == 0 ? "not_requested" :
-                    mepTools.Length > 0 ? "separate_approval_gated_actions" :
-                    bimCraftMepCommandFound && bimCraftExecuteTool is not null
+                    host != "bimcraft" && mepTools.Length > 0 ? "separate_approval_gated_actions" :
+                    host == "bimcraft" && bimCraftMepAllDisciplinesFound && bimCraftExecuteTool is not null
                         ? "live_native_mep_command_route_available_but_uncoordinated"
-                        : bimCraftMepCommandFound
-                            ? "live_bimcraft_commands_found_but_generic_execute_tool_unavailable"
-                            : "no_matching_live_host_tool"
+                        : host == "bimcraft" && bimCraftMepCommandFound
+                            ? "partial_live_native_mep_discipline_coverage"
+                            : host == "bimcraft" && bimCraftMepAllDisciplinesFound
+                                ? "all_live_discipline_commands_found_but_generic_execute_tool_unavailable"
+                                : "no_matching_live_host_tool"
             },
             sequence = new[]
             {
