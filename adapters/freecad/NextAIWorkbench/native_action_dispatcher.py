@@ -287,6 +287,8 @@ def validate_multistorey_mep_package(package: Mapping[str, Any]) -> dict[str, An
 
     return {
         "level_ids": level_ids,
+        "level_names": level_names,
+        "level_elevations": level_elevations,
         "requested_services": services,
         "expected_sheet_count": len(expected_pairs),
         "sheets_by_pair": sheets_by_pair,
@@ -735,26 +737,49 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             raise RuntimeError("FreeCAD multi-storey MEP builder did not return one successful receipt for every requested sheet.")
 
         receipt_object_names = []
+        receipt_sheet_ids = set()
+        expected_sheets = package_validation["sheets_by_pair"]
         for sheet in sheet_receipts:
             if not isinstance(sheet, Mapping) or not sheet.get("sheet_id") or not sheet.get("native_objects"):
                 raise RuntimeError("A FreeCAD multi-storey MEP sheet has no stable ID or native object receipt.")
-            receipt_object_names.extend(str(name) for name in sheet.get("native_objects", []))
-        if not receipt_object_names or len(set(receipt_object_names)) != len(receipt_object_names):
-            raise RuntimeError("FreeCAD multi-storey MEP sheet receipts contain no objects or duplicate object references.")
+            sheet_id = str(sheet["sheet_id"])
+            level_id = str(sheet.get("level_id") or "")
+            discipline = str(sheet.get("discipline") or "").casefold()
+            expected_sheet = expected_sheets.get((level_id, discipline))
+            if (expected_sheet is None or expected_sheet.get("sheet_id") != sheet_id
+                    or sheet_id in receipt_sheet_ids):
+                raise RuntimeError("FreeCAD MEP builder receipt does not match a unique approved storey/discipline sheet.")
+            if (str(sheet.get("level_name") or "") != package_validation["level_names"][level_id]
+                    or abs(float(sheet.get("finished_floor_elevation_mm", float("nan"))) -
+                           package_validation["level_elevations"][level_id]) > 0.01):
+                raise RuntimeError("FreeCAD MEP sheet receipt has the wrong storey name or finished-floor elevation.")
+            receipt_sheet_ids.add(sheet_id)
+            receipt_object_names.extend((str(name), level_id, discipline) for name in sheet.get("native_objects", []))
+        if (not receipt_object_names
+                or len({item[0] for item in receipt_object_names}) != len(receipt_object_names)
+                or receipt_sheet_ids != {str(sheet.get("sheet_id")) for sheet in mep_package.get("sheets", [])}):
+            raise RuntimeError("FreeCAD multi-storey MEP receipts contain missing sheets, missing objects or duplicate object references.")
 
         native_objects = []
-        for name in receipt_object_names:
+        for name, expected_level_id, expected_discipline in receipt_object_names:
             obj = doc.getObject(name)
             if obj is None or obj.Name in before_names:
                 raise RuntimeError("FreeCAD did not retain a newly created native MEP object " + str(name))
+            properties = set(getattr(obj, "PropertiesList", []))
+            if ("NextAILevelId" not in properties
+                    or str(getattr(obj, "NextAILevelId", "")) != expected_level_id
+                    or "NextAIDiscipline" not in properties
+                    or str(getattr(obj, "NextAIDiscipline", "")).casefold() != expected_discipline):
+                raise RuntimeError("FreeCAD MEP native object is missing or has incorrect storey/discipline identity: " + obj.Label)
             shape = getattr(obj, "Shape", None)
-            shape_valid = shape is None
+            shape_valid = shape is not None
             if shape is not None:
                 shape_valid = not shape.isNull() and shape.isValid()
                 if not shape_valid:
                     raise RuntimeError("FreeCAD multi-storey MEP object failed geometry verification: " + obj.Label)
             native_objects.append({
                 "name": obj.Name, "label": obj.Label, "type_id": obj.TypeId,
+                "level_id": expected_level_id, "discipline": expected_discipline,
                 "shape_valid": shape_valid,
             })
         if len({item["name"] for item in native_objects}) != len(native_objects):
@@ -780,7 +805,12 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                 "sheet_receipts_verified": len(sheet_receipts),
                 "expected_level_discipline_sheet_count": expected_sheet_count,
                 "document_level_ids_verified": sorted(expected_level_ids),
-                "all_requested_level_discipline_pairs_present": len(sheet_receipts) == expected_sheet_count,
+                "all_requested_level_discipline_pairs_present": receipt_sheet_ids == {
+                    str(sheet.get("sheet_id")) for sheet in mep_package.get("sheets", [])
+                },
+                "all_native_objects_have_matching_level_and_discipline_identity": all(
+                    bool(item["level_id"]) and bool(item["discipline"]) for item in native_objects
+                ),
                 "all_created_shapes_valid": all(item["shape_valid"] for item in native_objects),
                 "engineering_validation": "not_performed",
             },
