@@ -155,6 +155,22 @@ class FreeCADMultiStoreyMepNativeToolTests(unittest.TestCase):
         self.assertIn("target_tool in {", self.dispatcher_source)
         self.assertIn("target_action_reversed", self.dispatcher_source)
 
+    def test_multistorey_builder_uses_one_package_transaction(self):
+        start = self.builder_source.index("def build_native_mep_schematic(")
+        end = self.builder_source.index("def build_native_multistorey_mep_sheets(", start)
+        single_sheet = self.builder_source[start:end]
+        self.assertIn("manage_transaction: bool = True", single_sheet)
+        self.assertIn("if manage_transaction:", single_sheet)
+        self.assertIn("if manage_transaction:\\n            doc.commitTransaction()", single_sheet)
+        self.assertIn("if manage_transaction:\\n            doc.abortTransaction()", single_sheet)
+
+        start = self.builder_source.index("def build_native_multistorey_mep_sheets(")
+        multistorey = self.builder_source[start:]
+        self.assertIn('doc.openTransaction("NextAI: create approved multi-storey MEP sheets")', multistorey)
+        self.assertIn("manage_transaction=False", multistorey)
+        self.assertIn("doc.commitTransaction()", multistorey)
+        self.assertIn("doc.abortTransaction()", multistorey)
+
     def test_builder_requires_separate_mep_approval_and_rejects_construction_claims(self):
         start = self.builder_source.index("def build_native_multistorey_mep_sheets(")
         method = self.builder_source[start:]
