@@ -781,8 +781,47 @@ jobs:
                 $bimCraftPlumbing.direct_typed_execution_ready) {
               throw "Prose command documentation was incorrectly accepted as a typed JSON Schema."
             }
+            if ($bimCraftPlan.mep.execution_profile.all_requested_disciplines_have_live_commands -ne $true -or
+                $bimCraftPlan.mep.execution_profile.all_requested_disciplines_have_typed_undoable_commands -ne $false) {
+              throw "BIMCraft all-discipline MEP coverage flags do not distinguish discovered prose commands from typed executable contracts."
+            }
             Write-Host "NEXTAI_BIMCRAFT_LIVE_NATIVE_MEP_DISCOVERY=PASS"
             Write-Host "NEXTAI_BIMCRAFT_MEP_EXECUTION_LIMITATIONS_EXPLICIT=PASS"
+
+            # Regression: removing only plumbing must not leave a false-positive
+            # "available" MEP route when the brief requests all three disciplines.
+            $bimCraftStatus.native_ui_catalog.native_command_catalog.commands = @(
+              $bimCraftCommandRecords | Where-Object { $_.id -ne "pipe" }
+            )
+            $bimCraftStatus.last_seen_utc = [DateTimeOffset]::UtcNow.ToString("O")
+            $bimCraftStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $bimCraftConnectorFixture -Encoding utf8
+            $partialMepMessages = @(
+              '{"jsonrpc":"2.0","id":31,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"nextai-bimcraft-partial-mep-smoke","version":"1.0"}}}',
+              '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+              (@{
+                jsonrpc = "2.0"
+                id = 32
+                method = "tools/call"
+                params = @{
+                  name = "nextai.inspect_building_execution_plan"
+                  arguments = @{ host = "bimcraft"; building_model_json = $bimCraftBuildingModelJson }
+                }
+              } | ConvertTo-Json -Depth 60 -Compress)
+            )
+            $partialMepOutput = $partialMepMessages | dotnet $server
+            if ($LASTEXITCODE -ne 0) { throw "BIMCraft partial-MEP smoke exited with code $LASTEXITCODE." }
+            $partialMepResponses = @($partialMepOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+            if ($partialMepResponses.Count -ne 2 -or $partialMepResponses[1].id -ne 32 -or $partialMepResponses[1].result.isError) {
+              throw "BIMCraft partial-MEP preflight did not return its read-only response."
+            }
+            $partialMepPlan = $partialMepResponses[1].result.structuredContent
+            if ($partialMepPlan.mep.available -ne $false -or
+                $partialMepPlan.mep.status -ne "partial_live_native_mep_discipline_coverage" -or
+                $partialMepPlan.mep.execution_profile.all_requested_disciplines_have_live_commands -ne $false -or
+                $partialMepPlan.mep.execution_profile.status -ne "partial_requested_discipline_coverage") {
+              throw "BIMCraft incorrectly reported full MEP availability when a requested discipline command was missing."
+            }
+            Write-Host "NEXTAI_BIMCRAFT_PARTIAL_MEP_COVERAGE_FAILS_CLOSED=PASS"
 
             $revitResponse = $bimCraftResponses[2]
             if ($revitResponse.result.isError -eq $true) {
