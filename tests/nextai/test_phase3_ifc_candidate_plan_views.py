@@ -193,6 +193,12 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
         self.assertTrue(VIEWS._is_mep_product(heater))
         self.assertFalse(VIEWS._is_mep_product(wall))
 
+
+    def test_normalises_storey_elevations_to_metres(self):
+        self.assertAlmostEqual(VIEWS._elevation_to_metres(-150.0, 0.001), -0.15)
+        self.assertAlmostEqual(VIEWS._elevation_to_metres(3750.0, 0.001), 3.75)
+        self.assertAlmostEqual(VIEWS._elevation_to_metres(3.75, 1.0), 3.75)
+
     def test_rejects_source_url_without_project_path(self):
         with self.assertRaisesRegex(ValueError, "Invalid source_page_url"):
             VIEWS._source_project_slug({"source_page_url": "https://example.com/model.ifc"})
