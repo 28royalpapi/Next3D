@@ -1169,12 +1169,15 @@ internal static class Program
                 live_tools = mepTools,
                 execution_profile = mepExecutionProfile,
                 bimcraft_command_coverage = bimCraftMepCoverage,
-                available = mepTools.Length > 0 || bimCraftMepExecutionReady,
+                available = mepTools.Length > 0 ||
+                    (host == "bimcraft" && bimCraftMepCommandFound && bimCraftExecuteTool is not null),
                 status = requestedMep.Length == 0 ? "not_requested" :
                     mepTools.Length > 0 ? "separate_approval_gated_actions" :
-                    bimCraftMepCommandFound
-                        ? "live_bimcraft_commands_found_but_coordinated_typed_execution_not_ready"
-                        : "no_matching_live_host_tool"
+                    bimCraftMepCommandFound && bimCraftExecuteTool is not null
+                        ? "live_native_mep_command_route_available_but_uncoordinated"
+                        : bimCraftMepCommandFound
+                            ? "live_bimcraft_commands_found_but_generic_execute_tool_unavailable"
+                            : "no_matching_live_host_tool"
             },
             sequence = new[]
             {
