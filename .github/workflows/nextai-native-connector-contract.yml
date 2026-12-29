@@ -985,7 +985,7 @@ jobs:
                 $freecadPlan.mep.required_native_tool_id -ne "freecad.create_multistorey_mep_sheets" -or
                 $freecadPlan.mep.required_native_tool_available -ne $true -or
                 $freecadPlan.mep.freecad_multi_storey_tool_available -ne $true -or
-                $freecadPlan.mep.multi_storey_scope_complete -ne $true -or
+                $freecadPlan.mep.multi_storey_sheet_package_available -ne $true -or
                 $freecadPlan.mep.execution_profile.cross_level_service_network_coordination_verified -ne $false) {
               throw "FreeCAD host-specific 3D multi-storey architecture or separately approved MEP sheet-package tool was not reported accurately."
             }
