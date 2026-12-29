@@ -248,6 +248,28 @@ internal static class Program
             },
             new
             {
+                name = "nextai.sketch_observation_contract",
+                title = "Get the sketch observation input contract",
+                description = "Return the exact versioned observation schema for vector strokes extracted from a hand-drawn image by a vision model or human trace. The source image hash/path and user-confirmed calibration are required; this contract does not claim that this server performs image segmentation.",
+                inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.preview_sketch_geometry",
+                title = "Calibrate and snap sketch stroke geometry",
+                description = "Deterministically convert a nextai.sketch-observation.v1 vector trace into millimetre geometry: optional user-confirmed perspective rectification, known-dimension scale calibration, top-left to lower-left conversion, endpoint clustering, near-horizontal/vertical alignment, duplicate removal and topology warnings. Door/window/dimension/annotation strokes are preserved separately. This is a review-only geometry preview; it does not identify pixels, assign rooms, generate native objects or permit mutation.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new { sketch_observation_json = new { type = "string", minLength = 2, maxLength = 512000 } },
+                    required = new[] { "sketch_observation_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.request_building_model",
                 title = "Compile a shared building design and request native drawing",
                 description =
@@ -362,6 +384,8 @@ internal static class Program
             "nextai.list_native_tools" => ListNativeTools(RequiredHost(arguments)),
             "nextai.floor_plan_contract" => FloorPlanContract(),
             "nextai.building_model_contract" => BuildingModelContract(),
+            "nextai.sketch_observation_contract" => LoadSketchObservationSchema(),
+            "nextai.preview_sketch_geometry" => PreviewSketchGeometry(arguments),
             "nextai.request_building_model" => RequestBuildingModel(arguments),
             "nextai.native_capability_catalog" => NativeCapabilityCatalog(arguments),
             "nextai.request_floor_plan" => RequestFloorPlan(arguments),
@@ -948,6 +972,31 @@ internal static class Program
             "The target host performs the full authoritative floor-plan contract validation before mutation."
         }
     };
+
+    private static JsonElement LoadSketchObservationSchema()
+    {
+        const string resourceName = "NextAI.McpServer.sketch-observation.schema.v1.json";
+        using Stream stream = typeof(Program).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new FileNotFoundException("Embedded NextAI sketch-observation schema is missing.");
+        using JsonDocument document = JsonDocument.Parse(stream);
+        return document.RootElement.Clone();
+    }
+
+    private static object PreviewSketchGeometry(JsonElement request)
+    {
+        string rawObservation = GetRequiredString(request, "sketch_observation_json");
+        if (rawObservation.Length > 512_000)
+            throw new InvalidDataException("The sketch observation exceeds the 512 KB limit.");
+        using JsonDocument observation = JsonDocument.Parse(rawObservation);
+        object result = SketchGeometryNormalizer.Normalize(observation.RootElement);
+        return new
+        {
+            status = "review_only_preview",
+            source = "external_vision_or_human_vector_observation",
+            geometry = result,
+            note = "This tool normalises supplied vector strokes. It does not inspect the source pixels, identify rooms, infer wall thickness, approve geometry or execute native drawing actions."
+        };
+    }
 
     private static object RequestBuildingModel(JsonElement request)
     {
