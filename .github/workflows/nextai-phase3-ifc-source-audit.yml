@@ -66,6 +66,12 @@ jobs:
             --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
             --candidate-id ifc-bench-duplex-twin-houses \
             --output phase3-ifc-source-audit/duplex-source-audit.json
+      - name: Download and audit separate-discipline DigitalHub IFC models
+        run: |
+          python training/nextai/operator_phase3/audit_ifc_source_models.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-digital-hub-office \
+            --output phase3-ifc-source-audit/digitalhub-source-audit.json
       - name: Upload source audit report (no raw IFC files)
         if: always()
         uses: actions/upload-artifact@v4
