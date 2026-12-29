@@ -49,7 +49,7 @@ class BimCraftMultiStoreyArchitectureCompilerTests(unittest.TestCase):
         end = self.builder.index("private static void AddEdge(", start)
         method = self.builder[start:end]
         self.assertIn('stair.TryGetProperty("native_path"', method)
-        self.assertIn('"native_path.start_mm and native_path.end_mm"', method)
+        self.assertIn("requires confirmed native_path.start_mm and native_path.end_mm coordinates", method)
         self.assertIn("InsideFootprint(startX, startY)", method)
         self.assertIn("InsideFootprint(endX, endY)", method)
         self.assertIn("landings.Count == 0", method)
