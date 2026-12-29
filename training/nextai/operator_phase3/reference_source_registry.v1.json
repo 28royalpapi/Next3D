@@ -3317,8 +3317,8 @@
         }
       ],
       "source_rights_review_status": "CC_BY_4_0_COMMERCIAL_USE_ALLOWED_WITH_REQUIRED_ATTRIBUTION",
-      "status": "REGISTERED_SOURCE_DOWNLOAD_AND_HASH_AUDIT_PENDING",
-      "training_status": "NOT_ADMITTED_PARTIAL_HVAC_HEATING_REFERENCE_ONLY_PENDING_SOURCE_HASH_AUDIT_AND_HUMAN_REVIEW",
+      "status": "SOURCE_BYTE_HASH_AUDIT_PASS_SAME_BUILDING_THREE_STOREY_SPLIT_PROVEN_PARTIAL_MEP_ONLY",
+      "training_status": "NOT_ADMITTED_PARTIAL_HEATING_AND_SUPPLY_AIR_REFERENCE_USER_VISUAL_REVIEW_PENDING",
       "positive_training_eligible": false,
       "officially_stated_scope": {
         "building": "Fictional simplified clinic; never use as a real construction design.",
@@ -3358,12 +3358,157 @@
         "No connected sanitary/plumbing network can be claimed from the published MEP file."
       ],
       "next_gates": [
-        "Download whole, architecture, structure and MEP files and record exact byte counts and SHA-256 hashes.",
-        "Open all four with IfcOpenShell and verify project/building/storey IDs, origins, units and GlobalId intersection.",
-        "Audit all MEP elements by storey, system assignment and type; explicitly verify that electrical and sanitary/plumbing entity categories are absent or present.",
-        "Render architecture and heating/supply-air service views at ground, first and second floors with the same model-world coordinates.",
-        "Human visual review and host-specific action-plan review before any training admission."
-      ]
+        "Render architecture, LTHW heating and supply-air views from exact storey GlobalIds; preserve model-world coordinates and source hashes.",
+        "User/human visual review of the full-floor model-derived views; report all intentional defects.",
+        "Host-specific action-plan review for AutoCAD, Revit, FreeCAD, BIMCraft using exact current tool schemas.",
+        "Do not count toward complete coordinated MEP family unless an authoritative same-building electrical and plumbing source model is found and paired."
+      ],
+      "raw_source_audit": {
+        "status": "PASS",
+        "workflow_run_id": 52515109076,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52515109076",
+        "artifact_id": 18143345143,
+        "artifact_digest": "sha256:b3464098465e2a26758436cb479149644020098852331a1b7edf1ad50c138745",
+        "ifcopenshell_version": "0.9.0.post1",
+        "file_header_time": "2026-11-06T03:29:17-05:00",
+        "source_files": [
+          {
+            "file": "bimpedia-clinic.ifc",
+            "role": "whole_building",
+            "bytes": 634999,
+            "sha256": "eecbaccd3b2cad40844d338be12d8aafe81790fafe2fb956f9a954ca48896176",
+            "ifc_schema": "IFC4",
+            "entity_count": 11093
+          },
+          {
+            "file": "bimpedia-clinic-architecture.ifc",
+            "role": "architecture",
+            "bytes": 305232,
+            "sha256": "6a5d1c63bdd5267f0c1c0bfce4431504d8b402d043d290acbedc6b6b8c2ba821",
+            "ifc_schema": "IFC4",
+            "entity_count": 5317
+          },
+          {
+            "file": "bimpedia-clinic-structure.ifc",
+            "role": "structure",
+            "bytes": 212213,
+            "sha256": "140721250a4a52307d291743365f13ea3f91bef3bd10b4f3ef44c165c684573d",
+            "ifc_schema": "IFC4",
+            "entity_count": 3896
+          },
+          {
+            "file": "bimpedia-clinic-mep.ifc",
+            "role": "mep",
+            "bytes": 130305,
+            "sha256": "ca937dc29c2f6defc9a6cb04d3e1d007586e031fd1be5ee2899a98df4e927c3f",
+            "ifc_schema": "IFC4",
+            "entity_count": 2170
+          }
+        ],
+        "storeys": [
+          {
+            "name": "00 Ground floor",
+            "elevation_m": 0,
+            "global_id": "0WXX6HY8jL99iAKA6e97hJ"
+          },
+          {
+            "name": "01 First floor",
+            "elevation_m": 3.6,
+            "global_id": "1r_LHp62HLLPgdsKRQleGK"
+          },
+          {
+            "name": "02 Second floor",
+            "elevation_m": 7.2,
+            "global_id": "0FP05uCtXQ4BEddeN0mxCR"
+          },
+          {
+            "name": "03 Roof",
+            "elevation_m": 10.8,
+            "global_id": "3jaf8RB6TR09XmmNRncIk2"
+          }
+        ],
+        "cross_model_identity": {
+          "architecture_mep_storey_global_ids_exact_match": true,
+          "split_architecture_global_ids_intersect_whole_count": 1160,
+          "architecture_global_id_count": 1160,
+          "split_architecture_overlap_fraction": 1,
+          "split_mep_global_ids_intersect_whole_count": 583,
+          "mep_global_id_count": 583,
+          "split_mep_overlap_fraction": 1,
+          "split_structure_global_ids_intersect_whole_count": 848,
+          "structure_global_id_count": 848,
+          "split_structure_overlap_fraction": 1
+        },
+        "mep_scope": {
+          "distribution_system_count": 2,
+          "systems": [
+            {
+              "name": "LTHW heating",
+              "predefined_type": "HEATING",
+              "member_count": 43,
+              "member_classes": {
+                "IfcPipeSegment": 6,
+                "IfcPump": 2,
+                "IfcUnitaryEquipment": 35
+              }
+            },
+            {
+              "name": "Supply air",
+              "predefined_type": "VENTILATION",
+              "member_count": 55,
+              "member_classes": {
+                "IfcDamper": 12,
+                "IfcDuctSegment": 6,
+                "IfcUnitaryEquipment": 37
+              }
+            }
+          ],
+          "ground_floor_elements": {
+            "IfcDamper": 4,
+            "IfcDuctSegment": 2,
+            "IfcPipeSegment": 2,
+            "IfcPump": 2,
+            "IfcUnitaryEquipment": 11
+          },
+          "first_floor_elements": {
+            "IfcDamper": 4,
+            "IfcDuctSegment": 2,
+            "IfcPipeSegment": 2,
+            "IfcUnitaryEquipment": 12
+          },
+          "second_floor_elements": {
+            "IfcDamper": 4,
+            "IfcDuctSegment": 2,
+            "IfcPipeSegment": 2,
+            "IfcUnitaryEquipment": 12
+          },
+          "electrical_entities": {
+            "IfcOutlet": 0,
+            "IfcLightFixture": 0,
+            "IfcCableSegment": 0,
+            "IfcElectricAppliance": 0,
+            "IfcElectricalCircuit": 0
+          },
+          "plumbing_entities": {
+            "IfcSanitaryTerminal": 0,
+            "IfcWasteTerminal": 0,
+            "IfcWasteTreatmentDevice": 0,
+            "IfcInterceptor": 0
+          },
+          "ifc_distribution_port_count": 0,
+          "rel_connects_ports_count": 0,
+          "rel_connects_port_to_element_count": 0,
+          "limitations": [
+            "Only heating and supply-air systems are present in the MEP file.",
+            "No electrical distribution model or entity types were found.",
+            "No sanitary/domestic water/waste plumbing entity classes were found.",
+            "The MEP file has system groups but zero distribution ports or port-connectivity relationships.",
+            "The sample intentionally contains 25 defects and is an educational diagnostic model, not a design-ready building."
+          ]
+        },
+        "admission_scope": "Same-building architecture/structure/heating/supply-air source candidate. It cannot satisfy the required eight-sheet electrical/HVAC/plumbing package. Potentially useful for partial HVAC plan interpretation after human visual review, but not for the coordinated MEP family.",
+        "positive_training_eligible": false
+      }
     },
     {
       "id": "vtt-bim4lca-nordic-office-and-housing-architecture-electrical-hvac",
