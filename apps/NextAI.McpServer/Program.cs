@@ -136,7 +136,7 @@ internal static class Program
 
         if (method == "ping") return RpcResult(requestId, new Dictionary<string, object>());
         if (method == "tools/list")
-            return RpcResult(requestId, new { tools = ToolDefinitions() });
+            return RpcResult(requestId, new { tools = BuildMcpToolList() });
 
         if (method == "tools/call")
         {
@@ -217,6 +217,33 @@ internal static class Program
                 title = "Get the NextAI floor-plan drawing contract",
                 description = "Read the host-neutral floor-plan format before planning. Coordinates are millimetres from the lower-left envelope origin. The native host remains responsible for final schema and geometry validation.",
                 inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.building_model_contract",
+                title = "Get the complete multi-storey building intent contract",
+                description =
+                    "Return the host-independent architectural and MEP design-intent contract for one coordinated building. " +
+                    "It covers multiple levels, room geometry and adjacency, wall and opening schedules, voids, floor plates, " +
+                    "vertical circulation (including dog-leg and open-well half-turn stairs), explicit dimensions, 3D intent, " +
+                    "MEP discipline requests, jurisdiction and unknown/assumed/confirmed values. This is a planning contract, " +
+                    "not a claim that every host already implements every operation. Check the live native capability catalogue " +
+                    "and use only the exact typed host tools exposed by tools/list. Ask for missing critical dimensions instead of guessing.",
+                inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.native_capability_catalog",
+                title = "Get the grouped four-host native capability catalogue",
+                description = "Return live, hash-verified typed capabilities for every connected AutoCAD, Revit, FreeCAD and BIMCraft host, grouped by drawing concept with search keywords. Optionally filter to one host. Only these exact IDs and schemas may be invoked.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new { host = hostSchema },
+                    additionalProperties = false
+                },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
             },
             new
@@ -311,6 +338,8 @@ internal static class Program
             "nextai.workspace_status" => WorkspaceStatus(),
             "nextai.list_native_tools" => ListNativeTools(RequiredHost(arguments)),
             "nextai.floor_plan_contract" => FloorPlanContract(),
+            "nextai.building_model_contract" => BuildingModelContract(),
+            "nextai.native_capability_catalog" => NativeCapabilityCatalog(arguments),
             "nextai.request_floor_plan" => RequestFloorPlan(arguments),
 
             "nextai.request_native_action" => RequestNativeAction(arguments),
@@ -318,9 +347,299 @@ internal static class Program
             "nextai.recent_native_receipts" => RecentNativeReceipts(
                 RequiredHost(arguments),
                 GetInt(arguments, "limit", 10)),
-            _ => throw new KeyNotFoundException("Unknown NextAI MCP tool: " + name)
+            _ => CallDiscoveredNativeTool(name, arguments)
         };
     }
+
+    private sealed record NativeToolInfo(
+        string HostId,
+        string ApplicationVersion,
+        string ToolId,
+        string Description,
+        string SchemaHash,
+        bool ReadOnly,
+        JsonElement Schema);
+
+    private static object[] BuildMcpToolList()
+    {
+        var result = new List<object>(ToolDefinitions());
+        var names = new HashSet<string>(
+            ToolDefinitions().Select(tool => (string)tool.GetType().GetProperty("name")!.GetValue(tool)!),
+            StringComparer.Ordinal);
+
+        foreach (NativeToolInfo tool in ReadLiveNativeTools())
+        {
+            if (!names.Add(tool.ToolId)) continue;
+            string category = CapabilityCategory(tool.ToolId, tool.Description, tool.ReadOnly);
+            string[] keywords = CapabilityKeywords(tool.ToolId, tool.Description);
+            result.Add(new
+            {
+                name = tool.ToolId,
+                title = tool.ToolId,
+                description =
+                    $"LIVE NATIVE TOOL | Host: {tool.HostId} | Application version: {tool.ApplicationVersion} | " +
+                    $"Concept: {category} | Search keywords: {string.Join(", ", keywords)} | " +
+                    $"{tool.Description} | The input schema is the exact schema published by the connected host. " +
+                    "Calling this tool creates a local NextAI approval proposal; it does not execute CAD/BIM changes until a Windows user approves it.",
+                inputSchema = tool.Schema,
+                annotations = new
+                {
+                    readOnlyHint = tool.ReadOnly,
+                    destructiveHint = !tool.ReadOnly,
+                    idempotentHint = tool.ReadOnly,
+                    openWorldHint = false
+                }
+            });
+        }
+        return result.ToArray();
+    }
+
+    private static List<NativeToolInfo> ReadLiveNativeTools(string? onlyHost = null)
+    {
+        var discovered = new List<NativeToolInfo>();
+        IEnumerable<string> hosts = onlyHost is null ? Hosts : new[] { onlyHost };
+        foreach (string host in hosts)
+        {
+            using JsonDocument? status = HostHandoffStore.ReadConnectorStatus(host, maxAgeSeconds: 30);
+            if (status is null) continue;
+            JsonElement root = status.RootElement;
+            if (!root.TryGetProperty("available_native_tools", out JsonElement tools) ||
+                tools.ValueKind != JsonValueKind.Array) continue;
+
+            string version = GetString(root, "application_version");
+            foreach (JsonElement tool in tools.EnumerateArray())
+            {
+                string toolId = GetString(tool, "tool_id");
+                if (string.IsNullOrWhiteSpace(toolId) ||
+                    toolId.Length > 128 ||
+                    !toolId.StartsWith(host + ".", StringComparison.Ordinal) ||
+                    !tool.TryGetProperty("schema", out JsonElement schema) ||
+                    schema.ValueKind != JsonValueKind.Object) continue;
+
+                string schemaHash = GetString(tool, "schema_sha256");
+                string actualHash = HostHandoffStore.ComputeSchemaHash(schema);
+                if (!Regex.IsMatch(schemaHash, "^[a-fA-F0-9]{64}$", RegexOptions.CultureInvariant) ||
+                    !string.Equals(schemaHash, actualHash, StringComparison.OrdinalIgnoreCase)) continue;
+
+                discovered.Add(new NativeToolInfo(
+                    host,
+                    version,
+                    toolId,
+                    GetString(tool, "description"),
+                    schemaHash.ToLowerInvariant(),
+                    GetBool(tool, "read_only"),
+                    schema.Clone()));
+            }
+        }
+        return discovered
+            .GroupBy(item => item.ToolId, StringComparer.Ordinal)
+            .Select(group => group.First())
+            .OrderBy(item => item.HostId, StringComparer.Ordinal)
+            .ThenBy(item => item.ToolId, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private static string CapabilityCategory(string toolId, string description, bool readOnly)
+    {
+        string value = (toolId + " " + description).ToLowerInvariant();
+        static bool Has(string text, params string[] terms) => terms.Any(text.Contains);
+        if (Has(value, "duct", "pipe", "cable", "conduit", "hvac", "plumbing", "electrical", "sprinkler", "mep"))
+            return "MEP and building services";
+        if (Has(value, "solid", "boolean", "pad", "pocket", "revolve", "extrude", "cylinder", "mechanical", "fillet", "chamfer"))
+            return "3D solids and mechanical";
+        if (Has(value, "wall", "floor", "room", "door", "window", "stair", "roof", "level", "family", "bim", "grid", "opening", "slab"))
+            return "Architecture and BIM";
+        if (Has(value, "dimension", "annotation", "text", "tag", "label", "sheet", "section", "elevation"))
+            return "Dimensions, annotation and sheets";
+        if (Has(value, "constraint", "sketch", "coincident", "horizontal", "vertical", "tangent"))
+            return "Sketches and constraints";
+        if (Has(value, "line", "polyline", "arc", "circle", "rectangle", "spline", "curve", "polygon", "draw"))
+            return "2D drafting and drawing";
+        if (Has(value, "trim", "offset", "extend", "move", "copy", "rotate", "mirror", "delete", "erase", "undo", "modify"))
+            return "Modify and edit geometry";
+        if (Has(value, "view", "camera", "zoom", "orbit", "render", "sectionbox"))
+            return "Views and inspection";
+        if (Has(value, "save", "open", "export", "import", "project", "file"))
+            return "Projects and files";
+        return readOnly ? "Inspect and analyse workspace" : "Other native operation";
+    }
+
+    private static string[] CapabilityKeywords(string toolId, string description)
+    {
+        string value = (toolId + " " + description).ToLowerInvariant();
+        string[] tokens = {
+            "line", "polyline", "arc", "circle", "rectangle", "sketch", "constraint",
+            "trim", "offset", "extend", "move", "copy", "rotate", "mirror", "undo",
+            "dimension", "annotation", "sheet", "wall", "floor", "room", "door",
+            "window", "stair", "roof", "level", "void", "solid", "mechanical",
+            "duct", "pipe", "cable", "conduit", "electrical", "plumbing", "hvac",
+            "view", "section", "elevation", "save", "export", "inspect"
+        };
+        return tokens.Where(token => value.Contains(token, StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    private static object NativeCapabilityCatalog(JsonElement arguments)
+    {
+        string host = GetString(arguments, "host").Trim().ToLowerInvariant();
+        if (host.Length > 0 && !Hosts.Contains(host, StringComparer.Ordinal))
+            throw new ArgumentException("host must be AutoCAD, Revit, FreeCAD or BIMCraft.");
+        List<NativeToolInfo> tools = ReadLiveNativeTools(host.Length == 0 ? null : host);
+        var groups = tools
+            .GroupBy(tool => CapabilityCategory(tool.ToolId, tool.Description, tool.ReadOnly), StringComparer.Ordinal)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => new
+            {
+                category = group.Key,
+                tool_count = group.Count(),
+                tools = group.Select(tool => new
+                {
+                    host = tool.HostId,
+                    application_version = tool.ApplicationVersion,
+                    tool_id = tool.ToolId,
+                    description = tool.Description,
+                    keywords = CapabilityKeywords(tool.ToolId, tool.Description),
+                    read_only = tool.ReadOnly,
+                    schema_sha256 = tool.SchemaHash,
+                    input_schema = tool.Schema
+                }).ToArray()
+            }).ToArray();
+        return new
+        {
+            schema_version = "nextai.native-capability-catalog.v1",
+            live_only = true,
+            approval_boundary = "NextAI Desktop local Windows approval",
+            total_tool_count = tools.Count,
+            connected_hosts = tools.Select(tool => tool.HostId).Distinct(StringComparer.Ordinal).ToArray(),
+            groups
+        };
+    }
+
+    private static object CallDiscoveredNativeTool(string toolId, JsonElement arguments)
+    {
+        string? host = Hosts.FirstOrDefault(candidate =>
+            toolId.StartsWith(candidate + ".", StringComparison.Ordinal));
+        if (host is null)
+            throw new KeyNotFoundException("Unknown NextAI MCP tool: " + toolId);
+        if (arguments.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Native tool arguments must be a JSON object.");
+
+        NativeToolInfo? selected = ReadLiveNativeTools(host)
+            .FirstOrDefault(tool => string.Equals(tool.ToolId, toolId, StringComparison.Ordinal));
+        if (selected is null)
+            throw new InvalidOperationException(
+                $"Native tool '{toolId}' is not currently advertised by a connected {host} host. Reconnect the host and refresh MCP tools.");
+
+        using JsonDocument wrapper = JsonDocument.Parse(JsonSerializer.Serialize(new
+        {
+            host,
+            tool_id = selected.ToolId,
+            schema_hash = selected.SchemaHash,
+            action_summary = $"External reasoning requested {selected.ToolId}. Review the active document and the full parameter set in the local approval dialog.",
+            arguments = arguments.Clone()
+        }));
+        return RequestNativeAction(wrapper.RootElement);
+    }
+
+    private static object BuildingModelContract() => new
+    {
+        schema_version = "nextai.building-model-intent.v1",
+        units = "mm",
+        coordinate_system = new
+        {
+            origin = "lower_left_of_building_footprint",
+            x_axis = "east_or_project_right",
+            y_axis = "north_or_project_up",
+            z_axis = "vertical_from_ground_level_datum"
+        },
+        required_top_level_fields = new[]
+        {
+            "building", "levels", "vertical_circulation", "roof", "engineering", "uncertainty_register"
+        },
+        building = new
+        {
+            required = new[] { "name", "footprint.width_mm", "footprint.depth_mm" },
+            optional = new[] { "plot", "setbacks", "orientation", "site_constraints" }
+        },
+        levels = new
+        {
+            description = "One ordered record per storey; every level has its own independently defined floor plan.",
+            required = new[] { "id", "name", "elevation_mm", "floor_to_floor_height_mm", "clear_ceiling_height_mm", "slab_thickness_mm", "floor_plan" },
+            floor_plan = new
+            {
+                required = new[] { "schema_version=1.0.0", "units=mm", "envelope", "wall_height_mm", "wall_thickness_mm", "rooms" },
+                room = new
+                {
+                    required = new[] { "id", "name", "rect.x_mm", "rect.y_mm", "rect.width_mm", "rect.depth_mm" },
+                    optional = new[] { "space_type", "target_area_m2", "min_area_m2", "max_area_m2", "adjacent_to", "ensuite_for_room_id", "is_entry", "grid_ref" },
+                    geometry = "rectangular or resolved from explicitly labelled grid axes; do not silently approximate unsupported polygons"
+                },
+                wall_geometry = "Derived from the exterior envelope and shared room boundaries. No duplicate coincident partition walls.",
+                openings = new
+                {
+                    kinds = new[] { "door", "window" },
+                    required = new[] { "id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm" },
+                    wall_values = new[] { "north", "south", "east", "west" },
+                    note = "Openings are explicit wall-hosted records; do not draw a gap without a matching door/window schedule."
+                },
+                voids = new
+                {
+                    description = "Open-to-below areas and stair openings are slab voids, not rooms.",
+                    required = new[] { "id", "rect" }
+                }
+            }
+        },
+        vertical_circulation = new
+        {
+            required = new[] { "id", "kind", "lower_level_id", "upper_level_id", "footprint", "opening", "clear_width_mm" },
+            kinds = new[] { "staircase", "elevator" },
+            stair_shapes = new[] { "straight", "l", "dog_leg", "half_turn", "spiral" },
+            note = "Dog-leg compact flights and open-well half-turn flights are distinct geometry; stair and slab opening must align across adjacent levels."
+        },
+        roof = new
+        {
+            types = new[] { "flat", "gable", "hip", "shed", "mansard" },
+            required = new[] { "type", "height_mm" },
+            note = "Only roof forms with an implemented native host operation may be executed; otherwise ask for clarification or report unsupported geometry."
+        },
+        three_dimensional_intent = new
+        {
+            modes = new[] { "two_dimensional_drawing", "three_dimensional_massing", "native_parametric_model" },
+            objects = new[] { "walls", "floor_slabs", "slab_openings", "doors", "windows", "stairs", "roof", "mep_routes", "equipment", "views" },
+            note = "2D lines and annotations must not be reported as connected 3D BIM elements."
+        },
+        engineering = new
+        {
+            services_requested = new[] { "architectural", "electrical", "mechanical", "plumbing" },
+            required_for_mep = new[] { "jurisdiction.country", "jurisdiction.code" },
+            note = "MEP intent includes discipline, level, room/zone, route, equipment and explicit calculation references where engineering checks are requested. Structural design is outside the current product scope."
+        },
+        uncertainty_register = new
+        {
+            required_each_item = new[] { "field", "status", "value", "source", "confidence", "question" },
+            statuses = new[] { "confirmed", "derived", "proposed", "assumed", "unknown" },
+            rules = new[]
+            {
+                "Never convert assumed or unknown values into confirmed dimensions.",
+                "Derived values must state their source and derivation.",
+                "Ask a specific question for any unknown critical dimension, floor datum, stair opening, wall location or MEP design basis.",
+                "Only confirmed and validated values may be treated as approval inputs."
+            }
+        },
+        execution = new
+        {
+            sequence = new[] { "inspect_active_host", "discover_exact_native_tools", "validate_design_intent", "propose_ordered_native_actions", "local_user_approval", "native_execute", "verify_native_receipts", "save_and_reopen_verify" },
+            instruction = "Use exact live tool IDs and input schemas. Do not infer executable commands from observed ribbon labels. Tool calls create approval proposals; they do not bypass NextAI Desktop approval."
+        },
+        current_boundary = new
+        {
+            existing_validator = "adapters/universal-host/building_model.py and floorplan_contract.py",
+            single_storey_mcp_shortcut = "nextai.request_floor_plan",
+            multi_storey_execution = "Use the exact discovered native tool sequence; do not submit the full building to the single-storey shortcut.",
+            schema_validation = "The host-specific input schema is authoritative at execution time."
+        }
+    };
 
     private static object WorkspaceStatus()
     {
