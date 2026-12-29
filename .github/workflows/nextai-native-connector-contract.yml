@@ -516,6 +516,13 @@ jobs:
             schema = (ConvertFrom-Json -InputObject $bimCraftExecuteSchemaJson -AsHashtable)
           }
           $bimCraftCommandRecords = @(
+            @{ id = "level"; parameters = "{elevation, name?, extent?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "type"; parameters = "{category, name, thickness?, width?, height?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "wall"; parameters = "{points: [[x,y],…], level?, top_level?, height?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "floor"; parameters = "{boundary?: [[x,y],…], openings?: [[[x,y],…],…], level?, type?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "room"; parameters = "{point: [x,y], level?, name?, number?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "stair"; parameters = "{start: [x,y], end?: [x,y], level?, top_level?, height?, width?, landings?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "roof"; parameters = "{level?, boundary?, slope?, overhang?, type?}"; registration_kind = "edit"; undoable = $true },
             @{ id = "wire"; parameters = "{points: [[x,y],…], type?, level?, offset?, system?}"; registration_kind = "edit"; undoable = $true },
             @{ id = "duct"; parameters = "{points: [[x,y],…], type?, level?, offset?, system?}"; registration_kind = "edit"; undoable = $true },
             @{ id = "pipe"; parameters = "{points: [[x,y],…], type?, level?, offset?, system?}"; registration_kind = "edit"; undoable = $true },
