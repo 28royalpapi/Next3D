@@ -1809,7 +1809,7 @@
       "source": "Innerscene original model",
       "licence": "CC0 public domain dedication explicitly stated on source page",
       "source_page_url": "https://www.innerscene.com/tools/library/drawings/modern-house-14-x-10-m-ground-and-first-floor-plans-1-100-3a2ca76f",
-      "viewer_url": "https://www.innerscene.com/v/RETRIEVE_FROM_SOURCE_PAGE",
+      "viewer_url": "https://www.innerscene.com/v/1PvVtc7J6p9ApNAtGImdbP",
       "download_url": "https://www.innerscene.com/api/library/modern-house-14-x-10-m-ground-and-first-floor-plans-1-100-3a2ca76f/download",
       "format": "DXF, PDF and SVG",
       "declared_sheet_count": 1,
@@ -1834,7 +1834,6 @@
       ],
       "file_metadata": {
         "declared_dxf": "modern-house-14-x-10-m-ground-and-first-floor-plans-1-100.dxf",
-        "dxf_bytes": 256000,
         "source_drawing_scale": "1:100",
         "model_space_units": "millimetres",
         "model_space_geometry_scale": "1:1",
@@ -1849,7 +1848,8 @@
           0
         ],
         "added_at": "2026-11-14",
-        "available_until": "2031-11-14"
+        "available_until": "2031-11-14",
+        "dxf_size_kb": 250
       },
       "limitations": [
         "The page-space overall width (27.5 m) includes the sheet/modelspace extents and must not be mistaken for the 14 m building width.",
@@ -1891,7 +1891,6 @@
       ],
       "file_metadata": {
         "declared_dxf": "colonial-house-12-x-9-m-ground-and-first-floor-plans-1-100.dxf",
-        "dxf_bytes": 252928,
         "source_drawing_scale": "1:100",
         "model_space_units": "millimetres",
         "model_space_geometry_scale": "1:1",
@@ -1906,7 +1905,8 @@
           0
         ],
         "added_at": "2026-11-13",
-        "available_until": "2031-11-13"
+        "available_until": "2031-11-13",
+        "dxf_size_kb": 247
       },
       "limitations": [
         "The page-space overall width (27.5 m) includes the sheet/modelspace extents and must not be mistaken for the 12 m building width.",
@@ -1932,13 +1932,6 @@
           "source_page_url": "https://www.innerscene.com/tools/library/drawings/5-bedroom-duplex-house-first-floor-plan-871f1ba9",
           "download_url": "https://www.innerscene.com/api/library/5-bedroom-duplex-house-first-floor-plan-871f1ba9/download",
           "status": "FOUND"
-        },
-        {
-          "sheet": "A-03",
-          "discipline": "architecture",
-          "title": "Roof plan",
-          "source_page_url": "",
-          "status": "NOT_LOCATED"
         },
         {
           "sheet": "A-04",
@@ -1972,7 +1965,12 @@
       ],
       "status": "PARTIAL_SOURCE_FAMILY_LOCATED_GROUND_FLOOR_AND_ROOF_PAGE_URLS_MISSING",
       "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
-      "positive_training_eligible": false
+      "positive_training_eligible": false,
+      "missing_required_sheets": [
+        "A-01 ground-floor plan: exact source page URL not located",
+        "A-03 roof plan: exact source page URL not located"
+      ],
+      "located_sheet_count": 3
     },
     {
       "id": "innerscene-two-storey-house-power-and-lighting-8x12m-pair",
