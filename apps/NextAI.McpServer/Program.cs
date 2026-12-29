@@ -1190,20 +1190,27 @@ internal static class Program
             {
                 requested_disciplines = requestedMep,
                 live_tools = mepTools,
+                required_native_tool_id = host == "bimcraft" ? "bimcraft.execute" : host + ".create_mep_schematic",
+                required_native_tool_available = host == "bimcraft"
+                    ? bimCraftExecuteTool is not null && bimCraftMepAllDisciplinesFound
+                    : mepSchematicTool is not null,
+                required_native_tool = host == "bimcraft"
+                    ? bimCraftExecuteTool is null ? null : DescribeLiveTool(bimCraftExecuteTool)
+                    : mepSchematicTool is null ? null : DescribeLiveTool(mepSchematicTool),
                 execution_profile = mepExecutionProfile,
                 bimcraft_command_coverage = bimCraftMepCoverage,
                 available = requestedMep.Length > 0 && (host == "bimcraft"
                     ? bimCraftMepAllDisciplinesFound && bimCraftExecuteTool is not null
-                    : mepTools.Length > 0),
+                    : mepSchematicTool is not null),
                 status = requestedMep.Length == 0 ? "not_requested" :
-                    host != "bimcraft" && mepTools.Length > 0 ? "separate_approval_gated_actions" :
+                    host != "bimcraft" && mepSchematicTool is not null ? "separate_approval_gated_actions" :
                     host == "bimcraft" && bimCraftMepAllDisciplinesFound && bimCraftExecuteTool is not null
                         ? "live_native_mep_command_route_available_but_uncoordinated"
                         : host == "bimcraft" && bimCraftMepCommandFound
                             ? "partial_live_native_mep_discipline_coverage"
                             : host == "bimcraft" && bimCraftMepAllDisciplinesFound
                                 ? "all_live_discipline_commands_found_but_generic_execute_tool_unavailable"
-                                : "no_matching_live_host_tool"
+                                : "no_exact_live_host_mep_tool"
             },
             sequence = new[]
             {
