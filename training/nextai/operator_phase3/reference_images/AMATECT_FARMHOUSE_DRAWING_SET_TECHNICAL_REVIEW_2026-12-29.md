@@ -1,6 +1,6 @@
 # Amatect Farmhouse Drawing Set V-001 — source and visual review (2026-12-29)
 
-**Disposition: source PDF successfully materialized and four identified sheets visually inspected. The first/second-floor architecture pair and two electrical/ceiling sheets are conditional reference candidates only. They are not training-admitted because CC BY-SA 3.0 compatibility and human review remain unresolved. This is not a complete eight-sheet MEP package.**
+**Disposition: source PDF and original DWG successfully materialized and hash-verified; five architecture sheets and four architecture/electrical/RCP sheets have been technically inspected. The source is conditionally approved by the project owner for private/internal Phase 3 architecture-planning training under CC BY-SA 3.0. Human visual/engineering review, common-datum approval, semantic vector mapping and four-host plan review remain pending. This is not a complete eight-sheet coordinated MEP package.**
 
 ## Source provenance and byte verification
 
@@ -43,10 +43,10 @@ Do not infer hidden geometry, structural adequacy, services sizing, electrical c
 
 ## Licence and commercial-admission gate
 
-CC BY-SA 3.0 is materially different from the CC0 preview assets already approved. The source grants reuse subject to attribution and share-alike requirements. The implications for incorporating this material into a commercial NextAI training dataset and distributing model/adapters must be explicitly reviewed before admission.
+CC BY-SA 3.0 is materially different from the CC0 preview assets already approved. The project owner has conditionally approved private/internal architecture-planning training use subject to attribution, modification notices, ShareAlike controls and private Kaggle visibility. This project admission decision does not settle whether model weights/adapters must be shared under CC BY-SA 3.0; public adapter distribution remains blocked pending a separate legal decision.
 
-- Current licence status: `PENDING_EXPLICIT_COMPATIBILITY_REVIEW`.
-- User visual approval: `PENDING`.
+- Current licence status: `PROJECT_OWNER_CONDITIONALLY_APPROVED_PRIVATE_TRAINING_USE_CC_BY_SA_3_0` (see `../licensing/AMATECT_FARMHOUSE_V001_CC_BY_SA_3_0_CONDITIONAL_APPROVAL_2026-12-29.md`).
+- User visual/engineering approval: `PENDING`.
 - Human engineering/source review: `PENDING`.
 - Positive training eligibility: `false`.
 - No source content from this PDF has been inserted into the Phase 3 JSONL corpus or attached to Kaggle.
