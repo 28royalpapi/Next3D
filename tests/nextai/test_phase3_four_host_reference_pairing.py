@@ -8,7 +8,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "training" / "nextai" / "operator_phase3"))
-from four_host_reference_pairing import validate_four_host_reference_groups, FourHostPairingError
+from four_host_reference_pairing import (
+    ARCHITECTURE_CHECKS, validate_four_host_reference_groups, FourHostPairingError,
+)
 
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 MEP_CHECKS = (
@@ -77,7 +79,10 @@ def make_four_host_group(family="architectural_building"):
             "visual_inputs": visual_inputs,
             "task": task,
             "native_ui_catalogue": {"application_version": versions[host], "ui_capture": {"process_id": index + 1}},
-            "validation": {"checks": [{"check_id": item, "status": "PASS"} for item in (MEP_CHECKS if family == "coordinated_mep_building" else ())]},
+            "validation": {"checks": [
+                {"check_id": item, "status": "PASS"}
+                for item in (sorted(ARCHITECTURE_CHECKS) + (list(MEP_CHECKS) if family == "coordinated_mep_building" else []))
+            ]},
             "round_trip": {"saved_file": {"sha256": output_hash}},
             "reference_pairing": {
                 "task_family": family,
@@ -101,6 +106,23 @@ def make_four_host_group(family="architectural_building"):
 
 
 class FourHostPairingTests(unittest.TestCase):
+    def test_rejects_architecture_trace_missing_door_window_wall_validation(self):
+        records = make_four_host_group()
+        records[0]["validation"]["checks"] = [
+            item for item in records[0]["validation"]["checks"]
+            if item["check_id"] != "doors_are_hosted_in_correct_wall_openings_and_connect_intended_spaces"
+        ]
+        with self.assertRaisesRegex(FourHostPairingError, "architectural reconstruction lacks passing wall/opening/topology checks"):
+            validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
+
+    def test_rejects_architecture_trace_when_opening_validation_fails(self):
+        records = make_four_host_group()
+        for item in records[0]["validation"]["checks"]:
+            if item["check_id"] == "windows_are_hosted_in_correct_wall_openings":
+                item["status"] = "FAIL"
+        with self.assertRaisesRegex(FourHostPairingError, "not_passed=.*windows_are_hosted_in_correct_wall_openings"):
+            validate_four_host_reference_groups({"train": records, "validation": [], "test": []})
+
     def test_accepts_one_identical_architecture_reference_rebuilt_independently_in_all_hosts(self):
         summary = validate_four_host_reference_groups({
             "train": make_four_host_group(),

@@ -14,6 +14,17 @@ FAMILY_HOSTS = {
     "mechanical_component_assembly": ("autocad", "freecad"),
 }
 PAIRED_TASK_FAMILIES = set(FAMILY_HOSTS)
+# Positive architectural traces need explicit native evidence for topology and
+# real wall-hosted openings; a saved file or rendered symbol is not sufficient.
+ARCHITECTURE_CHECKS = {
+    "walls_and_room_topology_match_reference_without_walls_crossing_openings",
+    "doors_are_hosted_in_correct_wall_openings_and_connect_intended_spaces",
+    "door_hinge_leaf_and_swing_clearances_match_requirements",
+    "windows_are_hosted_in_correct_wall_openings",
+    "no_orphaned_or_mid_room_door_window_symbols",
+    "stair_landings_voids_and_upper_level_alignment_match_reference",
+    "dimensions_and_room_boundaries_match_source",
+}
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -161,6 +172,23 @@ def validate_four_host_reference_groups(
                 _require(
                     kinds["architectural_floor_plan"] >= 2 and len(architectural_levels) >= 2,
                     f"{record_id}: paired building task must include at least two distinct architectural floor levels.",
+                )
+            if family in {"architectural_building", "coordinated_mep_building"}:
+                validation = record.get("validation") or {}
+                architecture_checks = {
+                    str(item.get("check_id") or ""): str(item.get("status") or "")
+                    for item in validation.get("checks") or []
+                    if isinstance(item, Mapping)
+                }
+                missing_architecture = sorted(ARCHITECTURE_CHECKS - set(architecture_checks))
+                failed_architecture = sorted(
+                    key for key in ARCHITECTURE_CHECKS
+                    if architecture_checks.get(key) != "PASS"
+                )
+                _require(
+                    not missing_architecture and not failed_architecture,
+                    f"{record_id}: architectural reconstruction lacks passing wall/opening/topology checks; "
+                    f"missing={missing_architecture}, not_passed={failed_architecture}.",
                 )
             if family == "coordinated_mep_building":
                 for required_kind in ("electrical_plan", "mechanical_plan", "plumbing_plan"):

@@ -184,7 +184,17 @@
     "mechanical_seed_reference_groups": [
       "nextai-mechanical-bracket-reference-v1",
       "nextai-mechanical-stepped-shaft-reference-v1"
-    ]
+    ],
+    "required_architecture_validation_checks": [
+      "walls_and_room_topology_match_reference_without_walls_crossing_openings",
+      "doors_are_hosted_in_correct_wall_openings_and_connect_intended_spaces",
+      "door_hinge_leaf_and_swing_clearances_match_requirements",
+      "windows_are_hosted_in_correct_wall_openings",
+      "no_orphaned_or_mid_room_door_window_symbols",
+      "stair_landings_voids_and_upper_level_alignment_match_reference",
+      "dimensions_and_room_boundaries_match_source"
+    ],
+    "architectural_floor_plan_principles_included_in_sft_prompt": true
   },
   "data_collection": {
     "capture_location": "Windows sessions running the actual installed AutoCAD, Revit, FreeCAD and BIMCraft applications, with their exact version/update and native connector active.",

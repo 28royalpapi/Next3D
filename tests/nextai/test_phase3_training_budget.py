@@ -15,7 +15,7 @@ from train_nextai import (
     PHASE3_TRAINING_PROFILE,
     validate_operator_phase3_manifest,
 )
-from four_host_reference_pairing import validate_four_host_reference_groups
+from four_host_reference_pairing import ARCHITECTURE_CHECKS, validate_four_host_reference_groups
 
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 MEP_CHECKS = (
@@ -124,7 +124,7 @@ def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[
                     "imported_from_other_host_output": False,
                 }
                 if family == "coordinated_mep_building":
-                    validation_checks = MEP_CHECKS
+                    validation_checks = tuple(sorted(ARCHITECTURE_CHECKS)) + MEP_CHECKS
                 elif family == "mechanical_component_assembly":
                     validation_checks = (
                         "dimensioned_geometry_matches_reference",
@@ -132,7 +132,7 @@ def _paired_evidence_records(split: str, family_counts: dict[str, int]) -> list[
                         "native_geometry_or_feature_structure_is_valid",
                     )
                 else:
-                    validation_checks = ()
+                    validation_checks = tuple(sorted(ARCHITECTURE_CHECKS))
                 records.append({
                     "record_id": f"{group_id}-{host}",
                     "split": split,
@@ -268,6 +268,11 @@ class Phase3TrainingBudgetTests(unittest.TestCase):
         self.assertTrue(contract["same_reference_bundle_required_for_architecture_and_mep"])
         self.assertTrue(contract["independent_native_reconstruction_in_all_four_hosts_required"])
         self.assertTrue(contract["engineering_reference_images_not_required_for_edit_undo_recovery"])
+        self.assertTrue(contract["door_window_wall_host_and_room_adjacency_verification_required"])
+        self.assertEqual(
+            contract["required_architecture_validation_checks"],
+            sorted(ARCHITECTURE_CHECKS),
+        )
 
     def test_accepts_full_run_manifest_with_verified_artifact_hashes_and_sidecar_pairing(self):
         with tempfile.TemporaryDirectory() as temp:
