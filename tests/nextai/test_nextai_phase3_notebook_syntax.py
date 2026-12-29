@@ -13,7 +13,7 @@ NOTEBOOK = (
     / "kaggle-operator-phase3-6000"
     / "nextai_phase3_native_operator_6000.ipynb"
 )
-EXPECTED_SOURCE_COMMIT = "940be2f032be5c9146fb6c599bf38235156b18ea"
+EXPECTED_SOURCE_COMMIT = "53290653f664ee31f679680a1b2efbb7614259b7"
 
 
 def cell_source(notebook: dict, index: int) -> str:
@@ -69,6 +69,10 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         self.assertNotIn("--native-acceptance-gate", cell6)
 
         self.assertIn("phase3_native_execution_evidence_claimed", cell7)
+        sft_source = (ROOT / "training" / "nextai" / "operator_phase3" / "prepare_action_plan_sft.py").read_text(encoding="utf-8")
+        self.assertIn("requires_clarification", sft_source)
+        self.assertIn("mutation_permitted", sft_source)
+        self.assertIn("clarification_questions", sft_source)
         self.assertIn("NOT_EXECUTED_PLANNING_ONLY", (ROOT / "training" / "nextai" / "operator_phase3" / "prepare_action_plan_sft.py").read_text(encoding="utf-8"))
         self.assertIn("native_connector_acceptance_gate_sha256", (ROOT / "training" / "nextai" / "train_nextai.py").read_text(encoding="utf-8"))
 
