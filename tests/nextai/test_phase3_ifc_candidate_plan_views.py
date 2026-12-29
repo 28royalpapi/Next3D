@@ -33,6 +33,15 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
         ]
         self.assertEqual(len(VIEWS._deduplicate_segments(segments)), 2)
 
+    def test_architecture_defaults_to_horizontal_section_and_can_use_explicit_footprint(self):
+        self.assertEqual(VIEWS._resolve_view_mode("architecture"), "section")
+        self.assertEqual(VIEWS._resolve_view_mode("mep"), "footprint")
+        self.assertEqual(VIEWS._resolve_view_mode("architecture", "footprint"), "footprint")
+        with self.assertRaisesRegex(ValueError, "reserved for architecture"):
+            VIEWS._resolve_view_mode("mep", "section")
+        with self.assertRaisesRegex(ValueError, "Unsupported IFC review view mode"):
+            VIEWS._resolve_view_mode("architecture", "elevation")
+
     def test_extracts_project_slug_from_registry_url(self):
         candidate = {
             "id": "ifc-bench-duplex-twin-houses",
