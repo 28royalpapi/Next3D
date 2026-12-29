@@ -488,12 +488,26 @@ def _create_native_staircase(App, Part, doc, *, stair_spec: Mapping[str, Any],
             f"The stair core ({well_width:.0f} × {well_depth:.0f} mm) is smaller than the "
             f"{stair_type} stair geometry ({footprint['width_mm']:.0f} × {footprint['depth_mm']:.0f} mm)."
         )
-    for level_name, level in (("source", source_level), ("upper", upper_level)):
-        plate = level["floor_plate"]
-        if (x < plate["x_mm"] - 1e-6 or y < plate["y_mm"] - 1e-6 or
-            x + well_width > plate["x_mm"] + plate["width_mm"] + 1e-6 or
-            y + well_depth > plate["y_mm"] + plate["depth_mm"] + 1e-6):
-            raise NativeBuildingError(f"The stair opening does not fit wholly inside the {level_name} floor plate.")
+    source_plate = source_level["floor_plate"]
+    if (x < source_plate["x_mm"] - 1e-6 or y < source_plate["y_mm"] - 1e-6 or
+        x + well_width > source_plate["x_mm"] + source_plate["width_mm"] + 1e-6 or
+        y + well_depth > source_plate["y_mm"] + source_plate["depth_mm"] + 1e-6):
+        raise NativeBuildingError("The staircase footprint does not fit wholly inside the lower floor plate.")
+    slab_opening = stair_spec.get("slab_opening_rect", well)
+    if not isinstance(slab_opening, Mapping):
+        raise NativeBuildingError("A separate slab_opening_rect must be confirmed.")
+    opening_x = float(slab_opening.get("x_mm", -1))
+    opening_y = float(slab_opening.get("y_mm", -1))
+    opening_width = float(slab_opening.get("width_mm", 0))
+    opening_depth = float(slab_opening.get("depth_mm", 0))
+    if opening_x < x - 1e-6 or opening_y < y - 1e-6 or opening_width <= 0 or opening_depth <= 0 or
+        opening_x + opening_width > x + well_width + 1e-6 or opening_y + opening_depth > y + well_depth + 1e-6:
+        raise NativeBuildingError("The upper slab opening must be positive and contained within the staircase footprint.")
+    upper_plate = upper_level["floor_plate"]
+    if (opening_x < upper_plate["x_mm"] - 1e-6 or opening_y < upper_plate["y_mm"] - 1e-6 or
+        opening_x + opening_width > upper_plate["x_mm"] + upper_plate["width_mm"] + 1e-6 or
+        opening_y + opening_depth > upper_plate["y_mm"] + upper_plate["depth_mm"] + 1e-6):
+        raise NativeBuildingError("The upper slab opening does not fit inside the upper floor plate.")
 
     base_z = float(source_level["finished_floor_elevation_mm"])
     riser = float(option["riser_height_mm"])
@@ -783,24 +797,43 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
 
     openings_by_upper: dict[str, list[Mapping[str, float]]] = {}
     for upper_id, stair in stair_by_upper.items():
-        opening = stair.get("stairwell_rect")
-        if not isinstance(opening, Mapping):
+        footprint = stair.get("stairwell_rect")
+        if not isinstance(footprint, Mapping):
             raise NativeBuildingError(f"Staircase to '{upper_id}' requires a confirmed stairwell_rect.")
-        rect = {
+        footprint_rect = {
+            "x_mm": float(footprint.get("x_mm", -1)), "y_mm": float(footprint.get("y_mm", -1)),
+            "width_mm": float(footprint.get("width_mm", 0)), "depth_mm": float(footprint.get("depth_mm", 0)),
+        }
+        opening = stair.get("slab_opening_rect", footprint)
+        if not isinstance(opening, Mapping):
+            raise NativeBuildingError(f"Staircase to '{upper_id}' requires a confirmed slab_opening_rect.")
+        opening_rect = {
             "x_mm": float(opening.get("x_mm", -1)), "y_mm": float(opening.get("y_mm", -1)),
             "width_mm": float(opening.get("width_mm", 0)), "depth_mm": float(opening.get("depth_mm", 0)),
         }
-        if rect["x_mm"] < 0 or rect["y_mm"] < 0 or rect["width_mm"] <= 0 or rect["depth_mm"] <= 0:
-            raise NativeBuildingError("A staircase opening must have a non-negative origin and positive dimensions.")
+        for label, rect in (("staircase footprint", footprint_rect), ("slab opening", opening_rect)):
+            if rect["x_mm"] < 0 or rect["y_mm"] < 0 or rect["width_mm"] <= 0 or rect["depth_mm"] <= 0:
+                raise NativeBuildingError(f"The {label} must have a non-negative origin and positive dimensions.")
+        if (opening_rect["x_mm"] < footprint_rect["x_mm"] - 1e-6 or
+            opening_rect["y_mm"] < footprint_rect["y_mm"] - 1e-6 or
+            opening_rect["x_mm"] + opening_rect["width_mm"] > footprint_rect["x_mm"] + footprint_rect["width_mm"] + 1e-6 or
+            opening_rect["y_mm"] + opening_rect["depth_mm"] > footprint_rect["y_mm"] + footprint_rect["depth_mm"] + 1e-6):
+            raise NativeBuildingError("The upper slab opening must fit inside the stair circulation footprint.")
+        lower = next(level for level in stack["levels"] if level["level_id"] == str(stair["source_level_id"]))
         upper = next(level for level in stack["levels"] if level["level_id"] == upper_id)
+        lower_plate = lower["floor_plate"]
+        if (footprint_rect["x_mm"] < lower_plate["x_mm"] - 1e-6 or footprint_rect["y_mm"] < lower_plate["y_mm"] - 1e-6 or
+            footprint_rect["x_mm"] + footprint_rect["width_mm"] > lower_plate["x_mm"] + lower_plate["width_mm"] + 1e-6 or
+            footprint_rect["y_mm"] + footprint_rect["depth_mm"] > lower_plate["y_mm"] + lower_plate["depth_mm"] + 1e-6):
+            raise NativeBuildingError(f"Lower floor '{stair['source_level_id']}' does not contain the staircase footprint.")
         plate = upper["floor_plate"]
-        if (rect["x_mm"] < plate["x_mm"] - 1e-6 or rect["y_mm"] < plate["y_mm"] - 1e-6 or
-            rect["x_mm"] + rect["width_mm"] > plate["x_mm"] + plate["width_mm"] + 1e-6 or
-            rect["y_mm"] + rect["depth_mm"] > plate["y_mm"] + plate["depth_mm"] + 1e-6):
-            raise NativeBuildingError(f"Upper floor '{upper_id}' does not contain the stair opening.")
-        if any(v["upper_level_id"] == upper_id and _rectangles_overlap(rect, v["rect"]) for v in stack["voids"]):
-            raise NativeBuildingError("A staircase opening overlaps a separate open-to-below void.")
-        openings_by_upper.setdefault(upper_id, []).append(rect)
+        if (opening_rect["x_mm"] < plate["x_mm"] - 1e-6 or opening_rect["y_mm"] < plate["y_mm"] - 1e-6 or
+            opening_rect["x_mm"] + opening_rect["width_mm"] > plate["x_mm"] + plate["width_mm"] + 1e-6 or
+            opening_rect["y_mm"] + opening_rect["depth_mm"] > plate["y_mm"] + plate["depth_mm"] + 1e-6):
+            raise NativeBuildingError(f"Upper floor '{upper_id}' does not contain the slab stair opening.")
+        if any(v["upper_level_id"] == upper_id and _rectangles_overlap(opening_rect, v["rect"]) for v in stack["voids"]):
+            raise NativeBuildingError("A staircase slab opening overlaps a separate open-to-below void.")
+        openings_by_upper.setdefault(upper_id, []).append(opening_rect)
 
     App, Draft, Arch = _freecad_modules()
     import Part
