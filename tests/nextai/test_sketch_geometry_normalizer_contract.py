@@ -18,17 +18,16 @@ class SketchGeometryNormalizerContractTests(unittest.TestCase):
         self.assertIn("? NumberValue(item, property, minimum, maximum)", helper)
         self.assertNotIn("? Number(item, property, minimum, maximum)", helper)
 
-    def test_scalar_and_object_numeric_helpers_have_distinct_signatures(self):
-        self.assertIn(
-            "private static double Number(JsonElement value, string property, double minimum, double maximum)",
-            self.source,
-        )
+    def test_scalar_numeric_validator_is_single_and_consistently_used(self):
         self.assertIn(
             "private static double NumberValue(JsonElement item, string field, double minimum, double maximum)",
             self.source,
         )
-        self.assertEqual(self.source.count("private static double Number("), 1)
         self.assertEqual(self.source.count("private static double NumberValue("), 1)
+        self.assertEqual(self.source.count("private static double Number("), 0)
+        self.assertIn("return NumberValue(item, property, minimum, maximum);", self.source)
+        self.assertIn("NumberValue(value[0], field + \"[0]\"", self.source)
+        self.assertIn("NumberValue(value[1], field + \"[1]\"", self.source)
 
 
 if __name__ == "__main__":
