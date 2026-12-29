@@ -160,6 +160,48 @@ def _storey_assignments(model):
     return storeys, assigned
 
 
+def _distribution_system_catalogue(model):
+    """Summarise actual IFC distribution-system groups and port relationships."""
+    groups = defaultdict(list)
+    for relation in model.by_type("IfcRelAssignsToGroup"):
+        group = getattr(relation, "RelatingGroup", None)
+        if group is not None:
+            groups[group.id()].extend(list(getattr(relation, "RelatedObjects", None) or []))
+
+    systems = []
+    for system in model.by_type("IfcDistributionSystem"):
+        members = {member.id(): member for member in groups.get(system.id(), [])}
+        type_counts = defaultdict(int)
+        for member in members.values():
+            try:
+                type_counts[member.is_a()] += 1
+            except Exception:
+                type_counts["Unknown"] += 1
+        systems.append({
+            "step_id": system.id(),
+            "name": getattr(system, "Name", None),
+            "long_name": getattr(system, "LongName", None),
+            "description": getattr(system, "Description", None),
+            "object_type": getattr(system, "ObjectType", None),
+            "predefined_type": str(getattr(system, "PredefinedType", None)),
+            "assigned_member_count": len(members),
+            "assigned_member_type_counts": dict(sorted(type_counts.items())),
+        })
+
+    connect_ports = model.by_type("IfcRelConnectsPorts")
+    port_to_element = model.by_type("IfcRelConnectsPortToElement")
+    return {
+        "distribution_system_count": len(systems),
+        "systems": sorted(systems, key=lambda item: (item["name"] or "", item["step_id"])),
+        "port_connection_relationship_count": len(connect_ports),
+        "port_to_element_relationship_count": len(port_to_element),
+        "not_a_connectivity_certification": (
+            "Counts reflect IFC relationships only; they do not prove flow continuity, "
+            "system completeness, sizing, hydraulic balance or engineering correctness."
+        ),
+    }
+
+
 def _geometry_for_storey(ifcopenshell, model, products, storey, discipline: str):
     settings = ifcopenshell.geom.settings()
     settings.set(settings.USE_WORLD_COORDS, True)
@@ -298,6 +340,7 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
         raise ValueError(f"Candidate {candidate_id} has no immutable source revision")
 
     results = []
+    source_model_summaries = []
     with tempfile.TemporaryDirectory(prefix="nextai-ifc-views-") as temp_dir:
         temp = Path(temp_dir)
         for source_model in candidate.get("source_models", []):
@@ -314,6 +357,18 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
             discipline = "architecture" if source_model.get("discipline") == "architecture" else "mep"
             model = _load_model(ifcopenshell, local_path)
             storeys, assignments = _storey_assignments(model)
+            source_model_summary = {
+                "file": file_name,
+                "discipline": discipline,
+                "source_sha256": source_digest,
+                "ifc_schema": getattr(model, "schema", None),
+                "storey_names": sorted(
+                    (getattr(storey, "Name", None) or "") for storey in storeys.values()
+                ),
+            }
+            if discipline == "mep":
+                source_model_summary["distribution_systems"] = _distribution_system_catalogue(model)
+            source_model_summaries.append(source_model_summary)
             for storey_id, storey in sorted(storeys.items(), key=lambda item: float(item[1].Elevation or 0.0)):
                 products = assignments.get(storey_id, [])
                 if not products:
@@ -360,6 +415,7 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
         "source_revision": revision,
         "ifcopenshell_version": ifcopenshell.version,
         "status": "MODEL_DERIVED_VIEWS_GENERATED_REVIEW_REQUIRED",
+        "source_models": source_model_summaries,
         "views": results,
         "positive_training_eligible": False,
         "not_proven": [
