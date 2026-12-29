@@ -131,7 +131,7 @@ END-ISO-10303-21;"""
         self.assertEqual(catalogue["systems_linked_to_building_count"], 1)
         self.assertEqual(catalogue["buildings_linked_to_systems"], ["DigitalHub"])
 
-    def test_rejects_truncated_ifc_files):
+    def test_rejects_truncated_ifc_files(self):
         with self.assertRaisesRegex(ValueError, "truncated"):
             AUDITOR.parse_ifc_text(FIXTURE.replace("END-ISO-10303-21;", ""), "truncated.ifc")
 
