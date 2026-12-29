@@ -18,6 +18,7 @@ internal static class Program
     private const string ServerVersion = "0.1.0";
     private const int MaximumMessageCharacters = 1_000_000;
     private const int MaximumArgumentCharacters = 64 * 1024;
+    private static readonly JsonDocument EmptyObject = JsonDocument.Parse("{}");
 
     private static string LocalNextAiRoot
     {
@@ -141,7 +142,7 @@ internal static class Program
             JsonElement arguments = parameters.TryGetProperty("arguments", out JsonElement args) &&
                 args.ValueKind == JsonValueKind.Object
                     ? args
-                    : JsonDocument.Parse("{}").RootElement.Clone();
+                    : EmptyObject.RootElement;
             try
             {
                 object value = CallTool(name, arguments);
@@ -488,7 +489,11 @@ internal static class Program
     private static object RecentNativeReceipts(string host, int limit)
     {
         if (limit is < 1 or > 20) throw new ArgumentOutOfRangeException(nameof(limit));
-        var receipts = HostHandoffStore.ReadRecentNativeActionReceipts(host, documentId: null, limit);
+        using JsonDocument? status = HostHandoffStore.ReadConnectorStatus(host, maxAgeSeconds: 30);
+        if (status is null)
+            return new { host_id = host, count = 0, receipts = Array.Empty<JsonElement>() };
+        string documentId = GetString(status.RootElement, "document_id");
+        var receipts = HostHandoffStore.ReadRecentNativeActionReceipts(host, documentId, maxCount: limit);
         return new { host_id = host, count = receipts.Count, receipts };
     }
 
