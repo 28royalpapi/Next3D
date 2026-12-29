@@ -558,13 +558,34 @@ internal static class Program
                     host = tool.HostId,
                     application_version = tool.ApplicationVersion,
                     tool_id = tool.ToolId,
-                    description = tool.Description,
+                    description = NativeToolGuidance(tool.ToolId) + tool.Description,
                     keywords = CapabilityKeywords(tool.ToolId, tool.Description),
                     read_only = tool.ReadOnly,
                     schema_sha256 = tool.SchemaHash,
-                    input_schema = tool.Schema
+                    input_schema = tool.Schema,
+                    callable_via_mcp_tools_list = true
                 }).ToArray()
             }).ToArray();
+
+        var observedUiCatalogues = new List<object>();
+        IEnumerable<string> hostsToInspect = host.Length == 0 ? Hosts : new[] { host };
+        foreach (string hostId in hostsToInspect)
+        {
+            using JsonDocument? status = HostHandoffStore.ReadConnectorStatus(hostId, maxAgeSeconds: 30);
+            if (status is null) continue;
+            JsonElement root = status.RootElement;
+            if (!root.TryGetProperty("native_ui_catalog", out JsonElement observed) ||
+                observed.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) continue;
+            observedUiCatalogues.Add(new
+            {
+                host = hostId,
+                application_version = GetString(root, "application_version"),
+                execution_eligible = false,
+                note = "Read-only observation of visible ribbon/menu/toolbar controls. These labels are context only and are not callable MCP tools or permission to click/execute.",
+                controls = observed.Clone()
+            });
+        }
+
         return new
         {
             schema_version = "nextai.native-capability-catalog.v1",
@@ -572,7 +593,8 @@ internal static class Program
             approval_boundary = "NextAI Desktop local Windows approval",
             total_tool_count = tools.Count,
             connected_hosts = tools.Select(tool => tool.HostId).Distinct(StringComparer.Ordinal).ToArray(),
-            groups
+            groups,
+            observed_ui_catalogues = observedUiCatalogues
         };
     }
 
