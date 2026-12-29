@@ -104,6 +104,15 @@ Every host plan below is a separate native plan. Exact live versions, runtime to
 | FreeCAD | `freecad.inspect_document`, then multi-storey building path | Adapter exposes single-storey `freecad.create_floor_plan`; separate `build_multistorey_building` supports 2–100 levels with independent floor plans, floor plates, checked slab solids, voids/open-to-below and native checked stair solids. Roof solids and TechDraw elevations are conditional on an approved roof specification. | Current solid stair types are straight, dog-leg and half-turn; quarter-turn/spiral solids remain gated. The source's winder stair/well geometry must be verified against the supported footprint before selecting one. |
 | BIMCraft | Live MCP `tools/list` and `list_commands`; then `bimcraft.create_floor_plan` | Runtime-discovered command builder requires level, type, wall, floor and room capabilities with live parameter schemas; it can dry-run, execute and inspect the model after execution. | No command ID is assumed. Stair, roof, openings, family/type and elevation commands must be found in the running app catalogue and checked against exact schemas before they can appear in a plan. |
 
+A read-only inspection preflight is now explicitly specified before any reconstruction call:
+
+- **AutoCAD:** `autocad.inspect_drawing({})`, schema version `autocad-native-api-1.1.0`, with the source-defined object-only/empty-properties JSON Schema.
+- **Revit:** `revit.inspect_project({})`, schema version `revit-native-api-1.0.0`, with the same object-only/empty-properties schema.
+- **FreeCAD:** `freecad.inspect_document({})`, schema version `freecad-draft-api-1.1.0`, with the same object-only/empty-properties schema.
+- **BIMCraft:** discover and invoke only the live read-only `desktop_context`, `inspect_model` and `list_commands` MCP tools after `tools/list`; schemas and version are captured from that live server.
+
+These are source-code-grounded read-only inspection steps, not completed desktop observations. Exact installed app/server versions, session/document identities and actual live schema SHA-256 values still must be captured from each user's running host session. No mutating create-floor-plan action is authorised by this draft.
+
 All four host pathways use independent native calls. The intended level elevations are source-derived at 0 and 3,048 mm, but the common plan origin, geometry schedule and exact native types remain review gates. The source's annotated 16 risers at 7.5 in, 10 in typical tread, 7.5 in typical riser, 6 in minimum winder depth and 80 in minimum clear are retained as requirements. Do not substitute a generic dog-leg/half-turn merely because that is the available host tool if it fails to match the source winder.
 
 ## Scope boundary
