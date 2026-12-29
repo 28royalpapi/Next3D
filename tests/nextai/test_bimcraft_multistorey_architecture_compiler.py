@@ -78,7 +78,6 @@ class BimCraftMultiStoreyArchitectureCompilerTests(unittest.TestCase):
         self.assertIn('route.TryGetProperty("run_path"', self.mcp)
         self.assertIn('stair["native_path"] = runPath.Clone()', self.mcp)
         self.assertIn('host is "freecad" or "bimcraft"', self.mcp)
-        self.assertIn('"roof" =', self.mcp) if False else None
         self.assertIn('host == "bimcraft" ? "bimcraft.create_floor_plan"', self.mcp)
 
     def test_portable_schema_defines_the_bimcraft_run_path_without_host_specific_fields(self):
