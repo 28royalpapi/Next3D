@@ -79,3 +79,35 @@ The first 80,000 bytes of the 9,022,255-byte `arc.ifc` file identify IFC4, Autod
 The exact inspection scope and source object references are also recorded against the relevant entries in `reference_source_registry.v1.json`.
 
 **Important:** none of this inspection creates approved reference images or planning targets. The next admission step remains reproducible model-view extraction, full source-model checks for the selected scope, human visual approval, and separately authored four-host native action plans.
+
+
+## Complete Duplex IFC audit — CI run 52452363696
+
+The repository now contains a repeatable, dependency-free IFC STEP source auditor at `training/nextai/operator_phase3/audit_ifc_source_models.py`, plus six parser/negative tests and a GitHub Actions job. The job downloaded both full source files from the immutable IFC-Bench revision and generated the report artifact:
+
+- [CI run 52452363696](https://github.com/28royalpapi/Next3D/actions/runs/52452363696) — PASS, including compile, all six tests, complete pinned source download, STEP parse and report upload.
+- [Audit report artifact](https://github.com/28royalpapi/Next3D/actions/runs/52452363696/artifacts/18116000000) — if the artifact link is not resolvable, use the CI run's Artifacts section.
+
+### Source-file identities
+
+| Source file | Bytes | SHA-256 | IFC schema | Parsed entities |
+|---|---:|---|---|---:|
+| `arc.ifc` | 1,656,153 | `707a032566dee8e969a44d95509be46d646440e2443624709f8d3ae2b45f4656` | IFC2X3 | 27,529 |
+| `mep.ifc` | 11,129,368 | `285f85de4424416ba6bade121588dbe0ae278fb4fdb0f4b782051cfdc7c92972` | IFC2X3 | 195,586 |
+
+Both declare METRE as the active length unit.
+
+### Cross-file storey mapping and direct containment
+
+| Storey | Elevation | Architecture direct assignments | Combined MEP direct assignments |
+|---|---:|---:|---:|
+| Foundation (`T/FDN`) | −1.25 m | 14 | no storey record |
+| Level 1 | 0.0 m | 52 | 419 |
+| Level 2 | 3.1 m | 73 | 339 |
+| Roof | 6.0 m | 7 | 1 |
+
+The two files use matching Level 1, Level 2 and Roof elevations within floating-point precision. The architecture file has 21 spaces, 56 standard walls, 14 doors, 24 windows and 2 stairs. The combined MEP file has 427 flow segments, 358 flow fittings, 14 flow controllers and 42 spaces.
+
+**Important limit:** direct IFC containment counts and matching elevations do not certify solid geometry, element alignment, service connectivity or engineering correctness. The MEP content is a single combined MEP export; this audit does not classify it as separate electrical, plumbing and HVAC drawings. It is therefore a much more useful two-storey source candidate, but it does **not** satisfy the eight-sheet coordinated MEP training gate.
+
+The complete source facts and exact hashes are recorded in the candidate's `raw_source_inspection` registry entry. Positive training eligibility remains false pending geometry/visual review, approved extracted views, and independently reviewed host-specific action plans.
