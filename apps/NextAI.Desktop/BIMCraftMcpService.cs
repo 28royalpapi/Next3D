@@ -892,7 +892,11 @@ public sealed class BIMCraftMcpService : IDisposable
             throw new InvalidDataException("BIMCraft slab opening/void must be a finite rectangle fully inside its upper floor plate.");
         string key = string.Join("|", new[] { x, y, width, depth }.Select(value => value.ToString("0.###", CultureInfo.InvariantCulture)));
         if (!keysByLevel[levelId].Add(key)) return;
-        openingsByLevel[levelId].Add(RectanglePoints(x, y, width, depth));
+        openingsByLevel[levelId].Add(new[]
+        {
+            new[] { x, y }, new[] { x + width, y },
+            new[] { x + width, y + depth }, new[] { x, y + depth }
+        });
     }
 
     private static void AddEdge(
