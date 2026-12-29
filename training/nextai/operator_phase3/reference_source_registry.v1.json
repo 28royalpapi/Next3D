@@ -1614,6 +1614,63 @@
       "status": "CANDIDATE_PENDING_SOURCE_MODEL_INSPECTION_AND_USER_VISUAL_REVIEW",
       "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
       "positive_training_eligible": false
+    },
+    {
+      "id": "ifc-bench-west-riverside-hospital-ifc4-four-discipline",
+      "source": "IFC-Bench / Wawan Solihin; OpenIFC Model Repository, University of Auckland",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/west_riverside_hospital",
+      "source_model_url": "https://openifcmodel.cs.auckland.ac.nz/",
+      "source_revision": "ebacaf2de71cedd7226897497fcdf8b143c5b66f",
+      "license": "CC BY 3.0 Unported stated in projects/west_riverside_hospital/license.txt. Attribution required to Solihin, W. West Riverside Hospital IFC Models, OpenIFC Model Repository, University of Auckland.",
+      "source_group_description": "Four-discipline IFC4 subset of the West Riverside Hospital source family: architecture, mechanical/HVAC, plumbing and electrical. Candidate for evaluating a same-building multi-discipline storey subset; not original 2D drawing sheets.",
+      "media_type": "four separate IFC4 discipline models from one hospital project; model-derived view candidate only",
+      "source_models": [
+        {
+          "file": "arc_ifc4.ifc",
+          "discipline": "architecture",
+          "schema": "IFC4",
+          "bytes": 80937122,
+          "lfs_oid": "72818a3ba1105bc2007ba4335a796af94406235b"
+        },
+        {
+          "file": "mech_ifc4.ifc",
+          "discipline": "mechanical_hvac",
+          "schema": "IFC4",
+          "bytes": 73047260,
+          "lfs_oid": "a350cbdac127c629512aff4109ca5a7d77f4e5a0"
+        },
+        {
+          "file": "plumb_ifc4.ifc",
+          "discipline": "plumbing",
+          "schema": "IFC4",
+          "bytes": 23762808,
+          "lfs_oid": "a665035dd45e08a44f90dc2c587d55db8f30eb6c"
+        },
+        {
+          "file": "elec_ifc4.ifc",
+          "discipline": "electrical",
+          "schema": "IFC4",
+          "bytes": 4435308,
+          "lfs_oid": "81af2f9a322ebec72390a7687f3138559da483c5"
+        }
+      ],
+      "core_discipline_model_bytes": 182182498,
+      "expected_review_questions": [
+        "Which storey IDs/elevations are shared by architecture, mechanical/HVAC, plumbing and electrical?",
+        "Do all four models share the same spatial/map conversion and XY registration?",
+        "Can a coherent per-discipline view be extracted with enough room/background context to review?",
+        "Which services have named systems and port connectivity in the selected common levels?"
+      ],
+      "known_limitations": [
+        "This is a hospital BIM source, not a residential example or source-authored 2D drawing package.",
+        "The four discipline models cover different numbers of levels; a common level intersection and XY alignment must be proven before pairing.",
+        "The source model card reports no IfcSpace elements; room labels and room semantics cannot be assumed.",
+        "Only the IFC4 variants are selected here to avoid mixing schemas; the IFC2X3 files are intentionally excluded from this candidate subset.",
+        "Derived views are not positive planning data unless separately reviewed and admitted."
+      ],
+      "status": "CANDIDATE_PENDING_PINNED_SOURCE_AUDIT_AND_COMMON_LEVEL_ALIGNMENT",
+      "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
+      "positive_training_eligible": false
     }
   ],
   "bimcraft_and_revit_notes": {
