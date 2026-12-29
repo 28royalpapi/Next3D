@@ -116,7 +116,7 @@ END-ISO-10303-21;"""
         system = result["system_catalogue"]["systems"][0]
         self.assertEqual(system["entity_type"], "IFCDISTRIBUTIONSYSTEM")
         self.assertEqual(system["name"], "Heating distribution")
-        self.assertEqual(system["predefined_type"], ".HEATING.")
+        self.assertEqual(system["predefined_type"], "HEATING")
         self.assertEqual(system["assigned_member_count"], 1)
         self.assertEqual(system["assigned_member_entity_counts"], {"IFCFLOWSEGMENT": 1})
 
