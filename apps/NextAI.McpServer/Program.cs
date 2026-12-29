@@ -899,22 +899,22 @@ internal static class Program
         string host, JsonElement model, IEnumerable<string> requestedMep)
     {
         var sections = new List<string>();
-        if (model.TryGetProperty("vertical_circulation", out JsonElement circulation) &&
-            circulation.ValueKind == JsonValueKind.Array && circulation.GetArrayLength() > 0)
-            sections.Add("vertical_circulation");
-        if (model.TryGetProperty("roof", out JsonElement roof) && roof.ValueKind == JsonValueKind.Object)
-            sections.Add("roof");
-        if (model.TryGetProperty("levels", out JsonElement levels) && levels.ValueKind == JsonValueKind.Array &&
-            levels.EnumerateArray().Any(level =>
-                level.TryGetProperty("voids", out JsonElement voids) &&
-                voids.ValueKind == JsonValueKind.Array && voids.GetArrayLength() > 0))
-            sections.Add("levels[].voids");
-        if (model.TryGetProperty("three_dimensional_intent", out JsonElement design3d) &&
-            design3d.ValueKind == JsonValueKind.Object &&
-            GetString(design3d, "mode") != "two_dimensional_drawing")
-            sections.Add("three_dimensional_intent");
         if (host is "autocad" or "revit")
         {
+            if (model.TryGetProperty("vertical_circulation", out JsonElement circulation) &&
+                circulation.ValueKind == JsonValueKind.Array && circulation.GetArrayLength() > 0)
+                sections.Add("vertical_circulation");
+            if (model.TryGetProperty("roof", out JsonElement roof) && roof.ValueKind == JsonValueKind.Object)
+                sections.Add("roof");
+            if (model.TryGetProperty("levels", out JsonElement levels) && levels.ValueKind == JsonValueKind.Array &&
+                levels.EnumerateArray().Any(level =>
+                    level.TryGetProperty("voids", out JsonElement voids) &&
+                    voids.ValueKind == JsonValueKind.Array && voids.GetArrayLength() > 0))
+                sections.Add("levels[].voids");
+            if (model.TryGetProperty("three_dimensional_intent", out JsonElement design3d) &&
+                design3d.ValueKind == JsonValueKind.Object &&
+                GetString(design3d, "mode") != "two_dimensional_drawing")
+                sections.Add("three_dimensional_intent");
             if (model.TryGetProperty("roof", out JsonElement hostRoof) &&
                 hostRoof.ValueKind == JsonValueKind.Object &&
                 !string.IsNullOrWhiteSpace(GetString(hostRoof, "type")))
@@ -1107,16 +1107,19 @@ internal static class Program
         {
             architectureExecutionProfile = new
             {
-                mode = "live_bimcraft_command_catalogue_partial_building",
-                live_tool_ids = live.Select(tool => tool.ToolId).ToArray(),
-                native_levels_walls_floors_rooms = new[] { "level", "wall", "floor", "room" }
+                mode = "native_bimcraft_multistorey_command_script",
+                live_tool_ids = architectureNativeTools.Select(tool => tool.ToolId).ToArray(),
+                native_levels_walls_floors_rooms = new[] { "level", "type", "wall", "floor", "room" }
                     .All(id => bimCraftCommandsById.ContainsKey(id)),
                 native_door_window_commands = new[] { "door", "window" }
                     .Where(id => bimCraftCommandsById.ContainsKey(id)).ToArray(),
                 native_stair_command_discovered = bimCraftCommandsById.ContainsKey("stair"),
                 native_roof_command_discovered = bimCraftCommandsById.ContainsKey("roof"),
-                native_stair_roof_void_compiler = false,
-                execution_limit = "BIMCraft exposes live building commands and a multi-level plan route, but the shared compiler does not yet map stairs, slab openings/voids or roof into its generated script."
+                native_stair_slab_opening_roof_compiler = compiledArchitecture is not null &&
+                    bimCraftCommandsById.ContainsKey("stair") &&
+                    bimCraftCommandsById.ContainsKey("roof"),
+                required_confirmed_stair_inputs = new[] { "vertical_circulation[].run_path.start_mm", "vertical_circulation[].run_path.end_mm", "vertical_circulation[].run_path.landings" },
+                execution_limit = "BIMCraft compiles native levels, walls, floors, rooms, hosted openings, stairs, slab holes and flat/gable roofs through its live undoable command catalogue; a confirmed stair run_path is required. Native save/close/reopen acceptance remains separate."
             };
         }
 
@@ -1672,13 +1675,13 @@ internal static class Program
             if (unsupported.Length > 0)
                 throw new InvalidDataException("The current Revit building-plan builder does not create these requested objects: " + string.Join(", ", unsupported));
         }
-        else if (host == "freecad")
+        else if (host is "freecad" or "bimcraft")
         {
             if (mode == "two_dimensional_drawing")
-                throw new InvalidDataException("The FreeCAD multi-storey building route is a native 3D geometry route; choose three_dimensional_massing or native_parametric_model.");
+                throw new InvalidDataException($"The {host} multi-storey building route is a native 3D geometry route; choose three_dimensional_massing or native_parametric_model.");
             string[] unsupported = objects.Where(x => x is "ducts" or "pipes" or "cable_trays" or "conduits" or "equipment").ToArray();
             if (unsupported.Length > 0)
-                throw new InvalidDataException("The FreeCAD multi-storey building route does not generate these MEP/equipment objects yet: " + string.Join(", ", unsupported));
+                throw new InvalidDataException($"The {host} multi-storey architectural route does not generate these MEP/equipment objects yet: " + string.Join(", ", unsupported));
         }
 
         if (!model.TryGetProperty("building", out JsonElement building) ||
@@ -1818,6 +1821,56 @@ internal static class Program
                 ["tread_depth_mm"] = route.TryGetProperty("tread_depth_mm", out JsonElement tread) ? tread.GetDouble() : 280,
                 ["landing_depth_mm"] = route.TryGetProperty("landing_depth_mm", out JsonElement landing) ? landing.GetDouble() : clearWidth
             };
+            if (host == "bimcraft")
+            {
+                if (!route.TryGetProperty("run_path", out JsonElement runPath) ||
+                    runPath.ValueKind != JsonValueKind.Object ||
+                    !runPath.TryGetProperty("start_mm", out JsonElement startPoint) ||
+                    !runPath.TryGetProperty("end_mm", out JsonElement endPoint) ||
+                    startPoint.ValueKind != JsonValueKind.Array || startPoint.GetArrayLength() != 2 ||
+                    endPoint.ValueKind != JsonValueKind.Array || endPoint.GetArrayLength() != 2)
+                    throw new InvalidDataException(
+                        $"BIMCraft staircase '{GetString(route, "id")}' requires run_path.start_mm and run_path.end_mm. The stairwell rectangle does not define flight orientation.");
+
+                double sx = startPoint[0].GetDouble(), sy = startPoint[1].GetDouble();
+                double ex = endPoint[0].GetDouble(), ey = endPoint[1].GetDouble();
+                bool InsideFootprint(double x, double y) =>
+                    double.IsFinite(x) && double.IsFinite(y) &&
+                    x >= footprintRect["x_mm"] - 1.0 && y >= footprintRect["y_mm"] - 1.0 &&
+                    x <= footprintRect["x_mm"] + footprintRect["width_mm"] + 1.0 &&
+                    y <= footprintRect["y_mm"] + footprintRect["depth_mm"] + 1.0;
+                if (!InsideFootprint(sx, sy) || !InsideFootprint(ex, ey) ||
+                    Math.Abs(sx - ex) + Math.Abs(sy - ey) < 900)
+                    throw new InvalidDataException(
+                        $"BIMCraft staircase '{GetString(route, "id")}' run_path must have distinct confirmed points inside its stairwell footprint.");
+
+                if (!runPath.TryGetProperty("landings", out JsonElement landingPaths) ||
+                    landingPaths.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException(
+                        $"BIMCraft staircase '{GetString(route, "id")}' requires an explicit run_path.landings array (use [] for a straight stair).");
+                int maximumRisers = (int)Math.Ceiling(
+                    (RequiredFiniteNumber(levels[upperIndex], "elevation_mm", 0, 1000000) -
+                     RequiredFiniteNumber(levels[lowerIndex], "elevation_mm", 0, 1000000)) / 180.0);
+                foreach (JsonElement landingPath in landingPaths.EnumerateArray())
+                {
+                    int afterRisers = landingPath.TryGetProperty("after_risers", out JsonElement afterNode)
+                        ? afterNode.GetInt32() : 0;
+                    int turnDegrees = landingPath.TryGetProperty("turn_degrees", out JsonElement turnNode)
+                        ? turnNode.GetInt32() : int.MinValue;
+                    if (afterRisers < 1 || afterRisers >= maximumRisers ||
+                        turnDegrees is not (0 or 90 or -90 or 180 or -180))
+                        throw new InvalidDataException(
+                            $"BIMCraft staircase '{GetString(route, "id")}' landing turns must be 0, ±90 or ±180 degrees after an intermediate riser.");
+                }
+                if (shape is "dog_leg" or "half_turn" && landingPaths.GetArrayLength() == 0)
+                    throw new InvalidDataException(
+                        $"BIMCraft {shape} staircase '{GetString(route, "id")}' requires at least one confirmed turning landing.");
+                if (shape == "straight" && landingPaths.GetArrayLength() > 0)
+                    throw new InvalidDataException(
+                        $"BIMCraft straight staircase '{GetString(route, "id")}' cannot contain a turning landing.");
+
+                stair["native_path"] = runPath.Clone();
+            }
             stairRows.Add(stair);
         }
 
@@ -1858,8 +1911,10 @@ internal static class Program
         JsonElement roof = model.GetProperty("roof");
         string roofType = GetString(roof, "type");
         double roofHeight = RequiredFiniteNumber(roof, "height_mm", 0, 30000);
-        if (host == "freecad")
+        if (host is "freecad" or "bimcraft")
         {
+            if (host == "bimcraft" && roofType is not ("flat" or "gable"))
+                throw new InvalidDataException("The current BIMCraft shared compiler supports confirmed flat and gable roofs only.");
             double pitch;
             if (roof.TryGetProperty("pitch_degrees", out JsonElement explicitPitch))
                 pitch = RequiredFiniteNumber(roof, "pitch_degrees", roofType == "flat" ? 0 : 1, 60);
