@@ -9,7 +9,7 @@ human review and is never an executable native action plan.
 from __future__ import annotations
 
 from collections import defaultdict
-from math import atan2, cos, degrees, floor, hypot, isfinite, radians, tan
+from math import degrees, floor, hypot, isfinite, radians, tan
 import re
 from typing import Any, Mapping, Sequence
 
@@ -284,8 +284,8 @@ def reconstruct_sketch_geometry(observation: Mapping[str, Any]) -> dict[str, Any
     if len(strokes) > MAX_STROKES:
         raise SketchReconstructionError(f"At most {MAX_STROKES} strokes are accepted.")
 
-    point_records: list[dict[str, Any]] = []
     plane_points: list[tuple[float, float]] = []
+    auxiliary_strokes: list[dict[str, Any]] = []
     raw_edges: list[dict[str, Any]] = []
     warnings: list[str] = []
     total_points = 0
@@ -305,14 +305,16 @@ def reconstruct_sketch_geometry(observation: Mapping[str, Any]) -> dict[str, Any
             raise SketchReconstructionError(
                 f"Combined stroke point count exceeds the limit of {MAX_TOTAL_POINTS}."
             )
-        point_start = len(plane_points)
+        transformed_points = []
         for point_index, raw in enumerate(points):
             px = _point(raw, f"strokes[{stroke_index}].points_px[{point_index}]")
             x, y = _to_plane(px, transform)
             # Source images use a top-left origin; model geometry uses a lower-left origin.
             y_up = plane_height - y
-            plane_points.append((x * mm_per_unit, y_up * mm_per_unit))
+            transformed_points.append((x * mm_per_unit, y_up * mm_per_unit))
         if role == "wall_centerline":
+            point_start = len(plane_points)
+            plane_points.extend(transformed_points)
             for offset in range(len(points) - 1):
                 raw_edges.append({
                     "first_point": point_start + offset,
@@ -320,6 +322,17 @@ def reconstruct_sketch_geometry(observation: Mapping[str, Any]) -> dict[str, Any
                     "stroke_id": stroke_id,
                     "confidence": confidence,
                 })
+        else:
+            auxiliary_strokes.append({
+                "id": stroke_id,
+                "role": role,
+                "visual_confidence": confidence,
+                "points_mm": [
+                    {"x_mm": round(point[0], 2), "y_mm": round(point[1], 2)}
+                    for point in transformed_points
+                ],
+                "requires_human_host_or_dimension_assignment": True,
+            })
         if confidence < 0.75:
             warnings.append(f"{stroke_id}: visual confidence is below 0.75 and requires review.")
 
@@ -436,6 +449,7 @@ def reconstruct_sketch_geometry(observation: Mapping[str, Any]) -> dict[str, Any
         },
         "vertices": output_vertices,
         "wall_centerline_segments": edges,
+        "auxiliary_strokes": auxiliary_strokes,
         "topology": {
             "connected_components": components,
             "dangling_endpoint_vertex_ids": dangling,
