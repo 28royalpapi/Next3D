@@ -147,6 +147,11 @@ internal static class Program
                     : EmptyObject.RootElement;
             try
             {
+                // MCP image content must be returned as an image content block,
+                // not JSON-serialised inside a text result.
+                if (name == "nextai.get_active_sketch_image")
+                    return RpcResult(requestId, SketchImageSource.GetImageToolResult());
+
                 object value = CallTool(name, arguments);
                 return RpcResult(requestId, ToolResult(value, false));
             }
@@ -262,6 +267,22 @@ internal static class Program
                     properties = new { host = hostSchema },
                     additionalProperties = false
                 },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.select_sketch_image",
+                title = "Select a local sketch image",
+                description = "Open a local Windows file picker for the user to select a PNG/JPEG floor-plan sketch. NextAI stores its file name, byte length and locally computed SHA-256. The image bytes remain on this computer until the connected MCP client separately calls nextai.get_active_sketch_image. Requires an interactive Windows desktop session.",
+                inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
+                annotations = new { readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.get_active_sketch_image",
+                title = "Share the selected sketch with the reasoning model",
+                description = "Read the currently selected local sketch, recompute and verify its SHA-256, then return its actual PNG/JPEG bytes as an MCP image content block to this connected MCP client. Calling this tool explicitly shares the selected image with the connected reasoning model. Copy source_ref and sha256 from structuredContent into nextai.sketch-observation.v1.",
+                inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
             },
             new
@@ -402,6 +423,7 @@ internal static class Program
             "nextai.list_native_tools" => ListNativeTools(RequiredHost(arguments)),
             "nextai.floor_plan_contract" => FloorPlanContract(),
             "nextai.building_model_contract" => BuildingModelContract(),
+            "nextai.select_sketch_image" => SketchImageSource.SelectImage(),
             "nextai.sketch_observation_contract" => LoadSketchObservationSchema(),
             "nextai.preview_sketch_geometry" => PreviewSketchGeometry(arguments),
             "nextai.request_building_model" => RequestBuildingModel(arguments),
@@ -1108,7 +1130,12 @@ internal static class Program
         if (rawObservation.Length > 512_000)
             throw new InvalidDataException("The sketch observation exceeds the 512 KB limit.");
         using JsonDocument observation = JsonDocument.Parse(rawObservation);
-        object result = SketchGeometryNormalizer.Normalize(observation.RootElement);
+        JsonElement sourceImage = observation.RootElement.TryGetProperty("source_image", out JsonElement imageNode)
+            ? imageNode : default;
+        string sourceRef = GetString(sourceImage, "path");
+        string sourceHash = GetString(sourceImage, "sha256");
+        bool sourceFileBytesVerified = SketchImageSource.MatchesActiveSource(sourceRef, sourceHash);
+        object result = SketchGeometryNormalizer.Normalize(observation.RootElement, sourceFileBytesVerified);
         return new
         {
             status = "review_only_preview",
