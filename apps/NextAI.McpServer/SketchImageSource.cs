@@ -74,7 +74,7 @@ internal static class SketchImageSource
         if (info.Length <= 0 || info.Length > MaximumImageBytes)
             throw new InvalidDataException($"The selected image must be between 1 byte and {MaximumImageBytes / (1024 * 1024)} MB.");
 
-        byte[] bytes = File.ReadAllBytes(fullPath);
+        byte[] bytes = ReadImageBytes(fullPath);
         if (!HasImageSignature(bytes, mimeType))
             throw new InvalidDataException("The selected file extension does not match a valid PNG/JPEG image signature.");
         string hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
@@ -142,6 +142,19 @@ internal static class SketchImageSource
                string.Equals(record.Sha256, sha256, StringComparison.OrdinalIgnoreCase);
     }
 
+    private static byte[] ReadImageBytes(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        long length = stream.Length;
+        if (length <= 0 || length > MaximumImageBytes)
+            throw new InvalidDataException($"The sketch image must be between 1 byte and {MaximumImageBytes / (1024 * 1024)} MB.");
+        byte[] bytes = new byte[checked((int)length)];
+        stream.ReadExactly(bytes);
+        if (stream.ReadByte() != -1)
+            throw new InvalidDataException("The sketch image changed size while it was being read.");
+        return bytes;
+    }
+
     private static bool HasImageSignature(byte[] bytes, string mimeType) => mimeType switch
     {
         "image/png" => bytes.Length >= 8 &&
@@ -180,7 +193,9 @@ internal static class SketchImageSource
         if (info.Length <= 0 || info.Length > MaximumImageBytes || info.Length != record.SizeBytes)
             throw new InvalidDataException("The selected sketch image size changed after selection.");
 
-        byte[] bytes = File.ReadAllBytes(record.FilePath);
+        byte[] bytes = ReadImageBytes(record.FilePath);
+        if (bytes.LongLength != record.SizeBytes)
+            throw new InvalidDataException("The selected sketch image size changed after it was read.");
         string extension = Path.GetExtension(record.FilePath).ToLowerInvariant();
         string expectedMime = extension switch
         {
