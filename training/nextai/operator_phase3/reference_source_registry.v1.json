@@ -1857,9 +1857,20 @@
         "No approved viewer-rendered image or full visual inspection has been completed.",
         "A one-sheet paired-floor drawing can satisfy the two-floor architecture image requirement only after byte integrity, sheet identity and human review."
       ],
-      "status": "CANDIDATE_PENDING_SOURCE_BYTES_AND_VISUAL_REVIEW",
+      "status": "CANDIDATE_SOURCE_BYTES_NOT_MATERIALIZED_HTTP_429",
       "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
-      "positive_training_eligible": false
+      "positive_training_eligible": false,
+      "materialization_attempt": {
+        "workflow_run_id": 52470882687,
+        "workflow_artifact_id": 18123701213,
+        "artifact_file": "new-cc0-reference-materialization.zip",
+        "outcome": "ATTEMPT_COMPLETED_NO_SOURCE_BYTES_MATERIALIZED",
+        "http_status": 429,
+        "accepted_original_files": 0,
+        "note": "The official Innerscene API returned HTTP 429 for every tested download. Do not treat this as a successful materialization or retry around the site restriction.",
+        "requested_sheets": 1,
+        "downloaded_sheets": 0
+      }
     },
     {
       "id": "innerscene-colonial-house-12x9m-ground-first-floor-one-sheet",
@@ -1914,9 +1925,20 @@
         "No approved viewer-rendered image or full visual inspection has been completed.",
         "A one-sheet paired-floor drawing can satisfy the two-floor architecture image requirement only after byte integrity, sheet identity and human review."
       ],
-      "status": "CANDIDATE_PENDING_SOURCE_BYTES_AND_VISUAL_REVIEW",
+      "status": "CANDIDATE_SOURCE_BYTES_NOT_MATERIALIZED_HTTP_429",
       "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
-      "positive_training_eligible": false
+      "positive_training_eligible": false,
+      "materialization_attempt": {
+        "workflow_run_id": 52470882687,
+        "workflow_artifact_id": 18123701213,
+        "artifact_file": "new-cc0-reference-materialization.zip",
+        "outcome": "ATTEMPT_COMPLETED_NO_SOURCE_BYTES_MATERIALIZED",
+        "http_status": 429,
+        "accepted_original_files": 0,
+        "note": "The official Innerscene API returned HTTP 429 for every tested download. Do not treat this as a successful materialization or retry around the site restriction.",
+        "requested_sheets": 1,
+        "downloaded_sheets": 0
+      }
     },
     {
       "id": "innerscene-5bedroom-duplex-15x14m-five-sheet-set",
@@ -1963,14 +1985,25 @@
         "Not a complete source set yet. A-01 and A-03 source page URLs are still unresolved.",
         "The original files are not materialized or hash-verified."
       ],
-      "status": "PARTIAL_SOURCE_FAMILY_LOCATED_GROUND_FLOOR_AND_ROOF_PAGE_URLS_MISSING",
+      "status": "CANDIDATE_SOURCE_BYTES_NOT_MATERIALIZED_HTTP_429",
       "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
       "positive_training_eligible": false,
       "missing_required_sheets": [
         "A-01 ground-floor plan: exact source page URL not located",
         "A-03 roof plan: exact source page URL not located"
       ],
-      "located_sheet_count": 3
+      "located_sheet_count": 3,
+      "materialization_attempt": {
+        "workflow_run_id": 52470882687,
+        "workflow_artifact_id": 18123701213,
+        "artifact_file": "new-cc0-reference-materialization.zip",
+        "outcome": "ATTEMPT_COMPLETED_NO_SOURCE_BYTES_MATERIALIZED",
+        "http_status": 429,
+        "accepted_original_files": 0,
+        "note": "The official Innerscene API returned HTTP 429 for every tested download. Do not treat this as a successful materialization or retry around the site restriction.",
+        "requested_sheets": 3,
+        "downloaded_sheets": 0
+      }
     },
     {
       "id": "innerscene-two-storey-house-power-and-lighting-8x12m-pair",
@@ -2007,7 +2040,247 @@
         "Original DXF/PDF/SVG bytes have not yet been materialized or hash-verified.",
         "Not a complete eight-sheet coordinated MEP package."
       ],
-      "status": "CANDIDATE_PENDING_SOURCE_BYTES_AND_COMMON_BUILDING_PROVENANCE_REVIEW",
+      "status": "CANDIDATE_SOURCE_BYTES_NOT_MATERIALIZED_HTTP_429",
+      "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
+      "positive_training_eligible": false,
+      "materialization_attempt": {
+        "workflow_run_id": 52470882687,
+        "workflow_artifact_id": 18123701213,
+        "artifact_file": "new-cc0-reference-materialization.zip",
+        "outcome": "ATTEMPT_COMPLETED_NO_SOURCE_BYTES_MATERIALIZED",
+        "http_status": 429,
+        "accepted_original_files": 0,
+        "note": "The official Innerscene API returned HTTP 429 for every tested download. Do not treat this as a successful materialization or retry around the site restriction.",
+        "requested_sheets": 2,
+        "downloaded_sheets": 0
+      }
+    },
+    {
+      "id": "amatect-virginia-farmhouse-drawing-set-v001-25page-pdf",
+      "source": "Amatect / Jay Osborne, original work, published 15 February 2015",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Farmhouse_Drawing_Set_V-001.pdf",
+      "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Farmhouse_Drawing_Set_V-001.pdf",
+      "author": "Jay Osborne / Amatect",
+      "licence": "Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0), explicitly stated by the copyright holder.",
+      "attribution": "Amatect / Jay Osborne (2014-2015), Farmhouse Drawing Set V-001. Provide attribution, license link and indication of changes; derivative works must be shared under CC BY-SA 3.0 or a compatible license.",
+      "declared_pdf_pages": 25,
+      "pdf_bytes": 2660844,
+      "source_sha1": "bea8a1911b9cebffadaebee5c603dfa360a41ece",
+      "format": "Original 25-page construction/educational drawing-set PDF; the page states a companion DWG is available from amatect.com/farmhouse.",
+      "identified_sheets": [
+        {
+          "sheet": "A1.2",
+          "title": "1st floor plan",
+          "pdf_page_zero_index": 5,
+          "scale": "1/4 in = 1 ft",
+          "features": [
+            "living room",
+            "kitchen",
+            "dining",
+            "WC",
+            "utility",
+            "laundry",
+            "coats",
+            "porches",
+            "central stair",
+            "doors and swing arcs",
+            "dimension chains",
+            "north arrow"
+          ]
+        },
+        {
+          "sheet": "A1.3",
+          "title": "2nd floor plan",
+          "pdf_page_zero_index": 6,
+          "scale": "1/4 in = 1 ft",
+          "features": [
+            "main bedroom",
+            "bedroom",
+            "bathroom",
+            "stair hall",
+            "stair geometry",
+            "16 risers at 7.5 in",
+            "dimensions",
+            "north arrow"
+          ]
+        },
+        {
+          "sheet": "A1.5",
+          "title": "1st floor reflected ceiling and electrical plan",
+          "pdf_page_zero_index": 8
+        },
+        {
+          "sheet": "A1.6",
+          "title": "2nd floor reflected ceiling and electrical plan",
+          "pdf_page_zero_index": 9
+        },
+        {
+          "sheet": "A3.0-A3.2",
+          "title": "Building sections",
+          "pdf_page_zero_index": null
+        },
+        {
+          "sheet": "A4.3",
+          "title": "Doors and windows",
+          "pdf_page_zero_index": null
+        }
+      ],
+      "source_confirmed_notes": [
+        "The cover sheet index lists site, foundation, first-floor, second-floor, roof, first/second-floor reflected ceiling/electrical, detail, elevation, section, door/window and schedule sheets.",
+        "The creator states that the drawings are primarily intended for educational uses and disclaims construction/legal-service status.",
+        "The notes say plumbing and HVAC are design-build items and electrical symbols show basic fixture layouts; do not treat this set as complete coordinated MEP drawings."
+      ],
+      "limitations": [
+        "CC BY-SA 3.0 creates attribution and share-alike obligations; confirm compatibility with the intended NextAI training-data and model distribution/licensing before admission.",
+        "The sheet itself states educational intent and no warranty; it is not a construction-certified design.",
+        "Dimensions are imperial (feet/inches). Record the exact strings and units; do not silently convert.",
+        "No local PDF bytes were materialized in the current session; only source page text and first/second-floor page screenshots were inspected through Wikimedia."
+      ],
+      "materialization_status": "NOT_MATERIALIZED_CONTAINER_DOWNLOAD_FAILED",
+      "visual_review_status": "ASSISTANT_SCREENSHOT_REVIEW_OF_A1_2_AND_A1_3_ONLY_HUMAN_APPROVAL_PENDING",
+      "status": "CANDIDATE_PENDING_LICENSE_COMPATIBILITY_AND_SOURCE_FILE_MATERIALIZATION",
+      "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
+      "positive_training_eligible": false
+    },
+    {
+      "id": "20vision-house-plans-multilevel-dxf-collection",
+      "source": "20vision / AI Architectures public house-plans GitHub repository",
+      "source_repository": "https://github.com/20vision/house-plans",
+      "source_page": "https://floorplan.ai-architectures.com/house-plans",
+      "license_status": "NO_GITHUB_LICENSE_FILE_OR_FORMAL_OPEN_SOURCE_LICENSE_DECLARED",
+      "site_terms_summary": "Repository README permits download/use for ideas, study and research and asks users to link back if sharing/publishing; for anything else it directs users to contact support. This is not a blanket commercial/ML training license.",
+      "index_file": "index.csv",
+      "repository_inventory": {
+        "total_plans": 503,
+        "multi_level_plans": 157,
+        "multi_level_with_zero_automated_issue_flags": 15,
+        "selection_date": "2026-12-29"
+      },
+      "selected_zero_issue_two_level_candidates": [
+        {
+          "slug": "2800-sq-ft-5-bedroom-house-plans",
+          "levels": 2,
+          "footprint_m": [
+            17.4,
+            9.7
+          ],
+          "rooms": 21,
+          "indoor_area_m2_including_garage": 296,
+          "dxf_units": "inches",
+          "page_url": "https://floorplan.ai-architectures.com/house-plans/2800-sq-ft-5-bedroom-house-plans",
+          "dxf_files": [
+            "plan-level1.dxf",
+            "plan-level2.dxf"
+          ],
+          "support_files": [
+            "building.json",
+            "area-schedule.csv",
+            "plan-set.pdf",
+            "model.ifc"
+          ],
+          "known_issues": 0
+        },
+        {
+          "slug": "4-bedroom-craftsman-house-plans",
+          "levels": 2,
+          "footprint_m": [
+            12.2,
+            14.4
+          ],
+          "rooms": 22,
+          "indoor_area_m2_including_garage": 290,
+          "dxf_units": "inches",
+          "page_url": "https://floorplan.ai-architectures.com/house-plans/4-bedroom-craftsman-house-plans",
+          "dxf_files": [
+            "plan-level1.dxf",
+            "plan-level2.dxf"
+          ],
+          "support_files": [
+            "building.json",
+            "area-schedule.csv",
+            "plan-set.pdf",
+            "model.ifc"
+          ],
+          "known_issues": 0
+        },
+        {
+          "slug": "5-bedroom-craftsman-house-plans",
+          "levels": 2,
+          "footprint_m": [
+            14.8,
+            12.8
+          ],
+          "rooms": 21,
+          "indoor_area_m2_including_garage": 310,
+          "dxf_units": "inches",
+          "page_url": "https://floorplan.ai-architectures.com/house-plans/5-bedroom-craftsman-house-plans",
+          "dxf_files": [
+            "plan-level1.dxf",
+            "plan-level2.dxf"
+          ],
+          "support_files": [
+            "building.json",
+            "area-schedule.csv",
+            "plan-set.pdf",
+            "model.ifc"
+          ],
+          "known_issues": 0
+        },
+        {
+          "slug": "5-bedroom-house-plan-170-m2",
+          "levels": 2,
+          "footprint_m": [
+            11.2,
+            9.7
+          ],
+          "rooms": 19,
+          "indoor_area_m2_including_garage": 193,
+          "dxf_units": "millimetres",
+          "page_url": "https://floorplan.ai-architectures.com/house-plans/5-bedroom-house-plan-170-m2",
+          "dxf_files": [
+            "plan-level1.dxf",
+            "plan-level2.dxf"
+          ],
+          "support_files": [
+            "building.json",
+            "area-schedule.csv",
+            "plan-set.pdf",
+            "model.ifc"
+          ],
+          "known_issues": 0
+        },
+        {
+          "slug": "double-storey-house-plans",
+          "levels": 2,
+          "footprint_m": [
+            13,
+            12.4
+          ],
+          "rooms": 20,
+          "indoor_area_m2_including_garage": 275,
+          "dxf_units": "millimetres",
+          "page_url": "https://floorplan.ai-architectures.com/house-plans/double-storey-house-plans",
+          "dxf_files": [
+            "plan-level1.dxf",
+            "plan-level2.dxf"
+          ],
+          "support_files": [
+            "building.json",
+            "area-schedule.csv",
+            "plan-set.pdf",
+            "model.ifc"
+          ],
+          "known_issues": 0
+        }
+      ],
+      "rights_hold": "The README does not expressly address machine-learning training or commercial model distribution. Contact publisher for written permission/clarification before downloading into the positive training corpus.",
+      "known_limitations": [
+        "Plans are AI-generated concept designs, not source-authored or construction-certified drawings.",
+        "Zero issue flags refer only to the repository's automated checks and are not engineering QA or native host acceptance.",
+        "DXF files use mixed inches/mm; preserve native units.",
+        "Not admitted as positive data pending explicit rights clearance and visual/geometry review."
+      ],
+      "status": "CANDIDATE_PENDING_PUBLISHER_PERMISSION_AND_VISUAL_REVIEW",
       "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
       "positive_training_eligible": false
     }
