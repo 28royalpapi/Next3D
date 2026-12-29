@@ -1,0 +1,164 @@
+{
+  "schema_version": "nextai.phase3.action-plan-review-queue.v1",
+  "status": "DRAFT_FOR_HUMAN_REVIEW_NOT_TRAINING_ELIGIBLE",
+  "evidence_class": "planning_supervision_candidate",
+  "native_execution_claim": false,
+  "purpose": "First four-host review candidate from the two already user-approved Innerscene architecture reference previews. This is a source-grounded draft for human review, not an approved Phase 3 JSONL record.",
+  "reference_group": {
+    "id": "innerscene-house-drafting-set-17x9m-architecture-review-01",
+    "family": "architectural_building",
+    "drawing_id": "innerscene-house-drafting-set-17x9m",
+    "source_relationship": "A-201 and A-202 are the ground/upper plans from one two-storey generic house drawing family.",
+    "source_bundle_order": [
+      "A-201",
+      "A-202"
+    ],
+    "source_bundle_paths": [
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png"
+    ],
+    "user_approval": "USER_APPROVED_FOR_REFERENCE_PREVIEW_USE_2026-12-24",
+    "source_image_sha256_status": "RECOMPUTE_FROM_IMMUTABLE_IMAGE_BYTES_DURING_DATASET_ASSEMBLY",
+    "confirmed_requirements_status": "PENDING_HUMAN_CONFIRMATION",
+    "confirmed_requirements_sha256": null,
+    "split": null
+  },
+  "proposed_scope": {
+    "task_family": "architectural_plan_interpretation",
+    "draft_requirement": "Reconstruct the two approved reference sheets faithfully in each target application, preserving the observed room relationships, wall/opening topology, stair/landing relationship and sheet-specific floor identity. Do not improve, redesign, resize or infer geometry that is not explicitly shown or confirmed.",
+    "source_confirmed_overall_extent_mm": [
+      17000,
+      9000,
+      0
+    ],
+    "source_of_overall_extent": "Innerscene source-page metadata for A-201/A-202; this is not a transcription of every raster dimension.",
+    "exact_raster_dimension_observation": {
+      "sheet": "A-201",
+      "text": "17000",
+      "unit": "mm",
+      "location": "bottom overall horizontal dimension string",
+      "confidence": "visible_at_full_sheet_scale"
+    },
+    "observations": [
+      {
+        "sheet": "A-201",
+        "level": "ground_floor",
+        "features": [
+          "FAMILY, POWDER, KITCHEN, PANTRY, LIVING, FOYER and DINING room labels",
+          "LAUNDRY / MUDROOM utility area, with a low-resolution label",
+          "GARAGE on the right/east side",
+          "PORCH at the front/bottom",
+          "central stair flight between principal rooms",
+          "perimeter walls, interior partitions, door leaves and swing arcs, and window openings",
+          "numeric grids 1–5 and lettered grids A–E"
+        ]
+      },
+      {
+        "sheet": "A-202",
+        "level": "upper_or_first_floor",
+        "features": [
+          "PRIMARY BED, BED 2 and BED 3",
+          "HALL BATH, ENSUITE and WIC",
+          "STUDY",
+          "central LANDING and stair flight",
+          "GARAGE ROOF BELOW to the right of the upper-floor enclosed footprint",
+          "perimeter walls, interior partitions, door swings and window openings",
+          "numeric grids 1–4 and lettered grids A–D"
+        ]
+      }
+    ],
+    "unknowns": [
+      "Individual horizontal and vertical dimension segments on A-201 are illegible at the approved preview resolution.",
+      "Room area values and some small room labels are only partially legible.",
+      "Exact wall thicknesses, door widths, window widths and object coordinates are not safely readable from A-201.",
+      "A-202 overall width/depth and individual dimension strings are not safely readable at the current preview scale.",
+      "Upper-floor room area values and individual dimension segments are partially legible or unreadable.",
+      "Exact stair tread count, riser dimensions, floor-to-floor height and stair construction geometry are not established by these two preview images.",
+      "A project origin/grid-to-coordinate mapping is not confirmed."
+    ],
+    "do_not_infer": [
+      "Do not infer room sizes or coordinates from raster proportions.",
+      "Do not create coordinate-dependent geometry from dimensions that are not legible or source-confirmed.",
+      "Do not infer stair riser/tread values or floor-to-floor height.",
+      "Do not infer exact door/window sizes or offsets from symbols alone."
+    ]
+  },
+  "planning_disposition": {
+    "status": "requires_clarification",
+    "mutation_permitted": false,
+    "clarification_questions": [
+      "Can the source-authored dimensioned DXF, PDF or SVG for A-201 and A-202 be used to resolve the unreadable dimension chains and exact opening geometry?",
+      "Please confirm whether the target is a faithful reconstruction of the two reference sheets, with no design changes.",
+      "Please confirm the intended project origin or grid intersection for mapping the drawings into each host application's coordinate system.",
+      "Please provide or confirm the floor-to-floor height and stair tread/riser information before any exact stair geometry is planned."
+    ]
+  },
+  "host_plans": [
+    {
+      "host": "autocad",
+      "host_specific_strategy": "Create the ground-floor and upper-floor plan independently in a native DWG using the AutoCAD floor-plan builder and target-version live tool schema. Preserve drawing units in millimetres and explicit world-coordinate placement. Do not import another host's model.",
+      "candidate_tool_ids": [
+        "autocad.create_floor_plan",
+        "autocad.inspect_drawing"
+      ],
+      "adapter_contract_schema_version": "autocad-native-api-1.1.0",
+      "exact_application_version": "CAPTURE_FROM_TARGET_AUTOCAD_INSTALLATION",
+      "catalogue_status": "VERSIONED_ADAPTER_TO_BE_CAPTURED_AND_HASHED_FOR_TARGET_VERSION",
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_DIMENSION_AND_DATUM_CLARIFICATION"
+    },
+    {
+      "host": "revit",
+      "host_specific_strategy": "Create the two floor plans in the native Revit project with separate level-aware floor-plan specifications and Revit-native wall/room/opening semantics supported by the target-version builder. Use Revit project-internal coordinates in millimetres. Do not substitute detail curves for model elements where the floor-plan builder supports native elements.",
+      "candidate_tool_ids": [
+        "revit.create_floor_plan",
+        "revit.inspect_project"
+      ],
+      "adapter_contract_schema_version": "revit-native-api-1.0.0",
+      "exact_application_version": "CAPTURE_FROM_TARGET_REVIT_INSTALLATION",
+      "catalogue_status": "VERSIONED_ADAPTER_TO_BE_CAPTURED_AND_HASHED_FOR_TARGET_VERSION",
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_DIMENSION_AND_DATUM_CLARIFICATION"
+    },
+    {
+      "host": "freecad",
+      "host_specific_strategy": "Create a native FreeCAD document using the FreeCAD floor-plan builder and its own live tool schema. Preserve distinct ground and upper floor identities and use document-world millimetre coordinates. Any 3D stair/landing detail must remain explicitly unresolved until its vertical dimensions are confirmed.",
+      "candidate_tool_ids": [
+        "freecad.create_floor_plan",
+        "freecad.inspect_document"
+      ],
+      "adapter_contract_schema_version": "freecad-draft-api-1.1.0",
+      "exact_application_version": "CAPTURE_FROM_TARGET_FREECAD_INSTALLATION",
+      "catalogue_status": "VERSIONED_ADAPTER_TO_BE_CAPTURED_AND_HASHED_FOR_TARGET_VERSION",
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_DIMENSION_AND_DATUM_CLARIFICATION"
+    },
+    {
+      "host": "bimcraft",
+      "host_specific_strategy": "Discover the installed BIMCraft MCP tools and command catalogue at runtime. Use the native BIMCraft floor-plan command builder only if the live catalogue exposes the required level, type, wall, floor and room operations with validated schemas. Do not reuse another host's tool IDs or assume the command surface is complete.",
+      "candidate_tool_ids": [
+        "bimcraft.create_floor_plan",
+        "bimcraft.inspect_document"
+      ],
+      "adapter_contract_schema_version": "bimcraft-live-command-builder-DYNAMIC",
+      "exact_application_version": "CAPTURE_FROM_INSTALLED_BIMCRAFT_AND_MCP_SERVER",
+      "catalogue_status": "LIVE_MCP_TOOLS_AND_COMMANDS_CAPTURE_REQUIRED",
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_LIVE_CATALOGUE_AND_DIMENSION_CLARIFICATION"
+    }
+  ],
+  "review": {
+    "status": "PENDING_HUMAN_REVIEW",
+    "reviewer": null,
+    "reviewed_at": null,
+    "reviewer_notes": [],
+    "eligible_for_training": false
+  },
+  "admission_gates_remaining": [
+    "Human reviewer must verify every observed feature and unknown against the two original reference images.",
+    "Resolve and hash the exact confirmed-requirements object shared by all four host drafts.",
+    "Capture exact target application versions and complete host-specific tool catalogues with schema hashes; BIMCraft requires live MCP discovery.",
+    "Human reviewer must approve each of the four independently authored host plans.",
+    "Copy only after approval into the source JSONL group, compute actual image SHA-256 values from the immutable PNG files and pass the normal paired-group/split validator."
+  ]
+}
