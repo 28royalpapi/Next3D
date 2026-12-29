@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
+using NextAI.DotNetWorkspace;
 
 namespace NextAI.McpServer;
 
@@ -133,7 +134,8 @@ internal static class SketchImageSource
     public static bool MatchesActiveSource(string sourceRef, string sha256)
     {
         if (!File.Exists(ActiveRecordPath)) return false;
-        (ActiveImageRecord record, _) = ReadAndVerifyActiveImage();
+        var verified = ReadAndVerifyActiveImage();
+        ActiveImageRecord record = verified.Record;
         return string.Equals(record.SourceRef, sourceRef, StringComparison.Ordinal) &&
                string.Equals(record.Sha256, sha256, StringComparison.OrdinalIgnoreCase);
     }
