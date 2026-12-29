@@ -396,6 +396,9 @@ internal static class Program
             if (!names.Add(tool.ToolId)) continue;
             string category = CapabilityCategory(tool.ToolId, tool.Description, tool.ReadOnly);
             string[] keywords = CapabilityKeywords(tool.ToolId, tool.Description);
+            string usage = tool.ToolId.EndsWith(".create_floor_plan", StringComparison.Ordinal)
+                ? "This is the host's low-level floor-plan payload. For a shared multi-storey design brief on AutoCAD, Revit or FreeCAD, prefer nextai.request_building_model, which compiles the common design-intent contract into this exact host schema. "
+                : string.Empty;
             result.Add(new
             {
                 name = tool.ToolId,
@@ -403,7 +406,7 @@ internal static class Program
                 description =
                     $"LIVE NATIVE TOOL | Host: {tool.HostId} | Application version: {tool.ApplicationVersion} | " +
                     $"Concept: {category} | Search keywords: {string.Join(", ", keywords)} | " +
-                    $"{tool.Description} | The input schema is the exact schema published by the connected host. " +
+                    $"{tool.Description} | {usage}The input schema is the exact schema published by the connected host. " +
                     "Calling this tool creates a local NextAI approval proposal; it does not execute CAD/BIM changes until a Windows user approves it.",
                 inputSchema = tool.Schema,
                 annotations = new
