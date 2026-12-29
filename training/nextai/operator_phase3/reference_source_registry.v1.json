@@ -1511,9 +1511,34 @@
         "No original raster drawing sheets or model-derived view images have been reviewed.",
         "No four-host native reconstruction or action-plan labels exist for this candidate."
       ],
-      "status": "CANDIDATE_PENDING_SOURCE_MODEL_INSPECTION_AND_USER_VISUAL_REVIEW",
-      "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
-      "positive_training_eligible": false
+      "status": "SOURCE_PARSE_FAILURE_CANDIDATE_EXCLUDED_PENDING_BYTE_ENCODING_DIAGNOSTIC",
+      "training_status": "NOT_ADMITTED_SOURCE_PARSE_FAILED_NO_SYSTEM_OR_VIEW_REVIEW",
+      "positive_training_eligible": false,
+      "source_validation_attempts": [
+        {
+          "workflow_run_id": 52506133285,
+          "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52506133285",
+          "result": "FAIL",
+          "stage": "raw STEP source audit",
+          "error": "ValueError: Unterminated IFC entity #73829 (IFCCARTESIANPOINT)",
+          "parser_tests": "PASS"
+        },
+        {
+          "workflow_run_id": 52506859764,
+          "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52506859764",
+          "result": "FAIL",
+          "stage": "IfcOpenShell source open",
+          "error": "ifcopenshell.Error: Syntax error during parse, check logs",
+          "parser_and_geometry_tests": "PASS"
+        }
+      ],
+      "exclusion_note": "The 125,780,663-byte MEP IFC did not load through either the pinned lightweight STEP auditor or IfcOpenShell. A text-slice inspection at a later byte offset also reported non-UTF-8 content. The original model's byte integrity and encoding/format failure need diagnosis before any system inventory, model views or human review. Do not count this source as a complete MEP package or positive training data.",
+      "next_gates": [
+        "Verify downloaded bytes against the pinned LFS object and full source SHA-256 using a raw-byte workflow.",
+        "Locate the exact offending byte/entity around #73829 and identify whether the file is malformed, encoded incorrectly, or downloaded incorrectly.",
+        "If parseable after a justified, lossless decoding/repair, inventory system groups and connected member elements per storey before producing discipline views.",
+        "Otherwise reject the source and choose a different complete same-building MEP model."
+      ]
     },
     {
       "id": "ifc-bench-west-riverside-hospital",
