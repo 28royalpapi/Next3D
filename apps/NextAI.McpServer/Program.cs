@@ -967,9 +967,7 @@ internal static class Program
             (tool.ToolId + " " + tool.Description).Contains("pipe", StringComparison.OrdinalIgnoreCase))
             .Select(DescribeLiveTool).ToArray();
 
-        string? compiledArchitecture = host == "bimcraft"
-            ? null
-            : CompileBuildingModelPayload(host, model, allowDeferredMep: true);
+        string? compiledArchitecture = CompileBuildingModelPayload(host, model, allowDeferredMep: true);
         var requestedMep = requested.Where(service =>
             service is "electrical" or "mechanical" or "plumbing").ToArray();
         List<BimCraftCommandInfo> bimCraftCommands = host == "bimcraft"
@@ -1116,8 +1114,9 @@ internal static class Program
                 native_stair_command_discovered = bimCraftCommandsById.ContainsKey("stair"),
                 native_roof_command_discovered = bimCraftCommandsById.ContainsKey("roof"),
                 native_stair_slab_opening_roof_compiler = compiledArchitecture is not null &&
-                    bimCraftCommandsById.ContainsKey("stair") &&
-                    bimCraftCommandsById.ContainsKey("roof"),
+                    new[] { "level", "type", "wall", "floor", "room", "stair", "roof" }
+                        .All(id => bimCraftCommandsById.TryGetValue(id, out BimCraftCommandInfo? command) &&
+                            command.RegistrationKind == "edit" && command.Undoable == true),
                 required_confirmed_stair_inputs = new[] { "vertical_circulation[].run_path.start_mm", "vertical_circulation[].run_path.end_mm", "vertical_circulation[].run_path.landings" },
                 execution_limit = "BIMCraft compiles native levels, walls, floors, rooms, hosted openings, stairs, slab holes and flat/gable roofs through its live undoable command catalogue; a confirmed stair run_path is required. Native save/close/reopen acceptance remains separate."
             };
@@ -1155,9 +1154,13 @@ internal static class Program
                 execution_profile = architectureExecutionProfile,
                 untranslated_intent_sections = UntranslatedBuildingIntentSections(host, model, requestedMep),
                 status = host == "bimcraft"
-                    ? bimCraftCommands.Count > 0
-                        ? "live_commands_discovered_shared_building_compiler_incomplete"
-                        : "live_bimcraft_command_catalogue_unavailable"
+                    ? compiledArchitecture is not null && architectureNativeTools.Any(tool =>
+                        string.Equals(tool.ToolId, "bimcraft.create_floor_plan", StringComparison.Ordinal)) &&
+                        new[] { "level", "type", "wall", "floor", "room", "stair", "roof" }
+                            .All(id => bimCraftCommandsById.TryGetValue(id, out BimCraftCommandInfo? command) &&
+                                command.RegistrationKind == "edit" && command.Undoable == true)
+                        ? "shared_native_multistorey_payload_compiled_live_bimcraft_builder_available"
+                        : "bimcraft_native_multistorey_payload_or_required_live_command_unavailable"
                     : architectureTools.Length > 0 ? "compiled_and_live_tools_found" : "compiled_but_host_tool_unavailable"
             },
             mep = new
@@ -1188,7 +1191,7 @@ internal static class Program
                     ? "Revit MEP route is a 2D detail schematic, not connected Pipe/Duct/CableTray/Conduit systems."
                     : host == "freecad"
                         ? "FreeCAD MEP is a separate per-storey schematic operation; engineering sizing and coordination are not certified."
-                        : "BIMCraft live command discovery is available, but its shared building compiler does not yet translate stairs, voids, roofs or coordinated MEP intent; use only separately approved live host commands with typed schemas.",
+                        : "BIMCraft architectural execution now compiles levels, walls, floors, rooms, openings, explicit-path stairs, slab openings and flat/gable roofs into its live command builder. MEP remains a separate uncoordinated route and requires separate live native actions.",
             warning = "A plan is not an execution receipt. Every write requires local Windows approval and native host verification."
         };
     }
@@ -1351,6 +1354,14 @@ internal static class Program
             required = new[] { "id", "kind", "lower_level_id", "upper_level_id", "footprint", "opening", "clear_width_mm" },
             kinds = new[] { "staircase", "elevator" },
             stair_shapes = new[] { "straight", "l", "dog_leg", "half_turn", "spiral" },
+            run_path = new
+            {
+                required_for_bimcraft_execution = new[] { "start_mm", "end_mm", "landings" },
+                start_mm = "Confirmed first-riser centre point in building coordinates, mm.",
+                end_mm = "Confirmed flight direction/target point in building coordinates, mm; it must remain inside the confirmed stairwell footprint.",
+                landings = "Explicit array of {after_risers, turn_degrees}; turns are 0, ±90 or ±180 degrees. Use [] only for straight stairs.",
+                note = "The rectangular stair footprint does not define flight direction. BIMCraft execution refuses missing or out-of-footprint run paths instead of guessing."
+            },
             note = "Dog-leg compact flights and open-well half-turn flights are distinct geometry; stair and slab opening must align across adjacent levels."
         },
         roof = new
