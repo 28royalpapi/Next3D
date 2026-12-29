@@ -91,8 +91,14 @@ def build_native_mep_schematic(
     world_offset_x_mm: float = 0.0,
     world_offset_y_mm: float = 0.0,
     marker_z_mm: float | None = None,
+    manage_transaction: bool = True,
 ) -> dict[str, Any]:
-    """Create editable FreeCAD vector objects for an approved schematic MEP drawing."""
+    """Create editable FreeCAD vector objects for an approved schematic MEP drawing.
+
+    A multi-storey package caller may provide the outer document transaction and
+    set manage_transaction=False so the entire package commits or rolls back as
+    one native operation.
+    """
     if user_approved is not True:
         raise PermissionError("The MEP schematic must be explicitly approved before native FreeCAD writes.")
     _validate_drawing(architectural_plan, drawing)
@@ -115,7 +121,8 @@ def build_native_mep_schematic(
     created: list[Any] = []
     groups: dict[str, Any] = {}
 
-    doc.openTransaction("NextAI: native schematic MEP drafting")
+    if manage_transaction:
+        doc.openTransaction("NextAI: native schematic MEP drafting")
     try:
         for service in drawing["services"]:
             group = doc.addObject("App::DocumentObjectGroup", "NextAI_" + service.title() + "_MEP")
@@ -221,10 +228,12 @@ def build_native_mep_schematic(
                     invalid.append(obj.Label)
         if invalid:
             raise NativeMEPError("Native schematic geometry is invalid: " + ", ".join(invalid))
-        doc.commitTransaction()
+        if manage_transaction:
+            doc.commitTransaction()
     except Exception:
-        doc.abortTransaction()
-        doc.recompute()
+        if manage_transaction:
+            doc.abortTransaction()
+            doc.recompute()
         raise
 
     devices_by_service = {}
@@ -325,6 +334,7 @@ def build_native_multistorey_mep_sheets(
                 world_offset_x_mm=float(plate.get("x_mm", 0)),
                 world_offset_y_mm=float(plate.get("y_mm", 0)),
                 marker_z_mm=marker_z,
+                manage_transaction=False,
             )
             created_names.extend(obj.Name for obj in doc.Objects if obj.Name not in before)
             receipt["sheet_id"] = sheet_id
