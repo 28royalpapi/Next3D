@@ -500,8 +500,16 @@ internal static class SketchGeometryNormalizer
             double area = twiceArea / 2.0;
             if (area <= 1.0) continue;
 
+            var boundaryEdgeKeys = new HashSet<(int First, int Second)>();
+            for (int index = 0; index < boundary.Count; index++)
+            {
+                int first = boundary[index];
+                int second = boundary[(index + 1) % boundary.Count];
+                boundaryEdgeKeys.Add(first < second ? (first, second) : (second, first));
+            }
             string[] strokeIds = edges
-                .Where(edge => boundary.Contains(edge.First) && boundary.Contains(edge.Second))
+                .Where(edge => boundaryEdgeKeys.Contains(
+                    edge.First < edge.Second ? (edge.First, edge.Second) : (edge.Second, edge.First)))
                 .Select(edge => edge.StrokeId)
                 .Distinct(StringComparer.Ordinal)
                 .OrderBy(value => value, StringComparer.Ordinal)
