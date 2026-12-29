@@ -2477,6 +2477,65 @@
       "status": "CANDIDATE_PENDING_PUBLISHER_PERMISSION_AND_VISUAL_REVIEW",
       "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
       "positive_training_eligible": false
+    },
+    {
+      "id": "ifc-bench-wbdg-office-two-storey-architecture-mep",
+      "source": "IFC-Bench / U.S. Army Corps of Engineers ERDC-CERL; buildingSMART alliance / NIBS; Whole Building Design Guide",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/wbdg_office",
+      "source_model_url": "https://www.wbdg.org/bim/cobie/common-bim-files",
+      "source_revision": "2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1",
+      "source_group_description": "Two-story office building with separate architecture, combined MEP and structural IFC models. Candidate for a same-building ground/upper architecture+MEP reference group after source audit and MEP discipline extraction.",
+      "media_type": "IFC2X3 architecture + combined MEP + structural source models; model-derived plan views, not source-authored 2D sheets",
+      "license": "WBDG Common BIM Files reuse terms: copy, distribute, display, use and make derivative works, including for-profit use, without cost/use restriction, provided proper source citation accompanies presentation. Not a Creative Commons licence. The repository redistributes the files as obtained and holds no separate grant.",
+      "attribution": "U.S. Army Corps of Engineers ERDC-CERL and buildingSMART alliance (2011), Common Building Information Model Files: Office Building, 2011-09-14 IFC 2x3 Coordination MVD. National Institute of Building Sciences / WBDG.",
+      "source_models": [
+        {
+          "file": "arc.ifc",
+          "discipline": "architecture",
+          "schema": "IFC2X3",
+          "bytes": 4099293,
+          "lfs_oid": "d40add7f3d14d4b3d6de2aa9976841ccf672d0a1"
+        },
+        {
+          "file": "mep.ifc",
+          "discipline": "mep_combined",
+          "schema": "IFC2X3",
+          "bytes": 41894594,
+          "lfs_oid": "a15b5ae015d7e7e757379f4fb3d194f762bd977b"
+        },
+        {
+          "file": "str.ifc",
+          "discipline": "structural",
+          "schema": "IFC2X3",
+          "bytes": 11067475,
+          "lfs_oid": "2fefdc847ed0ea71c66bc8dd0d61969563f3d649"
+        }
+      ],
+      "supporting_files": [
+        {
+          "file": "model_card.md",
+          "bytes": 838,
+          "lfs_oid": "06d22d8d7efc3d3919a168084ecc30a2e2b83f33"
+        },
+        {
+          "file": "license.txt",
+          "bytes": 1804,
+          "lfs_oid": "72cdb1bf8f39b37f09e0e6547921352afe53af76"
+        }
+      ],
+      "core_discipline_model_bytes": 45993887,
+      "source_rights_review_status": "PERMISSIVE_ATTRIBUTION_ONLY_COMMERCIAL_USE_GRANT_RECORDED_SOURCE_CITATION_REQUIRED",
+      "status": "PENDING_PINNED_SOURCE_AUDIT_AND_MEP_DISCIPLINE_VIEW_EXTRACTION",
+      "training_status": "NOT_ADMITTED_SOURCE_AUDIT_PENDING",
+      "positive_training_eligible": false,
+      "next_gates": [
+        "Download exact pinned IFC source bytes and verify declared byte counts and LFS object IDs.",
+        "Audit architecture and MEP IFC storeys, units, element types, system groups and port relationships.",
+        "Prove common ground/upper storey identities and elevations across architecture and MEP.",
+        "Split combined MEP model into electrical, HVAC/mechanical-services and plumbing categories using source model system/type membership; report unclassified elements.",
+        "Render eight model-derived review views with original source hashes and exact output hashes.",
+        "Human visual review and host-specific action-plan review before admission."
+      ]
     }
   ],
   "bimcraft_and_revit_notes": {
