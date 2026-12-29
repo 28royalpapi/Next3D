@@ -73,7 +73,7 @@ class AmatectDimensionAuditTests(unittest.TestCase):
             },
             {
                 "handle": "T1", "layer": "A-TEXT", "entity_type": "MTEXT",
-                "geometry": {"text": "16 RISERS @ 7.5\\"", "position": {"local_mm": [7, 8, 0]}},
+                "geometry": {"text": '16 RISERS @ 7.5"', "position": {"local_mm": [7, 8, 0]}},
             },
             {
                 "handle": "R1", "layer": "0", "entity_type": "MTEXT",
