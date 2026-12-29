@@ -364,6 +364,28 @@ jobs:
               raise SystemExit("LIBREDWG_DXF_AUDIT_HAS_ERRORS")
           PY
 
+      - name: Extract hash-pinned first and second floor plan vectors with reviewed coordinate provenance
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "ezdxf==1.4.4"
+          python training/nextai/operator_phase3/extract_amatect_plans.py \
+            phase3-reference-source-materialization/amatect-farmhouse-v001/CAD-SOURCE/converted/FarmhouseV-001a.dxf \
+            phase3-reference-source-materialization/amatect-farmhouse-v001/CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json \
+            --dwg phase3-reference-source-materialization/amatect-farmhouse-v001/CAD-SOURCE/FarmhouseV-001a.dwg
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          path = Path("phase3-reference-source-materialization/amatect-farmhouse-v001/CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          assert data["not_training_eligible"] is True
+          assert len(data["plans"]) == 2
+          assert [item["sheet"] for item in data["plans"]] == ["A1.2", "A1.3"]
+          assert [item["entity_count"] for item in data["plans"]] == [553, 477]
+          assert all(item["candidate_local_origin"]["approval_status"] == "PROPOSED_NOT_HUMAN_APPROVED" for item in data["plans"])
+          print("PLAN_VECTOR_COORDINATE_AUDIT_SHA256=" + hashlib.sha256(path.read_bytes()).hexdigest())
+          print("PLAN_VECTOR_EXTRACTION=PASS_REVIEW_ONLY")
+          PY
+
       - name: Upload original PDF, materialization manifest and review renders
         if: always()
         uses: actions/upload-artifact@v4
