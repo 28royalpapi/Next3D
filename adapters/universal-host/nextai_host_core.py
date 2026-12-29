@@ -20,10 +20,7 @@ SUPPORTED_HOSTS = {
     "autocad": "AutoCAD",
     "revit": "Autodesk Revit",
     "freecad": "FreeCAD",
-    "nextcad": "NextCAD",
     "bimcraft": "BIMCraft",
-    "nextbim": "Next BIM",
-    "civil3d": "Autodesk Civil 3D",
 }
 VALID_OS = {"windows", "macos", "linux"}
 VALID_RISK = {"read_only", "reversible_change", "project_change", "external_effect", "engineering_analysis"}
