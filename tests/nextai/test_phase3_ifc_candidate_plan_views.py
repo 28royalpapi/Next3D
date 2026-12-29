@@ -40,6 +40,48 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
         }
         self.assertEqual(VIEWS._source_project_slug(candidate), "duplex")
 
+
+    def test_storey_assignment_includes_aggregated_spaces_and_contained_elements(self):
+        class FakeEntity:
+            def __init__(self, entity_id, name, elevation=None, ifc_type="IfcWall"):
+                self._id = entity_id
+                self.Name = name
+                self.Elevation = elevation
+                self._ifc_type = ifc_type
+
+            def id(self):
+                return self._id
+
+            def is_a(self):
+                return self._ifc_type
+
+        class FakeModel:
+            def __init__(self):
+                self.storey = FakeEntity(10, "Level 1", 0.0, "IfcBuildingStorey")
+                self.space = FakeEntity(20, "Kitchen", None, "IfcSpace")
+                self.wall = FakeEntity(30, "Kitchen wall", None, "IfcWall")
+                self.aggregate = type("RelAggregate", (), {
+                    "RelatingObject": self.storey,
+                    "RelatedObjects": [self.space],
+                })()
+                self.contained = type("RelContained", (), {
+                    "RelatingStructure": self.storey,
+                    "RelatedElements": [self.wall],
+                })()
+
+            def by_type(self, name):
+                if name == "IfcBuildingStorey":
+                    return [self.storey]
+                if name == "IfcRelAggregates":
+                    return [self.aggregate]
+                if name == "IfcRelContainedInSpatialStructure":
+                    return [self.contained]
+                return []
+
+        storeys, assigned = VIEWS._storey_assignments(FakeModel())
+        self.assertEqual(list(storeys), [10])
+        self.assertEqual({item.id() for item in assigned[10]}, {20, 30})
+
     def test_rejects_source_url_without_project_path(self):
         with self.assertRaisesRegex(ValueError, "Invalid source_page_url"):
             VIEWS._source_project_slug({"source_page_url": "https://example.com/model.ifc"})
