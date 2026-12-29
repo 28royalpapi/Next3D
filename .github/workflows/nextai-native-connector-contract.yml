@@ -776,11 +776,12 @@ jobs:
             mode = "three_dimensional_massing"
             objects = @("walls","doors","windows","dimensions","floor_slabs","slab_openings","stairs","roof")
           }
-          # Keep the run path within the actual stairwell rectangle declared
-          # by building-model-intent-ci.json (x=9000..11200, y=6000..10200 mm).
+          # The compact BIMCraft acceptance fixture defines a 2,000 x 4,000 mm
+          # stairwell at x=4,000..6,000 and y=2,000..6,000 mm. Keep both
+          # confirmed flight endpoints inside that exact rectangle.
           $bimCraftIntent.vertical_circulation[0].run_path = @{
-            start_mm = @(10000, 6500)
-            end_mm = @(10000, 9500)
+            start_mm = @(5000, 2500)
+            end_mm = @(5000, 5500)
             landings = @(@{ after_risers = 9; turn_degrees = 180 })
           }
           $bimCraftIntent.levels[1].voids = @(
