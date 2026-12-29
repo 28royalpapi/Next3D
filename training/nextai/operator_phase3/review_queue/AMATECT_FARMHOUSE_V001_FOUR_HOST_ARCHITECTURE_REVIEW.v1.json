@@ -69,7 +69,83 @@
         "sha256": "d2462d2be733c472721385d204d12a052eef27a13e82911dc8406fb297f7c742"
       }
     ],
-    "paired_reference_rule": "If admitted, use the identical ordered A1.2/A1.3/A3.0/A3.2/A4.0 image bytes and one confirmed-requirements hash independently for AutoCAD, Revit, FreeCAD and BIMCraft; keep all four records in one split."
+    "paired_reference_rule": "If admitted, use the identical ordered A1.2/A1.3/A3.0/A3.2/A4.0 image bytes and one confirmed-requirements hash independently for AutoCAD, Revit, FreeCAD and BIMCraft; keep all four records in one split.",
+    "source_cad": {
+      "official_download_url": "https://www.amatect.com/s/FarmhouseV-001a.dwg",
+      "dwg_signature": "AC1027",
+      "dwg_bytes": 1928787,
+      "dwg_sha256": "a8a06a5aebf91fd79398b505d299f8becd9e5deee9832603bd813dfc6bd6ab43",
+      "dwg_sha1": "e332e9f1e86ccad05c13a9b94a530aa28d16065c",
+      "conversion": {
+        "tool": "LibreDWG dwg2dxf",
+        "upstream_commit": "0e062c4cd7e9f39eb2dcf2ae17d5f76ab4ce7b90",
+        "archive_git_blob_sha1": "f30d50ed8e86094a43ca88a90c5f5cdf9d6ef048",
+        "upstream_license": "GPL-3.0-or-later",
+        "dxf_acadver": "AC1027",
+        "dxf_insunits": 1,
+        "unit": "inch",
+        "dxf_bytes": 12212477,
+        "dxf_sha256": "ed9fd441c86ba971dd006d77dc92e2168f2cb1ca152d9bd24d76216e813357bf",
+        "modelspace_entities": 19940,
+        "audit_errors": 0,
+        "audit_fixes": 317,
+        "limitations": "LibreDWG reported unknown SAB tags and unstable/unsupported classes. The derivative is not authoritative for unsupported entities; verify against the original DWG, PDF, and native AutoCAD."
+      },
+      "vector_audit": {
+        "script": "training/nextai/operator_phase3/extract_amatect_plans.py",
+        "output": "CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json",
+        "sha256": "509c09ebda0683b27484905999e36c7f6460b006579be7987dfef1f05ebf40f5",
+        "parser": "ezdxf 1.4.4",
+        "sheets": [
+          {
+            "sheet": "A1.2",
+            "level_id": "first-floor",
+            "entities": 553,
+            "dimensions": 59,
+            "lines": 373,
+            "arcs": 5,
+            "circles": 10,
+            "polylines": 21,
+            "inserts": 24,
+            "leaders": 11,
+            "mtext": 49
+          },
+          {
+            "sheet": "A1.3",
+            "level_id": "second-floor",
+            "entities": 477,
+            "dimensions": 55,
+            "lines": 295,
+            "arcs": 13,
+            "circles": 10,
+            "polylines": 17,
+            "inserts": 24,
+            "leaders": 14,
+            "mtext": 47
+          }
+        ],
+        "proposed_origins_wcs_inches": {
+          "A1.2": [
+            1824.000078465245,
+            6577.274715468215
+          ],
+          "A1.3": [
+            3456.000078465245,
+            6577.274715468215
+          ]
+        },
+        "proposed_local_footprint_mm": {
+          "width": 9753.6,
+          "depth": 4876.8
+        },
+        "proposed_local_footprint_ft": {
+          "width": 32,
+          "depth": 16
+        },
+        "origin_approval_status": "PROPOSED_NOT_HUMAN_APPROVED",
+        "semantic_classification_status": "UNMAPPED_VECTOR_PRIMITIVES"
+      }
+    }
   },
   "proposed_scope": {
     "task_family": "architectural_plan_interpretation",
@@ -258,7 +334,144 @@
       "Exact door/window family/type mapping and host-specific offsets must be selected from each active host's available families/types.",
       "This source set is explicitly educational and disclaims being a legal contract or architectural service; do not treat it as construction-certified design."
     ],
-    "non_scope": "This is an architecture-only two-floor reference candidate. A1.5/A1.6 are reflected-ceiling/electrical sheets, not the eight-sheet coordinated same-building MEP package. The source explicitly treats HVAC/plumbing as design-build; no full-floor HVAC or plumbing sheets are supplied."
+    "non_scope": "This is an architecture-only two-floor reference candidate. A1.5/A1.6 are reflected-ceiling/electrical sheets, not the eight-sheet coordinated same-building MEP package. The source explicitly treats HVAC/plumbing as design-build; no full-floor HVAC or plumbing sheets are supplied.",
+    "vector_geometry": {
+      "source_of_truth": "Hash-verified original DWG; DXF is an inspection derivative.",
+      "plan_origins_and_footprints": {
+        "A1.2": {
+          "origin_wcs_inches": [
+            1824.000078465245,
+            6577.274715468215
+          ],
+          "local_envelope_mm": {
+            "x": 0,
+            "y": 0,
+            "width": 9753.6,
+            "depth": 4876.8
+          }
+        },
+        "A1.3": {
+          "origin_wcs_inches": [
+            3456.000078465245,
+            6577.274715468215
+          ],
+          "local_envelope_mm": {
+            "x": 0,
+            "y": 0,
+            "width": 9753.6,
+            "depth": 4876.8
+          }
+        }
+      },
+      "levels": {
+        "first_floor_finish_mm": 0,
+        "second_floor_finish_mm": 3048,
+        "source": "A3.0/A3.2 visible level tags"
+      },
+      "extracted_room_and_area_labels": {
+        "A1.2": [
+          {
+            "label": "LIVING ROOM",
+            "local_mm": [
+              1825.0079,
+              3725.1966
+            ]
+          },
+          {
+            "label": "KITCHEN",
+            "local_mm": [
+              8321.5064,
+              3725.1966
+            ]
+          },
+          {
+            "label": "DINING",
+            "local_mm": [
+              8321.5064,
+              1677.5327
+            ]
+          },
+          {
+            "label": "UTILITY",
+            "local_mm": [
+              6191.8583,
+              2823.6525
+            ]
+          },
+          {
+            "label": "COATS",
+            "local_mm": [
+              6191.8583,
+              1947.3525
+            ]
+          },
+          {
+            "label": "WC",
+            "local_mm": [
+              6191.8583,
+              4661.3727
+            ]
+          },
+          {
+            "label": "LAUNDRY",
+            "local_mm": [
+              3794.6317,
+              2219.3615
+            ]
+          },
+          {
+            "label": "FRONT PORCH",
+            "local_mm": [
+              1825.0079,
+              -1121.3234
+            ]
+          },
+          {
+            "label": "BACK PORCH",
+            "local_mm": [
+              5474.3493,
+              5681.9848
+            ]
+          }
+        ],
+        "A1.3": [
+          {
+            "label": "MAIN BEDROOM",
+            "local_mm": [
+              1889.8202,
+              2538.4485
+            ]
+          },
+          {
+            "label": "BEDROOM",
+            "local_mm": [
+              7921.9622,
+              1593.5711
+            ]
+          },
+          {
+            "label": "BATHROOM",
+            "local_mm": [
+              7939.0093,
+              4602.5631
+            ]
+          },
+          {
+            "label": "STAIR HALL",
+            "local_mm": [
+              4814.7151,
+              4602.5631
+            ]
+          }
+        ]
+      },
+      "mapping_limitations": [
+        "Label insertion points are not room-boundary centroids or rectangles and must not be used as room geometry.",
+        "Vector lines, arcs, polylines, blocks and dimensions are preserved with original handles and source/local coordinates, but their semantic roles have not been reconciled across overlapping wall/opening geometry.",
+        "The two level origins are proposals; the user or accountable reviewer must approve one shared grid/datum transformation.",
+        "No source wall thickness, room footprint, opening offset or family/type value is inferred from annotation text alone."
+      ]
+    }
   },
   "planning_disposition": {
     "status": "requires_clarification",
@@ -283,10 +496,11 @@
         "Capture exact installed AutoCAD version and live tool schemas/schema hashes.",
         "Resolve both floor-plan vectors, levels +0'-0\" / +10'-0\", the winder stair/open-to-below geometry and wall/opening schedule from A1.2/A1.3/A3.0/A3.2/A4.0."
       ],
-      "native_plan": "Use the multi-storey native floor-plan path with distinct first/second floor payloads. Preserve the source's imperial dimensions and the 10 ft level separation; the present output is 2D side-by-side floor plans with 2D winder stair detail, not a 3D building.",
+      "native_plan": "Inspect the current drawing and live autocad-native-api-1.1.0 schemas. After the two level origin transform and vector-to-room/wall/opening schedule are reviewed, call autocad.create_floor_plan with an approved two-level floor_plan_json contract (schema_version 1.0.0, units mm, independent floor_plan object per level, level_id and level_name). Its BuildMultiStorey route lays out each 2D storey plan side-by-side and creates 2D stair detail views; it does not create building 3D, slabs, roof or 3D stairs.",
       "limitations": [
-        "The current builder produces editable 2D storey plans arranged side-by-side and 2D stair details; it does not create a vertically stacked 3D building, native slabs, roof or elevations.",
-        "Do not claim semantic BIM rooms or native 3D stairs from the current AutoCAD builder."
+        "The live create_floor_plan tool accepts a single floor_plan_json string. The native BuildMultiStorey path accepts 2–100 independent level payloads and a staircase schedule; it places 2D storey drawings side by side and generates 2D stair detail views.",
+        "AutoCAD output is editable 2D DWG wall strips/opening symbols/labels/dimensions; not semantic BIM rooms, 3D stairs, slabs, roof or building elevations.",
+        "Room records are rectangular and opening records are attached to a named room edge with offset and width; source vector boundary/topology mapping must therefore be reviewed before conversion."
       ],
       "proposed_actions": [],
       "plan_status": "STOPPED_PENDING_COORDINATE_SCHEDULE_AND_HUMAN_REVIEW"
@@ -303,10 +517,11 @@
         "Capture exact installed Revit version and live tool schemas/schema hashes.",
         "Resolve levels, project units, wall types, hosted openings and room boundaries from the reviewed source geometry."
       ],
-      "native_plan": "Use the native multi-storey builder with first-floor level +0'-0\" and second-floor level +10'-0\" only after validated per-level wall, room and hosted-opening schedules are confirmed. The source's winder stair is not represented as a native Revit Stair by the current builder; keep that limitation explicit.",
+      "native_plan": "Inspect the current Revit project, its units, levels and loaded Door/Window FamilySymbols. After the source-derived vector topology and host types are reviewed, submit an approved floor_plan_json containing independent level floor_plan objects and finished_floor_elevation_mm values 0 and 3048. The current multi-storey route creates native Levels, Walls, Rooms/RoomTags and hosted opening families; the source winder stair remains 2D detail curves, not a 3D stair.",
       "limitations": [
-        "The current builder creates Revit Levels, Walls, bounded Rooms, Room Tags and hosted opening families.",
-        "The current stair representation is 2D detail curves, not a native Revit Stair; the builder does not create floor slabs, roof geometry or elevations."
+        "The live create_floor_plan tool accepts a single floor_plan_json string and dispatches multi-storey payloads to BuildMultiStorey when levels contains more than one item.",
+        "The multi-storey builder can create native Revit Levels, Walls, bounded Rooms, RoomTags and host-based door/window families where compatible types are already loaded.",
+        "The staircases are represented by native Revit 2D DetailCurve plan details on both floor-plan views; this is not a native three-dimensional Revit Stair element. The multi-storey floor-plan operation does not create floor slabs or roof/elevation geometry."
       ],
       "proposed_actions": [],
       "plan_status": "STOPPED_PENDING_COORDINATE_SCHEDULE_AND_HUMAN_REVIEW"
@@ -323,10 +538,12 @@
         "Capture exact FreeCAD version, active workbench and live tool schemas/schema hashes.",
         "Resolve each level's geometry, floor plates, voids, datum and stairwell schedule."
       ],
-      "native_plan": "Use the FreeCAD multi-storey builder with level elevations +0'-0\" and +10'-0\", and the source-derived winder stair schedule, only after validated floor plates, void boundary, plot and stair geometry are supplied. Preserve the one-primary-stair-per-level-transition limit.",
+      "native_plan": "Inspect the active FreeCAD document and exact adapter version. The separate build_multistorey_building native path can create each floor plan, floor slab, open-to-below void and solid stair across levels; use finished floor elevations 0 and 3048 mm. Do not choose straight/dog_leg/half_turn until the vector-reconciled winder stair footprint, 16-riser run and stairwell rectangle validate against the supported geometry. Roof/TechDraw elevations require an approved roof specification.",
       "limitations": [
-        "The current builder creates native Arch/Part storeys, slabs, voids and staircase objects.",
-        "It accepts one primary stair arrangement per adjacent storey transition; stairwell rectangle and vertical dimensions are mandatory."
+        "The basic build_floor_plan operation rejects multi-level input. The current build_multistorey_building path supports 2–100 independently defined storeys with per-level floor_plan, floor_plate and vertical dimensions.",
+        "The multi-storey FreeCAD builder creates native Arch/Part level groups, checked floor slab solids, voids/open-to-below, and checked stair solids for straight, dog_leg or half_turn types; roof solids and TechDraw elevations are conditional on an approved roof spec.",
+        "Quarter-turn and spiral solids remain gated. The source central winder stair must be matched against the supported solid geometry and stairwell rectangle before use; the current source winder is not yet shown to be a direct fit for one supported stair type.",
+        "Native solid creation and shape validity are code-level capability claims, not desktop session/save/reopen acceptance."
       ],
       "proposed_actions": [],
       "plan_status": "STOPPED_PENDING_COORDINATE_SCHEDULE_AND_HUMAN_REVIEW"
@@ -340,10 +557,11 @@
         "Capture exact installed application version, active project context, live command IDs, input schemas and schema hashes.",
         "Verify that wall/floor/room/level and compatible hosted opening operations exist in this runtime."
       ],
-      "native_plan": "After live MCP discovery, build independent first/second floor level plans with elevations +0'-0\" and +10'-0\" if the runtime exposes the required native fields and types. The source winder stair must remain blocked unless a live native stair command/schema is discovered.",
+      "native_plan": "Connect to the open BIMCraft project and capture the exact MCP tools/list, list_commands, active context and inputSchema hashes. The current builder checks for level(elevation,name), type(category,name,thickness), wall(points,height,type,level), floor(boundary,type,level) and room(point,level,name) capabilities. Use only exact commands present in the returned catalogue; create levels at +0 and +3048 mm only after coordinate schedule review. No stair/roof/opening command is presumed.",
       "limitations": [
-        "No static BIMCraft tool or command ID is assumed by this draft.",
-        "The current documented multi-storey path covers levels, wall/floor types, walls, floors and rooms; staircase/roof/elevation support must be discovered, not presumed."
+        "BIMCraft capabilities are discovered at runtime through MCP tools/list and list_commands; exact command IDs and schemas cannot be stated until a live app session is inspected.",
+        "The current host builder requires native level, type, wall, floor and room commands with the expected typed input parameters; it performs dry-run, execute and post-execution model inspection.",
+        "Stairs, roof, openings, family/type support and elevation authoring must be confirmed from actual live command catalogue and schemas before planning those operations."
       ],
       "proposed_actions": [],
       "plan_status": "STOPPED_PENDING_LIVE_CATALOGUE_COORDINATE_SCHEDULE_AND_HUMAN_REVIEW"
@@ -358,6 +576,6 @@
   "admission": {
     "positive_training_eligible": false,
     "admitted_to_train_validation_test": false,
-    "reason": "CC BY-SA 3.0 compatibility, user visual approval, coordinate-schedule extraction/review, exact host catalogues and attributable human plan review are pending. Source dimensions for the two levels and stair are now grounded in the added A3.0/A3.2/A4.0 sheets, but coordinate-dependent reconstruction remains blocked. This draft is not an eligible dataset record."
+    "reason": "The source now includes a verified original DWG and a reproducible vector-coordinate audit with exact source handles, local coordinates, per-sheet entity counts and 32 ft × 16 ft principal footprints. However, the local coordinate origins are proposed rather than approved, vector primitives are not semantically mapped into room/wall/opening schedules, CC BY-SA 3.0 compatibility and user visual approval are pending, and all four host actions still await attributable plan review. No train/validation/test admission."
   }
 }
