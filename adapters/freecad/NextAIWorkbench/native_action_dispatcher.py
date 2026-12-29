@@ -113,7 +113,7 @@ def build_live_tools() -> list[dict[str, Any]]:
     multi_storey_mep_schema = {
         "type": "object",
         "properties": {
-            "mep_package_json": {"type": "string", "minLength": 100, "maxLength": 2_000_000},
+            "mep_package_json": {"type": "string", "minLength": 100, "maxLength": 1_000_000},
         },
         "required": ["mep_package_json"],
         "additionalProperties": False,
@@ -589,8 +589,8 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
         native_objects = []
         for name in receipt_object_names:
             obj = doc.getObject(name)
-            if obj is None or obj.Name not in before_names and obj not in new_objects:
-                raise RuntimeError("FreeCAD did not retain the native MEP object " + str(name))
+            if obj is None or obj.Name in before_names:
+                raise RuntimeError("FreeCAD did not retain a newly created native MEP object " + str(name))
             shape = getattr(obj, "Shape", None)
             shape_valid = shape is None
             if shape is not None:
