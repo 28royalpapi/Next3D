@@ -121,6 +121,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private readonly Button _approve;
     private readonly Button _attachDrawings;
     private readonly Button _clearDrawings;
+    private readonly Button _nativeTools;
+    private NativeToolPaletteWindow? _toolPalette;
     private readonly TextBlock _attachmentStatus;
     private readonly List<string> _attachedDrawingPaths = new();
     private readonly TextBlock _status;
@@ -299,6 +301,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             IsEnabled = false,
             ToolTip = "Remove attached drawing sheets from the next model request."
         };
+        _nativeTools = new Button
+        {
+            Content = "Native tools",
+            Padding = new Thickness(8, 5, 8, 5),
+            Margin = new Thickness(0, 0, 6, 0),
+            ToolTip = "Browse this application's live typed actions and its observed ribbon or toolbar controls."
+        };
+        _nativeTools.Click += (_, _) => OpenNativeToolPalette();
         _attachmentStatus = new TextBlock
         {
             Text = "No drawing image attached",
@@ -310,6 +320,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         };
         _attachDrawings.Click += (_, _) => AttachDrawingImages();
         _clearDrawings.Click += (_, _) => ClearDrawingImages();
+        drawingRow.Children.Add(_nativeTools);
         drawingRow.Children.Add(_attachDrawings);
         drawingRow.Children.Add(_clearDrawings);
         drawingRow.Children.Add(_attachmentStatus);
@@ -388,6 +399,38 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _busyIndicator.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         _busyIndicator.IsIndeterminate = busy;
         _send.Content = busy ? "Working…" : "Send";
+    }
+
+    private void OpenNativeToolPalette()
+    {
+        string context = "";
+        try
+        {
+            context = _questionContext?.Invoke("__NEXTAI_NATIVE_PALETTE__")
+                ?? _projectContext?.Invoke()
+                ?? "";
+        }
+        catch (Exception ex)
+        {
+            ReportProgress("Could not refresh the live native tool catalogue: " + ex.Message);
+            context = _projectContext?.Invoke() ?? "";
+        }
+
+        var palette = new NativeToolPaletteWindow(
+            _hostId,
+            _hostVersion,
+            context,
+            prompt =>
+            {
+                _input.Text = prompt;
+                _input.Focus();
+                _input.CaretIndex = _input.Text.Length;
+            });
+        Window? owner = Window.GetWindow(this);
+        if (owner is not null) palette.Owner = owner;
+        _toolPalette = palette;
+        palette.Closed += (_, _) => _toolPalette = null;
+        palette.ShowDialog();
     }
 
     private void AttachDrawingImages()
