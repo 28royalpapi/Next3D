@@ -132,7 +132,7 @@ internal static class Program
             });
         }
 
-        if (method == "ping") return RpcResult(requestId, new { });
+        if (method == "ping") return RpcResult(requestId, new Dictionary<string, object>());
         if (method == "tools/list")
             return RpcResult(requestId, new { tools = ToolDefinitions() });
 
@@ -192,7 +192,7 @@ internal static class Program
                 name = "nextai.workspace_status",
                 title = "Inspect NextAI workspace",
                 description = "Read recent local connector status for AutoCAD, Revit, FreeCAD and BIMCraft.",
-                inputSchema = new { type = "object", properties = new { }, additionalProperties = false },
+                inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
             },
             new
