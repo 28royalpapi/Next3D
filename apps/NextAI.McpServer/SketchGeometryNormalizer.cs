@@ -239,6 +239,13 @@ internal static class SketchGeometryNormalizer
                 crossings.Add(new { first_segment_id = first.Id, second_segment_id = second.Id });
         }
 
+        // Extract enclosed planar faces as room-boundary candidates. These are
+        // geometric loops only: no room names, usage, doors or BIM semantics are
+        // inferred, and the output remains review-only.
+        object[] roomBoundaryCandidates = ExtractClosedRegionCandidates(vertices, edges);
+        if (roomBoundaryCandidates.Length == 0)
+            warnings.Add("No closed room-boundary candidate was found in the wall-centreline graph.");
+
         JsonElement confirmedSpec = observation.TryGetProperty("confirmed_specification", out JsonElement specNode) &&
             specNode.ValueKind == JsonValueKind.Object ? specNode : default;
         double? wallThickness = null;
@@ -299,8 +306,10 @@ internal static class SketchGeometryNormalizer
             {
                 connected_components = components,
                 dangling_endpoint_vertex_ids = dangling,
-                unresolved_crossings = crossings
+                unresolved_crossings = crossings,
+                closed_region_candidate_count = roomBoundaryCandidates.Length
             },
+            room_boundary_candidates = roomBoundaryCandidates,
             confirmed_specification = new
             {
                 wall_thickness_mm = wallThickness,
@@ -414,6 +423,111 @@ internal static class SketchGeometryNormalizer
             }
         }
         return components;
+    }
+
+    private static object[] ExtractClosedRegionCandidates(
+        IReadOnlyList<Point> vertices,
+        IReadOnlyList<Edge> edges)
+    {
+        var graph = new Dictionary<int, HashSet<int>>();
+        foreach (Edge edge in edges)
+        {
+            if (!graph.TryGetValue(edge.First, out HashSet<int>? firstNeighbours))
+                graph[edge.First] = firstNeighbours = new HashSet<int>();
+            if (!graph.TryGetValue(edge.Second, out HashSet<int>? secondNeighbours))
+                graph[edge.Second] = secondNeighbours = new HashSet<int>();
+            firstNeighbours.Add(edge.Second);
+            secondNeighbours.Add(edge.First);
+        }
+
+        var orderedNeighbours = graph.ToDictionary(
+            pair => pair.Key,
+            pair => pair.Value
+                .OrderBy(neighbour => Math.Atan2(
+                    vertices[neighbour].Y - vertices[pair.Key].Y,
+                    vertices[neighbour].X - vertices[pair.Key].X))
+                .ToArray());
+        var visitedDirectedEdges = new HashSet<(int From, int To)>();
+        var regions = new List<(double Area, int[] VertexIds, string[] StrokeIds)>();
+
+        foreach (var pair in orderedNeighbours)
+        foreach (int neighbour in pair.Value)
+        {
+            int startFrom = pair.Key;
+            int startTo = neighbour;
+            int currentFrom = startFrom;
+            int currentTo = startTo;
+            var boundary = new List<int>();
+            bool closed = false;
+
+            for (int step = 0; step <= edges.Count * 2 + 1; step++)
+            {
+                if (!visitedDirectedEdges.Add((currentFrom, currentTo)))
+                {
+                    closed = currentFrom == startFrom && currentTo == startTo;
+                    break;
+                }
+
+                boundary.Add(currentFrom);
+                int[] around = orderedNeighbours[currentTo];
+                int reverseIndex = Array.IndexOf(around, currentFrom);
+                if (reverseIndex < 0 || around.Length < 2) break;
+
+                // With neighbours sorted counter-clockwise, taking the
+                // previous edge keeps the traversed face on the left.
+                int next = around[(reverseIndex - 1 + around.Length) % around.Length];
+                currentFrom = currentTo;
+                currentTo = next;
+                if (currentFrom == startFrom && currentTo == startTo)
+                {
+                    closed = true;
+                    break;
+                }
+            }
+
+            if (!closed || boundary.Count < 3) continue;
+
+            double twiceArea = 0;
+            for (int index = 0; index < boundary.Count; index++)
+            {
+                Point a = vertices[boundary[index]];
+                Point b = vertices[boundary[(index + 1) % boundary.Count]];
+                twiceArea += a.X * b.Y - b.X * a.Y;
+            }
+
+            // The reverse traversal represents the unbounded exterior face.
+            // Keep only positively oriented, non-degenerate bounded faces.
+            double area = twiceArea / 2.0;
+            if (area <= 1.0) continue;
+
+            string[] strokeIds = edges
+                .Where(edge => boundary.Contains(edge.First) && boundary.Contains(edge.Second))
+                .Select(edge => edge.StrokeId)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(value => value, StringComparer.Ordinal)
+                .ToArray();
+            regions.Add((area, boundary.ToArray(), strokeIds));
+        }
+
+        return regions
+            .OrderBy(region => region.Area)
+            .ThenBy(region => string.Join(",", region.VertexIds), StringComparer.Ordinal)
+            .Select((region, index) => (object)new
+            {
+                id = $"room-boundary-candidate-{index + 1}",
+                vertex_ids = region.VertexIds.Select(vertex => $"v{vertex + 1}").ToArray(),
+                points_mm = region.VertexIds.Select(vertex => new
+                {
+                    x_mm = Round2(vertices[vertex].X),
+                    y_mm = Round2(vertices[vertex].Y)
+                }).ToArray(),
+                area_mm2 = Round2(region.Area),
+                source_stroke_ids = region.StrokeIds,
+                boundary_closed = true,
+                room_identity = (string?)null,
+                requires_human_room_assignment = true
+            })
+            .ToArray();
     }
 
     private static bool Crosses(Point a, Point b, Point c, Point d)
