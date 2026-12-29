@@ -264,7 +264,7 @@ def verify_and_extract(artifact_zip: Path, output_dir: Path) -> dict[str, Any]:
         evidence_dir = output_dir / "evidence"
         evidence_dir.mkdir()
         for label, member in required.items():
-            if label.startswith("adapter/"):
+            if not label.startswith("training-output/"):
                 continue
             evidence_name = label.split("/", 1)[1]
             (evidence_dir / evidence_name).write_bytes(archive.read(member))
