@@ -199,6 +199,55 @@ class HostHandoffTests(unittest.TestCase):
         self.assertEqual(connector_status("bimcraft")["status"], "connected")
         self.assertIsNone(connector_status("autocad"))
 
+    def test_verified_native_viewport_child_is_published_with_document_and_session(self):
+        viewport = {
+            "host_id": "freecad",
+            "document_id": "TestDocument",
+            "session_id": "freecad-session",
+            "window_handle": "0x123456",
+            "process_id": os.getpid(),
+            "window_kind": "viewport_child",
+            "is_verified_viewport": True,
+            "visible": True,
+        }
+        write_connector_status(
+            "freecad", "FreeCAD", "1.0", "freecad-workbench", "0.2.0",
+            document_id="TestDocument", session_id="freecad-session",
+            native_viewport=viewport,
+        )
+        saved = connector_status("freecad")
+        self.assertEqual(saved["native_viewport"]["window_handle"], "0x123456")
+        self.assertEqual(saved["native_viewport"]["document_id"], "TestDocument")
+        self.assertEqual(saved["native_viewport"]["session_id"], "freecad-session")
+
+    def test_native_viewport_top_level_or_unverified_window_is_rejected(self):
+        base = {
+            "host_id": "freecad",
+            "document_id": "TestDocument",
+            "session_id": "freecad-session",
+            "window_handle": "0x123456",
+            "process_id": os.getpid(),
+            "window_kind": "viewport_child",
+            "is_verified_viewport": True,
+            "visible": True,
+        }
+        cases = (
+            {**base, "window_kind": "application_frame"},
+            {**base, "is_verified_viewport": False},
+            {**base, "visible": False},
+            {**base, "process_id": os.getpid() + 1},
+            {**base, "document_id": "OtherDocument"},
+            {**base, "session_id": "stale-session"},
+        )
+        for viewport in cases:
+            with self.subTest(viewport=viewport):
+                with self.assertRaises(HandoffError):
+                    write_connector_status(
+                        "freecad", "FreeCAD", "1.0", "freecad-workbench", "0.2.0",
+                        document_id="TestDocument", session_id="freecad-session",
+                        native_viewport=viewport,
+                    )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
