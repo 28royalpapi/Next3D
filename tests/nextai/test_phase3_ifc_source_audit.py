@@ -94,6 +94,32 @@ class Phase3IfcSourceAuditTests(unittest.TestCase):
         self.assertEqual(system["assigned_member_count"], 1)
         self.assertEqual(system["assigned_member_entity_counts"], {"IFCFLOWSEGMENT": 1})
 
+
+    def test_parses_ifc4_distribution_system_predefined_type(self):
+        text = """ISO-10303-21;
+HEADER;
+FILE_SCHEMA(('IFC4'));
+ENDSEC;
+DATA;
+#1=IFCPROJECT('project',#2,'Test project',$,$,$,$,(#3),#4);
+#2=IFCOWNERHISTORY($,$,$,.NOCHANGE.,$,$,$,0);
+#3=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
+#4=IFCUNITASSIGNMENT((#3));
+#50=IFCDISTRIBUTIONSYSTEM('system',#2,'Heating distribution',$,'MEP',$,.ELEMENT.,.HEATING.);
+#51=IFCFLOWSEGMENT('flow',#2,'Heating pipe',$,$,#52,#53,$);
+#52=IFCLOCALPLACEMENT($,$);
+#53=IFCPRODUCTDEFINITIONSHAPE($,$,());
+#54=IFCRELASSIGNSTOGROUP('group',#2,$,$,(#51),#50);
+ENDSEC;
+END-ISO-10303-21;"""
+        result = AUDITOR.parse_ifc_text(text, "ifc4-mep-test.ifc")
+        system = result["system_catalogue"]["systems"][0]
+        self.assertEqual(system["entity_type"], "IFCDISTRIBUTIONSYSTEM")
+        self.assertEqual(system["name"], "Heating distribution")
+        self.assertEqual(system["predefined_type"], ".HEATING.")
+        self.assertEqual(system["assigned_member_count"], 1)
+        self.assertEqual(system["assigned_member_entity_counts"], {"IFCFLOWSEGMENT": 1})
+
     def test_rejects_truncated_ifc_files(self):
         with self.assertRaisesRegex(ValueError, "truncated"):
             AUDITOR.parse_ifc_text(FIXTURE.replace("END-ISO-10303-21;", ""), "truncated.ifc")
