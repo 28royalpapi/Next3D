@@ -24,6 +24,19 @@ ADAPTER_CONFIG_SHA256 = "50b81cafc1ded836085dfa11bd19c9cad99ffd5263dc7fa063508e7
 OUTPUT_PREFIX = "phase2-kernel-output/nextai-four-host-operator-resume-5200/training-output/"
 ADAPTER_PREFIX = OUTPUT_PREFIX + "adapter/"
 MAX_MODEL_BYTES = 1_500_000_000
+TRAINING_CONFIG_SHA256 = "acb32f1afe0db9862720fd6def0fe614c96ebe451b54602645f4309c0b280227"
+PHASE2_RESUME_CONFIG_SHA256 = "7bb4425a33615dca87ff4cf9608a2002033f92582a6bf1abe1105beab9f4e441"
+RESUME_RECEIPT_SHA256 = "8cbdea49245a0f560dddeb0af2aaca00d14de614e7f8c2d4f90a4ce1cdcaa037"
+TRAINING_RESULT_SHA256 = "b24cfb09ddec656df8621eb2a5236480f0faa315fa9ce44a14534769b4040e2a"
+ADAPTER_FILE_SHA256 = {
+    "adapter_config.json": ADAPTER_CONFIG_SHA256,
+    "adapter_model.safetensors": ADAPTER_SHA256,
+    "chat_template.jinja": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80",
+    "tokenizer.json": "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523",
+    "tokenizer_config.json": "a27c2005b0a17cfdfddaa59ef7aef683100544c3602ab42f56bdd2c89e871175",
+    "processor_config.json": "bfbc24af59a3e73a9cd0653b8d4ae758dfaec4e3e6c15dfb1c6c8ee8d5683c85",
+}
+
 
 ADAPTER_FILES = {
     "README.md",
@@ -131,9 +144,8 @@ def validate_phase2_evidence(
         raise ExportGateError("The Phase 2 resume receipt does not end at step 10,000.")
     if int(resume_receipt.get("cumulative_step_target", 0)) != 16000:
         raise ExportGateError("The resume receipt cumulative step target is not 16,000.")
-    config_sha = resume_receipt.get("training_config_sha256")
-    if not config_sha or config_sha != training_config.get("training_config_sha256", config_sha):
-        raise ExportGateError("Training config and resume receipt fingerprint disagree.")
+    if resume_receipt.get("training_config_sha256") != PHASE2_RESUME_CONFIG_SHA256:
+        raise ExportGateError("The Phase 2 resume-config fingerprint does not match its pinned receipt.")
 
     # These metrics were not computed after the recovered training run. A low
     # aggregate validation loss is not a replacement for per-domain or held-out tests.
@@ -167,9 +179,19 @@ def verify_and_extract(artifact_zip: Path, output_dir: Path) -> dict[str, Any]:
             "adapter/adapter_config.json": _unique_member(names, ADAPTER_PREFIX + "adapter_config.json"),
             "adapter/adapter_model.safetensors": _unique_member(names, ADAPTER_PREFIX + "adapter_model.safetensors"),
         }
-        training_result = _read_json(archive, required["training-output/training_result.json"])
-        training_config = _read_json(archive, required["training-output/training_config.json"])
-        resume_receipt = _read_json(archive, required["training-output/phase2-resume-receipt.json"])
+        result_bytes = archive.read(required["training-output/training_result.json"])
+        config_evidence_bytes = archive.read(required["training-output/training_config.json"])
+        receipt_bytes = archive.read(required["training-output/phase2-resume-receipt.json"])
+        if sha256_bytes(result_bytes) != TRAINING_RESULT_SHA256:
+            raise ExportGateError("The saved Phase 2 training_result.json SHA-256 does not match provenance.")
+        if sha256_bytes(config_evidence_bytes) != TRAINING_CONFIG_SHA256:
+            raise ExportGateError("The final Phase 2 training_config.json SHA-256 does not match provenance.")
+        if sha256_bytes(receipt_bytes) != RESUME_RECEIPT_SHA256:
+            raise ExportGateError("The Phase 2 resume receipt SHA-256 does not match provenance.")
+
+        training_result = json.loads(result_bytes.decode("utf-8"))
+        training_config = json.loads(config_evidence_bytes.decode("utf-8"))
+        resume_receipt = json.loads(receipt_bytes.decode("utf-8"))
         adapter_config = _read_json(archive, required["adapter/adapter_config.json"])
 
         config_bytes = archive.read(required["adapter/adapter_config.json"])
@@ -192,14 +214,17 @@ def verify_and_extract(artifact_zip: Path, output_dir: Path) -> dict[str, Any]:
                 raise ExportGateError(f"Unsafe adapter path in artifact: {member}")
             if relative_text not in ADAPTER_FILES:
                 continue
+            content = archive.read(member)
+            expected_digest = ADAPTER_FILE_SHA256.get(relative_text)
+            if expected_digest and sha256_bytes(content) != expected_digest:
+                raise ExportGateError(f"Adapter companion file SHA-256 mismatch: {relative_text}")
             info = archive.getinfo(member)
             mode = (info.external_attr >> 16) & 0xFFFF
             if mode and (mode & 0o170000) == 0o120000:
                 raise ExportGateError(f"Symbolic links are not permitted in the adapter artifact: {member}")
             target = adapter_dir.joinpath(*relative.parts)
             target.parent.mkdir(parents=True, exist_ok=True)
-            with archive.open(member, "r") as source, target.open("wb") as destination:
-                shutil.copyfileobj(source, destination)
+            target.write_bytes(content)
             extracted.add(relative_text)
         if extracted != ADAPTER_FILES:
             missing = sorted(ADAPTER_FILES - extracted)
