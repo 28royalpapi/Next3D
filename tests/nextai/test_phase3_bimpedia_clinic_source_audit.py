@@ -24,7 +24,7 @@ class BIMpediaClinicSourceAuditTests(unittest.TestCase):
 
     def test_license_and_candidate_scope_are_not_promoted_to_complete_mep(self):
         self.assertIn("CC BY 4.0", AUDIT.CREDIT)
-        self.assertIn("BIMpedia Clinic", AUDIT.CANDIDATE_ID)
+        self.assertIn("bimpedia-clinic", AUDIT.CANDIDATE_ID)
         self.assertIn("IfcPipeSegment", AUDIT.FLOW_RELEVANT)
         self.assertIn("IfcUnitaryEquipment", AUDIT.FLOW_RELEVANT)
         self.assertEqual(set(AUDIT.SOURCES), {"whole_building", "architecture", "structure", "mep"})
