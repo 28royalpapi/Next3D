@@ -30,7 +30,7 @@ IMPORTANT_TYPES = {
     "IFCFLOWSEGMENT", "IFCFLOWFITTING", "IFCFLOWCONTROLLER", "IFCPIPESEGMENT",
     "IFCDUCTSEGMENT", "IFCCABLECARRIERSEGMENT", "IFCLIGHTFIXTURE",
     "IFCSYSTEM", "IFCDISTRIBUTIONSYSTEM", "IFCDISTRIBUTIONPORT", "IFCPUMP", "IFCVALVE",
-    "IFCRELASSIGNSTOGROUP", "IFCRELCONNECTSPORTS", "IFCRELCONNECTSPORTTOELEMENT",
+    "IFCRELASSIGNSTOGROUP", "IFCRELCONNECTSPORTS", "IFCRELCONNECTSPORTTOELEMENT",\n    "IFCRELNESTS", "IFCRELSERVICESBUILDINGS",
 }
 
 
@@ -270,6 +270,50 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
         combined.update(member_counts)
         system["assigned_member_entity_counts"] = dict(sorted(combined.items()))
 
+    port_nesting_relationship_count = 0
+    nested_port_count = 0
+    port_parent_entity_counts: Counter[str] = Counter()
+    for entity_type, args in entities.values():
+        if entity_type != "IFCRELNESTS" or len(args) < 6:
+            continue
+        parent_match = re.fullmatch(r"\\s*#(\\d+)\\s*", args[4])
+        if not parent_match:
+            continue
+        parent = entities.get(int(parent_match.group(1)))
+        if not parent:
+            continue
+        child_ids = [int(value) for value in REF_RE.findall(args[5])]
+        nested_ports = [
+            child_id for child_id in child_ids
+            if entities.get(child_id, (None, []))[0] == "IFCDISTRIBUTIONPORT"
+        ]
+        if nested_ports:
+            port_nesting_relationship_count += 1
+            nested_port_count += len(nested_ports)
+            port_parent_entity_counts[parent[0]] += len(nested_ports)
+
+    service_building_relationship_count = 0
+    systems_linked_to_building: set[int] = set()
+    linked_building_ids: set[int] = set()
+    for entity_type, args in entities.values():
+        if entity_type != "IFCRELSERVICESBUILDINGS" or len(args) < 6:
+            continue
+        system_match = re.fullmatch(r"\\s*#(\\d+)\\s*", args[4])
+        if not system_match:
+            continue
+        system_id = int(system_match.group(1))
+        if system_id not in system_entities:
+            continue
+        building_ids = [int(value) for value in REF_RE.findall(args[5])]
+        valid_buildings = [
+            building_id for building_id in building_ids
+            if entities.get(building_id, (None, []))[0] == "IFCBUILDING"
+        ]
+        if valid_buildings:
+            service_building_relationship_count += 1
+            systems_linked_to_building.add(system_id)
+            linked_building_ids.update(valid_buildings)
+
     system_catalogue = {
         "system_entity_count": len(system_entities),
         "systems": sorted(
@@ -278,9 +322,20 @@ def parse_ifc_text(text: str, source_name: str = "") -> dict[str, Any]:
         ),
         "port_connection_relationship_count": type_counts["IFCRELCONNECTSPORTS"],
         "port_to_element_relationship_count": type_counts["IFCRELCONNECTSPORTTOELEMENT"],
+        "port_nesting_relationship_count": port_nesting_relationship_count,
+        "nested_port_count": nested_port_count,
+        "port_parent_entity_counts": dict(sorted(port_parent_entity_counts.items())),
+        "service_building_relationship_count": service_building_relationship_count,
+        "systems_linked_to_building_count": len(systems_linked_to_building),
+        "buildings_linked_to_systems": sorted(
+            step_string(entities[building_id][1][2])
+            for building_id in linked_building_ids
+            if len(entities[building_id][1]) > 2 and step_string(entities[building_id][1][2])
+        ),
         "note": (
-            "Raw IFC relationship counts are structural metadata only; they do not prove "
-            "a complete connected service system, sizing, flow or engineering correctness."
+            "Raw IFC system groups, nesting, service-building and port-connection relationships "
+            "are structural evidence only; they do not prove complete end-to-end flow, sizing, "
+            "performance or engineering correctness."
         ),
     }
 
