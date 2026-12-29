@@ -66,6 +66,9 @@
      </StackPanel>
     </StackPanel>
     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+     <ComboBox x:Name="ReasoningModeSelector" Width="156" Height="30" Margin="0,0,12,0"
+               SelectionChanged="ReasoningModeSelector_SelectionChanged"
+               ToolTip="Choose whether NextAI's bundled local model or an external reasoning model plans the work."/>
      <TextBlock x:Name="ModelState" Text="Checking local model…" FontSize="10"
                 Foreground="#A9BAC9" VerticalAlignment="Center" Margin="0,0,16,0"/>
      <TextBlock x:Name="HostState" Text="Waiting for native host…" FontSize="10"
