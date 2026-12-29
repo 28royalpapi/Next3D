@@ -538,15 +538,52 @@ public sealed class NativeToolPaletteWindow : Window
     private static string Categorise(string id)
     {
         string value = id.ToLowerInvariant();
-        if (value.Contains("inspect") || value.Contains("query") || value.Contains("context")) return "Inspect workspace";
-        if (value.Contains("undo") || value.Contains("recover")) return "Edit and recovery";
-        if (value.Contains("mep") || value.Contains("pipe") || value.Contains("duct") || value.Contains("cable")) return "MEP / building services";
-        if (value.Contains("floor_plan") || value.Contains("wall") || value.Contains("room") || value.Contains("stair")) return "Architecture / BIM";
-        if (value.Contains("mechanical") || value.Contains("part") || value.Contains("solid") || value.Contains("sketch")) return "Mechanical / 3D";
-        if (value.Contains("dimension") || value.Contains("layer") || value.Contains("text") || value.Contains("detail")) return "Annotation / documentation";
-        if (value.Contains("modify") || value.Contains("move") || value.Contains("trim") || value.Contains("edit")) return "Modify geometry";
-        if (value.Contains("line") || value.Contains("wire") || value.Contains("circle") || value.Contains("arc") || value.Contains("polyline")) return "2D drawing / sketch";
+
+        // Shared semantic groups intentionally describe user intent, not API equivalence.
+        // A tool remains bound to its originating host ID and exact live schema.
+        if (ContainsAny(value, "inspect", "query", "context", "select", "measure", "properties"))
+            return "Inspect workspace";
+        if (ContainsAny(value, "undo", "redo", "recover", "rollback"))
+            return "Edit and recovery";
+        if (ContainsAny(value, "mep", "pipe", "duct", "conduit", "cable", "electrical",
+                "plumbing", "hvac", "device", "terminal", "sprinkler"))
+            return "MEP / building services";
+        if (ContainsAny(value, "floor_plan", "wall", "room", "door", "window", "roof",
+                "stair", "level", "slab", "beam", "column", "grid", "floor", "space",
+                "building", "architecture", "ramp", "railing"))
+            return "Architecture / BIM";
+        if (ContainsAny(value, "coincident", "horizontal", "vertical", "tangent",
+                "constrain", "constraint", "equal", "radius", "sketcher"))
+            return "Sketch constraints";
+        if (ContainsAny(value, "line", "polyline", "pline", "circle", "arc", "rectangle",
+                "spline", "wire", "polygon", "ellipse", "point", "hatch"))
+            return "2D drawing / sketch";
+        if (ContainsAny(value, "trim", "extend", "offset", "move", "copy", "rotate",
+                "mirror", "align", "join", "split", "array", "stretch", "scale",
+                "fillet", "chamfer", "pattern", "delete", "modify", "edit"))
+            return "Modify geometry";
+        if (ContainsAny(value, "dimension", "annotate", "annotation", "text", "label",
+                "tag", "note", "leader", "layer", "detail", "schedule", "title_block"))
+            return "Dimensions / annotation / sheets";
+        if (ContainsAny(value, "extrude", "revolve", "pad", "pocket", "part", "body",
+                "solid", "sweep", "loft", "fuse", "boolean", "common", "hole",
+                "shaft", "bracket", "mechanical", "feature"))
+            return "3D solids / mechanical";
+        if (ContainsAny(value, "view", "section", "elevation", "camera", "render",
+                "sheet", "projection", "zoom", "visualization"))
+            return "Views / sheets";
+        if (ContainsAny(value, "save", "open", "new_project", "export", "import",
+                "publish", "close", "document"))
+            return "Project / file";
         return "Host-specific tools";
+    }
+
+    private static bool ContainsAny(string value, params string[] tokens)
+    {
+        foreach (string token in tokens)
+            if (value.Contains(token, StringComparison.Ordinal))
+                return true;
+        return false;
     }
 
     private static string ReadString(JsonElement value, string key, string fallback = "")
