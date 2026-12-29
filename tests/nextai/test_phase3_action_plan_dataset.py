@@ -782,7 +782,18 @@ class Phase3ReviewQueueSafeguardTests(unittest.TestCase):
             {item["host"] for item in candidate["host_plans"]},
             {"autocad", "revit", "freecad", "bimcraft"},
         )
-        self.assertEqual(len(candidate["reference_group"]["source_images"]), 2)
+        self.assertEqual(
+            [item["sheet"] for item in candidate["reference_group"]["source_images"]],
+            ["A1.2", "A1.3", "A3.0", "A3.2", "A4.0"],
+        )
+        self.assertIn(
+            { "sheet": "A3.0", "text": "+10'-0\"", "meaning": "second-floor finish elevation; 10 ft above first-floor finish", "status": "visible_level_elevation" },
+            candidate["proposed_scope"]["confirmed_dimension_text"],
+        )
+        self.assertIn(
+            { "sheet": "A4.0", "text": "10\" TYP", "meaning": "typical stair tread depth", "status": "visible_stair_detail_annotation" },
+            candidate["proposed_scope"]["confirmed_dimension_text"],
+        )
         for image in candidate["reference_group"]["source_images"]:
             self.assertRegex(image["sha256"], r"^[0-9a-f]{64}$")
         for host_plan in candidate["host_plans"]:
