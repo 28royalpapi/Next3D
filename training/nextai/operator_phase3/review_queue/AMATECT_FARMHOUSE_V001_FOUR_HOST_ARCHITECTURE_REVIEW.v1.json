@@ -333,6 +333,7 @@
       }
     ],
     "explicit_unknowns": [
+      "Although 59 (A1.2) and 55 (A1.3) source DIMENSION entities now have measured values and endpoints in the vector audit, their associations to each room, wall face/centreline, door/window opening and stairwell object have not been human reviewed.",
       "The main floor-plan PDF vector geometry has not yet been converted into a reviewed wall-face/centreline, room-boundary and opening-coordinate schedule.",
       "A local model origin must be selected and applied consistently; the source's grid symbols alone do not define a georeferenced project origin.",
       "The exact horizontal winder/stairwell outline and slab/open-to-below boundary must be reconciled between A1.2, A1.3, A3.2 and A4.0 vector geometry.",
@@ -476,8 +477,78 @@
         "Vector lines, arcs, polylines, blocks and dimensions are preserved with original handles and source/local coordinates, but their semantic roles have not been reconciled across overlapping wall/opening geometry.",
         "The two level origins are proposals; the user or accountable reviewer must approve one shared grid/datum transformation.",
         "No source wall thickness, room footprint, opening offset or family/type value is inferred from annotation text alone."
-      ]
-    }
+      ],
+      "dimension_audit": {
+        "status": "SOURCE_DIMENSION_ENTITIES_EXTRACTED_FROM_HASH_VERIFIED_DWG_DXF_DERIVATIVE",
+        "audit_artifact_path": "CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json",
+        "audit_artifact_sha256": "20b12f9413c9b408e913e5898872a41fd7dbd178f5bc9b0872b0fb4207a43c13",
+        "source_length_unit": "inch (DXF $INSUNITS=1)",
+        "conversion_to_mm": 25.4,
+        "extraction_method": "ezdxf DIMENSION.get_measurement(); each schedule item retains source handle, dimension type, exact measurement, dimension text override, extension points and dimension line point.",
+        "sheets": {
+          "A1.2": {
+            "dimension_entity_count": 59,
+            "measured_count": 59,
+            "unmeasured_count": 0,
+            "principal_overall_dimensions_in": [
+              384,
+              192
+            ],
+            "principal_overall_dimensions_mm": [
+              9753.6,
+              4876.8
+            ]
+          },
+          "A1.3": {
+            "dimension_entity_count": 55,
+            "measured_count": 55,
+            "unmeasured_count": 0,
+            "principal_overall_dimensions_in": [
+              384,
+              192
+            ],
+            "principal_overall_dimensions_mm": [
+              9753.6,
+              4876.8
+            ]
+          }
+        },
+        "interpretation_boundary": "Exact dimension entities and endpoints are now available from the verified vector audit. They have not yet been semantically assigned to each room boundary, wall face/centreline, opening, stairwell or host-native parameter. Do not infer that a dimension's endpoint pair identifies a wall or opening until the original DWG/PDF is reviewed.",
+        "semantic_mapping_status": "NOT_REVIEWED",
+        "human_review_status": "PENDING"
+      }
+    },
+    "dimension_facts_from_vector_source": [
+      {
+        "sheet": "A1.2",
+        "handle": "29F2",
+        "text_override": "32'",
+        "measurement_in": 384,
+        "measurement_mm": 9753.6,
+        "meaning": "principal plan width; endpoints coincide with proposed local x=0 and x=9753.6 mm"
+      },
+      {
+        "sheet": "A1.2",
+        "handle": "299E",
+        "measurement_in": 192,
+        "measurement_mm": 4876.8,
+        "meaning": "principal plan depth; endpoints coincide with proposed local y=0 and y=4876.8 mm"
+      },
+      {
+        "sheet": "A1.3",
+        "handle": "35D6",
+        "measurement_in": 384,
+        "measurement_mm": 9753.6,
+        "meaning": "principal plan width; upper-floor plan"
+      },
+      {
+        "sheet": "A1.3",
+        "handle": "2B6E",
+        "measurement_in": 192,
+        "measurement_mm": 4876.8,
+        "meaning": "principal plan depth; upper-floor plan"
+      }
+    ]
   },
   "planning_disposition": {
     "status": "requires_clarification",
@@ -696,7 +767,7 @@
   "admission": {
     "positive_training_eligible": false,
     "admitted_to_train_validation_test": false,
-    "reason": "The original source PDF and DWG, their hashes, and the reproducible vector-coordinate audit are verified. The project owner has conditionally approved private/internal architecture-planning use under CC BY-SA 3.0 with attribution and ShareAlike controls. The source now has a five-sheet architecture-only plan candidate and source-grounded four-host read-only preflight plans. However, user visual approval of the five-sheet bundle, common local datum approval, reviewed wall/room/opening/winder-stair semantic schedule, exact live host tool catalogue/schema hashes, and attributable human approval for all four host plans remain outstanding. No train/validation/test admission."
+    "reason": "The original source PDF and DWG, their hashes, and reproducible vector geometry are verified. Project-owner conditional approval for private/internal architecture-planning use under CC BY-SA 3.0 is recorded. In addition to the earlier five-sheet source plan, the vector audit now retains 59 measured DIMENSION entities on A1.2 and 55 on A1.3, including both 32 ft × 16 ft principal envelopes. These are not yet assigned to room/wall/opening semantics. User visual approval of the five-sheet bundle, confirmation of a shared floor-plan datum, human-reviewed semantic wall/room/opening/winder-stair schedule, exact live host catalogue/schema hashes and attributable review of all four plans remain outstanding. No train/validation/test admission."
   },
   "positive_training_eligible": false,
   "admission_blockers": [
