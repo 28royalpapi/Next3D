@@ -141,6 +141,11 @@ def reviewed_record(root: Path, split: str, host: str) -> dict:
         },
         "principles_applied": ["wall-continuity", "shared-partition-single-instance"],
         "host_capability_catalogue": catalogue,
+        "planning_disposition": {
+            "status": "actions_proposed",
+            "mutation_permitted": True,
+            "clarification_questions": [],
+        },
         "proposed_actions": [{
             "action_id": "a1",
             "tool_id": tool_id,
