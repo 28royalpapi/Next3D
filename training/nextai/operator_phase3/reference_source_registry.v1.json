@@ -1754,9 +1754,15 @@
             "electrical": 5999.99999999928
           }
         },
-        "xy_registration_status": "NOT_YET_VERIFIED",
+        "xy_registration_status": "BOUNDS_COMPATIBLE_COMMON_FRAME_PLAUSIBLE_DETAILED_SERVICE_TO_ROOM_ALIGNMENT_UNVERIFIED",
         "room_space_semantics": "NO_IFCSPACE_ENTITIES_OBSERVED_IN_SELECTED_IFC4_SOURCE_FILES",
-        "reason": "Only common named levels with matching elevations are preselected. Derived views are required to assess geometry extents and registration; no cross-discipline alignment or engineering correctness is asserted."
+        "reason": "Only common named levels with matching elevations are preselected. Derived views are required to assess geometry extents and registration; no cross-discipline alignment or engineering correctness is asserted.",
+        "bounds_evidence": {
+          "workflow_run_id": 52467258803,
+          "artifact_id": 18122313420,
+          "coordinate_frame": "IFC_WORLD_COORDINATES_SI_METRES",
+          "note": "Per-view geometry bounds are mutually compatible and lie within/close to the architecture extents. This is only a bounding-box compatibility check, not exact registration or service-to-room coordination."
+        }
       },
       "view_mode_by_file": {
         "arc_ifc4.ifc": "footprint"
