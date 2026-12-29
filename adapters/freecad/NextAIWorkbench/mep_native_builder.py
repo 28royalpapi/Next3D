@@ -151,6 +151,8 @@ def build_native_mep_schematic(
             symbol.Label = f"{service.title()} — {device['label']} — {device['id']}"
             symbol.Shape = circle
             _add_text_property(symbol, "NextAIMEPId", device["id"], "Stable MEP source identifier")
+            _add_text_property(symbol, "NextAILevelId", level_id, "Stable NextAI storey identifier")
+            _add_text_property(symbol, "NextAILevelName", display_level, "Human-readable NextAI storey")
             _add_text_property(symbol, "NextAIDiscipline", service, "Electrical, mechanical or plumbing")
             _add_text_property(symbol, "NextAIDeviceKind", device["kind"], "Schematic device category")
             _add_text_property(symbol, "NextAIRoomId", device["room_id"], "Associated architectural room")
@@ -172,6 +174,9 @@ def build_native_mep_schematic(
             )
             text.Label = f"{service.title()} MEP annotation — {device['id']}"
             _add_text_property(text, "NextAIMEPId", device["id"], "Stable MEP source identifier")
+            _add_text_property(text, "NextAILevelId", level_id, "Stable NextAI storey identifier")
+            _add_text_property(text, "NextAILevelName", display_level, "Human-readable NextAI storey")
+            _add_text_property(text, "NextAIDiscipline", service, "Electrical, mechanical or plumbing")
             groups[service].addObject(text)
             created.append(text)
 
@@ -190,6 +195,8 @@ def build_native_mep_schematic(
                 raise NativeMEPError(f"FreeCAD failed to create native schematic route '{route['id']}'.")
             wire.Label = f"{service.title()} — {route['label']} — {route['id']}"
             _add_text_property(wire, "NextAIMEPId", route["id"], "Stable MEP source identifier")
+            _add_text_property(wire, "NextAILevelId", level_id, "Stable NextAI storey identifier")
+            _add_text_property(wire, "NextAILevelName", display_level, "Human-readable NextAI storey")
             _add_text_property(wire, "NextAIDiscipline", service, "MEP discipline")
             _add_text_property(wire, "NextAIRouteKind", route["kind"], "Schematic route category")
             _add_text_property(wire, "NextAIStatus", "schematic_only", "Not engineering validated")
