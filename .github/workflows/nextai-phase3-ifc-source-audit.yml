@@ -84,6 +84,12 @@ jobs:
             --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
             --candidate-id ifc-bench-west-riverside-hospital-ifc4-four-discipline \
             --output phase3-ifc-source-audit/west-riverside-ifc4-source-audit.json
+      - name: Extract review-only West Riverside common Level 1 and Level 2 discipline views
+        run: |
+          python training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-west-riverside-hospital-ifc4-four-discipline \
+            --output-dir phase3-ifc-west-riverside-views
       - name: Upload source audit report (no raw IFC files)
         if: always()
         uses: actions/upload-artifact@v4
@@ -95,5 +101,6 @@ jobs:
             phase3-ifc-source-audit/west-riverside-ifc4-source-audit.json
             phase3-ifc-candidate-views/**
             phase3-ifc-digitalhub-views/**
+            phase3-ifc-west-riverside-views/**
           if-no-files-found: warn
           retention-days: 30
