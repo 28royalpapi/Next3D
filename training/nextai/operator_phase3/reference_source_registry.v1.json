@@ -734,77 +734,160 @@
         "Per-floor and per-system coverage requires raw IFC inspection.",
         "Supplementary BOQ and product-data PDFs have not been reviewed individually for their own rights and must not automatically inherit the IFC licence.",
         "No original raster drawing sheets or four-host reconstructions have been admitted.",
-        "Although the architecture IFC was fully inspected, only selected ranges of the 11.1 MB MEP IFC have been read; the complete MEP storey, system and geometry coverage is not yet established."
+        "Although the architecture IFC was fully inspected, only selected ranges of the 11.1 MB MEP IFC have been read; the complete MEP storey, system and geometry coverage is not yet established.",
+        "A complete pinned-source CI audit has now parsed both files and confirmed that architecture and combined MEP Level 1, Level 2 and Roof storey elevations align (0.0 m, 3.1 m and 6.0 m). The MEP file directly contains 419 items at Level 1 and 339 at Level 2. This still does not establish separate electrical/plumbing/HVAC discipline completeness, visual registration or native reconstruction."
       ],
-      "status": "CANDIDATE_PENDING_SOURCE_MODEL_INSPECTION_AND_USER_VISUAL_REVIEW",
+      "status": "CANDIDATE_PENDING_GEOMETRY_VISUAL_REVIEW_AND_HOST_PLAN_REVIEW",
       "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
       "positive_training_eligible": false,
       "raw_source_inspection": {
-        "architecture_file": "arc.ifc",
-        "bytes_read": 1656153,
-        "total_file_bytes": 1656153,
-        "complete_read": true,
-        "schema": "IFC2X3",
-        "units": {
-          "length": "METRE",
-          "area": "SQUARE_METRE",
-          "volume": "CUBIC_METRE"
-        },
-        "storeys": [
+        "audit_status": "COMPLETE_PINNED_SOURCE_FILE_DOWNLOAD_AND_STEP_AUDIT_CI_PASS",
+        "audit_workflow_run_id": 52452363696,
+        "audit_workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52452363696",
+        "audit_utility": "training/nextai/operator_phase3/audit_ifc_source_models.py",
+        "source_revision": "9e47a955e2d394e9a7ab66669ab9d71459e39503",
+        "source_files": [
           {
-            "name": "T/FDN",
-            "elevation_m": -1.25
+            "file": "arc.ifc",
+            "discipline": "architecture",
+            "bytes": 1656153,
+            "sha256": "707a032566dee8e969a44d95509be46d646440e2443624709f8d3ae2b45f4656",
+            "ifc_schema": "IFC2X3",
+            "entity_count": 27529,
+            "active_length_unit": "METRE",
+            "important_entity_counts": {
+              "IFCBEAM": 8,
+              "IFCBUILDING": 1,
+              "IFCBUILDINGSTOREY": 4,
+              "IFCDOOR": 14,
+              "IFCOPENINGELEMENT": 50,
+              "IFCPROJECT": 1,
+              "IFCROOF": 1,
+              "IFCSITE": 1,
+              "IFCSLAB": 21,
+              "IFCSPACE": 21,
+              "IFCSTAIR": 2,
+              "IFCSTAIRFLIGHT": 2,
+              "IFCWALL": 1,
+              "IFCWALLSTANDARDCASE": 56,
+              "IFCWINDOW": 24
+            },
+            "storeys": [
+              {
+                "name": "T/FDN",
+                "elevation_m": -1.25,
+                "directly_contained_element_count": 14,
+                "entity_counts": {
+                  "IFCFOOTING": 7,
+                  "IFCWALLSTANDARDCASE": 7
+                }
+              },
+              {
+                "name": "Level 1",
+                "elevation_m": 0,
+                "directly_contained_element_count": 52,
+                "entity_counts": {
+                  "IFCBEAM": 4,
+                  "IFCCOVERING": 5,
+                  "IFCDOOR": 6,
+                  "IFCSLAB": 10,
+                  "IFCSTAIR": 2,
+                  "IFCWALLSTANDARDCASE": 21,
+                  "IFCWINDOW": 4
+                }
+              },
+              {
+                "name": "Level 2",
+                "elevation_m": 3.100000000000378,
+                "directly_contained_element_count": 73,
+                "entity_counts": {
+                  "IFCBEAM": 4,
+                  "IFCCOVERING": 8,
+                  "IFCDOOR": 8,
+                  "IFCSLAB": 10,
+                  "IFCWALL": 1,
+                  "IFCWALLSTANDARDCASE": 24,
+                  "IFCWINDOW": 18
+                }
+              },
+              {
+                "name": "Roof",
+                "elevation_m": 6.00000000000039,
+                "directly_contained_element_count": 7,
+                "entity_counts": {
+                  "IFCROOF": 1,
+                  "IFCWALLSTANDARDCASE": 4,
+                  "IFCWINDOW": 2
+                }
+              }
+            ]
           },
           {
-            "name": "Level 1",
-            "elevation_m": 0
-          },
-          {
-            "name": "Level 2",
-            "elevation_m": 3.1
-          },
-          {
-            "name": "Roof",
-            "elevation_m": 6.00000000000039
+            "file": "mep.ifc",
+            "discipline": "combined_mep",
+            "bytes": 11129368,
+            "sha256": "285f85de4424416ba6bade121588dbe0ae278fb4fdb0f4b782051cfdc7c92972",
+            "ifc_schema": "IFC2X3",
+            "entity_count": 195586,
+            "active_length_unit": "METRE",
+            "important_entity_counts": {
+              "IFCBUILDING": 1,
+              "IFCBUILDINGSTOREY": 3,
+              "IFCFLOWCONTROLLER": 14,
+              "IFCFLOWFITTING": 358,
+              "IFCFLOWSEGMENT": 427,
+              "IFCPROJECT": 1,
+              "IFCSITE": 1,
+              "IFCSPACE": 42
+            },
+            "storeys": [
+              {
+                "name": "Level 1",
+                "elevation_m": 0,
+                "directly_contained_element_count": 419,
+                "entity_counts": {
+                  "IFCFLOWCONTROLLER": 2,
+                  "IFCFLOWFITTING": 252,
+                  "IFCFLOWSEGMENT": 163,
+                  "IFCFLOWTERMINAL": 2
+                }
+              },
+              {
+                "name": "Level 2",
+                "elevation_m": 3.100000000000372,
+                "directly_contained_element_count": 339,
+                "entity_counts": {
+                  "IFCENERGYCONVERSIONDEVICE": 2,
+                  "IFCFLOWFITTING": 74,
+                  "IFCFLOWSEGMENT": 263
+                }
+              },
+              {
+                "name": "Roof",
+                "elevation_m": 6.000000000000384,
+                "directly_contained_element_count": 1,
+                "entity_counts": {
+                  "IFCFLOWSEGMENT": 1
+                }
+              }
+            ],
+            "source_exporter": "Autodesk Revit MEP 2011 - 1.0"
           }
         ],
-        "entity_occurrences": {
-          "IFCSPACE": 21,
-          "IFCWALLSTANDARDCASE": 56,
-          "IFCDOOR": 14,
-          "IFCWINDOW": 24,
-          "IFCSTAIR": 2,
-          "IFCSLAB": 21,
-          "IFCROOF": 1,
-          "IFCBEAM": 8
-        },
-        "mep_file_sample": {
-          "file": "mep.ifc",
-          "total_file_bytes": 11129368,
-          "read_ranges": [
-            {
-              "offset": 0,
-              "bytes": 80000
-            },
-            {
-              "offset": 80000,
-              "bytes": 80000
-            },
-            {
-              "offset": 11049368,
-              "bytes": 80000
-            }
-          ],
-          "schema": "IFC2X3",
-          "exporter": "Autodesk Revit MEP 2011 - 1.0",
-          "observed_entity_types": [
-            "IFCFLOWSEGMENT",
-            "IFCFLOWFITTING",
-            "IFCFLOWCONTROLLER",
-            "IFCSPACE"
-          ],
-          "complete_file_inspection": false
-        }
+        "model_alignment_facts": [
+          "Architecture and combined MEP files use IFC2X3 and assign corresponding Level 1, Level 2 and Roof storeys at matching elevations (0.0 m, 3.1 m and 6.0 m within floating precision).",
+          "Architecture file contains 21 IfcSpace, 56 IfcWallStandardCase, 14 IfcDoor, 24 IfcWindow, 2 IfcStair and 2 IfcStairFlight records.",
+          "Combined MEP file contains 427 IfcFlowSegment, 358 IfcFlowFitting, 14 IfcFlowController and 42 IfcSpace records; direct storey assignments show 419 items at Level 1 and 339 at Level 2."
+        ],
+        "not_proven": [
+          "The audit counts IFC records and direct spatial containment; it does not validate geometry solids, spatial overlaps, element placements or engineering correctness.",
+          "The combined MEP model is not split into separate electrical, plumbing, heating or ventilation drawings; discipline identity and system breakdown require further semantic inspection.",
+          "The MEP model has no direct foundation MEP assignment; the audit does not prove absence of equipment or services in foundation spaces beyond the listed direct containment.",
+          "No model-derived reference images have been generated or user-approved from these raw IFC files.",
+          "No independent four-host native reconstructions, action-plan reviews or native-execution receipts have been performed."
+        ],
+        "complete_source_file_read": true,
+        "positive_training_eligible": false
       }
     },
     {
@@ -1018,5 +1101,5 @@
     "Capture successful host-native action receipts, before/after state chains, geometry or semantic validation, real undo where applicable, and save/close/reopen verification.",
     "Do not launch Phase 3 until Phase 2 step 10000 and adapter fingerprint are receipt-verified and every Phase 3 data gate passes."
   ],
-  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed.\n\n2026-12-29: Registered IFC-Bench Sixty5 as a candidate-only multidisciplinary reference model. Its licence, source revision, per-file LFS OIDs/sizes, storey metadata and QA limitations are recorded. It is not a drawing-sheet pack and is not admitted to planning supervision or positive training.\n\n2026-12-29: Added four more IFC-Bench model-set candidates after inspecting project-specific model cards, licence files, source file sizes and immutable object IDs: RWTH DigitalHub (MIT), buildingSMART Duplex (CC BY 4.0), buildingSMART Dental Clinic (CC BY 4.0), and West Riverside Hospital (CC BY 3.0). Each is model-only and remains excluded from training pending raw IFC inspection, a defined image-view extraction process and user visual approval."
+  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed.\n\n2026-12-29: Registered IFC-Bench Sixty5 as a candidate-only multidisciplinary reference model. Its licence, source revision, per-file LFS OIDs/sizes, storey metadata and QA limitations are recorded. It is not a drawing-sheet pack and is not admitted to planning supervision or positive training.\n\n2026-12-29: Added four more IFC-Bench model-set candidates after inspecting project-specific model cards, licence files, source file sizes and immutable object IDs: RWTH DigitalHub (MIT), buildingSMART Duplex (CC BY 4.0), buildingSMART Dental Clinic (CC BY 4.0), and West Riverside Hospital (CC BY 3.0). Each is model-only and remains excluded from training pending raw IFC inspection, a defined image-view extraction process and user visual approval.\n\n2026-12-29: Completed pinned Duplex IFC STEP source audit in CI run 52452363696. Full source file SHA-256 values, schema, units, entity totals, per-storey elevations and direct containment counts are recorded under raw_source_inspection. Candidate remains reference-only and positive_training_eligible=false."
 }
