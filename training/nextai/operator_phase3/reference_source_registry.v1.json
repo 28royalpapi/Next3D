@@ -1630,28 +1630,32 @@
           "discipline": "architecture",
           "schema": "IFC4",
           "bytes": 80937122,
-          "lfs_oid": "72818a3ba1105bc2007ba4335a796af94406235b"
+          "lfs_oid": "72818a3ba1105bc2007ba4335a796af94406235b",
+          "sha256": "230afa4d72a59c9ce18cdd9a7bc7c5c3e409a46078de6e14b19741b4cf92cf09"
         },
         {
           "file": "mech_ifc4.ifc",
           "discipline": "mechanical_hvac",
           "schema": "IFC4",
           "bytes": 73047260,
-          "lfs_oid": "a350cbdac127c629512aff4109ca5a7d77f4e5a0"
+          "lfs_oid": "a350cbdac127c629512aff4109ca5a7d77f4e5a0",
+          "sha256": "04a29bc312fe0b026634ad86390e8b72c1d1c1765255351f787503d3d8ce1c13"
         },
         {
           "file": "plumb_ifc4.ifc",
           "discipline": "plumbing",
           "schema": "IFC4",
           "bytes": 23762808,
-          "lfs_oid": "a665035dd45e08a44f90dc2c587d55db8f30eb6c"
+          "lfs_oid": "a665035dd45e08a44f90dc2c587d55db8f30eb6c",
+          "sha256": "bb53f0eb8f7295e91e0fb6ec6b79a30022a2e0e248714aab6bb1a8930c4793dd"
         },
         {
           "file": "elec_ifc4.ifc",
           "discipline": "electrical",
           "schema": "IFC4",
           "bytes": 4435308,
-          "lfs_oid": "81af2f9a322ebec72390a7687f3138559da483c5"
+          "lfs_oid": "81af2f9a322ebec72390a7687f3138559da483c5",
+          "sha256": "8e404c4e4c9085338383a89ae57a3a31ebe96ee406214392a1bf69a6775dcecc"
         }
       ],
       "core_discipline_model_bytes": 182182498,
@@ -1668,9 +1672,51 @@
         "Only the IFC4 variants are selected here to avoid mixing schemas; the IFC2X3 files are intentionally excluded from this candidate subset.",
         "Derived views are not positive planning data unless separately reviewed and admitted."
       ],
-      "status": "CANDIDATE_PENDING_PINNED_SOURCE_AUDIT_AND_COMMON_LEVEL_ALIGNMENT",
+      "status": "SOURCE_HASHES_AND_COMMON_LEVELS_PINNED_PENDING_GEOMETRY_ALIGNMENT_AND_VISUAL_REVIEW",
       "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
-      "positive_training_eligible": false
+      "positive_training_eligible": false,
+      "target_storeys_by_file": {
+        "arc_ifc4.ifc": [
+          "Level 1",
+          "Level 2"
+        ],
+        "mech_ifc4.ifc": [
+          "Level 1",
+          "Level 2"
+        ],
+        "plumb_ifc4.ifc": [
+          "Level 1",
+          "Level 2"
+        ],
+        "elec_ifc4.ifc": [
+          "Level 1",
+          "Level 2"
+        ]
+      },
+      "common_storey_audit": {
+        "status": "SOURCE_NAMES_AND_ELEVATIONS_MATCH",
+        "selected_storeys": [
+          "Level 1",
+          "Level 2"
+        ],
+        "elevations_mm": {
+          "Level 1": {
+            "architecture": 0,
+            "mechanical_hvac": 0,
+            "plumbing": 0,
+            "electrical": 0
+          },
+          "Level 2": {
+            "architecture": 6000,
+            "mechanical_hvac": 5999.99999999664,
+            "plumbing": 6000.00000000082,
+            "electrical": 5999.99999999928
+          }
+        },
+        "xy_registration_status": "NOT_YET_VERIFIED",
+        "room_space_semantics": "NO_IFCSPACE_ENTITIES_OBSERVED_IN_SELECTED_IFC4_SOURCE_FILES",
+        "reason": "Only common named levels with matching elevations are preselected. Derived views are required to assess geometry extents and registration; no cross-discipline alignment or engineering correctness is asserted."
+      }
     }
   ],
   "bimcraft_and_revit_notes": {
