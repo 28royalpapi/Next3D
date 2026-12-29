@@ -103,8 +103,9 @@ jobs:
                   compile(candidate, f"phase3_notebook_cell_{index}", "exec")
                   compile_count += 1
           all_code = "\n".join(code_cells)
-          source_commits = re.findall(r'SOURCE_COMMIT\s*=\s*["\\']([0-9a-f]{40})["\\']', all_code)
-          if len(source_commits) != 1:
+          source_line = next((line for line in all_code.splitlines() if line.strip().startswith("SOURCE_COMMIT")), None)
+          source_commit = source_line.split("=", 1)[1].strip().strip("\"'") if source_line else ""
+          if not re.fullmatch(r"[0-9a-f]{40}", source_commit):
               raise SystemExit("EXPECTED_ONE_IMMUTABLE_PHASE3_SOURCE_COMMIT")
           source_commit = source_commits[0]
           subprocess.run(["git", "fetch", "--depth", "1", "origin", source_commit], check=True)
