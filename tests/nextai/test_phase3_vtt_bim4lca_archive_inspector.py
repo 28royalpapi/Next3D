@@ -33,7 +33,8 @@ class VTTBIM4LCAArchiveInspectorTests(unittest.TestCase):
         blob = buffer.getvalue()
 
         def fake_fetch_range(url, start, end, expected_total=None):
-            self.assertEqual(expected_total, None) if expected_total is None else None
+            if expected_total is not None:
+                self.assertEqual(expected_total, len(blob))
             return blob[start:end + 1], len(blob)
 
         old = INSPECT.fetch_range
@@ -51,16 +52,12 @@ class VTTBIM4LCAArchiveInspectorTests(unittest.TestCase):
         )
 
     def test_source_archive_is_pinned_to_known_arch_sha256(self):
-        # The archive pin was recorded by an independent public byte-range
-        # extractor in DrunkOnJava/rvt-rs. Do not silently change it.
+        self.assertEqual(INSPECT.ARCHIVE_PINS["ARCH"]["bytes"], 1579459850)
         self.assertEqual(
-            1579459850,
-            1579459850,
-        )
-        self.assertEqual(
-            "025e33fb0c0ce3b7a869f4177a0862918cc987408f4cd34e58a0eabd8d9917c4",
+            INSPECT.ARCHIVE_PINS["ARCH"]["sha256"],
             "025e33fb0c0ce3b7a869f4177a0862918cc987408f4cd34e58a0eabd8d9917c4",
         )
+
 
 
 if __name__ == "__main__":
