@@ -20,10 +20,12 @@ public sealed record HostOption(string Id, string Name)
 
 public partial class MainWindow : Window
 {
-    private readonly NextAIRuntimeService _runtime = new();
+    private NextAIRuntimeService _runtime = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
-    private readonly bool _externalReasoningMode = Environment.GetCommandLineArgs()
+    private bool _externalReasoningMode = Environment.GetCommandLineArgs()
         .Any(argument => string.Equals(argument, "--external-reasoning", StringComparison.OrdinalIgnoreCase));
+    private bool _reasoningModeInitialized;
+    private bool _changingReasoningMode;
     private bool _ready;
     private bool _userSelectedHost;
     private bool _changingHostProgrammatically;
@@ -36,6 +38,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ReasoningModeSelector.Items.Add(new ComboBoxItem { Content = "Local reasoning", Tag = "local" });
+        ReasoningModeSelector.Items.Add(new ComboBoxItem { Content = "External reasoning", Tag = "external" });
+        _changingReasoningMode = true;
+        ReasoningModeSelector.SelectedIndex = _externalReasoningMode ? 1 : 0;
+        _changingReasoningMode = false;
         _changingHostProgrammatically = true;
         HostSelector.ItemsSource = new List<HostOption>
         {
@@ -78,7 +85,38 @@ public partial class MainWindow : Window
             else AssistantSurface.Content = StatusCard(_runtime.Message);
         }
 
+        _reasoningModeInitialized = true;
         _ = EnsureSelectedHostConnectedAsync();
+        RefreshHost();
+    }
+
+    private async void ReasoningModeSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_changingReasoningMode || !_reasoningModeInitialized) return;
+        bool external = (ReasoningModeSelector.SelectedItem as ComboBoxItem)?.Tag?.ToString() == "external";
+        if (external == _externalReasoningMode) return;
+
+        _externalReasoningMode = external;
+        // Dispose the previous runtime before constructing the next mode's service.
+        // External reasoning never starts the bundled local model.
+        _runtime.Dispose();
+        _runtime = new NextAIRuntimeService();
+        if (external)
+        {
+            _ready = false;
+            ModelState.Text = "External reasoning · local model idle";
+            ModelState.ToolTip = "Connect ChatGPT or another MCP reasoning client to NextAI's local stdio server. No local model process is started in this mode.";
+            AssistantSurface.Content = ExternalReasoningCard();
+            HostState.Text = "External reasoning · native execution remains local";
+            return;
+        }
+
+        ModelState.Text = "Verifying local model…";
+        _ready = await _runtime.EnsureReadyAsync();
+        ModelState.Text = _ready ? "Local reasoner ready" : "Local model unavailable";
+        ModelState.ToolTip = _runtime.Message;
+        if (_ready) BuildAssistant();
+        else AssistantSurface.Content = StatusCard(_runtime.Message);
         RefreshHost();
     }
 
