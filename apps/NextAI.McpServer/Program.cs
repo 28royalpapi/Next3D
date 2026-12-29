@@ -235,6 +235,24 @@ internal static class Program
             },
             new
             {
+                name = "nextai.inspect_building_execution_plan",
+                title = "Inspect building plan against live native tools",
+                description = "Read-only preflight. Validates shared building intent, compiles the architectural payload where supported, and returns exact live architecture and MEP tool IDs, hashes and schemas. Never queues actions or treats missing tools as supported. BIMCraft uses only its live host-specific tools.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        host = hostSchema,
+                        building_model_json = new { type = "string", minLength = 2, maxLength = 65536 }
+                    },
+                    required = new[] { "host", "building_model_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.native_capability_catalog",
                 title = "Get the grouped four-host native capability catalogue",
                 description = "Return live, hash-verified typed capabilities for every connected AutoCAD, Revit, FreeCAD and BIMCraft host, grouped by drawing concept with search keywords. Optionally filter to one host. Only these exact IDs and schemas may be invoked.",
@@ -388,6 +406,7 @@ internal static class Program
             "nextai.preview_sketch_geometry" => PreviewSketchGeometry(arguments),
             "nextai.request_building_model" => RequestBuildingModel(arguments),
             "nextai.native_capability_catalog" => NativeCapabilityCatalog(arguments),
+            "nextai.inspect_building_execution_plan" => InspectBuildingExecutionPlan(arguments),
             "nextai.request_floor_plan" => RequestFloorPlan(arguments),
 
             "nextai.request_native_action" => RequestNativeAction(arguments),
@@ -626,6 +645,104 @@ internal static class Program
             .Distinct(StringComparer.Ordinal)
             .ToArray();
     }
+
+    private static object InspectBuildingExecutionPlan(JsonElement arguments)
+    {
+        string host = RequiredHost(arguments);
+        string raw = GetRequiredString(arguments, "building_model_json");
+        if (raw.Length > MaximumArgumentCharacters)
+            throw new InvalidDataException("Building model exceeds the 64 KB planning limit.");
+
+        using JsonDocument document = JsonDocument.Parse(raw);
+        JsonElement model = document.RootElement;
+        if (!model.TryGetProperty("engineering", out JsonElement engineering) ||
+            !engineering.TryGetProperty("services_requested", out JsonElement services) ||
+            services.ValueKind != JsonValueKind.Array || services.GetArrayLength() == 0)
+            throw new InvalidDataException("engineering.services_requested must be a non-empty array.");
+
+        string[] requested = services.EnumerateArray()
+            .Select(item => item.ValueKind == JsonValueKind.String ? (item.GetString() ?? "").Trim().ToLowerInvariant() : "")
+            .Distinct(StringComparer.Ordinal).ToArray();
+        string[] allowed = { "architectural", "electrical", "mechanical", "plumbing" };
+        string[] unknown = requested.Except(allowed, StringComparer.Ordinal).ToArray();
+        if (unknown.Length > 0)
+            throw new InvalidDataException("Unknown services: " + string.Join(", ", unknown));
+
+        List<NativeToolInfo> live = ReadLiveNativeTools(host);
+        var architectureTools = live.Where(tool =>
+            tool.ToolId.Contains("floor_plan", StringComparison.OrdinalIgnoreCase) ||
+            tool.ToolId.Contains("building", StringComparison.OrdinalIgnoreCase) ||
+            tool.ToolId.Contains("architect", StringComparison.OrdinalIgnoreCase))
+            .Select(DescribeLiveTool).ToArray();
+        var mepTools = live.Where(tool =>
+            (tool.ToolId + " " + tool.Description).Contains("mep", StringComparison.OrdinalIgnoreCase) ||
+            (tool.ToolId + " " + tool.Description).Contains("electrical", StringComparison.OrdinalIgnoreCase) ||
+            (tool.ToolId + " " + tool.Description).Contains("mechanical", StringComparison.OrdinalIgnoreCase) ||
+            (tool.ToolId + " " + tool.Description).Contains("plumbing", StringComparison.OrdinalIgnoreCase) ||
+            (tool.ToolId + " " + tool.Description).Contains("duct", StringComparison.OrdinalIgnoreCase) ||
+            (tool.ToolId + " " + tool.Description).Contains("pipe", StringComparison.OrdinalIgnoreCase))
+            .Select(DescribeLiveTool).ToArray();
+
+        string? compiledArchitecture = host == "bimcraft"
+            ? null
+            : CompileBuildingModelPayload(host, model, allowDeferredMep: true);
+        var requestedMep = requested.Where(service =>
+            service is "electrical" or "mechanical" or "plumbing").ToArray();
+
+        return new
+        {
+            schema_version = "nextai.building-execution-plan.v1",
+            host,
+            host_connected = live.Count > 0,
+            planning_only = true,
+            mutation_permitted = false,
+            requested_services = requested,
+            architecture = new
+            {
+                compiled_payload_json = compiledArchitecture,
+                live_tools = architectureTools,
+                status = host == "bimcraft"
+                    ? "use_live_bimcraft_command_schema"
+                    : architectureTools.Length > 0 ? "compiled_and_live_tools_found" : "compiled_but_host_tool_unavailable"
+            },
+            mep = new
+            {
+                requested_disciplines = requestedMep,
+                live_tools = mepTools,
+                available = mepTools.Length > 0,
+                status = requestedMep.Length == 0 ? "not_requested" :
+                    mepTools.Length > 0 ? "separate_approval_gated_actions" : "no_matching_live_host_tool"
+            },
+            sequence = new[]
+            {
+                "Resolve every unknown or assumed critical input.",
+                "Inspect the active document and refresh exact live tool schemas.",
+                "Submit architecture through its exact live native tool.",
+                "Verify the native architecture receipt.",
+                "Submit each requested MEP discipline as a separate approved action.",
+                "Verify receipts, save, close and reopen the document."
+            },
+            limitation = host == "autocad"
+                ? "AutoCAD architecture route is editable 2D storey drawings; MEP route is an editable 2D schematic, not calculated services."
+                : host == "revit"
+                    ? "Revit MEP route is a 2D detail schematic, not connected Pipe/Duct/CableTray/Conduit systems."
+                    : host == "freecad"
+                        ? "FreeCAD MEP is a separate per-storey schematic operation; engineering sizing and coordination are not certified."
+                        : "BIMCraft execution is determined only by its currently discovered command/params schemas.",
+            warning = "A plan is not an execution receipt. Every write requires local Windows approval and native host verification."
+        };
+    }
+
+    private static object DescribeLiveTool(NativeToolInfo tool) => new
+    {
+        host = tool.HostId,
+        application_version = tool.ApplicationVersion,
+        tool_id = tool.ToolId,
+        description = tool.Description,
+        schema_sha256 = tool.SchemaHash,
+        read_only = tool.ReadOnly,
+        input_schema = tool.Schema
+    };
 
     private static object NativeCapabilityCatalog(JsonElement arguments)
     {
@@ -1030,7 +1147,7 @@ internal static class Program
         return RequestNativeAction(wrapper.RootElement);
     }
 
-    private static string CompileBuildingModelPayload(string host, JsonElement model)
+    private static string CompileBuildingModelPayload(string host, JsonElement model, bool allowDeferredMep = false)
     {
         if (model.ValueKind != JsonValueKind.Object ||
             GetString(model, "contract_version") != "nextai.building-model-intent.v1" ||
@@ -1062,9 +1179,14 @@ internal static class Program
             services.GetArrayLength() == 0)
             throw new InvalidDataException("engineering.services_requested must be a non-empty array.");
         string[] requestedServices = services.EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
-        if (requestedServices.Any(x => !string.Equals(x, "architectural", StringComparison.OrdinalIgnoreCase)))
+        string[] knownServices = { "architectural", "electrical", "mechanical", "plumbing" };
+        string[] unsupportedServices = requestedServices
+            .Where(service => !knownServices.Contains(service, StringComparer.OrdinalIgnoreCase)).ToArray();
+        if (unsupportedServices.Length > 0)
+            throw new InvalidDataException("Unsupported engineering services: " + string.Join(", ", unsupportedServices));
+        if (!allowDeferredMep && requestedServices.Any(x => !string.Equals(x, "architectural", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException(
-                "The shared building compiler currently submits architectural geometry only. MEP intent is retained in the contract, but electrical, mechanical and plumbing must be separately planned through their exact live native tools; they are not silently omitted.");
+                "This action submits architectural geometry only. Inspect the building execution plan and submit MEP as separate exact live native-tool proposals.");
 
         JsonElement design3d = model.GetProperty("three_dimensional_intent");
         string mode = GetString(design3d, "mode");
