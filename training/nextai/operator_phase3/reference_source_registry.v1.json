@@ -2136,9 +2136,9 @@
         "Dimensions are imperial (feet/inches). Record the exact strings and units; do not silently convert.",
         "No local PDF bytes were materialized in the current session; only source page text and first/second-floor page screenshots were inspected through Wikimedia."
       ],
-      "materialization_status": "PENDING_GITHUB_RUNNER_DIRECT_DOWNLOAD",
+      "materialization_status": "SOURCE_PDF_DOWNLOADED_SIGNATURE_VERIFIED_AND_SELECTED_PAGES_RENDERED",
       "visual_review_status": "ASSISTANT_SCREENSHOT_REVIEW_OF_A1_2_AND_A1_3_ONLY_HUMAN_APPROVAL_PENDING",
-      "status": "CANDIDATE_PENDING_LICENSE_COMPATIBILITY_AND_SOURCE_FILE_MATERIALIZATION",
+      "status": "SOURCE_BYTES_AND_REVIEW_PREVIEWS_VERIFIED_RIGHTS_REVIEW_PENDING",
       "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
       "positive_training_eligible": false,
       "declared_sheet_count": 1,
@@ -2176,7 +2176,63 @@
             }
           ]
         }
-      ]
+      ],
+      "materialized_file": {
+        "path": "PDF-SET/source.pdf",
+        "bytes": 2660844,
+        "sha1": "bea8a1911b9cebffadaebee5c603dfa360a41ece",
+        "sha256": "5d3c5552f4fc5710e1bef0b92c6c5f35f460da47b22e7a80e9e4183b56dbfdbf",
+        "page_count": 25,
+        "workflow_run_id": 52472728514,
+        "artifact_id": 18123373538
+      },
+      "visual_review": {
+        "status": "ASSISTANT_VISUAL_REVIEW_COMPLETE_HUMAN_APPROVAL_PENDING",
+        "contact_sheet_path": "/mnt/data/amatect-farmhouse-review-contact-sheet.png",
+        "package_path": "/mnt/data/amatect-farmhouse-source-review-package.zip",
+        "dispositions": {
+          "A1.2": "CONDITIONAL_TWO_LEVEL_ARCHITECTURE_REFERENCE_CANDIDATE",
+          "A1.3": "CONDITIONAL_TWO_LEVEL_ARCHITECTURE_REFERENCE_CANDIDATE",
+          "A1.5": "CONDITIONAL_ELECTRICAL_RCP_REFERENCE_CANDIDATE",
+          "A1.6": "CONDITIONAL_ELECTRICAL_RCP_REFERENCE_CANDIDATE"
+        },
+        "pages": [
+          {
+            "sheet": "A1.2",
+            "page_index": 5,
+            "sha256": "f97bee32cef9c562186dbee668b740808d097320a69edb57134a4e543ac54cff",
+            "title": "First-floor plan"
+          },
+          {
+            "sheet": "A1.3",
+            "page_index": 6,
+            "sha256": "5892ae853ffda7150adefe1a58593bfae76b9fb9283da7b9a0d1c73d72e7b2f7",
+            "title": "Second-floor plan"
+          },
+          {
+            "sheet": "A1.5",
+            "page_index": 8,
+            "sha256": "5a00e31afffb2c0c5bfa4f5e7d403bd217179622a985d847ab44d73a6abe0384",
+            "title": "First-floor reflected ceiling/electrical plan"
+          },
+          {
+            "sheet": "A1.6",
+            "page_index": 9,
+            "sha256": "8e27e6094662828add94d13400080fa093246747e777f1078d3d804c027c35e5",
+            "title": "Second-floor reflected ceiling/electrical plan"
+          }
+        ],
+        "limitations": [
+          "PDF pages are imperial units at 1/4 inch = 1 foot; preserve native units in source observations.",
+          "The source creator states the set is intended primarily for educational use and disclaims construction/legal-service status.",
+          "The CC BY-SA 3.0 share-alike obligation has not been accepted for commercial NextAI training or model distribution.",
+          "The source set contains no complete same-building plumbing and HVAC sheets; it cannot satisfy the Phase 3 eight-sheet coordinated MEP requirement.",
+          "Visual review is an AI-assisted source triage only; human engineering review and user approval are pending."
+        ],
+        "training_eligibility_changed": false,
+        "commercial_training_licence_compatibility": "PENDING_EXPLICIT_REVIEW"
+      },
+      "source_review_note": "training/nextai/operator_phase3/reference_images/AMATECT_FARMHOUSE_DRAWING_SET_TECHNICAL_REVIEW_2026-12-29.md"
     },
     {
       "id": "20vision-house-plans-multilevel-dxf-collection",
