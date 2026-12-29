@@ -86,7 +86,7 @@ def inspect_zip(url: str) -> dict:
         compressed_bytes = fields[9]
         uncompressed_bytes = fields[10]
         name_len, extra_len, comment_len = fields[11], fields[12], fields[13]
-        local_header_offset = fields[17]
+        local_header_offset = fields[16]
         start = pos + 46
         name = cd[start:start + name_len].decode("utf-8", errors="replace")
         entries.append({
