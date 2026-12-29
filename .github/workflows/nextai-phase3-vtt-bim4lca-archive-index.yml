@@ -1,0 +1,44 @@
+name: NextAI Phase 3 VTT BIM4LCA source archive index
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - ".github/workflows/nextai-phase3-vtt-bim4lca-archive-index.yml"
+      - "training/nextai/operator_phase3/inspect_vtt_bim4lca_archives.py"
+      - "tests/nextai/test_phase3_vtt_bim4lca_archive_inspector.py"
+  pull_request:
+    paths:
+      - ".github/workflows/nextai-phase3-vtt-bim4lca-archive-index.yml"
+      - "training/nextai/operator_phase3/inspect_vtt_bim4lca_archives.py"
+      - "tests/nextai/test_phase3_vtt_bim4lca_archive_inspector.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vtt-archive-index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile and test bounded ZIP central-directory parser
+        run: |
+          python -m py_compile training/nextai/operator_phase3/inspect_vtt_bim4lca_archives.py
+          python -m unittest discover -s tests/nextai -p "test_phase3_vtt_bim4lca_archive_inspector.py" -v
+      - name: Index official ARCH, STRUCTURAL and HVAC ZIP member listings using HTTP byte ranges
+        run: |
+          python training/nextai/operator_phase3/inspect_vtt_bim4lca_archives.py \
+            --output vtt-bim4lca-archive-index.json
+      - name: Upload source archive index
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-vtt-bim4lca-archive-index
+          path: vtt-bim4lca-archive-index.json
+          if-no-files-found: error
+          retention-days: 30
