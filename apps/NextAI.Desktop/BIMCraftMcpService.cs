@@ -818,8 +818,15 @@ public sealed class BIMCraftMcpService : IDisposable
                     throw new InvalidDataException("A straight BIMCraft stair cannot contain a turning landing.");
                 double clearWidth = stair.GetProperty("clear_width_mm").GetDouble();
                 double tread = stair.TryGetProperty("tread_depth_mm", out JsonElement treadNode) ? treadNode.GetDouble() : 280.0;
-                if (!double.IsFinite(clearWidth) || clearWidth < 700 || !double.IsFinite(tread) || tread < 200 || tread > 400)
-                    throw new InvalidDataException("BIMCraft stair width/tread values are outside the supported native command range.");
+                double riser = stair.TryGetProperty("riser_height_mm", out JsonElement riserNode) ? riserNode.GetDouble() : 180.0;
+                double landingDepth = stair.TryGetProperty("landing_depth_mm", out JsonElement landingDepthNode)
+                    ? landingDepthNode.GetDouble() : clearWidth;
+                if (!double.IsFinite(clearWidth) || clearWidth < 700 ||
+                    !double.IsFinite(tread) || tread < 200 || tread > 400 ||
+                    !double.IsFinite(riser) || riser < 130 || riser > 190)
+                    throw new InvalidDataException("BIMCraft stair width, tread and riser values are outside the supported native command range.");
+                if (landings.Count > 0 && Math.Abs(landingDepth - clearWidth) > 1.0)
+                    throw new InvalidDataException("BIMCraft native landings are generated at stair width; the requested landing_depth_mm must equal clear_width_mm.");
 
                 steps.Add(("stair", new
                 {
@@ -829,7 +836,7 @@ public sealed class BIMCraftMcpService : IDisposable
                     top_level = upper.Name,
                     height = rise,
                     width = clearWidth,
-                    riser = 180,
+                    riser,
                     tread,
                     landings = landings.ToArray()
                 }));
@@ -892,6 +899,17 @@ public sealed class BIMCraftMcpService : IDisposable
             throw new InvalidDataException("BIMCraft slab opening/void must be a finite rectangle fully inside its upper floor plate.");
         string key = string.Join("|", new[] { x, y, width, depth }.Select(value => value.ToString("0.###", CultureInfo.InvariantCulture)));
         if (!keysByLevel[levelId].Add(key)) return;
+        foreach (double[][] existing in openingsByLevel[levelId])
+        {
+            double existingMinX = existing[0][0];
+            double existingMinY = existing[0][1];
+            double existingMaxX = existing[2][0];
+            double existingMaxY = existing[2][1];
+            double overlapX = Math.Min(existingMaxX, x + width) - Math.Max(existingMinX, x);
+            double overlapY = Math.Min(existingMaxY, y + depth) - Math.Max(existingMinY, y);
+            if (overlapX > 1e-6 && overlapY > 1e-6)
+                throw new InvalidDataException("BIMCraft slab openings/voids overlap on the same floor plate.");
+        }
         openingsByLevel[levelId].Add(new[]
         {
             new[] { x, y }, new[] { x + width, y },
