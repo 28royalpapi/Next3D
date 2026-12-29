@@ -484,8 +484,8 @@ internal static class SketchGeometryNormalizer
     {
         if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 2)
             throw new InvalidDataException($"{field} must be [x, y].");
-        double x = Number(value[0], field + "[0]", -1e7, 1e7);
-        double y = Number(value[1], field + "[1]", -1e7, 1e7);
+        double x = NumberValue(value[0], field + "[0]", -1e7, 1e7);
+        double y = NumberValue(value[1], field + "[1]", -1e7, 1e7);
         return new Point(x, y);
     }
 
@@ -531,10 +531,10 @@ internal static class SketchGeometryNormalizer
         if (value.ValueKind != JsonValueKind.Object ||
             !value.TryGetProperty(property, out JsonElement item))
             throw new InvalidDataException($"{property} is required.");
-        return Number(item, property, minimum, maximum);
+        return NumberValue(item, property, minimum, maximum);
     }
 
-    private static double Number(JsonElement item, string field, double minimum, double maximum)
+    private static double NumberValue(JsonElement item, string field, double minimum, double maximum)
     {
         if (item.ValueKind != JsonValueKind.Number || !item.TryGetDouble(out double result) ||
             !double.IsFinite(result) || result < minimum || result > maximum)
