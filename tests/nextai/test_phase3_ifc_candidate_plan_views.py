@@ -33,6 +33,14 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
         ]
         self.assertEqual(len(VIEWS._deduplicate_segments(segments)), 2)
 
+    def test_segments_report_world_xy_bounds_for_registration_review(self):
+        segments = [
+            ((1.0, 2.0), (4.0, -1.0)),
+            ((-3.0, 5.0), (2.0, 3.0)),
+        ]
+        self.assertEqual(VIEWS._segments_xy_bounds_m(segments), [-3.0, -1.0, 4.0, 5.0])
+        self.assertIsNone(VIEWS._segments_xy_bounds_m([]))
+
     def test_empty_ifc_storey_is_reported_as_nonrenderable_not_as_an_image(self):
         self.assertEqual(VIEWS._view_status([]), "NO_RENDERABLE_GEOMETRY")
         self.assertEqual(VIEWS._view_status([((0.0, 0.0), (1.0, 0.0))]), "RENDERED_REVIEW_CANDIDATE")
