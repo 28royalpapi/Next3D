@@ -45,6 +45,8 @@ internal static class Program
         // diagnostics must never be written to it.
         try
         {
+            Console.InputEncoding = new UTF8Encoding(false);
+            Console.OutputEncoding = new UTF8Encoding(false);
             string? line;
             while ((line = Console.ReadLine()) is not null)
             {
