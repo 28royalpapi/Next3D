@@ -91,6 +91,11 @@ class StaircaseGeometryContractTests(unittest.TestCase):
         self.assertIn("sum(tread_counts) != expected_flight_treads", source)
         self.assertIn("stair_top_z - upper_floor_z", source)
         self.assertIn("first_flight_top_z - intermediate_floor_z", source)
+        self.assertIn("second_flight_start_z - intermediate_floor_z", source)
+        self.assertIn("first_bounds.YMax) - float(landing_bounds.YMin)", source)
+        self.assertIn("second_bounds.YMax) - float(landing_bounds.YMax)", source)
+        self.assertIn("overlap_x < required_x_overlap", source)
+        self.assertIn('"landing_geometry_continuity_verified": landing_geometry_continuity_verified', source)
 
 
 if __name__ == "__main__":
