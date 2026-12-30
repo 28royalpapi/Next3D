@@ -1,0 +1,53 @@
+# NextAI repository working rules
+
+## Product scope
+
+This repository contains the continuing Next3D / NextAI programme. Keep both delivery tracks active:
+
+1. The Windows standalone NextAI engineering workspace and its native connectors.
+2. The separate Phase 3 Kaggle multimodal planning-supervision training programme, preserving the verified Phase 2 adapter lineage and the exact 6,000-step Phase 3 planning-training target.
+
+The target native applications for this NextAI operator work are **AutoCAD, Revit, FreeCAD and BIMCraft**. Do not substitute a separate CAD engine for the native host applications. The host application remains authoritative for the drawing/model it creates and stores.
+
+The product goal is an engineering operator: model reasoning -> structured design/geometry intent -> validated host-specific action plan -> explicit approval -> native application execution -> read-back/visual inspection -> receipt, undo/edit and save/reopen verification. A text answer, simulated drawing, source-code implementation or green CI job is not proof of native application acceptance.
+
+## Mandatory starting procedure for every Codex task
+
+1. Read this file and `docs/next-ai/CODEX_HANDOFF.md`.
+2. Inspect the current Git branch, worktree status, PR #25 head, latest commits and exact-head Actions checks. The handoff is a checkpoint, not an assumption: refresh every live status from GitHub before relying on it.
+3. Identify the narrowest meaningful implementation or failure to address. Inspect the implementation and the failing test/log before changing code.
+4. Keep changes on the active PR branch unless the user explicitly directs otherwise. Do not merge PR #25, mark it ready for review, or submit Kaggle training merely because one workflow passes.
+
+## Non-negotiable evidence boundaries
+
+- Keep `planning_supervision` distinct from `native_execution_evidence`. A proposed/reviewed action plan is never a successful host execution receipt.
+- Never invent geometry, host tool IDs, parameter names, UI selection, document identity, model elements, dimensions or source provenance. Discover/validate against the active host's live capability/schema where supported.
+- Bind mutations to the active host version, document and session. Validate the exact live schema, require explicit local user approval, execute in a controlled sequence, and verify the native receipt/read-back before claiming success.
+- Preserve undo/rollback and fail-closed behaviour. Larger action sequences must not bypass per-action validation, explicit approval or receipts.
+- Do not weaken immutable manifest rules, source hashes, held-out split isolation, review attribution, image/schema integrity, or the exact training-step guard to make tests pass.
+- A successful compiler/test/workflow is implementation evidence only. Installed application GUI acceptance, real native create/edit/undo/save/close/reopen receipts, and GPU training are separate evidence classes.
+- Do not claim all four hosts are accepted until each has actual host-run evidence. Do not call the Phase 3 dataset complete or start/claim a Kaggle training run without a verified full manifest, attached dataset, passing Kaggle preflight and actual submission/training receipt.
+
+## Engineering priorities
+
+Keep the work directed toward:
+- General design/geometry intent and host-specific compilation for curves, profiles, surfaces, solids, constraints, dimensions, transforms and feature operations.
+- Visual feedback from actual native geometry and measurements, plus correction/retry cycles.
+- Complete native 3D staircase implementation and coordinated multi-storey MEP in the host APIs, without relabelling schematic 2D output as connected 3D services.
+- Real native selection and persistent geometry across all four applications.
+- Complete, source-provenanced, independently reviewed Phase 3 architecture/MEP/mechanical reference groups and action plans.
+- Immutable 2,400 / 298 / 298 planning corpus, independent verification, Kaggle publication/preflight and the Phase 2-lineage 6,000-step Phase 3 run.
+
+## Working safely with long Codex conversations
+
+Conversation history is not project state. When a Codex thread becomes read-only, do not waste time trying to force another message into it and do not abandon its work. Start a **new Codex chat in the same repository, branch and intended worktree**, then read this file and the handoff document first. Keep the old thread as historical context only. A new chat does not reset shared usage limits; distinguish a disabled composer caused by a usage limit from a thread/context limitation.
+
+At the end of each meaningful work session:
+- Commit coherent changes to the active feature branch.
+- Run the most relevant tests and inspect the exact-head CI results.
+- Update `docs/next-ai/CODEX_HANDOFF.md` with the new head SHA, commits, test/run IDs, completed work and remaining blockers.
+- State what was actually verified and what remains unverified. Never leave the next session to infer status from a long conversation.
+
+## Required end-of-task report
+
+Report: exact branch/head SHA; files/behaviour changed; commands/tests and results; exact CI run links/statuses; native application acceptance evidence or explicit absence; Kaggle corpus/preflight/submission/training state; remaining top blockers; and the updated handoff location.
