@@ -677,6 +677,8 @@ internal static class RevitNativeToolDispatcher
         Stairs persistedStairs;
         string[] persistedRunIds;
         string[] persistedLandingIds;
+        string[] persistedRunUniqueIds;
+        string[] persistedLandingUniqueIds;
         object[] runReadBack;
         object[] landingReadBack;
 
@@ -753,6 +755,11 @@ internal static class RevitNativeToolDispatcher
                 persistedRuns.Add(run);
             }
 
+            persistedRunUniqueIds = persistedRuns.Select(run => run.UniqueId).ToArray();
+            if (!new HashSet<string>(persistedRunUniqueIds, StringComparer.Ordinal)
+                .SetEquals(runUniqueIds))
+                throw new InvalidOperationException("Revit stair run UniqueIds changed between the committed edit scope and read-back.");
+
             int verifiedRunRisers = persistedRuns.Sum(run => run.ActualRisersNumber);
             if (verifiedRunRisers < riserCount ||
                 (shape == "dog_leg" && persistedRuns.Count != 2))
@@ -783,6 +790,11 @@ internal static class RevitNativeToolDispatcher
 
             if (shape == "dog_leg" && persistedLandings.Count == 0)
                 throw new InvalidOperationException("The committed Revit dog-leg stair has no read-back landing component.");
+
+            persistedLandingUniqueIds = persistedLandings.Select(landing => landing.UniqueId).ToArray();
+            if (!new HashSet<string>(persistedLandingUniqueIds, StringComparer.Ordinal)
+                .SetEquals(landingUniqueIds))
+                throw new InvalidOperationException("Revit stair landing UniqueIds changed between the committed edit scope and read-back.");
 
             runReadBack = persistedRuns.Select(run => (object)new
             {
@@ -840,9 +852,9 @@ internal static class RevitNativeToolDispatcher
             native_object_ids = new[] { persistedStairs.Id.ToString() },
             native_unique_ids = new[] { persistedStairs.UniqueId },
             run_element_ids = persistedRunIds,
-            run_unique_ids = runReadBack.Select(item => item.GetType().GetProperty("unique_id")?.GetValue(item)?.ToString() ?? "").ToArray(),
+            run_unique_ids = persistedRunUniqueIds,
             landing_element_ids = persistedLandingIds,
-            landing_unique_ids = landingReadBack.Select(item => item.GetType().GetProperty("unique_id")?.GetValue(item)?.ToString() ?? "").ToArray(),
+            landing_unique_ids = persistedLandingUniqueIds,
             run_components = runReadBack,
             landing_components = landingReadBack,
             shape,
