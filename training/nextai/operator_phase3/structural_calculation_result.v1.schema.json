@@ -1,0 +1,667 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://next3d.local/schemas/structural_calculation_result.v1.schema.json",
+  "title": "NextAI externally calculated and independently reviewed structural result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "result_id",
+    "result_status",
+    "request_binding",
+    "provider_run",
+    "design_basis",
+    "member_results",
+    "drawing_package",
+    "independent_review",
+    "native_mutation_permitted",
+    "native_execution_authorized"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.phase3.structural-calculation-result.v1"
+    },
+    "result_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "result_status": {
+      "enum": [
+        "incomplete",
+        "design_requires_revision",
+        "complete_for_engineer_review"
+      ]
+    },
+    "request_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "project_id",
+        "document_sha256",
+        "drawing_bundle_sha256",
+        "request_sha256"
+      ],
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "document_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "drawing_bundle_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "provider_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider_id",
+        "model_id",
+        "run_id",
+        "model_version",
+        "calculation_software",
+        "calculation_software_version",
+        "method_statement",
+        "generated_at",
+        "response_sha256"
+      ],
+      "properties": {
+        "provider_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "calculation_software": {
+          "type": "string",
+          "minLength": 1
+        },
+        "calculation_software_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method_statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "response_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "design_basis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code_profile_id",
+        "standard_title",
+        "edition",
+        "national_annex_id"
+      ],
+      "properties": {
+        "code_profile_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "standard_title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "national_annex_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "member_results": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "calculation_id",
+          "element_id",
+          "element_type",
+          "member_mark",
+          "level_id",
+          "result_status",
+          "units",
+          "provided_outputs",
+          "design_checks",
+          "reinforcement_detailing"
+        ],
+        "properties": {
+          "calculation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "element_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "element_type": {
+            "enum": [
+              "ground_bearing_slab",
+              "suspended_floor_slab",
+              "roof_slab",
+              "beam",
+              "column",
+              "structural_wall",
+              "bracing",
+              "foundation",
+              "stair",
+              "retaining_wall",
+              "other"
+            ]
+          },
+          "structural_role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "member_mark": {
+            "type": "string",
+            "minLength": 1
+          },
+          "level_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result_status": {
+            "enum": [
+              "complete",
+              "incomplete",
+              "design_failed",
+              "not_checked"
+            ]
+          },
+          "units": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provided_outputs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "design_checks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "check_id",
+                "description",
+                "result_status",
+                "governing_combination",
+                "reference_clause",
+                "demand_value",
+                "capacity_value",
+                "units"
+              ],
+              "properties": {
+                "check_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "result_status": {
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "not_evaluated"
+                  ]
+                },
+                "governing_combination": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "reference_clause": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "demand_value": {
+                  "type": "number"
+                },
+                "capacity_value": {
+                  "type": "number"
+                },
+                "units": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "utilisation_ratio": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "reinforcement_detailing": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "main_bar_groups",
+              "distribution_bar_groups",
+              "shear_link_tie_groups",
+              "cover_mm",
+              "anchorage_and_lap_details",
+              "section_detail_ids",
+              "bar_schedule_ids"
+            ],
+            "properties": {
+              "main_bar_groups": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/barGroup"
+                }
+              },
+              "distribution_bar_groups": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/barGroup"
+                }
+              },
+              "shear_link_tie_groups": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/linkGroup"
+                }
+              },
+              "cover_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "anchorage_and_lap_details": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "section_detail_ids": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "bar_schedule_ids": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "cantilever_detail": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "required": [
+                  "free_edge_reference",
+                  "support_condition",
+                  "backspan_mm",
+                  "anchorage_reference",
+                  "deflection_check_id"
+                ],
+                "properties": {
+                  "free_edge_reference": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "support_condition": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "backspan_mm": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "anchorage_reference": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "deflection_check_id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "drawing_package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sheet_register",
+        "bar_bending_schedule",
+        "artifact_hashes"
+      ],
+      "properties": {
+        "sheet_register": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sheet_id",
+              "sheet_type",
+              "level_id",
+              "status",
+              "source_or_output_reference"
+            ],
+            "properties": {
+              "sheet_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sheet_type": {
+                "enum": [
+                  "structural_foundation_plan",
+                  "structural_column_layout",
+                  "structural_beam_framing_plan",
+                  "structural_slab_layout",
+                  "structural_roof_framing_plan",
+                  "structural_reinforcement_details",
+                  "structural_sections_and_details",
+                  "structural_bar_bending_schedule",
+                  "structural_general_notes"
+                ]
+              },
+              "level_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "present",
+                  "not_applicable"
+                ]
+              },
+              "not_applicable_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source_or_output_reference": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "bar_bending_schedule": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "bar_mark",
+              "element_id",
+              "bar_type",
+              "diameter_mm",
+              "cut_length_mm",
+              "quantity",
+              "shape_reference"
+            ],
+            "properties": {
+              "bar_mark": {
+                "type": "string",
+                "minLength": 1
+              },
+              "element_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bar_type": {
+                "enum": [
+                  "main",
+                  "distribution",
+                  "top",
+                  "bottom",
+                  "link",
+                  "stirrup",
+                  "tie",
+                  "dowel",
+                  "starter",
+                  "other"
+                ]
+              },
+              "diameter_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "cut_length_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "shape_reference": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "artifact_hashes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "independent_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reviewer_name",
+        "reviewer_qualification",
+        "registration_reference",
+        "jurisdiction",
+        "reviewed_at",
+        "review_artifact_sha256"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "reviewer_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewer_qualification": {
+          "type": "string",
+          "minLength": 1
+        },
+        "registration_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "jurisdiction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "review_artifact_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "review_comments": {
+          "type": "string"
+        }
+      }
+    },
+    "native_mutation_permitted": {
+      "const": false
+    },
+    "native_execution_authorized": {
+      "const": false
+    }
+  },
+  "$defs": {
+    "barGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "face",
+        "direction",
+        "bar_mark",
+        "bar_diameter_mm",
+        "spacing_mm",
+        "quantity",
+        "zone"
+      ],
+      "properties": {
+        "face": {
+          "enum": [
+            "top",
+            "bottom",
+            "side",
+            "perimeter",
+            "other"
+          ]
+        },
+        "direction": {
+          "enum": [
+            "X",
+            "Y",
+            "longitudinal",
+            "transverse",
+            "vertical",
+            "horizontal",
+            "other"
+          ]
+        },
+        "bar_mark": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bar_diameter_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "spacing_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "zone": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "linkGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bar_mark",
+        "bar_diameter_mm",
+        "spacing_mm",
+        "link_type",
+        "zone"
+      ],
+      "properties": {
+        "bar_mark": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bar_diameter_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "spacing_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "link_type": {
+          "enum": [
+            "stirrup",
+            "shear_link",
+            "column_tie",
+            "confinement_link",
+            "other"
+          ]
+        },
+        "zone": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
