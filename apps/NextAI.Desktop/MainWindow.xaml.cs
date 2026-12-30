@@ -345,6 +345,8 @@ public partial class MainWindow : Window
                     throw new InvalidOperationException("The native host disconnected before step " +
                         (index + 1).ToString(CultureInfo.InvariantCulture) + ".");
                 JsonElement current = currentStatus.RootElement;
+                if (!string.Equals(SelectedHostId(), activeHost.Id, StringComparison.Ordinal))
+                    throw new InvalidOperationException("The selected host changed during the sequence. Remaining steps were not queued.");
                 if (ReadString(current, "application_version", "") != version ||
                     ReadString(current, "document_id", "") != documentId ||
                     ReadString(current, "session_id", "") != sessionId)
