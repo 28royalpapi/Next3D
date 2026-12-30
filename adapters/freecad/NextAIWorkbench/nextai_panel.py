@@ -44,6 +44,58 @@ def _publish_freecad_geometry_snapshot(App, document, application_version, sessi
                 overall_min[axis] = min(overall_min[axis], box_min[axis])
                 overall_max[axis] = max(overall_max[axis], box_max[axis])
 
+            # Prefer a bounded face tessellation for solids so the shared
+            # NextAI viewport can show actual 3D form instead of only a box.
+            # The native document remains authoritative; this is read-only display data.
+            try:
+                if list(getattr(shape, "Solids", [])):
+                    mesh_vertices, mesh_facets = shape.tessellate(1.0)
+                    if 3 <= len(mesh_vertices) <= 50000 and 1 <= len(mesh_facets) <= 100000:
+                        vertices = [
+                            [float(point.x), float(point.y), float(point.z)]
+                            for point in mesh_vertices
+                        ]
+                        triangles = [
+                            [int(face[0]), int(face[1]), int(face[2])]
+                            for face in mesh_facets
+                            if len(face) == 3
+                        ]
+                        if len(triangles) == len(mesh_facets) and all(
+                            0 <= index < len(vertices)
+                            for triangle in triangles for index in triangle
+                        ) and all(
+                            math.isfinite(value)
+                            for vertex in vertices for value in vertex
+                        ):
+                            label = str(getattr(obj, "Label", obj.Name))
+                            native_type = str(getattr(obj, "TypeId", type(obj).__name__))
+                            level_id = ""
+                            try:
+                                if "NextAILevelId" in getattr(obj, "PropertiesList", []):
+                                    level_id = str(getattr(obj, "NextAILevelId", ""))
+                            except Exception:
+                                pass
+                            visible = bool(getattr(getattr(obj, "ViewObject", None), "Visibility", True))
+                            records.append({
+                                "native_object_id": str(obj.Name),
+                                "native_type": native_type,
+                                "label": label,
+                                "category": native_type,
+                                "layer_or_level": level_id,
+                                "visible": visible,
+                                "bounds": {"min": box_min, "max": box_max},
+                                "geometry": {
+                                    "type": "mesh",
+                                    "vertices": vertices,
+                                    "triangles": triangles,
+                                },
+                            })
+                            captured += 1
+                            continue
+            except Exception:
+                # Keep the existing edge/bounds fallback for unsupported tessellators.
+                pass
+
             fragments = []
             for edge in list(shape.Edges)[:2000]:
                 try:
