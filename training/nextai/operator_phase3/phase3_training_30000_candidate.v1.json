@@ -310,7 +310,7 @@
       4,
       5
     ],
-    "level_count_definition": "occupied_floor_levels = storeys_above_ground + 1; Ground + First + Second is 2 storeys above ground and 3 occupied floor levels",
+    "level_count_definition": "occupied_floor_level_count = storeys_above_ground + 1. Bungalow=0 upper storeys/1 occupied ground level. Ground + First + Second=2 upper storeys/3 occupied levels.",
     "archetypes": {
       "bungalow": {
         "share_of_each_structural_family_groups": 0.2,
@@ -446,5 +446,80 @@
     "The old 2,400/298/298 package is too small for this expanded 12,000/1,500/1,500 design; the required source groups must be collected and reviewed.",
     "A planning dataset can teach drawing interpretation and proposed host operations, but it is not proof that native apps executed those operations.",
     "No step/hour conversion is assumed. The 20k + 10k split is a desired quota plan subject to real timed benchmarking and checkpoint/resume verification."
-  ]
+  ],
+  "structural_drawing_package_rules": {
+    "common_required_sheets": [
+      "structural_foundation_plan",
+      "structural_column_layout",
+      "structural_beam_framing_plan",
+      "structural_slab_layout",
+      "structural_sections_and_details",
+      "structural_reinforcement_details",
+      "structural_bar_bending_schedule",
+      "structural_general_notes"
+    ],
+    "roof_system_requirement": {
+      "rule": "Every structural package must identify its actual roof system and include the matching roof drawing.",
+      "accepted_alternatives": [
+        "structural_roof_slab_plan",
+        "structural_roof_framing_plan"
+      ],
+      "no_assumption": "Do not assume a roof slab from a ceiling or assume a truss/rafter system without source evidence."
+    },
+    "bungalow": {
+      "occupied_levels": 1,
+      "storeys_above_ground": 0,
+      "required_understanding": [
+        "ground-bearing slab where supported by source evidence",
+        "roof slab or roof framing system separately identified",
+        "columns/beams/foundations only where in the documented structural system",
+        "no invented intermediate suspended floor slab",
+        "ceiling/reflected ceiling is not structural slab"
+      ],
+      "suspended_floor_slab_rule": "No intermediate suspended floor slab is inserted for a bungalow; if an unusual mezzanine or raised structural floor exists it must be explicitly source-identified and classified as a separate exception."
+    },
+    "multi_storey": {
+      "storeys_above_ground_supported": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "occupied_level_count_rule": "storeys_above_ground + 1",
+      "per_upper_floor_rule": "Each occupied floor above ground must map to an identified suspended floor slab at the correct level, or an explicitly documented alternative structural floor system that is sent for external-engineer treatment.",
+      "required_understanding": [
+        "level-specific beam and column marks",
+        "column continuity and transfer conditions",
+        "suspended slabs and roof level separated",
+        "full gravity and lateral load path",
+        "floor-by-floor sections, schedules and reinforcement"
+      ]
+    },
+    "cantilever": {
+      "mandatory_detail_views": [
+        "cantilever plan",
+        "cantilever section",
+        "support and backspan detail",
+        "anchorage/development detail",
+        "reinforcement schedule reference"
+      ],
+      "mandatory_external_checks": [
+        "bending and shear",
+        "deflection/serviceability",
+        "crack control where applicable",
+        "anchorage/development and support-zone detailing"
+      ],
+      "must_not_draw_as_approved_before": "A complete external result and independent engineer approval are bound to the exact project/source hash."
+    },
+    "reinforcement_schedule_rules": [
+      "Every beam mark must map to top/bottom main reinforcement and links/stirrups as returned by the calculation model.",
+      "Every column mark must map to longitudinal bars and ties/confinement links.",
+      "Every slab mark must map to main/distribution reinforcement and applicable top/bottom X/Y zones.",
+      "Every foundation mark must map to the designed reinforcement, starters/dowels and anchorage.",
+      "The bar-bending schedule must cross-reference element marks, bar marks, diameter, shape, cut length and quantity.",
+      "A missing drawing, calculation output or member schedule must be marked missing/clarification-required, never filled with guessed bars."
+    ],
+    "sheet_not_applicable_rule": "A sheet may be not_applicable only with a source/project-specific reason and the reviewer must confirm that the underlying structural element truly does not exist."
+  }
 }
