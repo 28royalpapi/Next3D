@@ -85,6 +85,21 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
             rules["reinforcement_schedule_rules"],
         )
 
+    def test_candidate_requires_exact_project_selected_codes_for_every_discipline(self):
+        policy = self.candidate["code_basis_policy"]
+        self.assertIn("architecture", policy["scope"])
+        self.assertIn("electrical", policy["scope"])
+        self.assertIn("plumbing", policy["scope"])
+        self.assertIn("hvac", policy["scope"])
+        self.assertIn("mechanical_component", policy["scope"])
+        self.assertIn("structural", policy["scope"])
+        self.assertIn("No universal or remembered-code default", policy["selection_rule"])
+        self.assertIn("exact standard, edition, clause", policy["formula_rule"])
+        self.assertEqual(
+            self.candidate["implementation_readiness"]["30000_candidate_only"]["multi_discipline_code_basis_contract"],
+            "IMPLEMENTED_SCHEMA_REGISTRY_AND_VALIDATOR; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",
+        )
+
     def test_candidate_record_quotas_match_30000_step_training_design(self):
         coverage = self.candidate["data_coverage"]
         self.assertEqual(coverage["split_record_targets"], {
