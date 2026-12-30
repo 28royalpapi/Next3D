@@ -32,6 +32,7 @@ def plan_fixture(request: dict | None = None, result: dict | None = None) -> dic
         "create_structural_sheet",
         "create_reinforcement_detail",
         "create_bar_bending_schedule",
+        "create_member_detail",
     ]
     input_schema = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -89,6 +90,7 @@ def plan_fixture(request: dict | None = None, result: dict | None = None) -> dic
 
     add_action("ACT-BM-01", "create_reinforcement_detail", ["BM-01"], ["B1-T"], "structural_reinforcement_details")
     add_action("ACT-COL-01", "create_reinforcement_detail", ["COL-01"], [], "structural_reinforcement_details")
+    add_action("ACT-TR-01", "create_member_detail", ["TR-01"], [], "structural_roof_framing_plan")
     add_action("ACT-BBS-01", "create_bar_bending_schedule", ["BM-01"], ["B1-T"], "structural_bar_bending_schedule")
     for index, sheet_type in enumerate((
         "structural_foundation_plan",
@@ -96,6 +98,7 @@ def plan_fixture(request: dict | None = None, result: dict | None = None) -> dic
         "structural_beam_framing_plan",
         "structural_slab_layout",
         "structural_sections_and_details",
+        "structural_roof_framing_plan",
     ), start=1):
         add_action("ACT-SHEET-" + str(index), "create_structural_sheet", ["BM-01", "COL-01"], [], sheet_type)
 
@@ -170,9 +173,9 @@ class StructuralNativeDrawingPlanTests(unittest.TestCase):
     def test_complete_reviewed_result_maps_to_exact_live_host_schemas_as_proposal_only(self):
         response = validate_structural_native_drawing_plan(self.plan, self.request, self.result)
         self.assertEqual(response["status"], "PASS")
-        self.assertEqual(response["covered_member_count"], 2)
+        self.assertEqual(response["covered_member_count"], 3)
         self.assertEqual(response["covered_bar_mark_count"], 1)
-        self.assertEqual(response["covered_sheet_count"], 7)
+        self.assertEqual(response["covered_sheet_count"], 8)
         self.assertTrue(response["drawing_plan_ready_for_user_approval"])
         self.assertFalse(response["native_mutation_permitted"])
         self.assertFalse(response["native_execution_authorized"])
