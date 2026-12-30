@@ -1762,7 +1762,13 @@ internal static class RevitNativeToolDispatcher
             }
 
             object geometry;
-            if (element.Location is LocationCurve locationCurve)
+            object? mesh = null;
+            try { mesh = TryBuildTessellatedMesh(element); } catch { }
+            if (mesh is not null)
+            {
+                geometry = mesh;
+            }
+            else if (element.Location is LocationCurve locationCurve)
             {
                 IList<XYZ> tessellated = locationCurve.Curve.Tessellate();
                 var points = tessellated.Select(point => new[] { point.X, point.Y, point.Z }).ToArray();
@@ -1827,6 +1833,77 @@ internal static class RevitNativeToolDispatcher
         NativeGeometrySnapshotStore.Write(
             "revit", hostVersion, SessionId, ActiveDocumentId(document),
             304.8, "project_internal", objects.ToArray(), bounds);
+    }
+
+    private static object? TryBuildTessellatedMesh(Element element)
+    {
+        GeometryElement? geometry = element.get_Geometry(new Options
+        {
+            ComputeReferences = false,
+            DetailLevel = ViewDetailLevel.Fine
+        });
+        if (geometry is null) return null;
+
+        const int maximumVertices = 50000;
+        const int maximumTriangles = 100000;
+        var vertices = new List<double[]>();
+        var triangles = new List<int[]>();
+        var vertexIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        int GetVertexIndex(XYZ point)
+        {
+            if (double.IsNaN(point.X) || double.IsInfinity(point.X) ||
+                double.IsNaN(point.Y) || double.IsInfinity(point.Y) ||
+                double.IsNaN(point.Z) || double.IsInfinity(point.Z))
+                return -1;
+            string key = point.X.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|" +
+                point.Y.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|" +
+                point.Z.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            if (vertexIndex.TryGetValue(key, out int existing)) return existing;
+            if (vertices.Count >= maximumVertices) return -1;
+            int index = vertices.Count;
+            vertices.Add(new[] { point.X, point.Y, point.Z });
+            vertexIndex[key] = index;
+            return index;
+        }
+
+        void AddGeometry(GeometryElement items, int depth)
+        {
+            if (depth > 8 || triangles.Count >= maximumTriangles) return;
+            foreach (GeometryObject item in items)
+            {
+                if (triangles.Count >= maximumTriangles || vertices.Count >= maximumVertices) break;
+                if (item is Solid solid && solid.Faces.Size > 0)
+                {
+                    foreach (Face face in solid.Faces)
+                    {
+                        Mesh faceMesh;
+                        try { faceMesh = face.Triangulate(); }
+                        catch { continue; }
+                        for (int index = 0; index < faceMesh.NumTriangles; index++)
+                        {
+                            if (triangles.Count >= maximumTriangles) break;
+                            MeshTriangle triangle = faceMesh.get_Triangle(index);
+                            int a = GetVertexIndex(triangle.get_Vertex(0));
+                            int b = GetVertexIndex(triangle.get_Vertex(1));
+                            int d = GetVertexIndex(triangle.get_Vertex(2));
+                            if (a < 0 || b < 0 || d < 0 || a == b || b == d || d == a)
+                                continue;
+                            triangles.Add(new[] { a, b, d });
+                        }
+                    }
+                }
+                else if (item is GeometryInstance instance)
+                {
+                    try { AddGeometry(instance.GetInstanceGeometry(), depth + 1); }
+                    catch { }
+                }
+            }
+        }
+
+        AddGeometry(geometry, 0);
+        if (vertices.Count < 3 || triangles.Count == 0) return null;
+        return new { type = "mesh", vertices, triangles };
     }
 
     private static string SelectElements(
