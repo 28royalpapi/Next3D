@@ -930,11 +930,19 @@ internal static class RevitNativeToolDispatcher
         var conduitTypes = new FilteredElementCollector(document)
             .OfClass(typeof(ConduitType)).Cast<ConduitType>()
             .OrderBy(type => type.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(type => new { id = type.Id.ToString(), unique_id = type.UniqueId, name = type.Name }).ToArray();
+            .Select(type => new
+            {
+                id = type.Id.ToString(), unique_id = type.UniqueId, name = type.Name,
+                is_with_fitting = type.IsWithFitting
+            }).ToArray();
         var cableTrayTypes = new FilteredElementCollector(document)
             .OfClass(typeof(CableTrayType)).Cast<CableTrayType>()
             .OrderBy(type => type.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(type => new { id = type.Id.ToString(), unique_id = type.UniqueId, name = type.Name }).ToArray();
+            .Select(type => new
+            {
+                id = type.Id.ToString(), unique_id = type.UniqueId, name = type.Name,
+                is_with_fitting = type.IsWithFitting
+            }).ToArray();
         var pipeSystems = new FilteredElementCollector(document)
             .OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
             .OrderBy(type => type.Name, StringComparer.OrdinalIgnoreCase)
@@ -1011,10 +1019,19 @@ internal static class RevitNativeToolDispatcher
             throw new InvalidDataException("A pipe route requires a loaded PipeType.");
         if (routeKind == "duct" && document.GetElement(curveTypeId) is not DuctType)
             throw new InvalidDataException("A duct route requires a loaded DuctType.");
-        if (routeKind == "conduit" && document.GetElement(curveTypeId) is not ConduitType)
-            throw new InvalidDataException("A conduit route requires a loaded ConduitType.");
-        if (routeKind == "cable_tray" && document.GetElement(curveTypeId) is not CableTrayType)
-            throw new InvalidDataException("A cable tray route requires a loaded CableTrayType.");
+        bool electricalRouteTypeSupportsFittings = true;
+        if (routeKind == "conduit")
+        {
+            if (document.GetElement(curveTypeId) is not ConduitType conduitType)
+                throw new InvalidDataException("A conduit route requires a loaded ConduitType.");
+            electricalRouteTypeSupportsFittings = conduitType.IsWithFitting;
+        }
+        if (routeKind == "cable_tray")
+        {
+            if (document.GetElement(curveTypeId) is not CableTrayType cableTrayType)
+                throw new InvalidDataException("A cable tray route requires a loaded CableTrayType.");
+            electricalRouteTypeSupportsFittings = cableTrayType.IsWithFitting;
+        }
 
         if (!arguments.TryGetProperty("points_mm", out JsonElement rawPoints) ||
             rawPoints.ValueKind != JsonValueKind.Array ||
@@ -1029,6 +1046,13 @@ internal static class RevitNativeToolDispatcher
                 throw new InvalidDataException("A Revit MEP route cannot contain duplicate or near-duplicate consecutive points.");
             pointsMm.Add(value);
         }
+
+        if (pointsMm.Count > 2 &&
+            (routeKind is "conduit" or "cable_tray") &&
+            !electricalRouteTypeSupportsFittings)
+            throw new InvalidDataException(
+                "A bent Revit " + routeKind + " route requires a loaded type whose IsWithFitting flag is true. " +
+                "A straight two-point route may use a no-fitting type; no automatic elbow is attempted for it.");
 
         var internalPoints = pointsMm.Select(ToInternal).ToList();
         var segmentLengthsMm = new List<double>();
@@ -1321,7 +1345,9 @@ internal static class RevitNativeToolDispatcher
                     intended_centerline_length_mm = intendedCenterlineLengthMm,
                     requested_diameter_mm = routeKind is "pipe" or "conduit" ? requestedDiameterMm : (double?)null,
                     requested_width_mm = routeKind is "duct" or "cable_tray" ? requestedWidthMm : (double?)null,
-                    requested_height_mm = routeKind is "duct" or "cable_tray" ? requestedHeightMm : (double?)null
+                    requested_height_mm = routeKind is "duct" or "cable_tray" ? requestedHeightMm : (double?)null,
+                    electrical_route_type_supports_fittings = (routeKind is "conduit" or "cable_tray")
+                        ? electricalRouteTypeSupportsFittings : (bool?)null
                 },
                 connectivity = new
                 {
