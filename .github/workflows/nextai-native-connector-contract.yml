@@ -815,6 +815,9 @@ jobs:
           }
 
           $revitMepSchemaJson = '{"type":"object","properties":{"mep_drawing_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["mep_drawing_json"],"additionalProperties":false}'
+          $revitMepRouteSchemaJson = '{"type":"object","properties":{"route_kind":{"type":"string","enum":["pipe","duct","conduit","cable_tray"]},"system_type_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"curve_type_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"points_mm":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"minItems":2,"maxItems":50},"diameter_mm":{"type":"number","minimum":6,"maximum":2000},"width_mm":{"type":"number","minimum":50,"maximum":5000},"height_mm":{"type":"number","minimum":50,"maximum":5000},"units":{"type":"string","enum":["mm"]},"coordinate_system":{"type":"string","enum":["project_internal_origin"]},"label":{"type":"string","maxLength":120}},"required":["route_kind","curve_type_id","level_id","points_mm","units","coordinate_system"],"allOf":[{"if":{"properties":{"route_kind":{"const":"pipe"}},"required":["route_kind"]},"then":{"required":["system_type_id","diameter_mm"]}},{"if":{"properties":{"route_kind":{"const":"duct"}},"required":["route_kind"]},"then":{"required":["system_type_id","width_mm","height_mm"]}},{"if":{"properties":{"route_kind":{"const":"conduit"}},"required":["route_kind"]},"then":{"required":["diameter_mm"]}},{"if":{"properties":{"route_kind":{"const":"cable_tray"}},"required":["route_kind"]},"then":{"required":["width_mm","height_mm"]}}],"additionalProperties":false}'
+          $revitMepSegmentSchemaJson = '{"type":"object","properties":{"route_kind":{"type":"string","enum":["pipe","duct","conduit","cable_tray"]},"system_type_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"curve_type_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"start_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"end_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"diameter_mm":{"type":"number","minimum":6,"maximum":2000},"width_mm":{"type":"number","minimum":50,"maximum":5000},"height_mm":{"type":"number","minimum":50,"maximum":5000},"units":{"type":"string","enum":["mm"]},"coordinate_system":{"type":"string","enum":["project_internal_origin"]},"label":{"type":"string","maxLength":120}},"required":["route_kind","curve_type_id","level_id","start_mm","end_mm","units","coordinate_system"],"allOf":[{"if":{"properties":{"route_kind":{"const":"pipe"}},"required":["route_kind"]},"then":{"required":["system_type_id","diameter_mm"]}},{"if":{"properties":{"route_kind":{"const":"duct"}},"required":["route_kind"]},"then":{"required":["system_type_id","width_mm","height_mm"]}},{"if":{"properties":{"route_kind":{"const":"conduit"}},"required":["route_kind"]},"then":{"required":["diameter_mm"]}},{"if":{"properties":{"route_kind":{"const":"cable_tray"}},"required":["route_kind"]},"then":{"required":["width_mm","height_mm"]}}],"additionalProperties":false}'
+          $revitInspectMepTypesSchemaJson = '{"type":"object","properties":{},"additionalProperties":false}'
           $revitStairSchemaJson = '{"type":"object","properties":{"base_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"top_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"shape":{"type":"string","enum":["straight","dog_leg"]},"footprint_mm":{"type":"object","properties":{"x_mm":{"type":"number"},"y_mm":{"type":"number"},"width_mm":{"type":"number","minimum":1000,"maximum":30000},"depth_mm":{"type":"number","minimum":700,"maximum":30000}},"required":["x_mm","y_mm","width_mm","depth_mm"],"additionalProperties":false},"run_width_mm":{"type":"number","minimum":600,"maximum":3000},"tread_depth_mm":{"type":"number","minimum":220,"maximum":450},"riser_count":{"type":"integer","minimum":2,"maximum":80},"landing_gap_mm":{"type":"number","minimum":0,"maximum":1000},"coordinate_system":{"type":"string","enum":["project_internal_origin"]}},"required":["base_level_id","top_level_id","shape","footprint_mm","run_width_mm","tread_depth_mm","riser_count","coordinate_system"],"additionalProperties":false}'
           $freecadMepSchemaJson = '{"type":"object","properties":{"architectural_plan_json":{"type":"string","minLength":10,"maxLength":1000000},"mep_drawing_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["architectural_plan_json","mep_drawing_json"],"additionalProperties":false}'
           $freecadMultiStoreyMepSchemaJson = '{"type":"object","properties":{"mep_package_json":{"type":"string","minLength":100,"maxLength":1000000}},"required":["mep_package_json"],"additionalProperties":false}'
@@ -834,7 +837,10 @@ jobs:
             available_native_tools = @(
               (New-NextAiCiNativeTool "revit" "revit.create_floor_plan" "Create native Revit levels, walls, rooms and openings." $floorSchemaJson),
               (New-NextAiCiNativeTool "revit" "revit.create_stair" "Create native straight or dog-leg 3D Revit stair runs with a landing." $revitStairSchemaJson),
-              (New-NextAiCiNativeTool "revit" "revit.create_mep_schematic" "Create an editable 2D Revit MEP schematic overlay." $revitMepSchemaJson)
+              (New-NextAiCiNativeTool "revit" "revit.create_mep_schematic" "Create an editable 2D Revit MEP schematic overlay." $revitMepSchemaJson),
+              (New-NextAiCiNativeTool "revit" "revit.inspect_mep_types" "Read active project pipe, duct, conduit, cable tray and system types." $revitInspectMepTypesSchemaJson),
+              (New-NextAiCiNativeTool "revit" "revit.create_mep_segment" "Create one native Revit Pipe, Duct, Conduit or CableTray segment with read-back." $revitMepSegmentSchemaJson),
+              (New-NextAiCiNativeTool "revit" "revit.create_mep_route" "Create a native multi-segment Revit pipe, duct, conduit or cable tray route with 90 degree elbow read-back." $revitMepRouteSchemaJson)
             )
             last_seen_utc = [DateTimeOffset]::UtcNow.ToString("O")
           }
@@ -1185,6 +1191,20 @@ jobs:
                 $revitPlan.mep.execution_units[1].approval_scope -ne "separate_user_approval_per_storey" -or
                 $revitPlan.mep.required_native_tool_id -ne "revit.create_mep_schematic" -or
                 $revitPlan.mep.required_native_tool_available -ne $true -or
+                $revitPlan.mep.native_route_profile.mode -ne "native_revit_mep_route_and_segment" -or
+                $revitPlan.mep.native_route_profile.status -ne "native_pipe_duct_conduit_cable_tray_routes_implemented_in_code_live_acceptance_pending" -or
+                $revitPlan.mep.native_route_profile.route_tool.tool_id -ne "revit.create_mep_route" -or
+                $revitPlan.mep.native_route_profile.straight_segment_tool.tool_id -ne "revit.create_mep_segment" -or
+                $revitPlan.mep.native_route_profile.project_type_catalogue_tool.tool_id -ne "revit.inspect_mep_types" -or
+                $revitPlan.mep.native_route_profile.connector_and_elbow_readback_implemented_in_code -ne $true -or
+                $revitPlan.mep.native_route_profile.cross_storey_network_graph_verified -ne $false -or
+                $revitPlan.mep.native_route_profile.connected_to_external_equipment_verified -ne $false -or
+                $revitPlan.mep.native_route_profile.engineering_sizing_verified -ne $false -or
+                $revitPlan.mep.native_route_profile.clash_detection_verified -ne $false -or
+                $revitPlan.mep.native_route_profile.code_compliance_verified -ne $false -or
+                $revitPlan.mep.native_route_profile.installed_revit_version_acceptance -ne "pending" -or
+                $revitPlan.mep.native_route_tools.Count -ne 2 -or
+                @($revitPlan.mep.native_route_profile.route_tool.schema.properties.route_kind.enum).Count -ne 4 -or
                 $revitPlan.mep.available -ne $true -or
                 $revitPlan.mep.multi_storey_sheet_package_available -ne $false) {
               throw "Revit host-specific architectural or per-storey MEP execution limits were not reported accurately."
