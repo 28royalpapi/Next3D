@@ -538,6 +538,7 @@ class ActionPlanDatasetTests(unittest.TestCase):
                 "edit_recovery_planning": 0,
                 "integrated_operator_planning": 0,
                 "mechanical_component_assembly": 0,
+                "structural_building": 0,
                 "tool_capability_grounding": 0,
             }
             for split in SPLITS
