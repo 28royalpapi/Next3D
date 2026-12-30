@@ -1260,7 +1260,7 @@ jobs:
             Write-Host ("NEXTAI_FREECAD_MEP_UNITS=" + (@($freecadPlan.mep.execution_units) | ConvertTo-Json -Depth 20 -Compress))
             Write-Host ("NEXTAI_FREECAD_SEQUENCE=" + (@($freecadPlan.sequence) | ConvertTo-Json -Compress))
             if ($freecadPlan.host -ne "freecad" -or
-                "Submit the multi-storey MEP sheet package through the separately approval-gated freecad.create_multistorey_mep_sheets tool." -notin $freecadPlan.sequence -or
+                "Submit the package through the separately approval-gated freecad.create_multistorey_mep_sheets tool." -notin $freecadPlan.sequence -or
                 "Verify every storey/discipline sheet and native object receipt; then save, close and reopen the document." -notin $freecadPlan.sequence -or
                 $freecadPlan.architecture.required_native_tool_id -ne "freecad.create_floor_plan" -or
                 $freecadPlan.architecture.required_native_create_tool_available -ne $true -or
