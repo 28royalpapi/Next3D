@@ -1471,7 +1471,7 @@ internal static class RevitNativeToolDispatcher
                 if (Math.Abs(actualDiameterMm - requestedDiameterMm) > 0.1)
                     throw new InvalidOperationException("Persisted Revit pipe diameter changed after transaction commit.");
             }
-            else
+            else if (routeKind == "duct")
             {
                 Parameter? persistedWidth = persistedCurve.get_Parameter(BuiltInParameter.RBS_CURVE_WIDTH_PARAM);
                 Parameter? persistedHeight = persistedCurve.get_Parameter(BuiltInParameter.RBS_CURVE_HEIGHT_PARAM);
@@ -1484,6 +1484,30 @@ internal static class RevitNativeToolDispatcher
                 if (Math.Abs(actualWidthMm - requestedWidthMm) > 0.1 ||
                     Math.Abs(actualHeightMm - requestedHeightMm) > 0.1)
                     throw new InvalidOperationException("Persisted Revit duct width/height changed after transaction commit.");
+            }
+            else if (routeKind == "conduit")
+            {
+                Parameter? persistedDiameter = persistedCurve.get_Parameter(BuiltInParameter.RBS_CONDUIT_DIAMETER_PARAM);
+                if (persistedDiameter is null)
+                    throw new InvalidOperationException("Persisted Revit conduit has no diameter parameter.");
+                actualDiameterMm = UnitUtils.ConvertFromInternalUnits(
+                    persistedDiameter.AsDouble(), UnitTypeId.Millimeters);
+                if (Math.Abs(actualDiameterMm - requestedDiameterMm) > 0.1)
+                    throw new InvalidOperationException("Persisted Revit conduit diameter changed after transaction commit.");
+            }
+            else
+            {
+                Parameter? persistedWidth = persistedCurve.get_Parameter(BuiltInParameter.RBS_CABLETRAY_WIDTH_PARAM);
+                Parameter? persistedHeight = persistedCurve.get_Parameter(BuiltInParameter.RBS_CABLETRAY_HEIGHT_PARAM);
+                if (persistedWidth is null || persistedHeight is null)
+                    throw new InvalidOperationException("Persisted Revit cable tray has no width/height parameters.");
+                actualWidthMm = UnitUtils.ConvertFromInternalUnits(
+                    persistedWidth.AsDouble(), UnitTypeId.Millimeters);
+                actualHeightMm = UnitUtils.ConvertFromInternalUnits(
+                    persistedHeight.AsDouble(), UnitTypeId.Millimeters);
+                if (Math.Abs(actualWidthMm - requestedWidthMm) > 0.1 ||
+                    Math.Abs(actualHeightMm - requestedHeightMm) > 0.1)
+                    throw new InvalidOperationException("Persisted Revit cable tray width/height changed after transaction commit.");
             }
             connectorCount = persistedCurve.ConnectorManager.Connectors.Size;
             connectedConnectorCount = persistedCurve.ConnectorManager.Connectors
@@ -1510,20 +1534,24 @@ internal static class RevitNativeToolDispatcher
             request_id = requestId, operation_id = operationId, host_id = "revit",
             host_version = uiapp.Application.VersionNumber, document_id = ActiveDocumentId(document),
             tool_id = "revit.create_mep_segment", status = "succeeded", verified = true,
-            native_operation = routeKind == "pipe"
-                ? "Autodesk.Revit.DB.Plumbing.Pipe.Create native piping-system element"
-                : "Autodesk.Revit.DB.Mechanical.Duct.Create native mechanical-system element",
+            native_operation = routeKind switch
+            {
+                "pipe" => "Autodesk.Revit.DB.Plumbing.Pipe.Create native piping-system element",
+                "duct" => "Autodesk.Revit.DB.Mechanical.Duct.Create native mechanical-system element",
+                "conduit" => "Autodesk.Revit.DB.Electrical.Conduit.Create native electrical conduit element",
+                _ => "Autodesk.Revit.DB.Electrical.CableTray.Create native electrical cable tray element"
+            },
             native_object_ids = new[] { resultId.ToString() },
             native_unique_ids = new[] { resultUniqueId },
             geometry = new
             {
                 route_kind = routeKind, units = "mm",
-                system_type_id = systemTypeId.ToString(), curve_type_id = curveTypeId.ToString(),
+                system_type_id = systemTypeId?.ToString(), curve_type_id = curveTypeId.ToString(),
                 level_id = levelId.ToString(), start_mm = new[] { startMm.X, startMm.Y, startMm.Z },
                 end_mm = new[] { endMm.X, endMm.Y, endMm.Z }, length_mm = persistedLengthMm,
-                diameter_mm = routeKind == "pipe" ? actualDiameterMm : (double?)null,
-                width_mm = routeKind == "duct" ? actualWidthMm : (double?)null,
-                height_mm = routeKind == "duct" ? actualHeightMm : (double?)null
+                diameter_mm = routeKind is "pipe" or "conduit" ? actualDiameterMm : (double?)null,
+                width_mm = routeKind is "duct" or "cable_tray" ? actualWidthMm : (double?)null,
+                height_mm = routeKind is "duct" or "cable_tray" ? actualHeightMm : (double?)null
             },
             connectivity = new
             {
@@ -1541,7 +1569,7 @@ internal static class RevitNativeToolDispatcher
             },
             limitations = new[]
             {
-                "Creates one straight native Revit Pipe or Duct. This does not create elbows, tees, transitions, valves, accessories, equipment or a multi-segment network.",
+                "Creates one straight native Revit Pipe, Duct, Conduit or CableTray. This does not create elbows, tees, transitions, valves, accessories, equipment or a multi-segment network.",
                 "Hydraulic/airflow sizing, pressure loss, circuit calculations, clash analysis and building-code compliance are not performed.",
                 "The native element is not yet saved, closed and reopened by this action."
             },
