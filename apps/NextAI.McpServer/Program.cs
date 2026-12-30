@@ -386,7 +386,7 @@ internal static class Program
                 name = "nextai.request_native_action_sequence",
                 title = "Request a complete native drawing sequence for local approval",
                 description =
-                    "Submit an ordered sequence of 1–24 typed operations for one connected native CAD/BIM host. " +
+                    "Submit an ordered sequence of 1–256 typed operations for one connected native CAD/BIM host. " +
                     "Every step is validated against the exact live host tool ID, schema hash and argument schema before the proposal is saved. " +
                     "NextAI Desktop shows the complete sequence for one Windows approval, then executes one operation at a time and waits for a successful verified native receipt before continuing. " +
                     "The sequence is not atomic: earlier verified operations remain if a later operation fails. This tool does not itself edit the model.",
@@ -400,7 +400,7 @@ internal static class Program
                         {
                             type = "array",
                             minItems = 1,
-                            maxItems = 24,
+                            maxItems = 256,
                             items = new
                             {
                                 type = "object",
@@ -2540,8 +2540,8 @@ internal static class Program
         string host = RequiredHost(request);
         if (!request.TryGetProperty("actions", out JsonElement actions) ||
             actions.ValueKind != JsonValueKind.Array ||
-            actions.GetArrayLength() is < 1 or > 24)
-            throw new InvalidDataException("A native action sequence must contain between 1 and 24 operations.");
+            actions.GetArrayLength() is < 1 or > 256)
+            throw new InvalidDataException("A native action sequence must contain between 1 and 256 operations.");
 
         using JsonDocument status = HostHandoffStore.ReadConnectorStatus(host, maxAgeSeconds: 30)
             ?? throw new InvalidOperationException("The selected native host is offline or its heartbeat is stale.");
