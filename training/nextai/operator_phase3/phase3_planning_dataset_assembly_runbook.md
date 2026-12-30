@@ -132,7 +132,15 @@ python training/nextai/operator_phase3/build_action_plan_dataset_manifest.py \
   --data-dir /path/to/phase3-planning-source
 ```
 
-It must report `status: PASS`, `full_training_coverage: true`, exact record and group counts, source split SHA-256 values and a data fingerprint. On failure it writes `status: FAILED` and the reason; do not edit the status to PASS manually.
+It must report `status: PASS`, `full_training_coverage: true`, exact record and group counts, source split SHA-256 values and a data fingerprint. The builder writes `dataset_manifest.json` and a separate `dataset_manifest.sha256` sidecar only after the complete corpus validates. The manifest is write-once: if either file already exists, the builder refuses to overwrite it. If the corpus fails preflight, the pending manifest is removed and no published manifest or digest is left behind. Never edit a manifest or its digest manually. For independent verification, run:
+
+```bash
+python training/nextai/operator_phase3/build_action_plan_dataset_manifest.py \
+  --data-dir /path/to/phase3-planning-source \
+  --verify-only
+```
+
+The verifier checks the exact manifest bytes against the SHA-256 sidecar, rechecks the three source split hashes, and reruns full coverage validation. If any source or manifest byte changes, create a new versioned dataset directory and rebuild; do not overwrite the existing manifest.
 
 Then prepare the multimodal SFT package. The CLI enforces full coverage; there is no command-line bypass:
 
