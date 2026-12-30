@@ -104,6 +104,10 @@ jobs:
                   raise SystemExit("WEST_RIVERSIDE_SYSTEM_VIEW_HUMAN_REVIEW_STATUS_MISMATCH")
               if "not a certification" not in (view.get("connectivity_scope") or "").lower():
                   raise SystemExit("WEST_RIVERSIDE_SYSTEM_VIEW_CONNECTIVITY_SCOPE_NOT_EXPLICIT")
+              if not isinstance(view.get("member_storey_containment_counts"), dict):
+                  raise SystemExit("WEST_RIVERSIDE_SYSTEM_STOREY_CONTAINMENT_DIAGNOSTIC_MISSING")
+              if view.get("system_mep_member_count") is None or view.get("system_mep_members_without_storey_containment_count") is None:
+                  raise SystemExit("WEST_RIVERSIDE_SYSTEM_UNCONTAINED_MEMBER_DIAGNOSTIC_MISSING")
 
           rendered = 0
           nonrenderable = 0
@@ -145,6 +149,10 @@ jobs:
                       "system_name": v["system_name"], "storey": v["storey"],
                       "view_status": v["view_status"], "segment_count": v["segment_count"],
                       "system_port_count": v["system_port_count"],
+                      "system_mep_member_count": v["system_mep_member_count"],
+                      "member_storey_containment_counts": v["member_storey_containment_counts"],
+                      "system_mep_members_with_storey_containment_count": v["system_mep_members_with_storey_containment_count"],
+                      "system_mep_members_without_storey_containment_count": v["system_mep_members_without_storey_containment_count"],
                       "connected_port_pair_count": v["connected_port_pair_count"],
                       "port_to_element_relation_count": v["port_to_element_relation_count"],
                       "connectivity_graph_component_count": v["connectivity_graph_component_count"],
