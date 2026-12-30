@@ -855,10 +855,10 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                 def rectangle_wire(width, height):
                     half_w, half_h = width / 2.0, height / 2.0
                     corners = [
-                        start_point.add(x_axis.multiply(-half_w)).add(y_axis.multiply(-half_h)),
-                        start_point.add(x_axis.multiply(half_w)).add(y_axis.multiply(-half_h)),
-                        start_point.add(x_axis.multiply(half_w)).add(y_axis.multiply(half_h)),
-                        start_point.add(x_axis.multiply(-half_w)).add(y_axis.multiply(half_h)),
+                        start_point - x_axis * half_w - y_axis * half_h,
+                        start_point + x_axis * half_w - y_axis * half_h,
+                        start_point + x_axis * half_w + y_axis * half_h,
+                        start_point - x_axis * half_w + y_axis * half_h,
                     ]
                     return Part.makePolygon(corners + [corners[0]])
 
