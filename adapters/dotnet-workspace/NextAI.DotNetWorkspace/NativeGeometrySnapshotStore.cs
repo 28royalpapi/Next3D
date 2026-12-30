@@ -16,7 +16,8 @@ public static class NativeGeometrySnapshotStore
     public const string SchemaVersion = "nextai.native-geometry-snapshot.v1";
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        // Snapshot property names are explicitly snake_case, keeping the store compatible
+        // with the net48 host adapters as well as the newer Windows desktop target.
         WriteIndented = false
     };
 
@@ -41,7 +42,7 @@ public static class NativeGeometrySnapshotStore
             string.IsNullOrWhiteSpace(sessionId) ||
             string.IsNullOrWhiteSpace(documentId))
             throw new InvalidDataException("A geometry snapshot requires the live host version, session ID and document ID.");
-        if (!double.IsFinite(millimetersPerDrawingUnit) || millimetersPerDrawingUnit <= 0)
+        if (double.IsNaN(millimetersPerDrawingUnit) || double.IsInfinity(millimetersPerDrawingUnit) || millimetersPerDrawingUnit <= 0)
             throw new InvalidDataException("A geometry snapshot requires a positive finite mm-per-unit conversion.");
         if (string.IsNullOrWhiteSpace(coordinateSpace))
             throw new InvalidDataException("A geometry snapshot must declare its coordinate space.");
