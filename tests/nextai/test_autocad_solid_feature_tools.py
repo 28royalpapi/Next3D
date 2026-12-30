@@ -51,7 +51,12 @@ class AutoCADSolidFeatureToolTests(unittest.TestCase):
         self.assertIn("if (result is not null && !appended)", implementation)
 
     def test_created_boolean_result_is_receipt_undoable(self):
-        self.assertIn('"autocad.apply_solid_feature")', self.dispatcher)
+        undo_start = self.dispatcher.index("private static string UndoNativeAction")
+        undo = self.dispatcher[undo_start:]
+        self.assertIn('"autocad.apply_solid_feature"', undo)
+        self.assertIn("ReadNativeActionResult(targetRequestId)", undo)
+        self.assertIn("entity.Erase()", undo)
+        self.assertIn("target_action_reversed = true", undo)
 
 
 if __name__ == "__main__":
