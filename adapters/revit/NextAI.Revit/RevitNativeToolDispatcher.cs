@@ -251,7 +251,7 @@ internal static class RevitNativeToolDispatcher
                 document, new ElementId(BuiltInCategory.OST_GenericModel));
             directShape.ApplicationId = "NextAI";
             directShape.ApplicationDataId = requestId;
-            directShape.Name = string.IsNullOrWhiteSpace(label) ? "NextAI " + primitive : label;
+            directShape.SetName(string.IsNullOrWhiteSpace(label) ? "NextAI " + primitive : label);
             directShape.SetShape(new List<GeometryObject> { nativeSolid });
             document.Regenerate();
 
