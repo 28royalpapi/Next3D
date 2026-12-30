@@ -90,8 +90,8 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         end = self.dispatcher.index("private static string CreateMepSegment", start)
         implementation = self.dispatcher[start:end]
         for evidence in (
-            "Conduit.Create(document, curveTypeId, start, end, levelId)",
-            "CableTray.Create(document, curveTypeId, start, end, levelId)",
+            "Conduit.Create(document, curveTypeId, start, end, segmentLevelId)",
+            "CableTray.Create(document, curveTypeId, start, end, segmentLevelId)",
             "NewElbowFitting",
             "electricalRouteTypeSupportsFittings = conduitType.IsWithFitting",
             "electricalRouteTypeSupportsFittings = cableTrayType.IsWithFitting",
