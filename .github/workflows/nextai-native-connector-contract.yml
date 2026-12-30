@@ -31,6 +31,7 @@ on:
       - "tests/universal-host/test_host_connectors.py"
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
       - "tests/nextai/test_nextai_multistorey_building_acceptance.py"
+      - "tests/nextai/test_nextai_native_geometry_workspace.py"
       - "tests/nextai/test_nextai_phase3_notebook_syntax.py"
       - "tests/nextai/test_phase3_native_acceptance_gate.py"
       - "tests/nextai/test_phase3_multistorey_gate_authorization.py"
@@ -70,6 +71,7 @@ on:
       - "tests/universal-host/test_sketch_reconstruction.py"
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
       - "tests/nextai/test_nextai_multistorey_building_acceptance.py"
+      - "tests/nextai/test_nextai_native_geometry_workspace.py"
       - "tests/nextai/test_nextai_phase3_notebook_syntax.py"
       - "tests/nextai/test_phase3_native_acceptance_gate.py"
       - "tests/nextai/test_phase3_multistorey_gate_authorization.py"
@@ -103,6 +105,7 @@ jobs:
           python -m unittest discover -s tests/universal-host -p 'test_host_handoff.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_phase3_native_tool_schema_broker.py' -v
           python -m unittest discover -s tests/nextai -p 'test_native_connector_acceptance_receipt_contract.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_nextai_native_geometry_workspace.py' -v
           python -m unittest discover -s tests/nextai -p 'test_nextai_multistorey_building_acceptance.py' -v
           python -m unittest discover -s tests/nextai -p 'test_nextai_phase3_notebook_syntax.py' -v
           python -m unittest discover -s tests/nextai -p 'test_phase3_native_acceptance_gate.py' -v
