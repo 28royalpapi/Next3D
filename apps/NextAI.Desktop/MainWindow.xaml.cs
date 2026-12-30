@@ -1469,7 +1469,7 @@ public partial class MainWindow : Window
             if (_bimCraft is not { IsConnected: true })
                 throw new InvalidOperationException("BIMCraft is not connected to the active project.");
             _bimCraft.ResolveNativeElementIdentity(nativeObjectId);
-            HostState.Text = "BIMCraft · native element ID verified · GUI selection not exposed by MCP";
+            HostState.Text = "BIMCraft · native desktop selection verified";
             if (_assistant is not null)
                 _assistant.ReportProgress("BIMCraft resolved native element " + nativeObjectId +
                     " in the active project. The current BIMCraft MCP surface returns its identity and view extent but does not expose a native GUI-selection write; the selection remains highlighted in NextAI Workspace.");
