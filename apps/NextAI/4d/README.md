@@ -6,7 +6,7 @@
 2. Export a presentation GLB from the host after design review. Preserve stable native element IDs in a separate manifest that maps each native ID to its GLB object name.
 3. NextAI's CPM tool produces activity start/finish workdays, role-based crew counts, plant/equipment IDs and native element IDs.
 4. The Blender scene builder validates the source host/version/document SHA-256, the exported GLB SHA-256, the element map and activity links.
-5. Blender imports only the hash-verified GLB, reveals mapped objects progressively according to schedule, overlays the active activity's labour/plant and produces a camera move, a separate .blend scene and optional MP4.
+5. Blender imports only the hash-verified GLB, reveals mapped objects progressively according to schedule, overlays separately positioned activity cards with crew, equipment, user-reported progress and its update timestamp, and produces a camera move, a separate .blend scene and optional MP4.
 
 ## Manifest fields
 

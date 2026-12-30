@@ -22,7 +22,7 @@ V1 deliberately gates to reinforced-concrete frame/wall workflows. Other structu
 
 ## 4D construction view
 
-NextAI's 4D core links CPM activities to the native element IDs, crew roles/counts and equipment IDs. Changing the production crew recalculates the programme. The separate Blender scene builder imports a hash-pinned GLB exported by the native host, reveals model elements on their scheduled start, displays the crew/plant working that activity and moves a cinematic camera through the build. It writes a separate Blender scene and optional MP4; it never edits or replaces the native CAD/BIM model.
+NextAI's 4D core links CPM activities to the native element IDs, crew roles/counts and equipment IDs. Changing the production crew recalculates the programme. Explicit crew/equipment capacities enable deterministic earliest-feasible-start levelling; non-zero progress must carry an explicit UTC update timestamp and is never inferred from planned dates. The separate Blender scene builder imports a hash-pinned GLB exported by the native host, reveals model elements on their scheduled start, displays the crew/plant working that activity and moves a cinematic camera through the build. It writes a separate Blender scene and optional MP4; it never edits or replaces the native CAD/BIM model.
 
 ## Current implementation status
 
