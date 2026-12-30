@@ -209,6 +209,7 @@ class StructuralNativeDrawingPlanTests(unittest.TestCase):
 
     def test_live_schema_hash_or_arguments_mismatch_is_rejected(self):
         self.plan["live_host_tool_catalogue"]["tools"][0]["input_schema_sha256"] = "0" * 64
+        self.plan["live_host_tool_catalogue"]["snapshot_sha256"] = canonical_sha(self.plan["live_host_tool_catalogue"]["tools"])
         with self.assertRaisesRegex(ValueError, "schema hash mismatch"):
             validate_structural_native_drawing_plan(self.plan, self.request, self.result)
 
