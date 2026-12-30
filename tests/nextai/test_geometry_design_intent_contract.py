@@ -31,9 +31,7 @@ class GeometryDesignIntentContractTests(unittest.TestCase):
         self.assertEqual(self.schema["additionalProperties"], False)
         self.assertEqual(self.schema["properties"]["mutation_permitted"]["const"], False)
         self.assertIn("general_cad",
-                      self.schema["$defs"]["geometryEntity"]["properties"]["kind"]["enum"]
-                      if "general_cad" in self.schema["$defs"]["geometryEntity"]["properties"]["kind"]["enum"]
-                      else self.schema["properties"]["design"]["properties"]["domain"]["enum"])
+                      self.schema["properties"]["design"]["properties"]["domain"]["enum"])
 
     def test_contract_covers_2d_3d_geometry_and_feature_graph(self):
         kinds = set(self.schema["$defs"]["geometryEntity"]["properties"]["kind"]["enum"])
