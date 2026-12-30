@@ -923,6 +923,7 @@ jobs:
           $bimCraftIntent.engineering = @{ services_requested = @("architectural","electrical","mechanical","plumbing") }
           $bimCraftBuildingModelJson = ConvertTo-Json -InputObject $bimCraftIntent -Depth 50 -Compress
           $revitIntent = ConvertFrom-Json -InputObject $buildingModelJson -AsHashtable
+          $revitIntent.engineering = @{ services_requested = @("architectural","electrical","mechanical","plumbing") }
           $revitIntent.three_dimensional_intent = @{
             mode = "three_dimensional_massing"
             objects = @("walls","doors","windows","floor_slabs","slab_openings","stairs","roof")
