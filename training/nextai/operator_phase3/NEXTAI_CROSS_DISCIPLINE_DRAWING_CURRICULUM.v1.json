@@ -1,0 +1,273 @@
+{
+  "schema_version": "nextai.phase3.cross_discipline_drawing_curriculum.v1",
+  "status": "CANDIDATE_FOR_30000_STEP_PHASE3",
+  "supported_hosts": [
+    "autocad",
+    "revit",
+    "freecad",
+    "bimcraft"
+  ],
+  "common_operator_contract": {
+    "role": "NextAI observes a source drawing/model and active host, understands intended engineering geometry and semantics, asks for missing information, checks the project-selected code basis, prepares a host-specific native action plan, and verifies native read-back after explicit approval.",
+    "workflow": [
+      "observe active host/version/document and exact live native tool schemas",
+      "read drawing sheets/images and preserve source hashes, units, levels and coordinate frame",
+      "classify geometry, symbols, systems and semantic elements; distinguish confirmed facts from interpretation",
+      "check dimension/level/topology and discipline interfaces; ask targeted questions for missing inputs",
+      "bind project-selected codes, exact editions, authorities and applicable clauses",
+      "create a dependency-ordered action plan using exact host tool IDs, schema hashes, arguments, preconditions and postconditions",
+      "request explicit approval before native mutation or external data transmission",
+      "execute only approved actions and collect exact native receipts",
+      "read back created/edited entities; check unchanged entities, topology, geometry, schedules and clashes",
+      "save, close, reopen and recheck persistence; preserve failures and undo receipts"
+    ],
+    "non_negotiable_rules": [
+      "Never convert an image guess into a confirmed dimension or engineering value.",
+      "Never silently use a code from a previous project or a superseded edition.",
+      "Never invent element IDs, levels, grid references, materials, circuit ratings, pipe sizes, airflow, tolerances or reinforcement values.",
+      "A drawing intent/action plan is not proof of native execution.",
+      "A visually plausible plan is not an engineering-compliant drawing.",
+      "Preserve every object and relationship outside the user's authorized edit scope."
+    ]
+  },
+  "architecture": {
+    "task_family": "architectural_building",
+    "recognition": {
+      "spaces": [
+        "room boundaries",
+        "room names/numbers",
+        "floor levels",
+        "room adjacency",
+        "shared and external walls",
+        "stairs/landings",
+        "shafts/risers",
+        "voids/double-height spaces",
+        "roof/elevation/section context"
+      ],
+      "wall_types": [
+        "external",
+        "internal/partition",
+        "structural where identified by source",
+        "curtain wall/glazing",
+        "rated/fire wall where labeled"
+      ],
+      "door_classification": [
+        "source symbol and door tag/schedule",
+        "swing arc/leaf representation",
+        "opening width/height and threshold",
+        "wall-host relationship",
+        "native family/category/element type",
+        "hinge/handing and connectivity"
+      ],
+      "window_classification": [
+        "window tag/schedule",
+        "glazing representation",
+        "sill/head level and dimensions",
+        "wall-host relationship",
+        "native family/category/element type",
+        "operable/fixed type when documented"
+      ],
+      "rule": "Classify a door or window from multiple independent source and native cues; do not infer by approximate rectangular shape alone."
+    },
+    "topology_invariants": [
+      "room polygons and closed boundaries",
+      "wall joins and intersections",
+      "hosted openings remain attached to the intended wall",
+      "door/window tags and schedules continue to identify the same objects",
+      "stair connections and floor-to-floor continuity",
+      "dimension strings remain tied to intended geometry",
+      "unchanged rooms, openings and walls preserve geometry and identity"
+    ],
+    "editing_tasks": {
+      "resize_existing_window": [
+        "identify the exact existing window ID, host wall, type and schedule tag",
+        "read current width, height, sill/head constraints and constraints",
+        "ask for any missing target dimensions or sill/head levels",
+        "change only the approved dimensions/type parameters",
+        "preserve host wall, location unless explicitly changed, adjacent openings and wall topology",
+        "read back same element ID (or documented replacement mapping), dimensions and constraints",
+        "compare all unaffected entities and dimensions before/after"
+      ],
+      "move_existing_door": [
+        "identify exact door ID, host wall, swing/handing and current dimensions",
+        "obtain target position and clearance constraints",
+        "move on the same intended host wall unless explicitly instructed otherwise",
+        "preserve wall geometry, adjacent windows/doors, room topology, swing and schedule identity",
+        "read back placement and compare unaffected geometry"
+      ],
+      "plan_reconstruction": [
+        "rebuild dimensioned floor plan, grids, walls, rooms, doors, windows, stairs and levels from source evidence",
+        "reconcile dimensions before native creation and record ambiguous/missing dimensions"
+      ]
+    },
+    "drawing_outputs": [
+      "dimensioned floor plans",
+      "door and window schedules",
+      "room/area schedules",
+      "wall types and opening details",
+      "sections/elevations where source material exists",
+      "stair/landing and roof layouts",
+      "revision cloud/change summary and view sheet register"
+    ],
+    "host_mapping": "Use native Wall, Door, Window, Room, Level, Stair and hosted-family semantics where available; 2D linework alone is not a substitute for BIM objects when a native semantic category exists."
+  },
+  "electrical": {
+    "task_family": "electrical_building",
+    "system_inventory": [
+      "lighting fixtures",
+      "switches and controls",
+      "socket outlets",
+      "fixed equipment/power outlets",
+      "distribution boards/panels",
+      "circuit IDs and protective devices",
+      "cable/conduit/trunking routes",
+      "earthing/bonding",
+      "emergency lighting and supplies",
+      "riser and single-line context"
+    ],
+    "drawing_outputs": [
+      "lighting layout",
+      "small-power layout",
+      "distribution/panel schedule",
+      "circuit and cable schedule",
+      "single-line diagram where supplied/required",
+      "earthing/bonding layout",
+      "electrical riser and details"
+    ],
+    "workflow": [
+      "identify source symbol/tag and device type",
+      "place devices relative to room, level and ceiling/wall host",
+      "trace each circuit to its distribution board and protective device",
+      "route cable/conduit through coordinated service zones and shafts",
+      "validate connectivity, circuit identity, device counts and schedule consistency",
+      "preserve rated loads, cable sizes and protection values from approved calculations/source specifications",
+      "check accessibility, fire-rated penetrations and clashes with ducts/pipes/structure"
+    ],
+    "calculation_boundary": "Cable sizing, demand/diversity, fault level, protective-device discrimination and voltage-drop values must come from project-selected code requirements and approved calculation evidence; NextAI does not invent ratings or silently calculate them.",
+    "host_semantics": "Use native electrical devices, panels, circuits, connectors and cable/conduit systems where the host supports them. Symbol blocks/lines may be used only where the target deliverable is explicitly 2D drafting."
+  },
+  "plumbing": {
+    "task_family": "plumbing_building",
+    "system_inventory": [
+      "cold-water supply",
+      "hot-water supply/return where applicable",
+      "sanitary fixtures",
+      "soil and waste drainage",
+      "vent stacks",
+      "rainwater collection/downpipes",
+      "site stormwater drainage",
+      "valves/meters/pumps/tanks",
+      "risers/shafts and cleanouts"
+    ],
+    "drawing_outputs": [
+      "water supply plans and risers",
+      "sanitary/soil/waste/vent plans and risers",
+      "rainwater/stormwater plans",
+      "fixture and equipment schedules",
+      "pipe material/size/slope schedules",
+      "sections and connection details"
+    ],
+    "workflow": [
+      "identify fixture/equipment and source-backed connection points",
+      "separate supply, hot-water, sanitary, vent and stormwater systems",
+      "trace connected networks to tanks, meters, stacks, manholes or site connections",
+      "route pipes through shafts/ceilings/service zones and identify penetrations",
+      "apply pipe material, diameter, slope, invert and insulation only when sourced/approved",
+      "check flow direction, slope direction, connectivity, cleanout/access and fixture count",
+      "coordinate with structure, electrical and HVAC; check clashes and maintainability"
+    ],
+    "calculation_boundary": "Pipe sizing, pressure, pump duty, storage, drainage capacity and gradients must be derived from selected project standards and approved engineering inputs/results. Do not guess pipe diameter, material or slope from line thickness."
+  },
+  "hvac_mechanical_services": {
+    "task_family": "coordinated_mep_building",
+    "system_inventory": [
+      "air handling and ventilation equipment",
+      "fans and plant",
+      "ducts and fittings",
+      "dampers/fire dampers",
+      "diffusers/grilles/terminal devices",
+      "mechanical piping and equipment connections",
+      "refrigerant/condensate/drain systems where in scope",
+      "access zones, maintenance clearances and supports"
+    ],
+    "drawing_outputs": [
+      "HVAC layouts",
+      "duct and pipe risers",
+      "equipment schedules",
+      "air terminal and control schedules",
+      "sections/details",
+      "system diagrams and coordinated service views"
+    ],
+    "workflow": [
+      "identify system and equipment IDs from schedules and source drawings",
+      "trace connected ducts/pipes and fittings from plant to terminals",
+      "preserve airflow direction/system identity and equipment access",
+      "model offsets, transitions, branches, elbows, dampers and terminal connections",
+      "coordinate ceiling zones, structural beams/slabs, shafts, electrical and plumbing",
+      "check clearances, supports, access panels, fire/smoke boundaries and penetrations",
+      "check system connectivity and clash/clearance evidence across each storey"
+    ],
+    "calculation_boundary": "Cooling/heating loads, airflow, duct sizing, pressure loss, ventilation rates, acoustic and equipment selection values require exact project code basis and approved calculation outputs; do not infer from drawing appearance.",
+    "coordination_rule": "A collection of disconnected duct/pipe lines is not a coordinated MEP system. Require endpoints, connectors, system IDs, continuity and read-back."
+  },
+  "mechanical_components": {
+    "task_family": "mechanical_component_assembly",
+    "target_hosts": [
+      "autocad",
+      "freecad"
+    ],
+    "recognition": [
+      "component outlines and datums",
+      "orthographic/auxiliary views",
+      "sections and detail views",
+      "holes/slots/threads where specified",
+      "radii/chamfers/fillets",
+      "feature and assembly relationships",
+      "dimensions and geometric tolerances",
+      "material/finish notes"
+    ],
+    "operations": [
+      "sketch lines/arcs/circles and constraints",
+      "extrude/pad/pocket/revolve where supported",
+      "fillet/chamfer and pattern operations",
+      "hole/slot and thread representation",
+      "assembly placement and mating constraints",
+      "dimension/annotation and section drawing generation"
+    ],
+    "drawing_outputs": [
+      "fully dimensioned orthographic views",
+      "section/detail views",
+      "part/assembly model",
+      "feature tree or source operation history",
+      "tolerance/material/finish notes and revision summary"
+    ],
+    "calculation_boundary": "Material selection, load rating, fits, tolerances, fastener grades, welding requirements and manufacturing limits must come from project specifications or approved engineering evidence; no guessed dimensions or fit classes."
+  },
+  "shared_verification": {
+    "geometry": [
+      "compare source and native coordinates, dimensions, units and scale",
+      "check no invalid/open topology where closed profiles are required",
+      "check host/face/level association of hosted objects",
+      "check element identity and intentional replacement mappings"
+    ],
+    "topology": [
+      "door/window opening remains in correct wall",
+      "electrical circuit graph remains connected",
+      "water/drainage pipe graph has connected endpoints and correct direction",
+      "HVAC duct graph has system continuity and terminal/plant relationships",
+      "mechanical part feature history remains valid"
+    ],
+    "documentation": [
+      "every view has level, scale, units, drawing ID and revision",
+      "schedules match native elements",
+      "all source dimensions/annotations preserved or explicitly changed",
+      "missing and not-applicable sheets are identified with reasons"
+    ],
+    "persistence": [
+      "read back all affected and unaffected entities",
+      "perform undo/redo when required and capture receipts",
+      "save, close, reopen and compare geometry/semantics",
+      "never report a plan as executed without host-native receipt"
+    ]
+  }
+}
