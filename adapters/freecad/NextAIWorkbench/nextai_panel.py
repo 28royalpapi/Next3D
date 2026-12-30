@@ -1,6 +1,7 @@
 """Dockable standalone FreeCAD workspace with a user-approved native handoff queue."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -115,6 +116,71 @@ def _publish_freecad_geometry_snapshot(App, document, application_version, sessi
     temporary.replace(target)
 
 
+def _publish_freecad_view_snapshot(App, Gui, document, application_version, session_id):
+    """Save a read-only image of the actual FreeCAD viewport for visual model feedback."""
+    import uuid
+    from datetime import datetime, timezone
+
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    root = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
+    folder = root / "NextAI" / "handoff" / "viewport"
+    image_path = folder / "freecad.png"
+    metadata_path = folder / "freecad.json"
+    folder.mkdir(parents=True, exist_ok=True)
+    if document is None or App.ActiveDocument is None or Gui.ActiveDocument is None:
+        for target in (image_path, metadata_path):
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                pass
+        return None
+
+    active_document_id = str(document.Name)
+    if str(App.ActiveDocument.Name) != active_document_id:
+        raise RuntimeError("FreeCAD active document changed during viewport capture.")
+    view = Gui.ActiveDocument.ActiveView
+    temporary_image = folder / ("freecad." + uuid.uuid4().hex + ".tmp.png")
+    temporary_metadata = folder / ("freecad." + uuid.uuid4().hex + ".tmp.json")
+    try:
+        # Capture the existing view only. Do not change camera, selection, workbench or document state.
+        view.saveImage(str(temporary_image), 1280, 960, "Current")
+        if not temporary_image.is_file():
+            raise RuntimeError("FreeCAD did not create the viewport image.")
+        size_bytes = temporary_image.stat().st_size
+        if size_bytes < 64 or size_bytes > 8 * 1024 * 1024:
+            raise RuntimeError("FreeCAD viewport image size is outside the 64-byte to 8 MB safety limit.")
+        digest = hashlib.sha256(temporary_image.read_bytes()).hexdigest()
+        os.replace(str(temporary_image), str(image_path))
+        record = {
+            "schema_version": "nextai.native-view-snapshot.v1",
+            "host_id": "freecad",
+            "application_version": str(application_version),
+            "session_id": str(session_id),
+            "document_id": active_document_id,
+            "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+            "image_file": "freecad.png",
+            "mime_type": "image/png",
+            "width_px": 1280,
+            "height_px": 960,
+            "size_bytes": size_bytes,
+            "sha256": digest,
+            "camera_changed_by_capture": False,
+            "document_modified_by_capture": False,
+        }
+        temporary_metadata.write_text(
+            json.dumps(record, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        os.replace(str(temporary_metadata), str(metadata_path))
+        return record
+    finally:
+        for temporary in (temporary_image, temporary_metadata):
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
     """Heartbeat and consume approved standalone NextAI requests on FreeCAD's GUI thread."""
     if getattr(dock, "_nextai_handoff_timer", None) is not None:
@@ -178,7 +244,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
             "toolbar_action_count": 0,
         }
 
-    state = {"busy": False, "native_ui_catalog": native_ui_catalog}
+    state = {"busy": False, "native_ui_catalog": native_ui_catalog, "last_view_capture": 0.0}
 
     def progress(step, total, tool_name):
         App.Console.PrintMessage(
@@ -203,6 +269,19 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                 App.Console.PrintWarning("NextAI geometry snapshot unavailable: %s\\n" % snapshot_error)
             if state["busy"]:
                 return
+
+            # Save a view-only PNG on a slower cadence than the 1.8-second heartbeat.
+            # This is a visual feedback channel, not a document mutation or a render-only model.
+            try:
+                import time
+                now = time.monotonic()
+                if now - state["last_view_capture"] >= 5.0:
+                    state["last_view_capture"] = now
+                    _publish_freecad_view_snapshot(
+                        App, Gui, active_document, version, NATIVE_ACTION_SESSION_ID
+                    )
+            except Exception as view_error:
+                App.Console.PrintWarning("NextAI FreeCAD viewport image unavailable: %s\\n" % view_error)
 
             native_claimed = claim_next_native_action(
                 "freecad", version, document_id, NATIVE_ACTION_SESSION_ID
