@@ -764,6 +764,212 @@ public static class FloorPlanBuilder
         return ids;
     }
 
+    private static FloorType CreateFloorType(Document doc, double requestedThicknessMm)
+    {
+        FloorType source = new FilteredElementCollector(doc).OfClass(typeof(FloorType))
+            .Cast<FloorType>()
+            .Where(item => item.GetCompoundStructure() != null)
+            .OrderBy(item => Math.Abs(UnitUtils.ConvertFromInternalUnits(
+                item.GetCompoundStructure().GetWidth(), UnitTypeId.Millimeters) - requestedThicknessMm))
+            .FirstOrDefault()
+            ?? throw new InvalidOperationException("The Revit project has no floor type with an editable compound structure.");
+
+        CompoundStructure structure = source.GetCompoundStructure();
+        if (structure == null || structure.LayerCount == 0 || structure.IsVerticallyCompound)
+            throw new InvalidOperationException("The selected Revit floor type has no editable horizontal compound structure.");
+        double originalWidth = structure.GetWidth();
+        if (originalWidth <= 1e-9)
+            throw new InvalidOperationException("The selected Revit floor type has zero total layer thickness.");
+
+        string typeName = "NextAI Floor " +
+            requestedThicknessMm.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) +
+            " mm " + Guid.NewGuid().ToString("N").Substring(0, 6);
+        FloorType duplicate = (FloorType)source.Duplicate(typeName);
+        double target = ToInternal(requestedThicknessMm);
+        for (int i = 0; i < structure.LayerCount; i++)
+        {
+            double width = structure.GetLayerWidth(i);
+            if (width > 1e-9)
+                structure.SetLayerWidth(i, target * width / originalWidth);
+        }
+        duplicate.SetCompoundStructure(structure);
+        double actual = duplicate.GetCompoundStructure().GetWidth();
+        if (Math.Abs(actual - target) > ToInternal(1.0))
+            throw new InvalidOperationException("Revit could not create the requested floor slab thickness within 1 mm.");
+        return duplicate;
+    }
+
+    private static CurveArray CreateRectangleCurveArray(
+        Autodesk.Revit.ApplicationServices.Application application,
+        double xMm, double yMm, double widthMm, double depthMm, double elevationFeet)
+    {
+        if (widthMm < 900 || depthMm < 900 ||
+            double.IsNaN(xMm) || double.IsInfinity(xMm) ||
+            double.IsNaN(yMm) || double.IsInfinity(yMm) ||
+            double.IsNaN(widthMm) || double.IsInfinity(widthMm) ||
+            double.IsNaN(depthMm) || double.IsInfinity(depthMm))
+            throw new InvalidOperationException("A Revit slab/roof rectangle must be finite and at least 900 mm in both directions.");
+
+        double x0 = ToInternal(xMm);
+        double y0 = ToInternal(yMm);
+        double x1 = ToInternal(xMm + widthMm);
+        double y1 = ToInternal(yMm + depthMm);
+        CurveArray profile = application.Create.NewCurveArray();
+        XYZ p0 = new(x0, y0, elevationFeet);
+        XYZ p1 = new(x1, y0, elevationFeet);
+        XYZ p2 = new(x1, y1, elevationFeet);
+        XYZ p3 = new(x0, y1, elevationFeet);
+        profile.Append(Line.CreateBound(p0, p1));
+        profile.Append(Line.CreateBound(p1, p2));
+        profile.Append(Line.CreateBound(p2, p3));
+        profile.Append(Line.CreateBound(p3, p0));
+        return profile;
+    }
+
+    private static Floor CreateNativeFloorSlab(
+        Document doc, Level level, FloorType floorType, FloorPlanSpec spec)
+    {
+        CurveArray boundary = CreateRectangleCurveArray(
+            doc.Application, spec.OffsetXMm, spec.OffsetYMm,
+            spec.WidthMm, spec.DepthMm, level.Elevation);
+        Floor floor;
+#if REVIT_2021
+        floor = doc.Create.NewFloor(boundary, floorType, level, false);
+#else
+        var loop = new CurveLoop();
+        foreach (Curve curve in boundary)
+            loop.Append(curve);
+        floor = Floor.Create(doc, new List<CurveLoop> { loop }, floorType.Id, level.Id);
+#endif
+        doc.Regenerate();
+        if (doc.GetElement(floor.Id) is not Floor persisted ||
+            persisted.LevelId != level.Id ||
+            persisted.get_BoundingBox(null) is null)
+            throw new InvalidOperationException("Revit did not retain the expected native floor slab on level " + level.Name + ".");
+        return floor;
+    }
+
+    private static string CreateFloorSlabOpening(
+        Document doc, Floor floor, Level level, JsonElement rectangle,
+        double plateX, double plateY, double plateWidth, double plateDepth)
+    {
+        double x = rectangle.GetProperty("x_mm").GetDouble();
+        double y = rectangle.GetProperty("y_mm").GetDouble();
+        double width = rectangle.GetProperty("width_mm").GetDouble();
+        double depth = rectangle.GetProperty("depth_mm").GetDouble();
+        if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(y) || double.IsInfinity(y) ||
+            double.IsNaN(width) || double.IsInfinity(width) || double.IsNaN(depth) || double.IsInfinity(depth) ||
+            width < 900 || depth < 900 ||
+            x < plateX - 1.0 || y < plateY - 1.0 ||
+            x + width > plateX + plateWidth + 1.0 ||
+            y + depth > plateY + plateDepth + 1.0)
+            throw new InvalidOperationException("A Revit stair/void opening lies outside its confirmed upper floor plate.");
+
+        CurveArray profile = CreateRectangleCurveArray(
+            doc.Application, x, y, width, depth, level.Elevation);
+        Opening opening = doc.Create.NewOpening(floor, profile, false);
+        doc.Regenerate();
+        if (doc.GetElement(opening.Id) is not Opening persisted ||
+            persisted.get_BoundingBox(null) is null)
+            throw new InvalidOperationException("Revit did not retain a native Opening that cuts the upper floor slab.");
+        return opening.Id.ToString();
+    }
+
+    private static Dictionary<string, object> CreateNativeFootprintRoof(
+        Document doc, Level topLevel, FloorPlanSpec topFloor, JsonElement roofSpec)
+    {
+        string roofKind = roofSpec.TryGetProperty("type", out JsonElement typeNode)
+            ? typeNode.GetString() ?? "" : "";
+        if (roofKind is not ("flat" or "gable"))
+            throw new InvalidOperationException("The current Revit footprint-roof builder supports confirmed flat and gable roofs only.");
+
+        double overhang = roofSpec.TryGetProperty("overhang_mm", out JsonElement overhangNode)
+            ? overhangNode.GetDouble() : 0.0;
+        if (double.IsNaN(overhang) || double.IsInfinity(overhang) || overhang < 0 || overhang > 1500)
+            throw new InvalidOperationException("Revit roof overhang must be a confirmed value between 0 and 1,500 mm.");
+
+        string ridge = roofSpec.TryGetProperty("ridge_direction", out JsonElement ridgeNode)
+            ? ridgeNode.GetString() ?? "x" : "x";
+        if (ridge is not ("x" or "y"))
+            throw new InvalidOperationException("Revit gable roof ridge_direction must be x or y.");
+
+        double heightMm = roofSpec.TryGetProperty("height_mm", out JsonElement heightNode)
+            ? heightNode.GetDouble() : 0.0;
+        if (double.IsNaN(heightMm) || double.IsInfinity(heightMm) || heightMm < 0 || heightMm > 30000)
+            throw new InvalidOperationException("Revit roof rise must be a confirmed non-negative value up to 30,000 mm.");
+
+        double pitchDegrees;
+        if (roofSpec.TryGetProperty("pitch_degrees", out JsonElement pitchNode))
+            pitchDegrees = pitchNode.GetDouble();
+        else if (roofKind == "flat")
+            pitchDegrees = 0.0;
+        else
+        {
+            double run = (ridge == "x" ? topFloor.DepthMm : topFloor.WidthMm) / 2.0;
+            if (run <= 0 || heightMm <= 0)
+                throw new InvalidOperationException("A gable Revit roof requires a positive confirmed rise and roof run or pitch.");
+            pitchDegrees = Math.Atan(heightMm / run) * 180.0 / Math.PI;
+        }
+        if (double.IsNaN(pitchDegrees) || double.IsInfinity(pitchDegrees) ||
+            (roofKind == "flat" ? pitchDegrees != 0.0 : pitchDegrees < 1.0 || pitchDegrees > 60.0))
+            throw new InvalidOperationException("Revit roof pitch is outside the supported flat or 1–60 degree gable range.");
+
+        RoofType roofType = new FilteredElementCollector(doc).OfClass(typeof(RoofType))
+            .Cast<RoofType>().FirstOrDefault()
+            ?? throw new InvalidOperationException("The active Revit project has no RoofType loaded. Load a native roof type before requesting a roof.");
+
+        CurveArray footprint = CreateRectangleCurveArray(
+            doc.Application,
+            topFloor.OffsetXMm - overhang,
+            topFloor.OffsetYMm - overhang,
+            topFloor.WidthMm + 2.0 * overhang,
+            topFloor.DepthMm + 2.0 * overhang,
+            topLevel.Elevation);
+        ModelCurveArray mapping = new ModelCurveArray();
+        FootPrintRoof roof = doc.Create.NewFootPrintRoof(footprint, topLevel, roofType, out mapping);
+        Parameter levelOffset = roof.get_Parameter(BuiltInParameter.ROOF_LEVEL_OFFSET_PARAM);
+        if (levelOffset != null && !levelOffset.IsReadOnly)
+            levelOffset.Set(ToInternal(topFloor.WallHeightMm));
+
+        var slopeCurveIds = new List<string>();
+        int index = 0;
+        ModelCurveArrayIterator iterator = mapping.ForwardIterator();
+        iterator.Reset();
+        while (iterator.MoveNext())
+        {
+            if (iterator.Current is not ModelCurve modelCurve)
+                throw new InvalidOperationException("Revit footprint roof did not return its native boundary ModelCurve mapping.");
+            bool definesSlope = roofKind == "gable" &&
+                (ridge == "x" ? index == 0 || index == 2 : index == 1 || index == 3);
+            roof.DefinesSlope[modelCurve] = definesSlope;
+            if (definesSlope)
+            {
+                roof.SlopeAngle[modelCurve] = Math.Tan(pitchDegrees * Math.PI / 180.0);
+                slopeCurveIds.Add(modelCurve.Id.ToString());
+            }
+            index++;
+        }
+        if (roofKind == "gable" && slopeCurveIds.Count != 2)
+            throw new InvalidOperationException("Revit did not create both required native gable eave slope definitions.");
+
+        doc.Regenerate();
+        if (doc.GetElement(roof.Id) is not FootPrintRoof persisted ||
+            persisted.get_BoundingBox(null) is null)
+            throw new InvalidOperationException("Revit did not retain the native footprint roof after creation.");
+        return new Dictionary<string, object>
+        {
+            ["roof_element_id"] = roof.Id.ToString(),
+            ["roof_type_id"] = roofType.Id.ToString(),
+            ["roof_kind"] = roofKind,
+            ["ridge_direction"] = ridge,
+            ["pitch_degrees"] = pitchDegrees,
+            ["overhang_mm"] = overhang,
+            ["slope_model_curve_ids"] = slopeCurveIds,
+            ["native_roof_read_back"] = true,
+            ["elevation_views_created"] = false
+        };
+    }
+
     private static Wall FindOpeningHost(
         List<(Segment Segment, Wall Wall)> walls,
         FloorPlanSpec spec,
