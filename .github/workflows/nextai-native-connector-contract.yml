@@ -265,6 +265,8 @@ jobs:
           $messages += $sketchContractCall
           $messages += $sketchPreviewCall
           $buildingModelJson = Get-Content "tests/next-ai/fixtures/building-model-intent-ci.json" -Raw
+          # Keep the canonical multi-storey fixture separate from the later 6 x 8 m AutoCAD proxy fixture.
+          $nativeMultiStoreyBuildingModelJson = $buildingModelJson
           $executionPlanCall = @{
             jsonrpc = "2.0"; id = 11; method = "tools/call"
             params = @{ name = "nextai.inspect_building_execution_plan"; arguments = @{ host = "autocad"; building_model_json = $buildingModelJson } }
@@ -892,7 +894,7 @@ jobs:
           }
           $autocadStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $autocadConnectorFixture -Encoding utf8
 
-          $freecadIntent = ConvertFrom-Json -InputObject $buildingModelJson -AsHashtable
+          $freecadIntent = ConvertFrom-Json -InputObject $nativeMultiStoreyBuildingModelJson -AsHashtable
           $freecadIntent.engineering = @{ services_requested = @("architectural","electrical","mechanical","plumbing") }
           $freecadIntent.three_dimensional_intent.mode = "three_dimensional_massing"
           $freecadIntent.three_dimensional_intent.objects = @("walls","doors","windows","dimensions","floor_slabs","slab_openings","roof")
