@@ -248,7 +248,6 @@ def build_live_tools() -> list[dict[str, Any]]:
         _tool("freecad.create_multistorey_mep_sheets", multi_storey_mep_schema, read_only=False),
         _tool("freecad.create_mechanical_part", mechanical_part_schema, read_only=False),
         _tool("freecad.create_mep_route_3d", mep_route_3d_schema, read_only=False),
-        _tool("freecad.create_mep_route_3d", mep_route_3d_schema, read_only=False),
         _tool("freecad.create_primitive_solid", primitive_solid_schema, read_only=False),
         _tool("freecad.apply_part_feature", part_feature_schema, read_only=False),
         _tool("freecad.undo_native_action", undo_schema, read_only=False),

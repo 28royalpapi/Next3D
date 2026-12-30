@@ -1,10 +1,18 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
+WORKBENCH = ROOT / "adapters" / "freecad" / "NextAIWorkbench"
+UNIVERSAL_HOST = ROOT / "adapters" / "universal-host"
+for import_root in (UNIVERSAL_HOST, WORKBENCH):
+    if str(import_root) not in sys.path:
+        sys.path.insert(0, str(import_root))
+
+from native_action_dispatcher import build_live_tools
 
 
 def read(path: str) -> str:
@@ -15,6 +23,12 @@ class FreeCADMepRoute3DTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dispatcher = read("adapters/freecad/NextAIWorkbench/native_action_dispatcher.py")
+
+    def test_live_native_tool_ids_are_unique(self):
+        tools = build_live_tools()
+        tool_ids = [item["tool_id"] for item in tools]
+        self.assertEqual(len(tool_ids), len(set(tool_ids)), "FreeCAD MCP tool catalogue contains duplicate tool IDs.")
+        self.assertEqual(tool_ids.count("freecad.create_mep_route_3d"), 1)
 
     def test_live_tool_schema_is_limited_to_hollow_pipe_and_duct_geometry(self):
         self.assertIn('_tool("freecad.create_mep_route_3d", mep_route_3d_schema, read_only=False)', self.dispatcher)
