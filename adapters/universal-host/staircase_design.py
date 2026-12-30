@@ -87,6 +87,56 @@ def build_stair_flight_profile_points(
     return points
 
 
+def verify_stair_landing_bounds(
+    first: dict[str, float],
+    second: dict[str, float],
+    landing: dict[str, float],
+    *,
+    clear_width_mm: float,
+    intermediate_elevation_mm: float,
+    upper_elevation_mm: float,
+    tolerance_mm: float = 1.0,
+) -> bool:
+    """Verify the two parallel flight/landing interfaces using native bounds.
+
+    This checks geometric continuity only; it does not certify headroom,
+    guarding, egress, structural adequacy or jurisdictional compliance.
+    """
+    required = ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max")
+    for label, bounds in (("first flight", first), ("second flight", second), ("landing", landing)):
+        if not isinstance(bounds, dict) or any(key not in bounds for key in required):
+            raise StaircaseDesignError(f"{label} bounds are incomplete.")
+        values = [bounds[key] for key in required]
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) for value in values):
+            raise StaircaseDesignError(f"{label} bounds must be finite numeric values.")
+        if bounds["x_max"] <= bounds["x_min"] or bounds["y_max"] <= bounds["y_min"] or bounds["z_max"] < bounds["z_min"]:
+            raise StaircaseDesignError(f"{label} bounds have invalid extents.")
+    for label, value in (
+        ("clear_width_mm", clear_width_mm),
+        ("intermediate_elevation_mm", intermediate_elevation_mm),
+        ("upper_elevation_mm", upper_elevation_mm),
+        ("tolerance_mm", tolerance_mm),
+    ):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            raise StaircaseDesignError(f"{label} must be finite numeric.")
+    if clear_width_mm <= 0 or tolerance_mm < 0 or upper_elevation_mm <= intermediate_elevation_mm:
+        raise StaircaseDesignError("Stair continuity dimensions or elevations are invalid.")
+
+    if (abs(first["z_max"] - intermediate_elevation_mm) > tolerance_mm or
+        abs(landing["z_max"] - intermediate_elevation_mm) > tolerance_mm or
+        abs(second["z_min"] - intermediate_elevation_mm) > tolerance_mm or
+        abs(second["z_max"] - upper_elevation_mm) > tolerance_mm):
+        raise StaircaseDesignError("Stair flight and landing elevations do not meet their floor datums.")
+    if (abs(first["y_max"] - landing["y_min"]) > tolerance_mm or
+        abs(second["y_max"] - landing["y_max"]) > tolerance_mm):
+        raise StaircaseDesignError("Stair flight ends do not meet both landing interfaces.")
+    for label, flight in (("first", first), ("second", second)):
+        overlap = min(flight["x_max"], landing["x_max"]) - max(flight["x_min"], landing["x_min"])
+        if overlap < clear_width_mm - tolerance_mm:
+            raise StaircaseDesignError(f"The {label} flight does not overlap the landing by its full clear width.")
+    return True
+
+
 def generate_staircase_options(
     floor_to_floor_height_mm: float,
     *,

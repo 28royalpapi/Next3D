@@ -14,6 +14,7 @@ from staircase_design import (
     build_stair_flight_profile_points,
     generate_staircase_options,
     StaircaseDesignError,
+    verify_stair_landing_bounds,
 )
 
 
@@ -600,43 +601,32 @@ def _create_native_staircase(App, Part, doc, *, stair_spec: Mapping[str, Any],
     upper_floor_z = float(upper_level["finished_floor_elevation_mm"])
     intermediate_floor_z = base_z + (sum(riser_counts[:-1]) * riser if len(riser_counts) > 1 else 0.0)
     stair_top_z = float(flight_objects[-1].Shape.BoundBox.ZMax)
-    if abs(stair_top_z - upper_floor_z) > 1.0:
+    landing_geometry_continuity_verified = False
+    if len(flight_objects) > 1:
+        def _native_bounds(shape):
+            box = shape.BoundBox
+            return {
+                "x_min": float(box.XMin), "x_max": float(box.XMax),
+                "y_min": float(box.YMin), "y_max": float(box.YMax),
+                "z_min": float(box.ZMin), "z_max": float(box.ZMax),
+            }
+        try:
+            landing_geometry_continuity_verified = verify_stair_landing_bounds(
+                _native_bounds(flight_objects[0].Shape),
+                _native_bounds(flight_objects[1].Shape),
+                _native_bounds(created[0].Shape),
+                clear_width_mm=width,
+                intermediate_elevation_mm=intermediate_floor_z,
+                upper_elevation_mm=upper_floor_z,
+                tolerance_mm=1.0,
+            )
+        except StaircaseDesignError as exc:
+            raise NativeBuildingError(f"Native stair landing continuity failed: {exc}") from exc
+    elif abs(stair_top_z - upper_floor_z) > 1.0:
         raise NativeBuildingError(
             f"Native stair top elevation {stair_top_z:.2f} mm does not meet upper floor "
             f"elevation {upper_floor_z:.2f} mm (1 mm tolerance)."
         )
-    landing_geometry_continuity_verified = False
-    if len(flight_objects) > 1:
-        first_bounds = flight_objects[0].Shape.BoundBox
-        second_bounds = flight_objects[1].Shape.BoundBox
-        landing_bounds = created[0].Shape.BoundBox
-        first_flight_top_z = float(first_bounds.ZMax)
-        landing_top_z = float(landing_bounds.ZMax)
-        second_flight_start_z = float(second_bounds.ZMin)
-        if (abs(first_flight_top_z - intermediate_floor_z) > 1.0 or
-            abs(landing_top_z - intermediate_floor_z) > 1.0 or
-            abs(second_flight_start_z - intermediate_floor_z) > 1.0):
-            raise NativeBuildingError(
-                "The first flight, landing top and reverse-flight start do not meet the intermediate floor elevation."
-            )
-
-        # Both flights must physically meet the landing at the two opposite
-        # Y edges; elevation-only agreement is not sufficient.
-        if (abs(float(first_bounds.YMax) - float(landing_bounds.YMin)) > 1.0 or
-            abs(float(second_bounds.YMax) - float(landing_bounds.YMax)) > 1.0):
-            raise NativeBuildingError(
-                "Native stair flight ends do not meet the landing at both plan-view interfaces."
-            )
-        required_x_overlap = width - 1.0
-        for name, flight_bounds in (("first", first_bounds), ("second", second_bounds)):
-            overlap_x = min(float(flight_bounds.XMax), float(landing_bounds.XMax)) - max(
-                float(flight_bounds.XMin), float(landing_bounds.XMin)
-            )
-            if overlap_x < required_x_overlap:
-                raise NativeBuildingError(
-                    f"The {name} stair flight does not overlap the landing by its full clear width."
-                )
-        landing_geometry_continuity_verified = True
     return created, {
         "type": stair_type, "option": option,
         "stairwell_rect": {"x_mm": x, "y_mm": y, "width_mm": well_width, "depth_mm": well_depth},
