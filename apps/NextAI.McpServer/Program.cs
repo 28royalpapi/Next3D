@@ -134,6 +134,8 @@ internal static class Program
                     "When FreeCAD is connected, call nextai.get_native_view_snapshot to inspect the actual current viewport before and after geometry work; compare the image with measured dimensions and verified native receipts before proposing corrections. " +
                     "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview, resolve its warnings and all assumed/unknown dimensions with the user, then build a complete nextai.building-model-intent.v1 and call nextai.inspect_building_execution_plan before nextai.request_building_model. " +
                     "For general geometry designs, call nextai.inspect_geometry_design after preparing the contract; it checks coordinate frames, references, assumptions and requested live capabilities without authorising writes. " +
+                    "For general 3D primitive design tasks, call nextai.geometry_design_contract, prepare a complete nextai.geometry-design-intent.v1 document, call nextai.compile_geometry_design, then submit only its returned actions to nextai.request_native_action_sequence. " +
+                    "Do not use the primitive compiler for unsupported curves, feature graphs, constraints or dimensions; report those limitations and use exact live native tools or ask for clarification. " +
                     "For non-building CAD/product/part tasks, first call nextai.geometry_design_contract, decompose the concept into measurable primitives and ordered features, then inspect nextai.native_capability_catalog and use only exact live native tools. " +
                     "A preview is not a native drawing receipt. Native writes require explicit approval in the local NextAI Desktop application."
             });
@@ -330,6 +332,29 @@ internal static class Program
                 description =
                     "Validate a host-neutral general CAD geometry/feature graph, coordinate frame, references, constraints, dimensions and uncertainty register. " +
                     "Return exact live native tool IDs and unresolved capability requirements. This is a read-only design preflight, not native execution or engineering certification.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        host = hostSchema,
+                        geometry_design_json = new { type = "string", minLength = 2, maxLength = 524288 }
+                    },
+                    required = new[] { "host", "geometry_design_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.compile_geometry_design",
+                title = "Compile general 3D geometry into native drawing actions",
+                description =
+                    "Compile a restricted, validated subset of nextai.geometry-design-intent.v1 into exact live native 3D primitive actions for AutoCAD, Revit or FreeCAD. " +
+                    "Current supported entities are boxes and cylinders on all three hosts, plus cones, spheres and tori on AutoCAD and FreeCAD. " +
+                    "The design must use an identity document-world coordinate frame and contain no uncompiled feature graph, constraints, dimensions or assertions. " +
+                    "The result is a typed action plan only; submit its actions to nextai.request_native_action_sequence for explicit Windows approval. " +
+                    "No native mutation, engineering certification or save/reopen occurs in this compiler.",
                 inputSchema = new
                 {
                     type = "object",
@@ -598,6 +623,7 @@ internal static class Program
             "nextai.floor_plan_contract" => FloorPlanContract(),
             "nextai.geometry_design_contract" => LoadGeometryDesignIntentSchema(),
             "nextai.inspect_geometry_design" => InspectGeometryDesign(arguments),
+            "nextai.compile_geometry_design" => CompileGeometryDesign(arguments),
             "nextai.building_model_contract" => BuildingModelContract(),
             "nextai.get_native_view_snapshot" => throw new InvalidOperationException("Native viewport snapshots must use the MCP image content route."),
             "nextai.select_sketch_image" => SketchImageSource.SelectImage(),
@@ -2333,6 +2359,261 @@ internal static class Program
                 !coordinate.TryGetDouble(out double value) ||
                 !double.IsFinite(value))
                 throw new InvalidDataException(label + " contains a non-finite coordinate.");
+    }
+
+    private static object CompileGeometryDesign(JsonElement request)
+    {
+        string host = RequiredHost(request);
+        if (host is not ("autocad" or "revit" or "freecad"))
+            throw new InvalidOperationException("The current general primitive compiler targets AutoCAD, Revit and FreeCAD. BIMCraft requires its live semantic command compiler.");
+
+        string raw = GetRequiredString(request, "geometry_design_json");
+        if (raw.Length > 512 * 1024)
+            throw new InvalidDataException("The general geometry design exceeds the 512 KB compiler limit.");
+        using JsonDocument document = JsonDocument.Parse(raw);
+        JsonElement root = document.RootElement;
+
+        // Reuse the same read-only validator used by the independent design inspection tool.
+        using JsonDocument inspectionRequest = JsonDocument.Parse(JsonSerializer.Serialize(new
+        {
+            host,
+            geometry_design_json = raw
+        }));
+        using JsonDocument inspection = JsonDocument.Parse(JsonSerializer.Serialize(
+            InspectGeometryDesign(inspectionRequest.RootElement)));
+        string inspectionStatus = GetString(inspection.RootElement, "status");
+        if (inspectionStatus != "ready_for_native_compilation")
+            throw new InvalidOperationException(
+                "Geometry design is not ready for native compilation: " + inspectionStatus +
+                ". Resolve unknown dimensions, host capability gaps or stale connector state first.");
+
+        JsonElement coordinate = root.GetProperty("coordinate_system");
+        if (GetString(coordinate, "frame") != "document_world")
+            throw new InvalidDataException("The first native primitive compiler requires coordinate_system.frame=document_world.");
+        double[] origin = ReadFiniteVector3(coordinate, "origin_mm");
+        double[] xAxis = ReadFiniteVector3(coordinate, "x_axis");
+        double[] yAxis = ReadFiniteVector3(coordinate, "y_axis");
+        double[] zAxis = ReadFiniteVector3(coordinate, "z_axis");
+        if (!VectorAlmostEqual(origin, new[] { 0.0, 0.0, 0.0 }) ||
+            !VectorAlmostEqual(xAxis, new[] { 1.0, 0.0, 0.0 }) ||
+            !VectorAlmostEqual(yAxis, new[] { 0.0, 1.0, 0.0 }) ||
+            !VectorAlmostEqual(zAxis, new[] { 0.0, 0.0, 1.0 }))
+            throw new InvalidDataException(
+                "The first primitive compiler supports only the identity document-world frame at origin [0,0,0]. Transform the design explicitly before compilation.");
+
+        foreach (string collection in new[] { "feature_graph", "constraints", "dimensions", "design_assertions" })
+        {
+            if (root.TryGetProperty(collection, out JsonElement nodes) &&
+                nodes.ValueKind == JsonValueKind.Array && nodes.GetArrayLength() > 0)
+                throw new InvalidDataException(
+                    "The first native primitive compiler does not silently omit " + collection +
+                    ". Compile that feature type with its native operation path separately.");
+        }
+
+        JsonElement geometry = root.GetProperty("geometry");
+        if (geometry.ValueKind != JsonValueKind.Array || geometry.GetArrayLength() is < 1 or > 256)
+            throw new InvalidDataException("Primitive compilation currently requires 1 to 256 geometry entities per approved native sequence.");
+
+        List<NativeToolInfo> liveTools = ReadLiveNativeTools(host);
+        string primitiveToolId = host + ".create_primitive_solid";
+        NativeToolInfo primitiveTool = liveTools.FirstOrDefault(tool =>
+            string.Equals(tool.ToolId, primitiveToolId, StringComparison.Ordinal) && !tool.ReadOnly)
+            ?? throw new InvalidOperationException(
+                "The connected " + host + " host does not currently publish its writable " + primitiveToolId + " tool.");
+
+        var actions = new List<object>();
+        var summaries = new List<string>();
+        int totalArgumentCharacters = 0;
+        int entityIndex = 0;
+        foreach (JsonElement entity in geometry.EnumerateArray())
+        {
+            string id = GetString(entity, "id");
+            string name = GetString(entity, "name");
+            string kind = GetString(entity, "kind");
+            string label = string.IsNullOrWhiteSpace(name) ? id : name;
+            string nativePrimitive = kind;
+            var nativeArguments = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["units"] = "mm",
+                ["label"] = label
+            };
+
+            switch (kind)
+            {
+                case "box":
+                {
+                    double[] position = ReadFiniteVector3(entity, "position_mm");
+                    double[] size = ReadFiniteVector3(entity, "size_mm");
+                    if (size.Any(value => value <= 0))
+                        throw new InvalidDataException("Box '" + id + "' has non-positive dimensions.");
+                    nativeArguments["primitive"] = "box";
+                    nativeArguments["center_mm"] = new[]
+                    {
+                        position[0] + size[0] / 2.0,
+                        position[1] + size[1] / 2.0,
+                        position[2] + size[2] / 2.0
+                    };
+                    nativeArguments["size_mm"] = size;
+                    break;
+                }
+                case "cylinder":
+                {
+                    double[] center = ReadFiniteVector3(entity, "center_mm");
+                    double[] axis = NormalizeFiniteVector(ReadFiniteVector3(entity, "axis"), "cylinder " + id + " axis");
+                    double radius = ReadFiniteNumber(entity, "radius_mm");
+                    double height = ReadFiniteNumber(entity, "height_mm");
+                    if (radius <= 0 || height <= 0)
+                        throw new InvalidDataException("Cylinder '" + id + "' radius and height must be positive.");
+                    nativeArguments["primitive"] = "cylinder";
+                    nativeArguments["base_center_mm"] = new[]
+                    {
+                        center[0] - axis[0] * height / 2.0,
+                        center[1] - axis[1] * height / 2.0,
+                        center[2] - axis[2] * height / 2.0
+                    };
+                    nativeArguments["axis_mm"] = axis;
+                    nativeArguments["radius_mm"] = radius;
+                    nativeArguments["height_mm"] = height;
+                    break;
+                }
+                case "cone":
+                {
+                    if (host == "revit")
+                        throw new InvalidDataException("Revit's current DirectShape primitive adapter does not advertise cone creation. This design cannot be compiled for Revit without an implemented live native cone tool.");
+                    double[] center = ReadFiniteVector3(entity, "center_mm");
+                    double[] axis = NormalizeFiniteVector(ReadFiniteVector3(entity, "axis"), "cone " + id + " axis");
+                    double baseRadius = ReadFiniteNumber(entity, "base_radius_mm");
+                    double topRadius = ReadFiniteNumber(entity, "top_radius_mm");
+                    double height = ReadFiniteNumber(entity, "height_mm");
+                    if (baseRadius <= 0 || topRadius < 0 || topRadius >= baseRadius || height <= 0)
+                        throw new InvalidDataException("Cone '" + id + "' requires a positive base radius/height and a smaller non-negative top radius.");
+                    nativeArguments["primitive"] = "cone";
+                    nativeArguments["base_center_mm"] = new[]
+                    {
+                        center[0] - axis[0] * height / 2.0,
+                        center[1] - axis[1] * height / 2.0,
+                        center[2] - axis[2] * height / 2.0
+                    };
+                    nativeArguments["axis_mm"] = axis;
+                    nativeArguments["base_radius_mm"] = baseRadius;
+                    nativeArguments["top_radius_mm"] = topRadius;
+                    nativeArguments["height_mm"] = height;
+                    break;
+                }
+                case "sphere":
+                {
+                    if (host == "revit")
+                        throw new InvalidDataException("Revit's current DirectShape primitive adapter does not advertise sphere creation.");
+                    nativeArguments["primitive"] = "sphere";
+                    nativeArguments["center_mm"] = ReadFiniteVector3(entity, "center_mm");
+                    nativeArguments["radius_mm"] = ReadFiniteNumber(entity, "radius_mm");
+                    if ((double)nativeArguments["radius_mm"]! <= 0)
+                        throw new InvalidDataException("Sphere '" + id + "' radius must be positive.");
+                    break;
+                }
+                case "torus":
+                {
+                    if (host == "revit")
+                        throw new InvalidDataException("Revit's current DirectShape primitive adapter does not advertise torus creation.");
+                    double majorRadius = ReadFiniteNumber(entity, "major_radius_mm");
+                    double minorRadius = ReadFiniteNumber(entity, "minor_radius_mm");
+                    if (majorRadius <= 0 || minorRadius <= 0 || minorRadius >= majorRadius)
+                        throw new InvalidDataException("Torus '" + id + "' requires positive radii with minor_radius_mm < major_radius_mm.");
+                    nativeArguments["primitive"] = "torus";
+                    nativeArguments["center_mm"] = ReadFiniteVector3(entity, "center_mm");
+                    nativeArguments["axis_mm"] = NormalizeFiniteVector(ReadFiniteVector3(entity, "axis"), "torus " + id + " axis");
+                    nativeArguments["major_radius_mm"] = majorRadius;
+                    nativeArguments["minor_radius_mm"] = minorRadius;
+                    break;
+                }
+                default:
+                    throw new InvalidDataException(
+                        "The first general native compiler supports only box, cylinder, cone, sphere and torus entities. Unsupported entity '" +
+                        id + "' has kind '" + kind + "'. No geometry was dropped.");
+            }
+
+            nativeArguments["coordinate_system"] = host switch
+            {
+                "autocad" => "world",
+                "freecad" => "document_world",
+                "revit" => "project_internal_origin",
+                _ => throw new InvalidOperationException("Unsupported native primitive host.")
+            };
+
+            using JsonDocument argumentsDocument = JsonDocument.Parse(
+                JsonSerializer.Serialize(nativeArguments));
+            JsonElement arguments = argumentsDocument.RootElement;
+            HostHandoffStore.ValidateNativeToolArguments(arguments, primitiveTool.Schema);
+            string argumentsJson = arguments.GetRawText();
+            totalArgumentCharacters += argumentsJson.Length;
+            if (totalArgumentCharacters > 256 * 1024)
+                throw new InvalidDataException("The compiled primitive action sequence exceeds the 256 KB typed-argument limit.");
+
+            string summary = "Create native " + nativePrimitive + " geometry '" + label + "' from " + id + ".";
+            actions.Add(new
+            {
+                tool_id = primitiveTool.ToolId,
+                schema_hash = primitiveTool.SchemaHash,
+                arguments = arguments.Clone(),
+                action_summary = summary
+            });
+            summaries.Add((++entityIndex).ToString(CultureInfo.InvariantCulture) + ". " + summary);
+        }
+
+        return new
+        {
+            schema_version = "nextai.compiled-native-geometry-sequence.v1",
+            status = "ready_for_native_approval",
+            host_id = host,
+            application_version = primitiveTool.ApplicationVersion,
+            primitive_tool_id = primitiveTool.ToolId,
+            native_schema_hash = primitiveTool.SchemaHash,
+            geometry_entity_count = geometry.GetArrayLength(),
+            action_count = actions.Count,
+            actions,
+            action_summaries = summaries,
+            native_mutation_permitted = false,
+            native_execution_started = false,
+            next_step = "Submit this exact actions array and host to nextai.request_native_action_sequence. The Windows user must review and approve the complete proposal.",
+            limitations = new[]
+            {
+                "This first general geometry compiler maps only primitive solids; it does not yet compile general curve/profile entities or the feature graph.",
+                "Constraints, dimensions and design assertions are rejected rather than silently dropped.",
+                "Primitive construction is native geometry, not a parametric feature history or semantic BIM object.",
+                "The native sequence remains non-atomic and requires one verified receipt per operation."
+            }
+        };
+    }
+
+    private static double[] ReadFiniteVector3(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out JsonElement value) ||
+            value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3)
+            throw new InvalidDataException(name + " must be a three-component finite vector.");
+        var components = new double[3];
+        for (int index = 0; index < 3; index++)
+        {
+            if (value[index].ValueKind != JsonValueKind.Number ||
+                !value[index].TryGetDouble(out double component) ||
+                double.IsNaN(component) || double.IsInfinity(component))
+                throw new InvalidDataException(name + " contains a non-finite component.");
+            components[index] = component;
+        }
+        return components;
+    }
+
+    private static double[] NormalizeFiniteVector(double[] vector, string label)
+    {
+        double length = Math.Sqrt(vector.Sum(value => value * value));
+        if (double.IsNaN(length) || double.IsInfinity(length) || length <= 1e-9)
+            throw new InvalidDataException(label + " must be non-zero and finite.");
+        return vector.Select(value => value / length).ToArray();
+    }
+
+    private static bool VectorAlmostEqual(double[] left, double[] right)
+    {
+        if (left.Length != right.Length) return false;
+        return left.Zip(right, (a, b) => Math.Abs(a - b) <= 1e-9).All(equal => equal);
     }
 
     private static double ReadFiniteNumber(JsonElement parent, string name)
