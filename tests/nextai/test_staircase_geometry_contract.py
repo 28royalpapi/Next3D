@@ -94,6 +94,8 @@ class StaircaseGeometryContractTests(unittest.TestCase):
         receipt = {
             "status": "PASS", "host_id": "freecad", "host_version": "1.1",
             "host_process_id": 1234, "native_application_visible": True,
+            "native_action_request_id": "request-1", "native_action_operation_id": "operation-1",
+            "native_action_schema_hash": "a" * 64,
             "stair_type": "dog_leg", "native_object_ids": ["flight-a", "landing", "flight-b"],
             "builder_receipt": {
                 "landing_geometry_continuity_verified": True, "top_elevation_matches_upper_floor": True,
@@ -109,7 +111,8 @@ class StaircaseGeometryContractTests(unittest.TestCase):
                 {"name": name, "shape_valid": True, "stair_type": "dog_leg", "volume_mm3": 1000.0}
                 for name in ("flight-a", "landing", "flight-b")
             ],
-            "native_object_count_before_close": 3, "native_object_count_after_reopen": 3,
+            "stair_native_object_count": 3, "reopened_stair_native_object_count": 3,
+            "document_object_count_before_close": 7, "document_object_count_after_reopen": 7,
             "engineering_code_compliance": "NOT_CHECKED",
             "acceptance_project": "", "saved_fcstd_sha256": "", "reopened_fcstd_sha256": "",
         }
@@ -128,6 +131,8 @@ class StaircaseGeometryContractTests(unittest.TestCase):
 
     def test_installed_freecad_dogleg_acceptance_macro_is_fail_closed_and_reopens_native_geometry(self):
         macro = (ROOT / "scripts" / "accept_nextai_freecad_dogleg_stair.FCMacro").read_text(encoding="utf-8")
+        self.assertIn("run_gateway_stair_action(doc, {", macro)
+        self.assertIn('"freecad.create_stair"', macro)
         self.assertIn("_create_native_staircase(", macro)
         self.assertIn("doc.openTransaction(", macro)
         self.assertIn("doc.abortTransaction()", macro)

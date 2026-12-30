@@ -39,6 +39,12 @@ def validate_receipt(receipt: dict[str, Any]) -> list[str]:
         errors.append("native_application_visible must be true")
     if receipt.get("stair_type") != "dog_leg":
         errors.append("stair_type must be dog_leg")
+    for key in ("native_action_request_id", "native_action_operation_id"):
+        if not isinstance(receipt.get(key), str) or not receipt[key].strip():
+            errors.append(key + " must identify the typed native stair action")
+    schema_hash = receipt.get("native_action_schema_hash")
+    if not isinstance(schema_hash, str) or len(schema_hash) != 64 or any(ch not in "0123456789abcdef" for ch in schema_hash.lower()):
+        errors.append("native_action_schema_hash must be a SHA-256 live tool schema fingerprint")
     ids = receipt.get("native_object_ids")
     ids_valid = isinstance(ids, list) and len(ids) == 3 and all(isinstance(x, str) and x for x in ids)
     if not ids_valid or len(set(ids)) != 3:
@@ -92,10 +98,16 @@ def validate_receipt(receipt: dict[str, Any]) -> list[str]:
             if isinstance(volume, bool) or not isinstance(volume, (int, float)) or not math.isfinite(float(volume)) or volume <= 0:
                 errors.append("reopened native stair solids must have positive finite volume")
                 break
-    if receipt.get("native_object_count_before_close") != 3:
-        errors.append("native_object_count_before_close must be 3")
-    if receipt.get("native_object_count_after_reopen") != 3:
-        errors.append("native_object_count_after_reopen must be 3")
+    if receipt.get("stair_native_object_count") != 3:
+        errors.append("stair_native_object_count must be 3")
+    if receipt.get("reopened_stair_native_object_count") != 3:
+        errors.append("reopened_stair_native_object_count must be 3")
+    before_count = receipt.get("document_object_count_before_close")
+    after_count = receipt.get("document_object_count_after_reopen")
+    if isinstance(before_count, bool) or not isinstance(before_count, int) or before_count < 7:
+        errors.append("document_object_count_before_close must include the two levels, two slabs and three stair solids")
+    if after_count != before_count:
+        errors.append("document object count must be unchanged after close/reopen")
     if receipt.get("engineering_code_compliance") != "NOT_CHECKED":
         errors.append("the receipt must preserve the explicit NOT_CHECKED code-compliance boundary")
 
