@@ -20,9 +20,10 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
 
     def test_project_type_catalogue_is_read_only_and_uses_live_project_elements(self):
         self.assertIn('DescribeTool("revit.inspect_mep_types", inspectSchema.RootElement, true)', self.dispatcher)
-        start = self.dispatcher.index("private static object InspectMepTypes")
-        end = self.dispatcher.index("private static string CreateMepSegment", start)
+        start = self.dispatcher.index("private static string InspectMepTypes")
+        end = self.dispatcher.index("private static string CreateMepRoute", start)
         implementation = self.dispatcher[start:end]
+        self.assertIn("return JsonSerializer.Serialize(new", implementation)
         for type_name in (
             "PipingSystemType", "PipeType", "MechanicalSystemType", "DuctType",
             "ConduitType", "CableTrayType", "Level"
