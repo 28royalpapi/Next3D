@@ -2669,7 +2669,7 @@ internal static class Program
                 string toolId = host switch
                 {
                     "autocad" => "autocad.create_line",
-                    "freecad" => "freecad.create_line",
+                    "freecad" => "freecad.create_draft_line",
                     "revit" => "revit.create_model_curve",
                     _ => throw new InvalidOperationException("Unsupported line host.")
                 };
@@ -2705,7 +2705,7 @@ internal static class Program
                 }
                 else if (host == "freecad")
                 {
-                    AddAction("freecad.create_polyline", new Dictionary<string, object?>
+                    AddAction("freecad.create_draft_wire", new Dictionary<string, object?>
                     {
                         ["points"] = points, ["closed"] = closed, ["units"] = "mm",
                         ["coordinate_system"] = coordinateSystem, ["label"] = label
@@ -2744,7 +2744,7 @@ internal static class Program
                 };
                 if (host == "autocad") circleArguments["layer"] = label;
                 else circleArguments["label"] = label;
-                AddAction(host + ".create_circle", circleArguments, "Create native circle '" + label + "'.");
+                AddAction(host == "freecad" ? "freecad.create_draft_circle" : "autocad.create_circle", circleArguments, "Create native circle '" + label + "'.");
                 continue;
             }
 
