@@ -54,6 +54,12 @@ public sealed class NativeActionApprovedEventArgs : EventArgs
     }
 }
 
+public sealed class NativeActionSequenceApprovedEventArgs : EventArgs
+{
+    public string ActionsJson { get; }
+    public NativeActionSequenceApprovedEventArgs(string actionsJson) => ActionsJson = actionsJson;
+}
+
 /// <summary>
 /// Local-only conversational design agent. It asks for one missing design requirement at a time,
 /// retains confirmed answers, validates a proposed floor plan, and waits for explicit approval.
@@ -78,7 +84,7 @@ Use millimetres. Keep every room within the building footprint, with positive di
 All dimensions inferred from a schematic brief are proposed, not surveyed measurements. Do not claim regulatory approval, structural safety or MEP compliance from a room layout alone.
 The shared room/wall proposal is not by itself a complete building. Do not claim native multi-storey creation, stair/slab openings, roof geometry, elevations/sections, or electrical/mechanical/plumbing drawing creation unless the corresponding native host operation has returned a successful validation receipt. Structural design is outside product scope. Never represent a room rectangle as a real stair, roof, electrical circuit, duct or pipe.
 Do not create model objects yourself. Your only job is to interview the user and prepare a validated proposal. The native host connector creates native objects only after the user presses Approve.
-Return exactly one strict JSON object with these four properties: message (string), brief_updates (object), floor_plan (object or null), and building_spec (object or null). For one storey, provide floor_plan and set building_spec=null. For more than one storey, provide building_spec with one independent level and floor_plan for every confirmed storey, and set floor_plan=null. Never place a multi-storey plan in the single-storey floor_plan field. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
+Return exactly one strict JSON object with these six properties: message (string), brief_updates (object), floor_plan (object or null), building_spec (object or null), native_action (one exact live typed action or null), and native_action_sequence (an ordered array of 1–24 exact live typed actions or null). For one native primitive operation, use native_action and set native_action_sequence=null. When several native primitives must be combined to produce the requested drawing, set native_action=null and return the complete ordered native_action_sequence. Set both native action fields to null when no native operation is ready. Each action must select only an exact tool ID and schema hash from HOST_CONTEXT and supply arguments conforming to that host's exact input schema; never invent a tool ID. The complete sequence is a proposal, not execution permission: the user approves it once, NextAI revalidates and executes one step at a time, and it stops immediately if any native receipt is missing or unsuccessful. For one storey, provide floor_plan and set building_spec=null. For more than one storey, provide building_spec with one independent level and floor_plan for every confirmed storey, and set floor_plan=null. Never place a multi-storey plan in the single-storey floor_plan field. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
 
     private static string HostOperationProfile(string hostId)
     {
@@ -126,11 +132,13 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private readonly StackPanel _activity;
     private string? _pendingFloorPlan;
     private string? _pendingNativeAction;
+    private string? _pendingNativeActionSequence;
     private string? _pendingFloorPlanIdempotencyKey;
     private string _nativeSelectionContext = string.Empty;
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
     public event EventHandler<NativeActionApprovedEventArgs>? NativeActionApproved;
+    public event EventHandler<NativeActionSequenceApprovedEventArgs>? NativeActionSequenceApproved;
 
     public NextAIDesignerControl(
         string hostId,
@@ -546,6 +554,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _approve.IsEnabled = false;
         _pendingFloorPlan = null;
         _pendingNativeAction = null;
+        _pendingNativeActionSequence = null;
         _pendingFloorPlanIdempotencyKey = null;
         _preview.Visibility = Visibility.Collapsed;
         _preview.Children.Clear();
@@ -563,7 +572,15 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 throw new InvalidOperationException(_reasoningProvider.StatusMessage);
             AgentTurn turn = await AskReasoningProviderAsync(question);
             Append("NextAI", turn.Message);
-            if (turn.NativeActionJson != null)
+            if (turn.NativeActionSequenceJson != null)
+            {
+                _pendingNativeActionSequence = turn.NativeActionSequenceJson;
+                _approve.IsEnabled = true;
+                ReportProgress("A complete ordered native drawing sequence has been prepared from the active application's live tool schemas. Review all steps and approve once.");
+                Append("Proposed native drawing sequence", turn.Summary + Environment.NewLine +
+                    "No native objects have been created. NextAI will execute one step at a time and stop if any step fails verification.");
+            }
+            else if (turn.NativeActionJson != null)
             {
                 _pendingNativeAction = turn.NativeActionJson;
                 _approve.IsEnabled = true;
@@ -1392,9 +1409,23 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                         new { type = "null" }
                     }
                 },
-                native_action = BuildNativeActionResponseSchema(projectContext, _hostId)
+                native_action = BuildNativeActionResponseSchema(projectContext, _hostId),
+                native_action_sequence = new
+                {
+                    anyOf = new object[]
+                    {
+                        new
+                        {
+                            type = "array",
+                            minItems = 1,
+                            maxItems = 24,
+                            items = BuildNativeActionResponseSchema(projectContext, _hostId)
+                        },
+                        new { type = "null" }
+                    }
+                }
             },
-            required = new[] { "message", "brief_updates", "floor_plan", "building_spec", "native_action" },
+            required = new[] { "message", "brief_updates", "floor_plan", "building_spec", "native_action", "native_action_sequence" },
             additionalProperties = false
         };
         var payload = JsonSerializer.Serialize(new
@@ -1467,6 +1498,39 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _history.Add(("user", userMessage));
         _history.Add(("assistant", raw));
         TrimHistory();
+
+        if (root.TryGetProperty("native_action_sequence", out JsonElement nativeSequence) &&
+            nativeSequence.ValueKind == JsonValueKind.Array && nativeSequence.GetArrayLength() > 0)
+        {
+            if (nativeSequence.GetArrayLength() > 24)
+                throw new InvalidOperationException("A native drawing sequence is limited to 24 approved steps per batch.");
+            var preparedActions = new List<object>();
+            var summaryLines = new List<string>();
+            int sequenceIndex = 0;
+            foreach (JsonElement action in nativeSequence.EnumerateArray())
+            {
+                if (action.ValueKind != JsonValueKind.Object)
+                    throw new InvalidOperationException("Every native drawing sequence step must be an object.");
+                ValidateNativeActionAgainstLiveTools(action, projectContext);
+                string toolId = ReadJsonString(action, "tool_id");
+                string summary = action.TryGetProperty("summary", out JsonElement summaryNode)
+                    ? summaryNode.GetString() ?? "Native drawing operation."
+                    : "Native drawing operation.";
+                preparedActions.Add(new
+                {
+                    tool_id = toolId,
+                    schema_hash = ReadJsonString(action, "schema_hash"),
+                    arguments = action.GetProperty("arguments"),
+                    summary,
+                    idempotency_key = Guid.NewGuid().ToString("N")
+                });
+                summaryLines.Add($"{++sequenceIndex}. {toolId} — {summary}");
+            }
+            string sequenceSummary = "Ordered native drawing sequence (" + sequenceIndex + " steps):" +
+                Environment.NewLine + string.Join(Environment.NewLine, summaryLines);
+            return new AgentTurn(message, null, sequenceSummary, null,
+                JsonSerializer.Serialize(preparedActions));
+        }
 
         if (root.TryGetProperty("native_action", out JsonElement nativeAction) &&
             nativeAction.ValueKind == JsonValueKind.Object)
@@ -3506,6 +3570,35 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private void ApprovePlan()
     {
+        if (_pendingNativeActionSequence is not null)
+        {
+            using JsonDocument pendingSequence = JsonDocument.Parse(_pendingNativeActionSequence);
+            JsonElement actions = pendingSequence.RootElement;
+            string[] descriptions = actions.EnumerateArray().Select((action, index) =>
+                (index + 1).ToString(CultureInfo.InvariantCulture) + ". " +
+                ReadJsonString(action, "tool_id") + " — " + ReadJsonString(action, "summary")).ToArray();
+            MessageBoxResult sequenceAnswer = MessageBox.Show(
+                "Approve this complete ordered drawing sequence in the active " + _hostId + " application?\n\n" +
+                string.Join(Environment.NewLine, descriptions) +
+                "\n\nNextAI will revalidate every live schema, execute each operation in order, and stop at the first missing or unsuccessful verified receipt. The sequence is not atomic; completed earlier steps remain if a later step fails.",
+                "Approve NextAI drawing sequence", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (sequenceAnswer != MessageBoxResult.Yes)
+            {
+                _pendingNativeActionSequence = null;
+                _approve.IsEnabled = false;
+                ReportProgress("Native drawing sequence declined. No application changes were made.");
+                return;
+            }
+            string approvedSequence = _pendingNativeActionSequence;
+            _pendingNativeActionSequence = null;
+            _approve.IsEnabled = false;
+            SetBusy(true);
+            ReportProgress("Approved. Revalidating and executing the ordered native drawing sequence…");
+            NativeActionSequenceApproved?.Invoke(this,
+                new NativeActionSequenceApprovedEventArgs(approvedSequence));
+            return;
+        }
+
         if (_pendingNativeAction is not null)
         {
             using JsonDocument pending = JsonDocument.Parse(_pendingNativeAction);
@@ -3647,12 +3740,15 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         public string? FloorPlanJson { get; }
         public string Summary { get; }
         public string? NativeActionJson { get; }
-        public AgentTurn(string message, string? floorPlanJson, string summary, string? nativeActionJson = null)
+        public string? NativeActionSequenceJson { get; }
+        public AgentTurn(string message, string? floorPlanJson, string summary,
+            string? nativeActionJson = null, string? nativeActionSequenceJson = null)
         {
             Message = message;
             FloorPlanJson = floorPlanJson;
             Summary = summary;
             NativeActionJson = nativeActionJson;
+            NativeActionSequenceJson = nativeActionSequenceJson;
         }
     }
 }
