@@ -1187,7 +1187,7 @@ jobs:
                 $revitPlan.architecture.execution_profile.native_3d_stairs -ne $true -or
                 "revit.create_stair" -notin $revitPlan.architecture.execution_profile.live_tool_ids -or
                 $revitPlan.architecture.execution_profile.native_3d_stair_tool.tool_id -ne "revit.create_stair" -or
-                $revitPlan.architecture.execution_profile.native_3d_stair_tool.schema.properties.coordinate_system.enum[0] -ne "project_internal_origin" -or
+                $revitPlan.architecture.execution_profile.native_3d_stair_tool.input_schema.properties.coordinate_system.enum[0] -ne "project_internal_origin" -or
                 "roof_geometry" -in $revitPlan.architecture.untranslated_intent_sections -or
                 "levels[].slab_thickness_mm/native_floor_slabs" -in $revitPlan.architecture.untranslated_intent_sections -or
                 "levels[].voids/slab_openings" -in $revitPlan.architecture.untranslated_intent_sections -or
@@ -1221,8 +1221,8 @@ jobs:
                 $revitPlan.mep.native_route_profile.code_compliance_verified -ne $false -or
                 $revitPlan.mep.native_route_profile.installed_revit_version_acceptance -ne "pending" -or
                 $revitPlan.mep.native_route_tools.Count -ne 2 -or
-                @($revitPlan.mep.native_route_profile.route_tool.schema.properties.route_kind.enum).Count -ne 4 -or
-                $revitPlan.mep.native_route_profile.route_tool.schema.properties.segment_level_ids.items.pattern -ne "^[0-9]+$" -or
+                @($revitPlan.mep.native_route_profile.route_tool.input_schema.properties.route_kind.enum).Count -ne 4 -or
+                $revitPlan.mep.native_route_profile.route_tool.input_schema.properties.segment_level_ids.items.pattern -ne "^[0-9]+$" -or
                 $revitPlan.mep.multi_storey_sheet_package_available -ne $false) {
               throw "Revit host-specific architectural or per-storey MEP execution limits were not reported accurately."
             }
