@@ -533,5 +533,11 @@
       "Generate a proposed action plan with dependencies, preconditions, postconditions and verification steps; execution requires explicit user approval and native receipts."
     ],
     "evidence_boundary": "A structural drawing plan is not a native drawing receipt. Only a host-returned, independently checked native receipt and saved/reopened document prove drawing creation."
+  },
+  "shared_project_code_basis": {
+    "curriculum": "training/nextai/operator_phase3/NEXTAI_MULTIDISCIPLINE_CODE_BASIS_CURRICULUM.v1.json",
+    "schema": "training/nextai/operator_phase3/engineering_discipline_code_basis.v1.schema.json",
+    "validator": "training/nextai/operator_phase3/validate_engineering_discipline_code_basis.py",
+    "rule": "Structural requests must use the same project-wide jurisdiction, authority and exact code edition/selection provenance as architecture, electrical, plumbing and mechanical services; structural selection may not silently override project basis."
   }
 }
