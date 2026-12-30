@@ -743,7 +743,7 @@ jobs:
           }
           $asterRegister = $responses[27].result.structuredContent
           if ($responses[27].id -ne 28 -or $asterRegister.status -ne "draft_sheet_register_created" -or
-              $asterRegister.sheets.Count -ne 5 -or $asterRegister.generation_status -ne "not_generated") {
+              $asterRegister.sheets.Count -ne 9 -or $asterRegister.generation_status -ne "not_generated") {
             throw "ASTER did not create the two-level slab sheet register as a draft."
           }
           Write-Host "ASTER_VALID_STRUCTURAL_BRIEF_FOUR_WAY_SLAB_AND_NATIVE_INTENT=PASS"

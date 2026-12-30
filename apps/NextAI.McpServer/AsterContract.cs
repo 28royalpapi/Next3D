@@ -88,6 +88,9 @@ internal static class AsterContract
         return value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
     }
 
+    private static JsonElement? CloneOptional(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Undefined ? null : value.Clone();
+
     private static bool Number(JsonElement node, string name, out double value)
     {
         value = 0;
@@ -491,12 +494,12 @@ internal static class AsterContract
                     face = Text(group, "face"),
                     direction = Text(group, "direction"),
                     bar_mark = Text(group, "bar_mark"),
-                    diameter_mm = Child(group, "diameter_mm").Clone(),
-                    cover_mm = Child(group, "cover_mm").Clone(),
+                    diameter_mm = CloneOptional(Child(group, "diameter_mm")),
+                    cover_mm = CloneOptional(Child(group, "cover_mm")),
                     layout_mode = Text(group, "layout_mode"),
-                    spacing_mm = Child(group, "spacing_mm").Clone(),
-                    quantity = Child(group, "quantity").Clone(),
-                    distribution_length_mm = Child(group, "distribution_length_mm").Clone(),
+                    spacing_mm = CloneOptional(Child(group, "spacing_mm")),
+                    quantity = CloneOptional(Child(group, "quantity")),
+                    distribution_length_mm = CloneOptional(Child(group, "distribution_length_mm")),
                     array_axis_unit_vector = Child(group, "array_axis_unit_vector").Clone(),
                     shape = Child(group, "shape").Clone(),
                     anchorage_detail = Child(group, "anchorage_detail").Clone()
