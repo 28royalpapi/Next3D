@@ -45,7 +45,7 @@ class RevitPrimitiveSolidToolTests(unittest.TestCase):
     def test_directshape_semantic_limit_and_undo_are_explicit(self):
         self.assertIn("semantic_family_instance = false", self.dispatcher)
         self.assertIn("not a parametric family", self.dispatcher)
-        self.assertIn('"revit.create_primitive_solid")', self.dispatcher)
+        # Typed live registration and dispatch are covered in the host-scoped tests above.
 
 
 if __name__ == "__main__":
