@@ -900,39 +900,33 @@ internal static class Program
         string host, JsonElement model, IEnumerable<string> requestedMep)
     {
         var sections = new List<string>();
-        if (host is "autocad" or "revit")
+        if (host == "autocad")
         {
             if (model.TryGetProperty("vertical_circulation", out JsonElement circulation) &&
                 circulation.ValueKind == JsonValueKind.Array && circulation.GetArrayLength() > 0)
-                sections.Add("vertical_circulation");
+                sections.Add("vertical_circulation/3d_stair_geometry");
             if (model.TryGetProperty("roof", out JsonElement roof) && roof.ValueKind == JsonValueKind.Object)
-                sections.Add("roof");
+                sections.Add("roof_geometry");
             if (model.TryGetProperty("levels", out JsonElement levels) && levels.ValueKind == JsonValueKind.Array &&
                 levels.EnumerateArray().Any(level =>
                     level.TryGetProperty("voids", out JsonElement voids) &&
                     voids.ValueKind == JsonValueKind.Array && voids.GetArrayLength() > 0))
-                sections.Add("levels[].voids");
-            if (model.TryGetProperty("three_dimensional_intent", out JsonElement design3d) &&
-                design3d.ValueKind == JsonValueKind.Object &&
-                GetString(design3d, "mode") != "two_dimensional_drawing")
-                sections.Add("three_dimensional_intent");
-            if (model.TryGetProperty("roof", out JsonElement hostRoof) &&
-                hostRoof.ValueKind == JsonValueKind.Object &&
-                !string.IsNullOrWhiteSpace(GetString(hostRoof, "type")))
-                sections.Add("roof_geometry");
+                sections.Add("levels[].voids/slab_openings");
             if (model.TryGetProperty("levels", out JsonElement hostLevels) &&
                 hostLevels.ValueKind == JsonValueKind.Array &&
                 hostLevels.EnumerateArray().Any(level =>
                     level.TryGetProperty("slab_thickness_mm", out JsonElement slab) &&
                     slab.ValueKind == JsonValueKind.Number && slab.GetDouble() > 0))
                 sections.Add("levels[].slab_thickness_mm/native_floor_slabs");
-            if (hostLevels.ValueKind == JsonValueKind.Array &&
-                hostLevels.EnumerateArray().Any(level =>
-                    level.TryGetProperty("voids", out JsonElement voids) &&
-                    voids.ValueKind == JsonValueKind.Array && voids.GetArrayLength() > 0))
-                sections.Add("levels[].voids/slab_openings");
-            if (model.TryGetProperty("vertical_circulation", out JsonElement routes) &&
-                routes.ValueKind == JsonValueKind.Array && routes.GetArrayLength() > 0)
+            if (model.TryGetProperty("three_dimensional_intent", out JsonElement design3d) &&
+                design3d.ValueKind == JsonValueKind.Object &&
+                GetString(design3d, "mode") != "two_dimensional_drawing")
+                sections.Add("three_dimensional_intent");
+        }
+        else if (host == "revit")
+        {
+            if (model.TryGetProperty("vertical_circulation", out JsonElement circulation) &&
+                circulation.ValueKind == JsonValueKind.Array && circulation.GetArrayLength() > 0)
                 sections.Add("vertical_circulation/3d_stair_geometry");
         }
 
@@ -1125,18 +1119,19 @@ internal static class Program
         {
             architectureExecutionProfile = new
             {
-                mode = "native_revit_multistorey_architecture",
+                mode = "native_revit_multistorey_building",
                 live_tool_ids = architectureNativeTools.Select(tool => tool.ToolId).ToArray(),
                 native_levels = true,
                 native_walls = true,
                 bounded_rooms = true,
                 hosted_door_window_families = true,
+                native_floor_slabs = true,
+                native_slab_openings_and_stair_wells = true,
+                native_roof_geometry = true,
                 stair_plan_details = true,
                 native_3d_stairs = false,
-                native_floor_slabs = false,
-                slab_open_to_below_voids = false,
-                native_roof_geometry = false,
-                execution_limit = "Current Revit route creates native levels, walls, bounded Rooms and hosted opening families; stairs remain 2D plan details, and floor slabs/voids/roof are not generated."
+                native_elevation_views = false,
+                execution_limit = "Revit creates native levels, walls, bounded Rooms, hosted door/window families, architectural floor slabs, slab openings and footprint roofs. Staircases remain native 2D plan details on both connected floor plans; no 3D Revit Stair element or elevation sheets are claimed."
             };
         }
         else if (host == "freecad")
@@ -1899,11 +1894,14 @@ internal static class Program
         }
         else if (host == "revit")
         {
-            if (mode != "two_dimensional_drawing")
-                throw new InvalidDataException("The current Revit multi-storey builder creates native levels, walls, rooms and hosted openings, but only 2D stair details; it does not yet create 3D stairs, floor slabs or roofs. Select two_dimensional_drawing for this route.");
-            string[] unsupported = objects.Where(x => x is "floor_slabs" or "slab_openings" or "roof" or "ducts" or "pipes" or "cable_trays" or "conduits" or "equipment").ToArray();
+            if (mode is not ("two_dimensional_drawing" or "three_dimensional_massing"))
+                throw new InvalidDataException("The current Revit builder supports two_dimensional_drawing or three_dimensional_massing. Native parametric MEP and 3D stair geometry remain separate capability gates.");
+            string[] unsupported = objects.Where(x => x is "ducts" or "pipes" or "cable_trays" or "conduits" or "equipment" or "mep_routes").ToArray();
             if (unsupported.Length > 0)
-                throw new InvalidDataException("The current Revit building-plan builder does not create these requested objects: " + string.Join(", ", unsupported));
+                throw new InvalidDataException("The current Revit architectural builder does not create these requested MEP/equipment objects: " + string.Join(", ", unsupported));
+            if (mode == "three_dimensional_massing" &&
+                (!objects.Contains("floor_slabs") || !objects.Contains("slab_openings") || !objects.Contains("roof")))
+                throw new InvalidDataException("Revit three_dimensional_massing currently requires explicit floor_slabs, slab_openings and roof intent. Stair solids remain unsupported; the native stair output is a coordinated 2D plan detail.");
         }
         else if (host is "freecad" or "bimcraft")
         {
@@ -2213,6 +2211,11 @@ internal static class Program
                 ["staircases"] = stairRows,
                 ["voids"] = voidRows
             };
+            if (host == "revit")
+            {
+                compiled["roof"] = roof.Clone();
+                compiled["three_dimensional_intent"] = design3d.Clone();
+            }
             return JsonSerializer.Serialize(compiled);
         }
 
