@@ -40,7 +40,7 @@ public sealed class LocalNextAIReasoningProvider : IReasoningProvider
             "http://127.0.0.1:8001/v1/chat/completions");
         request.Content = new StringContent(requestJson, Encoding.UTF8, "application/json");
         using HttpResponseMessage response = await Client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         return body;
     }
