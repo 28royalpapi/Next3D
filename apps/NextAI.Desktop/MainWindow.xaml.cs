@@ -875,7 +875,7 @@ public partial class MainWindow : Window
 
     private async void InstallConnectors_Click(object sender, RoutedEventArgs e)
     {
-        string script = Path.Combine(AppContext.BaseDirectory, "Install-NextAI-Connectors.ps1");
+        string script = System.IO.Path.Combine(AppContext.BaseDirectory, "Install-NextAI-Connectors.ps1");
         if (!File.Exists(script))
         {
             MessageBox.Show(this,
