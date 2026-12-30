@@ -793,6 +793,15 @@ jobs:
           }
           $bimCraftIntent.engineering = @{ services_requested = @("architectural","electrical","mechanical","plumbing") }
           $bimCraftBuildingModelJson = ConvertTo-Json -InputObject $bimCraftIntent -Depth 50 -Compress
+          $revitIntent = ConvertFrom-Json -InputObject $buildingModelJson -AsHashtable
+          $revitIntent.three_dimensional_intent = @{
+            mode = "three_dimensional_massing"
+            objects = @("walls","doors","windows","floor_slabs","slab_openings","stairs","roof")
+          }
+          $revitIntent.roof = @{
+            type = "gable"; height_mm = 2400; ridge_direction = "y"; overhang_mm = 300
+          }
+          $revitBuildingModelJson = ConvertTo-Json -InputObject $revitIntent -Depth 50 -Compress
           $bimCraftMessages = @(
             '{"jsonrpc":"2.0","id":20,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"nextai-four-host-building-contract-smoke","version":"1.0"}}}',
             '{"jsonrpc":"2.0","method":"notifications/initialized"}',
@@ -811,7 +820,7 @@ jobs:
               method = "tools/call"
               params = @{
                 name = "nextai.inspect_building_execution_plan"
-                arguments = @{ host = "revit"; building_model_json = $buildingModelJson }
+                arguments = @{ host = "revit"; building_model_json = $revitBuildingModelJson }
               }
             } | ConvertTo-Json -Depth 60 -Compress),
             (@{
@@ -1007,13 +1016,18 @@ jobs:
                 $revitPlan.architecture.required_native_tool_id -ne "revit.create_floor_plan" -or
                 $revitPlan.architecture.required_native_create_tool_available -ne $true -or
                 $revitPlan.architecture.required_native_create_tool.tool_id -ne "revit.create_floor_plan" -or
-                $revitPlan.architecture.execution_profile.mode -ne "native_revit_multistorey_architecture" -or
+                $revitPlan.architecture.execution_profile.mode -ne "native_revit_multistorey_building" -or
                 "revit.create_floor_plan" -notin $revitPlan.architecture.execution_profile.live_tool_ids -or
                 $revitPlan.architecture.execution_profile.native_levels -ne $true -or
                 $revitPlan.architecture.execution_profile.bounded_rooms -ne $true -or
+                $revitPlan.architecture.execution_profile.native_floor_slabs -ne $true -or
+                $revitPlan.architecture.execution_profile.native_slab_openings_and_stair_wells -ne $true -or
+                $revitPlan.architecture.execution_profile.native_roof_geometry -ne $true -or
                 $revitPlan.architecture.execution_profile.native_3d_stairs -ne $false -or
-                $revitPlan.architecture.execution_profile.native_floor_slabs -ne $false -or
-                "roof_geometry" -notin $revitPlan.architecture.untranslated_intent_sections -or
+                "roof_geometry" -in $revitPlan.architecture.untranslated_intent_sections -or
+                "levels[].slab_thickness_mm/native_floor_slabs" -in $revitPlan.architecture.untranslated_intent_sections -or
+                "levels[].voids/slab_openings" -in $revitPlan.architecture.untranslated_intent_sections -or
+                "vertical_circulation/3d_stair_geometry" -notin $revitPlan.architecture.untranslated_intent_sections -or
                 $revitPlan.mep.execution_profile.mode -ne "native_editable_2d_schematic" -or
                 $revitPlan.mep.execution_profile.status -ne "live_per_storey_schematic_tool_available_repeat_for_each_storey" -or
                 $revitPlan.mep.execution_profile.tool.tool_id -ne "revit.create_mep_schematic" -or
@@ -1030,8 +1044,12 @@ jobs:
               throw "Revit host-specific architectural or per-storey MEP execution limits were not reported accurately."
             }
             $revitPayload = $revitPlan.architecture.compiled_payload_json | ConvertFrom-Json
-            if ($revitPayload.levels.Count -ne 2 -or $revitPayload.staircases.Count -ne 1) {
-              throw "Revit multi-storey compiler did not preserve two levels and their stair transition."
+            if ($revitPayload.levels.Count -ne 2 -or
+                $revitPayload.staircases.Count -ne 1 -or
+                $revitPayload.roof.type -ne "gable" -or
+                $revitPayload.roof.ridge_direction -ne "y" -or
+                $revitPayload.three_dimensional_intent.mode -ne "three_dimensional_massing") {
+              throw "Revit multi-storey compiler did not preserve levels, stair transition, gable roof and 3D shell intent."
             }
             Write-Host "NEXTAI_REVIT_NATIVE_MULTI_STOREY_AND_MEP_PROFILES=PASS"
 
