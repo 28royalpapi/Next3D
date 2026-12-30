@@ -37,6 +37,7 @@ on:
       - "tests/nextai/test_bimcraft_mep_command_contracts.py"
       - "tests/nextai/test_autocad_primitive_solid_tools.py"
       - "tests/nextai/test_freecad_primitive_solid_tools.py"
+      - "tests/nextai/test_freecad_part_feature_tools.py"
       - "tests/nextai/test_nextai_phase3_notebook_syntax.py"
       - "tests/nextai/test_phase3_native_acceptance_gate.py"
       - "tests/nextai/test_phase3_multistorey_gate_authorization.py"
@@ -82,6 +83,7 @@ on:
       - "tests/nextai/test_bimcraft_mep_command_contracts.py"
       - "tests/nextai/test_autocad_primitive_solid_tools.py"
       - "tests/nextai/test_freecad_primitive_solid_tools.py"
+      - "tests/nextai/test_freecad_part_feature_tools.py"
       - "tests/nextai/test_nextai_phase3_notebook_syntax.py"
       - "tests/nextai/test_phase3_native_acceptance_gate.py"
       - "tests/nextai/test_phase3_multistorey_gate_authorization.py"
@@ -121,6 +123,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_bimcraft_mep_command_contracts.py' -v
           python -m unittest discover -s tests/nextai -p 'test_autocad_primitive_solid_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_freecad_primitive_solid_tools.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_freecad_part_feature_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_nextai_multistorey_building_acceptance.py' -v
           python -m unittest discover -s tests/nextai -p 'test_nextai_phase3_notebook_syntax.py' -v
           python -m unittest discover -s tests/nextai -p 'test_phase3_native_acceptance_gate.py' -v
