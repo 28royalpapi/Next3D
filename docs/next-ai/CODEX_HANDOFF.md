@@ -168,3 +168,16 @@ This is the newest session checkpoint. Re-fetch PR #25 and exact-head checks bef
 4. Continue real four-host application acceptance separately from CI: actual app launch, native create/edit/select/undo, save-close-reopen and geometry/identity read-back.
 5. Keep Kaggle preflight fail-closed. Do not submit or consume T4 until a full reviewed dataset and independently verified immutable manifest exist.
 6. Investigate the preflight workflow's permanent blocker conditions before the final dataset arrives: the current receipt generator unconditionally appends some missing-dataset and incomplete-MEP blockers. Replace those with evidence-based checks when the corresponding evidence sources are available; do not merely delete the blockers or mark the dataset as ready.
+
+## Addendum — 30 December 2026, Windows MCP smoke correction
+
+- Latest code branch head at this checkpoint: `7ad4ed6ab718cdcedbca810ca12641ce410db8e5`.
+- `19390d0...` corrected Revit MEP source-contract tests and added a structural JSON-schema test for `segment_level_ids`. The native connector's Python/FreeCAD contract job passed on this code in run https://github.com/28royalpapi/Next3D/actions/runs/52723316026 (job 163174336521).
+- The Windows job on that run passed the standalone desktop build and local MCP server build, then failed in the PowerShell MCP smoke step at the AutoCAD MEP smoke setup. The failure was a PowerShell parser error at the inline JSON schema assignment around the AutoCAD MEP smoke block; AutoCAD/Revit adapter compilation steps were skipped as a result.
+- `7ad4ed6...` changes the AutoCAD MEP smoke setup to construct the JSON schema and JSON-RPC messages from PowerShell hashtables piped through `ConvertTo-Json`, avoiding fragile escaped JSON literals.
+- Latest native connector run on `7ad4ed6...`: https://github.com/28royalpapi/Next3D/actions/runs/52723559237
+  - Typed host action handoff + FreeCAD adapter syntax job 163175094313: **success**.
+  - Windows NextAI desktop + AutoCAD/Revit adapter compilation job 163175094747: queued/in progress at checkpoint; no result yet.
+- Latest observed PR head at checkpoint: `7ad4ed6...`. The handoff update itself is a documentation-only commit and does not certify a newer code build.
+- Kaggle remains blocked. The most recent completed receipt on the immediately preceding source head still reports `status=BLOCKED`, `training_submission_allowed=false`, Kaggle authentication passed, and no kernel push/GPU training. The full 2,400/298/298 corpus, manifest, and complete reviewed same-building MEP package remain missing.
+- No installed-host GUI acceptance or four-host save/close/reopen evidence has been produced by these CI runs.
