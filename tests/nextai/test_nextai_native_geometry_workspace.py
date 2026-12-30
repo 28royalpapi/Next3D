@@ -143,6 +143,8 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
     def test_revit_exposes_native_straight_and_dog_leg_3d_stairs(self):
         dispatcher = read("adapters/revit/NextAI.Revit/RevitNativeToolDispatcher.cs")
         self.assertIn('DescribeTool("revit.create_stair", stairSchema.RootElement, false)', dispatcher)
+        self.assertIn('"coordinate_system":{"type":"string","enum":["project_internal_origin"]}', dispatcher)
+        self.assertIn('ReadString(arguments, "coordinate_system") != "project_internal_origin"', dispatcher)
         self.assertIn('"revit.create_stair" => CreateStair', dispatcher)
         self.assertIn("new StairsEditScope(document", dispatcher)
         self.assertIn("StairsRun.CreateStraightRun", dispatcher)
@@ -150,6 +152,7 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("StairsLanding.CreateAutomaticLanding", dispatcher)
         self.assertIn("persistedStairs.GetStairsRuns()", dispatcher)
         self.assertIn("persistedStairs.GetStairsLandings()", dispatcher)
+        self.assertIn('"run_element_ids", "landing_element_ids"', dispatcher)
         self.assertIn('or "revit.create_stair"', dispatcher)
         self.assertIn("dog_leg_has_native_landing", dispatcher)
 
