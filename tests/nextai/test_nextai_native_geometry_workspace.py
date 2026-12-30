@@ -81,7 +81,7 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("freecad.select_objects", self.freecad)
         self.assertIn("Gui.Selection.addSelection", self.freecad)
 
-    def test_bimcraft_snapshot_uses_query_elements_and_does_not_claim_gui_selection(self):
+    def test_bimcraft_snapshot_and_viewport_selection_use_connected_desktop_api(self):
         self.assertIn('CallTool("query_elements"', self.bimcraft)
         self.assertIn("GeometryIdentity", self.bimcraft)
         self.assertIn('"runs"', self.bimcraft)
@@ -90,8 +90,15 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("CollectBimCraftLevelData", self.bimcraft)
         self.assertIn("ResolveNativeElementIdentity", self.bimcraft)
         self.assertIn('"select_by_id"', self.bimcraft)
+        self.assertIn('_mcpTools.ContainsKey("desktop_show")', self.bimcraft)
+        self.assertIn('CallTool("desktop_show"', self.bimcraft)
+        self.assertIn('TryGetProperty("selection"', self.bimcraft)
+        self.assertIn('TryGetProperty("active_view"', self.bimcraft)
+        self.assertIn("MatchesNativeElementIdentity", self.bimcraft)
+        self.assertIn("Let agents move my view", self.bimcraft)
+        self.assertIn("native_desktop_selection", self.bimcraft)
         self.assertNotIn("Gui.Selection", self.bimcraft)
-        self.assertIn("GUI selection not exposed by MCP", self.window)
+        self.assertIn("native desktop selection verified", self.window)
 
     def test_workspace_renders_snapshots_in_plan_and_axonometric_projection(self):
         self.assertIn("NativeViewportSurface", self.xaml)
