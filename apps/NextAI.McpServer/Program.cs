@@ -214,6 +214,14 @@ internal static class Program
             GetString(record, "session_id") != GetString(live, "session_id"))
             throw new InvalidOperationException("The FreeCAD viewport image belongs to a different application version, session or active document. Wait for a fresh native capture.");
 
+        string capturedAtText = GetString(record, "captured_at_utc");
+        if (!DateTimeOffset.TryParse(capturedAtText, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset capturedAt))
+            throw new InvalidDataException("The FreeCAD viewport capture timestamp is invalid.");
+        TimeSpan captureAge = DateTimeOffset.UtcNow - capturedAt;
+        if (captureAge < TimeSpan.FromSeconds(-5) || captureAge > TimeSpan.FromSeconds(15))
+            throw new InvalidOperationException("The FreeCAD viewport image is stale or future-dated. Wait for the active GUI document to publish a fresh image.");
+
         long declaredSize = record.TryGetProperty("size_bytes", out JsonElement sizeNode) &&
             sizeNode.TryGetInt64(out long sizeValue) ? sizeValue : -1;
         byte[] bytes = File.ReadAllBytes(imagePath);
