@@ -21,9 +21,14 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         start = self.dispatcher.index("private static object InspectMepTypes")
         end = self.dispatcher.index("private static string CreateMepSegment", start)
         implementation = self.dispatcher[start:end]
-        for type_name in ("PipingSystemType", "PipeType", "MechanicalSystemType", "DuctType", "Level"):
+        for type_name in (
+            "PipingSystemType", "PipeType", "MechanicalSystemType", "DuctType",
+            "ConduitType", "CableTrayType", "Level"
+        ):
             self.assertIn("typeof(" + type_name + ")", implementation)
         self.assertIn("id = type.Id.ToString()", implementation)
+        self.assertIn("conduit_types = conduitTypes", implementation)
+        self.assertIn("cable_tray_types = cableTrayTypes", implementation)
         self.assertIn("read_only = true", implementation)
 
     def test_pipe_and_duct_are_real_native_revit_elements(self):
@@ -32,10 +37,10 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         start = self.dispatcher.index("private static string CreateMepSegment")
         end = self.dispatcher.index("private static string CreateMepSchematic", start)
         implementation = self.dispatcher[start:end]
-        self.assertIn("Pipe.Create(document, systemTypeId, curveTypeId, levelId, start, end)", implementation)
-        self.assertIn("Duct.Create(document, systemTypeId, curveTypeId, levelId, start, end)", implementation)
-        self.assertIn("document.GetElement(systemTypeId) is not PipingSystemType", implementation)
-        self.assertIn("document.GetElement(systemTypeId) is not MechanicalSystemType", implementation)
+        self.assertIn("Pipe.Create(document, systemTypeId!, curveTypeId, levelId, start, end)", implementation)
+        self.assertIn("Duct.Create(document, systemTypeId!, curveTypeId, levelId, start, end)", implementation)
+        self.assertIn("document.GetElement(systemId) is not PipingSystemType", implementation)
+        self.assertIn("document.GetElement(systemId) is not MechanicalSystemType", implementation)
         self.assertIn("document.GetElement(curveTypeId) is not PipeType", implementation)
         self.assertIn("document.GetElement(curveTypeId) is not DuctType", implementation)
 
@@ -49,8 +54,58 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
             "native_mep_element_read_back = true", "persisted_size_matches = true"
         ):
             self.assertIn(term, implementation)
-        self.assertIn("document.Delete(resultId)", implementation)
-        self.assertIn("NativeSystemGraphVerified", implementation) if "NativeSystemGraphVerified" in implementation else self.assertIn("network_graph_verified = false", implementation)
+        for term in (
+            "RBS_CONDUIT_DIAMETER_PARAM", "RBS_CABLETRAY_WIDTH_PARAM",
+            "RBS_CABLETRAY_HEIGHT_PARAM", "persistedDiameter.AsDouble()",
+            "persistedWidth.AsDouble()", "persistedHeight.AsDouble()",
+            "document.Delete(resultId)",
+            "generated element was removed instead of returning an unverified success receipt",
+        ):
+            self.assertIn(term, implementation)
+        self.assertIn("network_graph_verified = false", implementation)
+
+    def test_native_electrical_conduit_and_cable_tray_segments_are_created_and_verified(self):
+        start = self.dispatcher.index("private static string CreateMepSegment")
+        end = self.dispatcher.index("private static string CreateMepSchematic", start)
+        implementation = self.dispatcher[start:end]
+        for evidence in (
+            "Conduit.Create(document, curveTypeId, start, end, levelId)",
+            "CableTray.Create(document, curveTypeId, start, end, levelId)",
+            "document.GetElement(curveTypeId) is not ConduitType",
+            "document.GetElement(curveTypeId) is not CableTrayType",
+            "RBS_CONDUIT_DIAMETER_PARAM",
+            "RBS_CABLETRAY_WIDTH_PARAM",
+            "RBS_CABLETRAY_HEIGHT_PARAM",
+            "native electrical conduit element",
+            "native electrical cable tray element",
+            'route_kind is "pipe" or "conduit"',
+            'route_kind is "duct" or "cable_tray"',
+            "system_type_id = systemTypeId?.ToString()",
+        ):
+            self.assertIn(evidence, implementation)
+
+    def test_native_route_compiler_supports_all_four_types_with_verified_dimensions(self):
+        start = self.dispatcher.index("private static string CreateMepRoute")
+        end = self.dispatcher.index("private static string CreateMepSegment", start)
+        implementation = self.dispatcher[start:end]
+        for evidence in (
+            "Conduit.Create(document, curveTypeId, start, end, levelId)",
+            "CableTray.Create(document, curveTypeId, start, end, levelId)",
+            "NewElbowFitting",
+            "RBS_CONDUIT_DIAMETER_PARAM",
+            "RBS_CABLETRAY_WIDTH_PARAM",
+            "RBS_CABLETRAY_HEIGHT_PARAM",
+            "actual_segment_diameters_mm",
+            "actual_segment_widths_mm",
+            "actual_segment_heights_mm",
+            "exact_requested_element_class_read_back = true",
+            "persisted_segment_sizes_match_request = true",
+            "Revit MEP route read-back failed and cleanup could not prove removal",
+        ):
+            self.assertIn(evidence, implementation)
+        self.assertIn('routeKind is not ("pipe" or "duct" or "conduit" or "cable_tray")', implementation)
+        self.assertIn("connected_to_external_equipment_or_system = false", implementation)
+        self.assertIn("full_building_network_graph_verified = false", implementation)
 
     def test_limits_avoid_claiming_connected_or_engineering_verified_systems(self):
         start = self.dispatcher.index("private static string CreateMepSegment")
