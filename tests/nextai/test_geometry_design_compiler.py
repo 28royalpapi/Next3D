@@ -41,10 +41,10 @@ class GeometryDesignCompilerTests(unittest.TestCase):
     def test_general_curve_compiler_maps_lines_and_polylines_to_native_tools(self):
         self.assertIn("CompileCurveGeometryDesign(host, root, sourceGeometry)", self.server)
         self.assertIn('"autocad.create_line"', self.server)
-        self.assertIn('"freecad.create_line"', self.server)
+        self.assertIn('"freecad.create_draft_line"', self.server)
         self.assertIn('"revit.create_model_curve"', self.server)
         self.assertIn('"autocad.create_polyline"', self.server)
-        self.assertIn('"freecad.create_polyline"', self.server)
+        self.assertIn('"freecad.create_draft_wire"', self.server)
         self.assertIn("segmentCount = closed ? points.Count : points.Count - 1", self.server)
         self.assertIn("HostHandoffStore.ValidateNativeToolArguments(args, tool.Schema)", self.server)
 
