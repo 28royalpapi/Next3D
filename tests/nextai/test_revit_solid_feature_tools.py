@@ -48,8 +48,12 @@ class RevitSolidFeatureToolsTests(unittest.TestCase):
 
     def test_source_inputs_remain_untouched_and_undo_is_supported(self):
         self.assertIn("source_shapes_preserved = true", self.dispatcher)
-        undo = self.dispatcher[self.dispatcher.index('else if (targetTool is "revit.modify_model_curve"'):]
+        undo_start = self.dispatcher.index("private static string UndoNativeAction")
+        undo = self.dispatcher[undo_start:]
+        self.assertIn('if (targetTool == "revit.modify_model_curve")', undo)
+        self.assertIn('else if (targetTool is "revit.create_model_curve"', undo)
         self.assertIn('"revit.apply_solid_feature"', undo)
+        self.assertIn("source_shapes_preserved = true", self.dispatcher)
 
 
 if __name__ == "__main__":
