@@ -316,6 +316,43 @@ def _distribution_system_members(model, system_id: int | str) -> dict[str, Any]:
             members_by_id[int(member.id())] = member
 
     member_ids = set(members_by_id)
+    # Diagnose source-level containment for every product in the named IFC group.
+    # This is essential when a group contains many members but the selected
+    # Level 1/Level 2 views contain only one product: do not infer the missing
+    # elements onto a storey or relax the exact containment filter.
+    storey_names_by_id: dict[int, str] = {}
+    for storey in _safe_by_type(model, "IfcBuildingStorey"):
+        try:
+            storey_names_by_id[int(storey.id())] = (
+                str(getattr(storey, "Name", None) or "").strip()
+                or f"IfcBuildingStorey STEP {int(storey.id())}"
+            )
+        except (AttributeError, TypeError, ValueError):
+            continue
+    member_ids_by_storey: dict[str, set[int]] = defaultdict(set)
+    for relation in _safe_by_type(model, "IfcRelContainedInSpatialStructure"):
+        structure = getattr(relation, "RelatingStructure", None)
+        if structure is None:
+            continue
+        try:
+            structure_id = int(structure.id())
+            storey_name = storey_names_by_id.get(structure_id)
+            if storey_name is None:
+                continue
+            for member in list(getattr(relation, "RelatedElements", None) or []):
+                member_id = int(member.id())
+                if member_id in member_ids and _is_mep_product(members_by_id[member_id]):
+                    member_ids_by_storey[storey_name].add(member_id)
+        except (AttributeError, TypeError, ValueError):
+            continue
+    system_mep_member_ids = {
+        entity_id for entity_id, member in members_by_id.items()
+        if _is_mep_product(member)
+    }
+    contained_system_mep_ids = set().union(*member_ids_by_storey.values()) if member_ids_by_storey else set()
+    member_storey_containment_counts = {
+        name: len(ids) for name, ids in sorted(member_ids_by_storey.items())
+    }
     ports = {
         entity_id for entity_id, member in members_by_id.items()
         if getattr(member, "is_a", lambda: "")() == "IfcDistributionPort"
@@ -385,6 +422,10 @@ def _distribution_system_members(model, system_id: int | str) -> dict[str, Any]:
         "members": list(members_by_id.values()),
         "member_ids": member_ids,
         "member_entity_type_counts": dict(sorted(type_counts.items())),
+        "system_mep_member_count": len(system_mep_member_ids),
+        "member_storey_containment_counts": member_storey_containment_counts,
+        "system_mep_members_with_storey_containment_count": len(contained_system_mep_ids),
+        "system_mep_members_without_storey_containment_count": len(system_mep_member_ids - contained_system_mep_ids),
         "system_port_count": len(ports),
         "connected_port_pair_count": port_port_edges,
         "port_to_element_relation_count": port_to_element_edges,
@@ -815,6 +856,10 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                         "system_object_type": system_object_type,
                         "system_member_count": len(selected_system["members"]),
                         "system_member_entity_type_counts": selected_system["member_entity_type_counts"],
+                        "system_mep_member_count": selected_system["system_mep_member_count"],
+                        "member_storey_containment_counts": selected_system["member_storey_containment_counts"],
+                        "system_mep_members_with_storey_containment_count": selected_system["system_mep_members_with_storey_containment_count"],
+                        "system_mep_members_without_storey_containment_count": selected_system["system_mep_members_without_storey_containment_count"],
                         "system_port_count": selected_system["system_port_count"],
                         "connected_port_pair_count": selected_system["connected_port_pair_count"],
                         "port_to_element_relation_count": selected_system["port_to_element_relation_count"],
