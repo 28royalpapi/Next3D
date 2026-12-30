@@ -113,7 +113,12 @@ class FreeCADMechanicalNativeToolTests(unittest.TestCase):
         self.assertIn("new Point3d(cx, webT / 2, holeZ)", source)
         self.assertIn("new Point3d(cx - spacing / 2, slotY, baseT / 2)", source)
         self.assertIn("new Point3d(cursor + length / 2, 0, 0)", source)
-        self.assertIn('"autocad.create_mechanical_part")', source)
+        self.assertIn('DescribeTool("autocad.create_mechanical_part", mechanicalPartSchema.RootElement, false)', source)
+        undo_start = source.index("private static string UndoNativeAction")
+        undo = source[undo_start:]
+        self.assertIn('"autocad.create_mechanical_part"', undo)
+        self.assertIn("ReadNativeActionResult(targetRequestId)", undo)
+        self.assertIn("target_action_reversed = true", undo)
 
 
 if __name__ == "__main__":
