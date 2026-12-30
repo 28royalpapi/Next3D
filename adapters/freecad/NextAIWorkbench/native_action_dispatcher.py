@@ -101,6 +101,16 @@ def build_live_tools() -> list[dict[str, Any]]:
         "required": ["floor_plan_json"],
         "additionalProperties": False,
     }
+    stair_schema = {
+        "type": "object",
+        "properties": {
+            "source_level_id": {"type": "string", "minLength": 1, "maxLength": 120},
+            "upper_level_id": {"type": "string", "minLength": 1, "maxLength": 120},
+            "stair_spec_json": {"type": "string", "minLength": 80, "maxLength": 100000},
+        },
+        "required": ["source_level_id", "upper_level_id", "stair_spec_json"],
+        "additionalProperties": False,
+    }
     mep_schema = {
         "type": "object",
         "properties": {
@@ -244,6 +254,7 @@ def build_live_tools() -> list[dict[str, Any]]:
         _tool("freecad.create_draft_dimension", dimension_schema, read_only=False),
         _tool("freecad.modify_draft_line", modify_line_schema, read_only=False),
         _tool("freecad.create_floor_plan", floor_plan_schema, read_only=False),
+        _tool("freecad.create_stair", stair_schema, read_only=False),
         _tool("freecad.create_mep_schematic", mep_schema, read_only=False),
         _tool("freecad.create_multistorey_mep_sheets", multi_storey_mep_schema, read_only=False),
         _tool("freecad.create_mechanical_part", mechanical_part_schema, read_only=False),
@@ -1234,6 +1245,115 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             "save_reopen": "not_performed",
         }
 
+    if tool_id == "freecad.create_stair":
+        import Part
+        source_level_id = str(arguments.get("source_level_id") or "").strip()
+        upper_level_id = str(arguments.get("upper_level_id") or "").strip()
+        raw_spec = arguments.get("stair_spec_json")
+        if not source_level_id or not upper_level_id or source_level_id == upper_level_id:
+            raise ValueError("A native stair requires two distinct adjacent level IDs.")
+        if not isinstance(raw_spec, str) or len(raw_spec) < 80:
+            raise ValueError("stair_spec_json must contain the approved stair geometry and opening specification.")
+        stair_spec = json.loads(raw_spec)
+        if not isinstance(stair_spec, Mapping):
+            raise ValueError("stair_spec_json must decode to an object.")
+        doc = App.ActiveDocument
+        if doc is None:
+            raise RuntimeError("Create or open the native multi-storey building document before adding a stair.")
+
+        required_level_properties = {
+            "NextAILevelId", "NextAILevelName", "NextAIFinishedFloorElevationMM",
+            "NextAILevelOrder", "NextAIFloorPlateXMM", "NextAIFloorPlateYMM",
+            "NextAIFloorPlateWidthMM", "NextAIFloorPlateDepthMM",
+        }
+        anchors = {}
+        for obj in doc.Objects:
+            properties = set(getattr(obj, "PropertiesList", []))
+            if not required_level_properties.issubset(properties):
+                continue
+            level_id = str(getattr(obj, "NextAILevelId", "")).strip()
+            if level_id in {source_level_id, upper_level_id}:
+                anchors.setdefault(level_id, []).append(obj)
+        for level_id in (source_level_id, upper_level_id):
+            if len(anchors.get(level_id, [])) != 1:
+                raise ValueError(
+                    "The active document must contain exactly one verified NextAI floor-level anchor for "
+                    + level_id + ". Build the multi-storey building first."
+                )
+        source_anchor = anchors[source_level_id][0]
+        upper_anchor = anchors[upper_level_id][0]
+        if int(upper_anchor.NextAILevelOrder) != int(source_anchor.NextAILevelOrder) + 1:
+            raise ValueError("The selected stair levels must be adjacent in the verified building level stack.")
+
+        def level_from_anchor(anchor):
+            return {
+                "level_id": str(anchor.NextAILevelId),
+                "level_name": str(anchor.NextAILevelName),
+                "finished_floor_elevation_mm": float(anchor.NextAIFinishedFloorElevationMM),
+                "floor_plate": {
+                    "x_mm": float(anchor.NextAIFloorPlateXMM),
+                    "y_mm": float(anchor.NextAIFloorPlateYMM),
+                    "width_mm": float(anchor.NextAIFloorPlateWidthMM),
+                    "depth_mm": float(anchor.NextAIFloorPlateDepthMM),
+                },
+            }
+        source_level = level_from_anchor(source_anchor)
+        upper_level = level_from_anchor(upper_anchor)
+        if not all(math.isfinite(value) for level in (source_level, upper_level)
+                   for value in (level["finished_floor_elevation_mm"], *level["floor_plate"].values())):
+            raise ValueError("Verified floor-level anchor dimensions and elevations must be finite.")
+
+        from floorplan_builder import _create_native_staircase, NativeBuildingError
+        before = {obj.Name for obj in doc.Objects}
+        doc.openTransaction("NextAI: create approved native 3D staircase")
+        try:
+            created, stair_receipt = _create_native_staircase(
+                App, Part, doc, stair_spec=stair_spec,
+                source_level=source_level, upper_level=upper_level,
+            )
+            doc.recompute()
+            native_objects = []
+            for item in created:
+                persisted = doc.getObject(item.Name)
+                if (persisted is None or getattr(persisted, "Shape", None) is None or
+                    persisted.Shape.isNull() or not persisted.Shape.isValid() or
+                    float(persisted.Shape.Volume) <= 0):
+                    raise RuntimeError("FreeCAD failed post-commit stair solid read-back.")
+                native_objects.append({
+                    "name": persisted.Name, "label": persisted.Label,
+                    "type_id": persisted.TypeId, "volume_mm3": float(persisted.Shape.Volume),
+                    "shape_valid": True,
+                })
+            if stair_receipt.get("top_elevation_matches_upper_floor") is not True:
+                raise RuntimeError("Native stair did not verify its upper-floor elevation.")
+            if stair_spec.get("type") in {"dog_leg", "half_turn"} and stair_receipt.get("landing_geometry_continuity_verified") is not True:
+                raise RuntimeError("Native half-turn stair did not verify both physical landing interfaces.")
+            doc.commitTransaction()
+        except Exception:
+            doc.abortTransaction()
+            doc.recompute()
+            raise
+
+        return {
+            "request_id": request_id, "operation_id": operation_id, "host_id": "freecad",
+            "host_version": ".".join(str(part) for part in App.Version()),
+            "document_id": doc.Name, "tool_id": tool_id, "status": "succeeded", "verified": True,
+            "native_operation": "FreeCAD native 3D stair flights and landing solids",
+            "native_object_ids": [item["name"] for item in native_objects],
+            "native_objects": native_objects,
+            "source_level_id": source_level_id, "upper_level_id": upper_level_id,
+            "geometry": stair_receipt,
+            "verification": {
+                "native_object_read_back": True,
+                "all_solids_valid": all(item["shape_valid"] for item in native_objects),
+                "landing_geometry_continuity_verified": stair_receipt.get("landing_geometry_continuity_verified", False),
+                "top_elevation_matches_upper_floor": stair_receipt.get("top_elevation_matches_upper_floor") is True,
+            },
+            "engineering_validation": "not_performed",
+            "code_compliance": "not_checked",
+            "saved": False, "save_reopen": "not_performed",
+        }
+
     if tool_id == "freecad.create_mep_schematic":
         architectural_json = arguments.get("architectural_plan_json")
         mep_json = arguments.get("mep_drawing_json")
@@ -1506,7 +1626,7 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                 raise RuntimeError("FreeCAD could not verify restoration of the previous Draft line geometry.")
         elif target_tool in {
             "freecad.create_draft_line", "freecad.create_draft_wire", "freecad.create_draft_circle",
-            "freecad.create_draft_dimension", "freecad.create_floor_plan", "freecad.create_mep_schematic",
+            "freecad.create_draft_dimension", "freecad.create_floor_plan", "freecad.create_stair", "freecad.create_mep_schematic",
             "freecad.create_multistorey_mep_sheets", "freecad.create_mechanical_part",
             "freecad.create_primitive_solid",
             "freecad.create_mep_route_3d",

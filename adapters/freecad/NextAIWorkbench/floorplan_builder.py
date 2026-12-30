@@ -950,6 +950,17 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
                 building_part, str(level["level_id"]), str(level["level_name"]),
                 float(level["finished_floor_elevation_mm"]),
             )
+            level_anchor_values = {
+                "NextAILevelOrder": (int(level["level_index"]), "App::PropertyInteger"),
+                "NextAIFloorPlateXMM": (float(level["floor_plate"]["x_mm"]), "App::PropertyFloat"),
+                "NextAIFloorPlateYMM": (float(level["floor_plate"]["y_mm"]), "App::PropertyFloat"),
+                "NextAIFloorPlateWidthMM": (float(level["floor_plate"]["width_mm"]), "App::PropertyFloat"),
+                "NextAIFloorPlateDepthMM": (float(level["floor_plate"]["depth_mm"]), "App::PropertyFloat"),
+            }
+            for property_name, (property_value, property_type) in level_anchor_values.items():
+                if property_name not in building_part.PropertiesList:
+                    building_part.addProperty(property_type, property_name, "NextAI", "Verified native building level datum")
+                setattr(building_part, property_name, property_value)
             for key in ("wall_objects", "space_objects", "room_labels", "dimension_objects", "opening_objects"):
                 for object_name in result.get(key, []):
                     native_object = doc.getObject(object_name)
