@@ -576,3 +576,50 @@ This addendum supersedes earlier checkpoint heads and status observations above.
 4. Continue from schematic MEP toward genuinely connected native systems, including cross-storey networks, branches/fittings, endpoint binding, read-back, clash/clearance and engineering review. Do not call the present FreeCAD/AutoCAD schematic writers connected MEP.
 5. Continue actual 3D stair host acceptance and broaden geometry cases only with verified native read-back. The new pure bounds contract is not a GUI acceptance receipt.
 6. Complete source rights/provenance and human review for the missing same-building MEP sheets and the full 2,400/298/298 reviewed planning corpus; publish the immutable manifest and sidecar; rerun Kaggle preflight. No Phase 3 training has started.
+
+## Addendum — 30 December 2026, FreeCAD MEP and stair regression recovery
+
+PR #25 remains open and draft; do not merge or mark ready. Re-query GitHub before resuming.
+
+### Current state
+- Branch: nextai-phase3-action-planning-20261228.
+- Implementation head before this handoff-only update: 232ff9a9490d628190ecad816cd6a086917d2d01.
+- No local Git clone/worktree is mounted in this environment. All source and branch operations were performed through GitHub; no local git status is claimed.
+
+### Implemented in this continuation
+- f367f574f05de8864ee24ecb99c3bd9b2a97c02a: FreeCAD schematic MEP validation now rejects undeclared disciplines, malformed collections/points, non-finite route/device coordinates and zero-length consecutive route segments. The sheet title records the complete discipline scope.
+- 12cadb0c283bd39102bcc82a20d2d81e234754af and 9d2ddae13b0ad4032f24ed659bb4960db0e4f015: corrected regression-test import roots and title-scope assertions after CI exposed both defects.
+- 36b82367708db6b1e92aba78e67d010ead360a9f: wired test_freecad_multistorey_mep_native_tool.py into native CI path filters and its Python test command; included the MEP builder in Python compilation. Previously the test existed but was not executed by native CI.
+- 8555b0edd3cfd865969d0e201ed50867f5e93be0: extracted FreeCAD dog-leg/half-turn bounding-box continuity into the pure verify_stair_landing_bounds contract and added positive/negative geometry cases.
+- 5c94716742bf56e57d6a20cd3216ccf64c39774c: removed an accidental duplicate freecad.create_mep_route_3d live-tool registration and added a runtime uniqueness regression over the actual FreeCAD tool catalogue.
+- 232ff9a9490d628190ecad816cd6a086917d2d01: strengthened stair continuity to verify actual landing depth and inter-flight gap against the approved specification, in addition to both physical flight interfaces, full clear-width overlap and elevation datums.
+
+### CI on exact implementation head 232ff9a
+- Native connector PR run https://github.com/28royalpapi/Next3D/actions/runs/52748855288: PASS, both jobs.
+  - Python job 163260459758: PASS. It executed the new stair bounds test, FreeCAD MEP validation test and live-tool uniqueness test; the typed host action/FreeCAD contract suite and connector Python compilation completed.
+  - Windows job 163260460249: PASS. Standalone NextAI desktop/shared gateway, MCP server, stdio initialization/tool discovery, AutoCAD 2027 compilation and Revit 2021–2027 API/runtime matrix completed.
+- Planning-supervision run https://github.com/28royalpapi/Next3D/actions/runs/52748855411: PASS.
+- Live UI capture contract https://github.com/28royalpapi/Next3D/actions/runs/52748855349: PASS.
+- BIMpedia source audit https://github.com/28royalpapi/Next3D/actions/runs/52748855380: PASS.
+- buildingSMART Duplex four-model source audit https://github.com/28royalpapi/Next3D/actions/runs/52748855447: PASS.
+- VTT BIM4LCA archive index https://github.com/28royalpapi/Next3D/actions/runs/52748855502: PASS.
+- WBDG and West Riverside view extraction were still in progress at this checkpoint; inspect final results and human-review dispositions before admitting anything to training.
+
+### Important CI failure and resolution
+The first execution after adding the previously omitted FreeCAD MEP test failed for two test-harness reasons: the dynamic module import omitted the adapters/universal-host dependency root, and a source assertion expected the old single-line title-property expression. Both were corrected. The rerun on the exact PR head above passed. Production approval, transaction rollback, geometry validation and dataset gates were not relaxed.
+
+### Kaggle preflight — exact PR head, still BLOCKED
+- Preflight run https://github.com/28royalpapi/Next3D/actions/runs/52748855282, artifact 18240935111, was downloaded and its JSON receipt inspected.
+- Artifact merge commit b546b28800ed69d23e79f936107bb8784d965cc2 has the exact PR head 232ff9a9490d628190ecad816cd6a086917d2d01 as its second parent.
+- Receipt status BLOCKED; training_submission_allowed=false. Kaggle authentication succeeded, but the Phase 3 private dataset was not found; no Phase 3 dataset download or manifest inspection occurred; no kernel push was attempted and GPU training did not start.
+- Required splits remain 2,400 / 298 / 298. Phase 3 remains 6,000 additional planning-supervision steps and 22,000 cumulative optimizer steps. No training submission is authorised.
+
+### Still outstanding
+1. Installed-app create/edit/select/undo/save/close/reopen acceptance in all four native hosts. Green CI and pure geometry contracts are not installed-host acceptance.
+2. FreeCAD and Revit actual native 3D stair execution and reopened geometry evidence; AutoCAD stair tooling is also code-level until its desktop receipt exists.
+3. Coordinated connected MEP: current FreeCAD 3D pipe/duct routes are separate straight segment solids in a compound; elbows, reducers, tees, valves, hangers, equipment connections, network graph, sizing, clash and code checks are not implemented/verified. Current schematic overlays remain schematic.
+4. Human-reviewed, rights-cleared same-building MEP reference sheets and host-specific ordered action plans; source candidates/model-derived views are not automatically approved source drawings.
+5. Full reviewed Phase 3 corpus (2,400/298/298), immutable manifest and SHA-256 sidecar, private Kaggle publication/attachment and a new preflight receipt with PASS and training_submission_allowed=true.
+6. Continue the Windows standalone product beyond compilation: installed-host discovery, real view embedding/selection, persistence, packaging and release acceptance.
+
+No native application acceptance, Phase 3 dataset completion, Kaggle submission or GPU training is claimed by this addendum.
