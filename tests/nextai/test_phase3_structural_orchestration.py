@@ -295,6 +295,33 @@ class StructuralOrchestrationContractTests(unittest.TestCase):
         errors = list(Draft202012Validator(schema).iter_errors(request))
         self.assertTrue(errors, "Six storeys above ground must be rejected by the initial five-storey limit.")
 
+    def test_bungalow_requires_source_confirmed_roof_system_separate_from_ceiling(self):
+        request = base_request()
+        request["roof_system"]["identification_status"] = "unresolved"
+        with self.assertRaisesRegex(ValueError, "roof system must be identified"):
+            validate_structural_calculation_request(request)
+
+    def test_roof_member_must_be_included_in_external_calculation_request(self):
+        request = base_request()
+        request["requested_calculations"] = [
+            calc for calc in request["requested_calculations"]
+            if "BM-01" not in calc["element_ids"]
+        ]
+        with self.assertRaisesRegex(ValueError, "every identified roof-system member"):
+            validate_structural_calculation_request(request)
+
+    def test_framed_roof_type_must_match_source_identified_member_types(self):
+        request = base_request()
+        request["roof_system"]["system_type"] = "steel_truss"
+        with self.assertRaisesRegex(ValueError, "trussed roof must map"):
+            validate_structural_calculation_request(request)
+
+    def test_reinforced_concrete_roof_beam_requires_roof_framing_sheet(self):
+        request = base_request()
+        request["roof_system"]["source_sheet_types"] = ["structural_roof_slab_plan"]
+        with self.assertRaisesRegex(ValueError, "roof-system drawing sheets do not match"):
+            validate_structural_calculation_request(request)
+
     def test_ceiling_surface_cannot_be_promoted_to_structural_element(self):
         request = base_request()
         request["element_inventory"].append({
