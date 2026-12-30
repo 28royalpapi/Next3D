@@ -34,6 +34,7 @@ on:
       - "tests/nextai/test_nextai_multistorey_building_acceptance.py"
       - "tests/nextai/test_nextai_native_geometry_workspace.py"
       - "tests/nextai/test_geometry_design_intent_contract.py"
+      - "tests/nextai/test_geometry_design_compiler.py"
       - "tests/nextai/test_freecad_native_viewport_feedback.py"
       - "tests/nextai/test_bimcraft_mep_command_contracts.py"
       - "tests/nextai/test_autocad_primitive_solid_tools.py"
@@ -87,6 +88,7 @@ on:
       - "tests/nextai/test_nextai_multistorey_building_acceptance.py"
       - "tests/nextai/test_nextai_native_geometry_workspace.py"
       - "tests/nextai/test_geometry_design_intent_contract.py"
+      - "tests/nextai/test_geometry_design_compiler.py"
       - "tests/nextai/test_freecad_native_viewport_feedback.py"
       - "tests/nextai/test_bimcraft_mep_command_contracts.py"
       - "tests/nextai/test_autocad_primitive_solid_tools.py"
@@ -129,6 +131,7 @@ jobs:
           python -m json.tool adapters/universal-host/building-model-intent.schema.v1.json > /dev/null
           python -m json.tool adapters/universal-host/geometry-design-intent.schema.v1.json > /dev/null
           python -m unittest discover -s tests/nextai -p 'test_geometry_design_intent_contract.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_geometry_design_compiler.py' -v
           python -m unittest discover -s tests/nextai -p 'test_freecad_native_viewport_feedback.py' -v
           python -m py_compile adapters/universal-host/building_model_intent.py
           python -m unittest discover -s tests/universal-host -p 'test_host_handoff.py' -v
@@ -335,10 +338,15 @@ jobs:
             params = @{ name = "nextai.get_native_view_snapshot"; arguments = @{ host = "freecad" } }
           } | ConvertTo-Json -Depth 30 -Compress
           $messages += $viewportCall
+          $geometryCompileCall = @{
+            jsonrpc = "2.0"; id = 18; method = "tools/call"
+            params = @{ name = "nextai.compile_geometry_design"; arguments = @{ host = "autocad"; geometry_design_json = $geometryDesignJson } }
+          } | ConvertTo-Json -Depth 30 -Compress
+          $messages += $geometryCompileCall
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 17) { throw "MCP stdio returned $($responses.Count) responses; expected 17 (notification has no response)." }
+          if ($responses.Count -ne 18) { throw "MCP stdio returned $($responses.Count) responses; expected 18 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -350,6 +358,7 @@ jobs:
             "nextai.building_model_contract",
             "nextai.geometry_design_contract",
             "nextai.inspect_geometry_design",
+            "nextai.compile_geometry_design",
             "nextai.get_native_view_snapshot",
             "nextai.request_floor_plan",
             "nextai.request_building_model",
@@ -364,7 +373,7 @@ jobs:
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 19 -or $missingTools.Count -gt 0) {
+          if ($tools.Count -ne 20 -or $missingTools.Count -gt 0) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
           }
           if ($responses[2].id -ne 3 -or $responses[2].result.structuredContent.schema_version -ne "1.0.0" -or $responses[2].result.structuredContent.units -ne "mm") {
@@ -442,6 +451,11 @@ jobs:
           if ($responses[16].id -ne 17 -or $responses[16].result.isError -ne $true -or
               $responses[16].result.structuredContent.error -ne "viewport_snapshot_unavailable") {
             throw "FreeCAD viewport image route did not fail closed when no native GUI snapshot exists."
+          }
+          if ($responses[17].id -ne 18 -or $responses[17].result.isError -ne $true -or
+              $responses[17].result.structuredContent.message -notmatch "host_offline_or_stale") {
+            $compileDiagnostic = $responses[17].result.structuredContent | ConvertTo-Json -Depth 20 -Compress
+            throw "General geometry compiler did not fail closed when the native host is offline: $compileDiagnostic"
           }
           $geometryInspection = $responses[15].result.structuredContent
           if ($responses[15].id -ne 16 -or $responses[15].result.isError -eq $true -or
