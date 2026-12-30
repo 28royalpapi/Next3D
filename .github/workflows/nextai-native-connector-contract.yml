@@ -1144,6 +1144,9 @@ jobs:
               throw "BIMCraft typed-MEP preflight did not return its read-only response."
             }
             $typedMepPlan = $typedMepResponses[1].result.structuredContent
+            Write-Host ("NEXTAI_BIMCRAFT_TYPED_MEP_COVERAGE_DIAGNOSTIC=" + ($typedMepPlan.mep.bimcraft_command_coverage | ConvertTo-Json -Depth 16 -Compress))
+            Write-Host ("NEXTAI_BIMCRAFT_TYPED_MEP_PROFILE_DIAGNOSTIC=" + ($typedMepPlan.mep.execution_profile | ConvertTo-Json -Depth 12 -Compress))
+            Write-Host ("NEXTAI_BIMCRAFT_TYPED_MEP_UNITS_DIAGNOSTIC=" + ($typedMepPlan.mep.execution_units | ConvertTo-Json -Depth 16 -Compress))
             if ($typedMepPlan.mep.available -ne $true -or
                 $typedMepPlan.mep.status -ne "live_typed_native_mep_action_route_available_but_uncoordinated" -or
                 $typedMepPlan.mep.required_native_tool_available -ne $true -or
@@ -1154,6 +1157,9 @@ jobs:
                 $typedMepPlan.mep.execution_units[0].discipline -ne "electrical" -or
                 $typedMepPlan.mep.execution_units[0].host_tool_id -ne "bimcraft.execute" -or
                 $typedMepPlan.mep.execution_units[0].command_contracts[0].command_id -ne "wire" -or
+                $typedMepPlan.mep.bimcraft_command_coverage[0].commands[0].parameter_schema_available -ne $true -or
+                $typedMepPlan.mep.bimcraft_command_coverage[0].commands[0].direct_typed_execution_ready -ne $true -or
+                [string]::IsNullOrWhiteSpace($typedMepPlan.mep.bimcraft_command_coverage[0].commands[0].parameter_description) -or
                 $typedMepPlan.mep.execution_units[5].level_id -ne "first" -or
                 $typedMepPlan.mep.execution_units[5].discipline -ne "plumbing" -or
                 $typedMepPlan.mep.execution_profile.connected_engineering_systems_verified -ne $false) {
