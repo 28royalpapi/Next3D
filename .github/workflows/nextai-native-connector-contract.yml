@@ -1115,9 +1115,9 @@ jobs:
             $typedBimCraftCommands = @(
               $bimCraftCommandRecords | ForEach-Object {
                 $command = @{} + $_
-                if ($command.id -eq "wire") { $command.parameters = $typedWireSchema }
-                if ($command.id -eq "duct") { $command.parameters = $typedDuctSchema }
-                if ($command.id -eq "pipe") { $command.parameters = $typedPipeSchema }
+                if ($command.id -eq "wire") { $command.parameter_schema = $typedWireSchema }
+                if ($command.id -eq "duct") { $command.parameter_schema = $typedDuctSchema }
+                if ($command.id -eq "pipe") { $command.parameter_schema = $typedPipeSchema }
                 $command
               }
             )
@@ -1147,7 +1147,8 @@ jobs:
             if ($typedMepPlan.mep.available -ne $true -or
                 $typedMepPlan.mep.status -ne "live_typed_native_mep_action_route_available_but_uncoordinated" -or
                 $typedMepPlan.mep.required_native_tool_available -ne $true -or
-                $typedMepPlan.mep.execution_profile.all_requested_disciplines_have_typed_undoable_commands -ne $true -or
+                $typedMepPlan.mep.execution_profile.all_requested_disciplines_have_nextai_local_parameter_contracts -ne $true -or
+                $typedMepPlan.mep.execution_profile.native_server_publishes_per_command_json_schema -ne $true -or
                 $typedMepPlan.mep.execution_units.Count -ne 6 -or
                 $typedMepPlan.mep.execution_units[0].level_id -ne "ground" -or
                 $typedMepPlan.mep.execution_units[0].discipline -ne "electrical" -or
