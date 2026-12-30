@@ -51,7 +51,9 @@ class BimCraftMepCommandContractTests(unittest.TestCase):
         self.assertIn('hasEndOffset)', self.contracts)
         self.assertIn('Only a BIMCraft pipe accepts slope_arrow.', self.contracts)
         self.assertIn('Only a BIMCraft duct accepts roll.', self.contracts)
-        self.assertIn('"enum":[0,90,180,270]', self.contracts)
+        duct_schema = self.registry["commands"]["duct"]["parameter_schema"]
+        self.assertEqual(duct_schema["properties"]["roll"]["enum"], [0, 90, 180, 270])
+        self.assertTrue(self.registry["commands"]["pipe"]["parameter_schema"]["properties"]["slope_arrow"]["type"] == "boolean")
 
     def test_planner_requires_all_requested_live_undoable_commands_with_local_contracts(self):
         self.assertIn("BimCraftMepCommandContracts.CommandsForDiscipline(discipline)", self.mcp)
@@ -64,6 +66,12 @@ class BimCraftMepCommandContractTests(unittest.TestCase):
         self.assertIn("BimCraftMepCommandContracts.Validate(commandId, parameters, records[commandId])", self.service)
         self.assertIn("BimCraftMepCommandContracts.Validate(commandId, parameters.RootElement, record)", self.service)
         self.assertIn("ValidateLiveBimCraftScript(script)", self.service)
+
+    def test_runtime_loads_the_same_embedded_registry_used_by_reviewers(self):
+        project = read("adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj")
+        self.assertIn('EmbeddedResource Include="../../universal-host/bimcraft-mep-command-contracts.v1.json"', project)
+        self.assertIn("GetManifestResourceStream", self.contracts)
+        self.assertIn("Registry.Value.RootElement", self.contracts)
 
     def test_bimcraft_network_and_engineering_sizing_are_not_claimed(self):
         safety = self.registry["safety"]
