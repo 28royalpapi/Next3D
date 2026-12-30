@@ -58,6 +58,33 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
             },
         )
 
+    def test_structural_drawing_package_covers_roof_reinforcement_and_cantilevers(self):
+        rules = self.candidate["structural_drawing_package_rules"]
+        self.assertIn("structural_foundation_plan", rules["common_required_sheets"])
+        self.assertIn("structural_reinforcement_details", rules["common_required_sheets"])
+        self.assertIn("structural_bar_bending_schedule", rules["common_required_sheets"])
+        self.assertEqual(
+            set(rules["roof_system_requirement"]["accepted_alternatives"]),
+            {"structural_roof_slab_plan", "structural_roof_framing_plan"},
+        )
+        self.assertEqual(rules["bungalow"]["storeys_above_ground"], 0)
+        self.assertIn(
+            "No intermediate suspended floor slab",
+            rules["bungalow"]["required_understanding"][3],
+        )
+        self.assertEqual(
+            rules["multi_storey"]["storeys_above_ground_supported"],
+            [1, 2, 3, 4, 5],
+        )
+        self.assertIn(
+            "anchorage/development and support-zone detailing",
+            rules["cantilever"]["mandatory_external_checks"],
+        )
+        self.assertIn(
+            "The bar-bending schedule must cross-reference element marks, bar marks, diameter, shape, cut length and quantity.",
+            rules["reinforcement_schedule_rules"],
+        )
+
     def test_candidate_record_quotas_match_30000_step_training_design(self):
         coverage = self.candidate["data_coverage"]
         self.assertEqual(coverage["split_record_targets"], {
