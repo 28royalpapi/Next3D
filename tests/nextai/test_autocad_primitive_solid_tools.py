@@ -54,7 +54,7 @@ class AutoCADPrimitiveSolidToolTests(unittest.TestCase):
         end = self.dispatcher.index("private static string", start + len("private static string SelectObject"))
         implementation = self.dispatcher[start:end]
         self.assertIn('ReadString(arguments, "object_handle")', implementation)
-        self.assertIn('Regex.IsMatch(handleText, "^[0-9A-Fa-f]+$", RegexOptions.CultureInvariant)', implementation)
+        self.assertIn("handleText.All(Uri.IsHexDigit)", implementation)
         self.assertIn("long.TryParse(handleText, NumberStyles.HexNumber", implementation)
         self.assertIn("CultureInfo.InvariantCulture, out long numericHandle)", implementation)
         self.assertIn("new Handle(numericHandle)", implementation)
