@@ -248,6 +248,7 @@ def build_live_tools() -> list[dict[str, Any]]:
         _tool("freecad.create_multistorey_mep_sheets", multi_storey_mep_schema, read_only=False),
         _tool("freecad.create_mechanical_part", mechanical_part_schema, read_only=False),
         _tool("freecad.create_mep_route_3d", mep_route_3d_schema, read_only=False),
+        _tool("freecad.create_mep_route_3d", mep_route_3d_schema, read_only=False),
         _tool("freecad.create_primitive_solid", primitive_solid_schema, read_only=False),
         _tool("freecad.apply_part_feature", part_feature_schema, read_only=False),
         _tool("freecad.undo_native_action", undo_schema, read_only=False),
@@ -1509,6 +1510,7 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             "freecad.create_draft_dimension", "freecad.create_floor_plan", "freecad.create_mep_schematic",
             "freecad.create_multistorey_mep_sheets", "freecad.create_mechanical_part",
             "freecad.create_primitive_solid",
+            "freecad.create_mep_route_3d",
             "freecad.apply_part_feature"
         }:
             existing_names = [name for name in object_ids if doc.getObject(name) is not None]
