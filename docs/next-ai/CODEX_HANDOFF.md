@@ -623,3 +623,51 @@ The first execution after adding the previously omitted FreeCAD MEP test failed 
 6. Continue the Windows standalone product beyond compilation: installed-host discovery, real view embedding/selection, persistence, packaging and release acceptance.
 
 No native application acceptance, Phase 3 dataset completion, Kaggle submission or GPU training is claimed by this addendum.
+
+## Addendum — 30 December 2026, typed FreeCAD stair action and installed-host acceptance harness
+
+PR #25 remains OPEN and DRAFT. Do not merge or mark ready. Current implementation head for the evidence below: 5755ecb209d56761c81befffc85e52173439cdb8.
+
+### Implemented since the 232ff9a checkpoint
+
+- 4660b55d6cc53f2f6c80bc7dc0fe46af9fc03244: added an isolated installed-FreeCAD dog-leg stair acceptance macro and receipt validator.
+- 5156c31c3697f7bfd3b1a7e31209201ffc9751b8: wired the acceptance macro into CI syntax and static contract checks.
+- 2bf3ef6a5a9325d4a3cb4b3c8e00fa9d6e9342d4: introduced a typed write tool, freecad.create_stair, with source/upper level IDs and approved stair-spec JSON. Multi-storey building creation now persists stable level order and floor-plate datums on its native BuildingPart anchors.
+- da15780b808a1cb802b28db3e54ee19c09e9795c: corrected level ordering to use the canonical level-stack sequence.
+- 8e466d07945d108b1134f58edd90e9ea94bcbb85: added runtime/schema/undo tests for the typed FreeCAD stair action and wired them into native CI.
+- f1d45e5aad6f5bab8f57dd0fd473aef463c38f6e: changed the FreeCAD stair acceptance macro to exercise the typed approved action handoff rather than calling the private builder directly.
+- 17dedda0b84306ac952fa121e9c17de06093fcf6: strengthened the acceptance receipt to identify the typed request, operation and schema hash.
+- 76ad94619bbced38f8980cdb2b3d38b43b9e7b74: added exact native slab-bound and approved opening-schedule checks before stair creation.
+- 9b49013950d0725d300c1969f2102ceb58885df1 and 04345539e5108e6d746b3a3ebda9babf14e5576f: added stable floor_slab semantic identity to native slabs and required it for stair execution.
+- 49119ee1edf8a6ab6785861fade80581bac480ea: added through-void sampling across the upper slab thickness and exact expected stair-object count verification.
+- 5755ecb209d56761c81befffc85e52173439cdb8: corrected a regression assertion to match the production semantic slab-kind check.
+
+The typed FreeCAD stair action now requires exactly one native level anchor and one native floor slab for each adjacent level; verifies anchor order, elevations, floor-plate bounds, semantic slab identity, slab opening metadata/count and actual through-void geometry; then creates and reads back native stair solids in a transaction. Dog-leg/half-turn output requires two flights plus one landing and verified continuity. The action remains undoable and reports save/reopen as not performed until the acceptance macro executes those steps.
+
+### Exact-head CI — 5755ecb
+
+- Native connector PR run https://github.com/28royalpapi/Next3D/actions/runs/52751011027: **PASS**, both jobs.
+  - Typed host action/FreeCAD Python contract job 163267737662: **PASS**. New FreeCAD stair tool schema/undo tests, slab/opening validation tests, stair geometry tests and acceptance receipt/macro checks executed successfully. Python compilation covered the stair acceptance macro, receipt validator, native action dispatcher, FreeCAD floorplan builder and MEP builder.
+  - Windows desktop/MCP/AutoCAD/Revit job 163267737945: **PASS**. Standalone desktop/shared gateway, MCP server, stdio initialization/tool discovery, AutoCAD 2027 and Revit 2021–2027 builds completed.
+- Live UI capture contract run 52751011090: **PASS**.
+- BIMpedia Clinic source audit run 52751011031: **PASS**.
+- VTT BIM4LCA archive index run 52751010987: **PASS**.
+- West Riverside, WBDG and pinned IFC extraction/audit workflows were still in progress at this checkpoint; inspect final outputs and human-review dispositions before admitting source material to training.
+
+### Kaggle — exact PR head, still BLOCKED
+
+- Preflight run https://github.com/28royalpapi/Next3D/actions/runs/52751011026, artifact 18240872177, was downloaded and inspected.
+- Artifact merge commit f27a2db4adbb89a16331c2d0492fde97f98cea86 has 5755ecb209d56761c81befffc85e52173439cdb8 as its second parent.
+- Receipt is BLOCKED and training_submission_allowed=false. Kaggle authentication succeeded, but the Phase 3 dataset is not found in the private list; no dataset or manifests were downloaded/inspected; no kernel push was attempted; no GPU training started.
+- Phase 3 target remains 6,000 additional planning-supervision steps, 2,400/298/298 train/validation/test splits and 22,000 cumulative optimizer steps. No training submission is authorised.
+
+### Immediate next actions
+
+1. Re-query PR #25 after this documentation update and check the latest native CI.
+2. Run the new dog-leg acceptance macro in an installed FreeCAD GUI against the isolated test fixture. Collect the actual FCStd file and JSON receipt, then run validate_nextai_freecad_dogleg_stair_acceptance.py. The macro has not yet been executed in FreeCAD.
+3. Only after this FreeCAD receipt exists, proceed to equivalent installed-host stair acceptance for AutoCAD, Revit and BIMcraft, and complete create/edit/select/undo/save/close/reopen acceptance.
+4. Continue MEP from separately created schematic/straight segments toward true connected networks with fittings, branches, endpoint graph, cross-storey continuity, clash/clearance and engineering review. Do not claim full coordinated MEP yet.
+5. Complete human-reviewed, rights-cleared Phase 3 corpus, immutable manifest and SHA-256 sidecar; publish/attach the exact private Kaggle datasets and obtain a new PASS preflight before any explicit kernel submission.
+6. Continue standalone Windows product work beyond CI compilation: real host discovery, embedded viewport and selection, persistent workspace state, packaging and installed-host acceptance.
+
+No installed-host acceptance, full MEP coordination, Phase 3 corpus completion, Kaggle submission or GPU training is claimed here. No local Git clone/worktree was mounted in this execution environment; source changes and branch operations were performed through GitHub.
