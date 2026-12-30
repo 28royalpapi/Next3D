@@ -1849,6 +1849,7 @@ internal static class RevitNativeToolDispatcher
         var vertices = new List<double[]>();
         var triangles = new List<int[]>();
         var vertexIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+        bool truncated = false;
 
         int GetVertexIndex(XYZ point)
         {
@@ -1860,7 +1861,11 @@ internal static class RevitNativeToolDispatcher
                 point.Y.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|" +
                 point.Z.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
             if (vertexIndex.TryGetValue(key, out int existing)) return existing;
-            if (vertices.Count >= maximumVertices) return -1;
+            if (vertices.Count >= maximumVertices)
+            {
+                truncated = true;
+                return -1;
+            }
             int index = vertices.Count;
             vertices.Add(new[] { point.X, point.Y, point.Z });
             vertexIndex[key] = index;
@@ -1869,7 +1874,12 @@ internal static class RevitNativeToolDispatcher
 
         void AddGeometry(GeometryElement items, int depth)
         {
-            if (depth > 8 || triangles.Count >= maximumTriangles) return;
+            if (depth > 8) return;
+            if (triangles.Count >= maximumTriangles || vertices.Count >= maximumVertices)
+            {
+                truncated = true;
+                return;
+            }
             foreach (GeometryObject item in items)
             {
                 if (triangles.Count >= maximumTriangles || vertices.Count >= maximumVertices) break;
@@ -1882,7 +1892,11 @@ internal static class RevitNativeToolDispatcher
                         catch { continue; }
                         for (int index = 0; index < faceMesh.NumTriangles; index++)
                         {
-                            if (triangles.Count >= maximumTriangles) break;
+                            if (triangles.Count >= maximumTriangles)
+                            {
+                                truncated = true;
+                                break;
+                            }
                             MeshTriangle triangle = faceMesh.get_Triangle(index);
                             int a = GetVertexIndex(triangle.get_Vertex(0));
                             int b = GetVertexIndex(triangle.get_Vertex(1));
@@ -1902,7 +1916,7 @@ internal static class RevitNativeToolDispatcher
         }
 
         AddGeometry(geometry, 0);
-        if (vertices.Count < 3 || triangles.Count == 0) return null;
+        if (truncated || vertices.Count < 3 || triangles.Count == 0) return null;
         return new { type = "mesh", vertices, triangles };
     }
 
