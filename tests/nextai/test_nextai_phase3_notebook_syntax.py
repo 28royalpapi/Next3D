@@ -13,7 +13,7 @@ NOTEBOOK = (
     / "kaggle-operator-phase3-6000"
     / "nextai_phase3_native_operator_6000.ipynb"
 )
-EXPECTED_SOURCE_COMMIT = "6fcb379127f6d8a7ae7e4b752ac25ae1e8d23d5b"
+EXPECTED_SOURCE_COMMIT = "ed1ee8620f2d3561b69e86ecf8e05b7c8d1c6bb4"
 
 
 def cell_source(notebook: dict, index: int) -> str:
@@ -137,6 +137,7 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         self.assertIn("STRUCTURAL_REQUEST_VALIDATOR", cell3)
         self.assertIn("STRUCTURAL_RESULT_VALIDATOR", cell3)
         self.assertIn("structural_calculation_result.v1.schema.json", cell3)
+        self.assertIn("structural_calculation_request.v2.schema.json", cell3)
         self.assertIn("structural_code_profiles.v1.json", cell3)
         self.assertIn("PHASE3_NESTED_NATIVE_TOOL_CONTRACT_REGISTRY=PASS", cell3)
         self.assertIn("test_phase3_action_plan_dataset.py", cell3)
