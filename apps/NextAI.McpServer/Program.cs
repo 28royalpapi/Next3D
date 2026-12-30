@@ -587,7 +587,11 @@ internal static class Program
                 live_command_ids = found.Select(command => command.CommandId).ToArray(),
                 commands = described,
                 live_native_command_found = found.Length > 0,
-                direct_typed_execution_ready = executable,
+                // Keep the native server's advertised parameter schema distinct
+                // from NextAI's own source-pinned validation contract.
+                direct_typed_execution_ready = described.Any(command => command.direct_typed_execution_ready),
+                nextai_local_parameter_contract_ready = executable,
+                nextai_native_route_eligible = executable,
                 status = found.Length == 0
                     ? "no_matching_live_native_command"
                     : executable
