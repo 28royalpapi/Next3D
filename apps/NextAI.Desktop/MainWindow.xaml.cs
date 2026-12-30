@@ -59,16 +59,25 @@ public partial class MainWindow : Window
             RefreshHost();
             if (_bimCraft is { IsConnected: true })
                 await _bimCraft.PollApprovedQueueAsync();
-            if (McpApprovalBridge.ProcessNextPendingRequest(this))
+            if (!_nativeSequenceExecuting && McpApprovalBridge.ProcessNextPendingRequest(this))
                 HostState.Text = "MCP proposal reviewed · native action not yet verified";
             if (!_nativeSequenceExecuting &&
                 _assistant is not null &&
-                HostSelector.SelectedItem is HostOption sequenceHost &&
-                McpApprovalBridge.TryClaimNextApprovedSequence(
-                    sequenceHost.Id, out string mcpSequenceRequestId, out string mcpActionsJson))
+                HostSelector.SelectedItem is HostOption sequenceHost)
             {
-                _ = ExecuteNativeActionSequenceAsync(
-                    sequenceHost, _assistant, mcpActionsJson, mcpSequenceRequestId);
+                try
+                {
+                    if (McpApprovalBridge.TryClaimNextApprovedSequence(
+                        sequenceHost.Id, out string mcpSequenceRequestId, out string mcpActionsJson))
+                    {
+                        _ = ExecuteNativeActionSequenceAsync(
+                            sequenceHost, _assistant, mcpActionsJson, mcpSequenceRequestId);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    HostState.Text = "MCP sequence blocked · " + ex.Message;
+                }
             }
             RefreshHost();
             RefreshNativeViewport();
