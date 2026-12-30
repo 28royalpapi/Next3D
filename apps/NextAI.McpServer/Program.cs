@@ -1228,7 +1228,7 @@ internal static class Program
             ? (object)new
             {
                 mode = "native_revit_mep_route_and_segment",
-                status = "native_pipe_duct_conduit_cable_tray_routes_implemented_in_code_live_acceptance_pending",
+                status = "native_four_type_per_segment_level_revit_mep_routes_implemented_in_code_live_acceptance_pending",
                 route_tool = DescribeLiveTool(revitMepRouteTool),
                 straight_segment_tool = DescribeLiveTool(revitMepSegmentTool),
                 project_type_catalogue_tool = revitMepTypeCatalogTool is null
@@ -1243,6 +1243,7 @@ internal static class Program
                 {
                     "Inspect the active Revit project and resolve exact Level, PipeType/PipingSystemType, DuctType/MechanicalSystemType, ConduitType and CableTrayType ElementIds.",
                     "Use confirmed route start/end/waypoints, units and floor datums; do not infer route coordinates from a schematic or screenshot.",
+                    "For a cross-floor route, supply one exact active-project segment_level_ids entry per route segment; each entry is validated against a native Revit Level and read back from the created MEPCurve ReferenceLevel.",
                     "For bent Conduit/CableTray routes, select a live type whose IsWithFitting flag is true; a no-fitting type is only eligible for a straight two-point route.",
                     "Choose one native route kind and one route action per approved storey/discipline.",
                     "Require post-commit native element class, geometry, size, connector and fitting read-back before retaining a successful receipt."
@@ -1251,7 +1252,10 @@ internal static class Program
                 connector_and_elbow_readback_implemented_in_code = true,
                 electrical_bent_routes_require_is_with_fitting = true,
                 no_fitting_electrical_types_limited_to_straight_routes = true,
+                per_segment_level_assignment_supported_in_code = true,
+                cross_floor_segment_reference_level_readback_implemented_in_code = true,
                 cross_storey_network_graph_verified = false,
+                whole_building_mep_coordination_verified = false,
                 connected_to_external_equipment_verified = false,
                 engineering_sizing_verified = false,
                 clash_detection_verified = false,
