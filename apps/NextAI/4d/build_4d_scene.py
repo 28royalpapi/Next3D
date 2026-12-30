@@ -11,6 +11,7 @@ import json
 import math
 import sys
 from pathlib import Path
+from datetime import datetime
 from typing import Any, Mapping
 
 
@@ -91,6 +92,25 @@ def validate_scene_manifest(manifest: Mapping[str, Any], root: Path) -> list[str
             errors.append(f"activities[{i}].activity_id must be unique and non-empty")
         else:
             seen_activities.add(activity_id)
+        progress = activity.get("progress_percent", 0.0)
+        if isinstance(progress, bool) or not isinstance(progress, (int, float)) or not math.isfinite(progress) or not 0 <= progress <= 100:
+            errors.append(f"activities[{i}].progress_percent must be between 0 and 100")
+        else:
+            expected_status = "complete" if progress >= 100 else "in_progress" if progress > 0 else "not_started"
+            status = activity.get("progress_status")
+            if status is not None and status != expected_status:
+                errors.append(f"activities[{i}].progress_status does not match progress_percent")
+        progress_updated = activity.get("progress_updated_at_utc")
+        if progress_updated is not None:
+            if not isinstance(progress_updated, str) or not progress_updated.strip():
+                errors.append(f"activities[{i}].progress_updated_at_utc must be a UTC date-time string")
+            else:
+                try:
+                    parsed_progress_time = datetime.fromisoformat(progress_updated.replace("Z", "+00:00"))
+                    if parsed_progress_time.tzinfo is None or parsed_progress_time.utcoffset().total_seconds() != 0:
+                        errors.append(f"activities[{i}].progress_updated_at_utc must include a UTC offset")
+                except ValueError:
+                    errors.append(f"activities[{i}].progress_updated_at_utc must be ISO 8601")
         start, finish = activity.get("start_workday"), activity.get("finish_workday_exclusive")
         if isinstance(start, bool) or not isinstance(start, int) or start < 0:
             errors.append(f"activities[{i}].start_workday must be a non-negative integer")
@@ -109,6 +129,19 @@ def validate_scene_manifest(manifest: Mapping[str, Any], root: Path) -> list[str
         equipment = activity.get("equipment_ids", [])
         if not isinstance(equipment, list) or any(not isinstance(v, str) or not v.strip() for v in equipment):
             errors.append(f"activities[{i}].equipment_ids must contain non-empty equipment IDs")
+        elif len(set(equipment)) != len(equipment):
+            errors.append(f"activities[{i}].equipment_ids must not contain duplicates")
+    schedule_metadata = manifest.get("schedule_metadata")
+    if schedule_metadata is not None:
+        if not isinstance(schedule_metadata, Mapping):
+            errors.append("schedule_metadata must be an object")
+        else:
+            leveling = schedule_metadata.get("resource_leveling")
+            if leveling not in {"not_requested", "capacity_limited_earliest_feasible_start"}:
+                errors.append("schedule_metadata.resource_leveling is unsupported or missing")
+            baseline_finish = schedule_metadata.get("cpm_baseline_finish_workday_exclusive")
+            if isinstance(baseline_finish, bool) or not isinstance(baseline_finish, int) or baseline_finish < 0:
+                errors.append("schedule_metadata.cpm_baseline_finish_workday_exclusive must be a non-negative integer")
     return errors
 
 
@@ -151,6 +184,10 @@ def build_scene(manifest_path: Path) -> None:
         obj.keyframe_insert(data_path="hide_render", frame=frame)
         obj["nextai_first_workday"] = first_use.get(native_id, 0)
 
+    schedule_metadata = manifest.get("schedule_metadata", {})
+    if isinstance(schedule_metadata, Mapping):
+        scene["nextai_resource_leveling"] = schedule_metadata.get("resource_leveling", "not_provided")
+        scene["nextai_progress_source"] = schedule_metadata.get("progress_source", "user_reported_activity_input")
     scene.render.fps = fps
     scene.frame_start = 1
     scene.frame_end = max(2, project_finish * frames_per_day)
@@ -196,18 +233,26 @@ def build_scene(manifest_path: Path) -> None:
     scene.collection.objects.link(light)
     light.location = (12, -18, 24)
 
-    for activity in manifest["activities"]:
+    overlay_origin = tuple(settings.get("overlay_camera_xyz", [-5.2, 3.2, -10.0]))
+    overlay_rows = max(1, int(settings.get("overlay_rows", 5)))
+    row_spacing = float(settings.get("overlay_row_spacing", 0.65))
+    column_spacing = float(settings.get("overlay_column_spacing", 3.8))
+    for activity_index, activity in enumerate(manifest["activities"]):
         start = 1 + activity["start_workday"] * frames_per_day
         finish = 1 + activity["finish_workday_exclusive"] * frames_per_day
         crew = ", ".join(f"{role}: {count}" for role, count in sorted(activity["crew_counts"].items()) if count) or "not assigned"
         equipment = ", ".join(activity.get("equipment_ids", [])) or "none"
+        progress = float(activity.get("progress_percent", 0.0))
+        progress_status = activity.get("progress_status", "complete" if progress >= 100 else "in_progress" if progress > 0 else "not_started")
+        progress_updated = activity.get("progress_updated_at_utc", "date not supplied")
         text = bpy.data.curves.new("NextAI_Task_" + activity["activity_id"], type="FONT")
-        text.body = f"{activity.get('name', activity['activity_id'])}\nCrew: {crew}\nPlant: {equipment}"
+        text.body = f"{activity.get('name', activity['activity_id'])}\nCrew: {crew}\nPlant: {equipment}\nProgress: {progress:.0f}% ({progress_status})\nUpdated: {progress_updated}"
         text.size = float(settings.get("overlay_text_size", 0.28))
         card = bpy.data.objects.new("NextAI_Task_Card_" + activity["activity_id"], text)
         scene.collection.objects.link(card)
         card.parent = camera
-        card.location = tuple(settings.get("overlay_camera_xyz", [-5.2, 3.2, -10.0]))
+        column, row = divmod(activity_index, overlay_rows)
+        card.location = (overlay_origin[0] + column * column_spacing, overlay_origin[1] - row * row_spacing, overlay_origin[2])
         card.hide_render = True
         card.keyframe_insert(data_path="hide_render", frame=1)
         card.keyframe_insert(data_path="hide_render", frame=max(1, start - 1))

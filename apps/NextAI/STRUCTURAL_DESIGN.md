@@ -26,6 +26,6 @@ NextAI's 4D core links CPM activities to the native element IDs, crew roles/coun
 
 ## Current implementation status
 
-The NextAI MCP server contains NextAI's workflow contract, design-brief checks, external-candidate completeness checks, structural drawing-intent preparation, sheet register and deterministic CPM schedule. The Blender scene builder prepares the separate 4D presentation. These are initial workflow foundations; they do not yet create native structural members/rebar in the four hosts, and the Blender render has not yet been run in an installed Blender session.
+The NextAI MCP server contains the structural workflow contract, design-brief and calculation-candidate checks, drawing-intent preparation, sheet register, resource-capacity-aware 4D scheduling and user-reported progress fields. The Blender scene builder validates the native-model/GLB hashes and presents scheduled elements, crews, equipment and progress in a separate 4D scene. Native structural members/rebar are still not accepted across the four installed hosts, and the Blender render still requires installed-session visual acceptance.
 
 See docs/next-ai/STRUCTURAL_DESIGN_AND_4D.md, apps/NextAI/4d/README.md and training/nextai/operator_phase3/NextAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json.

@@ -40,6 +40,9 @@ class NextAI4DManifestTests(unittest.TestCase):
                 "native_element_ids": ["Wall-17"],
                 "crew_counts": {"MASON": 3, "CARP": 1},
                 "equipment_ids": ["mixer-1"],
+                "progress_percent": 35,
+                "progress_status": "in_progress",
+                "progress_updated_at_utc": "2026-12-30T15:00:00Z",
             }],
         }
 
@@ -60,6 +63,22 @@ class NextAI4DManifestTests(unittest.TestCase):
     def test_invalid_crew_counts_are_blocked(self):
         self.manifest["activities"][0]["crew_counts"] = {"MASON": -1}
         self.assertTrue(any("crew_counts" in error for error in scene.validate_scene_manifest(self.manifest, self.root)))
+
+    def test_progress_outside_range_is_blocked(self):
+        self.manifest["activities"][0]["progress_percent"] = 101
+        self.assertTrue(any("progress_percent" in error for error in scene.validate_scene_manifest(self.manifest, self.root)))
+
+    def test_progress_status_must_match_user_reported_percent(self):
+        self.manifest["activities"][0]["progress_status"] = "complete"
+        self.assertTrue(any("progress_status" in error for error in scene.validate_scene_manifest(self.manifest, self.root)))
+
+    def test_progress_timestamp_must_be_utc(self):
+        self.manifest["activities"][0]["progress_updated_at_utc"] = "2026-12-30T15:00:00"
+        self.assertTrue(any("progress_updated_at_utc" in error for error in scene.validate_scene_manifest(self.manifest, self.root)))
+
+    def test_duplicate_equipment_assignment_is_blocked(self):
+        self.manifest["activities"][0]["equipment_ids"] = ["mixer-1", "mixer-1"]
+        self.assertTrue(any("equipment_ids" in error for error in scene.validate_scene_manifest(self.manifest, self.root)))
 
     def test_ambiguous_duplicate_element_binding_is_blocked(self):
         self.manifest["element_bindings"].append(
