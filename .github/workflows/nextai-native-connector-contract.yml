@@ -1222,7 +1222,7 @@ jobs:
                 $revitPlan.mep.native_route_profile.installed_revit_version_acceptance -ne "pending" -or
                 $revitPlan.mep.native_route_tools.Count -ne 2 -or
                 @($revitPlan.mep.native_route_profile.route_tool.schema.properties.route_kind.enum).Count -ne 4 -or
-                $revitPlan.mep.native_route_profile.route_tool.schema.properties.segment_level_ids.items.pattern -ne '^[0-9]+
+                $revitPlan.mep.native_route_profile.route_tool.schema.properties.segment_level_ids.items.pattern -ne "^[0-9]+$" -or
                 $revitPlan.mep.multi_storey_sheet_package_available -ne $false) {
               throw "Revit host-specific architectural or per-storey MEP execution limits were not reported accurately."
             }
