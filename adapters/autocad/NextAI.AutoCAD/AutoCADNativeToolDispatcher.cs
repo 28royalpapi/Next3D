@@ -89,6 +89,36 @@ internal static class AutoCADNativeToolDispatcher
         {"type":"object","properties":{"part_spec_json":{"type":"string","minLength":20,"maxLength":100000}},
          "required":["part_spec_json"],"additionalProperties":false}
         """);
+        using JsonDocument primitiveSolidSchema = JsonDocument.Parse("""
+        {
+          "type":"object",
+          "properties":{
+            "primitive":{"type":"string","enum":["box","cylinder","cone","sphere","torus"]},
+            "units":{"type":"string","enum":["mm"]},
+            "coordinate_system":{"type":"string","enum":["world"]},
+            "center_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "base_center_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "axis_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "size_mm":{"type":"array","items":{"type":"number","exclusiveMinimum":0},"minItems":3,"maxItems":3},
+            "radius_mm":{"type":"number","exclusiveMinimum":0,"maximum":1000000},
+            "height_mm":{"type":"number","exclusiveMinimum":0,"maximum":1000000},
+            "base_radius_mm":{"type":"number","exclusiveMinimum":0,"maximum":1000000},
+            "top_radius_mm":{"type":"number","minimum":0,"maximum":1000000},
+            "major_radius_mm":{"type":"number","exclusiveMinimum":0,"maximum":1000000},
+            "minor_radius_mm":{"type":"number","exclusiveMinimum":0,"maximum":1000000},
+            "label":{"type":"string","maxLength":120}
+          },
+          "required":["primitive","units","coordinate_system"],
+          "allOf":[
+            {"if":{"properties":{"primitive":{"const":"box"}},"required":["primitive"]},"then":{"required":["center_mm","size_mm"]}},
+            {"if":{"properties":{"primitive":{"const":"cylinder"}},"required":["primitive"]},"then":{"required":["base_center_mm","axis_mm","radius_mm","height_mm"]}},
+            {"if":{"properties":{"primitive":{"const":"cone"}},"required":["primitive"]},"then":{"required":["base_center_mm","axis_mm","base_radius_mm","top_radius_mm","height_mm"]}},
+            {"if":{"properties":{"primitive":{"const":"sphere"}},"required":["primitive"]},"then":{"required":["center_mm","radius_mm"]}},
+            {"if":{"properties":{"primitive":{"const":"torus"}},"required":["primitive"]},"then":{"required":["center_mm","axis_mm","major_radius_mm","minor_radius_mm"]}}
+          ],
+          "additionalProperties":false
+        }
+        """);
         using JsonDocument undoSchema = JsonDocument.Parse("""
         {"type":"object","properties":{"target_request_id":{"type":"string","minLength":32,"maxLength":32,"pattern":"^[0-9a-f]{32}$"}},
          "required":["target_request_id"],"additionalProperties":false}
@@ -109,6 +139,7 @@ internal static class AutoCADNativeToolDispatcher
             DescribeTool("autocad.create_floor_plan", floorPlanSchema.RootElement, false),
             DescribeTool("autocad.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("autocad.create_mechanical_part", mechanicalPartSchema.RootElement, false),
+            DescribeTool("autocad.create_primitive_solid", primitiveSolidSchema.RootElement, false),
             DescribeTool("autocad.undo_native_action", undoSchema.RootElement, false),
             DescribeTool("autocad.inspect_drawing", inspectSchema.RootElement, true),
             DescribeTool("autocad.select_object", selectObjectSchema.RootElement, true)
@@ -148,6 +179,7 @@ internal static class AutoCADNativeToolDispatcher
             "autocad.create_floor_plan" => CreateFloorPlan(document, requestId, operationId, arguments),
             "autocad.create_mep_schematic" => CreateMepSchematic(document, requestId, operationId, arguments),
             "autocad.create_mechanical_part" => CreateMechanicalPart(document, requestId, operationId, arguments),
+            "autocad.create_primitive_solid" => CreatePrimitiveSolid(document, requestId, operationId, arguments),
             "autocad.undo_native_action" => UndoNativeAction(document, requestId, operationId, arguments),
             "autocad.inspect_drawing" => Inspect(document, requestId, operationId),
             "autocad.select_object" => SelectObject(document, requestId, operationId, arguments),
@@ -201,7 +233,7 @@ internal static class AutoCADNativeToolDispatcher
         }
         else if (targetTool is "autocad.create_line" or "autocad.create_polyline" or "autocad.create_circle" or
                  "autocad.create_arc" or "autocad.create_floor_plan" or "autocad.create_mep_schematic" or
-                 "autocad.create_mechanical_part")
+                 "autocad.create_mechanical_part" or "autocad.create_primitive_solid")
         {
             var ids = new List<ObjectId>();
             foreach (string handleText in handles)
@@ -435,6 +467,218 @@ internal static class AutoCADNativeToolDispatcher
         }
 
         throw new InvalidDataException("Unsupported controlled mechanical drawing_id. Supported seeds are MCH-001 and MCH-002.");
+    }
+
+    private static string CreatePrimitiveSolid(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "units") != "mm" || ReadString(arguments, "coordinate_system") != "world")
+            throw new InvalidDataException("Primitive solids require millimetres in the AutoCAD world coordinate system.");
+        string primitive = ReadString(arguments, "primitive");
+        double scale = UnitScaleToDrawing(document.Database, "mm");
+        if (!IsFinite(scale) || scale <= 0)
+            throw new InvalidOperationException("The active drawing has no valid millimetre conversion.");
+
+        Solid3d solid = new Solid3d();
+        double expectedVolumeMm3;
+        string label = ReadString(arguments, "label");
+        try
+        {
+            switch (primitive)
+            {
+                case "box":
+                {
+                    Point3d center = ReadPoint(arguments.GetProperty("center_mm"), scale);
+                    Point3d size = ReadPoint(arguments.GetProperty("size_mm"), scale);
+                    if (size.X <= 0 || size.Y <= 0 || size.Z <= 0)
+                        throw new InvalidDataException("Box dimensions must all be positive.");
+                    solid.CreateBox(size.X, size.Y, size.Z);
+                    solid.TransformBy(Matrix3d.Displacement(center - Point3d.Origin));
+                    expectedVolumeMm3 = (size.X / scale) * (size.Y / scale) * (size.Z / scale);
+                    break;
+                }
+                case "cylinder":
+                {
+                    double radiusMm = PositiveSpecNumber(arguments, "radius_mm");
+                    double heightMm = PositiveSpecNumber(arguments, "height_mm");
+                    Vector3d axis = ReadPrimitiveAxis(arguments, "axis_mm");
+                    Point3d baseCenter = ReadPoint(arguments.GetProperty("base_center_mm"), scale);
+                    solid.CreateFrustum(heightMm * scale, radiusMm * scale, radiusMm * scale, radiusMm * scale);
+                    OrientSolidAlongAxis(solid, axis);
+                    Point3d center = baseCenter + axis * (heightMm * scale / 2.0);
+                    solid.TransformBy(Matrix3d.Displacement(center - Point3d.Origin));
+                    expectedVolumeMm3 = Math.PI * radiusMm * radiusMm * heightMm;
+                    break;
+                }
+                case "cone":
+                {
+                    double baseRadiusMm = PositiveSpecNumber(arguments, "base_radius_mm");
+                    double topRadiusMm = ReadSpecNumber(arguments, "top_radius_mm");
+                    double heightMm = PositiveSpecNumber(arguments, "height_mm");
+                    if (topRadiusMm < 0 || topRadiusMm >= baseRadiusMm)
+                        throw new InvalidDataException("Cone top radius must be non-negative and smaller than its base radius.");
+                    Vector3d axis = ReadPrimitiveAxis(arguments, "axis_mm");
+                    Point3d baseCenter = ReadPoint(arguments.GetProperty("base_center_mm"), scale);
+                    solid.CreateFrustum(heightMm * scale, baseRadiusMm * scale, baseRadiusMm * scale, topRadiusMm * scale);
+                    OrientSolidAlongAxis(solid, axis);
+                    Point3d center = baseCenter + axis * (heightMm * scale / 2.0);
+                    solid.TransformBy(Matrix3d.Displacement(center - Point3d.Origin));
+                    expectedVolumeMm3 = Math.PI * heightMm *
+                        (baseRadiusMm * baseRadiusMm + baseRadiusMm * topRadiusMm + topRadiusMm * topRadiusMm) / 3.0;
+                    break;
+                }
+                case "sphere":
+                {
+                    double radiusMm = PositiveSpecNumber(arguments, "radius_mm");
+                    Point3d center = ReadPoint(arguments.GetProperty("center_mm"), scale);
+                    solid.CreateSphere(radiusMm * scale);
+                    solid.TransformBy(Matrix3d.Displacement(center - Point3d.Origin));
+                    expectedVolumeMm3 = 4.0 * Math.PI * Math.Pow(radiusMm, 3) / 3.0;
+                    break;
+                }
+                case "torus":
+                {
+                    double majorRadiusMm = PositiveSpecNumber(arguments, "major_radius_mm");
+                    double minorRadiusMm = PositiveSpecNumber(arguments, "minor_radius_mm");
+                    if (minorRadiusMm >= majorRadiusMm)
+                        throw new InvalidDataException("A torus tube radius must be smaller than its major radius.");
+                    Vector3d axis = ReadPrimitiveAxis(arguments, "axis_mm");
+                    Point3d center = ReadPoint(arguments.GetProperty("center_mm"), scale);
+                    solid.CreateTorus(majorRadiusMm * scale, minorRadiusMm * scale);
+                    OrientSolidAlongAxis(solid, axis);
+                    solid.TransformBy(Matrix3d.Displacement(center - Point3d.Origin));
+                    expectedVolumeMm3 = 2.0 * Math.PI * Math.PI *
+                        majorRadiusMm * minorRadiusMm * minorRadiusMm;
+                    break;
+                }
+                default:
+                    throw new InvalidDataException("Unsupported AutoCAD 3D solid primitive: " + primitive);
+            }
+
+            Extents3d sourceExtents = solid.GeometricExtents;
+            double actualVolumeMm3 = solid.MassProperties.Volume / Math.Pow(scale, 3);
+            if (!IsFinite(actualVolumeMm3) || actualVolumeMm3 <= 0 ||
+                Math.Abs(actualVolumeMm3 - expectedVolumeMm3) > Math.Max(0.01, expectedVolumeMm3 * 1e-5))
+                throw new InvalidOperationException("AutoCAD in-memory 3DSOLID volume failed its analytic geometry check: " +
+                    JsonSerializer.Serialize(new { primitive, expectedVolumeMm3, actualVolumeMm3 }));
+            if (!IsFinite(sourceExtents.MinPoint.X) || !IsFinite(sourceExtents.MinPoint.Y) ||
+                !IsFinite(sourceExtents.MinPoint.Z) || !IsFinite(sourceExtents.MaxPoint.X) ||
+                !IsFinite(sourceExtents.MaxPoint.Y) || !IsFinite(sourceExtents.MaxPoint.Z) ||
+                sourceExtents.MaxPoint.X <= sourceExtents.MinPoint.X ||
+                sourceExtents.MaxPoint.Y <= sourceExtents.MinPoint.Y ||
+                sourceExtents.MaxPoint.Z <= sourceExtents.MinPoint.Z)
+                throw new InvalidOperationException("AutoCAD in-memory 3DSOLID returned invalid geometric extents.");
+
+            ObjectId id = ObjectId.Null;
+            bool appended = false;
+            try
+            {
+                id = AppendNativeEntity(document, solid, "NEXTAI-3D-SOLID");
+                appended = true;
+                Extents3d persistedExtents;
+                double persistedVolumeMm3;
+                using (Transaction verify = document.Database.TransactionManager.StartTransaction())
+                {
+                    if (verify.GetObject(id, OpenMode.ForRead, false) is not Solid3d created)
+                        throw new InvalidOperationException("AutoCAD could not read back the native 3DSOLID object.");
+                    persistedExtents = created.GeometricExtents;
+                    persistedVolumeMm3 = created.MassProperties.Volume / Math.Pow(scale, 3);
+                    verify.Commit();
+                }
+                if (!IsFinite(persistedVolumeMm3) ||
+                    Math.Abs(persistedVolumeMm3 - expectedVolumeMm3) > Math.Max(0.01, expectedVolumeMm3 * 1e-5))
+                    throw new InvalidOperationException("Persisted AutoCAD 3DSOLID volume did not match its analytic dimensions.");
+                double unitToMm = 1.0 / scale;
+                double[] bounds =
+                {
+                    (persistedExtents.MaxPoint.X - persistedExtents.MinPoint.X) * unitToMm,
+                    (persistedExtents.MaxPoint.Y - persistedExtents.MinPoint.Y) * unitToMm,
+                    (persistedExtents.MaxPoint.Z - persistedExtents.MinPoint.Z) * unitToMm
+                };
+                if (bounds.Any(value => !IsFinite(value) || value <= 0))
+                    throw new InvalidOperationException("Persisted AutoCAD 3DSOLID has invalid millimetre extents.");
+
+                return JsonSerializer.Serialize(new
+                {
+                    request_id = requestId, operation_id = operationId, host_id = "autocad",
+                    host_version = HostInfo.Version(), document_id = document.Name,
+                    tool_id = "autocad.create_primitive_solid", status = "succeeded", verified = true,
+                    native_operation = "AutoCAD DatabaseServices.Solid3d primitive creation in committed DWG ModelSpace",
+                    native_object_ids = new[] { id.Handle.ToString() },
+                    geometry = new
+                    {
+                        primitive, units = "mm", bounding_box_mm = new { x = bounds[0], y = bounds[1], z = bounds[2] },
+                        volume_mm3 = persistedVolumeMm3, expected_volume_mm3 = expectedVolumeMm3, label
+                    },
+                    verification = new
+                    {
+                        native_solid_read_back = true,
+                        in_memory_analytic_volume_match = true,
+                        persisted_analytic_volume_match = true,
+                        persisted_positive_extents = true
+                    },
+                    limitations = new[]
+                    {
+                        "This tool creates one primitive 3DSOLID; it does not infer design intent, combine features or certify engineering suitability.",
+                        "Multiple solids and subsequent operations must use separate schema-validated native action steps."
+                    },
+                    saved = false, save_reopen = "not_performed"
+                });
+            }
+            catch
+            {
+                if (appended)
+                {
+                    try
+                    {
+                        using (document.LockDocument())
+                        using (Transaction cleanup = document.Database.TransactionManager.StartTransaction())
+                        {
+                            if (cleanup.GetObject(id, OpenMode.ForWrite, false) is Entity entity && !entity.IsErased)
+                                entity.Erase();
+                            cleanup.Commit();
+                        }
+                    }
+                    catch { }
+                }
+                else solid.Dispose();
+                throw;
+            }
+        }
+        catch
+        {
+            solid.Dispose();
+            throw;
+        }
+    }
+
+    private static Vector3d ReadPrimitiveAxis(JsonElement arguments, string property)
+    {
+        if (!arguments.TryGetProperty(property, out JsonElement array) ||
+            array.ValueKind != JsonValueKind.Array || array.GetArrayLength() != 3)
+            throw new InvalidDataException(property + " must be a finite three-component axis.");
+        double[] values = array.EnumerateArray().Select(item => item.GetDouble()).ToArray();
+        if (values.Any(value => !IsFinite(value)))
+            throw new InvalidDataException(property + " contains a non-finite value.");
+        Vector3d axis = new Vector3d(values[0], values[1], values[2]);
+        if (axis.Length < 1e-9)
+            throw new InvalidDataException(property + " cannot be the zero vector.");
+        return axis.GetNormal();
+    }
+
+    private static void OrientSolidAlongAxis(Solid3d solid, Vector3d targetAxis)
+    {
+        Vector3d sourceAxis = new Vector3d(0, 0, 1);
+        double dot = Math.Max(-1.0, Math.Min(1.0,
+            sourceAxis.X * targetAxis.X + sourceAxis.Y * targetAxis.Y + sourceAxis.Z * targetAxis.Z));
+        Vector3d rotationAxis = sourceAxis.CrossProduct(targetAxis);
+        if (rotationAxis.Length < 1e-10)
+        {
+            if (dot < 0)
+                solid.TransformBy(Matrix3d.Rotation(Math.PI, new Vector3d(1, 0, 0), Point3d.Origin));
+            return;
+        }
+        solid.TransformBy(Matrix3d.Rotation(
+            Math.Acos(dot), rotationAxis.GetNormal(), Point3d.Origin));
     }
 
     private static string CreateMechanicalPart(Document document, string requestId, string operationId, JsonElement arguments)
