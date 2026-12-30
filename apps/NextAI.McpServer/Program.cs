@@ -961,7 +961,8 @@ internal static class Program
         NativeToolInfo[] architectureNativeTools = live.Where(tool =>
             tool.ToolId.Contains("floor_plan", StringComparison.OrdinalIgnoreCase) ||
             tool.ToolId.Contains("building", StringComparison.OrdinalIgnoreCase) ||
-            tool.ToolId.Contains("architect", StringComparison.OrdinalIgnoreCase)).ToArray();
+            tool.ToolId.Contains("architect", StringComparison.OrdinalIgnoreCase) ||
+            tool.ToolId.Contains("stair", StringComparison.OrdinalIgnoreCase)).ToArray();
         // The plan is executable only when the exact native creation entry point
         // is live. A related inspection/building tool is not a substitute.
         NativeToolInfo? architectureCreateTool = live.FirstOrDefault(tool =>
@@ -1152,9 +1153,15 @@ internal static class Program
                 native_slab_openings_and_stair_wells = true,
                 native_roof_geometry = true,
                 stair_plan_details = true,
-                native_3d_stairs = false,
+                native_3d_stairs = architectureNativeTools.Any(tool =>
+                    string.Equals(tool.ToolId, "revit.create_stair", StringComparison.Ordinal)),
+                native_3d_stair_tool = architectureNativeTools
+                    .Where(tool => string.Equals(tool.ToolId, "revit.create_stair", StringComparison.Ordinal))
+                    .Select(DescribeLiveTool).FirstOrDefault(),
+                native_3d_stair_shapes = new[] { "straight", "dog_leg" },
+                native_3d_stairs_execution_scope = "separate approved native Revit action after base/top levels exist; not automatically embedded in the floor-plan builder transaction",
                 native_elevation_views = false,
-                execution_limit = "Revit creates native levels, walls, bounded Rooms, hosted door/window families, architectural floor slabs, slab openings and footprint roofs. Staircases remain native 2D plan details on both connected floor plans; no 3D Revit Stair element or elevation sheets are claimed."
+                execution_limit = "Revit creates native levels, walls, bounded Rooms, hosted door/window families, architectural floor slabs, slab openings and footprint roofs. It also exposes a separate native StairsEditScope action for straight and dog-leg 3D stairs. The building floor-plan builder continues to create 2D stair plan details; native 3D stair creation is a separate approved operation and must be read-back verified. Elevation sheets are not claimed."
             };
         }
         else if (host == "freecad")
