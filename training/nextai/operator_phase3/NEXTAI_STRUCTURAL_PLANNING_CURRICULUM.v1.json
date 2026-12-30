@@ -20,7 +20,8 @@
   "external_model_responsibilities": [
     "perform requested structural analysis/calculation using the user-selected method, exact code edition/National Annex and confirmed inputs",
     "return unit-bearing member effects/checks and member-specific reinforcement/detailing with calculation provenance",
-    "never self-approve, certify or mark the design issue-for-construction"
+    "never self-approve, certify or mark the design issue-for-construction",
+    "return complete level-by-level drawing schedules and reinforcement outputs for every requested member, including cantilever-specific checks and anchorage where applicable"
   ],
   "never_train_as_ground_truth_without_independent_review": [
     "unverified LLM calculations",
@@ -39,7 +40,9 @@
     "reinforcement_output_completeness_requirements",
     "external_provider_consent_and_candidate_review",
     "four_host_native_structural_drawing_plan",
-    "construction_wbs_crew_equipment_and_4d_schedule"
+    "construction_wbs_crew_equipment_and_4d_schedule",
+    "structural_calculation_result_completeness_and_independent_review",
+    "structural_detailing_plan_translation"
   ],
   "candidate_step_budgets": [
     30000,
@@ -372,5 +375,160 @@
       "sections and bar schedule"
     ]
   },
-  "note": "Structural orchestration is a 600-step sub-stage within the existing 6,000-step Phase 3 plan. Candidate 30,000/35,000/40,000 budgets remain unapproved until corpus completeness, Kaggle private-dataset availability, throughput/memory benchmarks and explicit authorization."
+  "note": "The first 600-step structural sub-stage in the active 6,000-step plan teaches request orchestration only. The proposed 30,000-step candidate adds a separate reviewed-calculation-to-native-detailing stage. Neither the 30,000-step budget nor structural drawing approval is active until dataset, validation, GPU benchmark and user authorization gates pass.",
+  "building_typologies": {
+    "storey_count_semantics": {
+      "field": "storeys_above_ground",
+      "supported_range": {
+        "minimum": 0,
+        "maximum": 5
+      },
+      "level_count_rule": "Occupied floor levels including ground = storeys_above_ground + 1. Keep the numeric level count explicit; never infer it from informal labels alone.",
+      "example": "Ground + First + Second = 2 storeys above ground and 3 occupied floor levels.",
+      "bungalow": "One occupied ground level only (storeys_above_ground=0)."
+    },
+    "bungalow_single_storey": {
+      "required_understanding": [
+        "Recognise the ground-bearing slab only when shown or confirmed as supported by ground/subgrade.",
+        "Recognise the roof structure separately: it may be a framed roof of trusses/rafters/beams, a roof slab, or another explicitly documented system.",
+        "Do not invent an intermediate suspended floor slab in a bungalow.",
+        "A ceiling finish or reflected ceiling plane is not a structural slab.",
+        "Identify foundation plan, column layout/schedule where columns exist, beam/roof-framing layout, ground slab details, roof framing/slab details, sections and reinforcement details from the actual source package."
+      ],
+      "expected_structural_package": [
+        "foundation layout and footing/pile-cap/raft schedules where applicable",
+        "column layout and column schedule where columns exist",
+        "beam and roof-framing layout with member marks and spans",
+        "ground-bearing slab plan and sections where the slab is part of the structural system",
+        "roof slab or framed-roof structural plan, as evidenced",
+        "reinforcement details, sections, bar marks and bar-bending schedule where reinforced concrete is used"
+      ]
+    },
+    "multi_storey_buildings": {
+      "supported_storeys_above_ground": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "explicit_level_model": "Model ground plus each upper occupied floor separately; identify each ground-bearing slab, suspended floor slab, roof slab or framed roof by level and support system.",
+      "required_understanding": [
+        "A ground-bearing slab is not interchangeable with a suspended slab.",
+        "Each elevated floor level requires its own slab/framing evidence and member identification.",
+        "Identify continuous and discontinuous columns, beam spans, transfer members, structural walls, cores, stairs and foundations across the full load path.",
+        "Trace gravity and lateral load paths from roof and floor diaphragms through beams/columns/walls into foundations.",
+        "Do not assume the same section or reinforcement repeats on every level; follow schedules and external calculation output."
+      ],
+      "required_floor_roles": [
+        "ground-bearing slab where shown",
+        "suspended floor slab at each documented elevated floor level",
+        "roof slab or framed roof at roof level",
+        "stair flights and landings, shafts, openings and transfer conditions"
+      ]
+    },
+    "cantilever_buildings": {
+      "coverage": [
+        "cantilever balcony",
+        "cantilever slab",
+        "cantilever beam",
+        "cantilevered upper-floor projection",
+        "canopy/overhang where structural"
+      ],
+      "required_understanding": [
+        "Identify the free edge, supported edge, backspan, fixed/continuous support condition and the supporting beam/slab/column/wall from source evidence.",
+        "Trace the cantilever action and its anchorage/load path back into the supporting structure.",
+        "Request external checks for bending, shear, deflection/serviceability, crack control, anchorage/development, support-zone detailing and relevant stability effects.",
+        "Require top tension reinforcement and its development/anchorage into the backspan/supporting member where the external engineer's design calls for it.",
+        "Never treat a visually projecting floor plate as safe merely because it can be drawn."
+      ],
+      "required_external_outputs": [
+        "cantilever and backspan geometry and restraint assumptions",
+        "governing actions and design combinations",
+        "member force effects and code checks",
+        "top/bottom reinforcement zones, bar sizes and spacing",
+        "anchorage/development/lap and support-zone details",
+        "deflection and serviceability checks",
+        "sections and reinforcement schedule"
+      ]
+    }
+  },
+  "structural_drawing_sheet_contents": {
+    "minimum_sheet_register": [
+      "structural_foundation_plan",
+      "structural_column_layout",
+      "structural_beam_framing_plan",
+      "structural_slab_layout",
+      "structural_sections_and_details"
+    ],
+    "additional_level_and_delivery_sheets": [
+      "level_by_level_suspended_slab_and_roof_layouts",
+      "column_and_beam_member_schedules",
+      "stair_and_landing_structural_details",
+      "cantilever_plan_sections_and_anchorage_details",
+      "reinforcement_layouts_and_bar_marks",
+      "bar_bending_schedule",
+      "general_notes_materials_cover_and_code_basis"
+    ],
+    "rules": [
+      "Each drawing sheet must identify its building, level, grid, units, source bundle and applicable code basis.",
+      "Member marks must cross-reference the schedule and calculation result; do not invent a mark or dimension.",
+      "The sheet register must explicitly state not_applicable with a reason when a component does not exist in the source design."
+    ]
+  },
+  "reinforcement_detailing_output_contract": {
+    "slabs": [
+      "identify ground-bearing, suspended and roof slab role",
+      "main and distribution reinforcement as designed",
+      "bottom-X, bottom-Y, top-X and top-Y zones where required by the calculation result",
+      "bar diameter, spacing, quantity/extent, bar mark and reinforcement grade",
+      "cover, laps, anchorage, curtailment and support-zone details",
+      "sections, opening trimming bars and bar-bending schedule"
+    ],
+    "beams": [
+      "top and bottom longitudinal reinforcement by span/support zone",
+      "shear links/stirrups with diameter, spacing and zone changes",
+      "torsion reinforcement where calculated",
+      "anchorage, laps, curtailment, cover and section details"
+    ],
+    "columns": [
+      "longitudinal main bars and arrangement",
+      "ties/links with diameter, spacing and confinement-zone changes",
+      "lap/splice and anchorage zones, cover and level-to-level continuity",
+      "column schedule and sections"
+    ],
+    "foundations_and_retaining": [
+      "reinforcement by face and direction",
+      "starter/dowel, anchorage and lap details",
+      "cover, joints, drainage where applicable, sections and schedules",
+      "source-hashed engineer-reviewed geotechnical inputs for soil-dependent design"
+    ],
+    "global_rule": "All numerical values, bar sizes, spacings and member dimensions must come from the selected external calculation model's response, tied to the exact project request and independently reviewed. NextAI formats and maps the approved information; it does not calculate or certify it."
+  },
+  "external_calculation_result_workflow": [
+    "Bind the returned result to request ID, document hash, exact drawing-bundle hash, selected provider/model and exact code edition/National Annex.",
+    "Require one result for every requested member and calculation scope; reject missing, duplicate or unknown member IDs.",
+    "Check every requested output is returned with units, governing combinations, code references and result status.",
+    "Check slab face/direction bars, beam top/bottom bars and links, column main bars and ties, foundation reinforcement, cantilever anchorage and member schedules as applicable.",
+    "Reject failed, unchecked, non-evaluated, contradictory or incomplete checks from drawing translation.",
+    "Require an independent qualified engineer's recorded approval and hash-bound review evidence; the external model cannot approve itself and NextAI cannot approve itself.",
+    "Only after the result package passes completeness checks and the independent review is recorded may NextAI prepare (not execute) host-specific structural drawing action plans."
+  ],
+  "host_specific_drawing_translation": {
+    "target_hosts": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "operation_requirements": [
+      "Use each host's exact live native tool IDs and current JSON schemas; never reuse another host's tool names or parameter assumptions.",
+      "Map source member marks, grids, levels and dimensions to native drawing/model entities.",
+      "Produce level-by-level foundation, column, beam, slab, roof, reinforcement and detail views as applicable.",
+      "Draw bar paths, bends/hooks, links/stirrups, column ties, main reinforcement and bar schedules from approved external values.",
+      "Preserve project units, coordinate frames, levels, view scales, annotation styles and element identity.",
+      "Generate a proposed action plan with dependencies, preconditions, postconditions and verification steps; execution requires explicit user approval and native receipts."
+    ],
+    "evidence_boundary": "A structural drawing plan is not a native drawing receipt. Only a host-returned, independently checked native receipt and saved/reopened document prove drawing creation."
+  }
 }
