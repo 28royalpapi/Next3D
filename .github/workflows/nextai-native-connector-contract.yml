@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - nextai-native-connectors-20261228
+      - nextai-phase3-action-planning-20261228
     paths:
       - "adapters/universal-host/host_handoff.py"
       - "adapters/universal-host/building_model_intent.py"
