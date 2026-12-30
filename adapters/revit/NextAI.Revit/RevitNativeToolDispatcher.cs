@@ -63,6 +63,8 @@ internal static class RevitNativeToolDispatcher
             """{"type":"object","properties":{"target_request_id":{"type":"string","minLength":32,"maxLength":32,"pattern":"^[0-9a-f]{32}$"}},"required":["target_request_id"],"additionalProperties":false}""");
         using JsonDocument inspectSchema = JsonDocument.Parse(
             """{"type":"object","properties":{},"additionalProperties":false}""");
+        using JsonDocument selectSchema = JsonDocument.Parse(
+            """{"type":"object","properties":{"element_ids":{"type":"array","items":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"minItems":1,"maxItems":500}},"required":["element_ids"],"additionalProperties":false}""");
         return new object[]
         {
             DescribeTool("revit.create_model_curve", curveSchema.RootElement, false),
@@ -71,7 +73,8 @@ internal static class RevitNativeToolDispatcher
             DescribeTool("revit.create_floor_plan", floorPlanSchema.RootElement, false),
             DescribeTool("revit.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("revit.undo_native_action", undoSchema.RootElement, false),
-            DescribeTool("revit.inspect_project", inspectSchema.RootElement, true)
+            DescribeTool("revit.inspect_project", inspectSchema.RootElement, true),
+            DescribeTool("revit.select_elements", selectSchema.RootElement, true)
         };
     }
 
@@ -106,6 +109,7 @@ internal static class RevitNativeToolDispatcher
             "revit.create_mep_schematic" => CreateMepSchematic(uiapp, document, requestId, operationId, arguments),
             "revit.undo_native_action" => UndoNativeAction(uiapp, document, requestId, operationId, arguments),
             "revit.inspect_project" => InspectProject(uiapp, document, requestId, operationId),
+            "revit.select_elements" => SelectElements(uiapp, document, requestId, operationId, arguments),
             _ => throw new InvalidOperationException("Revit does not implement the requested live tool: " + toolId)
         };
     }
@@ -614,6 +618,54 @@ internal static class RevitNativeToolDispatcher
         NativeGeometrySnapshotStore.Write(
             "revit", hostVersion, SessionId, ActiveDocumentId(document),
             304.8, "project_internal", objects.ToArray(), bounds);
+    }
+
+    private static string SelectElements(
+        UIApplication uiapp, Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        if (!arguments.TryGetProperty("element_ids", out JsonElement ids) ||
+            ids.ValueKind != JsonValueKind.Array || ids.GetArrayLength() is < 1 or > 500)
+            throw new InvalidDataException("Revit selection requires 1 to 500 exact native ElementId values.");
+
+        var selected = new List<ElementId>();
+        foreach (JsonElement item in ids.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String ||
+                !long.TryParse(item.GetString(), System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out long rawId) || rawId < 0)
+                throw new InvalidDataException("Revit native element IDs must be non-negative decimal strings.");
+            ElementId id = CreateElementId(rawId);
+            if (document.GetElement(id) is null)
+                throw new InvalidOperationException("Revit element " + rawId + " no longer exists in the active project.");
+            selected.Add(id);
+        }
+
+        UIDocument? uidoc = uiapp.ActiveUIDocument;
+        if (uidoc is null)
+            throw new InvalidOperationException("Revit has no active UI document for native selection.");
+        uidoc.Selection.SetElementIds(selected);
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId,
+            operation_id = operationId,
+            host_id = "revit",
+            host_version = uiapp.Application.VersionNumber,
+            document_id = ActiveDocumentId(document),
+            tool_id = "revit.select_elements",
+            status = "succeeded",
+            verified = true,
+            native_operation = "Autodesk.Revit.UI.Selection.SetElementIds on the verified native project elements",
+            native_object_ids = selected.Select(id =>
+#if NET8_0_OR_GREATER
+                id.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+#else
+                id.IntegerValue.ToString(System.Globalization.CultureInfo.InvariantCulture)
+#endif
+            ).ToArray(),
+            selection_only = true,
+            saved = document.IsModified == false,
+            save_reopen = "not_performed"
+        });
     }
 
     private static string InspectProject(UIApplication uiapp, Document document, string requestId, string operationId)
