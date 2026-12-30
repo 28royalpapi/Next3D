@@ -602,9 +602,10 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
 
         def axis_vector(name: str):
             vector = _point(App.Vector, arguments.get(name))
-            if vector.Length <= 1e-9:
+            length = float(vector.Length)
+            if not math.isfinite(length) or length <= 1e-9:
                 raise ValueError(name + " cannot be the zero vector.")
-            return vector.normalize()
+            return vector / length
 
         expected_volume = 0.0
         if primitive == "box":
