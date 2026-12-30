@@ -23,4 +23,4 @@ Run with Blender 5.2 LTS or another explicitly tested version:
 
 Set render.render_video=true to render the MP4 after the .blend is saved. Start with 1920×1080 and a short sample before attempting long cinematic sequences. Use licensed or original worker/plant assets only; the current scene shows role/crew/plant overlays and does not claim to simulate real individual workers, site logistics or detailed construction physics.
 
-This is a presentation animation, not a construction method statement, safety assessment, resource-levelled programme or validated progress report. The current CPM schedule does not yet level scarce crews/equipment across parallel activities. The native model remains unchanged.
+This is a presentation animation, not a construction method statement, safety assessment or validated progress report. When explicit crew and equipment capacities are provided, the schedule applies a deterministic resource-leveling heuristic; without them it remains dependency-only CPM. Progress values are user-reported and time-stamped, never inferred from planned dates. The native model remains unchanged.
