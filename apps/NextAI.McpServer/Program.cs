@@ -383,6 +383,46 @@ internal static class Program
             },
             new
             {
+                name = "nextai.request_native_action_sequence",
+                title = "Request a complete native drawing sequence for local approval",
+                description =
+                    "Submit an ordered sequence of 1–24 typed operations for one connected native CAD/BIM host. " +
+                    "Every step is validated against the exact live host tool ID, schema hash and argument schema before the proposal is saved. " +
+                    "NextAI Desktop shows the complete sequence for one Windows approval, then executes one operation at a time and waits for a successful verified native receipt before continuing. " +
+                    "The sequence is not atomic: earlier verified operations remain if a later operation fails. This tool does not itself edit the model.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        host = hostSchema,
+                        actions = new
+                        {
+                            type = "array",
+                            minItems = 1,
+                            maxItems = 24,
+                            items = new
+                            {
+                                type = "object",
+                                properties = new
+                                {
+                                    tool_id = new { type = "string", minLength = 1, maxLength = 240 },
+                                    schema_hash = new { type = "string", pattern = "^[a-fA-F0-9]{64}$" },
+                                    arguments = new { type = "object" },
+                                    action_summary = new { type = "string", minLength = 1, maxLength = 800 }
+                                },
+                                required = new[] { "tool_id", "schema_hash", "arguments", "action_summary" },
+                                additionalProperties = false
+                            }
+                        }
+                    },
+                    required = new[] { "host", "actions" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.action_status",
                 title = "Check proposed native action",
                 description = "Check local approval and native execution status for an MCP action proposal.",
@@ -433,6 +473,7 @@ internal static class Program
             "nextai.request_floor_plan" => RequestFloorPlan(arguments),
 
             "nextai.request_native_action" => RequestNativeAction(arguments),
+            "nextai.request_native_action_sequence" => RequestNativeActionSequence(arguments),
             "nextai.action_status" => ActionStatus(GetRequiredString(arguments, "request_id")),
             "nextai.recent_native_receipts" => RecentNativeReceipts(
                 RequiredHost(arguments),
@@ -2491,6 +2532,104 @@ internal static class Program
             host_id = host,
             tool_id = toolId,
             message = "Saved locally. No CAD/BIM operation has been queued or executed. NextAI Desktop must obtain the user's approval."
+        };
+    }
+
+    private static object RequestNativeActionSequence(JsonElement request)
+    {
+        string host = RequiredHost(request);
+        if (!request.TryGetProperty("actions", out JsonElement actions) ||
+            actions.ValueKind != JsonValueKind.Array ||
+            actions.GetArrayLength() is < 1 or > 24)
+            throw new InvalidDataException("A native action sequence must contain between 1 and 24 operations.");
+
+        using JsonDocument status = HostHandoffStore.ReadConnectorStatus(host, maxAgeSeconds: 30)
+            ?? throw new InvalidOperationException("The selected native host is offline or its heartbeat is stale.");
+        JsonElement statusRoot = status.RootElement;
+        string version = GetString(statusRoot, "application_version");
+        string documentId = GetString(statusRoot, "document_id");
+        string sessionId = GetString(statusRoot, "session_id");
+        if (string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(documentId) ||
+            string.IsNullOrWhiteSpace(sessionId))
+            throw new InvalidOperationException("The native host has no complete application/version/document/session identity.");
+
+        if (!statusRoot.TryGetProperty("available_native_tools", out JsonElement liveTools) ||
+            liveTools.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("The selected native host has not published live typed tools.");
+
+        var prepared = new List<object>();
+        var summaries = new List<string>();
+        int index = 0;
+        foreach (JsonElement action in actions.EnumerateArray())
+        {
+            if (action.ValueKind != JsonValueKind.Object ||
+                !action.TryGetProperty("arguments", out JsonElement arguments) ||
+                arguments.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Every native drawing step requires an object of typed arguments.");
+
+            string toolId = GetRequiredString(action, "tool_id");
+            string schemaHash = GetRequiredString(action, "schema_hash").ToLowerInvariant();
+            string summary = GetRequiredString(action, "action_summary");
+            if (summary.Length > 800 ||
+                !Regex.IsMatch(schemaHash, "^[0-9a-f]{64}$", RegexOptions.CultureInvariant))
+                throw new InvalidDataException("Every sequence step requires an 800-character summary and a 64-character SHA-256 schema hash.");
+            if (!toolId.StartsWith(host + ".", StringComparison.Ordinal))
+                throw new InvalidDataException("Every sequence tool ID must belong to the selected native host.");
+
+            JsonElement selected = default;
+            foreach (JsonElement tool in liveTools.EnumerateArray())
+            {
+                if (GetString(tool, "tool_id") == toolId)
+                {
+                    selected = tool;
+                    break;
+                }
+            }
+            if (selected.ValueKind != JsonValueKind.Object ||
+                GetString(selected, "host") != host)
+                throw new InvalidOperationException("The native host does not currently advertise sequence tool " + toolId + ".");
+            string currentHash = GetString(selected, "schema_sha256");
+            if (!string.Equals(currentHash, schemaHash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The live schema hash for " + toolId + " changed. Refresh tools and prepare the sequence again.");
+            if (!selected.TryGetProperty("schema", out JsonElement schema) ||
+                schema.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("The live tool has no typed input schema: " + toolId);
+            HostHandoffStore.ValidateNativeToolArguments(arguments, schema);
+
+            prepared.Add(new
+            {
+                tool_id = toolId,
+                schema_hash = currentHash,
+                arguments = arguments.Clone(),
+                summary
+            });
+            summaries.Add($"{++index}. {toolId} — {summary}");
+        }
+
+        string requestId = Guid.NewGuid().ToString("N");
+        var proposal = new
+        {
+            schema_version = "nextai.mcp-action-sequence-proposal.v1",
+            request_id = requestId,
+            host_id = host,
+            application_version = version,
+            document_id = documentId,
+            session_id = sessionId,
+            actions = prepared,
+            created_at_utc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+            state = "awaiting_local_approval",
+            approval_boundary = "NextAI Desktop Windows approval dialog"
+        };
+        string path = Path.Combine(PendingDirectory, requestId + ".json");
+        AtomicWrite(path, JsonSerializer.Serialize(proposal, new JsonSerializerOptions { WriteIndented = true }));
+        return new
+        {
+            request_id = requestId,
+            status = "awaiting_local_approval",
+            host_id = host,
+            action_count = prepared.Count,
+            action_summaries = summaries,
+            message = "The complete sequence was validated and saved locally. No CAD/BIM operation has been queued or executed; NextAI Desktop must obtain one Windows approval."
         };
     }
 
