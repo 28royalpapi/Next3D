@@ -1335,6 +1335,14 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void NativeViewportSurface_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        // WPF can transfer capture when the pointer leaves the surface or a modal
+        // control takes focus. Do not leave the viewport in a phantom drag state.
+        _nativeViewportOrbitDragging = false;
+        _nativeViewportPanDragging = false;
+    }
+
     private void NativeViewportFit_Click(object sender, RoutedEventArgs e)
     {
         _nativeViewportYawRadians = -Math.PI / 4.0;
