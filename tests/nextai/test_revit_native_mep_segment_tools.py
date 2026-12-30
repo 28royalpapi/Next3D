@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
+import re
 import unittest
 
 
@@ -125,6 +127,23 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         self.assertIn('"maxItems":49', route_schema)
         self.assertIn("connected_to_external_equipment_or_system = false", implementation)
         self.assertIn("full_building_network_graph_verified = false", implementation)
+
+
+    def test_route_schema_bounds_per_segment_level_ids_to_native_route_capacity(self):
+        match = re.search(
+            r'using JsonDocument mepRouteSchema = JsonDocument.Parse\("""(.*?)"""\);',
+            self.dispatcher,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match, "Native Revit route schema must remain explicitly declared.")
+        schema = json.loads(match.group(1))
+        level_ids = schema["properties"]["segment_level_ids"]
+        self.assertEqual(level_ids["type"], "array")
+        self.assertEqual(level_ids["items"]["type"], "string")
+        self.assertEqual(level_ids["items"]["pattern"], "^[0-9]+$")
+        self.assertEqual(level_ids["minItems"], 1)
+        self.assertEqual(level_ids["maxItems"], 49)
+        self.assertNotIn("segment_level_ids", schema["required"])
 
     def test_limits_avoid_claiming_connected_or_engineering_verified_systems(self):
         start = self.dispatcher.index("private static string CreateMepSegment")
