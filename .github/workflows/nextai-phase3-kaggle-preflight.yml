@@ -18,6 +18,7 @@ on:
       - "training/nextai/kaggle-operator-phase3-6000/**"
       - "training/nextai/operator_phase3/**"
       - "training/nextai/train_nextai.py"
+      - "tests/nextai/test_phase3_kaggle_preflight.py"
   workflow_dispatch:
 
 permissions:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import tempfile
 import unittest
@@ -15,6 +16,7 @@ from training.nextai.operator_phase3.phase3_kaggle_preflight import (
     find_single_manifest,
     planning_manifest_header_blockers,
     validate_kernel_dataset_bindings,
+    validate_manifest_sidecars,
 )
 
 
@@ -108,6 +110,61 @@ class Phase3KagglePreflightTests(unittest.TestCase):
             manifest, blockers = find_single_manifest(root)
             self.assertIsNone(manifest)
             self.assertTrue(any("found 2" in item for item in blockers))
+
+    def test_manifest_and_split_hashes_match_bytes_and_fail_closed_on_tampering(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            split_bytes = {}
+            split_hashes = {}
+            for split in EXPECTED_SPLITS:
+                payload = json.dumps({"record_id": split}, sort_keys=True).encode("utf-8") + b"\\n"
+                split_bytes[split] = payload
+                (root / f"{split}.jsonl").write_bytes(payload)
+                split_hashes[split] = hashlib.sha256(payload).hexdigest()
+
+            manifest_path = root / "dataset_manifest.json"
+            manifest_bytes = json.dumps(
+                {"source_split_sha256": split_hashes}, sort_keys=True
+            ).encode("utf-8") + b"\\n"
+            manifest_path.write_bytes(manifest_bytes)
+            sidecar_path = root / "dataset_manifest.sha256"
+            sidecar_path.write_text(
+                hashlib.sha256(manifest_bytes).hexdigest() + "\\n",
+                encoding="ascii",
+            )
+            self.assertEqual(validate_manifest_sidecars(manifest_path), [])
+
+            (root / "train.jsonl").write_bytes(
+                split_bytes["train"] + b'{"tampered":true}\\n'
+            )
+            self.assertIn(
+                "PHASE3_SPLIT_SHA256_MISMATCH_TRAIN",
+                validate_manifest_sidecars(manifest_path),
+            )
+
+            (root / "train.jsonl").write_bytes(split_bytes["train"])
+            (root / "validation.jsonl").unlink()
+            self.assertIn(
+                "PHASE3_SPLIT_FILE_MISSING_VALIDATION",
+                validate_manifest_sidecars(manifest_path),
+            )
+            (root / "validation.jsonl").write_bytes(split_bytes["validation"])
+
+            altered_manifest = json.dumps(
+                {"source_split_sha256": split_hashes, "tampered": True},
+                sort_keys=True,
+            ).encode("utf-8") + b"\\n"
+            manifest_path.write_bytes(altered_manifest)
+            self.assertIn(
+                "PHASE3_DATASET_MANIFEST_SHA256_MISMATCH",
+                validate_manifest_sidecars(manifest_path),
+            )
+
+            sidecar_path.unlink()
+            self.assertIn(
+                "PHASE3_DATASET_MANIFEST_SHA256_SIDECAR_MISSING",
+                validate_manifest_sidecars(manifest_path),
+            )
 
     def test_amatect_rights_gate_only_applies_when_corpus_contains_its_records(self):
         with tempfile.TemporaryDirectory() as tmp:
