@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
-SCHEMA_PATH = HERE / "structural_calculation_request.v2.schema.json"
+SCHEMA_PATH = HERE / "structural_calculation_request.v3.schema.json"
 CODE_PROFILES_PATH = HERE / "structural_code_profiles.v1.json"
 
 REQUIRED_INPUTS = {
@@ -191,6 +191,71 @@ def validate_structural_calculation_request(
                 )
     elif slab_schedule["suspended_floor_slab_ids"]:
         _fail("a bungalow must not invent an intermediate suspended floor slab")
+
+    # A roof is a structural system in its own right. It must not disappear into
+    # a ceiling plane, nor be assumed to be a concrete roof slab.
+    roof = request["roof_system"]
+    if roof["identification_status"] != "confirmed_from_source":
+        _fail("roof system must be identified from source sheets before structural planning")
+    if roof["system_type"] == "unknown":
+        _fail("unknown roof system blocks structural planning")
+    if roof["roof_level_id"] not in set(source["level_ids"]):
+        _fail("roof_level_id must refer to a source-backed native model level")
+    if not set(roof["source_sheet_ids"]).issubset(set(source["source_sheet_ids"])):
+        _fail("roof-system source sheets are not in the source model drawing bundle")
+    roof_members = set(roof["member_ids"])
+    if not roof_members.issubset(set(elements)):
+        _fail("roof-system member IDs must exist in the source structural element inventory")
+    if any(elements[element_id]["level_id"] != roof["roof_level_id"] for element_id in roof_members):
+        _fail("roof-system members must be assigned to the identified roof level")
+    calculated_member_ids = {
+        element_id for calculation in request["requested_calculations"]
+        for element_id in calculation["element_ids"]
+    }
+    if not roof_members.issubset(calculated_member_ids):
+        _fail("every identified roof-system member must be included in an external calculation request")
+
+    roof_type = roof["system_type"]
+    roof_slab_ids = set(slab_schedule["roof_slab_ids"])
+    roof_element_types = {elements[element_id]["element_type"] for element_id in roof_members}
+    expected_roof_sheets = {
+        "reinforced_concrete_roof_slab": {"structural_roof_slab_plan"},
+        "reinforced_concrete_beam_roof": {"structural_roof_framing_plan"},
+        "steel_truss": {"structural_roof_framing_plan"},
+        "timber_truss": {"structural_roof_framing_plan"},
+        "steel_rafter_system": {"structural_roof_framing_plan"},
+        "timber_rafter_system": {"structural_roof_framing_plan"},
+        "hybrid_roof": {"structural_roof_slab_plan", "structural_roof_framing_plan"},
+        "other_source_defined": set(roof["source_sheet_types"]),
+    }.get(roof_type)
+    if expected_roof_sheets is None:
+        _fail("roof system type is unsupported or unresolved: " + roof_type)
+    if not expected_roof_sheets.issubset(set(roof["source_sheet_types"])):
+        _fail("roof-system drawing sheets do not match the identified structural roof type")
+    if roof_type == "reinforced_concrete_roof_slab":
+        if not roof_slab_ids or roof_members != roof_slab_ids or roof_element_types != {"roof_slab"}:
+            _fail("reinforced concrete roof-slab system must map exactly to the explicit roof_slab_ids")
+    elif roof_type == "reinforced_concrete_beam_roof":
+        if roof_slab_ids or roof_element_types != {"beam"}:
+            _fail("reinforced concrete beam roof must use source-confirmed beam members, not a guessed roof slab")
+    elif roof_type in {"steel_truss", "timber_truss"}:
+        if roof_slab_ids or not roof_element_types.issubset({"roof_truss", "purlin", "roof_bracing", "beam"}):
+            _fail("trussed roof must map to source-confirmed truss, purlin, bracing or supporting beam members")
+        if not ({"roof_truss"} & roof_element_types):
+            _fail("trussed roof requires at least one source-confirmed truss member")
+    elif roof_type in {"steel_rafter_system", "timber_rafter_system"}:
+        if roof_slab_ids or not roof_element_types.issubset({"rafter", "purlin", "roof_bracing", "beam"}):
+            _fail("rafter roof must map to source-confirmed rafter, purlin, bracing or supporting beam members")
+        if "rafter" not in roof_element_types:
+            _fail("rafter roof requires at least one source-confirmed rafter member")
+    elif roof_type == "hybrid_roof":
+        if not roof_slab_ids or not roof_slab_ids.issubset(roof_members):
+            _fail("hybrid roof must explicitly include its reinforced concrete roof slab members")
+        if not (roof_element_types & {"roof_truss", "rafter", "purlin", "roof_bracing", "beam"}):
+            _fail("hybrid roof must also include its framed roof members")
+    elif roof_type == "other_source_defined":
+        if not roof_element_types.issubset({"other", "beam", "roof_truss", "rafter", "purlin", "roof_bracing"}):
+            _fail("other source-defined roof contains an unsupported member classification")
 
     code_profile_id = basis.get("code_profile_id")
     if basis["status"] == "selected":
