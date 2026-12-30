@@ -107,12 +107,39 @@ public static class BimCraftMepCommandContracts
         foreach (JsonProperty property in arguments.EnumerateObject())
             if (!Regex.IsMatch(description, @"\b" + Regex.Escape(property.Name) + @"\b", RegexOptions.IgnoreCase))
                 return false;
-        if (commandId == "wire" && !description.Contains("[[x,y]]", StringComparison.OrdinalIgnoreCase))
+        if (commandId == "wire" && !description.IndexOf("[[x,y]", StringComparison.OrdinalIgnoreCase) >= 0)
             return false;
         if (commandId is "pipe" or "duct" &&
-            !description.Contains("[[x,y,z]]", StringComparison.OrdinalIgnoreCase))
+            description.IndexOf("[[x,y,z]", StringComparison.OrdinalIgnoreCase) < 0)
             return false;
         return true;
+    }
+
+    public static bool LiveContractCompatible(JsonElement liveCommand, string commandId)
+    {
+        if (!Supports(commandId) ||
+            liveCommand.ValueKind != JsonValueKind.Object ||
+            !liveCommand.TryGetProperty("registration_kind", out JsonElement registration) ||
+            registration.ValueKind != JsonValueKind.String || registration.GetString() != "edit" ||
+            !liveCommand.TryGetProperty("undoable", out JsonElement undoable) ||
+            undoable.ValueKind != JsonValueKind.True)
+            return false;
+
+        string description = ReadDescription(liveCommand);
+        if (string.IsNullOrWhiteSpace(description) ||
+            description.IndexOf("points", StringComparison.OrdinalIgnoreCase) < 0)
+            return false;
+        using JsonDocument schema = JsonDocument.Parse(SchemaJson(commandId));
+        JsonElement properties = schema.RootElement.GetProperty("properties");
+        foreach (JsonProperty property in properties.EnumerateObject())
+        {
+            if (description.IndexOf(property.Name, StringComparison.OrdinalIgnoreCase) < 0)
+                return false;
+        }
+        if (commandId == "wire")
+            return description.IndexOf("[[x,y]", StringComparison.OrdinalIgnoreCase) >= 0;
+        return description.IndexOf("[[x,y]", StringComparison.OrdinalIgnoreCase) >= 0 &&
+            description.IndexOf("[[x,y,z]", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
     public static void Validate(
