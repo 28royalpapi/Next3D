@@ -1516,8 +1516,9 @@ internal static class Program
                         registration_kind = command.RegistrationKind,
                         undoable = command.Undoable,
                         parameter_description = command.Parameters,
-                        typed_parameter_schema_available = HasJsonObjectParameterSchema(command.Parameters),
-                    nextai_local_parameter_contract_available =
+                        parameter_schema_available = HasJsonObjectParameterSchema(command.ParameterSchema),
+                        typed_parameter_schema_available = HasJsonObjectParameterSchema(command.ParameterSchema),
+                        nextai_local_parameter_contract_available =
                         BimCraftMepCommandContracts.LiveContractCompatible(
                             command.Parameters, command.RegistrationKind, command.Undoable == true, command.CommandId)
                     }).ToArray()
