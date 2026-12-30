@@ -320,3 +320,68 @@ This is source compilation and MCP smoke evidence only. **It is not** installed 
 4. Begin separately receipted GUI acceptance in AutoCAD, Revit, FreeCAD and BIMCraft; do not substitute CI compilation or UI observation tests.
 5. Continue real coordinated multi-storey MEP execution, especially across host-specific native objects, connector relationships, read-back and clash/clearance checks.
 
+
+
+## Addendum — 30 December 2026, exact-head refresh `f37b4aaa5621`
+
+### Current PR and working-state boundary
+
+- PR #25 remains **open and draft**: https://github.com/28royalpapi/Next3D/pull/25
+- Branch: `nextai-phase3-action-planning-20261228`; exact source head at this checkpoint: `f37b4aaa56216457b372725fb204d844daf24291`.
+- No local clone/worktree is mounted in this execution environment. The inspected branch, files, commits and Actions results are the remote GitHub state; no local `git status` is claimed.
+- This addendum is documentation-only. It does not represent an application acceptance receipt, dataset approval, or training submission.
+
+### Windows standalone and native connector — exact-head pass
+
+- Exact-head native connector run: [52730459784](https://github.com/28royalpapi/Next3D/actions/runs/52730459784) — **success**.
+- Windows job 163198398304 passed:
+  - standalone NextAI desktop/shared gateway build;
+  - local NextAI MCP server build;
+  - MCP stdio initialization and live tool-discovery smoke;
+  - AutoCAD 2027 adapter compilation;
+  - Revit 2021–2027 pinned API matrix compilation (including net48 and net8/net10 target combinations).
+- Typed host action handoff + FreeCAD adapter syntax job 163198398681 — **success**.
+- The Revit 2021 compatibility regression was fixed without masking compiler errors. Multi-storey receipt state is scoped outside the transaction-group try block; footprint-roof slope values use Revit's direct get/set accessors; legacy .NET-compatible finite-number and ordinal search operations are used; the MEP type inspector returns its serialized JSON string.
+- The stair edit-scope commit now uses `RollBackOnFailureStairPreprocessor`: it enumerates Revit failure messages and returns `ProceedWithRollBack` when any message exists. It returns `Continue` only for an empty failure list. The implementation does not delete, downgrade or dismiss host messages. Regression tests assert the rollback condition.
+- AutoCAD's MEP smoke fixture explicitly requests the MEP disciplines. The test continues to require the exact create-tool ID and asserts that the inspection tool is read-only, unavailable as a builder, and cannot produce executable units. No production execution or approval guard was loosened.
+- Exact-head live UI capture contract: [52730459755](https://github.com/28royalpapi/Next3D/actions/runs/52730459755) — Windows and Ubuntu jobs passed. This confirms the read-only UI capture/schema contract, not actual installed-host acceptance.
+
+**Evidence boundary:** CI has compiled the Windows workspace, MCP server, AutoCAD and Revit adapters. No receipt has yet demonstrated launching the installed applications, live native create/edit/select/undo, verified object read-back, save/close/reopen, or acceptance in AutoCAD, Revit, FreeCAD and BIMCraft.
+
+### Phase 3 planning and Kaggle — validator green, dataset publication blocked
+
+- Exact-head planning-supervision/trainer validation: [52730459862](https://github.com/28royalpapi/Next3D/actions/runs/52730459862) — success. It compiled the trainer and planning utilities, recomputed byte-level hashes for approved reference PNGs, and passed planning dataset, conversion and trainer integration tests.
+- Exact-head Kaggle preflight: [52730459859](https://github.com/28royalpapi/Next3D/actions/runs/52730459859), artifact 18232755841 — workflow success, but the actual receipt is **`BLOCKED`**:
+  - Kaggle authentication: success.
+  - `habeeblateef/nextai-phase3-planning-supervision-6000` found in private dataset listing: false.
+  - Dataset download: false; manifest inspection: none.
+  - `training_submission_allowed=false`.
+  - `training_kernel_push_attempted=false`; `gpu_training_started=false`.
+  - Blockers: `PHASE3_DATASET_NOT_FOUND_IN_KAGGLE_MYPRIVATE_LIST` and `PHASE3_DATASET_NOT_VERIFIED_AS_PUBLISHED_AND_PRIVATE`.
+  - Required training target remains 6,000 Phase 3 planning-supervision steps and 22,000 cumulative optimizer steps including prior verified lineage; expected splits remain 2,400 / 298 / 298.
+- The workflow is deliberately a no-submission preflight. Its success means the gate ran and emitted a blocked receipt; it does not mean the dataset is published, the kernel was pushed, or T4 training began.
+- Do not submit the kernel or consume GPU time until the Phase 3 dataset is published/attached and the exact source, immutable manifest, split sidecars, byte hashes, review, rights and independent verification gates produce an authorizing receipt.
+
+### Exact-head source audit and view-review status
+
+- buildingSMART Duplex four-model audit: [52730459880](https://github.com/28royalpapi/Next3D/actions/runs/52730459880) — success.
+- buildingSMART Duplex discipline-view render: [52730459864](https://github.com/28royalpapi/Next3D/actions/runs/52730459864) — success; 12 model-derived discipline views were produced. The audited IFC set has zero IFC systems, distribution ports or port-connection relationships. The rendered ventilation evidence is especially weak (Level 1 has no selected geometry and Level 2 only an isolated element). Keep all views as review candidates, not positive MEP examples.
+- West Riverside four-discipline review: [52730459958](https://github.com/28royalpapi/Next3D/actions/runs/52730459958) — success. Four pinned IFC4 sources were byte-hash verified, and eight Level 1/Level 2 architecture, mechanical/HVAC, plumbing and electrical candidate sheets were rendered. The mechanical, plumbing and electrical files contain genuine IFC system and port/connection relationships (466 / 65 / 221 systems respectively; 19,766 / 8,907 / 1,749 port-to-port relationships; 39,532 / 17,814 / 3,498 port-to-element relationships). This is the strongest current MEP source candidate, not an approved training reference.
+  - The source audit status is `NOT_ADMITTED_REFERENCE_MODEL_ONLY`.
+  - All eight rendered views remain `PENDING_HUMAN_VISUAL_REVIEW`, `training_eligible=false`; the report's `positive_training_eligible` is false.
+  - Visual inspection found readable architecture plans, dense mechanical/HVAC projections and broadly distributed electrical symbols. The plumbing projections are visibly sparse relative to the source relationship counts: Level 1 shows only a small number of short runs and Level 2 a few disconnected-looking groups. Treat this as an extraction/visual-review discrepancy to resolve; relationship counts alone do not establish a complete, correctly projected, flowing network.
+  - Source attribution/license is CC BY 3.0 Unported; attribution to Solihin, W. / OpenIFC Model Repository / University of Auckland is required.
+- WBDG two-storey office audit/views: [52730459737](https://github.com/28royalpapi/Next3D/actions/runs/52730459737) — success. Audit explicitly classifies it as `ARCHITECTURE_ONLY_CANDIDATE_PENDING_USER_VISUAL_AND_HOST_PLAN_REVIEW_MEP_NOT_ADMITTED`; MEP source has no IFC system/port connection relationships, combined MEP views are not discipline-separated, and structural storey views were nonrenderable. Respect WBDG source-citation terms.
+- BIMpedia Clinic source audit: [52730459854](https://github.com/28royalpapi/Next3D/actions/runs/52730459854) — success.
+- VTT BIM4LCA official archive index: [52730459741](https://github.com/28royalpapi/Next3D/actions/runs/52730459741) — success; an archive index is not yet a visually reviewed drawing set.
+- The larger pinned IFC source audit [52730459863](https://github.com/28royalpapi/Next3D/actions/runs/52730459863) was still in progress at this checkpoint. Re-query before using its output.
+- Source audit success, rendered PNG/SVG files, IFC system counts or shared floor labels do not confer human approval or training admission. All positive examples still require independent visual review, same-building/level identity validation, source-rights review, exact immutable manifests and held-out split controls.
+
+### Next execution priorities
+
+1. Keep the Windows build/compile lane green and begin independently receipted GUI acceptance in the actual four host applications. A compiled adapter is not installed-host acceptance.
+2. Publish and attach the private Phase 3 planning dataset to Kaggle. Then run the full manifest/split/sidecar/hash/rights/review validation and require a separate authorizing receipt before any kernel submission.
+3. Investigate why West Riverside's plumbing IFC relationship counts do not translate into convincing projected plan geometry; improve the view extraction only with a testable geometry/level-selection correction, not by lowering review thresholds.
+4. Continue the pinned IFC audit and inspect BIMpedia/VTT/WBDG source reports; admit no candidate without the required human review and provenance evidence.
+5. Continue real coordinated multi-storey MEP execution, including host-specific native objects, connector/read-back verification and cross-discipline coordination. Do not describe schematics or IFC relationship counts alone as engineering acceptance.
+
