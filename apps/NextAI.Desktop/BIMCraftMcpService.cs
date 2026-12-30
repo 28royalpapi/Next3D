@@ -1872,12 +1872,14 @@ public sealed class BIMCraftMcpService : IDisposable
             }
             if (bounds.ValueKind == JsonValueKind.Object)
             {
-                bool hasMin = (bounds.TryGetProperty("min", out JsonElement minNode) ||
-                               bounds.TryGetProperty("min_mm", out minNode)) &&
-                              TryGeometryPoint(minNode, out double[] objectMin);
-                bool hasMax = (bounds.TryGetProperty("max", out JsonElement maxNode) ||
-                               bounds.TryGetProperty("max_mm", out maxNode)) &&
-                              TryGeometryPoint(maxNode, out double[] objectMax);
+                JsonElement minNode = default, maxNode = default;
+                double[] objectMin = Array.Empty<double>(), objectMax = Array.Empty<double>();
+                bool hasMinNode = bounds.TryGetProperty("min", out minNode) ||
+                                  bounds.TryGetProperty("min_mm", out minNode);
+                bool hasMaxNode = bounds.TryGetProperty("max", out maxNode) ||
+                                  bounds.TryGetProperty("max_mm", out maxNode);
+                bool hasMin = hasMinNode && TryGeometryPoint(minNode, out objectMin);
+                bool hasMax = hasMaxNode && TryGeometryPoint(maxNode, out objectMax);
                 if (hasMin && hasMax)
                 {
                     min = objectMin; max = objectMax; return true;
@@ -1907,14 +1909,16 @@ public sealed class BIMCraftMcpService : IDisposable
             }
         }
 
-        bool hasStart = (element.TryGetProperty("start", out JsonElement startNode) ||
-                         element.TryGetProperty("start_mm", out startNode) ||
-                         element.TryGetProperty("from", out startNode)) &&
-                        TryGeometryPoint(startNode, out double[] start);
-        bool hasEnd = (element.TryGetProperty("end", out JsonElement endNode) ||
-                       element.TryGetProperty("end_mm", out endNode) ||
-                       element.TryGetProperty("to", out endNode)) &&
-                      TryGeometryPoint(endNode, out double[] end);
+        JsonElement startNode = default, endNode = default;
+        double[] start = Array.Empty<double>(), end = Array.Empty<double>();
+        bool hasStartNode = element.TryGetProperty("start", out startNode) ||
+                            element.TryGetProperty("start_mm", out startNode) ||
+                            element.TryGetProperty("from", out startNode);
+        bool hasEndNode = element.TryGetProperty("end", out endNode) ||
+                          element.TryGetProperty("end_mm", out endNode) ||
+                          element.TryGetProperty("to", out endNode);
+        bool hasStart = hasStartNode && TryGeometryPoint(startNode, out start);
+        bool hasEnd = hasEndNode && TryGeometryPoint(endNode, out end);
         if (hasStart && hasEnd)
         {
             points = new[] { start, end };
