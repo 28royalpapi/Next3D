@@ -29,6 +29,7 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         self.assertIn("id = type.Id.ToString()", implementation)
         self.assertIn("conduit_types = conduitTypes", implementation)
         self.assertIn("cable_tray_types = cableTrayTypes", implementation)
+        self.assertIn("is_with_fitting = type.IsWithFitting", implementation)
         self.assertIn("read_only = true", implementation)
 
     def test_pipe_and_duct_are_real_native_revit_elements(self):
@@ -92,6 +93,11 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
             "Conduit.Create(document, curveTypeId, start, end, levelId)",
             "CableTray.Create(document, curveTypeId, start, end, levelId)",
             "NewElbowFitting",
+            "electricalRouteTypeSupportsFittings = conduitType.IsWithFitting",
+            "electricalRouteTypeSupportsFittings = cableTrayType.IsWithFitting",
+            'routeKind is "conduit" or "cable_tray"',
+            "IsWithFitting flag is true",
+            "electrical_route_type_supports_fittings =",
             "RBS_CONDUIT_DIAMETER_PARAM",
             "RBS_CABLETRAY_WIDTH_PARAM",
             "RBS_CABLETRAY_HEIGHT_PARAM",
