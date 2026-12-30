@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -18,6 +19,14 @@ internal static class RevitNativeToolDispatcher
 {
     internal const string SchemaVersion = "revit-native-api-1.0.0";
     internal static readonly string SessionId = Guid.NewGuid().ToString("N");
+
+    // Revit 2021 requires an explicit IFailuresPreprocessor for EditScope.Commit.
+    // Continue leaves the host's warnings/failures visible to Revit; it does not suppress them.
+    private sealed class ContinueStairFailuresPreprocessor : IFailuresPreprocessor
+    {
+        public FailureProcessingResult PreprocessFailures(FailuresAccessor failuresAccessor) =>
+            FailureProcessingResult.Continue;
+    }
 
     // Revit 2021–2024 exposes ElementId(int); Revit 2025+ uses 64-bit IDs.
     // Select the API-correct constructor at compile time for each pinned target runtime.
@@ -307,7 +316,7 @@ internal static class RevitNativeToolDispatcher
         }
         double sourceResultVolumeMm3 = UnitUtils.ConvertFromInternalUnits(
             resultSolid.Volume, UnitTypeId.CubicMillimeters);
-        if (!double.IsFinite(sourceResultVolumeMm3) || sourceResultVolumeMm3 <= 0)
+        if (!IsFinite(sourceResultVolumeMm3) || sourceResultVolumeMm3 <= 0)
             throw new InvalidOperationException("Revit Boolean result volume is not finite and positive.");
         if (operation == "boolean_subtract" &&
             Math.Abs(sourceResultVolumeMm3 - sourceVolumesMm3[0]) <= Math.Max(0.01, sourceVolumesMm3[0] * 1e-7))
@@ -336,7 +345,7 @@ internal static class RevitNativeToolDispatcher
             if (readBack.Length != 1)
                 throw new InvalidOperationException("Revit Boolean DirectShape did not retain exactly one solid.");
             persistedVolumeMm3 = UnitUtils.ConvertFromInternalUnits(readBack[0].Volume, UnitTypeId.CubicMillimeters);
-            if (!double.IsFinite(persistedVolumeMm3) ||
+            if (!IsFinite(persistedVolumeMm3) ||
                 Math.Abs(persistedVolumeMm3 - sourceResultVolumeMm3) > Math.Max(0.01, sourceResultVolumeMm3 * 1e-7))
                 throw new InvalidOperationException("Persisted Revit Boolean geometry volume differs from its source solid.");
             BoundingBoxXYZ? box = persisted.get_BoundingBox(null);
@@ -348,7 +357,7 @@ internal static class RevitNativeToolDispatcher
                 UnitUtils.ConvertFromInternalUnits(box.Max.Y - box.Min.Y, UnitTypeId.Millimeters),
                 UnitUtils.ConvertFromInternalUnits(box.Max.Z - box.Min.Z, UnitTypeId.Millimeters)
             };
-            if (boundsMm.Any(value => !double.IsFinite(value) || value <= 0))
+            if (boundsMm.Any(value => !IsFinite(value) || value <= 0))
                 throw new InvalidOperationException("Revit Boolean DirectShape has invalid persisted extents.");
             resultId = persisted.Id;
             resultUniqueId = persisted.UniqueId;
@@ -670,7 +679,7 @@ internal static class RevitNativeToolDispatcher
                         throw;
                     }
                 }
-                stairsScope.Commit();
+                stairsScope.Commit(new ContinueStairFailuresPreprocessor());
             }
             catch
             {
@@ -787,8 +796,8 @@ internal static class RevitNativeToolDispatcher
                     landing.BaseElevation, UnitTypeId.Millimeters);
                 Stairs? landingParent = landing.GetStairs();
                 if (landingParent is null || !landingParent.Id.Equals(persistedStairs.Id) ||
-                    !double.IsFinite(thicknessMm) || thicknessMm <= 0 ||
-                    !double.IsFinite(baseElevationMm) ||
+                    !IsFinite(thicknessMm) || thicknessMm <= 0 ||
+                    !IsFinite(baseElevationMm) ||
                     (shape == "dog_leg" && !landing.IsAutomaticLanding))
                     throw new InvalidOperationException(
                         "Revit stair landing " + value + " failed parent/automatic-landing/thickness read-back.");
@@ -896,6 +905,9 @@ internal static class RevitNativeToolDispatcher
         });
     }
 
+    private static bool IsFinite(double value) =>
+        !double.IsNaN(value) && !double.IsInfinity(value);
+
     private static double RequiredFinite(JsonElement value, string property, double minimum, double maximum)
     {
         if (value.ValueKind != JsonValueKind.Object ||
@@ -908,7 +920,7 @@ internal static class RevitNativeToolDispatcher
         return result;
     }
 
-    private static object InspectMepTypes(UIApplication uiapp, Document document, string requestId, string operationId)
+    private static string InspectMepTypes(UIApplication uiapp, Document document, string requestId, string operationId)
     {
         var levels = new FilteredElementCollector(document)
             .OfClass(typeof(Level)).Cast<Level>()
@@ -953,7 +965,7 @@ internal static class RevitNativeToolDispatcher
             .OrderBy(type => type.Name, StringComparer.OrdinalIgnoreCase)
             .Select(type => new { id = type.Id.ToString(), unique_id = type.UniqueId, name = type.Name }).ToArray();
 
-        return new
+        return JsonSerializer.Serialize(new
         {
             schema_version = "nextai.revit-mep-type-catalog.v1",
             request_id = requestId,
@@ -971,7 +983,7 @@ internal static class RevitNativeToolDispatcher
             cable_tray_types = cableTrayTypes,
             electrical_route_note = "Conduit and CableTray use their own native type IDs and do not require PipingSystemType or MechanicalSystemType IDs.",
             note = "Only IDs from this active project catalogue may be supplied to revit.create_mep_segment or revit.create_mep_route. Catalogue presence does not prove sizing, circuit connectivity, equipment compatibility or code compliance."
-        };
+        });
     }
 
     private static string CreateMepRoute(UIApplication uiapp, Document document,
