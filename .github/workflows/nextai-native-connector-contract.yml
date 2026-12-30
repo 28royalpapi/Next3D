@@ -880,18 +880,26 @@ jobs:
             foreach ($commandId in @("level","wall","floor","room","stair","roof","wire","duct","pipe","network")) {
               if ($commandId -notin $bimCraftNativeCommands) { throw "BIMCraft live command $commandId was not surfaced in the execution plan." }
             }
-            if ($bimCraftPlan.mep.available -ne $false -or
-                $bimCraftPlan.mep.status -ne "live_commands_found_but_typed_undoable_execution_not_ready" -or
-                $bimCraftPlan.mep.required_native_tool_available -ne $false -or
-                $bimCraftPlan.mep.execution_units.Count -ne 0) {
-              throw "BIMCraft prose-only MEP command listings were incorrectly reported as executable native actions."
+            if ($bimCraftPlan.mep.available -ne $true -or
+                $bimCraftPlan.mep.status -ne "live_nextai_validated_mep_route_commands_available_coordination_not_verified" -or
+                $bimCraftPlan.mep.required_native_tool_available -ne $true -or
+                $bimCraftPlan.mep.execution_units.Count -ne 6) {
+              throw "BIMCraft NextAI-local MEP route contracts were not exposed for each requested storey and discipline."
             }
-            if ($bimCraftPlan.mep.execution_profile.mode -ne "live_native_command_catalogue" -or
+            if ($bimCraftPlan.mep.execution_profile.mode -ne "nextai_locally_typed_bimcraft_native_mep_route_contracts" -or
                 $bimCraftPlan.mep.execution_profile.generic_execute_tool.tool_id -ne "bimcraft.execute" -or
                 $bimCraftPlan.mep.execution_profile.coordinated_same_building_execution_verified -ne $false -or
                 $bimCraftPlan.mep.execution_profile.connected_engineering_systems_verified -ne $false -or
-                $bimCraftPlan.mep.execution_profile.engineering_validation -ne "not_performed") {
-              throw "BIMCraft MEP execution profile did not disclose live route and coordination limits."
+                $bimCraftPlan.mep.execution_profile.engineering_validation -ne "not_performed" -or
+                $bimCraftPlan.mep.execution_profile.native_server_publishes_per_command_json_schema -ne $false) {
+              throw "BIMCraft MEP plan did not distinguish NextAI-local parameter schemas from native coordination and engineering validation."
+            }
+            foreach ($unit in $bimCraftPlan.mep.execution_units) {
+              if ($unit.command_contracts.Count -ne 1 -or
+                  $unit.command_contracts[0].parameter_contract_version -ne "nextai.bimcraft-mep-command-contracts.v1" -or
+                  $unit.command_contracts[0].parameter_schema_json -notmatch '"points"') {
+                throw "BIMCraft per-storey MEP execution unit lacks its source-pinned local command parameter contract."
+              }
             }
             $bimCraftElectrical = @($bimCraftPlan.mep.bimcraft_command_coverage | Where-Object { $_.discipline -eq "electrical" })[0]
             $bimCraftMechanical = @($bimCraftPlan.mep.bimcraft_command_coverage | Where-Object { $_.discipline -eq "mechanical" })[0]
@@ -917,10 +925,15 @@ jobs:
                 $bimCraftPlumbing.direct_typed_execution_ready) {
               throw "Prose command documentation was incorrectly accepted as a typed JSON Schema."
             }
-            if ($bimCraftPlan.mep.execution_profile.status -ne "all_requested_disciplines_have_live_commands_but_typed_parameters_or_undoability_incomplete" -or
+            if ($bimCraftPlan.mep.execution_profile.status -ne "all_requested_disciplines_have_nextai_source_pinned_parameter_contracts_and_live_undoable_commands_but_coordination_not_verified" -or
                 $bimCraftPlan.mep.execution_profile.all_requested_disciplines_have_live_commands -ne $true -or
-                $bimCraftPlan.mep.execution_profile.all_requested_disciplines_have_typed_undoable_commands -ne $false) {
-              throw "BIMCraft all-discipline MEP coverage flags do not distinguish discovered prose commands from typed executable contracts."
+                $bimCraftPlan.mep.execution_profile.all_requested_disciplines_have_nextai_local_parameter_contracts -ne $true) {
+              throw "BIMCraft all-discipline MEP coverage flags do not distinguish local schema readiness from network coordination and engineering validation."
+            }
+            if (-not $bimCraftElectrical.nextai_local_parameter_contract_available -or
+                -not $bimCraftMechanical.nextai_local_parameter_contract_available -or
+                -not $bimCraftPlumbing.nextai_local_parameter_contract_available) {
+              throw "One of the three BIMCraft MEP native route commands failed the NextAI-local parameter contract check."
             }
             Write-Host "NEXTAI_BIMCRAFT_LIVE_NATIVE_MEP_DISCOVERY=PASS"
             Write-Host "NEXTAI_BIMCRAFT_MEP_EXECUTION_LIMITATIONS_EXPLICIT=PASS"
