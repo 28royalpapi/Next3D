@@ -96,6 +96,9 @@ internal static class AutoCADNativeToolDispatcher
         using JsonDocument inspectSchema = JsonDocument.Parse("""
         {"type":"object","properties":{},"additionalProperties":false}
         """);
+        using JsonDocument selectObjectSchema = JsonDocument.Parse("""
+        {"type":"object","properties":{"object_handle":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9A-Fa-f]+$"}},"required":["object_handle"],"additionalProperties":false}
+        """);
         return new object[]
         {
             DescribeTool("autocad.create_line", lineSchema.RootElement, false),
@@ -107,7 +110,8 @@ internal static class AutoCADNativeToolDispatcher
             DescribeTool("autocad.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("autocad.create_mechanical_part", mechanicalPartSchema.RootElement, false),
             DescribeTool("autocad.undo_native_action", undoSchema.RootElement, false),
-            DescribeTool("autocad.inspect_drawing", inspectSchema.RootElement, true)
+            DescribeTool("autocad.inspect_drawing", inspectSchema.RootElement, true),
+            DescribeTool("autocad.select_object", selectObjectSchema.RootElement, true)
         };
     }
 
@@ -146,6 +150,7 @@ internal static class AutoCADNativeToolDispatcher
             "autocad.create_mechanical_part" => CreateMechanicalPart(document, requestId, operationId, arguments),
             "autocad.undo_native_action" => UndoNativeAction(document, requestId, operationId, arguments),
             "autocad.inspect_drawing" => Inspect(document, requestId, operationId),
+            "autocad.select_object" => SelectObject(document, requestId, operationId, arguments),
             _ => throw new InvalidOperationException("AutoCAD does not implement the requested live tool: " + toolId)
         };
     }
@@ -1081,6 +1086,41 @@ internal static class AutoCADNativeToolDispatcher
         var result = left;
         result.AddExtents(right);
         return result;
+    }
+
+    private static string SelectObject(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        string handleText = ReadString(arguments, "object_handle");
+        if (string.IsNullOrWhiteSpace(handleText) ||
+            !System.Text.RegularExpressions.Regex.IsMatch(handleText, "^[0-9A-Fa-f]+$"))
+            throw new InvalidDataException("AutoCAD object selection requires an exact native hexadecimal handle.");
+        ObjectId objectId = document.Database.GetObjectId(false, new Handle(handleText), 0);
+        using (Transaction transaction = document.Database.TransactionManager.StartTransaction())
+        {
+            if (!objectId.IsValid || objectId.IsNull ||
+                transaction.GetObject(objectId, OpenMode.ForRead, false) is not Entity entity ||
+                entity.IsErased)
+                throw new InvalidOperationException("The requested AutoCAD native object handle no longer exists in this drawing.");
+            transaction.Commit();
+        }
+
+        document.Editor.SetImpliedSelection(new[] { objectId });
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId,
+            operation_id = operationId,
+            host_id = "autocad",
+            host_version = HostInfo.Version(),
+            document_id = document.Name,
+            tool_id = "autocad.select_object",
+            status = "succeeded",
+            verified = true,
+            native_operation = "AutoCAD Editor.SetImpliedSelection on the verified native entity",
+            native_object_ids = new[] { handleText.ToUpperInvariant() },
+            selection_only = true,
+            saved = false,
+            save_reopen = "not_performed"
+        });
     }
 
     private static string Inspect(Document document, string requestId, string operationId)
