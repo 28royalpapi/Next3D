@@ -132,6 +132,7 @@ internal static class Program
                     "NextAI is a local-first Windows CAD/BIM operator. Use exact live host tools only. " +
                     "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
                     "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview, resolve its warnings and all assumed/unknown dimensions with the user, then build a complete nextai.building-model-intent.v1 and call nextai.inspect_building_execution_plan before nextai.request_building_model. " +
+                    "For general geometry designs, call nextai.inspect_geometry_design after preparing the contract; it checks coordinate frames, references, assumptions and requested live capabilities without authorising writes. " +
                     "For non-building CAD/product/part tasks, first call nextai.geometry_design_contract, decompose the concept into measurable primitives and ordered features, then inspect nextai.native_capability_catalog and use only exact live native tools. " +
                     "A preview is not a native drawing receipt. Native writes require explicit approval in the local NextAI Desktop application."
             });
@@ -237,6 +238,26 @@ internal static class Program
                     "inspect the live host capability catalogue, compile only to exact native tools and schemas actually advertised by the connected application, " +
                     "and use the approval-gated native action sequence. Unsupported operations must be reported, never silently simulated as unrelated 2D linework.",
                 inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.inspect_geometry_design",
+                title = "Validate general CAD geometry intent against a live host",
+                description =
+                    "Validate a host-neutral general CAD geometry/feature graph, coordinate frame, references, constraints, dimensions and uncertainty register. " +
+                    "Return exact live native tool IDs and unresolved capability requirements. This is a read-only design preflight, not native execution or engineering certification.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        host = hostSchema,
+                        geometry_design_json = new { type = "string", minLength = 2, maxLength = 524288 }
+                    },
+                    required = new[] { "host", "geometry_design_json" },
+                    additionalProperties = false
+                },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
             },
             new
@@ -477,6 +498,7 @@ internal static class Program
             "nextai.list_native_tools" => ListNativeTools(RequiredHost(arguments)),
             "nextai.floor_plan_contract" => FloorPlanContract(),
             "nextai.geometry_design_contract" => LoadGeometryDesignIntentSchema(),
+            "nextai.inspect_geometry_design" => InspectGeometryDesign(arguments),
             "nextai.building_model_contract" => BuildingModelContract(),
             "nextai.select_sketch_image" => SketchImageSource.SelectImage(),
             "nextai.sketch_observation_contract" => LoadSketchObservationSchema(),
@@ -1890,6 +1912,338 @@ internal static class Program
             "The target host performs the full authoritative floor-plan contract validation before mutation."
         }
     };
+
+    private static object InspectGeometryDesign(JsonElement request)
+    {
+        string host = RequiredHost(request);
+        string raw = GetRequiredString(request, "geometry_design_json");
+        if (raw.Length > 512 * 1024)
+            throw new InvalidDataException("The general geometry design exceeds the 512 KB planning limit.");
+
+        using JsonDocument document = JsonDocument.Parse(raw);
+        JsonElement root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object ||
+            GetString(root, "schema_version") != "nextai.geometry-design-intent.v1")
+            throw new InvalidDataException("Unsupported or missing nextai.geometry-design-intent.v1 schema_version.");
+        if (GetString(root, "units") != "mm")
+            throw new InvalidDataException("General geometry intent must use millimetres; convert units before planning.");
+        if (!root.TryGetProperty("mutation_permitted", out JsonElement mutation) ||
+            mutation.ValueKind != JsonValueKind.False)
+            throw new InvalidDataException("Geometry intent is never native-write authority; mutation_permitted must be false.");
+
+        static JsonElement RequiredObject(JsonElement parent, string name)
+        {
+            if (!parent.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Required object is missing: " + name);
+            return value;
+        }
+        static JsonElement RequiredArray(JsonElement parent, string name, int minimum, int maximum)
+        {
+            if (!parent.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.Array ||
+                value.GetArrayLength() < minimum || value.GetArrayLength() > maximum)
+                throw new InvalidDataException(name + " must contain " + minimum + " to " + maximum + " records.");
+            return value;
+        }
+        static double[] ReadVector(JsonElement parent, string name)
+        {
+            if (!parent.TryGetProperty(name, out JsonElement value) ||
+                value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3)
+                throw new InvalidDataException(name + " must be a three-number vector in millimetres.");
+            var result = new double[3];
+            for (int index = 0; index < 3; index++)
+            {
+                if (value[index].ValueKind != JsonValueKind.Number ||
+                    !value[index].TryGetDouble(out double component) ||
+                    !double.IsFinite(component))
+                    throw new InvalidDataException(name + " contains a non-finite coordinate.");
+                result[index] = component;
+            }
+            return result;
+        }
+        static double PositiveNumber(JsonElement parent, string name, bool allowZero = false)
+        {
+            if (!parent.TryGetProperty(name, out JsonElement value) ||
+                value.ValueKind != JsonValueKind.Number ||
+                !value.TryGetDouble(out double number) ||
+                !double.IsFinite(number) ||
+                (allowZero ? number < 0 : number <= 0))
+                throw new InvalidDataException(name + (allowZero ? " must be finite and non-negative." : " must be finite and positive."));
+            return number;
+        }
+        static double Dot(double[] left, double[] right) =>
+            left[0] * right[0] + left[1] * right[1] + left[2] * right[2];
+        static double Length(double[] vector) => Math.Sqrt(Dot(vector, vector));
+
+        JsonElement coordinate = RequiredObject(root, "coordinate_system");
+        string frame = GetString(coordinate, "frame");
+        if (frame is not ("document_world" or "part_local" or "assembly_local" or "sketch_plane"))
+            throw new InvalidDataException("Unsupported or missing coordinate_system.frame.");
+        _ = ReadVector(coordinate, "origin_mm");
+        double[] xAxis = ReadVector(coordinate, "x_axis");
+        double[] yAxis = ReadVector(coordinate, "y_axis");
+        double[] zAxis = ReadVector(coordinate, "z_axis");
+        if (Math.Abs(Length(xAxis) - 1) > 0.001 ||
+            Math.Abs(Length(yAxis) - 1) > 0.001 ||
+            Math.Abs(Length(zAxis) - 1) > 0.001 ||
+            Math.Abs(Dot(xAxis, yAxis)) > 0.001 ||
+            Math.Abs(Dot(xAxis, zAxis)) > 0.001 ||
+            Math.Abs(Dot(yAxis, zAxis)) > 0.001)
+            throw new InvalidDataException("The design coordinate axes must be unit length and mutually orthogonal.");
+        double[] cross = {
+            xAxis[1] * yAxis[2] - xAxis[2] * yAxis[1],
+            xAxis[2] * yAxis[0] - xAxis[0] * yAxis[2],
+            xAxis[0] * yAxis[1] - xAxis[1] * yAxis[0]
+        };
+        if (Dot(cross, zAxis) < 0.999)
+            throw new InvalidDataException("The design coordinate frame must be right-handed.");
+
+        JsonElement design = RequiredObject(root, "design");
+        string designName = GetString(design, "name").Trim();
+        string domain = GetString(design, "domain");
+        if (designName.Length == 0 || GetString(design, "purpose").Trim().Length == 0)
+            throw new InvalidDataException("The design requires a name and a clear purpose.");
+
+        JsonElement geometry = RequiredArray(root, "geometry", 1, 2000);
+        var knownIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (JsonElement entity in geometry.EnumerateArray())
+        {
+            if (entity.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Every geometry entity must be an object.");
+            string id = GetString(entity, "id").Trim();
+            if (id.Length == 0 || !knownIds.Add(id))
+                throw new InvalidDataException("Geometry entity IDs must be unique and non-empty: " + id);
+        }
+        var geometryKinds = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (JsonElement entity in geometry.EnumerateArray())
+        {
+            string id = GetString(entity, "id");
+            string kind = GetString(entity, "kind");
+            geometryKinds[kind] = geometryKinds.TryGetValue(kind, out int count) ? count + 1 : 1;
+            switch (kind)
+            {
+                case "point":
+                    _ = ReadVector(entity, "position_mm");
+                    break;
+                case "line":
+                    _ = ReadVector(entity, "start_mm");
+                    _ = ReadVector(entity, "end_mm");
+                    break;
+                case "polyline":
+                    _ = RequiredArray(entity, "points_mm", 2, 10000);
+                    foreach (JsonElement point in entity.GetProperty("points_mm").EnumerateArray())
+                        ValidatePoint(point, "polyline " + id);
+                    if (!entity.TryGetProperty("closed", out JsonElement closed) ||
+                        closed.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                        throw new InvalidDataException("Polyline '" + id + "' must explicitly state closed=true or false.");
+                    break;
+                case "arc":
+                    _ = ReadVector(entity, "center_mm");
+                    _ = PositiveNumber(entity, "radius_mm");
+                    _ = ReadFiniteNumber(entity, "start_angle_degrees");
+                    _ = ReadFiniteNumber(entity, "end_angle_degrees");
+                    break;
+                case "circle":
+                    _ = ReadVector(entity, "center_mm");
+                    _ = PositiveNumber(entity, "radius_mm");
+                    break;
+                case "ellipse":
+                    _ = ReadVector(entity, "center_mm");
+                    double major = PositiveNumber(entity, "major_radius_mm");
+                    double minor = PositiveNumber(entity, "minor_radius_mm");
+                    if (minor > major) throw new InvalidDataException("Ellipse minor radius cannot exceed major radius for " + id + ".");
+                    break;
+                case "spline":
+                    _ = RequiredArray(entity, "control_points_mm", 2, 10000);
+                    foreach (JsonElement point in entity.GetProperty("control_points_mm").EnumerateArray())
+                        ValidatePoint(point, "spline " + id);
+                    break;
+                case "box":
+                    _ = ReadVector(entity, "position_mm");
+                    double[] boxSize = ReadVector(entity, "size_mm");
+                    if (boxSize.Any(value => value <= 0))
+                        throw new InvalidDataException("Box dimensions must all be positive for " + id + ".");
+                    break;
+                case "cylinder":
+                    _ = ReadVector(entity, "center_mm");
+                    _ = PositiveNumber(entity, "radius_mm");
+                    _ = PositiveNumber(entity, "height_mm");
+                    if (Length(ReadVector(entity, "axis")) < 1e-9) throw new InvalidDataException("Cylinder axis cannot be zero.");
+                    break;
+                case "cone":
+                    _ = ReadVector(entity, "center_mm");
+                    _ = PositiveNumber(entity, "base_radius_mm");
+                    _ = PositiveNumber(entity, "top_radius_mm", true);
+                    _ = PositiveNumber(entity, "height_mm");
+                    if (Length(ReadVector(entity, "axis")) < 1e-9) throw new InvalidDataException("Cone axis cannot be zero.");
+                    break;
+                case "sphere":
+                    _ = ReadVector(entity, "center_mm");
+                    _ = PositiveNumber(entity, "radius_mm");
+                    break;
+                case "torus":
+                    _ = ReadVector(entity, "center_mm");
+                    _ = PositiveNumber(entity, "major_radius_mm");
+                    _ = PositiveNumber(entity, "minor_radius_mm");
+                    if (Length(ReadVector(entity, "axis")) < 1e-9) throw new InvalidDataException("Torus axis cannot be zero.");
+                    break;
+                case "profile":
+                    _ = RequiredArray(entity, "entity_refs", 1, 1000);
+                    foreach (JsonElement reference in entity.GetProperty("entity_refs").EnumerateArray())
+                        if (reference.ValueKind != JsonValueKind.String || !knownIds.Contains(reference.GetString() ?? ""))
+                            throw new InvalidDataException("Profile '" + id + "' references an unknown geometry entity.");
+                    break;
+                case "reference_plane":
+                    _ = ReadVector(entity, "plane_origin_mm");
+                    _ = ReadVector(entity, "normal");
+                    break;
+                case "coordinate_frame":
+                    _ = ReadVector(entity, "position_mm");
+                    _ = ReadVector(entity, "axis");
+                    break;
+                default:
+                    throw new InvalidDataException("Unsupported geometry kind '" + kind + "' in entity " + id + ".");
+            }
+        }
+
+        string[] operations =
+        {
+            "sketch", "extrude", "revolve", "sweep", "loft", "boolean_union",
+            "boolean_subtract", "boolean_intersect", "fillet", "chamfer", "shell",
+            "mirror", "linear_pattern", "circular_pattern", "transform", "offset",
+            "thicken", "draft", "array", "group", "instance", "annotation", "dimension"
+        };
+        JsonElement features = RequiredArray(root, "feature_graph", 0, 2000);
+        int featureCount = 0;
+        foreach (JsonElement feature in features.EnumerateArray())
+        {
+            if (feature.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Every feature must be an object.");
+            string id = GetString(feature, "id").Trim();
+            string operation = GetString(feature, "operation");
+            if (id.Length == 0 || knownIds.Contains(id))
+                throw new InvalidDataException("Feature IDs must be unique and must not collide with geometry IDs: " + id);
+            if (!operations.Contains(operation, StringComparer.Ordinal))
+                throw new InvalidDataException("Unsupported feature operation '" + operation + "' in " + id + ".");
+            JsonElement inputs = RequiredArray(feature, "input_ids", 1, 10000);
+            foreach (JsonElement input in inputs.EnumerateArray())
+                if (input.ValueKind != JsonValueKind.String || !knownIds.Contains(input.GetString() ?? ""))
+                    throw new InvalidDataException("Feature '" + id + "' references a missing or forward input.");
+            if (feature.TryGetProperty("depends_on", out JsonElement dependencies))
+            {
+                if (dependencies.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException("Feature depends_on must be an array.");
+                foreach (JsonElement dependency in dependencies.EnumerateArray())
+                    if (dependency.ValueKind != JsonValueKind.String || !knownIds.Contains(dependency.GetString() ?? ""))
+                        throw new InvalidDataException("Feature '" + id + "' has a missing or forward dependency.");
+            }
+            _ = RequiredObject(feature, "parameters");
+            knownIds.Add(id);
+            featureCount++;
+        }
+
+        foreach (string collectionName in new[] { "constraints", "dimensions", "design_assertions" })
+        {
+            JsonElement collection = RequiredArray(root, collectionName, 0, 5000);
+            foreach (JsonElement item in collection.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException(collectionName + " entries must be objects.");
+                JsonElement references = RequiredArray(item, "entity_ids", 1, 4);
+                foreach (JsonElement reference in references.EnumerateArray())
+                    if (reference.ValueKind != JsonValueKind.String || !knownIds.Contains(reference.GetString() ?? ""))
+                        throw new InvalidDataException(collectionName + " contains an unknown geometry/feature reference.");
+                if (item.TryGetProperty("value_mm", out JsonElement valueMm) &&
+                    (valueMm.ValueKind != JsonValueKind.Number || !valueMm.TryGetDouble(out double numberMm) || !double.IsFinite(numberMm)))
+                    throw new InvalidDataException(collectionName + " contains a non-finite value_mm.");
+            }
+        }
+
+        JsonElement uncertainty = RequiredArray(root, "uncertainty_register", 0, 5000);
+        int unresolvedCount = 0;
+        foreach (JsonElement item in uncertainty.EnumerateArray())
+        {
+            string status = GetString(item, "status");
+            if (status is "assumed" or "unknown") unresolvedCount++;
+            else if (status is not ("confirmed" or "derived" or "proposed"))
+                throw new InvalidDataException("Every uncertainty record requires a valid status.");
+        }
+        string disposition = GetString(root, "planning_disposition");
+        if (disposition is not ("actions_proposed" or "requires_clarification" or "unsupported_by_live_host"))
+            throw new InvalidDataException("Invalid general geometry planning_disposition.");
+        if (unresolvedCount > 0 && disposition != "requires_clarification")
+            throw new InvalidDataException("Assumed or unknown geometry-critical values require planning_disposition=requires_clarification.");
+
+        using JsonDocument? liveStatus = HostHandoffStore.ReadConnectorStatus(host, maxAgeSeconds: 30);
+        string[] liveToolIds = liveStatus is not null &&
+            liveStatus.RootElement.TryGetProperty("available_native_tools", out JsonElement liveTools) &&
+            liveTools.ValueKind == JsonValueKind.Array
+                ? liveTools.EnumerateArray().Select(tool => GetString(tool, "tool_id"))
+                    .Where(id => id.Length > 0).Distinct(StringComparer.Ordinal).ToArray()
+                : Array.Empty<string>();
+        JsonElement requiredCapabilities = root.TryGetProperty("required_native_capabilities", out JsonElement requiredNode)
+            ? requiredNode
+            : default;
+        if (requiredCapabilities.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Array))
+            throw new InvalidDataException("required_native_capabilities must be an array of exact live tool IDs.");
+        string[] requiredIds = requiredCapabilities.ValueKind == JsonValueKind.Array
+            ? requiredCapabilities.EnumerateArray().Select(item =>
+            {
+                if (item.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(item.GetString()))
+                    throw new InvalidDataException("required_native_capabilities entries must be exact tool ID strings.");
+                return item.GetString()!;
+            }).Distinct(StringComparer.Ordinal).ToArray()
+            : Array.Empty<string>();
+        string[] missingCapabilities = requiredIds.Except(liveToolIds, StringComparer.Ordinal).ToArray();
+
+        string resultStatus = unresolvedCount > 0 ? "requires_clarification" :
+            missingCapabilities.Length > 0 ? "unsupported_by_live_host" :
+            liveStatus is null ? "host_offline_or_stale" : "ready_for_native_compilation";
+        return new
+        {
+            schema_version = "nextai.geometry-design-inspection.v1",
+            status = resultStatus,
+            host_id = host,
+            host_connected = liveStatus is not null,
+            design_name = designName,
+            design_domain = domain,
+            coordinate_frame = frame,
+            units = "mm",
+            geometry_entity_count = geometry.GetArrayLength(),
+            geometry_kinds = geometryKinds,
+            feature_count = featureCount,
+            constraint_count = root.GetProperty("constraints").GetArrayLength(),
+            dimension_count = root.GetProperty("dimensions").GetArrayLength(),
+            design_assertion_count = root.GetProperty("design_assertions").GetArrayLength(),
+            unresolved_value_count = unresolvedCount,
+            required_native_capabilities = requiredIds,
+            live_native_tool_ids = liveToolIds,
+            missing_native_capabilities = missingCapabilities,
+            native_mutation_permitted = false,
+            native_compile_ready = resultStatus == "ready_for_native_compilation",
+            note = "This inspection validates design structure and live tool availability only. It does not compile operations, execute geometry, check engineering codes or replace local Windows approval."
+        };
+    }
+
+    private static void ValidatePoint(JsonElement point, string label)
+    {
+        if (point.ValueKind != JsonValueKind.Array || point.GetArrayLength() != 3)
+            throw new InvalidDataException(label + " point must contain three coordinates.");
+        foreach (JsonElement coordinate in point.EnumerateArray())
+            if (coordinate.ValueKind != JsonValueKind.Number ||
+                !coordinate.TryGetDouble(out double value) ||
+                !double.IsFinite(value))
+                throw new InvalidDataException(label + " contains a non-finite coordinate.");
+    }
+
+    private static double ReadFiniteNumber(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out JsonElement value) ||
+            value.ValueKind != JsonValueKind.Number ||
+            !value.TryGetDouble(out double number) ||
+            !double.IsFinite(number))
+            throw new InvalidDataException(name + " must be finite.");
+        return number;
+    }
 
     private static JsonElement LoadGeometryDesignIntentSchema()
     {
