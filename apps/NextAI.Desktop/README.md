@@ -38,17 +38,22 @@ Each record carries the exact native object ID plus the host version, session,
 document, capture time, coordinate space, units and supported geometry or a
 clearly marked bounding-box proxy. Unknown scale or geometry is not invented.
 
-The WPF canvas currently renders a fit-to-view XY projection of supported
-polylines, circles and native bounding boxes. Clicking an object keeps its
-native host/document identity and routes a read-only selection request to the
-matching native application (AutoCAD handle, Revit ElementId, FreeCAD object
-name, or BIMCraft `select_by_id`). Actual edits still use the live typed tool
-schema, Windows approval and host-produced receipts.
+The WPF canvas renders a fit-to-view XY plan or an axonometric projection
+of supported native polylines, circles, insertion points and bounding-box
+proxies. It retains each host-native object ID and scopes selection to the
+exact host version, session and document. Clicking AutoCAD/Revit/FreeCAD
+geometry routes a read-only selection call to the actual native application
+(AutoCAD handle, Revit ElementId or FreeCAD object name). BIMCraft's
+`select_by_id` command only resolves and verifies the native ID; it does not
+change BIMCraft's GUI selection, so the object is highlighted in NextAI's
+canvas while a native BIMCraft GUI-selection bridge remains outstanding.
+Actual edits still use live typed tool schemas, Windows approval and
+host-produced receipts.
 
-This is a native-geometry projection, not a re-parented AutoCAD/Revit/FreeCAD
-window and not yet a complete GPU-backed 3D viewport. Perspective/axonometric
-camera control, full solid-face rendering, snaps, and drag-to-edit remain
-separate viewport milestones.
+This is a read-only native-geometry projection, not a re-parented AutoCAD,
+Revit or FreeCAD window and not yet a full solid-face 3D renderer. Perspective
+camera control, full solid-face rendering, snapping, and direct drag-to-edit
+remain separate viewport milestones.
 
 ## Interchangeable reasoning providers
 
