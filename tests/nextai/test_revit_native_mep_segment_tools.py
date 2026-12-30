@@ -126,9 +126,62 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         route_schema = self.dispatcher[schema_start:schema_end]
         self.assertIn('"segment_level_ids":{"type":"array"', route_schema)
         self.assertIn('"maxItems":49', route_schema)
-        self.assertIn("connected_to_external_equipment_or_system = false", implementation)
+        self.assertIn("connected_to_external_equipment_or_system = externalEndpointConnectionCount == 2", implementation)
         self.assertIn("full_building_network_graph_verified = false", implementation)
+        self.assertIn("start_connection", implementation)
+        self.assertIn("end_connection", implementation)
+        self.assertIn("ResolveMepEndpointConnector", implementation)
+        self.assertIn("HasReciprocalMepConnectorReference", implementation)
 
+
+    def test_read_only_mep_catalogue_exposes_exact_physical_connector_references(self):
+        start = self.dispatcher.index("private static string InspectMepTypes")
+        end = self.dispatcher.index("private static ConnectorManager? GetMepConnectorManager", start)
+        implementation = self.dispatcher[start:end]
+        for field in (
+            "mep_connector_inventory", "owner_element_id = owner.Id.ToString()",
+            "owner_unique_id = owner.UniqueId", "connector_id = connector.Id",
+            "connector.ConnectorType == ConnectorType.End",
+            "Domain.DomainCableTrayConduit", "origin_mm =",
+            "expected_basis_z =", "mep_connector_inventory_truncated"
+        ):
+            self.assertIn(field, implementation)
+
+    def test_route_endpoint_binding_is_exact_paired_domain_and_geometry_checked(self):
+        helper_start = self.dispatcher.index("private static Connector ResolveMepEndpointConnector")
+        helper_end = self.dispatcher.index("private static bool HasReciprocalMepConnectorReference", helper_start)
+        helper = self.dispatcher[helper_start:helper_end]
+        route_start = self.dispatcher.index("private static string CreateMepRoute")
+        route_end = self.dispatcher.index("private static string CreateMepSegment", route_start)
+        route = self.dispatcher[route_start:route_end]
+        schema_start = self.dispatcher.index("using JsonDocument mepRouteSchema")
+        schema_end = self.dispatcher.index("using JsonDocument undoSchema", schema_start)
+        schema = self.dispatcher[schema_start:schema_end]
+        for field in ('"start_connection":', '"end_connection":', '"element_unique_id":',
+                      '"connector_id":', '"expected_origin_mm":', '"expected_basis_z":'):
+            self.assertIn(field, schema)
+        self.assertIn("if (hasStartConnection != hasEndConnection)", route)
+        for guard in (
+            "owner.UniqueId", "connector.ConnectorType != ConnectorType.End",
+            "RequiredMepConnectorDomain(routeKind)", "connector.IsConnected",
+            "connector.Origin.DistanceTo(expectedOrigin)", "actualBasisZ.DotProduct(expectedBasisZ)",
+            "actualBasisZ.DotProduct(routeDirection)"
+        ):
+            self.assertIn(guard, helper)
+        self.assertIn("routeStart.ConnectTo(hostStart)", route)
+        self.assertIn("routeEnd.ConnectTo(hostEnd)", route)
+        self.assertIn("persistedHostStart", route)
+        self.assertIn("persistedHostEnd", route)
+        self.assertIn("externalEndpointConnectionCount == 2", route)
+        self.assertIn("full_building_network_graph_verified = false", route)
+
+    def test_endpoint_attachments_are_never_reported_as_full_building_network_acceptance(self):
+        start = self.dispatcher.index("private static string CreateMepRoute")
+        end = self.dispatcher.index("private static string CreateMepSegment", start)
+        implementation = self.dispatcher[start:end]
+        self.assertIn("full_building_network_graph_verified = false", implementation)
+        self.assertIn("wider building system graph, all branches and connected equipment schedules are not verified", implementation)
+        self.assertIn("save_reopen = \"not_performed\"", implementation)
 
     def test_route_schema_bounds_per_segment_level_ids_to_native_route_capacity(self):
         match = re.search(

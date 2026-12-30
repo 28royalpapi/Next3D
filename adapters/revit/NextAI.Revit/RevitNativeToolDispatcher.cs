@@ -115,6 +115,8 @@ internal static class RevitNativeToolDispatcher
             "level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
             "segment_level_ids":{"type":"array","items":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"minItems":1,"maxItems":49},
             "points_mm":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"minItems":2,"maxItems":50},
+            "start_connection":{"type":"object","properties":{"element_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"element_unique_id":{"type":"string","minLength":1,"maxLength":512},"connector_id":{"type":"integer","minimum":0,"maximum":2147483647},"expected_origin_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"expected_basis_z":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"required":["element_id","element_unique_id","connector_id","expected_origin_mm","expected_basis_z"],"additionalProperties":false},
+            "end_connection":{"type":"object","properties":{"element_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"element_unique_id":{"type":"string","minLength":1,"maxLength":512},"connector_id":{"type":"integer","minimum":0,"maximum":2147483647},"expected_origin_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"expected_basis_z":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"required":["element_id","element_unique_id","connector_id","expected_origin_mm","expected_basis_z"],"additionalProperties":false},
             "diameter_mm":{"type":"number","minimum":6,"maximum":2000},
             "width_mm":{"type":"number","minimum":50,"maximum":5000},
             "height_mm":{"type":"number","minimum":50,"maximum":5000},
@@ -1002,6 +1004,55 @@ internal static class RevitNativeToolDispatcher
             .OrderBy(type => type.Name, StringComparer.OrdinalIgnoreCase)
             .Select(type => new { id = type.Id.ToString(), unique_id = type.UniqueId, name = type.Name }).ToArray();
 
+        // Expose only physical end connectors on native curves and MEP family
+        // instances. The IDs and coordinate frame are read from this active
+        // document; consumers must echo them back rather than infer endpoints.
+        const int connectorInventoryLimit = 2000;
+        var mepConnectorInventory = new List<object>();
+        bool connectorInventoryTruncated = false;
+        IEnumerable<Element> connectorOwners = new FilteredElementCollector(document)
+            .OfClass(typeof(MEPCurve)).Cast<Element>()
+            .Concat(new FilteredElementCollector(document)
+                .OfClass(typeof(FamilyInstance)).Cast<Element>())
+            .OrderBy(owner => owner.Id.ToString(), StringComparer.Ordinal);
+        foreach (Element owner in connectorOwners)
+        {
+            ConnectorManager? manager = GetMepConnectorManager(owner);
+            if (manager is null) continue;
+            foreach (Connector connector in manager.Connectors.Cast<Connector>()
+                .Where(item => item.ConnectorType == ConnectorType.End)
+                .Where(item => item.Domain is Domain.DomainPiping or Domain.DomainHvac or Domain.DomainCableTrayConduit)
+                .OrderBy(item => item.Id))
+            {
+                if (mepConnectorInventory.Count >= connectorInventoryLimit)
+                {
+                    connectorInventoryTruncated = true;
+                    break;
+                }
+                XYZ originMm = UnitUtils.ConvertFromInternalUnits(1, UnitTypeId.Millimeters) * XYZ.Zero;
+                originMm = new XYZ(
+                    UnitUtils.ConvertFromInternalUnits(connector.Origin.X, UnitTypeId.Feet) * 304.8,
+                    UnitUtils.ConvertFromInternalUnits(connector.Origin.Y, UnitTypeId.Feet) * 304.8,
+                    UnitUtils.ConvertFromInternalUnits(connector.Origin.Z, UnitTypeId.Feet) * 304.8);
+                XYZ basisZ = connector.CoordinateSystem.BasisZ.Normalize();
+                mepConnectorInventory.Add(new
+                {
+                    owner_element_id = owner.Id.ToString(),
+                    owner_unique_id = owner.UniqueId,
+                    owner_category = owner.Category?.Name ?? string.Empty,
+                    owner_name = owner.Name,
+                    connector_id = connector.Id,
+                    connector_type = connector.ConnectorType.ToString(),
+                    domain = connector.Domain.ToString(),
+                    shape = connector.Shape.ToString(),
+                    is_connected = connector.IsConnected,
+                    origin_mm = new[] { originMm.X, originMm.Y, originMm.Z },
+                    expected_basis_z = new[] { basisZ.X, basisZ.Y, basisZ.Z }
+                });
+            }
+            if (connectorInventoryTruncated) break;
+        }
+
         return JsonSerializer.Serialize(new
         {
             schema_version = "nextai.revit-mep-type-catalog.v1",
@@ -1018,10 +1069,83 @@ internal static class RevitNativeToolDispatcher
             duct_types = ductTypes,
             conduit_types = conduitTypes,
             cable_tray_types = cableTrayTypes,
+            mep_connector_inventory = mepConnectorInventory,
+            mep_connector_inventory_count = mepConnectorInventory.Count,
+            mep_connector_inventory_truncated = connectorInventoryTruncated,
+            mep_connector_inventory_limit = connectorInventoryLimit,
             electrical_route_note = "Conduit and CableTray use their own native type IDs and do not require PipingSystemType or MechanicalSystemType IDs.",
-            note = "Only IDs from this active project catalogue may be supplied to revit.create_mep_segment or revit.create_mep_route. Catalogue presence does not prove sizing, circuit connectivity, equipment compatibility or code compliance."
+            note = "Only IDs from this active project catalogue may be supplied to revit.create_mep_segment or revit.create_mep_route. Connector references must echo the exact element UniqueId, connector ID, origin and basis-Z from this read-only inventory. Catalogue presence does not prove sizing, circuit connectivity, equipment compatibility or code compliance."
         });
     }
+
+    private static ConnectorManager? GetMepConnectorManager(Element owner)
+    {
+        if (owner is MEPCurve curve) return curve.ConnectorManager;
+        if (owner is FamilyInstance family) return family.MEPModel?.ConnectorManager;
+        return null;
+    }
+
+    private static Domain RequiredMepConnectorDomain(string routeKind) => routeKind switch
+    {
+        "pipe" => Domain.DomainPiping,
+        "duct" => Domain.DomainHvac,
+        "conduit" or "cable_tray" => Domain.DomainCableTrayConduit,
+        _ => throw new InvalidDataException("Unsupported Revit MEP connector route kind.")
+    };
+
+    private static Connector ResolveMepEndpointConnector(
+        Document document, JsonElement descriptor, string routeKind,
+        XYZ routeEndpoint, XYZ routeInterior, bool requireUnconnected)
+    {
+        string elementText = ReadString(descriptor, "element_id");
+        string expectedUniqueId = ReadString(descriptor, "element_unique_id");
+        if (!long.TryParse(elementText, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out long numericId) ||
+            string.IsNullOrWhiteSpace(expectedUniqueId))
+            throw new InvalidDataException("MEP endpoint connector requires an exact active-project element ID and UniqueId.");
+        Element owner = document.GetElement(CreateElementId(numericId))
+            ?? throw new InvalidOperationException("The referenced MEP endpoint owner no longer exists in the active project.");
+        if (!string.Equals(owner.UniqueId, expectedUniqueId, StringComparison.Ordinal))
+            throw new InvalidOperationException("The MEP endpoint owner UniqueId changed; refresh the live connector inventory before routing.");
+        if (!descriptor.TryGetProperty("connector_id", out JsonElement connectorIdNode) ||
+            connectorIdNode.ValueKind != JsonValueKind.Number ||
+            !connectorIdNode.TryGetInt32(out int requestedConnectorId) || requestedConnectorId < 0)
+            throw new InvalidDataException("MEP endpoint connector_id must be an exact non-negative integer from the live connector inventory.");
+
+        ConnectorManager manager = GetMepConnectorManager(owner)
+            ?? throw new InvalidOperationException("The referenced element has no supported native MEP ConnectorManager.");
+        Connector connector = manager.Connectors.Cast<Connector>()
+            .FirstOrDefault(item => item.Id == requestedConnectorId)
+            ?? throw new InvalidOperationException("The referenced connector ID is no longer present on the selected MEP element.");
+        if (connector.ConnectorType != ConnectorType.End ||
+            connector.Domain != RequiredMepConnectorDomain(routeKind))
+            throw new InvalidOperationException("The selected endpoint is not a physical end connector in the requested MEP domain.");
+        if (requireUnconnected && connector.IsConnected)
+            throw new InvalidOperationException("The selected MEP endpoint connector is already connected; a tee/branch operation must be used instead.");
+        if (!requireUnconnected && !connector.IsConnected)
+            throw new InvalidOperationException("The committed external MEP endpoint is no longer connected.");
+
+        XYZ expectedOrigin = ToInternal(ReadPoint(descriptor.GetProperty("expected_origin_mm")));
+        XYZ expectedBasisZ = ReadPoint(descriptor.GetProperty("expected_basis_z"));
+        if (expectedBasisZ.GetLength() < 0.999 || expectedBasisZ.GetLength() > 1.001)
+            throw new InvalidDataException("expected_basis_z must be a finite unit vector from the live connector inventory.");
+        expectedBasisZ = expectedBasisZ.Normalize();
+        XYZ actualBasisZ = connector.CoordinateSystem.BasisZ.Normalize();
+        double tolerance = UnitUtils.ConvertToInternalUnits(2.0, UnitTypeId.Millimeters);
+        if (connector.Origin.DistanceTo(expectedOrigin) > tolerance)
+            throw new InvalidOperationException("The selected MEP connector origin changed by more than 2 mm; refresh the live connector inventory.");
+        if (actualBasisZ.DotProduct(expectedBasisZ) < 0.999)
+            throw new InvalidOperationException("The selected MEP connector orientation changed; refresh the live connector inventory.");
+        XYZ routeDirection = (routeInterior - routeEndpoint).Normalize();
+        if (actualBasisZ.DotProduct(routeDirection) < 0.98)
+            throw new InvalidOperationException("The MEP route endpoint direction does not align with the selected equipment connector's outward axis.");
+        return connector;
+    }
+
+    private static bool HasReciprocalMepConnectorReference(
+        Connector connector, ElementId expectedOwnerId, int expectedConnectorId)
+        => connector.AllRefs.Cast<Connector>().Any(reference =>
+            reference.Owner.Id.Equals(expectedOwnerId) && reference.Id == expectedConnectorId);
 
     private static string CreateMepRoute(UIApplication uiapp, Document document,
         string requestId, string operationId, JsonElement arguments)
@@ -1097,6 +1221,14 @@ internal static class RevitNativeToolDispatcher
             pointsMm.Add(value);
         }
 
+        bool hasStartConnection = arguments.TryGetProperty("start_connection", out JsonElement startConnectionDescriptor);
+        bool hasEndConnection = arguments.TryGetProperty("end_connection", out JsonElement endConnectionDescriptor);
+        if (hasStartConnection != hasEndConnection)
+            throw new InvalidDataException("A connected Revit MEP route requires both start_connection and end_connection; partial endpoint attachment is not accepted.");
+        int externalEndpointConnectionCount = 0;
+        object? startConnectionReceipt = null;
+        object? endConnectionReceipt = null;
+
         int segmentCount = pointsMm.Count - 1;
         var segmentLevelIds = new List<ElementId>(segmentCount);
         if (arguments.TryGetProperty("segment_level_ids", out JsonElement rawSegmentLevelIds))
@@ -1132,6 +1264,16 @@ internal static class RevitNativeToolDispatcher
                 "A straight two-point route may use a no-fitting type; no automatic elbow is attempted for it.");
 
         var internalPoints = pointsMm.Select(ToInternal).ToList();
+        if (hasStartConnection)
+        {
+            _ = ResolveMepEndpointConnector(
+                document, startConnectionDescriptor, routeKind,
+                internalPoints[0], internalPoints[1], requireUnconnected: true);
+            _ = ResolveMepEndpointConnector(
+                document, endConnectionDescriptor, routeKind,
+                internalPoints[internalPoints.Count - 1],
+                internalPoints[internalPoints.Count - 2], requireUnconnected: true);
+        }
         var segmentLengthsMm = new List<double>();
         double intendedCenterlineLengthMm = 0;
         for (int index = 0; index < pointsMm.Count - 1; index++)
@@ -1278,6 +1420,32 @@ internal static class RevitNativeToolDispatcher
                         throw new InvalidOperationException("The native elbow fitting did not connect both route end connectors.");
                 }
 
+                if (hasStartConnection)
+                {
+                    Connector hostStart = ResolveMepEndpointConnector(
+                        document, startConnectionDescriptor, routeKind,
+                        internalPoints[0], internalPoints[1], requireUnconnected: true);
+                    Connector routeStart = FindEndConnector(segments[0], internalPoints[0]);
+                    routeStart.ConnectTo(hostStart);
+                    document.Regenerate();
+                    if (!routeStart.IsConnected || !hostStart.IsConnected ||
+                        !HasReciprocalMepConnectorReference(routeStart, hostStart.Owner.Id, hostStart.Id) ||
+                        !HasReciprocalMepConnectorReference(hostStart, routeStart.Owner.Id, routeStart.Id))
+                        throw new InvalidOperationException("The native Revit route start did not establish a reciprocal connector connection to the exact approved project element.");
+                    
+                    Connector hostEnd = ResolveMepEndpointConnector(
+                        document, endConnectionDescriptor, routeKind,
+                        internalPoints[internalPoints.Count - 1],
+                        internalPoints[internalPoints.Count - 2], requireUnconnected: true);
+                    Connector routeEnd = FindEndConnector(segments[segments.Count - 1], internalPoints[internalPoints.Count - 1]);
+                    routeEnd.ConnectTo(hostEnd);
+                    document.Regenerate();
+                    if (!routeEnd.IsConnected || !hostEnd.IsConnected ||
+                        !HasReciprocalMepConnectorReference(routeEnd, hostEnd.Owner.Id, hostEnd.Id) ||
+                        !HasReciprocalMepConnectorReference(hostEnd, routeEnd.Owner.Id, routeEnd.Id))
+                        throw new InvalidOperationException("The native Revit route end did not establish a reciprocal connector connection to the exact approved project element.");
+                }
+
                 document.Regenerate();
                 totalConnectorCount = 0;
                 connectedConnectorCount = 0;
@@ -1297,7 +1465,8 @@ internal static class RevitNativeToolDispatcher
                         throw new InvalidOperationException("A Revit route segment has invalid native geometry.");
                     actualSegmentLengthsMm.Add(actualLength);
                 }
-                int expectedConnected = Math.Max(0, (segments.Count - 1) * 2);
+                int expectedConnected = Math.Max(0, (segments.Count - 1) * 2) +
+                    (hasStartConnection ? 1 : 0) + (hasEndConnection ? 1 : 0);
                 if (connectedConnectorCount != expectedConnected ||
                     totalConnectorCount != segments.Count * 2)
                     throw new InvalidOperationException(
@@ -1392,6 +1561,57 @@ internal static class RevitNativeToolDispatcher
             if (reopenedConnectedCount != connectedConnectorCount)
                 throw new InvalidOperationException("Committed Revit MEP route connector connectivity changed after transaction commit.");
 
+            if (hasStartConnection)
+            {
+                MEPCurve persistedFirst = document.GetElement(routeElementIds[0]) as MEPCurve
+                    ?? throw new InvalidOperationException("Committed Revit route start segment is missing.");
+                MEPCurve persistedLast = document.GetElement(routeElementIds[routeElementIds.Count - 1]) as MEPCurve
+                    ?? throw new InvalidOperationException("Committed Revit route end segment is missing.");
+                Connector persistedHostStart = ResolveMepEndpointConnector(
+                    document, startConnectionDescriptor, routeKind,
+                    internalPoints[0], internalPoints[1], requireUnconnected: false);
+                Connector persistedRouteStart = FindEndConnector(persistedFirst, internalPoints[0]);
+                Connector persistedHostEnd = ResolveMepEndpointConnector(
+                    document, endConnectionDescriptor, routeKind,
+                    internalPoints[internalPoints.Count - 1],
+                    internalPoints[internalPoints.Count - 2], requireUnconnected: false);
+                Connector persistedRouteEnd = FindEndConnector(persistedLast, internalPoints[internalPoints.Count - 1]);
+                if (!persistedHostStart.IsConnected || !persistedRouteStart.IsConnected ||
+                    !HasReciprocalMepConnectorReference(persistedHostStart, persistedRouteStart.Owner.Id, persistedRouteStart.Id) ||
+                    !HasReciprocalMepConnectorReference(persistedRouteStart, persistedHostStart.Owner.Id, persistedHostStart.Id) ||
+                    !persistedHostEnd.IsConnected || !persistedRouteEnd.IsConnected ||
+                    !HasReciprocalMepConnectorReference(persistedHostEnd, persistedRouteEnd.Owner.Id, persistedRouteEnd.Id) ||
+                    !HasReciprocalMepConnectorReference(persistedRouteEnd, persistedHostEnd.Owner.Id, persistedHostEnd.Id))
+                    throw new InvalidOperationException("Committed Revit MEP route endpoint connections failed exact reciprocal connector read-back.");
+                externalEndpointConnectionCount = 2;
+                startConnectionReceipt = new
+                {
+                    owner_element_id = persistedHostStart.Owner.Id.ToString(),
+                    owner_unique_id = persistedHostStart.Owner.UniqueId,
+                    connector_id = persistedHostStart.Id,
+                    domain = persistedHostStart.Domain.ToString(),
+                    origin_mm = new[]
+                    {
+                        UnitUtils.ConvertFromInternalUnits(persistedHostStart.Origin.X, UnitTypeId.Feet) * 304.8,
+                        UnitUtils.ConvertFromInternalUnits(persistedHostStart.Origin.Y, UnitTypeId.Feet) * 304.8,
+                        UnitUtils.ConvertFromInternalUnits(persistedHostStart.Origin.Z, UnitTypeId.Feet) * 304.8
+                    }
+                };
+                endConnectionReceipt = new
+                {
+                    owner_element_id = persistedHostEnd.Owner.Id.ToString(),
+                    owner_unique_id = persistedHostEnd.Owner.UniqueId,
+                    connector_id = persistedHostEnd.Id,
+                    domain = persistedHostEnd.Domain.ToString(),
+                    origin_mm = new[]
+                    {
+                        UnitUtils.ConvertFromInternalUnits(persistedHostEnd.Origin.X, UnitTypeId.Feet) * 304.8,
+                        UnitUtils.ConvertFromInternalUnits(persistedHostEnd.Origin.Y, UnitTypeId.Feet) * 304.8,
+                        UnitUtils.ConvertFromInternalUnits(persistedHostEnd.Origin.Z, UnitTypeId.Feet) * 304.8
+                    }
+                };
+            }
+
             foreach (ElementId id in fittingElementIds)
             {
                 if (document.GetElement(id) is not FamilyInstance fitting ||
@@ -1448,8 +1668,15 @@ internal static class RevitNativeToolDispatcher
                     expected_internal_connected_connectors = Math.Max(0, (routeElementIds.Count - 1) * 2),
                     native_elbow_fitting_count = fittingElementIds.Count,
                     connected_within_submitted_route = true,
-                    connected_to_external_equipment_or_system = false,
+                    external_endpoint_connection_count = externalEndpointConnectionCount,
+                    connected_to_external_equipment_or_system = externalEndpointConnectionCount == 2,
+                    external_endpoint_connections_read_back = externalEndpointConnectionCount == 2,
                     full_building_network_graph_verified = false
+                },
+                endpoint_connections = new
+                {
+                    start = startConnectionReceipt,
+                    end = endConnectionReceipt
                 },
                 verification = new
                 {
@@ -1458,15 +1685,25 @@ internal static class RevitNativeToolDispatcher
                     persisted_segment_sizes_match_request = true,
                     every_internal_turn_has_native_elbow = true,
                     every_internal_connector_is_connected = true,
-                    persisted_route_connectivity_matches_transaction = true
+                    persisted_route_connectivity_matches_transaction = true,
+                    both_external_endpoint_connectors_read_back = externalEndpointConnectionCount == 2
                 },
-                limitations = new[]
-                {
-                    "This creates a connected, self-contained polyline route using native Revit Pipe, Duct, Conduit or CableTray elements and native 90-degree elbow fittings. It does not connect the route to equipment or a wider building network.",
-                    "Only 90-degree bends are supported in this first routed version; tees, crosses, reducers, transitions, valves, accessories, hangers and equipment connections are not created.",
-                    "Hydraulic/airflow sizing, pressure loss, electrical calculations, clash analysis and code compliance are not performed.",
-                    "The route has not been independently saved, closed and reopened by this action."
-                },
+                limitations = externalEndpointConnectionCount == 2
+                    ? new[]
+                    {
+                        "Both route ends are connected to the exact supplied, previously unconnected physical MEP connectors in the active project and passed reciprocal connector read-back.",
+                        "This verifies the submitted route and its two endpoint attachments only; the wider building system graph, all branches and connected equipment schedules are not verified.",
+                        "Only 90-degree internal bends are supported; tees, crosses, reducers, transitions, valves, accessories and hangers are not created.",
+                        "Hydraulic/airflow sizing, pressure loss, electrical calculations, clash analysis and code compliance are not performed.",
+                        "The route has not been independently saved, closed and reopened by this action."
+                    }
+                    : new[]
+                    {
+                        "This creates a connected, self-contained polyline route using native Revit Pipe, Duct, Conduit or CableTray elements and native 90-degree elbow fittings. It does not connect the route to equipment or a wider building network unless both explicit endpoint references are supplied.",
+                        "Only 90-degree bends are supported; tees, crosses, reducers, transitions, valves, accessories, hangers and equipment connections are not created without explicit endpoint references.",
+                        "Hydraulic/airflow sizing, pressure loss, electrical calculations, clash analysis and code compliance are not performed.",
+                        "The route has not been independently saved, closed and reopened by this action."
+                    },
                 saved = false, save_reopen = "not_performed"
             });
         }
