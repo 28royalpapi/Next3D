@@ -174,6 +174,38 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("NativeGeometrySnapshotStore.Read", self.window)
         self.assertIn("_lastViewportRenderKey", self.window)
 
+    def test_viewport_supports_view_only_camera_navigation_and_fit(self):
+        for markup in (
+            'MouseRightButtonDown="NativeViewportSurface_RightButtonDown"',
+            'MouseRightButtonUp="NativeViewportSurface_RightButtonUp"',
+            'MouseDown="NativeViewportSurface_MiddleButtonDown"',
+            'MouseUp="NativeViewportSurface_MiddleButtonUp"',
+            'MouseMove="NativeViewportSurface_MouseMove"',
+            'MouseWheel="NativeViewportSurface_MouseWheel"',
+            'Click="NativeViewportFit_Click"',
+            'Right-drag: orbit',
+            'Middle-drag: pan',
+        ):
+            self.assertIn(markup, self.xaml)
+        for behaviour in (
+            "_nativeViewportYawRadians",
+            "_nativeViewportPitchRadians",
+            "_nativeViewportZoom",
+            "_nativeViewportPanX",
+            "_nativeViewportPanY",
+            "NativeViewportSurface.CaptureMouse()",
+            "MouseButton.Middle",
+            "MouseButton.Right",
+            "Math.Clamp(_nativeViewportZoom * factor, 0.15, 12.0)",
+            "NativeViewportFit_Click",
+            "fitScale * _nativeViewportZoom",
+            "_nativeViewportPanX",
+            "_nativeViewportPanY",
+        ):
+            self.assertIn(behaviour, self.window)
+        # Mouse-down on a left-click selection must not start a pan gesture.
+        self.assertIn("if (e.ChangedButton != MouseButton.Middle) return;", self.window)
+
     def test_viewport_selection_is_bound_to_host_document_and_session(self):
         self.assertIn("RouteNativeViewportSelection", self.window)
         self.assertIn("host_version", self.window)
