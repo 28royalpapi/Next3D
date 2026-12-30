@@ -194,7 +194,7 @@ def _validate_structural_record(
     request = record.get("external_calculation_request")
     require(isinstance(request, dict),
             f"{rid}: external_calculation_request object is required")
-    summary = validate_structural_calculation_request(request, record=record, root=root)
+    summary = validate_structural_calculation_request(request, record=record)
 
     actions = record.get("proposed_actions")
     require(isinstance(actions, list) and actions == [],
