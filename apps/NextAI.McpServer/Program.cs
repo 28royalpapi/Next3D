@@ -1243,11 +1243,14 @@ internal static class Program
                 {
                     "Inspect the active Revit project and resolve exact Level, PipeType/PipingSystemType, DuctType/MechanicalSystemType, ConduitType and CableTrayType ElementIds.",
                     "Use confirmed route start/end/waypoints, units and floor datums; do not infer route coordinates from a schematic or screenshot.",
+                    "For bent Conduit/CableTray routes, select a live type whose IsWithFitting flag is true; a no-fitting type is only eligible for a straight two-point route.",
                     "Choose one native route kind and one route action per approved storey/discipline.",
                     "Require post-commit native element class, geometry, size, connector and fitting read-back before retaining a successful receipt."
                 },
                 approval_scope = "one separate user-approved route action per storey and discipline",
                 connector_and_elbow_readback_implemented_in_code = true,
+                electrical_bent_routes_require_is_with_fitting = true,
+                no_fitting_electrical_types_limited_to_straight_routes = true,
                 cross_storey_network_graph_verified = false,
                 connected_to_external_equipment_verified = false,
                 engineering_sizing_verified = false,
