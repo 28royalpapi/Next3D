@@ -956,6 +956,7 @@ public partial class MainWindow : Window
     private string? _selectedNativeHostId;
     private string? _selectedNativeDocumentId;
     private bool _nativeViewportIsometric;
+    private string _lastViewportRenderKey = string.Empty;
 
     private void NativeViewportSurface_SizeChanged(object sender, SizeChangedEventArgs e)
         => RefreshNativeViewport();
@@ -1003,12 +1004,15 @@ public partial class MainWindow : Window
         if (!IsLoaded || NativeViewportSurface.ActualWidth < 100 || NativeViewportSurface.ActualHeight < 100)
             return;
 
-        NativeViewportSurface.Children.Clear();
         string hostId = SelectedHostId();
         using JsonDocument? snapshot = NativeGeometrySnapshotStore.Read(hostId, maxAgeSeconds: 12);
         if (snapshot is null)
         {
-            NativeViewportSurface.Children.Add(new TextBlock
+            const string waitingKey = "waiting";
+            if (_lastViewportRenderKey != hostId + ":" + waitingKey)
+            {
+                NativeViewportSurface.Children.Clear();
+                NativeViewportSurface.Children.Add(new TextBlock
             {
                 Text = "LIVE NATIVE VIEWPORT\n\nWaiting for a fresh geometry snapshot from " +
                     (HostSelector.SelectedItem?.ToString() ?? hostId) +
@@ -1017,7 +1021,9 @@ public partial class MainWindow : Window
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
                 MaxWidth = Math.Max(260, NativeViewportSurface.ActualWidth - 72)
-            });
+                });
+                _lastViewportRenderKey = hostId + ":" + waitingKey;
+            }
             return;
         }
 
@@ -1025,6 +1031,14 @@ public partial class MainWindow : Window
         string documentId = ReadSnapshotString(root, "document_id");
         string hostVersion = ReadSnapshotString(root, "host_version");
         string sessionId = ReadSnapshotString(root, "session_id");
+        string capturedAt = ReadSnapshotString(root, "captured_at_utc");
+        string renderKey = string.Join("|", hostId, hostVersion, sessionId, documentId, capturedAt,
+            _nativeViewportIsometric ? "iso" : "plan",
+            NativeViewportSurface.ActualWidth.ToString("0.0", CultureInfo.InvariantCulture),
+            NativeViewportSurface.ActualHeight.ToString("0.0", CultureInfo.InvariantCulture),
+            _selectedNativeObjectId ?? "");
+        if (string.Equals(_lastViewportRenderKey, renderKey, StringComparison.Ordinal))
+            return;
         if (!string.Equals(_selectedNativeHostId, hostId, StringComparison.Ordinal) ||
             !string.Equals(_selectedNativeDocumentId, documentId, StringComparison.Ordinal))
         {
@@ -1039,6 +1053,7 @@ public partial class MainWindow : Window
         if (!double.IsFinite(mmPerUnit) || mmPerUnit <= 0)
             return;
 
+        NativeViewportSurface.Children.Clear();
         var primitives = new List<ViewportPrimitive>();
         if (!root.TryGetProperty("objects", out JsonElement objects) || objects.ValueKind != JsonValueKind.Array)
             return;
@@ -1148,6 +1163,7 @@ public partial class MainWindow : Window
                 TextWrapping = TextWrapping.Wrap,
                 MaxWidth = Math.Max(260, NativeViewportSurface.ActualWidth - 72)
             });
+            _lastViewportRenderKey = renderKey;
             return;
         }
 
@@ -1236,6 +1252,7 @@ public partial class MainWindow : Window
             Canvas.SetBottom(selectedLabel, 10);
             NativeViewportSurface.Children.Add(selectedLabel);
         }
+        _lastViewportRenderKey = renderKey;
     }
 
     private static string ReadSnapshotString(JsonElement value, string property)
