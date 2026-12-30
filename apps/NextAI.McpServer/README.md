@@ -130,3 +130,32 @@ The MCP proposal result is not a native execution receipt. The caller must use `
 - The `nextai.request_floor_plan` convenience route handles the shared single-storey rectangular-room contract. For multi-storey architecture, use `nextai.building_model_contract` and `nextai.request_building_model`; the latter compiles the shared intent into the exact host payload and approval-gated native builder. The host execution profile remains authoritative: AutoCAD is 2D-only in this route; Revit supports native slabs/openings/roof in 3D-massing mode but has 2D stair details only; FreeCAD creates native 3D stair solids; BIMCraft compiles its native command script. MEP is separately planned and its per-host/per-storey limitations must be checked before claiming coordinated services.
 - The model still needs a drawing-grounded action plan. MCP supplies tool discovery, handoff and receipts; it does not itself supply architectural reasoning or invent missing geometry.
 - No Kaggle dataset, Phase 3 training run or native desktop acceptance is implied by this MCP implementation.
+
+## BIMCraft MEP route contract (NextAI-local)
+
+The current BIMCraft command catalogue describes command parameters in prose rather than
+publishing a JSON Schema for every command. NextAI therefore carries a separate,
+versioned local contract at
+`adapters/universal-host/bimcraft-mep-command-contracts.v1.json`, pinned to the
+BIMCraft source revision recorded inside that file.
+
+The first executable native route contracts are:
+- **Electrical:** `wire`
+- **Mechanical:** `duct`
+- **Plumbing:** `pipe`
+
+The local schemas validate exact route points, per-storey level names for 2D paths,
+coordinate dimensional consistency, route offsets, valid justification, pipe slope
+constraints, duct roll values and the allowed parameter set. Immediately before a
+write, NextAI rechecks that the connected BIMCraft project still advertises that
+command as an undoable edit and that its live command description matches the
+pinned parameter contract. The generic live `bimcraft.execute` schema is also
+validated. Batch scripts are dry-run validated before their approved atomic execution.
+
+These are **NextAI-authored parameter schemas derived from the pinned BIMCraft
+implementation**, not JSON Schemas published by BIMCraft itself. They create native
+route elements; they do not prove that the resulting wires, ducts or pipes form a
+connected, clashing-free engineering network. BIMCraft network inspection is a
+separate post-route check. Cable sizing, circuit protection, duct/pipe sizing,
+equipment calculations, code compliance and cross-level network coordination are
+not claimed by this first route contract.
