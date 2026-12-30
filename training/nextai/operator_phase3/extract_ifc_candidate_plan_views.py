@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import tempfile
 import sys
 import urllib.parse
@@ -273,6 +274,147 @@ def _distribution_system_catalogue(model):
         ),
     }
 
+
+def _distribution_system_members(model, system_id: int | str) -> dict[str, Any]:
+    """Resolve one exact IFC system and its group members/connectivity graph.
+
+    IFC relationship counts describe the source model only. They are not a
+    certification of flow continuity, equipment connection, sizing or design.
+    """
+    if isinstance(system_id, bool):
+        raise ValueError("IFC system selection must be a positive STEP entity id.")
+    try:
+        requested_id = int(system_id)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("IFC system selection must be a positive STEP entity id.") from exc
+    if requested_id <= 0:
+        raise ValueError("IFC system selection must be a positive STEP entity id.")
+
+    system_type_used = None
+    systems_found = []
+    for candidate_type in ("IfcDistributionSystem", "IfcSystem"):
+        systems_found = _safe_by_type(model, candidate_type)
+        if systems_found:
+            system_type_used = candidate_type
+            break
+    if system_type_used is None:
+        raise ValueError("The selected IFC schema exposes no IfcDistributionSystem/IfcSystem entities.")
+
+    matches = [system for system in systems_found if int(system.id()) == requested_id]
+    if len(matches) != 1:
+        raise ValueError(
+            f"Expected exactly one IFC system with STEP id {requested_id}; found {len(matches)}."
+        )
+    system = matches[0]
+
+    members_by_id: dict[int, Any] = {}
+    for relation in _safe_by_type(model, "IfcRelAssignsToGroup"):
+        group = getattr(relation, "RelatingGroup", None)
+        if group is None or int(group.id()) != requested_id:
+            continue
+        for member in list(getattr(relation, "RelatedObjects", None) or []):
+            members_by_id[int(member.id())] = member
+
+    member_ids = set(members_by_id)
+    ports = {
+        entity_id for entity_id, member in members_by_id.items()
+        if getattr(member, "is_a", lambda: "")() == "IfcDistributionPort"
+    }
+    parent = {entity_id: entity_id for entity_id in member_ids}
+    component_size = {entity_id: 1 for entity_id in member_ids}
+
+    def find(entity_id: int) -> int:
+        while parent[entity_id] != entity_id:
+            parent[entity_id] = parent[parent[entity_id]]
+            entity_id = parent[entity_id]
+        return entity_id
+
+    def union(first: Any, second: Any) -> bool:
+        if first is None or second is None:
+            return False
+        try:
+            a, b = int(first.id()), int(second.id())
+        except (AttributeError, TypeError, ValueError):
+            return False
+        if a not in parent or b not in parent:
+            return False
+        root_a, root_b = find(a), find(b)
+        if root_a == root_b:
+            return False
+        if component_size[root_a] < component_size[root_b]:
+            root_a, root_b = root_b, root_a
+        parent[root_b] = root_a
+        component_size[root_a] += component_size[root_b]
+        return True
+
+    port_port_edges = 0
+    for relation in _safe_by_type(model, "IfcRelConnectsPorts"):
+        first = getattr(relation, "RelatingPort", None)
+        second = getattr(relation, "RelatedPort", None)
+        if first is not None and second is not None:
+            try:
+                if int(first.id()) in ports and int(second.id()) in ports and union(first, second):
+                    port_port_edges += 1
+            except (AttributeError, TypeError, ValueError):
+                continue
+
+    port_to_element_edges = 0
+    for relation in _safe_by_type(model, "IfcRelConnectsPortToElement"):
+        port = getattr(relation, "RelatingPort", None)
+        element = getattr(relation, "RelatedElement", None)
+        if port is not None and element is not None:
+            try:
+                if int(port.id()) in ports and int(element.id()) in member_ids and union(port, element):
+                    port_to_element_edges += 1
+            except (AttributeError, TypeError, ValueError):
+                continue
+
+    roots = {find(entity_id) for entity_id in member_ids}
+    type_counts: dict[str, int] = defaultdict(int)
+    for member in members_by_id.values():
+        try:
+            type_counts[member.is_a()] += 1
+        except Exception:
+            type_counts["Unknown"] += 1
+    return {
+        "system": system,
+        "system_id": requested_id,
+        "system_entity_type": system_type_used,
+        "members": list(members_by_id.values()),
+        "member_ids": member_ids,
+        "member_entity_type_counts": dict(sorted(type_counts.items())),
+        "system_port_count": len(ports),
+        "connected_port_pair_count": port_port_edges,
+        "port_to_element_relation_count": port_to_element_edges,
+        "connectivity_graph_node_count": len(member_ids),
+        "connectivity_graph_edge_count": port_port_edges + port_to_element_edges,
+        "connectivity_graph_component_count": len(roots),
+        "connectivity_graph_largest_component_node_count": max(component_size.values(), default=0),
+        "connectivity_scope": (
+            "IFC group membership and port relationships within this named system only; "
+            "not a certification of flow continuity, network completeness, sizing, balancing or engineering correctness."
+        ),
+    }
+
+
+def _system_mep_products(storey_products: list[Any], system_member_ids: set[int]) -> list[Any]:
+    """Return only storey-contained MEP products assigned to one selected IFC system."""
+    selected = []
+    for product in storey_products:
+        try:
+            entity_id = int(product.id())
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if entity_id in system_member_ids and _is_mep_product(product):
+            selected.append(product)
+    return selected
+
+
+def _system_slug(name: str | None, system_id: int) -> str:
+    value = re.sub(r"[^a-z0-9]+", "-", (name or "").casefold()).strip("-")
+    return (value[:48].strip("-") or f"system-{system_id}")
+
+
 def _is_mep_product(product) -> bool:
     """Match IFC4 MEP subclasses, not only generic IFC2X3 flow entity names."""
     try:
@@ -501,6 +643,7 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
         raise ValueError(f"Candidate {candidate_id} has no immutable source revision")
 
     results = []
+    system_views = []
     source_model_summaries = []
     architecture_segments_by_storey: dict[str, list[Any]] = {}
     architecture_sha256_by_storey: dict[str, str] = {}
@@ -543,6 +686,14 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
             if source_discipline != "architecture":
                 source_model_summary["distribution_systems"] = _distribution_system_catalogue(model)
             source_model_summaries.append(source_model_summary)
+
+            # Optional, explicit system STEP ids are pinned in the source registry.
+            # This keeps the broad discipline views intact while adding focused
+            # single-system diagnostics for sources with usable IFC group semantics.
+            selected_systems = []
+            for configured_id in candidate.get("system_view_ids_by_file", {}).get(file_name, []):
+                selected_systems.append(_distribution_system_members(model, configured_id))
+
             for storey_id, storey in sorted(storeys.items(), key=lambda item: float(item[1].Elevation or 0.0)):
                 products = assignments.get(storey_id, [])
                 if not products:
@@ -639,6 +790,121 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
                     "review_status": "PENDING_HUMAN_VISUAL_REVIEW",
                 })
 
+                for selected_system in selected_systems:
+                    system = selected_system["system"]
+                    system_id = selected_system["system_id"]
+                    system_name = getattr(system, "Name", None) or f"System {system_id}"
+                    system_object_type = getattr(system, "ObjectType", None)
+                    system_products = _system_mep_products(
+                        products, selected_system["member_ids"]
+                    )
+                    system_slug = _system_slug(system_name, system_id)
+                    storey_slug = storey.Name.strip().lower().replace(" ", "-")
+                    image_stem = f"mep-system-{system_id}-{system_slug}-{storey_slug}"
+                    system_record = {
+                        "file": file_name,
+                        "discipline": display_discipline,
+                        "source_discipline": source_discipline,
+                        "source_sha256": source_digest,
+                        "ifc_schema": getattr(model, "schema", None),
+                        "system_id": system_id,
+                        "system_entity_type": selected_system["system_entity_type"],
+                        "system_name": system_name,
+                        "system_object_type": system_object_type,
+                        "system_member_count": len(selected_system["members"]),
+                        "system_member_entity_type_counts": selected_system["member_entity_type_counts"],
+                        "system_port_count": selected_system["system_port_count"],
+                        "connected_port_pair_count": selected_system["connected_port_pair_count"],
+                        "port_to_element_relation_count": selected_system["port_to_element_relation_count"],
+                        "connectivity_graph_node_count": selected_system["connectivity_graph_node_count"],
+                        "connectivity_graph_edge_count": selected_system["connectivity_graph_edge_count"],
+                        "connectivity_graph_component_count": selected_system["connectivity_graph_component_count"],
+                        "connectivity_graph_largest_component_node_count": selected_system["connectivity_graph_largest_component_node_count"],
+                        "connectivity_scope": selected_system["connectivity_scope"],
+                        "storey": storey.Name,
+                        "storey_elevation_m": _elevation_to_metres(storey.Elevation, length_unit_scale),
+                        "system_storey_mep_product_count": len(system_products),
+                        "view_mode": None,
+                        "segment_count": 0,
+                        "xy_bounds_m": None,
+                        "view_png": None,
+                        "view_svg": None,
+                        "context_view_png": None,
+                        "context_view_svg": None,
+                        "view_status": "NO_SYSTEM_MEMBERS_ON_STOREY" if not system_products else "PENDING_GEOMETRY",
+                        "geometry_success_count": 0,
+                        "geometry_skipped_count": 0,
+                        "accepted_product_type_counts": {},
+                        "coordinate_frame": "IFC_WORLD_COORDINATES_SI_METRES",
+                        "training_eligible": False,
+                        "review_status": "PENDING_HUMAN_VISUAL_REVIEW",
+                    }
+                    if system_products:
+                        system_detail = _geometry_for_storey(
+                            ifcopenshell, model, system_products, storey, "mep",
+                            length_unit_scale,
+                            view_mode_override=candidate.get("view_mode_by_file", {}).get(file_name),
+                        )
+                        system_record.update({
+                            "view_mode": system_detail["mode"],
+                            "segment_count": len(system_detail["segments"]),
+                            "xy_bounds_m": _segments_xy_bounds_m(system_detail["segments"]),
+                            "geometry_success_count": system_detail["geometry_success_count"],
+                            "geometry_skipped_count": len(system_detail["geometry_skipped"]),
+                            "geometry_skipped_sample": system_detail["geometry_skipped"][:30],
+                            "accepted_product_type_counts": system_detail["accepted_product_type_counts"],
+                        })
+                        system_renderable = bool(system_detail["segments"])
+                        system_record["view_status"] = (
+                            "RENDERED_SYSTEM_REVIEW_CANDIDATE"
+                            if system_renderable else "NO_RENDERABLE_SYSTEM_GEOMETRY"
+                        )
+                        if system_renderable:
+                            system_discipline = f"mep-system-{system_id}"
+                            system_png = output / f"{image_stem}.png"
+                            system_svg = output / f"{image_stem}.svg"
+                            _render_view(
+                                system_png, system_svg,
+                                title=(
+                                    f"IFC system {system_name} ({system_object_type or 'type not stated'}) "
+                                    f"— source system {system_id}"
+                                ),
+                                discipline=system_discipline,
+                                storey_name=storey.Name.strip(),
+                                elevation_m=_elevation_to_metres(storey.Elevation, length_unit_scale),
+                                source_sha256=source_digest,
+                                segments=system_detail["segments"],
+                                labels=[],
+                            )
+                            system_record["view_png"] = system_png.name
+                            system_record["view_svg"] = system_svg.name
+                            if candidate.get("architecture_context_overlay") and source_discipline != "architecture":
+                                system_background = architecture_segments_by_storey.get(storey.Name)
+                                system_background_sha = architecture_sha256_by_storey.get(storey.Name)
+                                if system_background:
+                                    context_png = output / f"{image_stem}-with-architecture-context.png"
+                                    context_svg = output / f"{image_stem}-with-architecture-context.svg"
+                                    _render_view(
+                                        context_png, context_svg,
+                                        title=(
+                                            f"IFC system {system_name} with architecture context "
+                                            f"— source system {system_id}"
+                                        ),
+                                        discipline=system_discipline,
+                                        storey_name=storey.Name.strip(),
+                                        elevation_m=_elevation_to_metres(storey.Elevation, length_unit_scale),
+                                        source_sha256=source_digest,
+                                        segments=system_detail["segments"],
+                                        labels=[],
+                                        background_segments=system_background,
+                                        background_sha256=system_background_sha,
+                                    )
+                                    system_record["context_view_png"] = context_png.name
+                                    system_record["context_view_svg"] = context_svg.name
+                                    system_record["architecture_context_sha256"] = system_background_sha
+                                    system_record["architecture_context_status"] = "RENDERED_DIAGNOSTIC_OVERLAY"
+                    system_views.append(system_record)
+
     rendered_view_count = sum(1 for view in results if view.get("view_status") == "RENDERED_REVIEW_CANDIDATE")
     nonrenderable_view_count = sum(1 for view in results if view.get("view_status") == "NO_RENDERABLE_GEOMETRY")
     report = {
@@ -655,6 +921,11 @@ def extract_views(registry: dict[str, Any], candidate_id: str, output: Path) -> 
         "nonrenderable_view_count": nonrenderable_view_count,
         "source_models": source_model_summaries,
         "views": results,
+        "system_views": system_views,
+        "system_view_count": len(system_views),
+        "rendered_system_view_count": sum(
+            1 for view in system_views if view.get("view_status") == "RENDERED_SYSTEM_REVIEW_CANDIDATE"
+        ),
         "positive_training_eligible": False,
         "not_proven": [
             "The generated views are projections of model geometry and are not the source author's original 2D drawing sheets.",
@@ -679,6 +950,21 @@ def main() -> int:
         "candidate_id": result["candidate_id"],
         "ifcopenshell_version": result["ifcopenshell_version"],
         "view_count": len(result["views"]),
+        "system_view_count": len(result.get("system_views", [])),
+        "rendered_system_view_count": result.get("rendered_system_view_count", 0),
+        "system_views": [
+            {
+                "file": view["file"],
+                "system_id": view["system_id"],
+                "system_name": view["system_name"],
+                "storey": view["storey"],
+                "status": view["view_status"],
+                "segments": view["segment_count"],
+                "png": view["view_png"],
+                "context_view_png": view.get("context_view_png"),
+            }
+            for view in result.get("system_views", [])
+        ],
         "views": [
             {
                 "discipline": view["discipline"],
