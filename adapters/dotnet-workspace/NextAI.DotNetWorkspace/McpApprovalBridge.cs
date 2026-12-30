@@ -367,6 +367,14 @@ public static class McpApprovalBridge
                     throw new InvalidDataException("The approved MCP sequence contains an invalid number of operations.");
                 requestId = RequiredString(root, "request_id");
                 actionsJson = actions.GetRawText();
+                WriteResult(requestId, new
+                {
+                    request_id = requestId,
+                    status = "executing_native_sequence",
+                    host_id = host,
+                    action_count = actions.GetArrayLength(),
+                    message = "NextAI Desktop is executing the approved sequence serially and waiting for verified native receipts."
+                });
                 return true;
             }
             catch
