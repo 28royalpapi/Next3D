@@ -537,7 +537,8 @@
       "candidate_kaggle_notebook_and_resume_receipt": "NOT_YET_IMPLEMENTED",
       "reviewed_source_records_and_images": "NOT_YET_ASSEMBLED",
       "multi_discipline_code_basis_contract": "IMPLEMENTED_SCHEMA_REGISTRY_AND_VALIDATOR; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",
-      "engineering_discipline_code_basis_contract": "SCHEMA_REGISTRY_VALIDATOR_AND_CURRICULUM_IMPLEMENTED; SFT_INTEGRATION_NOT_YET_IMPLEMENTED"
+      "engineering_discipline_code_basis_contract": "SCHEMA_REGISTRY_VALIDATOR_AND_CURRICULUM_IMPLEMENTED; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",
+      "cross_discipline_drawing_curriculum": "IMPLEMENTED_AS_CURRICULUM; SOURCE_RECORDS_AND_ALL_FAMILY_SFT_NOT_YET_ASSEMBLED"
     },
     "evidence_boundary": [
       "The structural result validator checks source/request/provider/code/member binding and completeness; it does not prove mathematical engineering correctness.",
@@ -582,5 +583,6 @@
       "The code-basis validator does not certify compliance and never authorizes native mutation."
     ],
     "curriculum": "training/nextai/operator_phase3/NEXTAI_MULTIDISCIPLINE_CODE_BASIS_CURRICULUM.v1.json"
-  }
+  },
+  "discipline_drawing_curriculum": "training/nextai/operator_phase3/NEXTAI_CROSS_DISCIPLINE_DRAWING_CURRICULUM.v1.json"
 }
