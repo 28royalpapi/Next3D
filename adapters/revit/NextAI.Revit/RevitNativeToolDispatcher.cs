@@ -1363,9 +1363,9 @@ internal static class RevitNativeToolDispatcher
                 diameter.Set(UnitUtils.ConvertToInternalUnits(requestedDiameterMm, UnitTypeId.Millimeters));
                 created = pipe;
             }
-            else
+            else if (routeKind == "duct")
             {
-                Duct duct = Duct.Create(document, systemTypeId, curveTypeId, levelId, start, end);
+                Duct duct = Duct.Create(document, systemTypeId!, curveTypeId, levelId, start, end);
                 Parameter width = duct.get_Parameter(BuiltInParameter.RBS_CURVE_WIDTH_PARAM)
                     ?? throw new InvalidOperationException("Revit Duct has no writable width parameter.");
                 Parameter height = duct.get_Parameter(BuiltInParameter.RBS_CURVE_HEIGHT_PARAM)
@@ -1375,6 +1375,29 @@ internal static class RevitNativeToolDispatcher
                 width.Set(UnitUtils.ConvertToInternalUnits(requestedWidthMm, UnitTypeId.Millimeters));
                 height.Set(UnitUtils.ConvertToInternalUnits(requestedHeightMm, UnitTypeId.Millimeters));
                 created = duct;
+            }
+            else if (routeKind == "conduit")
+            {
+                Conduit conduit = Conduit.Create(document, curveTypeId, start, end, levelId);
+                Parameter diameter = conduit.get_Parameter(BuiltInParameter.RBS_CONDUIT_DIAMETER_PARAM)
+                    ?? throw new InvalidOperationException("Revit Conduit has no diameter parameter.");
+                if (diameter.IsReadOnly)
+                    throw new InvalidOperationException("The loaded Revit ConduitType does not permit diameter changes.");
+                diameter.Set(UnitUtils.ConvertToInternalUnits(requestedDiameterMm, UnitTypeId.Millimeters));
+                created = conduit;
+            }
+            else
+            {
+                CableTray tray = CableTray.Create(document, curveTypeId, start, end, levelId);
+                Parameter width = tray.get_Parameter(BuiltInParameter.RBS_CABLETRAY_WIDTH_PARAM)
+                    ?? throw new InvalidOperationException("Revit CableTray has no width parameter.");
+                Parameter height = tray.get_Parameter(BuiltInParameter.RBS_CABLETRAY_HEIGHT_PARAM)
+                    ?? throw new InvalidOperationException("Revit CableTray has no height parameter.");
+                if (width.IsReadOnly || height.IsReadOnly)
+                    throw new InvalidOperationException("The loaded Revit CableTrayType does not permit width/height changes.");
+                width.Set(UnitUtils.ConvertToInternalUnits(requestedWidthMm, UnitTypeId.Millimeters));
+                height.Set(UnitUtils.ConvertToInternalUnits(requestedHeightMm, UnitTypeId.Millimeters));
+                created = tray;
             }
 
             if (label.Length > 0)
