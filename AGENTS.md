@@ -6,7 +6,7 @@ This repository contains the continuing Next3D / NextAI programme. Keep both del
 
 1. The Windows standalone NextAI engineering workspace and its native connectors.
 2. The separate Phase 3 Kaggle multimodal planning-supervision training programme, preserving the verified Phase 2 adapter lineage and the exact 6,000-step Phase 3 planning-training target.
-3. NextAI structural design and 4D construction, built into the NextAI workspace and MCP system. ASTER is a retired working label, not a product, app, model or separate top-level module. Do not create/train a second large structural foundation model: the user-selected external reasoning model returns a structured draft; NextAI enforces input/output patterns, validates completeness/provenance, prepares native 3D drawing intent and manages construction-linked 4D scheduling and visualization.
+3. NextAI structural design and 4D construction, built into the NextAI workspace and MCP system. There is no separate structural-design product, app, model or top-level module. Do not create/train a second large structural foundation model: the user-selected external reasoning model returns a structured draft; NextAI enforces input/output patterns, validates completeness/provenance, prepares native 3D drawing intent and manages construction-linked 4D scheduling and visualization.
 
 The target native applications for this NextAI operator work are **AutoCAD, Revit, FreeCAD and BIMCraft**. Do not substitute a separate CAD engine for the native host applications. The host application remains authoritative for the drawing/model it creates and stores.
 
