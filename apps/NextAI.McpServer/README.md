@@ -67,7 +67,8 @@ This setup has an outbound dependency on OpenAI for the tunnel and ChatGPT reaso
 | `nextai.preview_sketch_geometry` | Calibrate and snap supplied vector strokes into millimetre geometry with topology warnings. Returns a review-only preview; it does not inspect pixels or execute native geometry. |
 | `nextai.request_floor_plan` | Submit a full floor-plan JSON to the exact live `<host>.create_floor_plan` tool for local Windows approval. |
 | `nextai.request_native_action` | Propose one exact live native tool call for local Windows approval. |
-| `nextai.action_status` | Check whether a proposal is awaiting approval, rejected, queued or has a native receipt. |
+| `nextai.request_native_action_sequence` | Propose 1–24 exact live typed native operations for one Windows approval; Desktop executes serially and stops on the first missing/failed verified receipt. The sequence is not atomic. |
+| `nextai.action_status` | Check whether a single action or drawing sequence is awaiting approval, approved/ready, executing, rejected/blocked, failed or succeeded. |
 | `nextai.recent_native_receipts` | Read recent successful receipts for the active native document. |
 
 The shared building-model intent schema is versioned at `adapters/universal-host/building-model-intent.schema.v1.json`, embedded into the MCP server, and returned by `nextai.building_model_contract`. The companion Python validator checks multi-storey coordination, vertical circulation, 3D intent and the explicit uncertainty register; a valid planning payload still does not execute native geometry.
