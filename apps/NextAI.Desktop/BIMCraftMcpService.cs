@@ -1231,6 +1231,18 @@ public sealed class BIMCraftMcpService : IDisposable
         string explicitId = FindDocumentIdentity(context, 0);
         if (!string.IsNullOrWhiteSpace(explicitId))
             return "bimcraft:" + contextTool + ":" + explicitId;
+
+        // desktop_context is deliberately dynamic: selection and active_view
+        // change when the user or agent navigates. They are not document identity.
+        // Use the connected desktop's stable project label instead of hashing the
+        // complete response, which would otherwise make every native selection
+        // appear to be a project switch.
+        if (contextTool == "desktop_context" &&
+            context.TryGetProperty("project", out JsonElement projectNode) &&
+            projectNode.ValueKind == JsonValueKind.String &&
+            !string.IsNullOrWhiteSpace(projectNode.GetString()))
+            return "bimcraft:desktop_context:project:" + projectNode.GetString()!.Trim();
+
         using SHA256 sha = SHA256.Create();
         byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(context.GetRawText()));
         return "bimcraft:" + contextTool + ":sha256:" +
@@ -1270,6 +1282,8 @@ public sealed class BIMCraftMcpService : IDisposable
         string requestId, string operationId, string activeDocument, JsonElement arguments)
     {
         JsonElement context = CallTool("desktop_show", arguments.Clone());
+        if (!string.Equals(ResolveActiveDocumentId(), activeDocument, StringComparison.Ordinal))
+            throw new InvalidOperationException("The active BIMCraft project changed while desktop_show was navigating or selecting.");
         if (IndicatesFailure(context) ||
             !context.TryGetProperty("selection", out JsonElement selection) ||
             selection.ValueKind != JsonValueKind.Array ||
@@ -1965,6 +1979,8 @@ public sealed class BIMCraftMcpService : IDisposable
             activeView.ValueKind != JsonValueKind.Object)
             throw new InvalidOperationException(
                 "BIMCraft reports the element as selected but did not return an active native view; UI-selection verification is incomplete.");
+        if (!string.Equals(ResolveActiveDocumentId(), _activeDocumentId, StringComparison.Ordinal))
+            throw new InvalidOperationException("The BIMCraft project changed while native desktop selection was being applied.");
 
         WriteHeartbeat(true);
     }
