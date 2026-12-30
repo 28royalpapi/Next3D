@@ -41,16 +41,16 @@ NextAI has moved beyond a workspace-only concept. The repository now contains a 
 
 The repository now also contains a 3,000-optimizer-step Qwen3.5-0.8B candidate exported as a Q4_K_M language model plus a Q8_0 vision projector. The platform-specific `llama-server` runtime is packaged under `runtime/NextAI`; the launcher validates its manifest and hashes, then starts it locally at `127.0.0.1:8001` as `next3d-nextai`, with no API key or cloud fallback. Install the matching `nextai-runtime-Linux`, `nextai-runtime-Windows` or `nextai-runtime-macOS` Actions artifact beside the launcher so that `runtime/NextAI` is present in the Next3D root. The automated NextCAD and Next BIM inference smoke checks have not passed yet, so this is a candidate for local/manual testing—not an accepted autonomous engineering operator. The current three-OS native build, round-trip and remaining test results are recorded in [BUILD_STATUS.md](BUILD_STATUS.md).
 
-## ASTER — structural engineering and 4D construction
+## NextAI structural design and 4D construction
 
-ASTER reuses the NextAI workspace and four native hosts. It does not train a second large structural model: the user selects an external calculation model, ASTER enforces the structural brief/result pattern, and NextAI prepares native drawing actions using the actual host tools and approval/receipt path.
+Structural design and construction planning are built into the NextAI engineering system inside Next3D. NextAI reads the active building model and its architectural/MEP context in AutoCAD, Revit, FreeCAD or BIMCraft. A user-selected external reasoning model performs the requested structural calculations; NextAI validates the brief, exact code profile, provider/model binding, calculation completeness, checks, reinforcement geometry and provenance before preparing approval-gated native drawing actions.
 
-- [ASTER product and structural rules](docs/aster/ASTER_PRODUCT_AND_STRUCTURAL_RULES.md)
-- [ASTER implementation and limitations](apps/ASTER/README.md)
-- [ASTER cinematic 4D scene builder](apps/ASTER/4d/README.md)
-- [ASTER structural planning curriculum](training/nextai/operator_phase3/ASTER_STRUCTURAL_PLANNING_CURRICULUM.v1.json)
+- [NextAI structural design and 4D rules](docs/next-ai/STRUCTURAL_DESIGN_AND_4D.md)
+- [Structural-design implementation boundaries](apps/NextAI/STRUCTURAL_DESIGN.md)
+- [NextAI 4D scene builder](apps/NextAI/4d/README.md)
+- [NextAI structural planning curriculum](training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json)
 
-The first MCP slice validates reinforced-concrete structural briefs, candidate calculation completeness, reinforcement layouts, drawing-sheet registers and crew/equipment-linked CPM schedules. It does not yet create native structural/rebar objects in the four hosts, independently solve/approve structural designs or issue for construction. The Blender scene is a separate hash-verified presentation export; it does not replace a native project.
+The current workflow checks reinforced-concrete briefs, external calculation candidates, reinforcement paths, drawing-sheet registers and crew/equipment-linked CPM schedules. It does not yet create or accept native structural/rebar objects across all four installed hosts, independently verify a structural calculation, or issue construction drawings. The Blender output is a separate hash-verified 4D presentation, not a replacement for the native project.
 
 ## Selector
 

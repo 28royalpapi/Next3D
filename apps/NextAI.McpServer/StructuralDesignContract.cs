@@ -9,10 +9,10 @@ using System.Text.Json;
 namespace NextAI.McpServer;
 
 /// <summary>
-/// ASTER workflow gate for external structural reasoning and native drawing intent.
+/// NextAI structural design workflow gate for external structural reasoning and native drawing intent.
 /// This validates completeness and provenance; it is not a structural solver.
 /// </summary>
-internal static class AsterContract
+internal static class StructuralDesignContract
 {
     private static readonly HashSet<string> Hosts = new(StringComparer.Ordinal)
         { "autocad", "revit", "freecad", "bimcraft" };
@@ -109,8 +109,8 @@ internal static class AsterContract
 
     public static object WorkflowContract() => new
     {
-        schema_version = "aster.structural-workflow.v1",
-        objective = "The external model calculates; ASTER enforces the structural workflow and prepares native drawing intent.",
+        schema_version = "nextai.structural-workflow.v1",
+        objective = "The external model calculates; NextAI structural design enforces the structural workflow and prepares native drawing intent.",
         supported_hosts = new[] { "autocad", "revit", "freecad", "bimcraft" },
         building_types = BuildingTypes.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
         supported_structural_systems_v1 = new[] { "reinforced_concrete_frame", "reinforced_concrete_wall" },
@@ -124,7 +124,7 @@ internal static class AsterContract
             required_reported_checks = p.Value.Checks,
             drawing_outputs = p.Value.Sheets
         }).ToArray(),
-        two_way_slab_rule = "A two-way slab must report Mx+, Mx-, My+, My- and top/bottom reinforcement in X and Y. Supports, continuity, openings, loads and selected code determine values; ASTER does not prescribe bar size or spacing.",
+        two_way_slab_rule = "A two-way slab must report Mx+, Mx-, My+, My- and top/bottom reinforcement in X and Y. Supports, continuity, openings, loads and selected code determine values; NextAI structural design does not prescribe bar size or spacing.",
         code_profiles = new[]
         {
             new { id = "eurocode2-2023", title = "BS EN 1992-1-1:2023 / Eurocode 2", status = "listed_edition_profile", national_annex_required = true, legacy_justification_required = false },
@@ -146,7 +146,7 @@ internal static class AsterContract
         if (!BuildingTypes.Contains(Text(project, "building_type")))
             errors.Add("project.building_type must be explicitly selected.");
         if (!new[] { "reinforced_concrete_frame", "reinforced_concrete_wall" }.Contains(Text(project, "structural_system"), StringComparer.Ordinal))
-            errors.Add("ASTER v1 supports reinforced-concrete frame/wall workflows only; other systems are blocked, not approximated.");
+            errors.Add("NextAI structural design v1 supports reinforced-concrete frame/wall workflows only; other systems are blocked, not approximated.");
         if (string.IsNullOrWhiteSpace(Text(project, "intended_use")))
             errors.Add("project.intended_use/occupancy is required.");
 
@@ -405,10 +405,23 @@ internal static class AsterContract
             {
                 var item = Child(checks, check);
                 var status = Text(item, "status");
-                if (status != "reported_pass" && status != "reported_fail" && status != "not_checked")
-                    errors.Add(id + ": missing check disposition " + check);
-                if (status == "reported_pass" && string.IsNullOrWhiteSpace(Text(item, "evidence_ref")))
-                    errors.Add(id + ": reported PASS requires calculation evidence_ref for " + check);
+                if (status == "reported_pass")
+                {
+                    if (string.IsNullOrWhiteSpace(Text(item, "evidence_ref")))
+                        errors.Add(id + ": reported PASS requires calculation evidence_ref for " + check);
+                }
+                else if (status == "reported_fail")
+                {
+                    errors.Add(id + ": required structural check reported FAIL: " + check);
+                }
+                else if (status == "not_checked")
+                {
+                    errors.Add(id + ": required structural check is NOT CHECKED: " + check);
+                }
+                else
+                {
+                    errors.Add(id + ": missing or invalid check disposition " + check);
+                }
             }
 
             if (type == "slab")
@@ -509,7 +522,7 @@ internal static class AsterContract
         return new
         {
             status = "native_structural_drawing_intent_prepared",
-            schema_version = "aster.native-structural-drawing-intent.v1",
+            schema_version = "nextai.native-structural-drawing-intent.v1",
             target_host = host,
             source_candidate_sha256 = Hash(candidateJson),
             native_model_document_sha256 = Text(Child(Child(briefDoc.RootElement, "project"), "native_model"), "document_sha256"),

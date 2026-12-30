@@ -136,7 +136,7 @@ internal static class Program
                     "For general geometry designs, call nextai.inspect_geometry_design after preparing the contract; it checks coordinate frames, references, assumptions and requested live capabilities without authorising writes. " +
                     "For general 3D primitive design tasks, call nextai.geometry_design_contract, prepare a complete nextai.geometry-design-intent.v1 document, call nextai.compile_geometry_design, then submit only its returned actions to nextai.request_native_action_sequence. " +
                     "Do not use the primitive compiler for unsupported curves, feature graphs, constraints or dimensions; report those limitations and use exact live native tools or ask for clarification. " +
-                    "For structural work, call nextai.aster_structural_contract, validate the native building/design brief with nextai.aster_validate_design_brief, send only the user-consented context to the explicitly selected external model, validate its draft with nextai.aster_validate_calculation_candidate, then prepare the host-neutral 3D reinforcement/member intent with nextai.aster_prepare_native_drawing_intent and the sheet set with nextai.aster_build_structural_sheet_register. Use only exact live host tools and submit any native drawing sequence through nextai.request_native_action_sequence for local Windows approval; the external model cannot approve itself. For construction sequencing, use nextai.aster_build_4d_schedule and preserve the native element IDs. " +
+                    "For structural work, call nextai.structural_workflow_contract, validate the native building/design brief with nextai.validate_structural_design_brief, send only the user-consented context to the explicitly selected external model, validate its draft with nextai.validate_structural_calculation_candidate, then prepare the host-neutral 3D reinforcement/member intent with nextai.prepare_structural_drawing_intent and the sheet set with nextai.build_structural_sheet_register. Use only exact live host tools and submit any native drawing sequence through nextai.request_native_action_sequence for local Windows approval; the external model cannot approve itself. For construction sequencing, use nextai.build_4d_construction_schedule and preserve the native element IDs. " +
                     "For non-building CAD/product/part tasks, first call nextai.geometry_design_contract, decompose the concept into measurable primitives and ordered features, then inspect nextai.native_capability_catalog and use only exact live native tools. " +
                     "A preview is not a native drawing receipt. Native writes require explicit approval in the local NextAI Desktop application."
             });
@@ -614,15 +614,15 @@ internal static class Program
             },
             new
             {
-                name = "nextai.aster_structural_contract",
-                title = "Get ASTER structural design rules",
+                name = "nextai.structural_workflow_contract",
+                title = "Get NextAI structural design structural design rules",
                 description = "Return the mandatory structural workflow, scope patterns, input requirements, reinforcement groups, code-profile selectors and four-host drawing boundary. It contains no design sizes or calculated values.",
                 inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
             },
             new
             {
-                name = "nextai.aster_validate_design_brief",
+                name = "nextai.validate_structural_design_brief",
                 title = "Check a structural design brief before external reasoning",
                 description = "Read-only validation of the actual host/document snapshot, native levels, building type, measured footprint/spans, structural system, selected code/edition, loads, materials, external provider/model and explicit data-sharing consent. Foundation/retaining scopes require engineer-reviewed soil-report inputs with source hash, page, unit and test-method provenance. Does not call a cloud model or mutate the native project.",
                 inputSchema = new
@@ -636,7 +636,7 @@ internal static class Program
             },
             new
             {
-                name = "nextai.aster_validate_calculation_candidate",
+                name = "nextai.validate_structural_calculation_candidate",
                 title = "Check a returned structural calculation package",
                 description = "Validate an external model's draft structural package against the original brief, provider/model identity, native document hash, code-basis hash, requested scopes, member inputs, unit-bearing effects/checks, four two-way-slab moment regions and complete 3D reinforcement paths/layouts. Reports structural completeness only, never solver correctness, code compliance or professional approval.",
                 inputSchema = new
@@ -654,7 +654,7 @@ internal static class Program
             },
             new
             {
-                name = "nextai.aster_prepare_native_drawing_intent",
+                name = "nextai.prepare_structural_drawing_intent",
                 title = "Prepare 3D structural member and reinforcement drawing intent",
                 description = "Convert a structurally complete draft candidate into a host-neutral package of structural members and 3D bar centre-lines in millimetres, linked to the selected host and document. This is not yet a native CAD mutation. Discover exact live structural/rebar tools; if the host cannot create the required 3D geometry, block the operation. Any compiled sequence still requires nextai.request_native_action_sequence and Windows approval.",
                 inputSchema = new
@@ -673,7 +673,7 @@ internal static class Program
             },
             new
             {
-                name = "nextai.aster_build_structural_sheet_register",
+                name = "nextai.build_structural_sheet_register",
                 title = "Prepare the structural drawing and schedule list",
                 description = "Build a draft structural sheet register from confirmed scopes and exact native level IDs: design basis, setting out, global load path, and level-specific slab/beam/column plans and details plus foundations/stairs/retaining structures as requested. It lists outputs; it does not claim any sheet has been drawn.",
                 inputSchema = new
@@ -687,7 +687,7 @@ internal static class Program
             },
             new
             {
-                name = "nextai.aster_build_4d_schedule",
+                name = "nextai.build_4d_construction_schedule",
                 title = "Build the 4D construction schedule",
                 description = "Create a dependency-checked CPM schedule with native element links, equipment IDs, worker-role counts and one explicit production role per activity. Productivity is calculated from the chosen production crew only; support trades are not incorrectly added as interchangeable output. Increasing that crew count recalculates the duration. This is a draft schedule and does not perform resource levelling or animate/render the building.",
                 inputSchema = new
@@ -728,12 +728,12 @@ internal static class Program
             "nextai.recent_native_receipts" => RecentNativeReceipts(
                 RequiredHost(arguments),
                 GetInt(arguments, "limit", 10)),
-            "nextai.aster_structural_contract" => AsterContract.WorkflowContract(),
-            "nextai.aster_validate_design_brief" => AsterContract.ValidateDesignBrief(GetRequiredString(arguments, "design_brief_json")),
-            "nextai.aster_validate_calculation_candidate" => AsterContract.ValidateCalculationCandidate(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),
-            "nextai.aster_prepare_native_drawing_intent" => AsterContract.PrepareNativeDrawingIntent(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json"), RequiredHost(arguments)),
-            "nextai.aster_build_structural_sheet_register" => AsterContract.BuildSheetRegister(GetRequiredString(arguments, "design_brief_json")),
-            "nextai.aster_build_4d_schedule" => AsterContract.Build4DSchedule(GetRequiredString(arguments, "schedule_json")),
+            "nextai.structural_workflow_contract" => StructuralDesignContract.WorkflowContract(),
+            "nextai.validate_structural_design_brief" => StructuralDesignContract.ValidateDesignBrief(GetRequiredString(arguments, "design_brief_json")),
+            "nextai.validate_structural_calculation_candidate" => StructuralDesignContract.ValidateCalculationCandidate(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),
+            "nextai.prepare_structural_drawing_intent" => StructuralDesignContract.PrepareNativeDrawingIntent(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json"), RequiredHost(arguments)),
+            "nextai.build_structural_sheet_register" => StructuralDesignContract.BuildSheetRegister(GetRequiredString(arguments, "design_brief_json")),
+            "nextai.build_4d_construction_schedule" => StructuralDesignContract.Build4DSchedule(GetRequiredString(arguments, "schedule_json")),
             _ => CallDiscoveredNativeTool(name, arguments)
         };
     }
@@ -2047,7 +2047,7 @@ internal static class Program
         {
             services_requested = new[] { "architectural", "electrical", "mechanical", "plumbing" },
             required_for_mep = new[] { "jurisdiction.country", "jurisdiction.code" },
-            note = "MEP intent includes discipline, level, room/zone, route, equipment and explicit calculation references where engineering checks are requested. Structural design is outside the current product scope."
+            note = "MEP intent includes discipline, level, room/zone, route, equipment and explicit calculation references where engineering checks are requested. Structural design requests use the dedicated NextAI structural-design workflow; do not mix them with MEP intent."
         },
         uncertainty_register = new
         {
