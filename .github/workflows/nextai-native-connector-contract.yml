@@ -893,6 +893,7 @@ jobs:
           $autocadStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $autocadConnectorFixture -Encoding utf8
 
           $freecadIntent = ConvertFrom-Json -InputObject $buildingModelJson -AsHashtable
+          $freecadIntent.engineering = @{ services_requested = @("architectural","electrical","mechanical","plumbing") }
           $freecadIntent.three_dimensional_intent.mode = "three_dimensional_massing"
           $freecadIntent.three_dimensional_intent.objects = @("walls","doors","windows","dimensions","floor_slabs","slab_openings","roof")
           $freecadIntent.levels[1].voids = @(
