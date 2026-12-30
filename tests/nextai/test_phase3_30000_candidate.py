@@ -127,6 +127,16 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
             "IMPLEMENTED_SCHEMA_REGISTRY_AND_VALIDATOR; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",
         )
 
+    def test_candidate_links_roof_aware_structural_request_result_and_drawing_contracts(self):
+        structural = self.candidate["structural_coverage"]
+        self.assertTrue((ROOT / structural["request_schema"]).exists())
+        self.assertTrue((ROOT / structural["calculation_result_schema"]).exists())
+        self.assertTrue((ROOT / structural["calculation_result_validator"]).exists())
+        self.assertTrue((ROOT / structural["native_drawing_plan_schema"]).exists())
+        self.assertTrue((ROOT / structural["native_drawing_plan_validator"]).exists())
+        self.assertIn("steel_truss", structural["roof_systems_supported"])
+        self.assertIn("reinforced_concrete_roof_slab", structural["roof_systems_supported"])
+
     def test_candidate_record_quotas_match_30000_step_training_design(self):
         coverage = self.candidate["data_coverage"]
         self.assertEqual(coverage["split_record_targets"], {
