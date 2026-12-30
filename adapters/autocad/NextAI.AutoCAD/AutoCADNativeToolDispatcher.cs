@@ -89,6 +89,28 @@ internal static class AutoCADNativeToolDispatcher
         {"type":"object","properties":{"part_spec_json":{"type":"string","minLength":20,"maxLength":100000}},
          "required":["part_spec_json"],"additionalProperties":false}
         """);
+        using JsonDocument stairSchema = JsonDocument.Parse("""
+        {
+          "type":"object",
+          "properties":{
+            "shape":{"type":"string","enum":["straight","dog_leg"]},
+            "origin_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "total_rise_mm":{"type":"number","exclusiveMinimum":0,"maximum":20000},
+            "tread_depth_mm":{"type":"number","minimum":220,"maximum":450},
+            "stair_width_mm":{"type":"number","minimum":600,"maximum":3000},
+            "riser_count":{"type":"integer","minimum":2,"maximum":80},
+            "landing_depth_mm":{"type":"number","minimum":600,"maximum":5000},
+            "inter_flight_gap_mm":{"type":"number","minimum":0,"maximum":1000},
+            "tread_thickness_mm":{"type":"number","minimum":25,"maximum":200},
+            "rotation_degrees":{"type":"integer","enum":[0,90,180,270]},
+            "units":{"type":"string","enum":["mm"]},
+            "coordinate_system":{"type":"string","enum":["world"]},
+            "label":{"type":"string","maxLength":120}
+          },
+          "required":["shape","origin_mm","total_rise_mm","tread_depth_mm","stair_width_mm","riser_count","landing_depth_mm","tread_thickness_mm","rotation_degrees","units","coordinate_system"],
+          "additionalProperties":false
+        }
+        """);
         using JsonDocument solidFeatureSchema = JsonDocument.Parse("""
         {
           "type":"object",
@@ -155,6 +177,7 @@ internal static class AutoCADNativeToolDispatcher
             DescribeTool("autocad.create_mechanical_part", mechanicalPartSchema.RootElement, false),
             DescribeTool("autocad.create_primitive_solid", primitiveSolidSchema.RootElement, false),
             DescribeTool("autocad.apply_solid_feature", solidFeatureSchema.RootElement, false),
+            DescribeTool("autocad.create_stair", stairSchema.RootElement, false),
             DescribeTool("autocad.undo_native_action", undoSchema.RootElement, false),
             DescribeTool("autocad.inspect_drawing", inspectSchema.RootElement, true),
             DescribeTool("autocad.select_object", selectObjectSchema.RootElement, true)
@@ -196,6 +219,7 @@ internal static class AutoCADNativeToolDispatcher
             "autocad.create_mechanical_part" => CreateMechanicalPart(document, requestId, operationId, arguments),
             "autocad.create_primitive_solid" => CreatePrimitiveSolid(document, requestId, operationId, arguments),
             "autocad.apply_solid_feature" => ApplySolidFeature(document, requestId, operationId, arguments),
+            "autocad.create_stair" => CreateStair(document, requestId, operationId, arguments),
             "autocad.undo_native_action" => UndoNativeAction(document, requestId, operationId, arguments),
             "autocad.inspect_drawing" => Inspect(document, requestId, operationId),
             "autocad.select_object" => SelectObject(document, requestId, operationId, arguments),
@@ -249,7 +273,7 @@ internal static class AutoCADNativeToolDispatcher
         }
         else if (targetTool is "autocad.create_line" or "autocad.create_polyline" or "autocad.create_circle" or
                  "autocad.create_arc" or "autocad.create_floor_plan" or "autocad.create_mep_schematic" or
-                 "autocad.create_mechanical_part" or "autocad.create_primitive_solid" or "autocad.apply_solid_feature")
+                 "autocad.create_mechanical_part" or "autocad.create_primitive_solid" or "autocad.apply_solid_feature" or "autocad.create_stair")
         {
             var ids = new List<ObjectId>();
             foreach (string handleText in handles)
@@ -483,6 +507,241 @@ internal static class AutoCADNativeToolDispatcher
         }
 
         throw new InvalidDataException("Unsupported controlled mechanical drawing_id. Supported seeds are MCH-001 and MCH-002.");
+    }
+
+    private static string CreateStair(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "units") != "mm" || ReadString(arguments, "coordinate_system") != "world")
+            throw new InvalidDataException("AutoCAD native 3D stair coordinates must use millimetres in the world coordinate system.");
+        string shape = ReadString(arguments, "shape");
+        if (shape is not ("straight" or "dog_leg"))
+            throw new InvalidDataException("AutoCAD 3D stair shape must be straight or dog_leg.");
+        Point3d origin = ReadPoint(arguments.GetProperty("origin_mm"), UnitScaleToDrawing(document.Database, "mm"));
+        double scale = UnitScaleToDrawing(document.Database, "mm");
+        double totalRiseMm = PositiveSpecNumber(arguments, "total_rise_mm");
+        double treadDepthMm = PositiveSpecNumber(arguments, "tread_depth_mm");
+        double stairWidthMm = PositiveSpecNumber(arguments, "stair_width_mm");
+        double landingDepthMm = PositiveSpecNumber(arguments, "landing_depth_mm");
+        double treadThicknessMm = PositiveSpecNumber(arguments, "tread_thickness_mm");
+        double interFlightGapMm = arguments.TryGetProperty("inter_flight_gap_mm", out JsonElement gapNode)
+            ? ReadSpecNumber(arguments, "inter_flight_gap_mm") : 0;
+        if (interFlightGapMm < 0 || interFlightGapMm > 1000)
+            throw new InvalidDataException("The AutoCAD dog-leg inter-flight gap must be between 0 and 1000 mm.");
+        int riserCount = arguments.GetProperty("riser_count").GetInt32();
+        if (riserCount < 2 || riserCount > 80)
+            throw new InvalidDataException("AutoCAD stair riser_count must be between 2 and 80.");
+        int rotationDegrees = arguments.GetProperty("rotation_degrees").GetInt32();
+        if (rotationDegrees is not (0 or 90 or 180 or 270))
+            throw new InvalidDataException("AutoCAD stair rotation_degrees must be 0, 90, 180 or 270.");
+        if (landingDepthMm < stairWidthMm)
+            throw new InvalidDataException("Stair landing depth must not be smaller than the stair width.");
+        if (shape == "dog_leg" && (riserCount < 4 || riserCount % 2 != 0))
+            throw new InvalidDataException("A dog-leg AutoCAD stair requires an even riser count of at least four.");
+
+        double riserHeightMm = totalRiseMm / riserCount;
+        if (riserHeightMm < 100 || riserHeightMm > 250)
+            throw new InvalidDataException(
+                $"The specified total rise produces {riserHeightMm:F1} mm risers. Adjust the confirmed riser count; this geometric check is not a building-code compliance assessment.");
+        if (treadThicknessMm >= riserHeightMm)
+            throw new InvalidDataException("AutoCAD stair tread thickness must be smaller than the riser height.");
+
+        int halfRisers = riserCount / 2;
+        int treadCount = shape == "straight" ? riserCount - 1 : 2 * (halfRisers - 1);
+        double flightRunMm = (shape == "straight" ? riserCount - 1 : halfRisers - 1) * treadDepthMm;
+        double footprintLengthMm = flightRunMm + landingDepthMm;
+        double footprintWidthMm = shape == "straight" ? stairWidthMm : 2 * stairWidthMm + interFlightGapMm;
+        if (!IsFinite(footprintLengthMm) || !IsFinite(footprintWidthMm) ||
+            footprintLengthMm > 100000 || footprintWidthMm > 100000)
+            throw new InvalidDataException("The computed AutoCAD stair footprint exceeds the 100,000 mm safety limit.");
+
+        double rotationRadians = rotationDegrees * Math.PI / 180.0;
+        var createdIds = new List<ObjectId>();
+        var expectedVolumesMm3 = new List<double>();
+        var sourceDescriptions = new List<object>();
+        void AddTreadOrLanding(double centerXmm, double centerYmm, double centerZmm,
+            double lengthXmm, double lengthYmm, double heightMm, string partName)
+        {
+            Solid3d solid = new Solid3d();
+            bool appended = false;
+            try
+            {
+                solid.CreateBox(lengthXmm * scale, lengthYmm * scale, heightMm * scale);
+                solid.TransformBy(Matrix3d.Displacement(new Vector3d(
+                    centerXmm * scale, centerYmm * scale, centerZmm * scale)));
+                if (Math.Abs(rotationRadians) > 1e-12)
+                    solid.TransformBy(Matrix3d.Rotation(rotationRadians, Vector3d.ZAxis, Point3d.Origin));
+                solid.TransformBy(Matrix3d.Displacement(new Vector3d(origin.X, origin.Y, origin.Z)));
+                double expectedVolume = lengthXmm * lengthYmm * heightMm;
+                double actualVolume = solid.MassProperties.Volume / Math.Pow(scale, 3);
+                if (!IsFinite(actualVolume) || Math.Abs(actualVolume - expectedVolume) >
+                    Math.Max(0.01, expectedVolume * 1e-5))
+                    throw new InvalidOperationException("AutoCAD in-memory stair component failed its analytic volume check: " + partName);
+                Extents3d extents = solid.GeometricExtents;
+                if (!IsFinite(extents.MinPoint.X) || !IsFinite(extents.MinPoint.Y) ||
+                    !IsFinite(extents.MinPoint.Z) || !IsFinite(extents.MaxPoint.X) ||
+                    !IsFinite(extents.MaxPoint.Y) || !IsFinite(extents.MaxPoint.Z))
+                    throw new InvalidOperationException("AutoCAD stair component returned non-finite extents: " + partName);
+                ObjectId id = AppendNativeEntity(document, solid, "NEXTAI-3D-STAIR");
+                appended = true;
+                createdIds.Add(id);
+                expectedVolumesMm3.Add(expectedVolume);
+                sourceDescriptions.Add(new { part = partName, expected_volume_mm3 = expectedVolume });
+            }
+            catch
+            {
+                if (!appended) solid.Dispose();
+                throw;
+            }
+        }
+
+        try
+        {
+            if (shape == "straight")
+            {
+                for (int index = 0; index < riserCount - 1; index++)
+                {
+                    double top = (index + 1) * riserHeightMm;
+                    AddTreadOrLanding(
+                        index * treadDepthMm + treadDepthMm / 2.0,
+                        stairWidthMm / 2.0,
+                        top - treadThicknessMm / 2.0,
+                        treadDepthMm, stairWidthMm, treadThicknessMm,
+                        "straight_tread_" + (index + 1).ToString(CultureInfo.InvariantCulture));
+                }
+                AddTreadOrLanding(
+                    flightRunMm + landingDepthMm / 2.0,
+                    stairWidthMm / 2.0,
+                    totalRiseMm - treadThicknessMm / 2.0,
+                    landingDepthMm, stairWidthMm, treadThicknessMm, "top_landing");
+            }
+            else
+            {
+                for (int index = 0; index < halfRisers - 1; index++)
+                {
+                    double top = (index + 1) * riserHeightMm;
+                    AddTreadOrLanding(
+                        index * treadDepthMm + treadDepthMm / 2.0,
+                        stairWidthMm / 2.0,
+                        top - treadThicknessMm / 2.0,
+                        treadDepthMm, stairWidthMm, treadThicknessMm,
+                        "lower_flight_tread_" + (index + 1).ToString(CultureInfo.InvariantCulture));
+                }
+                double midRise = halfRisers * riserHeightMm;
+                AddTreadOrLanding(
+                    flightRunMm + landingDepthMm / 2.0,
+                    footprintWidthMm / 2.0,
+                    midRise - treadThicknessMm / 2.0,
+                    landingDepthMm, footprintWidthMm, treadThicknessMm, "half_turn_landing");
+                for (int index = 0; index < halfRisers - 1; index++)
+                {
+                    int step = halfRisers + index + 1;
+                    double top = step * riserHeightMm;
+                    double centerX = flightRunMm + landingDepthMm -
+                        (index + 1) * treadDepthMm + treadDepthMm / 2.0;
+                    AddTreadOrLanding(
+                        centerX,
+                        stairWidthMm + interFlightGapMm + stairWidthMm / 2.0,
+                        top - treadThicknessMm / 2.0,
+                        treadDepthMm, stairWidthMm, treadThicknessMm,
+                        "upper_flight_tread_" + (index + 1).ToString(CultureInfo.InvariantCulture));
+                }
+                AddTreadOrLanding(
+                    landingDepthMm / 2.0,
+                    stairWidthMm + interFlightGapMm + stairWidthMm / 2.0,
+                    totalRiseMm - treadThicknessMm / 2.0,
+                    landingDepthMm, stairWidthMm, treadThicknessMm, "top_landing");
+            }
+
+            if (createdIds.Count != treadCount + (shape == "straight" ? 1 : 2))
+                throw new InvalidOperationException("AutoCAD stair generator did not create its complete planned tread/landing count.");
+
+            var persistedHandles = new List<string>();
+            var actualVolumes = new List<double>();
+            var actualExtents = new List<double[]>();
+            using (Transaction verify = document.Database.TransactionManager.StartTransaction())
+            {
+                for (int index = 0; index < createdIds.Count; index++)
+                {
+                    if (verify.GetObject(createdIds[index], OpenMode.ForRead, false) is not Solid3d persisted)
+                        throw new InvalidOperationException("AutoCAD stair component failed native 3DSOLID read-back.");
+                    double actual = persisted.MassProperties.Volume / Math.Pow(scale, 3);
+                    if (!IsFinite(actual) || Math.Abs(actual - expectedVolumesMm3[index]) >
+                        Math.Max(0.01, expectedVolumesMm3[index] * 1e-5))
+                        throw new InvalidOperationException("Persisted AutoCAD stair component volume differs from its analytic box dimensions.");
+                    Extents3d bounds = persisted.GeometricExtents;
+                    double factor = 1.0 / scale;
+                    actualExtents.Add(new[]
+                    {
+                        (bounds.MaxPoint.X - bounds.MinPoint.X) * factor,
+                        (bounds.MaxPoint.Y - bounds.MinPoint.Y) * factor,
+                        (bounds.MaxPoint.Z - bounds.MinPoint.Z) * factor
+                    });
+                    actualVolumes.Add(actual);
+                    persistedHandles.Add(persisted.Handle.ToString());
+                }
+                verify.Commit();
+            }
+
+            if (actualExtents.SelectMany(bounds => bounds).Any(value => !IsFinite(value) || value <= 0))
+                throw new InvalidOperationException("AutoCAD stair contains a persisted component with invalid geometric extents.");
+
+            return JsonSerializer.Serialize(new
+            {
+                request_id = requestId, operation_id = operationId, host_id = "autocad",
+                host_version = HostInfo.Version(), document_id = document.Name,
+                tool_id = "autocad.create_stair", status = "succeeded", verified = true,
+                native_operation = "AutoCAD native 3DSOLID treads and landing components created in DWG ModelSpace",
+                native_object_ids = persistedHandles,
+                geometry = new
+                {
+                    shape, units = "mm", rotation_degrees = rotationDegrees,
+                    origin_mm = new { x = ReadPoint(arguments.GetProperty("origin_mm"), 1.0).X,
+                        y = ReadPoint(arguments.GetProperty("origin_mm"), 1.0).Y,
+                        z = ReadPoint(arguments.GetProperty("origin_mm"), 1.0).Z },
+                    riser_count = riserCount, riser_height_mm = riserHeightMm,
+                    tread_count = treadCount, landing_count = shape == "straight" ? 1 : 2,
+                    tread_depth_mm = treadDepthMm, stair_width_mm = stairWidthMm,
+                    tread_thickness_mm = treadThicknessMm, landing_depth_mm = landingDepthMm,
+                    inter_flight_gap_mm = shape == "dog_leg" ? interFlightGapMm : 0,
+                    footprint_mm = new { length_x = footprintLengthMm, width_y = footprintWidthMm },
+                    component_volume_mm3 = actualVolumes
+                },
+                components = sourceDescriptions,
+                verification = new
+                {
+                    native_component_count = persistedHandles.Count,
+                    all_components_are_native_3dsolids = true,
+                    persisted_component_volume_matches_analytic = true,
+                    positive_component_extents = true
+                },
+                limitations = new[]
+                {
+                    "This creates separate native 3DSOLID tread and landing components, not a parametric AutoCAD stair object or a monolithic stair solid.",
+                    "Stair geometry and riser range are checked; structural design, handrails, nosings, headroom, accessibility and building-code compliance are not certified.",
+                    "The stair has not been saved, closed and reopened in this action."
+                },
+                saved = false, save_reopen = "not_performed"
+            });
+        }
+        catch
+        {
+            // A failed multi-object stair build is rolled back so no partial unreceipted staircase remains.
+            try
+            {
+                using (document.LockDocument())
+                using (Transaction cleanup = document.Database.TransactionManager.StartTransaction())
+                {
+                    foreach (ObjectId id in createdIds)
+                    {
+                        if (cleanup.GetObject(id, OpenMode.ForWrite, false) is Entity entity && !entity.IsErased)
+                            entity.Erase();
+                    }
+                    cleanup.Commit();
+                }
+            }
+            catch { }
+            throw;
+        }
     }
 
     private static string ApplySolidFeature(Document document, string requestId, string operationId, JsonElement arguments)
