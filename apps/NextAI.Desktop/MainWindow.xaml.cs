@@ -413,8 +413,8 @@ public partial class MainWindow : Window
             using JsonDocument sequence = JsonDocument.Parse(actionsJson);
             JsonElement actions = sequence.RootElement;
             if (actions.ValueKind != JsonValueKind.Array ||
-                actions.GetArrayLength() is < 1 or > 24)
-                throw new InvalidDataException("A native drawing sequence must contain 1–24 ordered steps.");
+                actions.GetArrayLength() is < 1 or > 256)
+                throw new InvalidDataException("A native drawing sequence must contain 1–256 ordered steps.");
 
             using JsonDocument? initialStatus = HostHandoffStore.ReadConnectorStatus(
                 activeHost.Id, maxAgeSeconds: 30);
