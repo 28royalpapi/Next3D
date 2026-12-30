@@ -1499,7 +1499,7 @@ internal static class Program
                         : host == "bimcraft" && bimCraftMepAllDisciplinesFound
                             ? "live_commands_found_but_typed_undoable_execution_not_ready"
                             : host == "bimcraft" && bimCraftMepCommandFound
-                                ? "partial_live_mep_discipline_coverage"
+                                ? "partial_live_native_mep_discipline_coverage"
                                 : host == "bimcraft" && bimCraftExecuteTool is null
                                     ? "bimcraft_execute_tool_unavailable"
                                     : "no_exact_live_host_mep_tool"
