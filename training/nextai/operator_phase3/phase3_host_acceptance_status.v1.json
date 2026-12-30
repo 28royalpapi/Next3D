@@ -235,9 +235,10 @@
     "phase2_final_adapter_declared_in_local_kernel_metadata": true,
     "phase3_kernel_published": false,
     "latest_preflight": {
-      "workflow_run_id": 52742648498,
-      "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52742648498",
-      "artifact_id": 18236643771,
+      "workflow_run_id": 52743457733,
+      "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52743457733",
+      "artifact_id": 18238130914,
+      "receipt_commit": "e9cac48ead5d858ba12f803e91c7de9548f30d61",
       "status": "BLOCKED",
       "kaggle_auth_step_outcome": "success",
       "phase3_dataset_private_list_verified": false,
@@ -246,11 +247,17 @@
       "training_submission_allowed": false,
       "training_kernel_push_attempted": false,
       "gpu_training_started": false,
+      "required_step_count": 6000,
+      "expected_cumulative_optimizer_steps": 22000,
+      "expected_splits": {
+        "train": 2400,
+        "validation": 298,
+        "test": 298
+      },
       "blockers": [
         "PHASE3_DATASET_NOT_FOUND_IN_KAGGLE_MYPRIVATE_LIST",
         "PHASE3_DATASET_NOT_VERIFIED_AS_PUBLISHED_AND_PRIVATE"
-      ],
-      "note": "Pull-request workflow checked merge ref 8cc3266b835653d8a6ac9feed5654aab1724785d, whose second parent is PR head 19aca0e07b83f6f68d50e9c8a0c6ca993fc37ee2. No Phase 3 source manifest was downloaded or inspected."
+      ]
     },
     "planning_supervision_preflight_status": "BLOCKED_PHASE3_PRIVATE_DATASET_NOT_FOUND_NO_MANIFEST_INSPECTED",
     "native_execution_acceptance_is_separate_from_planning_supervision": true
@@ -279,7 +286,7 @@
     "number": 25,
     "url": "https://github.com/28royalpapi/Next3D/pull/25",
     "status": "OPEN_DRAFT_NOT_MERGED",
-    "head_commit": "da7f096ae4222a88427be591ab94a493353eaa7b",
+    "head_commit": "e9cac48ead5d858ba12f803e91c7de9548f30d61",
     "base_branch": "nextai-native-connectors-20261228",
     "feature_branch": "nextai-phase3-action-planning-20261228"
   },
@@ -312,7 +319,8 @@
       "url": "https://github.com/28royalpapi/Next3D/actions/runs/52329858086"
     },
     "note": "Current branch checks include Revit 2014-2027 prebuilt/API build coverage and AutoCAD 2015-2027 API/prebuilt build coverage. AutoCAD 2014 exact R19.1/net40 SDK compilation is still a local exact-SDK requirement. These are compile/contract results, not actual desktop CAD execution receipts.",
-    "latest_pr25_exact_head": {
+    "current_pr_head": "e9cac48ead5d858ba12f803e91c7de9548f30d61",
+    "latest_native_code_ci": {
       "commit": "da7f096ae4222a88427be591ab94a493353eaa7b",
       "branch": "nextai-phase3-action-planning-20261228",
       "workflow_run_id": 52742720411,
@@ -341,6 +349,16 @@
         }
       },
       "evidence_boundary": "CI compilation and tests only; no interactive AutoCAD/Revit/FreeCAD/BIMCraft session, native create/edit/undo/save/close/reopen receipt, or four-host acceptance is implied."
+    },
+    "latest_phase3_planning_validation": {
+      "workflow_run_id": 52743457746,
+      "url": "https://github.com/28royalpapi/Next3D/actions/runs/52743457746",
+      "result": "PASS",
+      "checks": [
+        "trainer/planning utilities compiled",
+        "approved reference PNG SHA-256 values recomputed",
+        "planning dataset, conversion and trainer integration tests passed"
+      ]
     }
   },
   "phase2_final_adapter_dataset": {

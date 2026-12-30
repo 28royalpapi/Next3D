@@ -478,7 +478,7 @@ Phase 3 Kaggle preflight [52731632943] ran successfully as a workflow but its re
 
 - PR #25 remains **open, draft, not merged**: https://github.com/28royalpapi/Next3D/pull/25
 - Branch: `nextai-phase3-action-planning-20261228`.
-- Exact current PR head: `da7f096ae4222a88427be591ab94a493353eaa7b`.
+- Latest checkpoint head: `e9cac48ead5d858ba12f803e91c7de9548f30d61` (a documentation/status-only commit on top of implementation code head `da7f096ae4222a88427be591ab94a493353eaa7b`).
 - No local clone/worktree is mounted in this execution environment. All branch, file and CI inspections/commits below are remote GitHub state; no local `git status` is claimed.
 - This handoff is a checkpoint, not a claim of installed-host acceptance or a Kaggle training run.
 
@@ -494,7 +494,7 @@ Phase 3 Kaggle preflight [52731632943] ran successfully as a workflow but its re
 
 ### Latest exact-head CI — PASS
 
-- Exact-head native connector workflow: https://github.com/28royalpapi/Next3D/actions/runs/52742720411 — **success** on `da7f096ae4222a88427be591ab94a493353eaa7b`.
+- Latest Windows/native code CI: https://github.com/28royalpapi/Next3D/actions/runs/52742720411 — **success** on implementation code head `da7f096ae4222a88427be591ab94a493353eaa7b`, the direct parent of this documentation/status-only checkpoint. The checkpoint does not modify Windows/native source files.
 - Windows job `163239758522` — **success**: standalone NextAI desktop/shared gateway build; local MCP server build; MCP stdio/tool-discovery smoke test; AutoCAD 2027 pinned adapter compilation; Revit 2021–2027 pinned API compilation.
 - Typed host action handoff / FreeCAD Python connector job `163239758209` — **success**: native action handoff and existing host contract tests; Phase 2 model recovery and multimodal export gates; Python connector module compilation.
 - These CI checks prove build/test compatibility only; they do not prove an interactive Revit/AutoCAD session, real native geometry creation, full MEP acceptance or save/close/reopen persistence.
@@ -520,7 +520,9 @@ Phase 3 Kaggle preflight [52731632943] ran successfully as a workflow but its re
 - Four approved PNG previews are in the reference folder. A-201/A-202/E-101 are the identified same-building 17 x 9 m house sheets; the generic plumbing detail is unrelated and excluded from that house.
 - M-101 is an indexed same-building HVAC source candidate, but its floor level and original DXF/PDF/SVG bytes are not verified/materialized. Five requirements remain unverified for the eight-sheet same-building MEP group: upper electrical, ground/upper HVAC and ground/upper plumbing.
 - The Innerscene source index declares 14 sheets; 12 individual sheet pages have been identified, but two remain unidentified. The corrected source audit rejected 11 anti-bulk guard responses and one M-101 request was rate-limited (HTTP 429); zero original source files were accepted.
-- Kaggle preflight: https://github.com/28royalpapi/Next3D/actions/runs/52742648498; artifact `18236643771`. Authentication succeeded, but the receipt is **`BLOCKED`**: private listing false; dataset download false; manifests inspected none; `training_submission_allowed=false`; no kernel push and no GPU training.
+- Earlier Kaggle preflight: https://github.com/28royalpapi/Next3D/actions/runs/52742648498; artifact `18236643771` (PR merge-ref checkout).
+- Latest exact-checkpoint Kaggle preflight: https://github.com/28royalpapi/Next3D/actions/runs/52743457733; artifact `18238130914`, receipt commit `e9cac48ead5d858ba12f803e91c7de9548f30d61`. Authentication succeeded, but the actual receipt remains **`BLOCKED`**: `phase3_dataset_private_list_verified=false`, `phase3_dataset_downloaded=false`, `dataset_manifests_inspected=[]`, `training_submission_allowed=false`, `training_kernel_push_attempted=false` and `gpu_training_started=false`.
+- Latest exact-checkpoint planning-supervision validation: https://github.com/28royalpapi/Next3D/actions/runs/52743457746 — **success**. It compiled trainer/planning utilities, recomputed approved image SHA-256 values, and passed planning dataset/conversion/trainer integration tests. This does not publish the missing Kaggle dataset or authorise training.
 - The preflight receipt records merge ref `8cc3266b835653d8a6ac9feed5654aab1724785d`; GitHub confirms its second parent is PR head `19aca0e07b83f6f68d50e9c8a0c6ca993fc37ee2`. This is the expected pull-request merge checkout, not a source mismatch.
 - Required target remains 6,000 additional Phase 3 planning-supervision optimizer steps, 22,000 cumulative with verified prior lineage, and 2,400/298/298 train/validation/test records. The Phase 3 dataset is not visible in Kaggle's `myPrivate` listing. No manifest was inspected and no training was submitted or started.
 
