@@ -1,4 +1,4 @@
-"""Create a cinematic ASTER 4D presentation from a host-exported GLB and CPM schedule.
+"""Create a cinematic NextAI 4D presentation from a host-exported GLB and CPM schedule.
 
 Run: blender --background --python build_4d_scene.py -- --manifest scene.json
 The native AutoCAD/Revit/FreeCAD/BIMCraft project remains authoritative. This script
@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 
-class Aster4DError(ValueError):
+class NextAI4DError(ValueError):
     pass
 
 
@@ -28,8 +28,8 @@ def sha256_file(path: Path) -> str:
 
 def validate_scene_manifest(manifest: Mapping[str, Any], root: Path) -> list[str]:
     errors: list[str] = []
-    if manifest.get("schema_version") != "aster.4d-scene.v1":
-        errors.append("schema_version must be aster.4d-scene.v1")
+    if manifest.get("schema_version") != "nextai.4d-scene.v1":
+        errors.append("schema_version must be nextai.4d-scene.v1")
     native = manifest.get("native_source")
     if not isinstance(native, Mapping):
         native = {}
@@ -79,7 +79,7 @@ def validate_scene_manifest(manifest: Mapping[str, Any], root: Path) -> list[str
             names.add(object_name)
     activities = manifest.get("activities")
     if not isinstance(activities, list) or not activities:
-        errors.append("activities must contain an ASTER CPM schedule")
+        errors.append("activities must contain an NextAI CPM schedule")
         activities = []
     seen_activities: set[str] = set()
     for i, activity in enumerate(activities):
@@ -119,7 +119,7 @@ def build_scene(manifest_path: Path) -> None:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     errors = validate_scene_manifest(manifest, manifest_path.parent)
     if errors:
-        raise Aster4DError("4D scene blocked:\n- " + "\n- ".join(errors))
+        raise NextAI4DError("4D scene blocked:\n- " + "\n- ".join(errors))
     glb = (manifest_path.parent / manifest["render_model"]["path"]).resolve()
     settings = manifest.get("render", {})
     fps = int(settings.get("fps", 24))
@@ -133,9 +133,9 @@ def build_scene(manifest_path: Path) -> None:
                for item in manifest["element_bindings"]}
     missing = [native_id for native_id, obj in objects.items() if obj is None]
     if missing:
-        raise Aster4DError("GLB is missing mapped object names for: " + ", ".join(missing))
+        raise NextAI4DError("GLB is missing mapped object names for: " + ", ".join(missing))
     for native_id, obj in objects.items():
-        obj["aster_native_element_id"] = native_id
+        obj["nextai_native_element_id"] = native_id
 
     # Progressive construction reveal: an element appears at the start of its
     # first scheduled activity; it is never fabricated or regenerated here.
@@ -149,7 +149,7 @@ def build_scene(manifest_path: Path) -> None:
         obj.keyframe_insert(data_path="hide_render", frame=1)
         obj.hide_render = False
         obj.keyframe_insert(data_path="hide_render", frame=frame)
-        obj["aster_first_workday"] = first_use.get(native_id, 0)
+        obj["nextai_first_workday"] = first_use.get(native_id, 0)
 
     scene.render.fps = fps
     scene.frame_start = 1
@@ -161,17 +161,17 @@ def build_scene(manifest_path: Path) -> None:
     scene.render.image_settings.file_format = "FFMPEG"
     scene.render.ffmpeg.format = "MPEG4"
     scene.render.ffmpeg.codec = "H264"
-    scene.render.filepath = str((manifest_path.parent / settings.get("output_video", "aster-4d.mp4")).resolve())
+    scene.render.filepath = str((manifest_path.parent / settings.get("output_video", "nextai-4d.mp4")).resolve())
     scene.view_settings.view_transform = "AgX"
 
     # Camera-facing task cards show the assigned team and plant during its work window.
-    camera_data = bpy.data.cameras.new("ASTER_Cinematic_Camera")
-    camera = bpy.data.objects.new("ASTER_Cinematic_Camera", camera_data)
+    camera_data = bpy.data.cameras.new("NextAI_Cinematic_Camera")
+    camera = bpy.data.objects.new("NextAI_Cinematic_Camera", camera_data)
     scene.collection.objects.link(camera)
     scene.camera = camera
     camera_data.lens = 38
     camera.location = (18, -24, 20)
-    target = bpy.data.objects.new("ASTER_Camera_Target", None)
+    target = bpy.data.objects.new("NextAI_Camera_Target", None)
     scene.collection.objects.link(target)
     target.location = tuple(settings.get("camera_target_xyz", [0, 0, 0]))
     track = camera.constraints.new(type="TRACK_TO")
@@ -184,15 +184,15 @@ def build_scene(manifest_path: Path) -> None:
     target.keyframe_insert(data_path="location", frame=1)
     target.keyframe_insert(data_path="location", frame=scene.frame_end)
 
-    world = scene.world or bpy.data.worlds.new("ASTER_World")
+    world = scene.world or bpy.data.worlds.new("NextAI_World")
     scene.world = world
     world.use_nodes = True
     world.node_tree.nodes.get("Background").inputs["Strength"].default_value = 0.35
-    light_data = bpy.data.lights.new("ASTER_Key_Area", type="AREA")
+    light_data = bpy.data.lights.new("NextAI_Key_Area", type="AREA")
     light_data.energy = 5000
     light_data.shape = "DISK"
     light_data.size = 18
-    light = bpy.data.objects.new("ASTER_Key_Area", light_data)
+    light = bpy.data.objects.new("NextAI_Key_Area", light_data)
     scene.collection.objects.link(light)
     light.location = (12, -18, 24)
 
@@ -201,10 +201,10 @@ def build_scene(manifest_path: Path) -> None:
         finish = 1 + activity["finish_workday_exclusive"] * frames_per_day
         crew = ", ".join(f"{role}: {count}" for role, count in sorted(activity["crew_counts"].items()) if count) or "not assigned"
         equipment = ", ".join(activity.get("equipment_ids", [])) or "none"
-        text = bpy.data.curves.new("ASTER_Task_" + activity["activity_id"], type="FONT")
+        text = bpy.data.curves.new("NextAI_Task_" + activity["activity_id"], type="FONT")
         text.body = f"{activity.get('name', activity['activity_id'])}\nCrew: {crew}\nPlant: {equipment}"
         text.size = float(settings.get("overlay_text_size", 0.28))
-        card = bpy.data.objects.new("ASTER_Task_Card_" + activity["activity_id"], text)
+        card = bpy.data.objects.new("NextAI_Task_Card_" + activity["activity_id"], text)
         scene.collection.objects.link(card)
         card.parent = camera
         card.location = tuple(settings.get("overlay_camera_xyz", [-5.2, 3.2, -10.0]))
@@ -216,12 +216,12 @@ def build_scene(manifest_path: Path) -> None:
         card.hide_render = True
         card.keyframe_insert(data_path="hide_render", frame=finish)
 
-    blend_path = (manifest_path.parent / "aster-4d-scene.blend").resolve()
+    blend_path = (manifest_path.parent / "nextai-4d-scene.blend").resolve()
     scene.frame_set(1)
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
     if bool(settings.get("render_video", False)):
         bpy.ops.render.render(animation=True)
-    print(f"ASTER_4D_SCENE_CREATED={blend_path}; frames={scene.frame_end}; video={scene.render.filepath}")
+    print(f"NextAI_4D_SCENE_CREATED={blend_path}; frames={scene.frame_end}; video={scene.render.filepath}")
 
 
 def main(argv: list[str] | None = None) -> int:

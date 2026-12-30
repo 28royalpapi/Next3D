@@ -1,0 +1,31 @@
+# NextAI — structural engineering and construction planning
+
+NextAI is the structural workflow and construction-planning layer inside Next3D. It reuses the existing NextAI building model and its four native hosts. It does not require a second large structural foundation model.
+
+## The simple division of work
+
+1. **NextAI** reads the current building model, architectural plan, MEP intent, document, grids, levels and dimensions.
+2. **NextAI** asks for the structural system, building use, loads, materials, site information and exact design-code edition. It chooses the required calculation/drawing pattern; building labels alone never decide member sizes.
+3. The user chooses the external reasoning model (for example Claude or GPT), sees exactly which project-data categories will be sent, and confirms sharing.
+4. The external model returns a structured calculation candidate. NextAI checks that it covers every requested member, effect, design check and reinforcement group, and binds it to the exact native document and design-basis hashes.
+5. NextAI prepares host-neutral 3D member and rebar-centreline intent. The selected AutoCAD, Revit, FreeCAD or BIMCraft adapter must advertise exact live tools. The Windows user approves native mutations through the existing NextAI action queue.
+6. Native receipts/read-back establish what was actually drawn. NextAI then prepares structural plans, sections, bar schedules and the construction-linked 4D presentation.
+
+## Structural patterns in v1
+
+- Global frame and load path.
+- Slabs (including the four two-way moment regions), beams, columns, foundations, stairs, retaining walls and connections.
+- Reinforcement is explicit: face, direction, bar mark, diameter, cover, spacing or count, distribution axis, a 3D centreline in millimetres and anchorage detail.
+- A foundation or retaining-wall request requires a source-hashed geotechnical report, parameter pages and an engineer-reviewed soil interpretation.
+
+V1 deliberately gates to reinforced-concrete frame/wall workflows. Other structural systems must not be approximated. The current MCP contracts validate completeness and provenance; they are not a finite-element solver, independent calculation engine, code-compliance engine or professional sign-off.
+
+## 4D construction view
+
+NextAI's 4D core links CPM activities to the native element IDs, crew roles/counts and equipment IDs. Changing the production crew recalculates the programme. The separate Blender scene builder imports a hash-pinned GLB exported by the native host, reveals model elements on their scheduled start, displays the crew/plant working that activity and moves a cinematic camera through the build. It writes a separate Blender scene and optional MP4; it never edits or replaces the native CAD/BIM model.
+
+## Current implementation status
+
+The NextAI MCP server contains NextAI's workflow contract, design-brief checks, external-candidate completeness checks, structural drawing-intent preparation, sheet register and deterministic CPM schedule. The Blender scene builder prepares the separate 4D presentation. These are initial workflow foundations; they do not yet create native structural members/rebar in the four hosts, and the Blender render has not yet been run in an installed Blender session.
+
+See docs/aster/NextAI_PRODUCT_AND_STRUCTURAL_RULES.md, apps/NextAI/4d/README.md and training/nextai/operator_phase3/NextAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json.

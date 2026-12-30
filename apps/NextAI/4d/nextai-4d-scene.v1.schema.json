@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://next3d.dev/schemas/aster-4d-scene.v1.schema.json",
-  "title": "ASTER 4D Scene Manifest",
+  "$id": "https://next3d.dev/schemas/nextai-4d-scene.v1.schema.json",
+  "title": "NextAI 4D Scene Manifest",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "native_source", "render_model", "element_bindings", "activities", "render"],
   "properties": {
-    "schema_version": { "const": "aster.4d-scene.v1" },
+    "schema_version": { "const": "nextai.4d-scene.v1" },
     "native_source": {
       "type": "object",
       "additionalProperties": false,
@@ -65,7 +65,7 @@
         "seconds_per_workday": { "type": "number", "exclusiveMinimum": 0.25, "maximum": 30, "default": 2.0 },
         "resolution_x": { "type": "integer", "minimum": 640, "maximum": 7680, "default": 1920 },
         "resolution_y": { "type": "integer", "minimum": 360, "maximum": 4320, "default": 1080 },
-        "output_video": { "type": "string", "default": "aster-4d.mp4" },
+        "output_video": { "type": "string", "default": "nextai-4d.mp4" },
         "render_video": { "type": "boolean", "default": false },
         "camera_target_xyz": { "$ref": "#/$defs/vec3", "default": [0, 0, 0] },
         "overlay_camera_xyz": { "$ref": "#/$defs/vec3", "default": [-5.2, 3.2, -10.0] },

@@ -27,10 +27,10 @@ on:
       - "adapters/revit/NextAI.Revit/**"
       - "apps/NextAI.Desktop/**"
       - "apps/NextAI.McpServer/**"
-      - "apps/ASTER/**"
-      - "docs/aster/**"
-      - "training/nextai/operator_phase3/ASTER_STRUCTURAL_PLANNING_CURRICULUM.v1.json"
-      - "tests/nextai/test_aster_4d_scene_contract.py"
+      - "apps/NextAI/**"
+      - "docs/next-ai/STRUCTURAL_DESIGN_AND_4D.md"
+      - "training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json"
+      - "tests/nextai/test_nextai_4d_scene_contract.py"
       - "scripts/export_nextai_phase2_local_model.py"
       - "tests/next-ai/test_nextai_phase2_export.py"
       - "tests/next-ai/fixtures/**"
@@ -92,10 +92,10 @@ on:
       - "adapters/revit/NextAI.Revit/**"
       - "apps/NextAI.Desktop/**"
       - "apps/NextAI.McpServer/**"
-      - "apps/ASTER/**"
-      - "docs/aster/**"
-      - "training/nextai/operator_phase3/ASTER_STRUCTURAL_PLANNING_CURRICULUM.v1.json"
-      - "tests/nextai/test_aster_4d_scene_contract.py"
+      - "apps/NextAI/**"
+      - "docs/next-ai/STRUCTURAL_DESIGN_AND_4D.md"
+      - "training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json"
+      - "tests/nextai/test_nextai_4d_scene_contract.py"
       - "scripts/validate_nextai_multistorey_building_acceptance.py"
       - "scripts/export_nextai_phase2_local_model.py"
       - "tests/next-ai/test_nextai_phase2_export.py"
@@ -209,9 +209,9 @@ jobs:
             adapters/universal-host/staircase_design.py
           python -c "import py_compile; py_compile.compile('scripts/accept_nextai_freecad_native_line.FCMacro', cfile='/tmp/nextai_freecad_acceptance.pyc', doraise=True)"
           python -m py_compile scripts/validate_nextai_native_connector_acceptance.py
-          python -m py_compile apps/ASTER/4d/build_4d_scene.py
-          python -m json.tool apps/ASTER/4d/aster-4d-scene.v1.schema.json > /dev/null
-          python -m unittest discover -s tests/nextai -p 'test_aster_4d_scene_contract.py' -v
+          python -m py_compile apps/NextAI/4d/build_4d_scene.py
+          python -m json.tool apps/NextAI/4d/nextai-4d-scene.v1.schema.json > /dev/null
+          python -m unittest discover -s tests/nextai -p 'test_nextai_4d_scene_contract.py' -v
 
   windows-dotnet:
     name: Windows NextAI desktop + AutoCAD/Revit adapter compilation
@@ -382,39 +382,39 @@ jobs:
             params = @{ name = "nextai.compile_geometry_design"; arguments = @{ host = "autocad"; geometry_design_json = $geometryDesignJson } }
           } | ConvertTo-Json -Depth 30 -Compress
           $messages += $geometryCompileCall
-          $asterContractCall = @{
+          $structuralContractCall = @{
             jsonrpc = "2.0"; id = 19; method = "tools/call"
-            params = @{ name = "nextai.aster_structural_contract"; arguments = @{} }
+            params = @{ name = "nextai.structural_workflow_contract"; arguments = @{} }
           } | ConvertTo-Json -Depth 30 -Compress
-          $messages += $asterContractCall
-          $asterBriefCall = @{
+          $messages += $structuralContractCall
+          $structuralBriefCall = @{
             jsonrpc = "2.0"; id = 20; method = "tools/call"
-            params = @{ name = "nextai.aster_validate_design_brief"; arguments = @{ design_brief_json = "{}" } }
+            params = @{ name = "nextai.validate_structural_design_brief"; arguments = @{ design_brief_json = "{}" } }
           } | ConvertTo-Json -Depth 30 -Compress
-          $messages += $asterBriefCall
-          $asterCandidateCall = @{
+          $messages += $structuralBriefCall
+          $structuralCandidateCall = @{
             jsonrpc = "2.0"; id = 21; method = "tools/call"
-            params = @{ name = "nextai.aster_validate_calculation_candidate"; arguments = @{ design_brief_json = "{}"; candidate_json = "{}" } }
+            params = @{ name = "nextai.validate_structural_calculation_candidate"; arguments = @{ design_brief_json = "{}"; candidate_json = "{}" } }
           } | ConvertTo-Json -Depth 30 -Compress
-          $messages += $asterCandidateCall
-          $asterDrawingCall = @{
+          $messages += $structuralCandidateCall
+          $structuralDrawingCall = @{
             jsonrpc = "2.0"; id = 22; method = "tools/call"
-            params = @{ name = "nextai.aster_prepare_native_drawing_intent"; arguments = @{ host = "autocad"; design_brief_json = "{}"; candidate_json = "{}" } }
+            params = @{ name = "nextai.prepare_structural_drawing_intent"; arguments = @{ host = "autocad"; design_brief_json = "{}"; candidate_json = "{}" } }
           } | ConvertTo-Json -Depth 30 -Compress
-          $messages += $asterDrawingCall
-          $asterSheetsCall = @{
+          $messages += $structuralDrawingCall
+          $structuralSheetsCall = @{
             jsonrpc = "2.0"; id = 23; method = "tools/call"
-            params = @{ name = "nextai.aster_build_structural_sheet_register"; arguments = @{ design_brief_json = "{}" } }
+            params = @{ name = "nextai.build_structural_sheet_register"; arguments = @{ design_brief_json = "{}" } }
           } | ConvertTo-Json -Depth 30 -Compress
-          $messages += $asterSheetsCall
-          $asterScheduleJson = '{"activities":[{"activity_id":"exc","name":"Excavation","quantity":100,"production_role":"PLANT-OP","role_productivity_per_person_day":{"PLANT-OP":50},"crew_counts":{"PLANT-OP":2},"predecessors":[],"native_element_ids":["native-exc-1"],"equipment_ids":["excavator-1"]}]}'
-          $asterScheduleCall = @{
+          $messages += $structuralSheetsCall
+          $structuralScheduleJson = '{"activities":[{"activity_id":"exc","name":"Excavation","quantity":100,"production_role":"PLANT-OP","role_productivity_per_person_day":{"PLANT-OP":50},"crew_counts":{"PLANT-OP":2},"predecessors":[],"native_element_ids":["native-exc-1"],"equipment_ids":["excavator-1"]}]}'
+          $structuralScheduleCall = @{
             jsonrpc = "2.0"; id = 24; method = "tools/call"
-            params = @{ name = "nextai.aster_build_4d_schedule"; arguments = @{ schedule_json = $asterScheduleJson } }
+            params = @{ name = "nextai.build_4d_construction_schedule"; arguments = @{ schedule_json = $structuralScheduleJson } }
           } | ConvertTo-Json -Depth 30 -Compress
-          $messages += $asterScheduleCall
+          $messages += $structuralScheduleCall
 
-          $asterDesignBasis = [ordered]@{
+          $structuralDesignBasis = [ordered]@{
             concrete_code_profile = "eurocode2-2023"
             profile_selected_by_user = $true
             national_annex_id = "NA-UK"
@@ -424,10 +424,10 @@ jobs:
             load_combination_basis = "CI demonstration only"
             unit_system = "mm,kN"
           }
-          $asterDesignBasisJson = ConvertTo-Json -InputObject $asterDesignBasis -Depth 12 -Compress
-          $asterBrief = [ordered]@{
-            request_id = "aster-ci-brief-1"
-            project_id = "aster-ci-project"
+          $structuralDesignBasisJson = ConvertTo-Json -InputObject $structuralDesignBasis -Depth 12 -Compress
+          $structuralBrief = [ordered]@{
+            request_id = "structural-ci-brief-1"
+            project_id = "structural-ci-project"
             project = @{
               building_type = "multi_storey_residential"
               structural_system = "reinforced_concrete_frame"
@@ -436,7 +436,7 @@ jobs:
               native_model = @{
                 host_id = "revit"
                 host_version = "2027"
-                document_id = "aster-ci-doc"
+                document_id = "structural-ci-doc"
                 document_sha256 = ("a" * 64)
                 levels = @(
                   @{ level_id = "level-ground"; elevation_mm = 0 },
@@ -446,7 +446,7 @@ jobs:
               geometry_metrics = @{ footprint_area_m2 = 100; maximum_clear_span_m = 5; grid_regularity_score = 1.0 }
             }
             requested_scopes = @("slab")
-            design_basis = $asterDesignBasis
+            design_basis = $structuralDesignBasis
             load_basis = @{ load_cases = @(
               @{ id = "DL"; type = "dead"; source = "approved brief"; unit = "kN/m2" },
               @{ id = "LL"; type = "imposed"; source = "approved brief"; unit = "kN/m2" }
@@ -460,42 +460,42 @@ jobs:
               data_categories = @("native_model_geometry", "dimensions_and_levels", "design_basis", "load_cases", "materials")
             }
           }
-          $asterBriefJson = ConvertTo-Json -InputObject $asterBrief -Depth 30 -Compress
-          $asterBriefHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($asterBriefJson))).ToLowerInvariant()
-          $asterBasisHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($asterDesignBasisJson))).ToLowerInvariant()
-          $asterValidBriefCall = @{
+          $structuralBriefJson = ConvertTo-Json -InputObject $structuralBrief -Depth 30 -Compress
+          $structuralBriefHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($structuralBriefJson))).ToLowerInvariant()
+          $structuralBasisHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($structuralDesignBasisJson))).ToLowerInvariant()
+          $structuralValidBriefCall = @{
             jsonrpc = "2.0"; id = 25; method = "tools/call"
-            params = @{ name = "nextai.aster_validate_design_brief"; arguments = @{ design_brief_json = $asterBriefJson } }
+            params = @{ name = "nextai.validate_structural_design_brief"; arguments = @{ design_brief_json = $structuralBriefJson } }
           } | ConvertTo-Json -Depth 30 -Compress
-          $messages += $asterValidBriefCall
+          $messages += $structuralValidBriefCall
 
-          $asterBarGroups = @(
+          $structuralBarGroups = @(
             @{ bar_mark = "B1"; face = "bottom"; direction = "x"; diameter_mm = 12; cover_mm = 25; layout_mode = "spacing"; spacing_mm = 200; distribution_length_mm = 5000; array_axis_unit_vector = @(1,0,0); shape = @{ representation = "3d_centerline_mm"; vertices = @(@(25,25,150),@(4975,25,150)) }; anchorage_detail = @{ end_detail = "development_length"; length_mm = 480 } },
             @{ bar_mark = "B2"; face = "bottom"; direction = "y"; diameter_mm = 12; cover_mm = 25; layout_mode = "spacing"; spacing_mm = 200; distribution_length_mm = 4000; array_axis_unit_vector = @(0,1,0); shape = @{ representation = "3d_centerline_mm"; vertices = @(@(25,25,150),@(25,3975,150)) }; anchorage_detail = @{ end_detail = "development_length"; length_mm = 480 } },
             @{ bar_mark = "T1"; face = "top"; direction = "x"; diameter_mm = 12; cover_mm = 25; layout_mode = "spacing"; spacing_mm = 200; distribution_length_mm = 5000; array_axis_unit_vector = @(1,0,0); shape = @{ representation = "3d_centerline_mm"; vertices = @(@(25,25,25),@(4975,25,25)) }; anchorage_detail = @{ end_detail = "development_length"; length_mm = 480 } },
             @{ bar_mark = "T2"; face = "top"; direction = "y"; diameter_mm = 12; cover_mm = 25; layout_mode = "spacing"; spacing_mm = 200; distribution_length_mm = 4000; array_axis_unit_vector = @(0,1,0); shape = @{ representation = "3d_centerline_mm"; vertices = @(@(25,25,25),@(25,3975,25)) }; anchorage_detail = @{ end_detail = "development_length"; length_mm = 480 } }
           )
-          $asterEffects = @{
+          $structuralEffects = @{
             mx_positive = @{ value = 12.0; unit = "kNm/m" }; mx_negative = @{ value = 15.0; unit = "kNm/m" }
             my_positive = @{ value = 10.0; unit = "kNm/m" }; my_negative = @{ value = 13.0; unit = "kNm/m" }
             shear_x = @{ value = 45.0; unit = "kN/m" }; shear_y = @{ value = 40.0; unit = "kN/m" }
             deflection = @{ value = 8.0; unit = "mm" }
           }
-          $asterSlabMoments = @{
+          $structuralSlabMoments = @{
             mx_positive = @{ value = 12.0; unit = "kNm/m" }; mx_negative = @{ value = 15.0; unit = "kNm/m" }
             my_positive = @{ value = 10.0; unit = "kNm/m" }; my_negative = @{ value = 13.0; unit = "kNm/m" }
           }
-          $asterChecks = @{
-            flexure_x = @{ status = "not_checked" }; flexure_y = @{ status = "not_checked" }
-            shear = @{ status = "not_checked" }; deflection = @{ status = "not_checked" }
-            crack_control = @{ status = "not_checked" }
+          $structuralChecks = @{
+            flexure_x = @{ status = "reported_pass"; evidence_ref = "CI-structural-contract-fixture" }; flexure_y = @{ status = "reported_pass"; evidence_ref = "CI-structural-contract-fixture" }
+            shear = @{ status = "reported_pass"; evidence_ref = "CI-structural-contract-fixture" }; deflection = @{ status = "reported_pass"; evidence_ref = "CI-structural-contract-fixture" }
+            crack_control = @{ status = "reported_pass"; evidence_ref = "CI-structural-contract-fixture" }
           }
-          $asterCandidate = @{
+          $structuralCandidate = @{
             candidate_status = "draft_unverified"
-            request_id = "aster-ci-brief-1"
+            request_id = "structural-ci-brief-1"
             document_sha256 = ("a" * 64)
-            brief_sha256 = $asterBriefHash
-            design_basis_sha256 = $asterBasisHash
+            brief_sha256 = $structuralBriefHash
+            design_basis_sha256 = $structuralBasisHash
             provider_id = "anthropic"
             provider_model_id = "claude-ci"
             analysis = @{ method = "CI contract fixture"; solver_or_calculation_engine = "fixture-only"; version = "0"; model_sha256 = ("b" * 64); load_combination_ids = @("ULS-CI") }
@@ -514,32 +514,47 @@ jobs:
                 materials = @{ concrete = "C30/37"; reinforcement_steel = "B500B" }
                 openings = @()
               }
-              analysis_effects = $asterEffects
-              reported_checks = $asterChecks
-              slab_moments = $asterSlabMoments
-              reinforcement = @{ bar_groups = $asterBarGroups }
+              analysis_effects = $structuralEffects
+              reported_checks = $structuralChecks
+              slab_moments = $structuralSlabMoments
+              reinforcement = @{ bar_groups = $structuralBarGroups }
             })
           }
-          $asterCandidateJson = ConvertTo-Json -InputObject $asterCandidate -Depth 40 -Compress
-          $asterValidCandidateCall = @{
+          $structuralCandidateJson = ConvertTo-Json -InputObject $structuralCandidate -Depth 40 -Compress
+          $structuralValidCandidateCall = @{
             jsonrpc = "2.0"; id = 26; method = "tools/call"
-            params = @{ name = "nextai.aster_validate_calculation_candidate"; arguments = @{ design_brief_json = $asterBriefJson; candidate_json = $asterCandidateJson } }
+            params = @{ name = "nextai.validate_structural_calculation_candidate"; arguments = @{ design_brief_json = $structuralBriefJson; candidate_json = $structuralCandidateJson } }
           } | ConvertTo-Json -Depth 40 -Compress
-          $messages += $asterValidCandidateCall
-          $asterPrepareCall = @{
+          $messages += $structuralValidCandidateCall
+          $structuralPrepareCall = @{
             jsonrpc = "2.0"; id = 27; method = "tools/call"
-            params = @{ name = "nextai.aster_prepare_native_drawing_intent"; arguments = @{ host = "revit"; design_brief_json = $asterBriefJson; candidate_json = $asterCandidateJson } }
+            params = @{ name = "nextai.prepare_structural_drawing_intent"; arguments = @{ host = "revit"; design_brief_json = $structuralBriefJson; candidate_json = $structuralCandidateJson } }
           } | ConvertTo-Json -Depth 40 -Compress
-          $messages += $asterPrepareCall
-          $asterRegisterCall = @{
+          $messages += $structuralPrepareCall
+          $structuralRegisterCall = @{
             jsonrpc = "2.0"; id = 28; method = "tools/call"
-            params = @{ name = "nextai.aster_build_structural_sheet_register"; arguments = @{ design_brief_json = $asterBriefJson } }
+            params = @{ name = "nextai.build_structural_sheet_register"; arguments = @{ design_brief_json = $structuralBriefJson } }
           } | ConvertTo-Json -Depth 30 -Compress
-          $messages += $asterRegisterCall
+          $messages += $structuralRegisterCall
+
+          # A failed required check must block both candidate validation and native drawing intent.
+          $failedStructuralCandidate = $structuralCandidate | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $failedStructuralCandidate.members[0].reported_checks.flexure_x.status = "reported_fail"
+          $failedStructuralCandidateJson = ConvertTo-Json -InputObject $failedStructuralCandidate -Depth 40 -Compress
+          $failedStructuralValidationCall = @{
+            jsonrpc = "2.0"; id = 29; method = "tools/call"
+            params = @{ name = "nextai.validate_structural_calculation_candidate"; arguments = @{ design_brief_json = $structuralBriefJson; candidate_json = $failedStructuralCandidateJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $failedStructuralValidationCall
+          $failedStructuralDrawingCall = @{
+            jsonrpc = "2.0"; id = 30; method = "tools/call"
+            params = @{ name = "nextai.prepare_structural_drawing_intent"; arguments = @{ host = "revit"; design_brief_json = $structuralBriefJson; candidate_json = $failedStructuralCandidateJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $failedStructuralDrawingCall
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 28) { throw "MCP stdio returned $($responses.Count) responses; expected 28 (notification has no response)." }
+          if ($responses.Count -ne 30) { throw "MCP stdio returned $($responses.Count) responses; expected 30 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -563,12 +578,12 @@ jobs:
             "nextai.request_native_action_sequence",
             "nextai.action_status",
             "nextai.recent_native_receipts",
-            "nextai.aster_structural_contract",
-            "nextai.aster_validate_design_brief",
-            "nextai.aster_validate_calculation_candidate",
-            "nextai.aster_prepare_native_drawing_intent",
-            "nextai.aster_build_structural_sheet_register",
-            "nextai.aster_build_4d_schedule"
+            "nextai.structural_workflow_contract",
+            "nextai.validate_structural_design_brief",
+            "nextai.validate_structural_calculation_candidate",
+            "nextai.prepare_structural_drawing_intent",
+            "nextai.build_structural_sheet_register",
+            "nextai.build_4d_construction_schedule"
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
@@ -689,65 +704,75 @@ jobs:
             throw "AutoCAD MEP preflight did not fail closed when no native MEP tool was advertised."
           }
           if ("electrical" -notin $executionPlan.mep.requested_disciplines -or $executionPlan.mep.available -ne $false) { throw "Building execution-plan preflight did not keep MEP as a separate, unavailable live-host action in CI." }
-          # ASTER structural workflow smoke: tool discovery, fail-closed brief/candidate gates,
+          # NEXTAI_STRUCTURAL structural workflow smoke: tool discovery, fail-closed brief/candidate gates,
           # host-neutral drawing intent and role/productivity-driven CPM scheduling.
-          if ($responses[18].id -ne 19 -or $responses[18].result.structuredContent.schema_version -ne "aster.structural-workflow.v1") {
-            throw "ASTER structural workflow contract was not returned."
+          if ($responses[18].id -ne 19 -or $responses[18].result.structuredContent.schema_version -ne "structural.structural-workflow.v1") {
+            throw "NEXTAI_STRUCTURAL structural workflow contract was not returned."
           }
           if ($responses[19].id -ne 20 -or $responses[19].result.structuredContent.status -ne "blocked_missing_or_invalid_inputs" -or $responses[19].result.structuredContent.native_mutation_permitted -ne $false) {
-            throw "ASTER brief validation did not block an empty/incomplete brief."
+            throw "NEXTAI_STRUCTURAL brief validation did not block an empty/incomplete brief."
           }
           if ($responses[20].id -ne 21 -or $responses[20].result.structuredContent.status -ne "candidate_blocked" -or $responses[20].result.structuredContent.issue_for_construction -ne $false) {
-            throw "ASTER did not keep an ungrounded external calculation candidate blocked."
+            throw "NEXTAI_STRUCTURAL did not keep an ungrounded external calculation candidate blocked."
           }
           if ($responses[21].id -ne 22 -or $responses[21].result.structuredContent.status -ne "blocked" -or $responses[21].result.structuredContent.native_mutation_permitted -ne $false) {
-            throw "ASTER drawing intent did not fail closed on an invalid candidate."
+            throw "NEXTAI_STRUCTURAL drawing intent did not fail closed on an invalid candidate."
           }
           if ($responses[22].id -ne 23 -or $responses[22].result.structuredContent.status -ne "blocked") {
-            throw "ASTER sheet register did not block an invalid design brief."
+            throw "NEXTAI_STRUCTURAL sheet register did not block an invalid design brief."
           }
-          $asterSchedule = $responses[23].result.structuredContent
-          if ($responses[23].id -ne 24 -or $asterSchedule.status -ne "draft_cpm_schedule_created" -or
-              $asterSchedule.project_finish_workday_exclusive -ne 1 -or
-              $asterSchedule.activities[0].duration_workdays -ne 1 -or
-              $asterSchedule.activities[0].native_element_ids[0] -ne "native-exc-1" -or
-              $asterSchedule.activities[0].equipment_ids[0] -ne "excavator-1" -or
-              $asterSchedule.issue_for_construction -ne $false) {
-            throw "ASTER CPM schedule did not preserve crew productivity, equipment/element links or draft status."
+          $structuralSchedule = $responses[23].result.structuredContent
+          if ($responses[23].id -ne 24 -or $structuralSchedule.status -ne "draft_cpm_schedule_created" -or
+              $structuralSchedule.project_finish_workday_exclusive -ne 1 -or
+              $structuralSchedule.activities[0].duration_workdays -ne 1 -or
+              $structuralSchedule.activities[0].native_element_ids[0] -ne "native-exc-1" -or
+              $structuralSchedule.activities[0].equipment_ids[0] -ne "excavator-1" -or
+              $structuralSchedule.issue_for_construction -ne $false) {
+            throw "NEXTAI_STRUCTURAL CPM schedule did not preserve crew productivity, equipment/element links or draft status."
           }
           if ($responses[24].id -ne 25 -or $responses[24].result.structuredContent.status -ne "ready_for_external_reasoning") {
-            throw "ASTER did not accept a complete, explicit structural design brief."
+            throw "NEXTAI_STRUCTURAL did not accept a complete, explicit structural design brief."
           }
           if ($responses[25].id -ne 26 -or $responses[25].result.structuredContent.status -ne "candidate_structure_valid" -or
               $responses[25].result.structuredContent.issue_for_construction -ne $false) {
-            throw "ASTER did not validate the complete four-moment/two-face/two-direction slab candidate as an unapproved draft."
+            throw "NEXTAI_STRUCTURAL did not validate the complete four-moment/two-face/two-direction slab candidate as an unapproved draft."
           }
-          $asterDrawingIntent = $responses[26].result.structuredContent
-          $asterDrawingIntentSummary = @{
+          $structuralDrawingIntent = $responses[26].result.structuredContent
+          $structuralDrawingIntentSummary = @{
             id = $responses[26].id
             isError = $responses[26].result.isError
-            status = $asterDrawingIntent.status
-            pathCount = @($asterDrawingIntent.reinforcement_bar_paths).Count
-            nativeMutationPermitted = $asterDrawingIntent.native_mutation_permitted
-            issueForConstruction = $asterDrawingIntent.issue_for_construction
-            message = $asterDrawingIntent.message
-            validationStatus = $asterDrawingIntent.validation.status
+            status = $structuralDrawingIntent.status
+            pathCount = @($structuralDrawingIntent.reinforcement_bar_paths).Count
+            nativeMutationPermitted = $structuralDrawingIntent.native_mutation_permitted
+            issueForConstruction = $structuralDrawingIntent.issue_for_construction
+            message = $structuralDrawingIntent.message
+            validationStatus = $structuralDrawingIntent.validation.status
           } | ConvertTo-Json -Depth 8 -Compress
-          Write-Host "ASTER_DRAWING_INTENT_DIAGNOSTIC=$asterDrawingIntentSummary"
+          Write-Host "NEXTAI_STRUCTURAL_DRAWING_INTENT_DIAGNOSTIC=$structuralDrawingIntentSummary"
           if ($responses[26].id -ne 27 -or $responses[26].result.isError -eq $true -or
-              $asterDrawingIntent.status -ne "native_structural_drawing_intent_prepared" -or
-              @($asterDrawingIntent.reinforcement_bar_paths).Count -ne 4 -or
-              $asterDrawingIntent.native_mutation_permitted -ne $false -or
-              $asterDrawingIntent.issue_for_construction -ne $false) {
-            throw "ASTER drawing intent response failed contract: $asterDrawingIntentSummary"
+              $structuralDrawingIntent.status -ne "native_structural_drawing_intent_prepared" -or
+              @($structuralDrawingIntent.reinforcement_bar_paths).Count -ne 4 -or
+              $structuralDrawingIntent.native_mutation_permitted -ne $false -or
+              $structuralDrawingIntent.issue_for_construction -ne $false) {
+            throw "NEXTAI_STRUCTURAL drawing intent response failed contract: $structuralDrawingIntentSummary"
           }
-          $asterRegister = $responses[27].result.structuredContent
-          if ($responses[27].id -ne 28 -or $asterRegister.status -ne "draft_sheet_register_created" -or
-              $asterRegister.sheets.Count -ne 9 -or $asterRegister.generation_status -ne "not_generated") {
-            throw "ASTER did not create the two-level slab sheet register as a draft."
+          $structuralRegister = $responses[27].result.structuredContent
+          if ($responses[27].id -ne 28 -or $structuralRegister.status -ne "draft_sheet_register_created" -or
+              $structuralRegister.sheets.Count -ne 9 -or $structuralRegister.generation_status -ne "not_generated") {
+            throw "NEXTAI_STRUCTURAL did not create the two-level slab sheet register as a draft."
           }
-          Write-Host "ASTER_VALID_STRUCTURAL_BRIEF_FOUR_WAY_SLAB_AND_NATIVE_INTENT=PASS"
-          Write-Host "ASTER_MCP_STRUCTURAL_AND_4D_CONTRACT=PASS"
+          Write-Host "NEXTAI_STRUCTURAL_VALID_STRUCTURAL_BRIEF_FOUR_WAY_SLAB_AND_NATIVE_INTENT=PASS"
+          Write-Host "NEXTAI_STRUCTURAL_MCP_STRUCTURAL_AND_4D_CONTRACT=PASS"
+          if ($responses[28].id -ne 29 -or $responses[28].result.structuredContent.status -ne "candidate_blocked" -or
+              $responses[28].result.structuredContent.draft_drawing_plan_allowed -ne $false -or
+              -not (($responses[28].result.structuredContent.errors -join " ") -match "reported FAIL")) {
+            throw "NextAI allowed a failed external structural check to pass validation."
+          }
+          if ($responses[29].id -ne 30 -or $responses[29].result.structuredContent.status -ne "blocked" -or
+              $responses[29].result.structuredContent.native_mutation_permitted -ne $false) {
+            throw "NextAI allowed native drawing intent from a failed structural candidate."
+          }
+          Write-Host "NEXTAI_STRUCTURAL_FAILED_CHECK_BLOCKED=PASS"
           Write-Host "NEXTAI_BUILDING_EXECUTION_PLAN_PREFLIGHT=PASS"
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
           Write-Host "NEXTAI_SKETCH_IMAGE_MCP_HANDOFF=PASS"
