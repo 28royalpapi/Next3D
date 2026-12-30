@@ -66,6 +66,29 @@ internal static class RevitNativeToolDispatcher
             """{"type":"object","properties":{},"additionalProperties":false}""");
         using JsonDocument selectSchema = JsonDocument.Parse(
             """{"type":"object","properties":{"element_ids":{"type":"array","items":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"minItems":1,"maxItems":500}},"required":["element_ids"],"additionalProperties":false}""");
+        using JsonDocument primitiveSolidSchema = JsonDocument.Parse("""
+        {
+          "type":"object",
+          "properties":{
+            "primitive":{"type":"string","enum":["box","cylinder"]},
+            "units":{"type":"string","enum":["mm"]},
+            "coordinate_system":{"type":"string","enum":["project_internal_origin"]},
+            "center_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "size_mm":{"type":"array","items":{"type":"number","exclusiveMinimum":0},"minItems":3,"maxItems":3},
+            "base_center_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "axis_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "radius_mm":{"type":"number","exclusiveMinimum":0,"maximum":1000000},
+            "height_mm":{"type":"number","exclusiveMinimum":0,"maximum":1000000},
+            "label":{"type":"string","maxLength":120}
+          },
+          "required":["primitive","units","coordinate_system"],
+          "allOf":[
+            {"if":{"properties":{"primitive":{"const":"box"}},"required":["primitive"]},"then":{"required":["center_mm","size_mm"]}},
+            {"if":{"properties":{"primitive":{"const":"cylinder"}},"required":["primitive"]},"then":{"required":["base_center_mm","axis_mm","radius_mm","height_mm"]}}
+          ],
+          "additionalProperties":false
+        }
+        """);
         using JsonDocument stairSchema = JsonDocument.Parse(
             """{"type":"object","properties":{"base_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"top_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"shape":{"type":"string","enum":["straight","dog_leg"]},"footprint_mm":{"type":"object","properties":{"x_mm":{"type":"number"},"y_mm":{"type":"number"},"width_mm":{"type":"number","minimum":1000,"maximum":30000},"depth_mm":{"type":"number","minimum":700,"maximum":30000}},"required":["x_mm","y_mm","width_mm","depth_mm"],"additionalProperties":false},"run_width_mm":{"type":"number","minimum":600,"maximum":3000},"tread_depth_mm":{"type":"number","minimum":220,"maximum":450},"riser_count":{"type":"integer","minimum":2,"maximum":80},"landing_gap_mm":{"type":"number","minimum":0,"maximum":1000},"coordinate_system":{"type":"string","enum":["project_internal_origin"]}},"required":["base_level_id","top_level_id","shape","footprint_mm","run_width_mm","tread_depth_mm","riser_count","coordinate_system"],"additionalProperties":false}""");
         return new object[]
@@ -74,6 +97,7 @@ internal static class RevitNativeToolDispatcher
             DescribeTool("revit.create_detail_curve", detailCurveSchema.RootElement, false),
             DescribeTool("revit.modify_model_curve", modifyCurveSchema.RootElement, false),
             DescribeTool("revit.create_floor_plan", floorPlanSchema.RootElement, false),
+            DescribeTool("revit.create_primitive_solid", primitiveSolidSchema.RootElement, false),
             DescribeTool("revit.create_stair", stairSchema.RootElement, false),
             DescribeTool("revit.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("revit.undo_native_action", undoSchema.RootElement, false),
@@ -110,6 +134,7 @@ internal static class RevitNativeToolDispatcher
             "revit.create_detail_curve" => CreateDetailCurve(uiapp, document, requestId, operationId, arguments),
             "revit.modify_model_curve" => ModifyModelCurve(uiapp, document, requestId, operationId, arguments),
             "revit.create_floor_plan" => CreateFloorPlan(uiapp, document, requestId, operationId, arguments),
+            "revit.create_primitive_solid" => CreatePrimitiveSolid(uiapp, document, requestId, operationId, arguments),
             "revit.create_stair" => CreateStair(uiapp, document, requestId, operationId, arguments),
             "revit.create_mep_schematic" => CreateMepSchematic(uiapp, document, requestId, operationId, arguments),
             "revit.undo_native_action" => UndoNativeAction(uiapp, document, requestId, operationId, arguments),
@@ -142,6 +167,147 @@ internal static class RevitNativeToolDispatcher
             native_operation = "NextAI.Revit.FloorPlanBuilder native Revit Transaction/TransactionGroup",
             native_object_ids = nativeIds, builder_receipt = receipt,
             verification = new { element_ids_returned = nativeIds.Length, builder_transaction_committed = true },
+            saved = document.IsModified == false, save_reopen = "not_performed"
+        });
+    }
+
+    private static string CreatePrimitiveSolid(UIApplication uiapp, Document document,
+        string requestId, string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "units") != "mm" ||
+            ReadString(arguments, "coordinate_system") != "project_internal_origin")
+            throw new InvalidDataException("Revit primitive solid coordinates must be millimetres from the project internal origin.");
+        string primitive = ReadString(arguments, "primitive");
+        string label = ReadString(arguments, "label");
+        Solid nativeSolid;
+        double expectedVolumeMm3;
+        if (primitive == "box")
+        {
+            XYZ center = ToInternal(ReadPoint(arguments.GetProperty("center_mm")));
+            XYZ sizeMm = ReadPoint(arguments.GetProperty("size_mm"));
+            if (sizeMm.X <= 0 || sizeMm.Y <= 0 || sizeMm.Z <= 0)
+                throw new InvalidDataException("Revit box dimensions must all be positive.");
+            double x = UnitUtils.ConvertToInternalUnits(sizeMm.X, UnitTypeId.Millimeters);
+            double y = UnitUtils.ConvertToInternalUnits(sizeMm.Y, UnitTypeId.Millimeters);
+            double z = UnitUtils.ConvertToInternalUnits(sizeMm.Z, UnitTypeId.Millimeters);
+            double halfX = x / 2.0, halfY = y / 2.0;
+            double baseZ = center.Z - z / 2.0;
+            XYZ p1 = new(center.X - halfX, center.Y - halfY, baseZ);
+            XYZ p2 = new(center.X + halfX, center.Y - halfY, baseZ);
+            XYZ p3 = new(center.X + halfX, center.Y + halfY, baseZ);
+            XYZ p4 = new(center.X - halfX, center.Y + halfY, baseZ);
+            var loop = new CurveLoop();
+            loop.Append(Autodesk.Revit.DB.Line.CreateBound(p1, p2));
+            loop.Append(Autodesk.Revit.DB.Line.CreateBound(p2, p3));
+            loop.Append(Autodesk.Revit.DB.Line.CreateBound(p3, p4));
+            loop.Append(Autodesk.Revit.DB.Line.CreateBound(p4, p1));
+            nativeSolid = GeometryCreationUtilities.CreateExtrusionGeometry(
+                new List<CurveLoop> { loop }, XYZ.BasisZ, z);
+            expectedVolumeMm3 = sizeMm.X * sizeMm.Y * sizeMm.Z;
+        }
+        else if (primitive == "cylinder")
+        {
+            XYZ baseCenter = ToInternal(ReadPoint(arguments.GetProperty("base_center_mm")));
+            XYZ axisMm = ReadPoint(arguments.GetProperty("axis_mm"));
+            if (axisMm.GetLength() <= 1e-9)
+                throw new InvalidDataException("Revit cylinder axis cannot be the zero vector.");
+            XYZ axis = axisMm.Normalize();
+            double radiusMm = RequiredFinite(arguments, "radius_mm", 0.001, 1000000);
+            double heightMm = RequiredFinite(arguments, "height_mm", 0.001, 1000000);
+            double radius = UnitUtils.ConvertToInternalUnits(radiusMm, UnitTypeId.Millimeters);
+            double height = UnitUtils.ConvertToInternalUnits(heightMm, UnitTypeId.Millimeters);
+            XYZ reference = Math.Abs(axis.DotProduct(XYZ.BasisZ)) < 0.95 ? XYZ.BasisZ : XYZ.BasisX;
+            XYZ xAxis = axis.CrossProduct(reference).Normalize();
+            XYZ yAxis = axis.CrossProduct(xAxis).Normalize();
+            var loop = new CurveLoop();
+            loop.Append(Arc.Create(baseCenter, radius, 0, Math.PI, xAxis, yAxis));
+            loop.Append(Arc.Create(baseCenter, radius, Math.PI, 2 * Math.PI, xAxis, yAxis));
+            nativeSolid = GeometryCreationUtilities.CreateExtrusionGeometry(
+                new List<CurveLoop> { loop }, axis, height);
+            expectedVolumeMm3 = Math.PI * radiusMm * radiusMm * heightMm;
+        }
+        else
+        {
+            throw new InvalidDataException("Revit DirectShape primitive supports box and cylinder. Use semantic Revit families or another live native tool for other geometry.");
+        }
+
+        if (nativeSolid is null || nativeSolid.Faces.Size == 0 || nativeSolid.Volume <= 0 ||
+            double.IsNaN(nativeSolid.Volume) || double.IsInfinity(nativeSolid.Volume))
+            throw new InvalidOperationException("Revit geometry kernel did not create one valid positive-volume primitive solid.");
+        double sourceVolumeMm3 = UnitUtils.ConvertFromInternalUnits(
+            nativeSolid.Volume, UnitTypeId.CubicMillimeters);
+        if (Math.Abs(sourceVolumeMm3 - expectedVolumeMm3) > Math.Max(0.01, expectedVolumeMm3 * 1e-5))
+            throw new InvalidOperationException("Revit in-memory primitive volume differs from its analytic dimensions: " +
+                JsonSerializer.Serialize(new { primitive, expectedVolumeMm3, sourceVolumeMm3 }));
+
+        ElementId nativeId;
+        string uniqueId;
+        double persistedVolumeMm3;
+        double[] boundsMm;
+        using (Transaction transaction = new Transaction(document, "NextAI: create native Revit DirectShape primitive"))
+        {
+            transaction.Start();
+            DirectShape directShape = DirectShape.CreateElement(
+                document, new ElementId(BuiltInCategory.OST_GenericModel));
+            directShape.ApplicationId = "NextAI";
+            directShape.ApplicationDataId = requestId;
+            directShape.Name = string.IsNullOrWhiteSpace(label) ? "NextAI " + primitive : label;
+            directShape.SetShape(new List<GeometryObject> { nativeSolid });
+            document.Regenerate();
+
+            Element? persisted = document.GetElement(directShape.Id);
+            if (persisted is not DirectShape persistedShape)
+                throw new InvalidOperationException("Revit could not read back the native DirectShape primitive.");
+            GeometryElement geometry = persistedShape.get_Geometry(new Options());
+            Solid[] readBackSolids = geometry.OfType<Solid>()
+                .Where(solid => solid.Faces.Size > 0 && solid.Volume > 0).ToArray();
+            if (readBackSolids.Length != 1)
+                throw new InvalidOperationException("Revit DirectShape read-back did not contain exactly one positive-volume native solid.");
+            persistedVolumeMm3 = UnitUtils.ConvertFromInternalUnits(
+                readBackSolids[0].Volume, UnitTypeId.CubicMillimeters);
+            if (Math.Abs(persistedVolumeMm3 - expectedVolumeMm3) > Math.Max(0.01, expectedVolumeMm3 * 1e-5))
+                throw new InvalidOperationException("Persisted Revit DirectShape volume differs from its analytic primitive dimensions.");
+            BoundingBoxXYZ? box = persistedShape.get_BoundingBox(null);
+            if (box is null)
+                throw new InvalidOperationException("Revit DirectShape did not return a persisted bounding box.");
+            boundsMm = new[]
+            {
+                UnitUtils.ConvertFromInternalUnits(box.Max.X - box.Min.X, UnitTypeId.Millimeters),
+                UnitUtils.ConvertFromInternalUnits(box.Max.Y - box.Min.Y, UnitTypeId.Millimeters),
+                UnitUtils.ConvertFromInternalUnits(box.Max.Z - box.Min.Z, UnitTypeId.Millimeters)
+            };
+            if (boundsMm.Any(value => double.IsNaN(value) || double.IsInfinity(value) || value <= 0))
+                throw new InvalidOperationException("Persisted Revit DirectShape returned invalid geometric extents.");
+            nativeId = persistedShape.Id;
+            uniqueId = persistedShape.UniqueId;
+            transaction.Commit();
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId, host_id = "revit",
+            host_version = uiapp.Application.VersionNumber, document_id = ActiveDocumentId(document),
+            tool_id = "revit.create_primitive_solid", status = "succeeded", verified = true,
+            native_operation = "Autodesk.Revit.DB.DirectShape Generic Model with GeometryCreationUtilities native solid",
+            native_object_ids = new[] { nativeId.ToString() },
+            native_unique_ids = new[] { uniqueId },
+            geometry = new
+            {
+                primitive, units = "mm",
+                bounding_box_mm = new { x = boundsMm[0], y = boundsMm[1], z = boundsMm[2] },
+                volume_mm3 = persistedVolumeMm3, expected_volume_mm3 = expectedVolumeMm3,
+                category = "OST_GenericModel", semantic_family_instance = false
+            },
+            verification = new
+            {
+                direct_shape_read_back = true, one_native_solid = true,
+                persisted_analytic_volume_match = true, positive_bounding_box = true
+            },
+            limitations = new[]
+            {
+                "This operation creates a native Revit DirectShape in the Generic Models category, not a parametric family or semantic wall/floor/MEP element.",
+                "Supported shapes in this action are box and cylinder; other Revit geometry must use exact live native tools or semantic builders."
+            },
             saved = document.IsModified == false, save_reopen = "not_performed"
         });
     }
@@ -623,7 +789,7 @@ internal static class RevitNativeToolDispatcher
                 restoredLocation.Curve.GetEndPoint(1).DistanceTo(end) > 1e-7)
                 throw new InvalidOperationException("Revit could not verify restoration of the original ModelCurve geometry.");
         }
-        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan" or "revit.create_mep_schematic" or "revit.create_stair")
+        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan" or "revit.create_mep_schematic" or "revit.create_stair" or "revit.create_primitive_solid")
         {
             var elementIds = new List<ElementId>();
             foreach (string value in ids)
