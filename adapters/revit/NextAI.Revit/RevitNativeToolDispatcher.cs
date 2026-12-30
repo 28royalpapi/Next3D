@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.UI;
 using NextAI.DotNetWorkspace;
 
@@ -65,12 +66,15 @@ internal static class RevitNativeToolDispatcher
             """{"type":"object","properties":{},"additionalProperties":false}""");
         using JsonDocument selectSchema = JsonDocument.Parse(
             """{"type":"object","properties":{"element_ids":{"type":"array","items":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"minItems":1,"maxItems":500}},"required":["element_ids"],"additionalProperties":false}""");
+        using JsonDocument stairSchema = JsonDocument.Parse(
+            """{"type":"object","properties":{"base_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"top_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"shape":{"type":"string","enum":["straight","dog_leg"]},"footprint_mm":{"type":"object","properties":{"x_mm":{"type":"number"},"y_mm":{"type":"number"},"width_mm":{"type":"number","minimum":1000,"maximum":30000},"depth_mm":{"type":"number","minimum":700,"maximum":30000}},"required":["x_mm","y_mm","width_mm","depth_mm"],"additionalProperties":false},"run_width_mm":{"type":"number","minimum":600,"maximum":3000},"tread_depth_mm":{"type":"number","minimum":220,"maximum":450},"riser_count":{"type":"integer","minimum":2,"maximum":80},"landing_gap_mm":{"type":"number","minimum":0,"maximum":1000}},"required":["base_level_id","top_level_id","shape","footprint_mm","run_width_mm","tread_depth_mm","riser_count"],"additionalProperties":false}""");
         return new object[]
         {
             DescribeTool("revit.create_model_curve", curveSchema.RootElement, false),
             DescribeTool("revit.create_detail_curve", detailCurveSchema.RootElement, false),
             DescribeTool("revit.modify_model_curve", modifyCurveSchema.RootElement, false),
             DescribeTool("revit.create_floor_plan", floorPlanSchema.RootElement, false),
+            DescribeTool("revit.create_stair", stairSchema.RootElement, false),
             DescribeTool("revit.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("revit.undo_native_action", undoSchema.RootElement, false),
             DescribeTool("revit.inspect_project", inspectSchema.RootElement, true),
@@ -106,6 +110,7 @@ internal static class RevitNativeToolDispatcher
             "revit.create_detail_curve" => CreateDetailCurve(uiapp, document, requestId, operationId, arguments),
             "revit.modify_model_curve" => ModifyModelCurve(uiapp, document, requestId, operationId, arguments),
             "revit.create_floor_plan" => CreateFloorPlan(uiapp, document, requestId, operationId, arguments),
+            "revit.create_stair" => CreateStair(uiapp, document, requestId, operationId, arguments),
             "revit.create_mep_schematic" => CreateMepSchematic(uiapp, document, requestId, operationId, arguments),
             "revit.undo_native_action" => UndoNativeAction(uiapp, document, requestId, operationId, arguments),
             "revit.inspect_project" => InspectProject(uiapp, document, requestId, operationId),
@@ -139,6 +144,219 @@ internal static class RevitNativeToolDispatcher
             verification = new { element_ids_returned = nativeIds.Length, builder_transaction_committed = true },
             saved = document.IsModified == false, save_reopen = "not_performed"
         });
+    }
+
+    private static string CreateStair(UIApplication uiapp, Document document,
+        string requestId, string operationId, JsonElement arguments)
+    {
+        string baseLevelText = ReadString(arguments, "base_level_id");
+        string topLevelText = ReadString(arguments, "top_level_id");
+        if (!long.TryParse(baseLevelText, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out long baseLevelValue) ||
+            !long.TryParse(topLevelText, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out long topLevelValue))
+            throw new InvalidDataException("Revit stair level IDs must be exact decimal native ElementIds.");
+
+        Level baseLevel = document.GetElement(CreateElementId(baseLevelValue)) as Level
+            ?? throw new InvalidOperationException("The requested Revit base level no longer exists.");
+        Level topLevel = document.GetElement(CreateElementId(topLevelValue)) as Level
+            ?? throw new InvalidOperationException("The requested Revit top level no longer exists.");
+        if (topLevel.Elevation <= baseLevel.Elevation + 1e-6)
+            throw new InvalidDataException("The Revit stair top level must be above its base level.");
+
+        string shape = ReadString(arguments, "shape");
+        if (shape is not ("straight" or "dog_leg"))
+            throw new InvalidDataException("Only straight and dog-leg native Revit stair layouts are supported by this action.");
+
+        JsonElement footprint = arguments.GetProperty("footprint_mm");
+        double xMm = RequiredFinite(footprint, "x_mm", -1000000, 1000000);
+        double yMm = RequiredFinite(footprint, "y_mm", -1000000, 1000000);
+        double footprintWidthMm = RequiredFinite(footprint, "width_mm", 1000, 30000);
+        double footprintDepthMm = RequiredFinite(footprint, "depth_mm", 700, 30000);
+        double runWidthMm = RequiredFinite(arguments, "run_width_mm", 600, 3000);
+        double treadDepthMm = RequiredFinite(arguments, "tread_depth_mm", 220, 450);
+        int riserCount = arguments.GetProperty("riser_count").GetInt32();
+        if (riserCount < 2 || riserCount > 80)
+            throw new InvalidDataException("Revit stair riser_count must be between 2 and 80.");
+        double landingGapMm = arguments.TryGetProperty("landing_gap_mm", out JsonElement gapNode)
+            ? gapNode.GetDouble() : 0;
+        if (double.IsNaN(landingGapMm) || double.IsInfinity(landingGapMm) ||
+            landingGapMm < 0 || landingGapMm > 1000)
+            throw new InvalidDataException("The dog-leg centre gap must be a finite value from 0 to 1000 mm.");
+
+        if (shape == "dog_leg" && (riserCount < 4 || riserCount % 2 != 0))
+            throw new InvalidDataException("A dog-leg Revit stair requires an even riser count of at least four so both flights can be balanced.");
+
+        double riseMm = UnitUtils.ConvertFromInternalUnits(
+            topLevel.Elevation - baseLevel.Elevation, UnitTypeId.Millimeters);
+        double riserHeightMm = riseMm / riserCount;
+        if (riserHeightMm < 100 || riserHeightMm > 250)
+            throw new InvalidDataException(
+                $"The requested level rise gives {riserHeightMm:F1} mm per riser. Adjust the confirmed riser count; this geometric range check is not a building-code compliance assessment.");
+
+        int risersPerRun = shape == "dog_leg" ? riserCount / 2 : riserCount;
+        double runLengthMm = Math.Max(0, risersPerRun - 1) * treadDepthMm;
+        double requiredWidthMm = runLengthMm + runWidthMm;
+        double requiredDepthMm = shape == "dog_leg" ? 2 * runWidthMm + landingGapMm : runWidthMm;
+        if (footprintWidthMm + 1e-6 < requiredWidthMm ||
+            footprintDepthMm + 1e-6 < requiredDepthMm)
+            throw new InvalidDataException(
+                $"The stairwell footprint is too small for the requested native {shape} stair. Required minimum: {requiredWidthMm:F0} × {requiredDepthMm:F0} mm; supplied: {footprintWidthMm:F0} × {footprintDepthMm:F0} mm.");
+
+        double internalRunWidth = UnitUtils.ConvertToInternalUnits(runWidthMm, UnitTypeId.Millimeters);
+        double internalTreadDepth = UnitUtils.ConvertToInternalUnits(treadDepthMm, UnitTypeId.Millimeters);
+        double internalX = UnitUtils.ConvertToInternalUnits(xMm, UnitTypeId.Millimeters);
+        double internalY = UnitUtils.ConvertToInternalUnits(yMm, UnitTypeId.Millimeters);
+        double internalRunLength = UnitUtils.ConvertToInternalUnits(runLengthMm, UnitTypeId.Millimeters);
+
+        ElementId stairsId;
+        string[] runIds;
+        string[] landingIds;
+        string[] runUniqueIds;
+        string[] landingUniqueIds;
+        double actualRiserHeight;
+        double actualTreadDepth;
+        int actualRisers;
+        using (StairsEditScope stairsScope = new StairsEditScope(document, "NextAI: create native 3D Revit stair"))
+        {
+            try
+            {
+                stairsId = stairsScope.Start(baseLevel.Id, topLevel.Id);
+                if (document.GetElement(stairsId) is not Stairs stairs)
+                    throw new InvalidOperationException("Revit did not create a native Stairs parent element.");
+
+                using (Transaction transaction = new Transaction(document, "NextAI: add native Revit stair runs and landing"))
+                {
+                    transaction.Start();
+                    try
+                    {
+                        stairs.DesiredRisersNumber = riserCount;
+                        stairs.ActualTreadDepth = internalTreadDepth;
+                        XYZ firstStart = new(internalX + internalRunWidth / 2, internalY + internalRunWidth / 2, baseLevel.Elevation);
+                        XYZ firstEnd = new(firstStart.X + internalRunLength, firstStart.Y, baseLevel.Elevation);
+                        StairsRun firstRun = StairsRun.CreateStraightRun(
+                            document, stairsId, Autodesk.Revit.DB.Line.CreateBound(firstStart, firstEnd),
+                            StairsRunJustification.Center);
+                        firstRun.ActualRunWidth = internalRunWidth;
+                        document.Regenerate();
+
+                        var runElements = new List<StairsRun> { firstRun };
+                        var landingElements = new List<ElementId>();
+                        if (shape == "dog_leg")
+                        {
+                            double secondY = internalY + internalRunWidth * 1.5 +
+                                UnitUtils.ConvertToInternalUnits(landingGapMm, UnitTypeId.Millimeters);
+                            XYZ secondStart = new(firstEnd.X, secondY, firstRun.TopElevation);
+                            XYZ secondEnd = new(firstStart.X, secondY, firstRun.TopElevation);
+                            StairsRun secondRun = StairsRun.CreateStraightRun(
+                                document, stairsId, Autodesk.Revit.DB.Line.CreateBound(secondStart, secondEnd),
+                                StairsRunJustification.Center);
+                            secondRun.ActualRunWidth = internalRunWidth;
+                            document.Regenerate();
+
+                            if (!StairsLanding.CanCreateAutomaticLanding(document, firstRun.Id, secondRun.Id))
+                                throw new InvalidOperationException("Revit cannot create a native half-turn landing between the proposed dog-leg runs. The stair was cancelled; revise the flight position or footprint.");
+                            landingElements.AddRange(StairsLanding.CreateAutomaticLanding(
+                                document, firstRun.Id, secondRun.Id));
+                            if (landingElements.Count == 0)
+                                throw new InvalidOperationException("Revit returned no automatic landing for the dog-leg stair.");
+                            runElements.Add(secondRun);
+                        }
+
+                        document.Regenerate();
+                        actualRisers = stairs.ActualRisersNumber;
+                        if (actualRisers != riserCount)
+                            throw new InvalidOperationException(
+                                $"Revit generated {actualRisers} risers, not the requested {riserCount}. The stair edit scope was cancelled to avoid leaving incomplete geometry.");
+                        if (runElements.Sum(run => run.ActualRisersNumber) < riserCount)
+                            throw new InvalidOperationException("Revit stair runs do not contain the complete requested riser count.");
+
+                        runIds = runElements.Select(run => run.Id.ToString()).ToArray();
+                        landingIds = landingElements.Select(id => id.ToString()).ToArray();
+                        runUniqueIds = runElements.Select(run => run.UniqueId).ToArray();
+                        landingUniqueIds = landingElements.Select(id => document.GetElement(id)?.UniqueId ?? string.Empty).ToArray();
+                        actualRiserHeight = stairs.ActualRiserHeight;
+                        actualTreadDepth = stairs.ActualTreadDepth;
+                        transaction.Commit();
+                    }
+                    catch
+                    {
+                        if (transaction.GetStatus() == TransactionStatus.Started)
+                            transaction.RollBack();
+                        throw;
+                    }
+                }
+                stairsScope.Commit();
+            }
+            catch
+            {
+                if (stairsScope.IsActive)
+                    stairsScope.Cancel();
+                throw;
+            }
+        }
+
+        if (document.GetElement(stairsId) is not Stairs persistedStairs)
+            throw new InvalidOperationException("The Revit Stairs parent was not retained after the native stair edit scope committed.");
+        string[] persistedRunIds = persistedStairs.GetStairsRuns().Select(id => id.ToString()).ToArray();
+        string[] persistedLandingIds = persistedStairs.GetStairsLandings().Select(id => id.ToString()).ToArray();
+        if (persistedRunIds.Length != runIds.Length ||
+            persistedLandingIds.Length != landingIds.Length ||
+            persistedStairs.ActualRisersNumber != riserCount)
+            throw new InvalidOperationException("The committed Revit Stairs element failed native run/landing/riser read-back verification.");
+
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId,
+            operation_id = operationId,
+            host_id = "revit",
+            host_version = uiapp.Application.VersionNumber,
+            document_id = ActiveDocumentId(document),
+            tool_id = "revit.create_stair",
+            status = "succeeded",
+            verified = true,
+            native_operation = "Autodesk.Revit.DB.Architecture.Stairs built with StairsEditScope, native StairsRun components and automatic StairsLanding",
+            native_object_ids = new[] { persistedStairs.Id.ToString() },
+            native_unique_ids = new[] { persistedStairs.UniqueId },
+            run_element_ids = persistedRunIds,
+            run_unique_ids = runUniqueIds,
+            landing_element_ids = persistedLandingIds,
+            landing_unique_ids = landingUniqueIds,
+            shape,
+            levels = new { base_level_id = baseLevel.Id.ToString(), top_level_id = topLevel.Id.ToString() },
+            geometry = new
+            {
+                footprint_mm = new { x_mm = xMm, y_mm = yMm, width_mm = footprintWidthMm, depth_mm = footprintDepthMm },
+                run_width_mm = UnitUtils.ConvertFromInternalUnits(internalRunWidth, UnitTypeId.Millimeters),
+                tread_depth_mm = UnitUtils.ConvertFromInternalUnits(actualTreadDepth, UnitTypeId.Millimeters),
+                riser_count = actualRisers,
+                actual_riser_height_mm = UnitUtils.ConvertFromInternalUnits(actualRiserHeight, UnitTypeId.Millimeters),
+                floor_to_floor_rise_mm = riseMm
+            },
+            verification = new
+            {
+                stairs_parent_read_back = true,
+                native_run_count = persistedRunIds.Length,
+                native_landing_count = persistedLandingIds.Length,
+                requested_riser_count_matches = actualRisers == riserCount,
+                dog_leg_has_two_native_runs = shape != "dog_leg" || persistedRunIds.Length == 2,
+                dog_leg_has_native_landing = shape != "dog_leg" || persistedLandingIds.Length > 0
+            },
+            saved = false,
+            save_reopen = "not_performed"
+        });
+    }
+
+    private static double RequiredFinite(JsonElement value, string property, double minimum, double maximum)
+    {
+        if (value.ValueKind != JsonValueKind.Object ||
+            !value.TryGetProperty(property, out JsonElement node) ||
+            node.ValueKind != JsonValueKind.Number ||
+            !node.TryGetDouble(out double result) ||
+            double.IsNaN(result) || double.IsInfinity(result) ||
+            result < minimum || result > maximum)
+            throw new InvalidDataException($"{property} must be a finite number between {minimum:g} and {maximum:g}.");
+        return result;
     }
 
     private static string CreateMepSchematic(UIApplication uiapp, Document document,
@@ -403,7 +621,7 @@ internal static class RevitNativeToolDispatcher
                 restoredLocation.Curve.GetEndPoint(1).DistanceTo(end) > 1e-7)
                 throw new InvalidOperationException("Revit could not verify restoration of the original ModelCurve geometry.");
         }
-        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan" or "revit.create_mep_schematic")
+        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan" or "revit.create_mep_schematic" or "revit.create_stair")
         {
             var elementIds = new List<ElementId>();
             foreach (string value in ids)
@@ -425,6 +643,13 @@ internal static class RevitNativeToolDispatcher
             }
             if (elementIds.Any(id => document.GetElement(id) is not null))
                 throw new InvalidOperationException("Revit did not delete every native object from the target action.");
+            if (targetTool == "revit.create_stair" &&
+                result.TryGetProperty("run_element_ids", out JsonElement stairRunIds) &&
+                stairRunIds.EnumerateArray().Any(item =>
+                    long.TryParse(item.ToString(), System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture, out long runValue) &&
+                    document.GetElement(CreateElementId(runValue)) is not null))
+                throw new InvalidOperationException("Revit retained a native run component after deleting the stair parent.");
         }
         else
         {
