@@ -1303,7 +1303,8 @@ public sealed class BIMCraftMcpService : IDisposable
             throw new InvalidOperationException("BIMCraft desktop_show did not return an active view for the requested elements.");
 
         string[] selectedIds = selection.EnumerateArray()
-            .Select(item => ReadJsonString(item, "id"))
+            .Select(item => item.ValueKind == JsonValueKind.Object &&
+                item.TryGetProperty("id", out JsonElement id) ? id.ToString() : string.Empty)
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
