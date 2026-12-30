@@ -26,7 +26,7 @@ class BimCraftMepCommandContractTests(unittest.TestCase):
         self.assertEqual(upstream["commit"], "e589172ce701d087185d8e83b665591dda675a1f")
         self.assertEqual(upstream["source_path"], "crates/core/src/commands.rs")
         self.assertEqual(self.registry["evidence_class"], "NEXTAI_LOCAL_TYPED_PARAMETER_CONTRACTS")
-        self.assertIn("not an upstream-published JSON Schema", upstream["semantics"])
+        self.assertIn("not claimed to be an upstream-published JSON Schema", upstream["semantics"])
 
     def test_only_real_native_wire_duct_pipe_routes_are_typed(self):
         commands = self.registry["commands"]
@@ -68,7 +68,7 @@ class BimCraftMepCommandContractTests(unittest.TestCase):
         self.assertIn("ValidateLiveBimCraftScript(script)", self.service)
 
     def test_runtime_loads_the_same_embedded_registry_used_by_reviewers(self):
-        project = read("adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj")
+        project = (ROOT / "adapters" / "dotnet-workspace" / "NextAI.DotNetWorkspace" / "NextAI.DotNetWorkspace.csproj").read_text(encoding="utf-8")
         self.assertIn('EmbeddedResource Include="../../universal-host/bimcraft-mep-command-contracts.v1.json"', project)
         self.assertIn("GetManifestResourceStream", self.contracts)
         self.assertIn("Registry.Value.RootElement", self.contracts)
