@@ -1074,11 +1074,19 @@ jobs:
               throw "BIMCraft partial-MEP preflight did not return its read-only response."
             }
             $partialMepPlan = $partialMepResponses[1].result.structuredContent
+            $partialPlumbingCoverage = @(
+              $partialMepPlan.mep.bimcraft_command_coverage | Where-Object { $_.discipline -eq "plumbing" }
+            )[0]
             if ($partialMepPlan.mep.available -ne $false -or
                 $partialMepPlan.mep.status -ne "partial_live_native_mep_discipline_coverage" -or
                 $partialMepPlan.mep.execution_profile.all_requested_disciplines_have_live_commands -ne $false -or
-                $partialMepPlan.mep.execution_profile.status -ne "partial_requested_discipline_coverage") {
-              throw "BIMCraft incorrectly reported full MEP availability when a requested discipline command was missing."
+                $partialMepPlan.mep.execution_profile.status -ne "partial_requested_discipline_coverage" -or
+                $partialMepPlan.mep.required_native_tool_available -ne $false -or
+                $partialMepPlan.mep.execution_units.Count -ne 0 -or
+                $null -eq $partialPlumbingCoverage -or
+                $partialPlumbingCoverage.live_native_command_found -ne $false -or
+                $partialPlumbingCoverage.live_command_ids.Count -ne 0) {
+              throw "BIMCraft exposed MEP availability or executable action units despite a missing requested plumbing command."
             }
             Write-Host "NEXTAI_BIMCRAFT_PARTIAL_MEP_COVERAGE_FAILS_CLOSED=PASS"
 
