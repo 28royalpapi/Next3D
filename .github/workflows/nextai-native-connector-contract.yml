@@ -903,6 +903,7 @@ jobs:
             $bimCraftElectrical = @($bimCraftPlan.mep.bimcraft_command_coverage | Where-Object { $_.discipline -eq "electrical" })[0]
             $bimCraftMechanical = @($bimCraftPlan.mep.bimcraft_command_coverage | Where-Object { $_.discipline -eq "mechanical" })[0]
             $bimCraftPlumbing = @($bimCraftPlan.mep.bimcraft_command_coverage | Where-Object { $_.discipline -eq "plumbing" })[0]
+            Write-Host ("NEXTAI_BIMCRAFT_MEP_COVERAGE_DIAGNOSTIC=" + ($bimCraftPlan.mep.bimcraft_command_coverage | ConvertTo-Json -Depth 12 -Compress))
             if ("wire" -notin $bimCraftElectrical.live_command_ids -or
                 "duct" -notin $bimCraftMechanical.live_command_ids -or
                 "pipe" -notin $bimCraftPlumbing.live_command_ids) {
