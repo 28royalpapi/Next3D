@@ -137,6 +137,7 @@ def add_slab_level_metadata(obj, level_id, level_name, elevation, openings):
         ("NextAIFinishedFloorElevationMM", "App::PropertyFloat", float(elevation)),
         ("NextAIOpeningCount", "App::PropertyInteger", len(openings)),
         ("NextAIOpeningsJSON", "App::PropertyString", json.dumps(openings, sort_keys=True, separators=(",", ":"))),
+        ("NextAIObjectKind", "App::PropertyString", "floor_slab"),
     )
     for name, prop_type, value in values:
         obj.addProperty(prop_type, name, "NextAI", "Acceptance fixture native slab datum")

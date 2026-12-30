@@ -1307,11 +1307,11 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             candidates = []
             for obj in doc.Objects:
                 properties = set(getattr(obj, "PropertiesList", []))
-                if not {"NextAILevelId", "NextAIFinishedFloorElevationMM", "NextAIOpeningsJSON"}.issubset(properties):
+                if not {"NextAILevelId", "NextAIFinishedFloorElevationMM", "NextAIOpeningsJSON", "NextAIObjectKind"}.issubset(properties):
                     continue
                 if str(getattr(obj, "NextAILevelId", "")).strip() != level["level_id"]:
                     continue
-                if "Native floor slab with coordinated openings" not in str(getattr(obj, "Label", "")):
+                if str(getattr(obj, "NextAIObjectKind", "")) != "floor_slab":
                     continue
                 candidates.append(obj)
             if len(candidates) != 1:

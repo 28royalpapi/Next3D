@@ -427,6 +427,9 @@ def _create_checked_slab(
     obj = doc.addObject("Part::Feature", "NextAIFloorSlab")
     obj.Label = f"{level_name} — Native floor slab with coordinated openings"
     obj.Shape = shape
+    if "NextAIObjectKind" not in obj.PropertiesList:
+        obj.addProperty("App::PropertyString", "NextAIObjectKind", "NextAI", "Stable native object role")
+    obj.NextAIObjectKind = "floor_slab"
     _add_level_property(obj, level_id, level_name, floor_elevation_mm)
     if "NextAIOpeningCount" not in obj.PropertiesList:
         obj.addProperty("App::PropertyInteger", "NextAIOpeningCount", "NextAI", "Number of deliberate slab openings")
