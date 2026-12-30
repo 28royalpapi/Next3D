@@ -148,6 +148,34 @@ def build_live_tools() -> list[dict[str, Any]]:
         "required": ["part_spec_json"],
         "additionalProperties": False,
     }
+    part_feature_schema = {
+        "type": "object",
+        "properties": {
+            "operation": {"type": "string", "enum": [
+                "extrude", "revolve", "boolean_union", "boolean_subtract",
+                "boolean_intersect", "fillet", "chamfer"
+            ]},
+            "input_object_names": {
+                "type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 256},
+                "minItems": 1, "maxItems": 50
+            },
+            "units": {"type": "string", "enum": ["mm"]},
+            "coordinate_system": {"type": "string", "enum": ["document_world"]},
+            "vector_mm": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "axis_origin_mm": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "axis_direction": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "angle_degrees": {"type": "number", "exclusiveMinimum": 0, "maximum": 360},
+            "edge_indices": {
+                "type": "array", "items": {"type": "integer", "minimum": 1},
+                "minItems": 1, "maxItems": 5000
+            },
+            "radius_mm": {"type": "number", "exclusiveMinimum": 0},
+            "distance_mm": {"type": "number", "exclusiveMinimum": 0},
+            "label": {"type": "string", "maxLength": 120}
+        },
+        "required": ["operation", "input_object_names", "units", "coordinate_system"],
+        "additionalProperties": False
+    }
     primitive_solid_schema = {
         "type": "object",
         "properties": {
@@ -192,6 +220,7 @@ def build_live_tools() -> list[dict[str, Any]]:
         _tool("freecad.create_multistorey_mep_sheets", multi_storey_mep_schema, read_only=False),
         _tool("freecad.create_mechanical_part", mechanical_part_schema, read_only=False),
         _tool("freecad.create_primitive_solid", primitive_solid_schema, read_only=False),
+        _tool("freecad.apply_part_feature", part_feature_schema, read_only=False),
         _tool("freecad.undo_native_action", undo_schema, read_only=False),
         _tool("freecad.inspect_document", inspect_schema, read_only=True),
         _tool("freecad.select_objects", select_schema, read_only=True),
@@ -579,6 +608,145 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             "verification": {"object_read_back": True, "shape_valid": True, "endpoints_match": True},
             "saved": False,
             "save_reopen": "not_performed",
+        }
+
+    if tool_id == "freecad.apply_part_feature":
+        import Part
+        if arguments.get("units") != "mm" or arguments.get("coordinate_system") != "document_world":
+            raise ValueError("FreeCAD part features require millimetres in document world coordinates.")
+        operation = str(arguments.get("operation") or "")
+        raw_names = arguments.get("input_object_names")
+        if not isinstance(raw_names, list) or not raw_names or len(raw_names) > 50:
+            raise ValueError("A FreeCAD part feature requires 1 to 50 input object names.")
+        if len(set(str(name) for name in raw_names)) != len(raw_names):
+            raise ValueError("FreeCAD part feature input object names must be unique.")
+        inputs = []
+        for raw_name in raw_names:
+            name = str(raw_name).strip()
+            obj = doc.getObject(name)
+            shape = getattr(obj, "Shape", None) if obj is not None else None
+            if shape is None or shape.isNull() or not shape.isValid():
+                raise ValueError("Feature input is not a valid native FreeCAD Shape: " + name)
+            inputs.append((obj, shape.copy()))
+        if operation in {"boolean_union", "boolean_subtract", "boolean_intersect"} and len(inputs) < 2:
+            raise ValueError("Boolean operations require at least two native shape inputs.")
+        if operation in {"boolean_subtract", "boolean_intersect"} and len(inputs) != 2:
+            raise ValueError(operation + " currently requires exactly two native shape inputs.")
+        if operation in {"extrude", "revolve", "fillet", "chamfer"} and len(inputs) != 1:
+            raise ValueError(operation + " requires exactly one native shape input.")
+
+        if operation == "extrude":
+            vector = _point(App.Vector, arguments.get("vector_mm"))
+            if vector.Length <= 1e-9:
+                raise ValueError("Extrusion vector must have non-zero length.")
+            result_shape = inputs[0][1].extrude(vector)
+        elif operation == "revolve":
+            origin = _point(App.Vector, arguments.get("axis_origin_mm"))
+            axis = _point(App.Vector, arguments.get("axis_direction"))
+            angle = float(arguments.get("angle_degrees") or 0)
+            if not math.isfinite(angle) or angle <= 0 or angle > 360 or axis.Length <= 1e-9:
+                raise ValueError("Revolve requires a finite angle in (0,360] degrees and a non-zero axis.")
+            result_shape = inputs[0][1].revolve(origin, axis, angle)
+        elif operation == "boolean_union":
+            result_shape = inputs[0][1]
+            for _obj, tool_shape in inputs[1:]:
+                result_shape = result_shape.fuse(tool_shape)
+        elif operation == "boolean_subtract":
+            result_shape = inputs[0][1].cut(inputs[1][1])
+        elif operation == "boolean_intersect":
+            result_shape = inputs[0][1].common(inputs[1][1])
+        elif operation in {"fillet", "chamfer"}:
+            raw_edges = arguments.get("edge_indices")
+            if not isinstance(raw_edges, list) or not raw_edges:
+                raise ValueError(operation + " requires a non-empty list of one-based native edge indices.")
+            source = inputs[0][1]
+            edges = source.Edges
+            indices = []
+            for raw_index in raw_edges:
+                if isinstance(raw_index, bool) or not isinstance(raw_index, int) or raw_index < 1 or raw_index > len(edges):
+                    raise ValueError("Feature edge index is outside the input shape edge list.")
+                indices.append(raw_index)
+            if len(set(indices)) != len(indices):
+                raise ValueError("Feature edge indices must be unique.")
+            selected_edges = [edges[index - 1] for index in indices]
+            amount_name = "radius_mm" if operation == "fillet" else "distance_mm"
+            amount = arguments.get(amount_name)
+            if isinstance(amount, bool):
+                raise ValueError(amount_name + " must be a positive finite number.")
+            try:
+                amount = float(amount)
+            except (TypeError, ValueError):
+                raise ValueError(amount_name + " must be a positive finite number.")
+            if not math.isfinite(amount) or amount <= 0:
+                raise ValueError(amount_name + " must be a positive finite number.")
+            result_shape = source.makeFillet(amount, selected_edges) if operation == "fillet" else source.makeChamfer(amount, selected_edges)
+        else:
+            raise ValueError("Unsupported FreeCAD native part feature operation: " + operation)
+
+        if result_shape.isNull() or not result_shape.isValid() or len(result_shape.Solids) < 1 or float(result_shape.Volume) <= 0:
+            raise RuntimeError("FreeCAD feature result is not a valid positive-volume solid: " + operation)
+        result_shape = result_shape.removeSplitter()
+        if result_shape.isNull() or not result_shape.isValid() or len(result_shape.Solids) < 1:
+            raise RuntimeError("FreeCAD refined feature result is invalid or contains no solid.")
+
+        expected_name = "NextAI_" + operation.title().replace("_", "")
+        label = str(arguments.get("label") or ("NextAI " + operation.replace("_", " ")))[:120]
+        input_names = [obj.Name for obj, _shape in inputs]
+        input_volume = [float(shape.Volume) for _obj, shape in inputs]
+        result_volume = float(result_shape.Volume)
+        result_bound = result_shape.BoundBox
+        doc.openTransaction("NextAI: apply native Part feature")
+        try:
+            feature = doc.addObject("Part::Feature", expected_name)
+            feature.Label = label
+            feature.Shape = result_shape
+            feature.addProperty("App::PropertyString", "NextAIFeatureOperation", "NextAI")
+            feature.NextAIFeatureOperation = operation
+            feature.addProperty("App::PropertyString", "NextAIInputObjectNamesJSON", "NextAI")
+            feature.NextAIInputObjectNamesJSON = json.dumps(input_names, ensure_ascii=False)
+            feature.addProperty("App::PropertyString", "NextAIFeatureParametersJSON", "NextAI")
+            feature.NextAIFeatureParametersJSON = json.dumps(dict(arguments), ensure_ascii=False, sort_keys=True)
+            doc.recompute()
+            persisted = doc.getObject(feature.Name)
+            if (persisted is None or persisted.Shape.isNull() or not persisted.Shape.isValid()
+                    or len(persisted.Shape.Solids) < 1):
+                raise RuntimeError("FreeCAD native Part feature failed persisted shape validation.")
+            persisted_volume = float(persisted.Shape.Volume)
+            if not math.isfinite(persisted_volume) or persisted_volume <= 0:
+                raise RuntimeError("FreeCAD native Part feature returned an invalid persisted volume.")
+            persisted_bound = persisted.Shape.BoundBox
+            persisted_bounds = (
+                float(persisted_bound.XLength), float(persisted_bound.YLength), float(persisted_bound.ZLength)
+            )
+            if any(not math.isfinite(value) or value <= 0 for value in persisted_bounds):
+                raise RuntimeError("FreeCAD native Part feature returned invalid persisted bounds.")
+            doc.commitTransaction()
+        except Exception:
+            doc.abortTransaction()
+            doc.recompute()
+            raise
+
+        return {
+            "request_id": request_id, "operation_id": operation_id, "host_id": "freecad",
+            "host_version": ".".join(str(part) for part in App.Version()),
+            "document_id": doc.Name, "tool_id": tool_id, "status": "succeeded", "verified": True,
+            "native_operation": "FreeCAD Part native " + operation + " feature with committed document read-back",
+            "native_object_ids": [persisted.Name],
+            "native_objects": [{"name": persisted.Name, "label": persisted.Label, "type_id": persisted.TypeId}],
+            "geometry": {
+                "operation": operation, "units": "mm",
+                "input_object_names": input_names, "input_volumes_mm3": input_volume,
+                "bounding_box_mm": {"x": persisted_bounds[0], "y": persisted_bounds[1], "z": persisted_bounds[2]},
+                "volume_mm3": persisted_volume,
+                "solid_count": len(persisted.Shape.Solids),
+                "face_count": len(persisted.Shape.Faces),
+                "edge_count": len(persisted.Shape.Edges)
+            },
+            "verification": {
+                "native_object_read_back": True, "shape_valid": True,
+                "positive_volume": True, "positive_extents": True
+            },
+            "saved": False, "save_reopen": "not_performed",
         }
 
     if tool_id == "freecad.create_primitive_solid":
@@ -1129,7 +1297,8 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             "freecad.create_draft_line", "freecad.create_draft_wire", "freecad.create_draft_circle",
             "freecad.create_draft_dimension", "freecad.create_floor_plan", "freecad.create_mep_schematic",
             "freecad.create_multistorey_mep_sheets", "freecad.create_mechanical_part",
-            "freecad.create_primitive_solid"
+            "freecad.create_primitive_solid",
+            "freecad.apply_part_feature"
         }:
             existing_names = [name for name in object_ids if doc.getObject(name) is not None]
             if not existing_names:
