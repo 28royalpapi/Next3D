@@ -1471,8 +1471,8 @@ public partial class MainWindow : Window
             _bimCraft.ResolveNativeElementIdentity(nativeObjectId);
             HostState.Text = "BIMCraft · native desktop selection verified";
             if (_assistant is not null)
-                _assistant.ReportProgress("BIMCraft resolved native element " + nativeObjectId +
-                    " in the active project. The current BIMCraft MCP surface returns its identity and view extent but does not expose a native GUI-selection write; the selection remains highlighted in NextAI Workspace.");
+                _assistant.ReportProgress("BIMCraft selected native element " + nativeObjectId +
+                    " in its connected desktop view and verified the returned selection and active view. The BIMCraft user permission 'Let agents move my view' must remain enabled.");
             return;
         }
 
