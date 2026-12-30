@@ -137,7 +137,7 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         self.assertIn("STRUCTURAL_REQUEST_VALIDATOR", cell3)
         self.assertIn("STRUCTURAL_RESULT_VALIDATOR", cell3)
         self.assertIn("structural_calculation_result.v1.schema.json", cell3)
-        self.assertIn("structural_calculation_request.v2.schema.json", cell3)
+        self.assertIn("structural_calculation_request.v3.schema.json", cell3)
         self.assertIn("structural_code_profiles.v1.json", cell3)
         self.assertIn("PHASE3_NESTED_NATIVE_TOOL_CONTRACT_REGISTRY=PASS", cell3)
         self.assertIn("test_phase3_action_plan_dataset.py", cell3)
