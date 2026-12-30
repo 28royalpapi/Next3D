@@ -533,10 +533,11 @@
       "task_family_quotas": "DEFINED_AS_TARGETS_ONLY",
       "candidate_specific_dataset_validator": "NOT_YET_IMPLEMENTED",
       "candidate_specific_sft_builder_for_all_11_task_families": "NOT_YET_IMPLEMENTED",
-      "external_result_to_host_specific_structural_detail_action_plan_training": "NOT_YET_CONNECTED",
+      "external_result_to_host_specific_structural_detail_action_plan_training": "PLAN_SCHEMA_AND_VALIDATOR_IMPLEMENTED; LIVE_HOST_TOOL_MAPPINGS_AND_SFT_NOT_CONNECTED",
       "candidate_kaggle_notebook_and_resume_receipt": "NOT_YET_IMPLEMENTED",
       "reviewed_source_records_and_images": "NOT_YET_ASSEMBLED",
-      "multi_discipline_code_basis_contract": "IMPLEMENTED_SCHEMA_REGISTRY_AND_VALIDATOR; SFT_INTEGRATION_NOT_YET_IMPLEMENTED"
+      "multi_discipline_code_basis_contract": "IMPLEMENTED_SCHEMA_REGISTRY_AND_VALIDATOR; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",
+      "engineering_discipline_code_basis_contract": "SCHEMA_REGISTRY_VALIDATOR_AND_CURRICULUM_IMPLEMENTED; SFT_INTEGRATION_NOT_YET_IMPLEMENTED"
     },
     "evidence_boundary": [
       "The structural result validator checks source/request/provider/code/member binding and completeness; it does not prove mathematical engineering correctness.",
@@ -550,7 +551,8 @@
       "Collect and human-review source drawing groups, code-specific worked examples and rights/usage clearances.",
       "Create a separate candidate notebook with exact Phase 2 lineage, clean checkpoint/resume and T4 timed-throughput tests.",
       "Pass Kaggle private dataset lookup, download, full manifest validation and GPU preflight before any training push.",
-      "Bind the multi-discipline code-basis contract into all candidate SFT tasks and verify project-selected clauses/editions for architecture, electrical, plumbing, HVAC and mechanical work."
+      "Bind the multi-discipline code-basis contract into all candidate SFT tasks and verify project-selected clauses/editions for architecture, electrical, plumbing, HVAC and mechanical work.",
+      "Populate and review host-specific semantic-to-tool mappings from actual live AutoCAD, Revit, FreeCAD and BIMCraft registries; bind SFT plans to exact captured schemas and real host receipts."
     ]
   },
   "code_basis_policy": {
