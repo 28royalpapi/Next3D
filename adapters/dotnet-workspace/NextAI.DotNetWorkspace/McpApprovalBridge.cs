@@ -225,6 +225,7 @@ public static class McpApprovalBridge
 
         var approvedActions = new System.Collections.Generic.List<object>();
         var reviewLines = new System.Collections.Generic.List<string>();
+        int totalArgumentCharacters = 0;
         int index = 0;
         foreach (JsonElement action in actions.EnumerateArray())
         {
@@ -259,6 +260,9 @@ public static class McpApprovalBridge
                 schema.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("The live native tool has no typed input schema: " + toolId);
             HostHandoffStore.ValidateNativeToolArguments(arguments, schema);
+            totalArgumentCharacters += arguments.GetRawText().Length;
+            if (totalArgumentCharacters > 256 * 1024)
+                throw new InvalidDataException("The complete approved native drawing sequence exceeds the 256 KB argument limit.");
 
             string idempotencyKey = Guid.NewGuid().ToString("N");
             approvedActions.Add(new
