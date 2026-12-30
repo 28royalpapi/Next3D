@@ -148,6 +148,39 @@ def build_live_tools() -> list[dict[str, Any]]:
         "required": ["part_spec_json"],
         "additionalProperties": False,
     }
+    primitive_solid_schema = {
+        "type": "object",
+        "properties": {
+            "primitive": {"type": "string", "enum": ["box", "cylinder", "cone", "sphere", "torus"]},
+            "units": {"type": "string", "enum": ["mm"]},
+            "coordinate_system": {"type": "string", "enum": ["document_world"]},
+            "center_mm": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "base_center_mm": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "axis_mm": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "size_mm": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "minItems": 3, "maxItems": 3},
+            "radius_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
+            "height_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
+            "base_radius_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
+            "top_radius_mm": {"type": "number", "minimum": 0, "maximum": 1000000},
+            "major_radius_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
+            "minor_radius_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
+            "label": {"type": "string", "maxLength": 120},
+        },
+        "required": ["primitive", "units", "coordinate_system"],
+        "allOf": [
+            {"if": {"properties": {"primitive": {"const": "box"}}, "required": ["primitive"]},
+             "then": {"required": ["center_mm", "size_mm"]}},
+            {"if": {"properties": {"primitive": {"const": "cylinder"}}, "required": ["primitive"]},
+             "then": {"required": ["base_center_mm", "axis_mm", "radius_mm", "height_mm"]}},
+            {"if": {"properties": {"primitive": {"const": "cone"}}, "required": ["primitive"]},
+             "then": {"required": ["base_center_mm", "axis_mm", "base_radius_mm", "top_radius_mm", "height_mm"]}},
+            {"if": {"properties": {"primitive": {"const": "sphere"}}, "required": ["primitive"]},
+             "then": {"required": ["center_mm", "radius_mm"]}},
+            {"if": {"properties": {"primitive": {"const": "torus"}}, "required": ["primitive"]},
+             "then": {"required": ["center_mm", "axis_mm", "major_radius_mm", "minor_radius_mm"]}},
+        ],
+        "additionalProperties": False,
+    }
     return [
         _tool("freecad.create_draft_line", line_schema, read_only=False),
         _tool("freecad.create_draft_wire", polyline_schema, read_only=False),
@@ -158,6 +191,7 @@ def build_live_tools() -> list[dict[str, Any]]:
         _tool("freecad.create_mep_schematic", mep_schema, read_only=False),
         _tool("freecad.create_multistorey_mep_sheets", multi_storey_mep_schema, read_only=False),
         _tool("freecad.create_mechanical_part", mechanical_part_schema, read_only=False),
+        _tool("freecad.create_primitive_solid", primitive_solid_schema, read_only=False),
         _tool("freecad.undo_native_action", undo_schema, read_only=False),
         _tool("freecad.inspect_document", inspect_schema, read_only=True),
         _tool("freecad.select_objects", select_schema, read_only=True),
@@ -545,6 +579,137 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             "verification": {"object_read_back": True, "shape_valid": True, "endpoints_match": True},
             "saved": False,
             "save_reopen": "not_performed",
+        }
+
+    if tool_id == "freecad.create_primitive_solid":
+        import Part
+        if arguments.get("units") != "mm" or arguments.get("coordinate_system") != "document_world":
+            raise ValueError("FreeCAD primitive solids require millimetres in document world coordinates.")
+        primitive = str(arguments.get("primitive") or "")
+        label = str(arguments.get("label") or ("NextAI " + primitive.title()))[:120]
+
+        def positive(name: str, allow_zero: bool = False) -> float:
+            value = arguments.get(name)
+            if isinstance(value, bool):
+                raise ValueError(name + " must be a finite numeric value.")
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                raise ValueError(name + " must be a finite numeric value.")
+            if not math.isfinite(number) or (number < 0 if allow_zero else number <= 0):
+                raise ValueError(name + " must be finite and " + ("non-negative." if allow_zero else "positive."))
+            return number
+
+        def axis_vector(name: str):
+            vector = _point(App.Vector, arguments.get(name))
+            if vector.Length <= 1e-9:
+                raise ValueError(name + " cannot be the zero vector.")
+            return vector.normalize()
+
+        expected_volume = 0.0
+        if primitive == "box":
+            center = _point(App.Vector, arguments.get("center_mm"))
+            size = _point(App.Vector, arguments.get("size_mm"))
+            if min(size.x, size.y, size.z) <= 0:
+                raise ValueError("Box dimensions must all be positive.")
+            corner = center - App.Vector(size.x / 2.0, size.y / 2.0, size.z / 2.0)
+            shape = Part.makeBox(size.x, size.y, size.z, corner)
+            expected_volume = size.x * size.y * size.z
+        elif primitive == "cylinder":
+            base = _point(App.Vector, arguments.get("base_center_mm"))
+            axis = axis_vector("axis_mm")
+            radius = positive("radius_mm")
+            height = positive("height_mm")
+            shape = Part.makeCylinder(radius, height, base, axis)
+            expected_volume = math.pi * radius * radius * height
+        elif primitive == "cone":
+            base = _point(App.Vector, arguments.get("base_center_mm"))
+            axis = axis_vector("axis_mm")
+            base_radius = positive("base_radius_mm")
+            top_radius = positive("top_radius_mm", allow_zero=True)
+            height = positive("height_mm")
+            if top_radius >= base_radius:
+                raise ValueError("Cone top radius must be smaller than its base radius.")
+            shape = Part.makeCone(base_radius, top_radius, height, base, axis)
+            expected_volume = math.pi * height * (
+                base_radius * base_radius + base_radius * top_radius + top_radius * top_radius
+            ) / 3.0
+        elif primitive == "sphere":
+            center = _point(App.Vector, arguments.get("center_mm"))
+            radius = positive("radius_mm")
+            shape = Part.makeSphere(radius, center)
+            expected_volume = 4.0 * math.pi * radius ** 3 / 3.0
+        elif primitive == "torus":
+            center = _point(App.Vector, arguments.get("center_mm"))
+            axis = axis_vector("axis_mm")
+            major = positive("major_radius_mm")
+            minor = positive("minor_radius_mm")
+            if minor >= major:
+                raise ValueError("A torus tube radius must be smaller than its major radius.")
+            shape = Part.makeTorus(major, minor, center, axis)
+            expected_volume = 2.0 * math.pi * math.pi * major * minor * minor
+        else:
+            raise ValueError("Unsupported FreeCAD 3D primitive: " + primitive)
+
+        if shape.isNull() or not shape.isValid() or len(shape.Solids) != 1 or shape.Volume <= 0:
+            raise RuntimeError("FreeCAD primitive did not create one valid positive-volume B-rep solid.")
+        measured_volume = float(shape.Volume)
+        if abs(measured_volume - expected_volume) > max(0.01, expected_volume * 1e-5):
+            raise RuntimeError("FreeCAD primitive volume failed its analytic check: " + json.dumps({
+                "primitive": primitive, "expected_mm3": expected_volume, "actual_mm3": measured_volume
+            }))
+        bound = shape.BoundBox
+        expected_bounds = (float(bound.XLength), float(bound.YLength), float(bound.ZLength))
+        if any(not math.isfinite(value) or value <= 0 for value in expected_bounds):
+            raise RuntimeError("FreeCAD primitive returned invalid geometric extents.")
+
+        doc.openTransaction("NextAI: create native 3D primitive")
+        try:
+            feature = doc.addObject("Part::Feature", "NextAI_PrimitiveSolid")
+            feature.Label = label
+            feature.Shape = shape
+            feature.addProperty("App::PropertyString", "NextAIPrimitiveKind", "NextAI")
+            feature.NextAIPrimitiveKind = primitive
+            feature.addProperty("App::PropertyString", "NextAIUnits", "NextAI")
+            feature.NextAIUnits = "mm"
+            doc.recompute()
+            persisted = doc.getObject(feature.Name)
+            if persisted is None or persisted.Shape.isNull() or not persisted.Shape.isValid() or len(persisted.Shape.Solids) != 1:
+                raise RuntimeError("FreeCAD could not read back one valid native Part::Feature solid.")
+            actual_volume = float(persisted.Shape.Volume)
+            actual_bound = persisted.Shape.BoundBox
+            actual_bounds = (float(actual_bound.XLength), float(actual_bound.YLength), float(actual_bound.ZLength))
+            if abs(actual_volume - expected_volume) > max(0.01, expected_volume * 1e-5):
+                raise RuntimeError("Persisted FreeCAD primitive volume differs from its analytic dimensions.")
+            if any(not math.isfinite(value) or value <= 0 for value in actual_bounds):
+                raise RuntimeError("Persisted FreeCAD primitive bounds are invalid.")
+            doc.commitTransaction()
+        except Exception:
+            doc.abortTransaction()
+            doc.recompute()
+            raise
+
+        return {
+            "request_id": request_id, "operation_id": operation_id, "host_id": "freecad",
+            "host_version": ".".join(str(part) for part in App.Version()),
+            "document_id": doc.Name, "tool_id": tool_id, "status": "succeeded", "verified": True,
+            "native_operation": "FreeCAD Part B-rep primitive creation in committed document transaction",
+            "native_object_ids": [persisted.Name],
+            "native_objects": [{"name": persisted.Name, "label": persisted.Label, "type_id": persisted.TypeId}],
+            "geometry": {
+                "primitive": primitive, "units": "mm",
+                "bounding_box_mm": {"x": actual_bounds[0], "y": actual_bounds[1], "z": actual_bounds[2]},
+                "volume_mm3": actual_volume, "expected_volume_mm3": expected_volume, "shape_valid": True
+            },
+            "verification": {
+                "native_object_read_back": True, "single_valid_solid": True,
+                "analytic_volume_match": True, "persisted_positive_extents": True
+            },
+            "limitations": [
+                "This creates one native Part::Feature solid; no parametric sketch/feature tree is inferred.",
+                "Each subsequent Boolean, pattern or modification remains a separately validated native action."
+            ],
+            "saved": False, "save_reopen": "not_performed",
         }
 
     if tool_id == "freecad.create_mechanical_part":
@@ -962,7 +1127,8 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
         elif target_tool in {
             "freecad.create_draft_line", "freecad.create_draft_wire", "freecad.create_draft_circle",
             "freecad.create_draft_dimension", "freecad.create_floor_plan", "freecad.create_mep_schematic",
-            "freecad.create_multistorey_mep_sheets", "freecad.create_mechanical_part"
+            "freecad.create_multistorey_mep_sheets", "freecad.create_mechanical_part",
+            "freecad.create_primitive_solid"
         }:
             existing_names = [name for name in object_ids if doc.getObject(name) is not None]
             if not existing_names:
