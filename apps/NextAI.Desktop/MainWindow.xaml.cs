@@ -221,7 +221,7 @@ public partial class MainWindow : Window
 
     private string? SelectedHostId() => (HostSelector.SelectedItem as HostOption)?.Id;
 
-    private async Task MonitorNativeActionReceiptAsync(string requestId, NextAIDesignerControl control, string hostName)
+    private async Task<bool> MonitorNativeActionReceiptAsync(string requestId, NextAIDesignerControl control, string hostName)
     {
         // Poll only the local per-user receipt file. A timeout is reported as pending,
         // never as success or failure, because the desktop host may still be processing.
@@ -233,7 +233,7 @@ public partial class MainWindow : Window
             if (!receipt.RootElement.TryGetProperty("result", out JsonElement result))
             {
                 control.ReportProgress(hostName + " returned a malformed native action receipt. Check the local NextAI handoff log.");
-                return;
+                return false;
             }
             string status = ReadString(result, "status", "unknown");
             string toolId = ReadString(result, "tool_id", "native tool");
@@ -251,17 +251,141 @@ public partial class MainWindow : Window
                     ". To undo this supported operation, refer to request ID " + requestId +
                     ". " + operation);
                 HostState.Text = hostName + " · native action verified";
+                RefreshHost();
+                return true;
             }
             else
             {
                 string error = ReadString(result, "error", "The host did not verify the requested operation.");
                 control.ReportProgress(hostName + " did not complete a verified native operation: " + error);
                 HostState.Text = hostName + " · native action failed";
+                RefreshHost();
+                return false;
             }
-            RefreshHost();
-            return;
         }
         control.ReportProgress(hostName + " has not returned a native execution receipt yet. The action remains pending; no completion is being claimed.");
+        return false;
+    }
+
+    private async Task ExecuteNativeActionSequenceAsync(
+        HostOption activeHost, NextAIDesignerControl control, string actionsJson)
+    {
+        try
+        {
+            using JsonDocument sequence = JsonDocument.Parse(actionsJson);
+            JsonElement actions = sequence.RootElement;
+            if (actions.ValueKind != JsonValueKind.Array ||
+                actions.GetArrayLength() is < 1 or > 24)
+                throw new InvalidDataException("A native drawing sequence must contain 1–24 ordered steps.");
+
+            using JsonDocument? initialStatus = HostHandoffStore.ReadConnectorStatus(
+                activeHost.Id, maxAgeSeconds: 30);
+            if (initialStatus is null)
+                throw new InvalidOperationException("The selected native host is disconnected or its heartbeat is stale.");
+
+            JsonElement initial = initialStatus.RootElement;
+            string version = ReadString(initial, "application_version", "");
+            string documentId = ReadString(initial, "document_id", "");
+            string sessionId = ReadString(initial, "session_id", "");
+            if (string.IsNullOrWhiteSpace(version) ||
+                string.IsNullOrWhiteSpace(documentId) ||
+                string.IsNullOrWhiteSpace(sessionId))
+                throw new InvalidOperationException("The selected native host has no complete live version/document/session identity.");
+
+            JsonElement ResolveAndValidate(
+                JsonElement connectorStatus, string toolId, string schemaHash, JsonElement arguments)
+            {
+                if (!toolId.StartsWith(activeHost.Id + ".", StringComparison.Ordinal) ||
+                    !System.Text.RegularExpressions.Regex.IsMatch(schemaHash, "^[0-9a-fA-F]{64}$"))
+                    throw new InvalidOperationException("A drawing sequence step has an invalid host-scoped tool ID or schema hash.");
+                if (!connectorStatus.TryGetProperty("available_native_tools", out JsonElement liveTools) ||
+                    liveTools.ValueKind != JsonValueKind.Array)
+                    throw new InvalidOperationException("The active native host did not publish its live tool catalogue.");
+                foreach (JsonElement tool in liveTools.EnumerateArray())
+                {
+                    if (ReadString(tool, "tool_id", "") != toolId) continue;
+                    if (ReadString(tool, "host", "") != activeHost.Id ||
+                        ReadString(tool, "schema_sha256", "") != schemaHash ||
+                        !tool.TryGetProperty("schema", out JsonElement schema) ||
+                        schema.ValueKind != JsonValueKind.Object)
+                        throw new InvalidOperationException("A drawing sequence step no longer matches the exact live host schema hash.");
+                    HostHandoffStore.ValidateNativeToolArguments(arguments, schema);
+                    return tool;
+                }
+                throw new InvalidOperationException("The active host no longer advertises native tool " + toolId + ".");
+            }
+
+            var prepared = new List<(string ToolId, string SchemaHash, string ArgumentsJson,
+                string IdempotencyKey, string Summary)>();
+            var uniqueKeys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonElement action in actions.EnumerateArray())
+            {
+                if (action.ValueKind != JsonValueKind.Object ||
+                    !action.TryGetProperty("arguments", out JsonElement arguments) ||
+                    arguments.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("Every drawing sequence step requires an object of typed native arguments.");
+                string toolId = ReadString(action, "tool_id", "");
+                string schemaHash = ReadString(action, "schema_hash", "");
+                string idempotencyKey = ReadString(action, "idempotency_key", "");
+                string summary = ReadString(action, "summary", "Native drawing operation.");
+                if (!System.Text.RegularExpressions.Regex.IsMatch(idempotencyKey, "^[0-9a-fA-F]{32}$") ||
+                    !uniqueKeys.Add(idempotencyKey))
+                    throw new InvalidDataException("Every native drawing sequence step must have a unique 32-character idempotency key.");
+                ResolveAndValidate(initial, toolId, schemaHash, arguments);
+                prepared.Add((toolId, schemaHash, arguments.GetRawText(), idempotencyKey, summary));
+            }
+
+            control.ReportProgress("All " + prepared.Count +
+                " sequence steps passed the live host/schema preflight. Starting sequential native execution.");
+            for (int index = 0; index < prepared.Count; index++)
+            {
+                using JsonDocument? currentStatus = HostHandoffStore.ReadConnectorStatus(
+                    activeHost.Id, maxAgeSeconds: 30);
+                if (currentStatus is null)
+                    throw new InvalidOperationException("The native host disconnected before step " +
+                        (index + 1).ToString(CultureInfo.InvariantCulture) + ".");
+                JsonElement current = currentStatus.RootElement;
+                if (ReadString(current, "application_version", "") != version ||
+                    ReadString(current, "document_id", "") != documentId ||
+                    ReadString(current, "session_id", "") != sessionId)
+                    throw new InvalidOperationException("The active host version, document or session changed during the sequence. Remaining steps were not queued.");
+
+                var step = prepared[index];
+                using JsonDocument arguments = JsonDocument.Parse(step.ArgumentsJson);
+                ResolveAndValidate(current, step.ToolId, step.SchemaHash, arguments.RootElement);
+                string requestId = HostHandoffStore.PublishApprovedNativeAction(
+                    activeHost.Id, version, documentId, step.ToolId, step.SchemaHash,
+                    step.ArgumentsJson, step.IdempotencyKey);
+                control.ReportProgress("Executing native drawing step " +
+                    (index + 1).ToString(CultureInfo.InvariantCulture) + " of " +
+                    prepared.Count.ToString(CultureInfo.InvariantCulture) + ": " +
+                    step.ToolId + " — " + step.Summary + ". Awaiting verified receipt.");
+                bool verified = await MonitorNativeActionReceiptAsync(requestId, control, activeHost.Name);
+                if (!verified)
+                {
+                    control.ReportProgress("Drawing sequence stopped after step " +
+                        (index + 1).ToString(CultureInfo.InvariantCulture) +
+                        ". Remaining operations were not queued; review the last native receipt before continuing.");
+                    return;
+                }
+                if (index + 1 < prepared.Count)
+                    control.ReportProgress("Step " + (index + 1).ToString(CultureInfo.InvariantCulture) +
+                        " verified. Revalidating the active document before the next native operation.");
+            }
+
+            control.ReportProgress("Complete: all " + prepared.Count +
+                " native drawing operations returned successful verified receipts.");
+            HostState.Text = activeHost.Name + " · drawing sequence verified";
+        }
+        catch (Exception ex)
+        {
+            control.ReportProgress("Native drawing sequence stopped safely: " + ex.Message);
+            HostState.Text = activeHost.Name + " · drawing sequence blocked";
+        }
+        finally
+        {
+            RefreshHost();
+        }
     }
 
     private void BuildAssistant()
@@ -351,6 +475,11 @@ public partial class MainWindow : Window
                 control.ReportProgress("Could not queue native operation: " + ex.Message);
                 MessageBox.Show(this, ex.Message, "NextAI native action failed", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
+        };
+        control.NativeActionSequenceApproved += (_, args) =>
+        {
+            HostOption activeHost = HostSelector.SelectedItem as HostOption ?? host;
+            _ = ExecuteNativeActionSequenceAsync(activeHost, control, args.ActionsJson);
         };
         _assistant = control;
         AssistantSurface.Content = control;
