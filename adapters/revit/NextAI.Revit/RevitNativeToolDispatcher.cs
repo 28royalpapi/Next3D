@@ -852,7 +852,10 @@ internal static class RevitNativeToolDispatcher
             }
 
             if (label.Length > 0)
-                created.get_Parameter(BuiltInParameter.ALL_MODEL_MARK)?.Set(label);
+            {
+                Parameter? mark = created.get_Parameter(BuiltInParameter.ALL_MODEL_MARK);
+                if (mark is not null && !mark.IsReadOnly) mark.Set(label);
+            }
             document.Regenerate();
 
             if (created.Location is not LocationCurve location)
@@ -898,14 +901,60 @@ internal static class RevitNativeToolDispatcher
             transaction.Commit();
         }
 
-        Element? persistedElement = document.GetElement(resultId);
-        if (persistedElement is not MEPCurve persistedCurve ||
-            persistedCurve.Location is not LocationCurve persistedLocation)
-            throw new InvalidOperationException("Revit could not read back the committed native MEP curve.");
-        double persistedLengthMm = UnitUtils.ConvertFromInternalUnits(
-            persistedLocation.Curve.Length, UnitTypeId.Millimeters);
-        if (Math.Abs(persistedLengthMm - lengthMm) > 1.0)
-            throw new InvalidOperationException("Committed Revit MEP curve geometry failed post-transaction read-back.");
+        double persistedLengthMm;
+        try
+        {
+            if (document.GetElement(resultId) is not MEPCurve persistedCurve ||
+                persistedCurve.Location is not LocationCurve persistedLocation)
+                throw new InvalidOperationException("Revit could not read back the committed native MEP curve.");
+            persistedLengthMm = UnitUtils.ConvertFromInternalUnits(
+                persistedLocation.Curve.Length, UnitTypeId.Millimeters);
+            if (Math.Abs(persistedLengthMm - lengthMm) > 1.0)
+                throw new InvalidOperationException("Committed Revit MEP curve geometry failed post-transaction read-back.");
+
+            if (routeKind == "pipe")
+            {
+                Parameter? persistedDiameter = persistedCurve.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM);
+                if (persistedDiameter is null)
+                    throw new InvalidOperationException("Persisted Revit pipe has no diameter parameter.");
+                actualDiameterMm = UnitUtils.ConvertFromInternalUnits(
+                    persistedDiameter.AsDouble(), UnitTypeId.Millimeters);
+                if (Math.Abs(actualDiameterMm - requestedDiameterMm) > 0.1)
+                    throw new InvalidOperationException("Persisted Revit pipe diameter changed after transaction commit.");
+            }
+            else
+            {
+                Parameter? persistedWidth = persistedCurve.get_Parameter(BuiltInParameter.RBS_CURVE_WIDTH_PARAM);
+                Parameter? persistedHeight = persistedCurve.get_Parameter(BuiltInParameter.RBS_CURVE_HEIGHT_PARAM);
+                if (persistedWidth is null || persistedHeight is null)
+                    throw new InvalidOperationException("Persisted Revit duct has no width/height parameters.");
+                actualWidthMm = UnitUtils.ConvertFromInternalUnits(
+                    persistedWidth.AsDouble(), UnitTypeId.Millimeters);
+                actualHeightMm = UnitUtils.ConvertFromInternalUnits(
+                    persistedHeight.AsDouble(), UnitTypeId.Millimeters);
+                if (Math.Abs(actualWidthMm - requestedWidthMm) > 0.1 ||
+                    Math.Abs(actualHeightMm - requestedHeightMm) > 0.1)
+                    throw new InvalidOperationException("Persisted Revit duct width/height changed after transaction commit.");
+            }
+            connectorCount = persistedCurve.ConnectorManager.Connectors.Size;
+            connectedConnectorCount = persistedCurve.ConnectorManager.Connectors
+                .Cast<Connector>().Count(connector => connector.IsConnected);
+            if (connectorCount != 2)
+                throw new InvalidOperationException("Persisted Revit MEP curve does not expose two end connectors.");
+        }
+        catch
+        {
+            try
+            {
+                using Transaction cleanup = new Transaction(document, "NextAI: remove unverified MEP element");
+                cleanup.Start();
+                if (document.GetElement(resultId) is not null)
+                    document.Delete(resultId);
+                cleanup.Commit();
+            }
+            catch { }
+            throw;
+        }
 
         return JsonSerializer.Serialize(new
         {
