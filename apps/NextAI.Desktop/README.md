@@ -39,8 +39,13 @@ document, capture time, coordinate space, units and supported geometry or a
 clearly marked bounding-box proxy. Unknown scale or geometry is not invented.
 
 The WPF canvas renders a fit-to-view XY plan or an axonometric projection
-of supported native polylines, circles, insertion points and bounding-box
-proxies. It retains each host-native object ID and scopes selection to the
+of supported native polylines, circles, insertion points, bounding-box
+proxies, and bounded tessellated solid wireframes published by Revit and
+FreeCAD. Mesh snapshots preserve the native object ID and are capped at
+50,000 vertices / 100,000 triangles per object; the tessellation is display
+data, not editable native topology. AutoCAD and BIMCraft solid objects may
+still appear as bounding-box proxies where their current snapshot adapters do
+not publish face meshes. It retains each host-native object ID and scopes selection to the
 exact host version, session and document. Clicking AutoCAD/Revit/FreeCAD
 geometry routes a native selection call to the actual application
 (AutoCAD handle, Revit ElementId, FreeCAD object name or BIMCraft desktop
@@ -56,9 +61,9 @@ dragging or sketching. Actual model edits still use live typed tool schemas,
 Windows approval and host-produced receipts.
 
 This is a read-only native-geometry projection, not a re-parented AutoCAD,
-Revit or FreeCAD window and not yet a full solid-face 3D renderer. Perspective
-camera control, full solid-face rendering, snapping, and direct drag-to-edit
-remain separate viewport milestones.
+Revit or FreeCAD window. It now renders tessellated solid wireframes for
+Revit and FreeCAD, but does not yet provide shaded solid faces, hidden-line
+removal, perspective camera control, snapping or direct drag-to-edit.
 
 ## Interchangeable reasoning providers
 
@@ -81,7 +86,7 @@ Native-host tool discovery, approval and execution receipts remain local.
 ## Model-generated native drawing sequences
 
 The local reasoner can propose either one exact live native operation or an
-ordered sequence of up to 24 operations selected from the active host's current
+ordered sequence of up to 256 operations selected from the active host's current
 tool catalogue. This lets the model compose available primitives such as
 AutoCAD lines/arcs/circles/polylines, FreeCAD Draft geometry and Revit model or
 detail curves into a larger drawing instead of requiring a separate chat turn
