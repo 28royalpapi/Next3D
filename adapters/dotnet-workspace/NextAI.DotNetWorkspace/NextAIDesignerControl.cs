@@ -386,7 +386,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             message.IndexOf("rolled back", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("declined", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("no model changes", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            message.IndexOf("stopped", StringComparison.OrdinalIgnoreCase) >= 0)
+            message.IndexOf("stopped", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("complete", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("succeeded", StringComparison.OrdinalIgnoreCase) >= 0)
             SetBusy(false);
 
         _activity.Children.Add(new TextBlock
