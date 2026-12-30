@@ -805,7 +805,7 @@ internal static class RevitNativeToolDispatcher
         XYZ start = ToInternal(startMm);
         XYZ end = ToInternal(endMm);
         double lengthMm = startMm.DistanceTo(endMm);
-        if (!double.IsFinite(lengthMm) || lengthMm < 2.6 || lengthMm > 1000000)
+        if (double.IsNaN(lengthMm) || double.IsInfinity(lengthMm) || lengthMm < 2.6 || lengthMm > 1000000)
             throw new InvalidDataException("Revit MEP straight segment length must be at least 2.6 mm and no more than 1,000,000 mm.");
 
         double requestedDiameterMm = routeKind == "pipe"
