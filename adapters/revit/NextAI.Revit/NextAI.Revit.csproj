@@ -56,6 +56,8 @@
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NextAIRuntimeBootstrap.cs" Link="NextAIRuntimeBootstrap.cs" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NativeRibbonCatalog.cs" Link="NativeRibbonCatalog.cs" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs" Link="HostHandoffStore.cs" />
+    <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NativeGeometrySnapshotStore.cs" Link="NativeGeometrySnapshotStore.cs" />
+    <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/ReasoningProviders.cs" Link="ReasoningProviders.cs" />
     <Reference Include="System.Net.Http" Condition="'$(TargetFramework)' == 'net48'" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" Condition="'$(TargetFramework)' == 'net48'" />
     <PackageReference Include="System.Text.Json" Version="10.0.16" Condition="'$(TargetFramework)' == 'net48'" />
