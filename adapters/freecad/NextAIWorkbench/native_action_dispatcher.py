@@ -131,6 +131,17 @@ def build_live_tools() -> list[dict[str, Any]]:
         "properties": {},
         "additionalProperties": False,
     }
+    select_schema = {
+        "type": "object",
+        "properties": {
+            "object_names": {
+                "type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 256},
+                "minItems": 1, "maxItems": 500,
+            },
+        },
+        "required": ["object_names"],
+        "additionalProperties": False,
+    }
     mechanical_part_schema = {
         "type": "object",
         "properties": {"part_spec_json": {"type": "string", "minLength": 20, "maxLength": 100000}},
@@ -149,6 +160,7 @@ def build_live_tools() -> list[dict[str, Any]]:
         _tool("freecad.create_mechanical_part", mechanical_part_schema, read_only=False),
         _tool("freecad.undo_native_action", undo_schema, read_only=False),
         _tool("freecad.inspect_document", inspect_schema, read_only=True),
+        _tool("freecad.select_objects", select_schema, read_only=True),
     ]
 
 
@@ -985,6 +997,36 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             "undo_of_request_id": target_request_id,
             "verification": {"target_action_reversed": True, "affected_native_objects": len(object_ids)},
             "saved": False,
+            "save_reopen": "not_performed",
+        }
+
+    if tool_id == "freecad.select_objects":
+        import FreeCADGui as Gui
+        raw_names = arguments.get("object_names")
+        if not isinstance(raw_names, list) or not raw_names or len(raw_names) > 500:
+            raise ValueError("FreeCAD selection requires 1 to 500 native document object names.")
+        selected_names: list[str] = []
+        for raw_name in raw_names:
+            name = str(raw_name).strip()
+            if not name or doc.getObject(name) is None:
+                raise ValueError("FreeCAD native object does not exist in the active document: " + name)
+            selected_names.append(name)
+        Gui.Selection.clearSelection()
+        for name in selected_names:
+            Gui.Selection.addSelection(doc.Name, name)
+        return {
+            "request_id": request_id,
+            "operation_id": operation_id,
+            "host_id": "freecad",
+            "host_version": ".".join(str(part) for part in App.Version()),
+            "document_id": doc.Name,
+            "tool_id": tool_id,
+            "status": "succeeded",
+            "verified": True,
+            "native_operation": "FreeCADGui.Selection on verified active-document object names",
+            "native_object_ids": selected_names,
+            "selection_only": True,
+            "saved": bool(doc.FileName) and not bool(getattr(doc, "Modified", False)),
             "save_reopen": "not_performed",
         }
 
