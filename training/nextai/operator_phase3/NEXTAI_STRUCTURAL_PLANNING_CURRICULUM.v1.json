@@ -347,7 +347,7 @@
     }
   ],
   "external_model_request_contract": {
-    "schema": "training/nextai/operator_phase3/structural_calculation_request.v1.schema.json",
+    "schema": "training/nextai/operator_phase3/structural_calculation_request.v2.schema.json",
     "code_profiles": "training/nextai/operator_phase3/structural_code_profiles.v1.json",
     "purpose": "Source-backed request orchestration only; not a local calculation or approval.",
     "rules": [
@@ -355,7 +355,8 @@
       "consent remains not_granted and transmission_permitted=false in training targets",
       "native_mutation_permitted=false and numerical_design_values_generated=false",
       "every element/input retains source sheet/location/hash or confirmed user/native/geotechnical provenance",
-      "external model calculates and returns unit-bearing checks/detailing; NextAI validates completeness but does not certify numbers"
+      "external model calculates and returns unit-bearing checks/detailing; NextAI validates completeness but does not certify numbers",
+      "Every request records both storeys_above_ground (0-5) and occupied_floor_level_ids; storey_count must equal storeys_above_ground + 1. Ground + First + Second is 2 upper storeys and 3 occupied floor levels."
     ],
     "two_way_slab_outputs": [
       "Mx+",
@@ -385,7 +386,9 @@
       },
       "level_count_rule": "Occupied floor levels including ground = storeys_above_ground + 1. Keep the numeric level count explicit; never infer it from informal labels alone.",
       "example": "Ground + First + Second = 2 storeys above ground and 3 occupied floor levels.",
-      "bungalow": "One occupied ground level only (storeys_above_ground=0)."
+      "bungalow": "One occupied ground level only (storeys_above_ground=0).",
+      "occupied_level_field": "project_context.occupied_floor_level_ids",
+      "above_ground_field": "project_context.storeys_above_ground"
     },
     "bungalow_single_storey": {
       "required_understanding": [
