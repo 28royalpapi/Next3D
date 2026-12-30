@@ -11,6 +11,7 @@ on:
       - "adapters/universal-host/building-model-intent.schema.v1.json"
       - "adapters/universal-host/geometry-design-intent.schema.v1.json"
       - "adapters/universal-host/staircase_design.py"
+      - "scripts/accept_nextai_freecad_dogleg_stair.FCMacro"
       - "adapters/universal-host/sketch_geometry.py"
       - "adapters/universal-host/sketch-observation.schema.v1.json"
       - "adapters/universal-host/nextai_host_core.py"
@@ -74,6 +75,7 @@ on:
       - "adapters/universal-host/building-model-intent.schema.v1.json"
       - "adapters/universal-host/geometry-design-intent.schema.v1.json"
       - "adapters/universal-host/staircase_design.py"
+      - "scripts/accept_nextai_freecad_dogleg_stair.FCMacro"
       - "adapters/universal-host/nextai_host_core.py"
       - "adapters/freecad/NextAIWorkbench/nextai_panel.py"
       - "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py"
@@ -162,6 +164,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_freecad_primitive_solid_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_freecad_part_feature_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_staircase_geometry_contract.py' -v
+          python -c "import py_compile; py_compile.compile('scripts/accept_nextai_freecad_dogleg_stair.FCMacro', doraise=True)"
           python -m unittest discover -s tests/nextai -p 'test_freecad_multistorey_mep_native_tool.py' -v
           python -m unittest discover -s tests/nextai -p 'test_freecad_mep_route_3d_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_nextai_multistorey_building_acceptance.py' -v

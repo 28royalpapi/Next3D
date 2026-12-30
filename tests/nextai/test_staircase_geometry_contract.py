@@ -81,6 +81,19 @@ class StaircaseGeometryContractTests(unittest.TestCase):
                         tread_depth_mm=280, riser_height_mm=175, **kwargs,
                     )
 
+    def test_installed_freecad_dogleg_acceptance_macro_is_fail_closed_and_reopens_native_geometry(self):
+        macro = (ROOT / "scripts" / "accept_nextai_freecad_dogleg_stair.FCMacro").read_text(encoding="utf-8")
+        self.assertIn("_create_native_staircase(", macro)
+        self.assertIn("doc.openTransaction(", macro)
+        self.assertIn("doc.abortTransaction()", macro)
+        self.assertIn('builder_receipt.get("landing_geometry_continuity_verified") is not True', macro)
+        self.assertIn("doc.saveAs(str(PROJECT_PATH))", macro)
+        self.assertIn("App.closeDocument(document_name)", macro)
+        self.assertIn("App.openDocument(str(PROJECT_PATH))", macro)
+        self.assertIn("obj.Shape.isValid()", macro)
+        self.assertIn("if PROJECT_PATH.exists() or RECEIPT_PATH.exists():", macro)
+        self.assertIn('"simulation": False', macro)
+
     def test_native_dogleg_landing_bounds_require_both_physical_interfaces(self):
         first = {"x_min": 0, "x_max": 1000, "y_min": 0, "y_max": 1960, "z_min": 0, "z_max": 1400}
         second = {"x_min": 1150, "x_max": 2150, "y_min": 1000, "y_max": 2960, "z_min": 1400, "z_max": 2800}
