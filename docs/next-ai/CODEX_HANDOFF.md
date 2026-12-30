@@ -763,3 +763,18 @@ Exact implementation/CI checkpoint before the final timestamp-validation patch: 
 - Kaggle no-submit preflight: run `52787009021`, completed as a workflow but its receipt status was **BLOCKED**. The private Phase 3 dataset was not found in the Kaggle private dataset list and could not be verified as published/private. No dataset was downloaded, no kernel pushed and no GPU training started. Do not claim training success or spend quota until the dataset is visible and independently verified.
 
 Still not accepted: actual native structural-member and reinforcement creation in AutoCAD, Revit, FreeCAD and BIMCraft; real installed-app save/close/reopen receipts for structural drawings; installed Blender render and visual approval; independently verified numerical structural calculations; resource leveling beyond the documented heuristic. PR #25 remains open and draft.
+
+## Follow-up verification — exact NextAI 4D timestamp gate and current CI
+
+The timestamp-validation follow-up was committed in `c5b33673165cf7e380bf682390083a221c03547f`; the current PR head is `3485d5d74a34b5130ff1477f7eb8d69abf3c73e5` (documentation-only clarification after that code commit).
+
+- Native connector workflow: https://github.com/28royalpapi/Next3D/actions/runs/52787852849 — **success** on the current PR tree.
+- Windows desktop + host adapter job `163393150704`: **success**. NextAI desktop and MCP server compiled; the MCP smoke printed `NEXTAI_STRUCTURAL_MCP_STRUCTURAL_AND_4D_CONTRACT=PASS`, `NEXTAI_STRUCTURAL_FAILED_CHECK_BLOCKED=PASS`, and `NEXTAI_4D_PROGRESS_REQUIRES_EXPLICIT_UTC=PASS`.
+- Typed host action handoff / FreeCAD adapter syntax job `163393151275`: **success**. The 4D scene manifest suite ran **10 tests, all passed**.
+- Version builds observed in the Windows log: AutoCAD 2027 / net10; Revit 2021–2024 / net48, Revit 2025 / net8 and net10, Revit 2026 / net8 and net10, and Revit 2027 / net10. These are compile checks, not GUI acceptance.
+- Planning-supervision/trainer curriculum workflow `52787852937`: **success**.
+- Read-only UI capture contract workflow `52787852952`: **success** on Ubuntu and Windows.
+- BIMpedia Clinic, buildingSMART Duplex four-model audit and VTT BIM4LCA source-archive index: **success**. West Riverside, WBDG two-storey MEP, the discipline-separated Duplex views and the pinned IFC source audit were still running at the time of this checkpoint; do not report those as finished.
+- Kaggle no-submit preflight `52787852845`: workflow **success**, but its receipt is **BLOCKED**. The Phase 3 planning dataset remains absent from the authenticated private dataset listing and unverified as published/private. No dataset download, kernel push or GPU training occurred.
+
+The progress timestamp gate now requires every non-zero progress value to carry an ISO 8601 UTC timestamp. A timestamp with a non-zero local offset is rejected. The Python scene validator also rejects missing timestamps for non-zero progress. These rules are covered by negative tests.
