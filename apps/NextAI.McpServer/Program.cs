@@ -131,6 +131,7 @@ internal static class Program
                 instructions =
                     "NextAI is a local-first Windows CAD/BIM operator. Use exact live host tools only. " +
                     "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
+                    "When FreeCAD is connected, call nextai.get_native_view_snapshot to inspect the actual current viewport before and after geometry work; compare the image with measured dimensions and verified native receipts before proposing corrections. " +
                     "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview, resolve its warnings and all assumed/unknown dimensions with the user, then build a complete nextai.building-model-intent.v1 and call nextai.inspect_building_execution_plan before nextai.request_building_model. " +
                     "For general geometry designs, call nextai.inspect_geometry_design after preparing the contract; it checks coordinate frames, references, assumptions and requested live capabilities without authorising writes. " +
                     "For non-building CAD/product/part tasks, first call nextai.geometry_design_contract, decompose the concept into measurable primitives and ordered features, then inspect nextai.native_capability_catalog and use only exact live native tools. " +
@@ -156,6 +157,9 @@ internal static class Program
                 if (name == "nextai.get_active_sketch_image")
                     return RpcResult(requestId, SketchImageSource.GetImageToolResult());
 
+                if (name == "nextai.get_native_view_snapshot")
+                    return RpcResult(requestId, GetNativeViewSnapshotToolResult(arguments));
+
                 object value = CallTool(name, arguments);
                 return RpcResult(requestId, ToolResult(value, false));
             }
@@ -177,6 +181,77 @@ internal static class Program
 
     private static object RpcError(object? id, int code, string message) =>
         new { jsonrpc = "2.0", id, error = new { code, message } };
+
+    private static object GetNativeViewSnapshotToolResult(JsonElement arguments)
+    {
+        string host = GetString(arguments, "host");
+        if (host != "freecad")
+            throw new InvalidDataException("Native viewport images are currently supported only for the FreeCAD GUI adapter.");
+
+        string folder = Path.Combine(LocalNextAiRoot, "handoff", "viewport");
+        string imagePath = Path.Combine(folder, "freecad.png");
+        string metadataPath = Path.Combine(folder, "freecad.json");
+        if (!File.Exists(imagePath) || !File.Exists(metadataPath))
+            return ToolResult(new
+            {
+                error = "viewport_snapshot_unavailable",
+                message = "The connected FreeCAD workbench has not published a native viewport image yet. Open a document and allow the GUI poller to capture its current view."
+            }, true);
+
+        using JsonDocument metadata = JsonDocument.Parse(File.ReadAllText(metadataPath, Encoding.UTF8));
+        JsonElement record = metadata.RootElement;
+        if (GetString(record, "schema_version") != "nextai.native-view-snapshot.v1" ||
+            GetString(record, "host_id") != "freecad" ||
+            GetString(record, "mime_type") != "image/png" ||
+            GetString(record, "image_file") != "freecad.png")
+            throw new InvalidDataException("The FreeCAD viewport image metadata has an unsupported schema or file identity.");
+
+        using JsonDocument status = HostHandoffStore.ReadConnectorStatus("freecad", maxAgeSeconds: 30)
+            ?? throw new InvalidOperationException("FreeCAD is offline or its connector heartbeat is stale.");
+        JsonElement live = status.RootElement;
+        if (GetString(record, "application_version") != GetString(live, "application_version") ||
+            GetString(record, "document_id") != GetString(live, "document_id") ||
+            GetString(record, "session_id") != GetString(live, "session_id"))
+            throw new InvalidOperationException("The FreeCAD viewport image belongs to a different application version, session or active document. Wait for a fresh native capture.");
+
+        long declaredSize = record.TryGetProperty("size_bytes", out JsonElement sizeNode) &&
+            sizeNode.TryGetInt64(out long sizeValue) ? sizeValue : -1;
+        byte[] bytes = File.ReadAllBytes(imagePath);
+        if (declaredSize != bytes.LongLength || bytes.Length < 64 || bytes.Length > 8 * 1024 * 1024)
+            throw new InvalidDataException("The FreeCAD viewport image size does not match its metadata or exceeds the 8 MB limit.");
+        if (bytes.Length < 8 ||
+            !bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
+            throw new InvalidDataException("The FreeCAD viewport file is not a valid PNG image.");
+
+        string actualHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+        if (!string.Equals(actualHash, GetString(record, "sha256"), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The FreeCAD viewport image SHA-256 does not match its capture record.");
+
+        var structured = new
+        {
+            schema_version = "nextai.native-view-image-result.v1",
+            host_id = "freecad",
+            application_version = GetString(record, "application_version"),
+            document_id = GetString(record, "document_id"),
+            session_id = GetString(record, "session_id"),
+            captured_at_utc = GetString(record, "captured_at_utc"),
+            width_px = GetInt(record, "width_px", 1280),
+            height_px = GetInt(record, "height_px", 960),
+            sha256 = actualHash,
+            camera_changed_by_capture = GetBool(record, "camera_changed_by_capture"),
+            document_modified_by_capture = GetBool(record, "document_modified_by_capture")
+        };
+        return new
+        {
+            content = new object[]
+            {
+                new { type = "image", data = Convert.ToBase64String(bytes), mimeType = "image/png" },
+                new { type = "text", text = JsonSerializer.Serialize(structured, new JsonSerializerOptions { WriteIndented = true }) }
+            },
+            structuredContent = structured,
+            isError = false
+        };
+    }
 
     private static object ToolResult(object value, bool isError)
     {
@@ -301,6 +376,22 @@ internal static class Program
                 {
                     type = "object",
                     properties = new { host = hostSchema },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.get_native_view_snapshot",
+                title = "See the actual FreeCAD native viewport",
+                description =
+                    "Return the latest PNG captured from the currently connected FreeCAD GUI viewport. The image is hash-checked and bound to the live FreeCAD application version, session and document. Capture does not change the camera, selection or model. " +
+                    "This first visual-feedback adapter is FreeCAD only; AutoCAD, Revit and BIMCraft viewport-image bridges are not yet implemented.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new { host = new { type = "string", @enum = new[] { "freecad" } } },
+                    required = new[] { "host" },
                     additionalProperties = false
                 },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
@@ -500,6 +591,7 @@ internal static class Program
             "nextai.geometry_design_contract" => LoadGeometryDesignIntentSchema(),
             "nextai.inspect_geometry_design" => InspectGeometryDesign(arguments),
             "nextai.building_model_contract" => BuildingModelContract(),
+            "nextai.get_native_view_snapshot" => throw new InvalidOperationException("Native viewport snapshots must use the MCP image content route."),
             "nextai.select_sketch_image" => SketchImageSource.SelectImage(),
             "nextai.sketch_observation_contract" => LoadSketchObservationSchema(),
             "nextai.preview_sketch_geometry" => PreviewSketchGeometry(arguments),
