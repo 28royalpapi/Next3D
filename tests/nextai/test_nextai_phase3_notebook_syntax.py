@@ -13,7 +13,7 @@ NOTEBOOK = (
     / "kaggle-operator-phase3-6000"
     / "nextai_phase3_native_operator_6000.ipynb"
 )
-EXPECTED_SOURCE_COMMIT = "521a1c98f3cbcd4fce9c3fb53a17e7b3de69fb91"
+EXPECTED_SOURCE_COMMIT = "5c78c17ff7e9623f0c5f01b91659054326ee5ac0"
 
 
 def cell_source(notebook: dict, index: int) -> str:
@@ -136,7 +136,11 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         self.assertIn("PLANNING_NESTED_CONTRACTS", cell3)
         self.assertIn("STRUCTURAL_REQUEST_VALIDATOR", cell3)
         self.assertIn("STRUCTURAL_RESULT_VALIDATOR", cell3)
-        self.assertIn("structural_calculation_result.v1.schema.json", cell3)
+        self.assertIn("STRUCTURAL_DRAWING_PLAN_VALIDATOR", cell3)
+        self.assertIn("ENGINEERING_CODE_BASIS_VALIDATOR", cell3)
+        self.assertIn("NEXTAI_MULTIDISCIPLINE_CODE_BASIS_CURRICULUM", cell3)
+        self.assertIn("NEXTAI_CROSS_DISCIPLINE_DRAWING_CURRICULUM", cell3)
+        self.assertIn("structural_calculation_result.v2.schema.json", cell3)
         self.assertIn("structural_calculation_request.v3.schema.json", cell3)
         self.assertIn("structural_code_profiles.v1.json", cell3)
         self.assertIn("PHASE3_NESTED_NATIVE_TOOL_CONTRACT_REGISTRY=PASS", cell3)
@@ -144,6 +148,9 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         self.assertIn("test_phase3_structural_orchestration.py", cell3)
         self.assertIn("test_phase3_structural_calculation_result.py", cell3)
         self.assertIn("test_phase3_30000_candidate.py", cell3)
+        self.assertIn("test_engineering_discipline_code_basis.py", cell3)
+        self.assertIn("test_phase3_structural_native_drawing_plan.py", cell3)
+        self.assertIn("test_phase3_cross_discipline_drawing_curriculum.py", cell3)
         self.assertNotIn("SOURCE_BRANCH =", cell3)
 
     def test_training_profile_keeps_six_thousand_step_planning_budget_separate(self):
