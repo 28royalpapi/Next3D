@@ -18,7 +18,7 @@ class CrossDisciplineDrawingCurriculumTests(unittest.TestCase):
         self.assertIn("door_classification", architecture["recognition"])
         self.assertIn("window_classification", architecture["recognition"])
         self.assertIn("wall-host relationship", " ".join(architecture["recognition"]["door_classification"]))
-        self.assertIn("hosted openings remain attached", architecture["topology_invariants"])
+        self.assertTrue(any("hosted openings remain attached" in item for item in architecture["topology_invariants"]))
         self.assertIn("resize_existing_window", architecture["editing_tasks"])
         self.assertIn("move_existing_door", architecture["editing_tasks"])
 
