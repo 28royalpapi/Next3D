@@ -107,6 +107,17 @@
               "required": ["type", "min", "max"],
               "additionalProperties": false
             }
+            ,
+            {
+              "type": "object",
+              "properties": {
+                "type": { "const": "point" },
+                "point": { "$ref": "#/$defs/point3" },
+                "marker_kind": { "type": "string", "maxLength": 80 }
+              },
+              "required": ["type", "point"],
+              "additionalProperties": false
+            }
           ]
         }
       }
