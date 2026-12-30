@@ -1,0 +1,334 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PHASE3 = ROOT / "training" / "nextai" / "operator_phase3"
+if str(PHASE3) not in sys.path:
+    sys.path.insert(0, str(PHASE3))
+
+from validate_structural_calculation_result import validate_structural_calculation_result
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def canonical_sha(value: dict) -> str:
+    payload = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def request_fixture() -> dict:
+    return {
+        "request_id": "REQ-TEST-001",
+        "project_context": {"project_id": "TEST-BUILDING-01"},
+        "source_model_context": {
+            "document_sha256": sha("source-model"),
+            "drawing_bundle_sha256": sha("source-drawings"),
+        },
+        "external_provider": {
+            "status": "selected",
+            "provider_id": "provider-test",
+            "model_id": "structural-model-test",
+        },
+        "design_basis": {
+            "code_profile_id": "test-code-profile",
+            "standard_title": "Test structural standard",
+            "edition": "2026 test edition",
+            "national_annex_id": None,
+        },
+        "element_inventory": [
+            {
+                "element_id": "BM-01",
+                "element_type": "beam",
+                "level_id": "L01",
+            },
+            {
+                "element_id": "COL-01",
+                "element_type": "column",
+                "level_id": "L00",
+            },
+        ],
+        "requested_calculations": [
+            {
+                "calculation_id": "CALC-BM-01",
+                "element_ids": ["BM-01"],
+                "required_outputs": ["beam flexure and shear checks", "top and bottom main bars", "shear links"],
+            },
+            {
+                "calculation_id": "CALC-COL-01",
+                "element_ids": ["COL-01"],
+                "required_outputs": ["column axial-flexural checks", "longitudinal bars", "column ties"],
+            },
+        ],
+    }
+
+
+def member_result(calculation_id: str, element_id: str, element_type: str, level_id: str) -> dict:
+    is_beam = element_type == "beam"
+    return {
+        "calculation_id": calculation_id,
+        "element_id": element_id,
+        "element_type": element_type,
+        "member_mark": "B1" if is_beam else "C1",
+        "level_id": level_id,
+        "result_status": "complete",
+        "units": "kN, kNm, mm",
+        "provided_outputs": (
+            ["beam flexure and shear checks", "top and bottom main bars", "shear links"]
+            if is_beam else
+            ["column axial-flexural checks", "longitudinal bars", "column ties"]
+        ),
+        "design_checks": [
+            {
+                "check_id": "ULS-01",
+                "description": "Ultimate limit state resistance check",
+                "result_status": "pass",
+                "governing_combination": "ULS-01",
+                "reference_clause": "Test standard clause 6.1",
+                "demand_value": 120.0,
+                "capacity_value": 150.0,
+                "units": "kN or kNm as applicable",
+                "utilisation_ratio": 0.8,
+            }
+        ],
+        "reinforcement_detailing": {
+            "main_bar_groups": [
+                {
+                    "face": "top",
+                    "direction": "longitudinal",
+                    "bar_mark": ("B1-T" if is_beam else "C1-M"),
+                    "bar_diameter_mm": 16,
+                    "spacing_mm": 150,
+                    "quantity": 4,
+                    "zone": "support zone" if is_beam else "full column height",
+                },
+                {
+                    "face": "bottom",
+                    "direction": "longitudinal",
+                    "bar_mark": ("B1-B" if is_beam else "C1-M2"),
+                    "bar_diameter_mm": 16,
+                    "spacing_mm": 150,
+                    "quantity": 4,
+                    "zone": "span zone" if is_beam else "full column height",
+                },
+            ],
+            "distribution_bar_groups": [],
+            "shear_link_tie_groups": [
+                {
+                    "bar_mark": "B1-L" if is_beam else "C1-T",
+                    "bar_diameter_mm": 8,
+                    "spacing_mm": 150,
+                    "link_type": "stirrup" if is_beam else "column_tie",
+                    "zone": "end zones" if is_beam else "confinement zone",
+                }
+            ],
+            "cover_mm": 25,
+            "anchorage_and_lap_details": ["See approved detail D-01."],
+            "section_detail_ids": ["D-01"],
+            "bar_schedule_ids": ["BBS-01"],
+            "cantilever_detail": None,
+        },
+    }
+
+
+def result_fixture(request: dict | None = None) -> dict:
+    request = request or request_fixture()
+    return {
+        "schema_version": "nextai.phase3.structural-calculation-result.v1",
+        "result_id": "RESULT-TEST-001",
+        "result_status": "complete_and_independently_reviewed",
+        "request_binding": {
+            "request_id": request["request_id"],
+            "project_id": request["project_context"]["project_id"],
+            "document_sha256": request["source_model_context"]["document_sha256"],
+            "drawing_bundle_sha256": request["source_model_context"]["drawing_bundle_sha256"],
+            "request_sha256": canonical_sha(request),
+        },
+        "provider_run": {
+            "provider_id": request["external_provider"]["provider_id"],
+            "model_id": request["external_provider"]["model_id"],
+            "run_id": "RUN-001",
+            "model_version": "1.0",
+            "calculation_software": "Independent structural solver",
+            "calculation_software_version": "1.0",
+            "method_statement": "Calculation method stated by the selected provider.",
+            "generated_at": "2026-12-30T12:00:00Z",
+            "response_sha256": sha("provider-response"),
+        },
+        "design_basis": request["design_basis"].copy(),
+        "member_results": [
+            member_result("CALC-BM-01", "BM-01", "beam", "L01"),
+            member_result("CALC-COL-01", "COL-01", "column", "L00"),
+        ],
+        "drawing_package": {
+            "sheet_register": [
+                {
+                    "sheet_id": "S-STR-01",
+                    "sheet_type": sheet_type,
+                    "level_id": "L00",
+                    "status": "present",
+                    "source_or_output_reference": "reviewed structural drawing package",
+                }
+                for sheet_type in (
+                    "structural_foundation_plan",
+                    "structural_column_layout",
+                    "structural_beam_framing_plan",
+                    "structural_slab_layout",
+                    "structural_sections_and_details",
+                )
+            ],
+            "bar_bending_schedule": [
+                {
+                    "bar_mark": "B1-T",
+                    "element_id": "BM-01",
+                    "bar_type": "main",
+                    "diameter_mm": 16,
+                    "cut_length_mm": 4200,
+                    "quantity": 4,
+                    "shape_reference": "Shape 00 - straight",
+                }
+            ],
+            "artifact_hashes": [sha("structural-drawing-pdf")],
+        },
+        "independent_review": {
+            "status": "approved",
+            "reviewer_name": "Independent reviewer",
+            "reviewer_qualification": "Registered structural engineer",
+            "registration_reference": "TEST-REG-001",
+            "jurisdiction": "Test jurisdiction",
+            "reviewed_at": "2026-12-30T13:00:00Z",
+            "review_artifact_sha256": sha("signed-review-artifact"),
+            "review_comments": "Reviewed for schema and test purposes.",
+        },
+        "native_mutation_permitted": False,
+        "native_execution_authorized": False,
+    }
+
+
+class StructuralCalculationResultTests(unittest.TestCase):
+    def test_complete_request_bound_result_and_review_passes_for_drawing_plan_preparation_only(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        validated = validate_structural_calculation_result(result, request)
+        self.assertEqual(validated["status"], "PASS")
+        self.assertEqual(validated["member_result_count"], 2)
+        self.assertEqual(validated["independent_review"], "APPROVED_HASH_BOUND")
+        self.assertTrue(validated["drawing_plan_preparation_permitted"])
+        self.assertFalse(validated["native_mutation_permitted"])
+        self.assertFalse(validated["native_execution_authorized"])
+        self.assertFalse(validated["local_structural_calculation_performed"])
+
+    def test_missing_requested_member_result_is_rejected(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["member_results"].pop()
+        with self.assertRaisesRegex(ValueError, "omits requested structural members"):
+            validate_structural_calculation_result(result, request)
+
+    def test_provider_model_or_code_edition_mismatch_is_rejected(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["provider_run"]["model_id"] = "different-model"
+        with self.assertRaisesRegex(ValueError, "provider/model"):
+            validate_structural_calculation_result(result, request)
+
+        result = result_fixture(request)
+        result["design_basis"]["edition"] = "different edition"
+        with self.assertRaisesRegex(ValueError, "code basis"):
+            validate_structural_calculation_result(result, request)
+
+    def test_missing_external_calculation_output_is_rejected(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["member_results"][0]["provided_outputs"].remove("shear links")
+        with self.assertRaisesRegex(ValueError, "omits requested outputs"):
+            validate_structural_calculation_result(result, request)
+
+    def test_beam_top_bottom_and_shear_link_details_are_required(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["member_results"][0]["reinforcement_detailing"]["shear_link_tie_groups"] = []
+        with self.assertRaisesRegex(ValueError, "beam top/bottom bars and shear links"):
+            validate_structural_calculation_result(result, request)
+
+        result = result_fixture(request)
+        result["member_results"][0]["reinforcement_detailing"]["main_bar_groups"] = [
+            result["member_results"][0]["reinforcement_detailing"]["main_bar_groups"][0]
+        ]
+        with self.assertRaisesRegex(ValueError, "beam top/bottom bars"):
+            validate_structural_calculation_result(result, request)
+
+    def test_column_ties_and_main_bars_are_required(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["member_results"][1]["reinforcement_detailing"]["shear_link_tie_groups"] = []
+        with self.assertRaisesRegex(ValueError, "column main bars and ties"):
+            validate_structural_calculation_result(result, request)
+
+    def test_failed_or_unchecked_design_check_blocks_drawing_translation(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["member_results"][0]["design_checks"][0]["result_status"] = "not_evaluated"
+        with self.assertRaisesRegex(ValueError, "failed or unchecked design check"):
+            validate_structural_calculation_result(result, request)
+
+    def test_independent_engineer_approval_and_hash_are_mandatory(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["independent_review"]["status"] = "pending"
+        with self.assertRaisesRegex(ValueError, "not approved"):
+            validate_structural_calculation_result(result, request)
+
+        result = result_fixture(request)
+        result["independent_review"]["review_artifact_sha256"] = ""
+        with self.assertRaises(ValueError):
+            validate_structural_calculation_result(result, request)
+
+    def test_native_mutation_is_never_authorized_by_a_calculation_result(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["native_execution_authorized"] = True
+        with self.assertRaisesRegex(ValueError, "must never authorize"):
+            validate_structural_calculation_result(result, request)
+
+    def test_cantilever_requires_anchorage_backspan_and_deflection_check(self):
+        request = request_fixture()
+        request["element_inventory"][0]["element_type"] = "suspended_floor_slab"
+        request["requested_calculations"][0]["required_outputs"] = [
+            "cantilever geometry", "top reinforcement", "deflection check"
+        ]
+        result = result_fixture(request)
+        slab = result["member_results"][0]
+        slab["element_type"] = "suspended_floor_slab"
+        slab["structural_role"] = "cantilever balcony"
+        slab["provided_outputs"] = request["requested_calculations"][0]["required_outputs"]
+        slab["reinforcement_detailing"]["cantilever_detail"] = {
+            "free_edge_reference": "Grid A/1 free edge",
+            "support_condition": "continuous into backspan",
+            "backspan_mm": 1800,
+            "anchorage_reference": "Detail D-07",
+            "deflection_check_id": "SLS-DEF-01",
+        }
+        slab["reinforcement_detailing"]["distribution_bar_groups"] = [
+            {
+                "face": "bottom", "direction": "Y", "bar_mark": "S1-D",
+                "bar_diameter_mm": 10, "spacing_mm": 200, "quantity": 10, "zone": "distribution"
+            }
+        ]
+        slab["design_checks"][0]["description"] = "Cantilever deflection/serviceability check"
+        validated = validate_structural_calculation_result(result, request)
+        self.assertEqual(validated["status"], "PASS")
+
+        result["member_results"][0]["reinforcement_detailing"]["cantilever_detail"] = None
+        with self.assertRaisesRegex(ValueError, "cantilever support, backspan"):
+            validate_structural_calculation_result(result, request)
+
+
+if __name__ == "__main__":
+    unittest.main()
