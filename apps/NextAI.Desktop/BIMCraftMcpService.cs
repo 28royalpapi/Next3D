@@ -1814,6 +1814,47 @@ public sealed class BIMCraftMcpService : IDisposable
                 CollectModelObjectIds(item, ids, insideElementCollection, depth + 1);
     }
 
+    public void SelectNativeElement(string nativeObjectId)
+    {
+        if (!IsConnected)
+            throw new InvalidOperationException("BIMCraft is not connected to a live project.");
+        if (string.IsNullOrWhiteSpace(nativeObjectId))
+            throw new ArgumentException("A BIMCraft native element ID is required.", nameof(nativeObjectId));
+        if (!DiscoveredCommands.Contains("select_by_id", StringComparer.Ordinal))
+            throw new InvalidOperationException("The live BIMCraft command catalogue does not advertise select_by_id.");
+
+        using JsonDocument? snapshot = NativeGeometrySnapshotStore.Read("bimcraft", maxAgeSeconds: 12);
+        if (snapshot is null)
+            throw new InvalidOperationException("BIMCraft's native geometry snapshot is stale. Refresh the live project before selecting.");
+        JsonElement root = snapshot.RootElement;
+        if (ReadJsonString(root, "document_id") != _activeDocumentId ||
+            ReadJsonString(root, "session_id") != _sessionId)
+            throw new InvalidOperationException("The selected BIMCraft geometry belongs to a different project or session.");
+
+        bool found = false;
+        if (root.TryGetProperty("objects", out JsonElement objects) && objects.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in objects.EnumerateArray())
+                if (ReadJsonString(item, "native_object_id") == nativeObjectId)
+                {
+                    found = true;
+                    break;
+                }
+        }
+        if (!found)
+            throw new InvalidOperationException("The BIMCraft native element ID is no longer present in the current geometry snapshot.");
+
+        var args = new Dictionary<string, object>
+        {
+            ["command"] = "select_by_id",
+            ["params"] = new { text = nativeObjectId }
+        };
+        JsonElement result = CallTool("execute", args);
+        if (IndicatesFailure(result))
+            throw new InvalidOperationException("BIMCraft rejected native element selection.");
+        WriteHeartbeat(true);
+    }
+
     public object CaptureNativeUiCatalog()
     {
         return new
