@@ -32,6 +32,23 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
             self.assertEqual(stage["end"] - stage["start"] + 1, stage["steps"])
             self.assertEqual(sum(stage["host_steps"].values()), stage["steps"])
 
+    def test_candidate_links_detailed_native_drawing_curriculum(self):
+        path = self.candidate["discipline_drawing_curriculum"]
+        curriculum = json.loads((ROOT / path).read_text(encoding="utf-8"))
+        self.assertIn("resize_existing_window", curriculum["architecture"]["editing_tasks"])
+        self.assertIn("move_existing_door", curriculum["architecture"]["editing_tasks"])
+        self.assertIn("circuit", " ".join(curriculum["electrical"]["system_inventory"]))
+        self.assertIn("soil and waste drainage", curriculum["plumbing"]["system_inventory"])
+        self.assertIn("coordinate ceiling zones", " ".join(curriculum["hvac_mechanical_services"]["workflow"]))
+        self.assertEqual(
+            set(curriculum["mechanical_components"]["target_hosts"]),
+            {"autocad", "freecad"},
+        )
+        self.assertIn(
+            "source dimensions",
+            " ".join(curriculum["shared_verification"]["documentation"]),
+        )
+
     def test_candidate_covers_all_required_learning_areas(self):
         names = {stage["name"] for stage in self.candidate["stages"]}
         self.assertTrue(any("architectural_drawing" in name for name in names))
