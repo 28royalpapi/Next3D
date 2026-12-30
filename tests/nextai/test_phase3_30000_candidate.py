@@ -107,6 +107,16 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
         ]
         self.assertEqual(set(hosts), {"autocad", "freecad"})
 
+    def test_candidate_is_not_misrepresented_as_a_training_ready_dataset(self):
+        readiness = self.candidate["implementation_readiness"]
+        candidate = readiness["30000_candidate_only"]
+        self.assertEqual(candidate["candidate_specific_dataset_validator"], "NOT_YET_IMPLEMENTED")
+        self.assertEqual(candidate["candidate_specific_sft_builder_for_all_11_task_families"], "NOT_YET_IMPLEMENTED")
+        self.assertEqual(candidate["external_result_to_host_specific_structural_detail_action_plan_training"], "NOT_YET_CONNECTED")
+        self.assertEqual(candidate["candidate_kaggle_notebook_and_resume_receipt"], "NOT_YET_IMPLEMENTED")
+        self.assertEqual(candidate["reviewed_source_records_and_images"], "NOT_YET_ASSEMBLED")
+        self.assertIn("does not prove mathematical engineering correctness", readiness["evidence_boundary"][0])
+
     def test_gpu_split_is_a_benchmark_dependent_candidate_not_a_time_promise(self):
         quota = self.candidate["quota_plan"]
         self.assertEqual(quota["desired_split"]["current_window_step_target"], 20000)
