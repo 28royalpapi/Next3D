@@ -28,6 +28,29 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         cls.revit = read("adapters/revit/NextAI.Revit/RevitNativeToolDispatcher.cs")
         cls.freecad = read("adapters/freecad/NextAIWorkbench/native_action_dispatcher.py")
         cls.freecad_panel = read("adapters/freecad/NextAIWorkbench/nextai_panel.py")
+        cls.native_workflow = read(".github/workflows/nextai-native-connector-contract.yml")
+        cls.multistorey_fixture = json.loads(read("tests/next-ai/fixtures/building-model-intent-ci.json"))
+
+    def test_freecad_multistorey_smoke_uses_isolated_canonical_fixture(self):
+        # The Windows MCP smoke later reuses $buildingModelJson for a separate
+        # compact AutoCAD proxy fixture. FreeCAD must retain the canonical
+        # multi-storey source, not inherit the overwritten 6 x 8 m dog-leg/flat case.
+        self.assertEqual(self.multistorey_fixture["building"]["footprint"]["width_mm"], 12000)
+        self.assertEqual(self.multistorey_fixture["building"]["footprint"]["depth_mm"], 18000)
+        self.assertEqual(self.multistorey_fixture["vertical_circulation"][0]["shape"], "half_turn")
+        self.assertEqual(self.multistorey_fixture["roof"]["type"], "gable")
+        self.assertIn(
+            '$nativeMultiStoreyBuildingModelJson = $buildingModelJson',
+            self.native_workflow,
+        )
+        self.assertIn(
+            '$freecadIntent = ConvertFrom-Json -InputObject $nativeMultiStoreyBuildingModelJson -AsHashtable',
+            self.native_workflow,
+        )
+        self.assertIn(
+            '$buildingModelJson = ConvertTo-Json -InputObject $buildingIntent -Depth 50 -Compress',
+            self.native_workflow,
+        )
 
     def test_snapshot_schema_is_host_scoped_and_preserves_native_ids(self):
         self.assertEqual(
