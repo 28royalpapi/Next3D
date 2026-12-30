@@ -48,6 +48,8 @@ class FreeCADNativeViewportFeedbackTests(unittest.TestCase):
             'GetString(record, "session_id") != GetString(live, "session_id")',
             "new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }",
             'GetString(record, "sha256")',
+            'DateTimeOffset.TryParse(capturedAtText',
+            'captureAge > TimeSpan.FromSeconds(15)',
             "bytes.Length > 8 * 1024 * 1024",
         ):
             self.assertIn(check, self.server)
