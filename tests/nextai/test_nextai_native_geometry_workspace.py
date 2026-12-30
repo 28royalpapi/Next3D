@@ -140,6 +140,26 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("active host version, document or session changed during the sequence", self.window)
         self.assertIn("Remaining operations were not queued", self.window)
 
+    def test_external_mcp_can_submit_one_approved_native_drawing_sequence(self):
+        program = read("apps/NextAI.McpServer/Program.cs")
+        bridge = read("adapters/dotnet-workspace/NextAI.DotNetWorkspace/McpApprovalBridge.cs")
+        self.assertIn("nextai.request_native_action_sequence", program)
+        self.assertIn("maxItems = 24", program)
+        self.assertIn("RequestNativeActionSequence(arguments)", program)
+        self.assertIn("ValidateNativeToolArguments(arguments, schema)", program)
+        self.assertIn("nextai.mcp-action-sequence-proposal.v1", program)
+        self.assertIn("ProcessSequenceProposal(root, requestId, owner)", bridge)
+        self.assertIn("ValidateNativeToolArguments(arguments, schema)", bridge)
+        self.assertIn("approved-sequences", bridge)
+        self.assertIn("TryClaimNextApprovedSequence", bridge)
+        self.assertIn("approved_by_user = true", bridge)
+        self.assertIn("CompleteApprovedSequence", bridge)
+        self.assertIn("approved_sequence_ready", bridge)
+        self.assertIn("executing_native_sequence", bridge)
+        self.assertIn("TryClaimNextApprovedSequence(", self.window)
+        self.assertIn("ExecuteNativeActionSequenceAsync(", self.window)
+        self.assertIn("CompleteApprovedSequence(", self.window)
+
     def test_revit_exposes_native_straight_and_dog_leg_3d_stairs(self):
         dispatcher = read("adapters/revit/NextAI.Revit/RevitNativeToolDispatcher.cs")
         self.assertIn('DescribeTool("revit.create_stair", stairSchema.RootElement, false)', dispatcher)
