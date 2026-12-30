@@ -51,6 +51,12 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
             for alternative in geometry_alternatives
         }
         self.assertTrue({"polyline", "circle", "bounds", "point", "mesh"}.issubset(geometry_types))
+        mesh_schema = next(
+            alternative for alternative in geometry_alternatives
+            if alternative["properties"]["type"]["const"] == "mesh"
+        )
+        self.assertEqual(mesh_schema["properties"]["vertices"]["maxItems"], 50000)
+        self.assertEqual(mesh_schema["properties"]["triangles"]["maxItems"], 100000)
 
     def test_freecad_solids_publish_bounded_meshes_and_workspace_renders_wireframe_edges(self):
         self.assertIn("shape.tessellate(1.0)", self.freecad_panel)
