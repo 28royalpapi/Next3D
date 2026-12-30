@@ -73,6 +73,11 @@ class BimCraftMepCommandContractTests(unittest.TestCase):
         self.assertIn("GetManifestResourceStream", self.contracts)
         self.assertIn("Registry.Value.RootElement", self.contracts)
 
+    def test_native_schema_readiness_is_not_conflated_with_nextai_local_contract_readiness(self):
+        self.assertIn("direct_typed_execution_ready = described.Any(command => command.direct_typed_execution_ready)", self.mcp)
+        self.assertIn("nextai_local_parameter_contract_ready = executable", self.mcp)
+        self.assertIn("nextai_native_route_eligible = executable", self.mcp)
+
     def test_multistorey_mep_units_read_canonical_building_intent_level_identity(self):
         self.assertIn('TryGetProperty("id", out JsonElement idNode)', self.mcp)
         self.assertIn('TryGetProperty("name", out JsonElement nameNode)', self.mcp)
