@@ -930,10 +930,10 @@ jobs:
                 $bimCraftPlan.mep.execution_profile.all_requested_disciplines_have_nextai_local_parameter_contracts -ne $true) {
               throw "BIMCraft all-discipline MEP coverage flags do not distinguish local schema readiness from network coordination and engineering validation."
             }
-            if (-not $bimCraftElectrical.nextai_local_parameter_contract_available -or
-                -not $bimCraftMechanical.nextai_local_parameter_contract_available -or
-                -not $bimCraftPlumbing.nextai_local_parameter_contract_available) {
-              throw "One of the three BIMCraft MEP native route commands failed the NextAI-local parameter contract check."
+            if (-not $bimCraftElectrical.nextai_local_parameter_contract_ready -or
+                -not $bimCraftMechanical.nextai_local_parameter_contract_ready -or
+                -not $bimCraftPlumbing.nextai_local_parameter_contract_ready) {
+              throw "One of the three BIMCraft MEP discipline routes failed the NextAI-local parameter contract check."
             }
             Write-Host "NEXTAI_BIMCRAFT_LIVE_NATIVE_MEP_DISCOVERY=PASS"
             Write-Host "NEXTAI_BIMCRAFT_MEP_EXECUTION_LIMITATIONS_EXPLICIT=PASS"
