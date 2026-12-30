@@ -1,0 +1,214 @@
+# -*- coding: utf-8 -*-
+"""Run inside the installed FreeCAD GUI to verify a native 3D dog-leg stair.
+
+This isolated acceptance macro creates a fresh document only. It exercises the
+production FreeCAD stair builder, verifies the native flight/landing solids,
+saves FCStd, closes/reopens it, and reads the same native geometry back.
+It is a stair-geometry acceptance only: it does not certify code compliance,
+whole-building slab voids, MEP coordination, or the separate action-handoff
+create/edit/undo acceptance covered by accept_nextai_freecad_native_line.FCMacro.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import traceback
+import uuid
+
+import FreeCAD as App
+import FreeCADGui as Gui
+import Part
+
+HERE = Path(__file__).resolve().parent
+WORKBENCH = HERE.parent / "adapters" / "freecad" / "NextAIWorkbench"
+UNIVERSAL_HOST = HERE.parent / "adapters" / "universal-host"
+sys.path.insert(0, str(WORKBENCH))
+sys.path.insert(0, str(UNIVERSAL_HOST))
+
+from floorplan_builder import _create_native_staircase
+
+if os.environ.get("NEXTAI_FREECAD_STAIR_ACCEPTANCE_DIR"):
+    OUTPUT_DIR = Path(os.environ["NEXTAI_FREECAD_STAIR_ACCEPTANCE_DIR"])
+elif os.name == "nt":
+    OUTPUT_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "NextAI" / "acceptance"
+else:
+    OUTPUT_DIR = Path.home() / ".local" / "share" / "NextAI" / "acceptance"
+
+PROJECT_PATH = OUTPUT_DIR / "nextai-freecad-dogleg-stair-acceptance.FCStd"
+RECEIPT_PATH = OUTPUT_DIR / "nextai-freecad-dogleg-stair-acceptance.json"
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def main():
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    report = {
+        "schema_version": "nextai.freecad.dogleg-stair-geometry-acceptance.v1",
+        "status": "FAIL",
+        "host_id": "freecad",
+        "host_version": ".".join(str(part) for part in App.Version()),
+        "host_process_id": os.getpid(),
+        "native_application_visible": bool(Gui.getMainWindow() and Gui.getMainWindow().isVisible()),
+        "acceptance_project": str(PROJECT_PATH),
+        "stair_type": "dog_leg",
+        "native_object_ids": [],
+        "native_geometry": [],
+        "builder_receipt": None,
+        "save": "NOT_RUN",
+        "close_reopen": "NOT_RUN",
+        "simulation": False,
+        "engineering_code_compliance": "NOT_CHECKED",
+    }
+    document_name = None
+    try:
+        if PROJECT_PATH.exists() or RECEIPT_PATH.exists():
+            raise RuntimeError(
+                "A previous stair acceptance output already exists. Archive it before rerunning: "
+                + str(PROJECT_PATH)
+            )
+        doc = App.newDocument("NextAIFreeCADDoglegStairAcceptance_" + uuid.uuid4().hex[:8])
+        document_name = doc.Name
+        Gui.activateWorkbench("PartWorkbench")
+        source_level = {
+            "level_id": "ground",
+            "level_name": "Ground Floor",
+            "finished_floor_elevation_mm": 0.0,
+            "floor_plate": {
+                "x_mm": 0.0, "y_mm": 0.0,
+                "width_mm": 10000.0, "depth_mm": 10000.0,
+            },
+        }
+        upper_level = {
+            "level_id": "first",
+            "level_name": "First Floor",
+            "finished_floor_elevation_mm": 2800.0,
+            "floor_plate": {
+                "x_mm": 0.0, "y_mm": 0.0,
+                "width_mm": 10000.0, "depth_mm": 10000.0,
+            },
+        }
+        stair_spec = {
+            "type": "dog_leg",
+            "clear_width_mm": 1000.0,
+            "tread_depth_mm": 280.0,
+            "landing_depth_mm": 1000.0,
+            "dog_leg_newel_gap_mm": 150.0,
+            "stairwell_rect": {
+                "x_mm": 0.0, "y_mm": 0.0,
+                "width_mm": 2150.0, "depth_mm": 2960.0,
+            },
+            "slab_opening_rect": {
+                "x_mm": 0.0, "y_mm": 0.0,
+                "width_mm": 2150.0, "depth_mm": 2960.0,
+            },
+        }
+        doc.openTransaction("NextAI: isolated native dog-leg stair acceptance")
+        try:
+            objects, builder_receipt = _create_native_staircase(
+                App, Part, doc, stair_spec=stair_spec,
+                source_level=source_level, upper_level=upper_level,
+            )
+            doc.recompute()
+            if len(objects) != 3:
+                raise RuntimeError("Dog-leg stair must create two native flight solids and one landing solid.")
+            if builder_receipt.get("landing_geometry_continuity_verified") is not True:
+                raise RuntimeError("Builder did not verify both flight/landing interfaces.")
+            if builder_receipt.get("flight_riser_counts") != [8, 8]:
+                raise RuntimeError("Native stair builder returned unexpected per-flight riser counts.")
+            if builder_receipt.get("flight_tread_counts") != [7, 7]:
+                raise RuntimeError("Native stair builder returned unexpected per-flight tread counts.")
+            if abs(float(builder_receipt.get("stair_top_elevation_mm", -1)) - 2800.0) > 1.0:
+                raise RuntimeError("Native stair top does not meet the upper floor datum.")
+            for obj in objects:
+                shape = getattr(obj, "Shape", None)
+                if shape is None or shape.isNull() or not shape.isValid() or float(shape.Volume) <= 0:
+                    raise RuntimeError("Invalid native stair solid: " + str(getattr(obj, "Label", obj.Name)))
+                if "NextAIStairType" not in obj.PropertiesList or obj.NextAIStairType != "dog_leg":
+                    raise RuntimeError("Native stair object lost its semantic stair type property.")
+            doc.commitTransaction()
+        except Exception:
+            doc.abortTransaction()
+            doc.recompute()
+            raise
+
+        Gui.activeDocument().activeView().viewAxonometric()
+        Gui.activeDocument().activeView().fitAll()
+        doc.recompute()
+        report["builder_receipt"] = builder_receipt
+        report["native_object_ids"] = [obj.Name for obj in objects]
+        report["native_object_count_before_close"] = len(doc.Objects)
+        report["native_geometry"] = [
+            {
+                "name": obj.Name,
+                "label": obj.Label,
+                "type_id": obj.TypeId,
+                "volume_mm3": float(obj.Shape.Volume),
+                "bounding_box_mm": {
+                    "x": float(obj.Shape.BoundBox.XLength),
+                    "y": float(obj.Shape.BoundBox.YLength),
+                    "z": float(obj.Shape.BoundBox.ZLength),
+                },
+                "shape_valid": bool(obj.Shape.isValid()),
+            }
+            for obj in objects
+        ]
+        doc.saveAs(str(PROJECT_PATH))
+        if not PROJECT_PATH.is_file() or PROJECT_PATH.stat().st_size <= 0:
+            raise RuntimeError("FreeCAD did not save the native dog-leg stair FCStd.")
+        saved_hash = sha256(PROJECT_PATH)
+        report["save"] = "PASS"
+        report["saved_fcstd_sha256"] = saved_hash
+        App.closeDocument(document_name)
+        if App.getDocument(document_name) is not None:
+            raise RuntimeError("FreeCAD did not close the stair acceptance document.")
+        reopened = App.openDocument(str(PROJECT_PATH))
+        Gui.activeDocument().activeView().viewAxonometric()
+        Gui.activeDocument().activeView().fitAll()
+        reopened.recompute()
+        persisted = []
+        for name in report["native_object_ids"]:
+            obj = reopened.getObject(name)
+            if obj is None or not hasattr(obj, "Shape") or obj.Shape.isNull() or not obj.Shape.isValid():
+                raise RuntimeError("Native stair object did not survive FCStd close/reopen: " + name)
+            if "NextAIStairType" not in obj.PropertiesList or obj.NextAIStairType != "dog_leg":
+                raise RuntimeError("Stair semantic identity did not survive close/reopen: " + name)
+            if float(obj.Shape.Volume) <= 0:
+                raise RuntimeError("Reopened native stair solid has no positive volume: " + name)
+            persisted.append({
+                "name": obj.Name,
+                "type_id": obj.TypeId,
+                "volume_mm3": float(obj.Shape.Volume),
+                "shape_valid": bool(obj.Shape.isValid()),
+                "stair_type": obj.NextAIStairType,
+            })
+        if len(reopened.Objects) != report["native_object_count_before_close"]:
+            raise RuntimeError("Native object count changed after close/reopen.")
+        actual_hash = sha256(PROJECT_PATH)
+        if actual_hash != saved_hash:
+            raise RuntimeError("FCStd hash changed during close/reopen verification.")
+        report["close_reopen"] = "PASS"
+        report["reopened_document"] = reopened.Name
+        report["reopened_native_geometry"] = persisted
+        report["reopened_fcstd_sha256"] = actual_hash
+        report["status"] = "PASS"
+    except Exception:
+        report["error"] = traceback.format_exc()
+        report["status"] = "FAIL"
+    finally:
+        RECEIPT_PATH.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        App.Console.PrintMessage(
+            "NEXTAI FREECAD DOG-LEG STAIR GEOMETRY ACCEPTANCE: %s\nRECEIPT: %s\n"
+            % (report["status"], RECEIPT_PATH)
+        )
+
+
+main()
