@@ -881,7 +881,7 @@ jobs:
               if ($commandId -notin $bimCraftNativeCommands) { throw "BIMCraft live command $commandId was not surfaced in the execution plan." }
             }
             if ($bimCraftPlan.mep.available -ne $true -or
-                $bimCraftPlan.mep.status -ne "live_nextai_validated_mep_route_commands_available_coordination_not_verified" -or
+                $bimCraftPlan.mep.status -ne "live_typed_native_mep_action_route_available_but_uncoordinated" -or
                 $bimCraftPlan.mep.required_native_tool_available -ne $true -or
                 $bimCraftPlan.mep.execution_units.Count -ne 6) {
               throw "BIMCraft NextAI-local MEP route contracts were not exposed for each requested storey and discipline."
