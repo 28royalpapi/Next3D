@@ -72,3 +72,28 @@ reasoning mode or supported native host.
 
 Provider changes do not replace the conversation control or clear its history.
 Native-host tool discovery, approval and execution receipts remain local.
+
+## Model-generated native drawing sequences
+
+The local reasoner can propose either one exact live native operation or an
+ordered sequence of up to 24 operations selected from the active host's current
+tool catalogue. This lets the model compose available primitives such as
+AutoCAD lines/arcs/circles/polylines, FreeCAD Draft geometry and Revit model or
+detail curves into a larger drawing instead of requiring a separate chat turn
+for every primitive.
+
+The complete sequence is shown for one Windows approval. Before anything is
+queued, the desktop validates every step against the current host, document,
+session, tool ID, schema hash and exact argument schema. It then queues one
+operation at a time and waits for a successful verified native receipt before
+sending the next step. It stops if the connector changes, a receipt fails or a
+receipt times out. The batch is **not atomic**: earlier successful operations
+remain if a later step fails. A successful receipt proves the host operation
+was read back; save/close/reopen persistence is a separate acceptance gate.
+
+This is compositional, not unlimited drawing support. The model can only use
+the operations and geometry types that the live native host actually exposes.
+Host-specific semantic building builders remain preferable for walls, rooms,
+doors/windows, floors, roofs, stairs and MEP when those exact capabilities are
+available. BIMCraft currently has no general-purpose primitive drawing API in
+this adapter; its live command engine remains authoritative.
