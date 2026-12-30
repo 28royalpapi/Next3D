@@ -87,6 +87,7 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn('new { type = "mesh", vertices, triangles }', self.revit)
         self.assertIn("maximumVertices = 50000", self.revit)
         self.assertIn("maximumTriangles = 100000", self.revit)
+        self.assertIn("if (truncated || vertices.Count < 3 || triangles.Count == 0) return null;", self.revit)
 
     def test_freecad_snapshot_uses_document_names_and_real_shape_edges(self):
         self.assertIn("_publish_freecad_geometry_snapshot", self.freecad_panel)
