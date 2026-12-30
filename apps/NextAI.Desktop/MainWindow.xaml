@@ -110,7 +110,8 @@
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="438"/></Grid.ColumnDefinitions>
    <Border Grid.Column="0" Background="#030609" BorderBrush="#1B2B38" BorderThickness="1"
            CornerRadius="10" Margin="0,0,12,0">
-    <Grid x:Name="NativeViewportSurface" Background="#030609"/>
+    <Canvas x:Name="NativeViewportSurface" Background="#030609" ClipToBounds="True"
+            SizeChanged="NativeViewportSurface_SizeChanged"/>
    </Border>
    <Border Grid.Column="1" Background="#111B25" BorderBrush="#263746" BorderThickness="1"
            CornerRadius="10" Padding="8">
