@@ -132,6 +132,7 @@ internal static class Program
                     "NextAI is a local-first Windows CAD/BIM operator. Use exact live host tools only. " +
                     "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
                     "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview, resolve its warnings and all assumed/unknown dimensions with the user, then build a complete nextai.building-model-intent.v1 and call nextai.inspect_building_execution_plan before nextai.request_building_model. " +
+                    "For non-building CAD/product/part tasks, first call nextai.geometry_design_contract, decompose the concept into measurable primitives and ordered features, then inspect nextai.native_capability_catalog and use only exact live native tools. " +
                     "A preview is not a native drawing receipt. Native writes require explicit approval in the local NextAI Desktop application."
             });
         }
@@ -223,6 +224,18 @@ internal static class Program
                 name = "nextai.floor_plan_contract",
                 title = "Get the NextAI floor-plan drawing contract",
                 description = "Read the host-neutral floor-plan format before planning. Coordinates are millimetres from the lower-left envelope origin. The native host remains responsible for final schema and geometry validation.",
+                inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.geometry_design_contract",
+                title = "Get the general-purpose CAD geometry and feature contract",
+                description =
+                    "Return the host-neutral NextAI geometry intent contract for general 2D drafting, 3D parts, surfaces, solids, sketches, assemblies and feature operations. " +
+                    "Use it to decompose a design into measurable geometry, dependencies, constraints and acceptance assertions. This is design intent only: " +
+                    "inspect the live host capability catalogue, compile only to exact native tools and schemas actually advertised by the connected application, " +
+                    "and use the approval-gated native action sequence. Unsupported operations must be reported, never silently simulated as unrelated 2D linework.",
                 inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
             },
@@ -463,6 +476,7 @@ internal static class Program
             "nextai.workspace_status" => WorkspaceStatus(),
             "nextai.list_native_tools" => ListNativeTools(RequiredHost(arguments)),
             "nextai.floor_plan_contract" => FloorPlanContract(),
+            "nextai.geometry_design_contract" => LoadGeometryDesignIntentSchema(),
             "nextai.building_model_contract" => BuildingModelContract(),
             "nextai.select_sketch_image" => SketchImageSource.SelectImage(),
             "nextai.sketch_observation_contract" => LoadSketchObservationSchema(),
@@ -1876,6 +1890,15 @@ internal static class Program
             "The target host performs the full authoritative floor-plan contract validation before mutation."
         }
     };
+
+    private static JsonElement LoadGeometryDesignIntentSchema()
+    {
+        const string resourceName = "NextAI.McpServer.geometry-design-intent.schema.v1.json";
+        using Stream stream = typeof(Program).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new FileNotFoundException("Embedded NextAI general geometry-design intent schema is missing.");
+        using JsonDocument document = JsonDocument.Parse(stream);
+        return document.RootElement.Clone();
+    }
 
     private static JsonElement LoadSketchObservationSchema()
     {
