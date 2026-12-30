@@ -113,12 +113,18 @@ class StaircaseGeometryContractTests(unittest.TestCase):
             "engineering_code_compliance": "NOT_CHECKED",
             "acceptance_project": "", "saved_fcstd_sha256": "", "reopened_fcstd_sha256": "",
         }
-        errors = module.validate_receipt(receipt)
-        self.assertTrue(any("acceptance_project" in error for error in errors))
-        receipt["reopened_native_geometry"] = receipt["reopened_native_geometry"][:2]
-        errors = module.validate_receipt(receipt)
-        self.assertTrue(any("reopened_native_geometry" in error for error in errors))
-
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory) / "native.FCStd"
+            project.write_bytes(b"native FreeCAD project")
+            digest = hashlib.sha256(project.read_bytes()).hexdigest()
+            receipt["acceptance_project"] = str(project)
+            receipt["saved_fcstd_sha256"] = digest
+            receipt["reopened_fcstd_sha256"] = digest
+            self.assertEqual(module.validate_receipt(receipt), [])
+            receipt["reopened_native_geometry"] = receipt["reopened_native_geometry"][:2]
+            errors = module.validate_receipt(receipt)
+            self.assertTrue(any("reopened_native_geometry" in error for error in errors))
+        errors = module.validate_receipt({})
     def test_installed_freecad_dogleg_acceptance_macro_is_fail_closed_and_reopens_native_geometry(self):
         macro = (ROOT / "scripts" / "accept_nextai_freecad_dogleg_stair.FCMacro").read_text(encoding="utf-8")
         self.assertIn("_create_native_staircase(", macro)

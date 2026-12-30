@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any
 
@@ -39,8 +40,10 @@ def validate_receipt(receipt: dict[str, Any]) -> list[str]:
     if receipt.get("stair_type") != "dog_leg":
         errors.append("stair_type must be dog_leg")
     ids = receipt.get("native_object_ids")
-    if not isinstance(ids, list) or len(ids) != 3 or len(set(ids)) != 3 or not all(isinstance(x, str) and x for x in ids):
+    ids_valid = isinstance(ids, list) and len(ids) == 3 and all(isinstance(x, str) and x for x in ids)
+    if not ids_valid or len(set(ids)) != 3:
         errors.append("native_object_ids must contain the three distinct native flight/landing object names")
+    expected_ids = set(ids) if ids_valid else set()
     builder = receipt.get("builder_receipt")
     if not isinstance(builder, dict):
         errors.append("builder_receipt is missing")
@@ -60,7 +63,7 @@ def validate_receipt(receipt: dict[str, Any]) -> list[str]:
         errors.append("native_geometry must contain all three native solids")
     else:
         native_names = {item.get("name") for item in native if isinstance(item, dict)}
-        if native_names != set(ids or []):
+        if native_names != expected_ids:
             errors.append("native_geometry names do not match native_object_ids")
         for item in native:
             if not isinstance(item, dict) or item.get("shape_valid") is not True:
@@ -79,7 +82,7 @@ def validate_receipt(receipt: dict[str, Any]) -> list[str]:
         errors.append("reopened_native_geometry must contain all three native solids")
     else:
         reopened_names = {item.get("name") for item in reopened if isinstance(item, dict)}
-        if reopened_names != set(ids or []):
+        if reopened_names != expected_ids:
             errors.append("reopened native object names do not match original native_object_ids")
         for item in reopened:
             if not isinstance(item, dict) or item.get("shape_valid") is not True or item.get("stair_type") != "dog_leg":
@@ -113,13 +116,19 @@ def validate_receipt(receipt: dict[str, Any]) -> list[str]:
     return errors
 
 
+def default_receipt_path() -> Path:
+    if os.environ.get("NEXTAI_FREECAD_STAIR_ACCEPTANCE_DIR"):
+        directory = Path(os.environ["NEXTAI_FREECAD_STAIR_ACCEPTANCE_DIR"])
+    elif os.name == "nt":
+        directory = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "NextAI" / "acceptance"
+    else:
+        directory = Path.home() / ".local" / "share" / "NextAI" / "acceptance"
+    return directory / "nextai-freecad-dogleg-stair-acceptance.json"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--receipt",
-        type=Path,
-        default=Path.home() / ".local" / "share" / "NextAI" / "acceptance" / "nextai-freecad-dogleg-stair-acceptance.json",
-    )
+    parser.add_argument("--receipt", type=Path, default=default_receipt_path())
     args = parser.parse_args()
     try:
         receipt = json.loads(args.receipt.read_text(encoding="utf-8"))
