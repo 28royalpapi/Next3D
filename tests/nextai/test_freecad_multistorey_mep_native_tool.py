@@ -200,6 +200,43 @@ class FreeCADMultiStoreyMepNativeToolTests(unittest.TestCase):
         self.assertIn('_add_text_property(title, "NextAILevelId"', self.builder_source)
         self.assertIn('_add_text_property(title, "NextAIDiscipline"', self.builder_source)
 
+    def test_mep_schematic_rejects_undeclared_discipline_and_zero_length_route(self):
+        module_spec = importlib.util.spec_from_file_location("nextai_freecad_mep_native_builder_test", BUILDER_PATH)
+        module = importlib.util.module_from_spec(module_spec)
+        assert module_spec and module_spec.loader
+        module_spec.loader.exec_module(module)
+        plan = {
+            "envelope": {"width_mm": 5000, "depth_mm": 4000},
+            "rooms": [{"id": "r1", "rect": {"x_mm": 0, "y_mm": 0, "width_mm": 2500, "depth_mm": 2000}}],
+        }
+        drawing = {
+            "drawing_type": "coordinated_mep_floor_plan", "units": "mm",
+            "approval_required": True, "engineering_validation": {"status": "not_performed"},
+            "jurisdiction": "NG", "standards": {}, "services": ["electrical"],
+            "elements": [], "routes": [],
+        }
+        bad_discipline = dict(drawing)
+        bad_discipline["routes"] = [{
+            "id": "r-1", "discipline": "plumbing", "points": [
+                {"x_mm": 100, "y_mm": 100}, {"x_mm": 200, "y_mm": 100},
+            ],
+        }]
+        with self.assertRaisesRegex(module.NativeMEPError, "discipline not declared"):
+            module._validate_drawing(plan, bad_discipline)
+
+        zero_length = dict(drawing)
+        zero_length["routes"] = [{
+            "id": "r-2", "discipline": "electrical", "points": [
+                {"x_mm": 100, "y_mm": 100}, {"x_mm": 100, "y_mm": 100},
+            ],
+        }]
+        with self.assertRaisesRegex(module.NativeMEPError, "zero-length"):
+            module._validate_drawing(plan, zero_length)
+
+    def test_mep_sheet_title_records_all_declared_disciplines_not_last_loop_value(self):
+        self.assertIn('",".join(drawing["services"])', self.builder_source)
+        self.assertNotIn('_add_text_property(title, "NextAIDiscipline", service,', self.builder_source)
+
     def test_multistorey_builder_uses_one_package_transaction(self):
         start = self.builder_source.index("def build_native_mep_schematic(")
         end = self.builder_source.index("def build_native_multistorey_mep_sheets(", start)
