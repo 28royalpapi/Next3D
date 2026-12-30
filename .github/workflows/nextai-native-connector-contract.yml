@@ -1299,13 +1299,21 @@ jobs:
             # AutoCAD does advertise a live editable MEP schematic tool. Prove
             # it is selected over the read-only inspector, but remains one
             # approved drawing per storey rather than a coordinated package.
-            $autocadMepSchemaJson = '{"type":"object","properties":{"mep_drawing_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["mep_drawing_json"],"additionalProperties":false}'
+            $autocadMepSchemaJson = @{
+              type = "object"
+              properties = @{ mep_drawing_json = @{ type = "string"; minLength = 10; maxLength = 1000000 } }
+              required = @("mep_drawing_json")
+              additionalProperties = $false
+            } | ConvertTo-Json -Depth 20 -Compress
             $autocadMepCreateTool = New-NextAiCiNativeTool "autocad" "autocad.create_mep_schematic" "Create an approved editable AutoCAD MEP schematic overlay in the active DWG." $autocadMepSchemaJson
             $autocadStatus.available_native_tools = @($autocadInspectMepTool,$autocadMepCreateTool)
             $autocadStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $autocadConnectorFixture -Encoding utf8
             $autocadMepMessages = @(
-              '{"jsonrpc":"2.0","id":30,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"nextai-autocad-mep-capability-smoke","version":"1.0"}}}',
-              '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+              (@{
+                jsonrpc = "2.0"; id = 30; method = "initialize"
+                params = @{ protocolVersion = "2025-11-25"; capabilities = @{}; clientInfo = @{ name = "nextai-autocad-mep-capability-smoke"; version = "1.0" } }
+              } | ConvertTo-Json -Depth 30 -Compress),
+              (@{ jsonrpc = "2.0"; method = "notifications/initialized" } | ConvertTo-Json -Depth 20 -Compress),
               (@{
                 jsonrpc = "2.0"
                 id = 31
