@@ -10,7 +10,11 @@ from typing import Any, Callable, Mapping
 
 from floorplan_contract import FloorPlanError, plan_metrics, validate_floor_plan, wall_segments
 from building_level_stack import assemble_level_stack, BuildingLevelError
-from staircase_design import generate_staircase_options, StaircaseDesignError
+from staircase_design import (
+    build_stair_flight_profile_points,
+    generate_staircase_options,
+    StaircaseDesignError,
+)
 
 
 def _freecad_modules():
@@ -430,31 +434,29 @@ def _create_checked_slab(
 
 
 def _stair_profile_solid(
-    App, Part, *, x_mm: float, y_start_mm: float, z_start_mm: float,
-    flight_width_mm: float, tread_count: int, tread_depth_mm: float,
-    riser_height_mm: float, direction: int, label: str,
+    App, Part, doc, *, x_mm: float, y_start_mm: float, z_start_mm: float,
+    flight_width_mm: float, riser_count: int, tread_count: int,
+    tread_depth_mm: float, riser_height_mm: float, direction: int, label: str,
 ):
-    """Create one solid stepped flight by extruding its Y/Z sawtooth profile."""
-    if tread_count < 1 or direction not in (-1, 1):
-        raise NativeBuildingError("A native stair flight requires positive treads and a valid direction.")
-    points = [App.Vector(x_mm, y_start_mm, z_start_mm)]
-    for index in range(1, tread_count + 1):
-        current_y = y_start_mm + direction * (index - 1) * tread_depth_mm
-        next_y = y_start_mm + direction * index * tread_depth_mm
-        next_z = z_start_mm + index * riser_height_mm
-        points.append(App.Vector(x_mm, current_y, next_z))
-        points.append(App.Vector(x_mm, next_y, next_z))
-    final_y = y_start_mm + direction * tread_count * tread_depth_mm
-    points.extend([
-        App.Vector(x_mm, final_y, z_start_mm),
-        App.Vector(x_mm, y_start_mm, z_start_mm),
-    ])
+    """Create a native solid flight with an explicit final rise to its landing."""
+    try:
+        profile_points = build_stair_flight_profile_points(
+            x_mm=x_mm, y_start_mm=y_start_mm, z_start_mm=z_start_mm,
+            riser_count=riser_count, tread_count=tread_count,
+            tread_depth_mm=tread_depth_mm, riser_height_mm=riser_height_mm,
+            direction=direction,
+        )
+    except StaircaseDesignError as exc:
+        raise NativeBuildingError(str(exc)) from exc
+    points = [App.Vector(x, y, z) for x, y, z in profile_points]
     wire = Part.makePolygon(points)
+    if wire.isNull() or not wire.isValid():
+        raise NativeBuildingError(f"Native stair flight '{label}' produced an invalid profile wire.")
     face = Part.Face(wire)
     solid = face.extrude(App.Vector(flight_width_mm, 0, 0))
     if solid.isNull() or not solid.isValid() or solid.Volume <= 0:
         raise NativeBuildingError(f"Native stair flight '{label}' failed solid geometry validation.")
-    obj = App.ActiveDocument.addObject("Part::Feature", "NextAIStairFlight")
+    obj = doc.addObject("Part::Feature", "NextAIStairFlight")
     obj.Label = label
     obj.Shape = solid
     return obj
@@ -527,40 +529,56 @@ def _create_native_staircase(App, Part, doc, *, stair_spec: Mapping[str, Any],
     base_z = float(source_level["finished_floor_elevation_mm"])
     riser = float(option["riser_height_mm"])
     created = []
-    counts = option["flight_riser_counts"]
+    flight_objects = []
+    riser_counts = [int(value) for value in option["flight_riser_counts"]]
+    tread_counts = [int(value) for value in option["flight_tread_counts"]]
+    if len(riser_counts) != len(tread_counts) or not riser_counts:
+        raise NativeBuildingError("The stair option must provide matching per-flight riser and tread counts.")
+    if any(risers != treads + 1 for risers, treads in zip(riser_counts, tread_counts)):
+        raise NativeBuildingError("Every native stair flight must have exactly one more riser than treads.")
+
     if stair_type == "straight":
-        created.append(_stair_profile_solid(
-            App, Part, x_mm=x, y_start_mm=y, z_start_mm=base_z,
-            flight_width_mm=width, tread_count=int(option["going_count"]),
+        if len(riser_counts) != 1:
+            raise NativeBuildingError("A straight stair must contain exactly one flight.")
+        flight_objects.append(_stair_profile_solid(
+            App, Part, doc, x_mm=x, y_start_mm=y, z_start_mm=base_z,
+            flight_width_mm=width, riser_count=riser_counts[0], tread_count=tread_counts[0],
             tread_depth_mm=tread, riser_height_mm=riser, direction=1,
             label="NextAI Straight Stair — Native Solid",
         ))
     else:
-        first_risers, second_risers = map(int, counts)
-        first_run = first_risers * tread
-        created.append(_stair_profile_solid(
-            App, Part, x_mm=x, y_start_mm=y, z_start_mm=base_z,
-            flight_width_mm=width, tread_count=first_risers,
+        if len(riser_counts) != 2:
+            raise NativeBuildingError("A dog-leg/half-turn stair must contain exactly two flights.")
+        first_risers, second_risers = riser_counts
+        first_treads, second_treads = tread_counts
+        first_run = first_treads * tread
+        flight_objects.append(_stair_profile_solid(
+            App, Part, doc, x_mm=x, y_start_mm=y, z_start_mm=base_z,
+            flight_width_mm=width, riser_count=first_risers, tread_count=first_treads,
             tread_depth_mm=tread, riser_height_mm=riser, direction=1,
             label=f"NextAI {stair_type.replace('_', ' ').title()} Stair — Flight 1",
         ))
-        created.append(_stair_profile_solid(
-            App, Part, x_mm=x + width + gap,
+        flight_objects.append(_stair_profile_solid(
+            App, Part, doc, x_mm=x + width + gap,
             y_start_mm=y + first_run + landing,
             z_start_mm=base_z + first_risers * riser,
-            flight_width_mm=width, tread_count=second_risers,
+            flight_width_mm=width, riser_count=second_risers, tread_count=second_treads,
             tread_depth_mm=tread, riser_height_mm=riser, direction=-1,
             label=f"NextAI {stair_type.replace('_', ' ').title()} Stair — Flight 2",
         ))
+        landing_thickness = 150.0
+        landing_level_z = base_z + first_risers * riser
         landing_obj = doc.addObject("Part::Box", "NextAIStairLanding")
         landing_obj.Label = f"NextAI {stair_type.replace('_', ' ').title()} Stair — Half-turn Landing"
         landing_obj.Length = 2 * width + gap
         landing_obj.Width = landing
-        landing_obj.Height = 150.0
+        landing_obj.Height = landing_thickness
         landing_obj.Placement.Base = App.Vector(
-            x, y + first_run, base_z + first_risers * riser - 75.0
+            x, y + first_run, landing_level_z - landing_thickness
         )
         created.append(landing_obj)
+
+    created.extend(flight_objects)
 
     for obj in created:
         _add_level_property(obj, str(source_level["level_id"]), str(source_level["level_name"]))
@@ -574,10 +592,32 @@ def _create_native_staircase(App, Part, doc, *, stair_spec: Mapping[str, Any],
         if shape is None or shape.isNull() or not shape.isValid() or shape.Volume <= 0:
             raise NativeBuildingError(f"Stair object '{obj.Label}' failed native solid validation.")
     doc.recompute()
+    upper_floor_z = float(upper_level["finished_floor_elevation_mm"])
+    intermediate_floor_z = base_z + (sum(riser_counts[:-1]) * riser if len(riser_counts) > 1 else 0.0)
+    stair_top_z = float(flight_objects[-1].Shape.BoundBox.ZMax)
+    if abs(stair_top_z - upper_floor_z) > 1.0:
+        raise NativeBuildingError(
+            f"Native stair top elevation {stair_top_z:.2f} mm does not meet upper floor "
+            f"elevation {upper_floor_z:.2f} mm (1 mm tolerance)."
+        )
+    if len(flight_objects) > 1:
+        first_flight_top_z = float(flight_objects[0].Shape.BoundBox.ZMax)
+        landing_top_z = float(created[0].Shape.BoundBox.ZMax)
+        if abs(first_flight_top_z - intermediate_floor_z) > 1.0 or abs(landing_top_z - intermediate_floor_z) > 1.0:
+            raise NativeBuildingError(
+                "The first flight and landing top surfaces do not meet the intermediate floor elevation."
+            )
     return created, {
         "type": stair_type, "option": option,
         "stairwell_rect": {"x_mm": x, "y_mm": y, "width_mm": well_width, "depth_mm": well_depth},
         "source_level_id": source_level["level_id"], "upper_level_id": upper_level["level_id"],
+        "riser_count": int(option["riser_count"]),
+        "flight_riser_counts": list(riser_counts),
+        "flight_tread_counts": list(tread_counts),
+        "stair_top_elevation_mm": round(stair_top_z, 2),
+        "upper_floor_elevation_mm": round(upper_floor_z, 2),
+        "top_elevation_matches_upper_floor": True,
+        "intermediate_landing_top_elevation_mm": round(intermediate_floor_z, 2) if len(flight_objects) > 1 else None,
         "code_compliance": "not_checked",
     }
 
