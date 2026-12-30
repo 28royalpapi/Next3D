@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nextai.local/schemas/native-geometry-snapshot.v1.json",
+  "title": "NextAI Native Geometry Snapshot",
+  "description": "Read-only geometry observed from one live native CAD/BIM document. Native object identifiers are preserved exactly and remain scoped to the host session and document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "host_id",
+    "host_version",
+    "session_id",
+    "document_id",
+    "captured_at_utc",
+    "coordinate_space",
+    "source_units",
+    "millimeters_per_unit",
+    "objects"
+  ],
+  "properties": {
+    "schema_version": { "const": "nextai.native-geometry-snapshot.v1" },
+    "host_id": { "enum": ["autocad", "revit", "freecad", "bimcraft"] },
+    "host_version": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "session_id": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "document_id": { "type": "string", "minLength": 1, "maxLength": 1024 },
+    "captured_at_utc": { "type": "string", "format": "date-time" },
+    "coordinate_space": { "type": "string", "enum": ["model_world", "document_world", "project_internal", "floor_local"] },
+    "source_units": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "millimeters_per_unit": { "type": "number", "exclusiveMinimum": 0 },
+    "bounds": {
+      "type": ["object", "null"],
+      "properties": {
+        "min": { "$ref": "#/$defs/point3" },
+        "max": { "$ref": "#/$defs/point3" }
+      },
+      "required": ["min", "max"],
+      "additionalProperties": false
+    },
+    "objects": {
+      "type": "array",
+      "maxItems": 250000,
+      "items": { "$ref": "#/$defs/nativeObject" }
+    }
+  },
+  "$defs": {
+    "point3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "nativeObject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["native_object_id", "native_type", "geometry"],
+      "properties": {
+        "native_object_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "native_type": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "label": { "type": "string", "maxLength": 1024 },
+        "category": { "type": "string", "maxLength": 256 },
+        "layer_or_level": { "type": "string", "maxLength": 512 },
+        "visible": { "type": "boolean" },
+        "bounds": {
+          "type": ["object", "null"],
+          "properties": {
+            "min": { "$ref": "#/$defs/point3" },
+            "max": { "$ref": "#/$defs/point3" }
+          },
+          "required": ["min", "max"],
+          "additionalProperties": false
+        },
+        "geometry": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": { "const": "polyline" },
+                "closed": { "type": "boolean" },
+                "points": {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/point3" },
+                  "minItems": 2,
+                  "maxItems": 100000
+                }
+              },
+              "required": ["type", "closed", "points"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": { "const": "circle" },
+                "center": { "$ref": "#/$defs/point3" },
+                "radius": { "type": "number", "exclusiveMinimum": 0 }
+              },
+              "required": ["type", "center", "radius"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": { "const": "bounds" },
+                "min": { "$ref": "#/$defs/point3" },
+                "max": { "$ref": "#/$defs/point3" }
+              },
+              "required": ["type", "min", "max"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}
