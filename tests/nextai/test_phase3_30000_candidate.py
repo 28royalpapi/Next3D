@@ -119,7 +119,7 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
         self.assertEqual(active["planned_additional_steps"], 6000)
         self.assertEqual(active["target_global_step"], 6000)
         self.assertEqual(
-            self.candidate["active_guard_policy"]["current_phase3_additional_step_guard"],
+            self.candidate["active_guard_policy"]["current_active_phase3_additional_step_guard"],
             6000,
         )
         self.assertFalse(self.candidate["active_guard_policy"]["change_active_guard"])
