@@ -966,6 +966,123 @@ internal static class AutoCADNativeToolDispatcher
         });
     }
 
+    internal static void PublishGeometrySnapshot(Document document)
+    {
+        Database database = document.Database;
+        double? millimetersPerUnit = database.Insunits switch
+        {
+            UnitsValue.Millimeters => 1.0,
+            UnitsValue.Centimeters => 10.0,
+            UnitsValue.Meters => 1000.0,
+            UnitsValue.Inches => 25.4,
+            UnitsValue.Feet => 304.8,
+            _ => null
+        };
+        // Unknown/unitless drawings are not assigned an invented scale.
+        if (!millimetersPerUnit.HasValue) return;
+
+        var objects = new List<object>();
+        Extents3d? overall = null;
+        using (Transaction transaction = database.TransactionManager.StartTransaction())
+        {
+            BlockTable table = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
+            BlockTableRecord modelSpace = (BlockTableRecord)transaction.GetObject(
+                table[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+            foreach (ObjectId id in modelSpace)
+            {
+                if (transaction.GetObject(id, OpenMode.ForRead, false) is not Entity entity || entity.IsErased)
+                    continue;
+                try
+                {
+                    Extents3d extents = entity.GeometricExtents;
+                    overall = overall.HasValue ? Union(overall.Value, extents) : extents;
+                    object geometry;
+                    if (entity is Line line)
+                    {
+                        geometry = new
+                        {
+                            type = "polyline",
+                            closed = false,
+                            points = new[]
+                            {
+                                new[] { line.StartPoint.X, line.StartPoint.Y, line.StartPoint.Z },
+                                new[] { line.EndPoint.X, line.EndPoint.Y, line.EndPoint.Z }
+                            }
+                        };
+                    }
+                    else if (entity is Polyline polyline)
+                    {
+                        var points = new List<double[]>();
+                        for (int i = 0; i < polyline.NumberOfVertices; i++)
+                        {
+                            Point3d point = polyline.GetPoint3dAt(i);
+                            points.Add(new[] { point.X, point.Y, point.Z });
+                        }
+                        if (points.Count < 2) continue;
+                        geometry = new { type = "polyline", closed = polyline.Closed, points };
+                    }
+                    else if (entity is Circle circle)
+                    {
+                        geometry = new
+                        {
+                            type = "circle",
+                            center = new[] { circle.Center.X, circle.Center.Y, circle.Center.Z },
+                            radius = circle.Radius
+                        };
+                    }
+                    else
+                    {
+                        geometry = new
+                        {
+                            type = "bounds",
+                            min = new[] { extents.MinPoint.X, extents.MinPoint.Y, extents.MinPoint.Z },
+                            max = new[] { extents.MaxPoint.X, extents.MaxPoint.Y, extents.MaxPoint.Z }
+                        };
+                    }
+
+                    objects.Add(new
+                    {
+                        native_object_id = entity.Handle.ToString(),
+                        native_type = entity.GetType().Name,
+                        label = entity is DBText dbText ? dbText.TextString :
+                            entity is MText mText ? mText.Contents : entity.GetType().Name,
+                        category = entity.GetType().Name,
+                        layer_or_level = entity.Layer,
+                        visible = entity.Visible,
+                        bounds = new
+                        {
+                            min = new[] { extents.MinPoint.X, extents.MinPoint.Y, extents.MinPoint.Z },
+                            max = new[] { extents.MaxPoint.X, extents.MaxPoint.Y, extents.MaxPoint.Z }
+                        },
+                        geometry
+                    });
+                }
+                catch (Autodesk.AutoCAD.Runtime.Exception)
+                {
+                    // Proxy/custom entities without a readable geometric extent are skipped,
+                    // rather than represented as invented geometry.
+                }
+            }
+            transaction.Commit();
+        }
+
+        object? bounds = overall.HasValue ? new
+        {
+            min = new[] { overall.Value.MinPoint.X, overall.Value.MinPoint.Y, overall.Value.MinPoint.Z },
+            max = new[] { overall.Value.MaxPoint.X, overall.Value.MaxPoint.Y, overall.Value.MaxPoint.Z }
+        } : null;
+        NativeGeometrySnapshotStore.Write(
+            "autocad", HostInfo.Version(), SessionId, document.Name,
+            millimetersPerUnit.Value, "model_world", objects.ToArray(), bounds);
+    }
+
+    private static Extents3d Union(Extents3d left, Extents3d right)
+    {
+        var result = left;
+        result.AddExtents(right);
+        return result;
+    }
+
     private static string Inspect(Document document, string requestId, string operationId)
     {
         Database database = document.Database;
