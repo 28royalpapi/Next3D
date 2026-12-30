@@ -1363,7 +1363,10 @@ public sealed class BIMCraftMcpService : IDisposable
             !arguments.TryGetProperty("params", out JsonElement parameters))
             throw new InvalidDataException("BIMCraft native execution requires a live command ID and parameter object; undo must use the dedicated receipt-bound action.");
         Dictionary<string, JsonElement> records = LoadCommandRecords();
-        ValidateLiveExecuteArguments(records, commandId, parameters);
+        if (BimCraftMepCommandContracts.Supports(commandId))
+            BimCraftMepCommandContracts.Validate(commandId, parameters, records[commandId]);
+        else
+            ValidateLiveExecuteArguments(records, commandId, parameters);
         JsonElement before = CallTool("inspect_model", new { });
         JsonElement execution = CallTool("execute", arguments.Clone());
         if (IndicatesFailure(execution))
@@ -1764,6 +1767,8 @@ public sealed class BIMCraftMcpService : IDisposable
             using JsonDocument parameters = JsonDocument.Parse(line.Substring(split).Trim());
             if (parameters.RootElement.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("BIMCraft command parameters must be a JSON object: " + commandId);
+            if (BimCraftMepCommandContracts.Supports(commandId))
+                BimCraftMepCommandContracts.Validate(commandId, parameters.RootElement, record);
         }
     }
 
