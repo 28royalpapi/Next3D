@@ -5,6 +5,7 @@ container. The host document is the source of truth; no raster image is imported
 """
 from __future__ import annotations
 
+import json
 import math
 from typing import Any, Callable, Mapping
 
@@ -430,6 +431,12 @@ def _create_checked_slab(
     if "NextAIOpeningCount" not in obj.PropertiesList:
         obj.addProperty("App::PropertyInteger", "NextAIOpeningCount", "NextAI", "Number of deliberate slab openings")
     obj.NextAIOpeningCount = len(opening_rectangles)
+    if "NextAIOpeningsJSON" not in obj.PropertiesList:
+        obj.addProperty("App::PropertyString", "NextAIOpeningsJSON", "NextAI", "Exact approved upper-slab opening rectangles in millimetres")
+    obj.NextAIOpeningsJSON = json.dumps(
+        [dict(item) for item in opening_rectangles],
+        ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+    )
     doc.recompute()
     return obj
 

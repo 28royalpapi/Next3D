@@ -1303,6 +1303,53 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                    for value in (level["finished_floor_elevation_mm"], *level["floor_plate"].values())):
             raise ValueError("Verified floor-level anchor dimensions and elevations must be finite.")
 
+        def verified_level_slab(level):
+            candidates = []
+            for obj in doc.Objects:
+                properties = set(getattr(obj, "PropertiesList", []))
+                if not {"NextAILevelId", "NextAIFinishedFloorElevationMM", "NextAIOpeningsJSON"}.issubset(properties):
+                    continue
+                if str(getattr(obj, "NextAILevelId", "")).strip() != level["level_id"]:
+                    continue
+                if "Native floor slab with coordinated openings" not in str(getattr(obj, "Label", "")):
+                    continue
+                candidates.append(obj)
+            if len(candidates) != 1:
+                raise ValueError("Each selected stair level must have exactly one native verified floor slab.")
+            slab = candidates[0]
+            shape = getattr(slab, "Shape", None)
+            if shape is None or shape.isNull() or not shape.isValid() or len(shape.Solids) != 1:
+                raise ValueError("Selected floor slab is not one valid native solid.")
+            bounds = shape.BoundBox
+            plate = level["floor_plate"]
+            if (abs(float(bounds.XMin) - plate["x_mm"]) > 1.0 or
+                abs(float(bounds.YMin) - plate["y_mm"]) > 1.0 or
+                abs(float(bounds.XLength) - plate["width_mm"]) > 1.0 or
+                abs(float(bounds.YLength) - plate["depth_mm"]) > 1.0 or
+                abs(float(bounds.ZMax) - level["finished_floor_elevation_mm"]) > 1.0):
+                raise ValueError("Native floor slab bounds do not match the verified level anchor datums.")
+            try:
+                openings = json.loads(str(slab.NextAIOpeningsJSON))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Native floor slab opening schedule is not valid JSON.") from exc
+            if not isinstance(openings, list):
+                raise ValueError("Native floor slab opening schedule must be a list.")
+            return slab, openings
+
+        _source_slab, _source_openings = verified_level_slab(source_level)
+        _upper_slab, upper_openings = verified_level_slab(upper_level)
+        requested_opening = stair_spec.get("slab_opening_rect", stair_spec.get("stairwell_rect"))
+        if not isinstance(requested_opening, Mapping):
+            raise ValueError("A confirmed slab_opening_rect is required for the native stair.")
+        def same_rect(left, right):
+            keys = ("x_mm", "y_mm", "width_mm", "depth_mm")
+            try:
+                return all(abs(float(left[key]) - float(right[key])) <= 1.0 for key in keys)
+            except (KeyError, TypeError, ValueError):
+                return False
+        if not any(same_rect(requested_opening, opening) for opening in upper_openings if isinstance(opening, Mapping)):
+            raise ValueError("The approved stair opening does not match an actual native upper-slab void.")
+
         from floorplan_builder import _create_native_staircase, NativeBuildingError
         before = {obj.Name for obj in doc.Objects}
         doc.openTransaction("NextAI: create approved native 3D staircase")
