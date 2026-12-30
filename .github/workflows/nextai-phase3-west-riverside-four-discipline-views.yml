@@ -77,6 +77,34 @@ jobs:
               raise SystemExit(f"WEST_RIVERSIDE_REQUIRED_VIEWS_MISSING: {sorted(missing)}")
           if report.get("positive_training_eligible") is not False:
               raise SystemExit("WEST_RIVERSIDE_REVIEW_ONLY_GATE_BROKEN")
+
+          # Selected single-system views are supplementary diagnostics. They
+          # must remain review-only and must resolve every registry-pinned STEP ID.
+          expected_systems = {
+              ("mech_ifc4.ifc", 2042895),
+              ("mech_ifc4.ifc", 2073318),
+              ("plumb_ifc4.ifc", 689533),
+              ("plumb_ifc4.ifc", 681143),
+              ("elec_ifc4.ifc", 130026),
+          }
+          system_views = report.get("system_views", [])
+          actual_systems = {
+              (view.get("file"), int(view.get("system_id", -1)))
+              for view in system_views
+          }
+          missing_systems = expected_systems - actual_systems
+          if missing_systems:
+              raise SystemExit(f"WEST_RIVERSIDE_PINNED_SYSTEM_VIEWS_MISSING: {sorted(missing_systems)}")
+          if report.get("rendered_system_view_count", 0) < 1:
+              raise SystemExit("WEST_RIVERSIDE_NO_RENDERABLE_SYSTEM_SPECIFIC_VIEW")
+          for view in system_views:
+              if view.get("training_eligible") is not False:
+                  raise SystemExit("WEST_RIVERSIDE_SYSTEM_VIEW_MUST_REMAIN_REVIEW_ONLY")
+              if view.get("review_status") != "PENDING_HUMAN_VISUAL_REVIEW":
+                  raise SystemExit("WEST_RIVERSIDE_SYSTEM_VIEW_HUMAN_REVIEW_STATUS_MISMATCH")
+              if "not a certification" not in (view.get("connectivity_scope") or "").lower():
+                  raise SystemExit("WEST_RIVERSIDE_SYSTEM_VIEW_CONNECTIVITY_SCOPE_NOT_EXPLICIT")
+
           rendered = 0
           nonrenderable = 0
           for view in report["views"]:
@@ -111,6 +139,23 @@ jobs:
               "rendered_images": rendered,
               "context_overlay_images": report["context_overlay_count"],
               "nonrenderable_storeys": nonrenderable,
+              "system_views": [
+                  {
+                      "file": v["file"], "system_id": v["system_id"],
+                      "system_name": v["system_name"], "storey": v["storey"],
+                      "view_status": v["view_status"], "segment_count": v["segment_count"],
+                      "system_port_count": v["system_port_count"],
+                      "connected_port_pair_count": v["connected_port_pair_count"],
+                      "port_to_element_relation_count": v["port_to_element_relation_count"],
+                      "connectivity_graph_component_count": v["connectivity_graph_component_count"],
+                      "training_eligible": v["training_eligible"],
+                      "review_status": v["review_status"],
+                      "view_png": v["view_png"],
+                      "context_view_png": v.get("context_view_png"),
+                  }
+                  for v in system_views
+              ],
+              "rendered_system_view_count": report["rendered_system_view_count"],
               "views": [
                   {"discipline": v["discipline"], "storey": v["storey"],
                    "status": v["view_status"], "segments": v["segment_count"],
