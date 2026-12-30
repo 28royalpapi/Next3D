@@ -2673,11 +2673,14 @@ internal static class Program
                     "revit" => "revit.create_model_curve",
                     _ => throw new InvalidOperationException("Unsupported line host.")
                 };
-                AddAction(toolId, new Dictionary<string, object?>
+                var lineArguments = new Dictionary<string, object?>
                 {
                     ["start"] = start, ["end"] = end, ["units"] = "mm",
-                    ["coordinate_system"] = coordinateSystem, ["label"] = label
-                }, "Create native line '" + label + "'.");
+                    ["coordinate_system"] = coordinateSystem
+                };
+                if (host == "autocad") lineArguments["layer"] = label;
+                else if (host == "freecad") lineArguments["label"] = label;
+                AddAction(toolId, lineArguments, "Create native line '" + label + "'.");
                 continue;
             }
 
@@ -2697,7 +2700,7 @@ internal static class Program
                     {
                         ["vertices"] = points.Select(point => new[] { point[0], point[1] }).ToArray(),
                         ["closed"] = closed, ["elevation"] = elevation, ["units"] = "mm",
-                        ["coordinate_system"] = coordinateSystem, ["label"] = label
+                        ["coordinate_system"] = coordinateSystem, ["layer"] = label
                     }, "Create native polyline '" + label + "'.");
                 }
                 else if (host == "freecad")
@@ -2734,11 +2737,14 @@ internal static class Program
                 double[] center = ReadFiniteVector3(entity, "center_mm");
                 double radius = ReadFiniteNumber(entity, "radius_mm");
                 if (radius <= 0) throw new InvalidDataException("Circle '" + id + "' radius must be positive.");
-                AddAction(host + ".create_circle", new Dictionary<string, object?>
+                var circleArguments = new Dictionary<string, object?>
                 {
                     ["center"] = center, ["radius"] = radius, ["units"] = "mm",
-                    ["coordinate_system"] = coordinateSystem, ["label"] = label
-                }, "Create native circle '" + label + "'.");
+                    ["coordinate_system"] = coordinateSystem
+                };
+                if (host == "autocad") circleArguments["layer"] = label;
+                else circleArguments["label"] = label;
+                AddAction(host + ".create_circle", circleArguments, "Create native circle '" + label + "'.");
                 continue;
             }
 
@@ -2756,7 +2762,7 @@ internal static class Program
                 {
                     ["center"] = center, ["radius"] = radius,
                     ["start_angle_degrees"] = startAngle, ["end_angle_degrees"] = endAngle,
-                    ["units"] = "mm", ["coordinate_system"] = coordinateSystem, ["label"] = label
+                    ["units"] = "mm", ["coordinate_system"] = coordinateSystem, ["layer"] = label
                 }, "Create native arc '" + label + "'.");
             }
         }
