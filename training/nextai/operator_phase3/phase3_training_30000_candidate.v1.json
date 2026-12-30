@@ -370,7 +370,22 @@
       "Only then may NextAI translate reviewed data to proposed AutoCAD/Revit/FreeCAD/BIMCraft native drawing actions; actual execution still needs local approval and host receipts."
     ],
     "local_solver_prohibited": true,
-    "local_engineering_certification_prohibited": true
+    "local_engineering_certification_prohibited": true,
+    "request_schema": "training/nextai/operator_phase3/structural_calculation_request.v3.schema.json",
+    "calculation_result_schema": "training/nextai/operator_phase3/structural_calculation_result.v2.schema.json",
+    "calculation_result_validator": "training/nextai/operator_phase3/validate_structural_calculation_result.py",
+    "native_drawing_plan_schema": "training/nextai/operator_phase3/structural_native_drawing_plan.v1.schema.json",
+    "native_drawing_plan_validator": "training/nextai/operator_phase3/validate_structural_native_drawing_plan.py",
+    "roof_systems_supported": [
+      "reinforced_concrete_roof_slab",
+      "reinforced_concrete_beam_roof",
+      "steel_truss",
+      "timber_truss",
+      "steel_rafter_system",
+      "timber_rafter_system",
+      "hybrid_roof",
+      "other_source_defined"
+    ]
   },
   "electrical_coverage": [
     "lighting points and fixtures",
@@ -525,8 +540,8 @@
   "implementation_readiness": {
     "current_6000_step_path": {
       "structural_request_orchestration": "IMPLEMENTED_AND_VALIDATED_AS_REQUEST_ONLY",
-      "structural_external_result_schema": "IMPLEMENTED",
-      "structural_external_result_completeness_validator": "IMPLEMENTED_WITH_UNIT_TESTS",
+      "structural_external_result_schema": "V2_WITH_RC_AND_FRAMED_ROOF_RESULT_TYPES",
+      "structural_external_result_completeness_validator": "V2_WITH_RC_REINFORCEMENT_AND_FRAMED_ROOF_CONNECTION_CHECKS",
       "trainer_structural_request_hash_and_consent_checks": "IMPLEMENTED"
     },
     "30000_candidate_only": {
@@ -538,7 +553,8 @@
       "reviewed_source_records_and_images": "NOT_YET_ASSEMBLED",
       "multi_discipline_code_basis_contract": "IMPLEMENTED_SCHEMA_REGISTRY_AND_VALIDATOR; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",
       "engineering_discipline_code_basis_contract": "SCHEMA_REGISTRY_VALIDATOR_AND_CURRICULUM_IMPLEMENTED; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",
-      "cross_discipline_drawing_curriculum": "IMPLEMENTED_AS_CURRICULUM; SOURCE_RECORDS_AND_ALL_FAMILY_SFT_NOT_YET_ASSEMBLED"
+      "cross_discipline_drawing_curriculum": "IMPLEMENTED_AS_CURRICULUM; SOURCE_RECORDS_AND_ALL_FAMILY_SFT_NOT_YET_ASSEMBLED",
+      "roof_system_request_and_result_contract": "REQUEST_V3_AND_RESULT_V2_SCHEMA_VALIDATION_IMPLEMENTED; HUMAN_REVIEWED_ROOF_SOURCE_CORPUS_NOT_ASSEMBLED"
     },
     "evidence_boundary": [
       "The structural result validator checks source/request/provider/code/member binding and completeness; it does not prove mathematical engineering correctness.",
