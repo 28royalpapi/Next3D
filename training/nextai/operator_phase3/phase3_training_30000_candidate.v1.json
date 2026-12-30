@@ -578,6 +578,7 @@
       "NextAI does not invent equations or substitute an old edition.",
       "Numerical safety-critical design calculations remain with the selected external solver and independent professional review.",
       "The code-basis validator does not certify compliance and never authorizes native mutation."
-    ]
+    ],
+    "curriculum": "training/nextai/operator_phase3/NEXTAI_MULTIDISCIPLINE_CODE_BASIS_CURRICULUM.v1.json"
   }
 }
