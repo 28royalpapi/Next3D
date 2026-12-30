@@ -136,6 +136,9 @@ class StaircaseGeometryContractTests(unittest.TestCase):
         self.assertIn("App.closeDocument(document_name)", macro)
         self.assertIn("App.openDocument(str(PROJECT_PATH))", macro)
         self.assertIn("obj.Shape.isValid()", macro)
+        validator = (ROOT / "scripts" / "validate_nextai_freecad_dogleg_stair_acceptance.py").read_text(encoding="utf-8")
+        self.assertIn("def validate_receipt(", validator)
+        self.assertIn('receipt.get("engineering_code_compliance") != "NOT_CHECKED"', validator)
         self.assertIn("if PROJECT_PATH.exists() or RECEIPT_PATH.exists():", macro)
         self.assertIn('"simulation": False', macro)
 
