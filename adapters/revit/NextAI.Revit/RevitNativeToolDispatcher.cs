@@ -987,25 +987,34 @@ internal static class RevitNativeToolDispatcher
             return id;
         }
 
-        ElementId systemTypeId = ResolveProjectElement(document, arguments, "system_type_id");
+        ElementId? systemTypeId = null;
+        if (routeKind == "pipe")
+        {
+            ElementId systemId = ResolveProjectElement(document, arguments, "system_type_id");
+            systemTypeId = systemId;
+            if (document.GetElement(systemId) is not PipingSystemType)
+                throw new InvalidDataException("A pipe route requires a loaded PipingSystemType.");
+        }
+        else if (routeKind == "duct")
+        {
+            ElementId systemId = ResolveProjectElement(document, arguments, "system_type_id");
+            systemTypeId = systemId;
+            if (document.GetElement(systemId) is not MechanicalSystemType)
+                throw new InvalidDataException("A duct route requires a loaded MechanicalSystemType.");
+        }
+
         ElementId curveTypeId = ResolveProjectElement(document, arguments, "curve_type_id");
         ElementId levelId = ResolveProjectElement(document, arguments, "level_id");
         if (document.GetElement(levelId) is not Level)
             throw new InvalidDataException("level_id must identify a native Revit Level.");
-        if (routeKind == "pipe")
-        {
-            if (document.GetElement(systemTypeId) is not PipingSystemType)
-                throw new InvalidDataException("A pipe route requires a loaded PipingSystemType.");
-            if (document.GetElement(curveTypeId) is not PipeType)
-                throw new InvalidDataException("A pipe route requires a loaded PipeType.");
-        }
-        else
-        {
-            if (document.GetElement(systemTypeId) is not MechanicalSystemType)
-                throw new InvalidDataException("A duct route requires a loaded MechanicalSystemType.");
-            if (document.GetElement(curveTypeId) is not DuctType)
-                throw new InvalidDataException("A duct route requires a loaded DuctType.");
-        }
+        if (routeKind == "pipe" && document.GetElement(curveTypeId) is not PipeType)
+            throw new InvalidDataException("A pipe route requires a loaded PipeType.");
+        if (routeKind == "duct" && document.GetElement(curveTypeId) is not DuctType)
+            throw new InvalidDataException("A duct route requires a loaded DuctType.");
+        if (routeKind == "conduit" && document.GetElement(curveTypeId) is not ConduitType)
+            throw new InvalidDataException("A conduit route requires a loaded ConduitType.");
+        if (routeKind == "cable_tray" && document.GetElement(curveTypeId) is not CableTrayType)
+            throw new InvalidDataException("A cable tray route requires a loaded CableTrayType.");
 
         if (!arguments.TryGetProperty("points_mm", out JsonElement rawPoints) ||
             rawPoints.ValueKind != JsonValueKind.Array ||
@@ -1088,9 +1097,9 @@ internal static class RevitNativeToolDispatcher
                 diameter.Set(UnitUtils.ConvertToInternalUnits(requestedDiameterMm, UnitTypeId.Millimeters));
                 created = pipe;
             }
-            else
+            else if (routeKind == "duct")
             {
-                Duct duct = Duct.Create(document, systemTypeId, curveTypeId, levelId, start, end);
+                Duct duct = Duct.Create(document, systemTypeId!, curveTypeId, levelId, start, end);
                 Parameter width = duct.get_Parameter(BuiltInParameter.RBS_CURVE_WIDTH_PARAM)
                     ?? throw new InvalidOperationException("Revit Duct has no width parameter.");
                 Parameter height = duct.get_Parameter(BuiltInParameter.RBS_CURVE_HEIGHT_PARAM)
@@ -1100,6 +1109,29 @@ internal static class RevitNativeToolDispatcher
                 width.Set(UnitUtils.ConvertToInternalUnits(requestedWidthMm, UnitTypeId.Millimeters));
                 height.Set(UnitUtils.ConvertToInternalUnits(requestedHeightMm, UnitTypeId.Millimeters));
                 created = duct;
+            }
+            else if (routeKind == "conduit")
+            {
+                Conduit conduit = Conduit.Create(document, curveTypeId, start, end, levelId);
+                Parameter diameter = conduit.get_Parameter(BuiltInParameter.RBS_CONDUIT_DIAMETER_PARAM)
+                    ?? throw new InvalidOperationException("Revit Conduit has no diameter parameter.");
+                if (diameter.IsReadOnly)
+                    throw new InvalidOperationException("The loaded ConduitType does not permit diameter changes.");
+                diameter.Set(UnitUtils.ConvertToInternalUnits(requestedDiameterMm, UnitTypeId.Millimeters));
+                created = conduit;
+            }
+            else
+            {
+                CableTray tray = CableTray.Create(document, curveTypeId, start, end, levelId);
+                Parameter width = tray.get_Parameter(BuiltInParameter.RBS_CABLETRAY_WIDTH_PARAM)
+                    ?? throw new InvalidOperationException("Revit CableTray has no width parameter.");
+                Parameter height = tray.get_Parameter(BuiltInParameter.RBS_CABLETRAY_HEIGHT_PARAM)
+                    ?? throw new InvalidOperationException("Revit CableTray has no height parameter.");
+                if (width.IsReadOnly || height.IsReadOnly)
+                    throw new InvalidOperationException("The loaded CableTrayType does not permit width/height changes.");
+                width.Set(UnitUtils.ConvertToInternalUnits(requestedWidthMm, UnitTypeId.Millimeters));
+                height.Set(UnitUtils.ConvertToInternalUnits(requestedHeightMm, UnitTypeId.Millimeters));
+                created = tray;
             }
             if (label.Length > 0)
             {
@@ -1213,9 +1245,13 @@ internal static class RevitNativeToolDispatcher
                 request_id = requestId, operation_id = operationId, host_id = "revit",
                 host_version = uiapp.Application.VersionNumber, document_id = ActiveDocumentId(document),
                 tool_id = "revit.create_mep_route", status = "succeeded", verified = true,
-                native_operation = routeKind == "pipe"
-                    ? "Native Revit Pipe elements connected by Document.NewElbowFitting"
-                    : "Native Revit Duct elements connected by Document.NewElbowFitting",
+                native_operation = routeKind switch
+                {
+                    "pipe" => "Native Revit Pipe elements connected by Document.NewElbowFitting",
+                    "duct" => "Native Revit Duct elements connected by Document.NewElbowFitting",
+                    "conduit" => "Native Revit Conduit elements connected by Document.NewElbowFitting",
+                    _ => "Native Revit CableTray elements connected by Document.NewElbowFitting"
+                },
                 native_object_ids = routeElementIds.Select(id => id.ToString())
                     .Concat(fittingElementIds.Select(id => id.ToString())).ToArray(),
                 native_route_element_ids = routeElementIds.Select(id => id.ToString()).ToArray(),
@@ -1223,15 +1259,17 @@ internal static class RevitNativeToolDispatcher
                 geometry = new
                 {
                     route_kind = routeKind, units = "mm",
+                    system_type_id = systemTypeId?.ToString(),
+                    curve_type_id = curveTypeId.ToString(),
                     level_id = levelId.ToString(),
                     point_count = pointsMm.Count,
                     segment_count = routeElementIds.Count,
                     requested_segment_lengths_mm = segmentLengthsMm,
                     actual_segment_lengths_after_fittings_mm = persistedLengths,
                     intended_centerline_length_mm = intendedCenterlineLengthMm,
-                    diameter_mm = routeKind == "pipe" ? requestedDiameterMm : (double?)null,
-                    width_mm = routeKind == "duct" ? requestedWidthMm : (double?)null,
-                    height_mm = routeKind == "duct" ? requestedHeightMm : (double?)null
+                    diameter_mm = routeKind is "pipe" or "conduit" ? requestedDiameterMm : (double?)null,
+                    width_mm = routeKind is "duct" or "cable_tray" ? requestedWidthMm : (double?)null,
+                    height_mm = routeKind is "duct" or "cable_tray" ? requestedHeightMm : (double?)null
                 },
                 connectivity = new
                 {
@@ -1245,14 +1283,14 @@ internal static class RevitNativeToolDispatcher
                 },
                 verification = new
                 {
-                    native_pipe_or_duct_segments_read_back = true,
+                    native_mep_segments_read_back = true,
                     every_internal_turn_has_native_elbow = true,
                     every_internal_connector_is_connected = true,
                     persisted_route_connectivity_matches_transaction = true
                 },
                 limitations = new[]
                 {
-                    "This creates a connected, self-contained polyline route using native Revit Pipe/Duct elements and native 90-degree elbow fittings. It does not connect the route to equipment or a wider building network.",
+                    "This creates a connected, self-contained polyline route using native Revit Pipe, Duct, Conduit or CableTray elements and native 90-degree elbow fittings. It does not connect the route to equipment or a wider building network.",
                     "Only 90-degree bends are supported in this first routed version; tees, crosses, reducers, transitions, valves, accessories, hangers and equipment connections are not created.",
                     "Hydraulic/airflow sizing, pressure loss, electrical calculations, clash analysis and code compliance are not performed.",
                     "The route has not been independently saved, closed and reopened by this action."
@@ -1334,11 +1372,11 @@ internal static class RevitNativeToolDispatcher
         if (double.IsNaN(lengthMm) || double.IsInfinity(lengthMm) || lengthMm < 2.6 || lengthMm > 1000000)
             throw new InvalidDataException("Revit MEP straight segment length must be at least 2.6 mm and no more than 1,000,000 mm.");
 
-        double requestedDiameterMm = routeKind == "pipe"
+        double requestedDiameterMm = routeKind is "pipe" or "conduit"
             ? RequiredFinite(arguments, "diameter_mm", 6, 2000) : 0;
-        double requestedWidthMm = routeKind == "duct"
+        double requestedWidthMm = routeKind is "duct" or "cable_tray"
             ? RequiredFinite(arguments, "width_mm", 50, 5000) : 0;
-        double requestedHeightMm = routeKind == "duct"
+        double requestedHeightMm = routeKind is "duct" or "cable_tray"
             ? RequiredFinite(arguments, "height_mm", 50, 5000) : 0;
         string label = ReadString(arguments, "label");
         ElementId resultId;
