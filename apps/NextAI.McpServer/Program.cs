@@ -987,11 +987,13 @@ internal static class Program
         bool bimCraftMepExecutionReady = host == "bimcraft" &&
             requestedMep.Length > 0 &&
             requestedMep.All(discipline =>
-                BimCraftCommandsForDiscipline(discipline).Any(id =>
+            {
+                string[] supportedRoutes = BimCraftMepCommandContracts.CommandsForDiscipline(discipline);
+                return supportedRoutes.Length > 0 && supportedRoutes.All(id =>
                     bimCraftCommandsById.TryGetValue(id, out BimCraftCommandInfo? command) &&
-                    command.RegistrationKind == "edit" &&
-                    command.Undoable == true &&
-                    HasJsonObjectParameterSchema(command.Parameters)));
+                    BimCraftMepCommandContracts.LiveContractCompatible(
+                        command.Parameters, command.RegistrationKind, command.Undoable == true, id));
+            });
         NativeToolInfo? mepSchematicTool = host == "bimcraft"
             ? null
             : live.FirstOrDefault(tool => string.Equals(
@@ -1021,15 +1023,18 @@ internal static class Program
             {
                 mode = "live_native_command_catalogue",
                 status = bimCraftMepExecutionReady
-                    ? "all_requested_disciplines_have_typed_undoable_commands_but_coordination_not_verified"
+                    ? "all_requested_disciplines_have_nextai_source_pinned_parameter_contracts_and_live_undoable_commands_but_coordination_not_verified"
                     : bimCraftMepAllDisciplinesFound
-                        ? "all_requested_disciplines_have_live_commands_but_typed_parameters_or_undoability_incomplete"
+                        ? "all_requested_disciplines_have_live_commands_but_nextai_typed_contract_or_undoability_incomplete"
                         : bimCraftMepCommandFound
                             ? "partial_requested_discipline_coverage"
                             : "no_matching_live_bimcraft_mep_commands",
                 requested_disciplines = requestedMep,
                 all_requested_disciplines_have_live_commands = bimCraftMepAllDisciplinesFound,
-                all_requested_disciplines_have_typed_undoable_commands = bimCraftMepExecutionReady,
+                all_requested_disciplines_have_nextai_local_parameter_contracts = bimCraftMepExecutionReady,
+                local_parameter_contract_version = BimCraftMepCommandContracts.ContractVersion,
+                local_parameter_contract_source_commit = BimCraftMepCommandContracts.UpstreamCommit,
+                native_server_publishes_per_command_json_schema = false,
                 generic_execute_tool = bimCraftExecuteTool is null ? null : DescribeLiveTool(bimCraftExecuteTool),
                 discipline_coverage = bimCraftMepCoverage,
                 coordinated_same_building_execution_verified = false,
@@ -1194,7 +1199,10 @@ internal static class Program
                         registration_kind = command.RegistrationKind,
                         undoable = command.Undoable,
                         parameter_description = command.Parameters,
-                        typed_parameter_schema_available = HasJsonObjectParameterSchema(command.Parameters)
+                        typed_parameter_schema_available = HasJsonObjectParameterSchema(command.Parameters),
+                    nextai_local_parameter_contract_available =
+                        BimCraftMepCommandContracts.LiveContractCompatible(
+                            command.Parameters, command.RegistrationKind, command.Undoable == true, command.CommandId)
                     }).ToArray()
                 : Array.Empty<object>(),
             architecture = new
@@ -1362,15 +1370,19 @@ internal static class Program
             return levels.SelectMany((level, levelIndex) =>
                 requestedDisciplines.Select((discipline, disciplineIndex) =>
                 {
-                    var contracts = BimCraftCommandsForDiscipline(discipline)
+                    var contracts = BimCraftMepCommandContracts.CommandsForDiscipline(discipline)
                         .Where(commandLookup.ContainsKey)
                         .Select(commandId => commandLookup[commandId])
-                        .Where(command => command.RegistrationKind == "edit" &&
-                            command.Undoable == true && HasJsonObjectParameterSchema(command.Parameters))
+                        .Where(command => BimCraftMepCommandContracts.LiveContractCompatible(
+                            command.Parameters, command.RegistrationKind, command.Undoable == true, command.CommandId))
                         .Select(command => new
                         {
                             command_id = command.CommandId,
-                            parameter_schema_json = command.Parameters,
+                            parameter_schema_json = BimCraftMepCommandContracts.SchemaJson(command.CommandId),
+                            parameter_contract_version = BimCraftMepCommandContracts.ContractVersion,
+                            parameter_contract_evidence = "NEXTAI_LOCAL_SCHEMA_DERIVED_FROM_PINNED_BIMCRAFT_SOURCE",
+                            source_commit = BimCraftMepCommandContracts.UpstreamCommit,
+                            live_parameter_description = command.Parameters,
                             registration_kind = command.RegistrationKind,
                             undoable = command.Undoable
                         }).ToArray();
@@ -1385,6 +1397,8 @@ internal static class Program
                         discipline,
                         requested_disciplines = new[] { discipline },
                         command_contracts = contracts,
+                        local_parameter_contract_version = BimCraftMepCommandContracts.ContractVersion,
+                        native_mep_network_graph_verification_required_after_routes = true,
                         coordinate_space = "floor_local_with_explicit_level",
                         approval_scope = "separate_user_approval_per_storey_and_discipline",
                         cross_level_service_network_calculation = false,
