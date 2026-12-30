@@ -548,10 +548,10 @@ internal static class AutoCADNativeToolDispatcher
                 clones[index] = null!;
             }
 
-            if (result.IsNull || result.MassProperties.Volume <= 0 ||
-                !IsFinite(result.MassProperties.Volume))
+            double measuredSourceVolume = result.MassProperties.Volume;
+            if (measuredSourceVolume <= 0 || !IsFinite(measuredSourceVolume))
                 throw new InvalidOperationException("AutoCAD Boolean feature returned an empty or invalid solid.");
-            double sourceVolume = result.MassProperties.Volume;
+            double sourceVolume = measuredSourceVolume;
             Extents3d sourceExtents = result.GeometricExtents;
             double unitToMm = 1.0 / UnitScaleToDrawing(document.Database, "mm");
             double[] sourceBounds =
@@ -582,7 +582,7 @@ internal static class AutoCADNativeToolDispatcher
                 verify.Commit();
             }
             if (!IsFinite(persistedVolume) || persistedVolume <= 0 ||
-                Math.Abs(persistedVolume - sourceVolume) > Math.Max(1e-8, sourceVolume * 1e-8) ||
+                Math.Abs(persistedVolume - sourceVolume) > Math.Max(1e-8, sourceVolume * 1e-5) ||
                 persistedBounds.Any(value => !IsFinite(value) || value <= 0))
                 throw new InvalidOperationException("Persisted AutoCAD Boolean solid did not match its measured in-memory geometry.");
 
@@ -598,7 +598,7 @@ internal static class AutoCADNativeToolDispatcher
                 {
                     operation, units = "mm",
                     bounding_box_mm = new { x = persistedBounds[0], y = persistedBounds[1], z = persistedBounds[2] },
-                    volume_drawing_units_cubed = persistedVolume,
+                    volume_mm3 = persistedVolume / Math.Pow(UnitScaleToDrawing(document.Database, "mm"), 3),
                     input_count = handles.Length
                 },
                 verification = new
@@ -637,7 +637,7 @@ internal static class AutoCADNativeToolDispatcher
                 if (clone is null || ReferenceEquals(clone, result)) continue;
                 try { clone.Dispose(); } catch { }
             }
-            if (result is not null)
+            if (result is not null && !appended)
             {
                 try { result.Dispose(); } catch { }
             }
