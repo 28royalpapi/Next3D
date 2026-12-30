@@ -13,7 +13,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 HERE = Path(__file__).resolve().parent
-RESULT_SCHEMA_PATH = HERE / "structural_calculation_result.v1.schema.json"
+RESULT_SCHEMA_PATH = HERE / "structural_calculation_result.v2.schema.json"
 REQUEST_VALIDATOR_PATH = HERE / "validate_structural_orchestration.py"
 
 
@@ -59,6 +59,12 @@ def validate_structural_calculation_result(
         _fail("result drawing-bundle hash does not match the reviewed source sheets")
     if binding["request_sha256"] != _sha(request):
         _fail("result request hash does not match the exact request payload")
+
+    requested_roof = request["roof_system"]
+    returned_roof = result["roof_system"]
+    for key in ("system_type", "roof_level_id", "member_ids", "source_sheet_types", "source_sheet_ids"):
+        if returned_roof.get(key) != requested_roof.get(key):
+            _fail("external result roof-system classification/provenance differs from request: " + key)
 
     provider = request["external_provider"]
     run = result["provider_run"]
@@ -110,28 +116,54 @@ def validate_structural_calculation_result(
         if not checks or any(check["result_status"] != "pass" for check in checks):
             _fail("failed or unchecked design check blocks drawing translation for " + member["element_id"])
 
-        detail = member["reinforcement_detailing"]
-        if detail["cover_mm"] <= 0 or not detail["anchorage_and_lap_details"]:
-            _fail("reinforcement cover, anchorage or lap details are incomplete for " + member["element_id"])
-        if not detail["section_detail_ids"] or not detail["bar_schedule_ids"]:
-            _fail("member sections/details or bar schedule references are missing for " + member["element_id"])
-
         element_type = member["element_type"]
-        main_bars = detail["main_bar_groups"]
-        distribution_bars = detail["distribution_bar_groups"]
-        links = detail["shear_link_tie_groups"]
-        if element_type in {"beam", "column"} and not main_bars:
-            _fail("main reinforcement bars are missing for " + member["element_id"])
-        if element_type == "beam":
-            faces = {bar["face"] for bar in main_bars}
-            if not {"top", "bottom"}.issubset(faces) or not links:
-                _fail("beam top/bottom bars and shear links/stirrups are required for " + member["element_id"])
-        if element_type == "column":
-            if not links or not any(item["link_type"] in {"column_tie", "confinement_link"} for item in links):
-                _fail("column main bars and ties/confinement links are required for " + member["element_id"])
-        if element_type in {"ground_bearing_slab", "suspended_floor_slab", "roof_slab"}:
-            if not main_bars or not distribution_bars:
-                _fail("slab main and distribution reinforcement groups are required for " + member["element_id"])
+        framed_roof_types = {"roof_truss", "rafter", "purlin", "roof_bracing"}
+        if element_type in framed_roof_types:
+            if member["reinforcement_detailing"] is not None:
+                _fail("non-reinforced framed roof member must not contain invented RC reinforcement: " + member["element_id"])
+            connection = member["connection_detailing"]
+            if not connection:
+                _fail("framed roof member requires external connection/fabrication detailing: " + member["element_id"])
+            if not connection["material_specification"].strip() or not connection["section_profile"].strip():
+                _fail("framed roof material and section profile must be source/project-selected: " + member["element_id"])
+            if not connection["connection_groups"] or not connection["fabrication_schedule_ids"] or not connection["section_detail_ids"]:
+                _fail("framed roof connection groups, fabrication schedule and section details are incomplete: " + member["element_id"])
+            check_ids = {check["check_id"] for check in checks}
+            for joint in connection["connection_groups"]:
+                if not set(joint["design_check_ids"]).issubset(check_ids):
+                    _fail("framed roof connection references a design check absent from the result: " + member["element_id"])
+            check_descriptions = " ".join(check["description"].lower() for check in checks)
+            if not any(word in check_descriptions for word in ("resistance", "capacity", "stability", "buckling")):
+                _fail("framed roof member requires an external resistance/stability check: " + member["element_id"])
+            if not any("deflection" in check["description"].lower() or "serviceability" in check["description"].lower() for check in checks):
+                _fail("framed roof member requires an external deflection/serviceability check: " + member["element_id"])
+            detail = None
+        else:
+            detail = member["reinforcement_detailing"]
+            if not detail:
+                _fail("reinforced-concrete member is missing its reinforcement detailing: " + member["element_id"])
+            if member["connection_detailing"] is not None:
+                _fail("RC reinforcement result must not silently substitute a framed-roof connection package: " + member["element_id"])
+            if detail["cover_mm"] <= 0 or not detail["anchorage_and_lap_details"]:
+                _fail("reinforcement cover, anchorage or lap details are incomplete for " + member["element_id"])
+            if not detail["section_detail_ids"] or not detail["bar_schedule_ids"]:
+                _fail("member sections/details or bar schedule references are missing for " + member["element_id"])
+
+            main_bars = detail["main_bar_groups"]
+            distribution_bars = detail["distribution_bar_groups"]
+            links = detail["shear_link_tie_groups"]
+            if element_type in {"beam", "column"} and not main_bars:
+                _fail("main reinforcement bars are missing for " + member["element_id"])
+            if element_type == "beam":
+                faces = {bar["face"] for bar in main_bars}
+                if not {"top", "bottom"}.issubset(faces) or not links:
+                    _fail("beam top/bottom bars and shear links/stirrups are required for " + member["element_id"])
+            if element_type == "column":
+                if not links or not any(item["link_type"] in {"column_tie", "confinement_link"} for item in links):
+                    _fail("column main bars and ties/confinement links are required for " + member["element_id"])
+            if element_type in {"ground_bearing_slab", "suspended_floor_slab", "roof_slab"}:
+                if not main_bars or not distribution_bars:
+                    _fail("slab main and distribution reinforcement groups are required for " + member["element_id"])
         structural_role = str(member.get("structural_role") or "").lower()
         if "cantilever" in structural_role:
             cantilever = detail.get("cantilever_detail")
@@ -163,6 +195,7 @@ def validate_structural_calculation_result(
     }
     sheet_register = result["drawing_package"]["sheet_register"]
     sheet_status = {item["sheet_type"]: item for item in sheet_register}
+    required_sheets.update(requested_roof["source_sheet_types"])
     for sheet_type in required_sheets:
         item = sheet_status.get(sheet_type)
         if item is None:
