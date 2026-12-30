@@ -705,6 +705,7 @@ jobs:
           }
 
           $revitMepSchemaJson = '{"type":"object","properties":{"mep_drawing_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["mep_drawing_json"],"additionalProperties":false}'
+          $revitStairSchemaJson = '{"type":"object","properties":{"base_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"top_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"shape":{"type":"string","enum":["straight","dog_leg"]},"footprint_mm":{"type":"object","properties":{"x_mm":{"type":"number"},"y_mm":{"type":"number"},"width_mm":{"type":"number","minimum":1000,"maximum":30000},"depth_mm":{"type":"number","minimum":700,"maximum":30000}},"required":["x_mm","y_mm","width_mm","depth_mm"],"additionalProperties":false},"run_width_mm":{"type":"number","minimum":600,"maximum":3000},"tread_depth_mm":{"type":"number","minimum":220,"maximum":450},"riser_count":{"type":"integer","minimum":2,"maximum":80},"landing_gap_mm":{"type":"number","minimum":0,"maximum":1000},"coordinate_system":{"type":"string","enum":["project_internal_origin"]}},"required":["base_level_id","top_level_id","shape","footprint_mm","run_width_mm","tread_depth_mm","riser_count","coordinate_system"],"additionalProperties":false}'
           $freecadMepSchemaJson = '{"type":"object","properties":{"architectural_plan_json":{"type":"string","minLength":10,"maxLength":1000000},"mep_drawing_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["architectural_plan_json","mep_drawing_json"],"additionalProperties":false}'
           $freecadMultiStoreyMepSchemaJson = '{"type":"object","properties":{"mep_package_json":{"type":"string","minLength":100,"maxLength":1000000}},"required":["mep_package_json"],"additionalProperties":false}'
           $revitConnectorFixture = Join-Path $bimCraftConnectorDirectory "revit.json"
@@ -722,6 +723,7 @@ jobs:
             document_id = "ci-revit-document"
             available_native_tools = @(
               (New-NextAiCiNativeTool "revit" "revit.create_floor_plan" "Create native Revit levels, walls, rooms and openings." $floorSchemaJson),
+              (New-NextAiCiNativeTool "revit" "revit.create_stair" "Create native straight or dog-leg 3D Revit stair runs with a landing." $revitStairSchemaJson),
               (New-NextAiCiNativeTool "revit" "revit.create_mep_schematic" "Create an editable 2D Revit MEP schematic overlay." $revitMepSchemaJson)
             )
             last_seen_utc = [DateTimeOffset]::UtcNow.ToString("O")
@@ -1042,7 +1044,10 @@ jobs:
                 $revitPlan.architecture.execution_profile.native_floor_slabs -ne $true -or
                 $revitPlan.architecture.execution_profile.native_slab_openings_and_stair_wells -ne $true -or
                 $revitPlan.architecture.execution_profile.native_roof_geometry -ne $true -or
-                $revitPlan.architecture.execution_profile.native_3d_stairs -ne $false -or
+                $revitPlan.architecture.execution_profile.native_3d_stairs -ne $true -or
+                "revit.create_stair" -notin $revitPlan.architecture.execution_profile.live_tool_ids -or
+                $revitPlan.architecture.execution_profile.native_3d_stair_tool.tool_id -ne "revit.create_stair" -or
+                $revitPlan.architecture.execution_profile.native_3d_stair_tool.schema.properties.coordinate_system.enum[0] -ne "project_internal_origin" -or
                 "roof_geometry" -in $revitPlan.architecture.untranslated_intent_sections -or
                 "levels[].slab_thickness_mm/native_floor_slabs" -in $revitPlan.architecture.untranslated_intent_sections -or
                 "levels[].voids/slab_openings" -in $revitPlan.architecture.untranslated_intent_sections -or
