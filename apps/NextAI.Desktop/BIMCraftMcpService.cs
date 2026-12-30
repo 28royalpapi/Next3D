@@ -1814,7 +1814,7 @@ public sealed class BIMCraftMcpService : IDisposable
                 CollectModelObjectIds(item, ids, insideElementCollection, depth + 1);
     }
 
-    public void SelectNativeElement(string nativeObjectId)
+    public void ResolveNativeElementIdentity(string nativeObjectId)
     {
         if (!IsConnected)
             throw new InvalidOperationException("BIMCraft is not connected to a live project.");
@@ -1825,33 +1825,45 @@ public sealed class BIMCraftMcpService : IDisposable
 
         using JsonDocument? snapshot = NativeGeometrySnapshotStore.Read("bimcraft", maxAgeSeconds: 12);
         if (snapshot is null)
-            throw new InvalidOperationException("BIMCraft's native geometry snapshot is stale. Refresh the live project before selecting.");
+            throw new InvalidOperationException("BIMCraft's native geometry snapshot is stale. Refresh the live project before resolving an element.");
         JsonElement root = snapshot.RootElement;
         if (ReadJsonString(root, "document_id") != _activeDocumentId ||
             ReadJsonString(root, "session_id") != _sessionId)
             throw new InvalidOperationException("The selected BIMCraft geometry belongs to a different project or session.");
 
-        bool found = false;
+        bool presentInSnapshot = false;
         if (root.TryGetProperty("objects", out JsonElement objects) && objects.ValueKind == JsonValueKind.Array)
         {
             foreach (JsonElement item in objects.EnumerateArray())
                 if (ReadJsonString(item, "native_object_id") == nativeObjectId)
                 {
-                    found = true;
+                    presentInSnapshot = true;
                     break;
                 }
         }
-        if (!found)
+        if (!presentInSnapshot)
             throw new InvalidOperationException("The BIMCraft native element ID is no longer present in the current geometry snapshot.");
 
-        var args = new Dictionary<string, object>
+        // BIMCraft documents select_by_id as an identity resolver: it returns ids,
+        // missing, plan and extent. It deliberately does NOT mutate the GUI selection.
+        JsonElement result = CallTool("execute", new
         {
-            ["command"] = "select_by_id",
-            ["params"] = new { text = nativeObjectId }
-        };
-        JsonElement result = CallTool("execute", args);
-        if (IndicatesFailure(result))
-            throw new InvalidOperationException("BIMCraft rejected native element selection.");
+            command = "select_by_id",
+            @params = new { text = nativeObjectId }
+        });
+        if (IndicatesFailure(result) ||
+            !result.TryGetProperty("ids", out JsonElement resolvedIds) ||
+            resolvedIds.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("BIMCraft did not resolve the requested native element ID.");
+
+        bool resolved = resolvedIds.EnumerateArray().Any(item =>
+            item.ValueKind == JsonValueKind.String
+                ? string.Equals(item.GetString(), nativeObjectId, StringComparison.OrdinalIgnoreCase)
+                : item.ValueKind == JsonValueKind.Number &&
+                  string.Equals(item.GetRawText(), nativeObjectId, StringComparison.Ordinal));
+        if (!resolved)
+            throw new InvalidOperationException("BIMCraft select_by_id did not return the exact native element ID from the current snapshot.");
+
         WriteHeartbeat(true);
     }
 
