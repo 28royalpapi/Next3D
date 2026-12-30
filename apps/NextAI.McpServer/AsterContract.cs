@@ -121,8 +121,8 @@ internal static class AsterContract
         two_way_slab_rule = "A two-way slab must report Mx+, Mx-, My+, My- and top/bottom reinforcement in X and Y. Supports, continuity, openings, loads and selected code determine values; ASTER does not prescribe bar size or spacing.",
         code_profiles = new[]
         {
-            new { id = "eurocode2-2023", title = "BS EN 1992-1-1:2023 / Eurocode 2", status = "listed_edition_profile", national_annex_required = true },
-            new { id = "bs8110-legacy", title = "BS 8110-1:1997", status = "withdrawn_legacy_only", legacy_justification_required = true }
+            new { id = "eurocode2-2023", title = "BS EN 1992-1-1:2023 / Eurocode 2", status = "listed_edition_profile", national_annex_required = true, legacy_justification_required = false },
+            new { id = "bs8110-legacy", title = "BS 8110-1:1997", status = "withdrawn_legacy_only", national_annex_required = false, legacy_justification_required = true }
         },
         geotechnical_rule = "Foundation and retaining-wall scopes require an engineer-reviewed soil report. Each extracted value retains report SHA-256, page, unit and test method.",
         crew_roles = CrewRoles.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
