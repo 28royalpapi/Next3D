@@ -117,25 +117,27 @@ public static class BimCraftMepCommandContracts
 
     public static bool LiveContractCompatible(JsonElement liveCommand, string commandId)
     {
-        if (!Supports(commandId) ||
-            liveCommand.ValueKind != JsonValueKind.Object ||
-            !liveCommand.TryGetProperty("registration_kind", out JsonElement registration) ||
-            registration.ValueKind != JsonValueKind.String || registration.GetString() != "edit" ||
-            !liveCommand.TryGetProperty("undoable", out JsonElement undoable) ||
-            undoable.ValueKind != JsonValueKind.True)
+        if (liveCommand.ValueKind != JsonValueKind.Object)
             return false;
+        string registrationKind = liveCommand.TryGetProperty("registration_kind", out JsonElement registration) &&
+            registration.ValueKind == JsonValueKind.String ? registration.GetString() ?? "" : "";
+        bool undoable = liveCommand.TryGetProperty("undoable", out JsonElement undoNode) &&
+            undoNode.ValueKind == JsonValueKind.True;
+        return LiveContractCompatible(ReadDescription(liveCommand), registrationKind, undoable, commandId);
+    }
 
-        string description = ReadDescription(liveCommand);
-        if (string.IsNullOrWhiteSpace(description) ||
+    public static bool LiveContractCompatible(
+        string description, string registrationKind, bool undoable, string commandId)
+    {
+        if (!Supports(commandId) || registrationKind != "edit" || !undoable ||
+            string.IsNullOrWhiteSpace(description) ||
             description.IndexOf("points", StringComparison.OrdinalIgnoreCase) < 0)
             return false;
         using JsonDocument schema = JsonDocument.Parse(SchemaJson(commandId));
         JsonElement properties = schema.RootElement.GetProperty("properties");
         foreach (JsonProperty property in properties.EnumerateObject())
-        {
             if (description.IndexOf(property.Name, StringComparison.OrdinalIgnoreCase) < 0)
                 return false;
-        }
         if (commandId == "wire")
             return description.IndexOf("[[x,y]", StringComparison.OrdinalIgnoreCase) >= 0;
         return description.IndexOf("[[x,y]", StringComparison.OrdinalIgnoreCase) >= 0 &&
