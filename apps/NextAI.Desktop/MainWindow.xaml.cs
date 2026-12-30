@@ -950,6 +950,7 @@ public partial class MainWindow : Window
         string NativeType,
         string Label,
         bool IsBounds,
+        bool IsPoint,
         List<ViewportPath> Paths);
 
     private string? _selectedNativeObjectId;
@@ -1075,6 +1076,7 @@ public partial class MainWindow : Window
 
             var paths = new List<ViewportPath>();
             bool isBounds = false;
+            bool isPoint = false;
             if (geometryType == "polyline" &&
                 geometry.TryGetProperty("points", out JsonElement rawPoints) &&
                 rawPoints.ValueKind == JsonValueKind.Array)
@@ -1107,6 +1109,13 @@ public partial class MainWindow : Window
                 }
                 paths.Add(new ViewportPath(circlePoints, true));
             }
+            else if (geometryType == "point" &&
+                geometry.TryGetProperty("point", out JsonElement rawPoint) &&
+                TryReadViewportPoint(rawPoint, out ViewportPoint point))
+            {
+                paths.Add(new ViewportPath(new[] { point }, false));
+                isPoint = true;
+            }
             else if (geometryType == "bounds" &&
                 geometry.TryGetProperty("min", out JsonElement rawMin) &&
                 geometry.TryGetProperty("max", out JsonElement rawMax) &&
@@ -1138,7 +1147,7 @@ public partial class MainWindow : Window
                 continue;
             }
 
-            primitives.Add(new ViewportPrimitive(nativeId, nativeType, label, isBounds, paths));
+            primitives.Add(new ViewportPrimitive(nativeId, nativeType, label, isBounds, isPoint, paths));
         }
 
         var allProjected = new List<Point>();
@@ -1202,6 +1211,26 @@ public partial class MainWindow : Window
             foreach (ViewportPath path in activePaths)
             {
                 var points = new PointCollection(path.Points.Select(ToCanvas));
+                if (primitive.IsPoint && points.Count == 1)
+                {
+                    Point position = points[0];
+                    var marker = new Ellipse
+                    {
+                        Width = selected ? 11 : 8,
+                        Height = selected ? 11 : 8,
+                        Fill = selected ? Brushes.White : Brushes.Gold,
+                        Stroke = Brushes.Black,
+                        StrokeThickness = 1,
+                        Tag = primitive.NativeObjectId,
+                        ToolTip = primitive.Label + "\\n" + primitive.NativeType +
+                            "\\nNative ID: " + primitive.NativeObjectId + "\\nNative insertion point only"
+                    };
+                    Canvas.SetLeft(marker, position.X - marker.Width / 2.0);
+                    Canvas.SetTop(marker, position.Y - marker.Height / 2.0);
+                    marker.MouseLeftButtonDown += NativeViewportShape_MouseLeftButtonDown;
+                    NativeViewportSurface.Children.Add(marker);
+                    continue;
+                }
                 if (path.Closed && points.Count >= 3)
                     points.Add(points[0]);
                 var shape = new System.Windows.Shapes.Polyline
