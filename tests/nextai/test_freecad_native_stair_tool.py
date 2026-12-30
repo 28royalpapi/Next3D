@@ -47,6 +47,18 @@ class FreeCADNativeStairToolTests(unittest.TestCase):
         ):
             self.assertIn(expected, implementation)
 
+    def test_typed_stair_action_requires_real_slab_bounds_and_matching_upper_void_schedule(self):
+        start = self.dispatcher.index('if tool_id == "freecad.create_stair":')
+        end = self.dispatcher.index('if tool_id == "freecad.create_mep_schematic":', start)
+        implementation = self.dispatcher[start:end]
+        self.assertIn("def verified_level_slab(level):", implementation)
+        self.assertIn("len(shape.Solids) != 1", implementation)
+        self.assertIn("bounds.XLength", implementation)
+        self.assertIn("bounds.ZMax", implementation)
+        self.assertIn("NextAIOpeningsJSON", implementation)
+        self.assertIn("if not any(same_rect(requested_opening, opening)", implementation)
+        self.assertIn("actual native upper-slab void", implementation)
+
     def test_multi_storey_builder_persists_native_level_order_and_floor_plate_datums(self):
         for expected in (
             '"NextAILevelOrder": (int(level["sequence"]), "App::PropertyInteger")',
