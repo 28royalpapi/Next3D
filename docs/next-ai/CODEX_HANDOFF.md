@@ -181,3 +181,51 @@ This is the newest session checkpoint. Re-fetch PR #25 and exact-head checks bef
 - Latest observed PR head at checkpoint: `7ad4ed6...`. The handoff update itself is a documentation-only commit and does not certify a newer code build.
 - Kaggle remains blocked. The most recent completed receipt on the immediately preceding source head still reports `status=BLOCKED`, `training_submission_allowed=false`, Kaggle authentication passed, and no kernel push/GPU training. The full 2,400/298/298 corpus, manifest, and complete reviewed same-building MEP package remain missing.
 - No installed-host GUI acceptance or four-host save/close/reopen evidence has been produced by these CI runs.
+
+
+## Addendum — 30 December 2026, Phase 3 binding, CI diagnostics and source audit
+
+### Checkpoint identity
+
+- Active PR: [#25](https://github.com/28royalpapi/Next3D/pull/25), still **open and draft**; do not merge or mark ready.
+- Branch: `nextai-phase3-action-planning-20261228`.
+- Source-code checkpoint before this handoff-only commit: `a0c92b075370a233c471fae2256c91e1ca67675f`.
+- PR base: `nextai-native-connectors-20261228`.
+- This execution environment has no local clone/worktree mounted. The branch ref and files were inspected through GitHub; changes were committed to the remote PR branch using guarded Git object/ref updates. No local `git status` or local branch state is claimed.
+
+### Windows standalone workspace and native connector
+
+- The original Windows/MCP smoke failure was traced to a fixture mismatch: the AutoCAD MEP preflight received an architecture-only building intent, so the planner correctly returned `mep.status = not_requested`. The smoke test incorrectly expected the MEP-specific no-builder status.
+- Commit `a9a3737818f5a831efaac334d8bf4d1ca3788ba2` now constructs a dedicated AutoCAD MEP smoke intent that explicitly requests architectural, electrical, mechanical and plumbing services. It asserts that `autocad.inspect_mep` remains `read_only=true`, unavailable as a builder, and produces no execution units when the exact `autocad.create_mep_schematic` capability is absent. The production planner, explicit approval path, execution receipt requirements and fail-closed checks were not relaxed.
+- The newer AutoCAD selection implementation parses the hexadecimal handle to a `long` with `NumberStyles.HexNumber` and `CultureInfo.InvariantCulture`, constructs the SDK `Handle(numericHandle)`, resolves the object ID, then reads the entity and rejects missing, invalid, null or erased objects before selecting it. Commit `a0c92b075370a233c471fae2256c91e1ca67675f` aligns the regression assertion with the implementation's `handleText.All(Uri.IsHexDigit)` validation and preserves the numeric parse and object-resolution checks.
+- The stale AutoCAD handle test was observed failing on the earlier push run [52728970831](https://github.com/28royalpapi/Next3D/actions/runs/52728970831), where the test still expected `Regex.IsMatch` after the implementation had moved to `Uri.IsHexDigit`. Do not treat that predecessor run as current-head evidence.
+- On source checkpoint `a0c92b0...`, the typed host action handoff / FreeCAD contract job passed in PR run [52729153721](https://github.com/28royalpapi/Next3D/actions/runs/52729153721) (job 163193964481). The Windows job 163193964973 was queued at the last inspection. The overlapping push run [52729147627](https://github.com/28royalpapi/Next3D/actions/runs/52729147627) had the typed host/FreeCAD job 163193947821 passing while the Windows desktop/shared gateway build in job 163193948387 was still in progress. The MCP stdio smoke and pinned AutoCAD/Revit adapter compile steps had not yet completed on this checkpoint. Recheck exact-head Actions before relying on these states.
+
+### Phase 3 dataset and Kaggle preflight
+
+- The Phase 3 notebook and `kernel-metadata.json` now declare two distinct inputs in order: the verified Phase 2 adapter dataset and `habeeblateef/nextai-phase3-planning-supervision-6000`. The preflight checks both notebook and kernel metadata bindings; a Phase-2-only attachment is rejected.
+- `training/nextai/operator_phase3/phase3_kaggle_preflight.py` separates planning-supervision from native-execution evidence. It checks the exact source bindings, private/T4 metadata, planning evidence class, immutable manifest, exact 2,400 / 298 / 298 split budget, one-manifest rule, manifest SHA sidecar and split-file hashes. Amatect rights/review checks apply when those records are actually present in the corpus; a planning dataset does not need fabricated native receipts.
+- The Kaggle workflow runs the planning-gate unit tests, checks authenticated visibility in Kaggle's `myPrivate` dataset listing before download, downloads only after that check, then runs the independent source/manifest validator and uploads a receipt. It is a **preflight only** and never submits the kernel or starts training.
+- Push preflight [52729001452](https://github.com/28royalpapi/Next3D/actions/runs/52729001452) completed successfully as a workflow on source head `b165fe5...`; its actual artifact receipt (artifact 18232251261) is **BLOCKED**:
+  - Kaggle authentication: PASS.
+  - Phase 3 private dataset listing: not found; dataset download: not performed.
+  - No manifest was inspected.
+  - `training_submission_allowed=false`, `training_kernel_push_attempted=false`, `gpu_training_started=false`.
+  - Blocking reasons: `PHASE3_DATASET_NOT_FOUND_IN_KAGGLE_MYPRIVATE_LIST` and `PHASE3_DATASET_NOT_VERIFIED_AS_PUBLISHED_AND_PRIVATE`.
+  - Target remains 6,000 Phase 3 planning steps and 22,000 cumulative optimizer steps including prior verified lineage. This receipt is not evidence that training ran.
+- The planning-supervision validator completed all tests successfully on the preceding source checkpoint in run [52729007732](https://github.com/28royalpapi/Next3D/actions/runs/52729007732). The exact `a0c92b0...` planning and Kaggle PR runs were queued/in progress at the latest check; refresh them before declaring their current-head result.
+
+### Source review and dataset admission
+
+- The buildingSMART Duplex four-model audit completed on `a0c92b0...` in [run 52729153741](https://github.com/28royalpapi/Next3D/actions/runs/52729153741), artifact 18232386092. The audit pins the source repository commit and hashes all four original IFC2X3 files; attribution/license are CC BY 4.0. It finds shared Level 1 / Level 2 alignment across the architecture, combined MEP, electrical and rooms/heating models.
+- Its report status is `SOURCE_BYTES_AND_IFC2X3_MODEL_AUDIT_COMPLETE_NOT_TRAINING_ADMITTED`. The combined MEP model contains many flow objects, but the audit reports zero `IfcSystem`, zero `IfcDistributionPort`, and zero `IfcRelConnectsPorts` / `IfcRelConnectsPortToElement` relationships across the examined files. Therefore this source set may support human review of discipline-separated projections, but it is not proof of a connected, coordinated MEP network and must not be admitted as a complete eight-sheet connected MEP training package.
+- The VTT BIM4LCA source archive index completed on exact source checkpoint `a0c92b0...` in [run 52729153689](https://github.com/28royalpapi/Next3D/actions/runs/52729153689). Pinned IFC / WBDG / West Riverside audits were still active or queued at last inspection; do not promote their candidate views to reviewed training examples until their reports and human-review records are checked.
+
+### Evidence boundaries and next actions
+
+1. Refresh PR #25 head and all exact-head checks. Resolve any new real Windows/MCP failure; complete the desktop/shared gateway build, local MCP stdio smoke, AutoCAD 2027 compile and Revit version-matrix compile. A successful build is not installed-host acceptance.
+2. Continue the four-host Windows application acceptance separately: actual app launch, live host discovery, native create/edit/select/undo, verified object read-back, save/close/reopen, and host-specific receipts for AutoCAD, Revit, FreeCAD and BIMCraft.
+3. Publish the separate Phase 3 planning dataset to the authenticated Kaggle account, then pass the exact source binding, manifest, split, image-byte, review, rights and independent-validation gates. Do not submit or consume T4 until the preflight receipt authorizes it and a separate explicit submission action is approved.
+4. Continue source work on complete same-building architecture/electrical/mechanical/ventilation/plumbing packages. Do not infer connected MEP topology from element counts, level alignment or a rendered floor view.
+5. Preserve the separation between `planning_supervision` and `native_execution_evidence`; neither this handoff update nor a green CI run changes native-application acceptance status.
+
