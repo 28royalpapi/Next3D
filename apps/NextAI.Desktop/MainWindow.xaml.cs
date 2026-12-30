@@ -1366,7 +1366,65 @@ public partial class MainWindow : Window
             var paths = new List<ViewportPath>();
             bool isBounds = false;
             bool isPoint = false;
-            if (geometryType == "polyline" &&
+            if (geometryType == "mesh" &&
+                geometry.TryGetProperty("vertices", out JsonElement rawVertices) &&
+                rawVertices.ValueKind == JsonValueKind.Array &&
+                geometry.TryGetProperty("triangles", out JsonElement rawTriangles) &&
+                rawTriangles.ValueKind == JsonValueKind.Array &&
+                rawVertices.GetArrayLength() is >= 3 and <= 50000 &&
+                rawTriangles.GetArrayLength() is >= 1 and <= 100000)
+            {
+                var vertices = new List<ViewportPoint>(rawVertices.GetArrayLength());
+                foreach (JsonElement rawVertex in rawVertices.EnumerateArray())
+                {
+                    if (!TryReadViewportPoint(rawVertex, out ViewportPoint vertex))
+                    {
+                        vertices.Clear();
+                        break;
+                    }
+                    vertices.Add(vertex);
+                }
+                if (vertices.Count != rawVertices.GetArrayLength()) continue;
+
+                var edgeKeys = new HashSet<long>();
+                void AddMeshEdge(int first, int second)
+                {
+                    if (first < 0 || second < 0 || first >= vertices.Count ||
+                        second >= vertices.Count || first == second || paths.Count >= 40000)
+                        return;
+                    int low = Math.Min(first, second);
+                    int high = Math.Max(first, second);
+                    long key = ((long)low << 32) | (uint)high;
+                    if (edgeKeys.Add(key))
+                        paths.Add(new ViewportPath(
+                            new[] { vertices[low], vertices[high] }, false));
+                }
+
+                foreach (JsonElement triangle in rawTriangles.EnumerateArray())
+                {
+                    if (triangle.ValueKind != JsonValueKind.Array ||
+                        triangle.GetArrayLength() != 3 ||
+                        !triangle[0].TryGetInt32(out int a) ||
+                        !triangle[1].TryGetInt32(out int b) ||
+                        !triangle[2].TryGetInt32(out int d))
+                    {
+                        paths.Clear();
+                        break;
+                    }
+                    if (a < 0 || b < 0 || d < 0 ||
+                        a >= vertices.Count || b >= vertices.Count || d >= vertices.Count)
+                    {
+                        paths.Clear();
+                        break;
+                    }
+                    AddMeshEdge(a, b);
+                    AddMeshEdge(b, d);
+                    AddMeshEdge(d, a);
+                    if (paths.Count >= 40000) break;
+                }
+                if (paths.Count == 0) continue;
+            }
+            else if (geometryType == "polyline" &&
                 geometry.TryGetProperty("points", out JsonElement rawPoints) &&
                 rawPoints.ValueKind == JsonValueKind.Array)
             {
