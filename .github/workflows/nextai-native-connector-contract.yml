@@ -396,6 +396,17 @@ jobs:
           }
           if ($sketchGeometry.confirmed_specification.wall_thickness_mm -ne 200 -or $sketchGeometry.requires_human_review -ne $true -or $sketchGeometry.mutation_permitted -ne $false -or $sketchGeometry.native_action_plan_ready -ne $false) { throw "Sketch geometry preview did not preserve review-only mutation safeguards." }
           if ($sketchGeometry.source_image.sha256_format_validated -ne $true -or $sketchGeometry.source_image.source_file_bytes_verified -ne $true) { throw "Sketch preview did not verify that its source hash matches the selected local image." }
+          if ($responses[14].id -ne 15 -or $responses[14].result.structuredContent.properties.schema_version.const -ne "nextai.geometry-design-intent.v1") {
+            throw "Embedded general geometry design contract response is invalid."
+          }
+          $geometryInspection = $responses[15].result.structuredContent
+          if ($responses[15].id -ne 16 -or $responses[15].result.isError -eq $true -or
+              $geometryInspection.status -ne "host_offline_or_stale" -or
+              $geometryInspection.geometry_entity_count -ne 1 -or
+              $geometryInspection.native_mutation_permitted -ne $false) {
+            $geometryDiagnostic = $geometryInspection | ConvertTo-Json -Depth 20 -Compress
+            throw "General geometry design preflight did not validate the CI block and report the offline host safely: $geometryDiagnostic"
+          }
           $executionPlan = $responses[10].result.structuredContent
           if ($responses[10].id -ne 11 -or $responses[10].result.isError -or $executionPlan.schema_version -ne "nextai.building-execution-plan.v1") { throw "Building execution-plan preflight did not return a valid read-only plan." }
           if ($executionPlan.mutation_permitted -ne $false -or $executionPlan.architecture.compiled_payload_json -eq $null) { throw "Building execution-plan preflight did not compile the architectural payload safely." }
