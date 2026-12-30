@@ -656,6 +656,7 @@ internal static class Program
     private sealed record BimCraftCommandInfo(
         string CommandId,
         string Parameters,
+        string ParameterSchema,
         string RegistrationKind,
         bool? Undoable);
 
@@ -697,13 +698,30 @@ internal static class Program
                     if (parameters.Length > 0) break;
                 }
 
+                // Keep the upstream prose parameter description separate from any
+                // optional provider-published JSON Schema. Conflating them would make
+                // a schema fixture erase the live parameter evidence used by the
+                // source-pinned NextAI contract compatibility check.
+                string parameterSchema = "";
+                if (value.TryGetProperty("parameter_schema", out JsonElement schemaNode))
+                {
+                    parameterSchema = schemaNode.ValueKind switch
+                    {
+                        JsonValueKind.String => schemaNode.GetString() ?? "",
+                        JsonValueKind.Object => schemaNode.GetRawText(),
+                        _ => ""
+                    };
+                }
+
                 string registrationKind = GetString(value, "registration_kind");
                 bool? undoable = value.TryGetProperty("undoable", out JsonElement undoNode) &&
                     undoNode.ValueKind is JsonValueKind.True or JsonValueKind.False
                         ? undoNode.GetBoolean()
                         : null;
-                if (parameters.Length > 0 || registrationKind.Length > 0 || undoable.HasValue)
-                    commands[id] = new BimCraftCommandInfo(id, parameters, registrationKind, undoable);
+                if (parameters.Length > 0 || parameterSchema.Length > 0 ||
+                    registrationKind.Length > 0 || undoable.HasValue)
+                    commands[id] = new BimCraftCommandInfo(
+                        id, parameters, parameterSchema, registrationKind, undoable);
             }
 
             foreach (JsonProperty property in value.EnumerateObject())
@@ -766,13 +784,15 @@ internal static class Program
             {
                 bool nativeEdit = string.Equals(command.RegistrationKind, "edit", StringComparison.Ordinal);
                 bool undoable = command.Undoable == true;
-                bool typedParameters = HasJsonObjectParameterSchema(command.Parameters);
+                bool typedParameters = HasJsonObjectParameterSchema(command.ParameterSchema);
                 return new
                 {
                     command_id = command.CommandId,
                     registration_kind = command.RegistrationKind,
                     undoable = command.Undoable,
                     parameter_description = command.Parameters,
+                    parameter_schema_available = typedParameters,
+                    parameter_schema_source = typedParameters ? "live_bimcraft_command_catalogue" : "not_published_by_live_bimcraft_command_catalogue",
                     typed_parameter_schema_available = typedParameters,
                     nextai_local_parameter_contract_available =
                         BimCraftMepCommandContracts.LiveContractCompatible(
@@ -1208,6 +1228,15 @@ internal static class Program
                     BimCraftMepCommandContracts.LiveContractCompatible(
                         command.Parameters, command.RegistrationKind, command.Undoable == true, id));
             });
+        bool bimCraftNativeMepSchemasPublished = host == "bimcraft" &&
+            requestedMep.Length > 0 &&
+            requestedMep.All(discipline =>
+            {
+                string[] supportedRoutes = BimCraftMepCommandContracts.CommandsForDiscipline(discipline);
+                return supportedRoutes.Length > 0 && supportedRoutes.All(id =>
+                    bimCraftCommandsById.TryGetValue(id, out BimCraftCommandInfo? command) &&
+                    HasJsonObjectParameterSchema(command.ParameterSchema));
+            });
         NativeToolInfo? mepSchematicTool = host == "bimcraft"
             ? null
             : live.FirstOrDefault(tool => string.Equals(
@@ -1310,7 +1339,7 @@ internal static class Program
                 all_requested_disciplines_have_nextai_local_parameter_contracts = bimCraftMepExecutionReady,
                 local_parameter_contract_version = BimCraftMepCommandContracts.ContractVersion,
                 local_parameter_contract_source_commit = BimCraftMepCommandContracts.UpstreamCommit,
-                native_server_publishes_per_command_json_schema = false,
+                native_server_publishes_per_command_json_schema = bimCraftNativeMepSchemasPublished,
                 local_contract_validation_before_dry_run = bimCraftMepExecutionReady,
                                 execution_scope = "one_storey_per_discipline_native_route",
                 generic_execute_tool = bimCraftExecuteTool is null ? null : DescribeLiveTool(bimCraftExecuteTool),
