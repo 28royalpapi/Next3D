@@ -94,7 +94,13 @@ public sealed class NextAIExtension : IExtensionApplication
                 availableNativeTools: AutoCADNativeToolDispatcher.BuildLiveTools(),
                 documentId: AutoCADNativeToolDispatcher.ActiveDocumentId(doc),
                 sessionId: AutoCADNativeToolDispatcher.SessionId);
-            if (doc is null) return;
+            if (doc is null)
+            {
+                NativeGeometrySnapshotStore.Clear("autocad");
+                return;
+            }
+            try { AutoCADNativeToolDispatcher.PublishGeometrySnapshot(doc); }
+            catch { /* A failed read-only snapshot must never interrupt AutoCAD or native action polling. */ }
 
             // Native typed actions have their own queue and receipt lifecycle. The
             // existing floor-plan queue remains intact and is processed afterwards.
