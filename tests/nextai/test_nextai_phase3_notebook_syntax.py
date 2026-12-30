@@ -13,7 +13,7 @@ NOTEBOOK = (
     / "kaggle-operator-phase3-6000"
     / "nextai_phase3_native_operator_6000.ipynb"
 )
-EXPECTED_SOURCE_COMMIT = "f414b49784bb22a80342b2c1b6b8c3d05de3eb77"
+EXPECTED_SOURCE_COMMIT = "2ac3289fdf073fbd94a5970f46fae6d0dbad81c7"
 
 
 def cell_source(notebook: dict, index: int) -> str:
@@ -134,8 +134,15 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         self.assertIn('"checkout", "--detach", "FETCH_HEAD"', cell3)
         self.assertIn("PLANNING_MANIFEST_BUILDER", cell3)
         self.assertIn("PLANNING_NESTED_CONTRACTS", cell3)
+        self.assertIn("STRUCTURAL_REQUEST_VALIDATOR", cell3)
+        self.assertIn("STRUCTURAL_RESULT_VALIDATOR", cell3)
+        self.assertIn("structural_calculation_result.v1.schema.json", cell3)
+        self.assertIn("structural_code_profiles.v1.json", cell3)
         self.assertIn("PHASE3_NESTED_NATIVE_TOOL_CONTRACT_REGISTRY=PASS", cell3)
         self.assertIn("test_phase3_action_plan_dataset.py", cell3)
+        self.assertIn("test_phase3_structural_orchestration.py", cell3)
+        self.assertIn("test_phase3_structural_calculation_result.py", cell3)
+        self.assertIn("test_phase3_30000_candidate.py", cell3)
         self.assertNotIn("SOURCE_BRANCH =", cell3)
 
     def test_training_profile_keeps_six_thousand_step_planning_budget_separate(self):
