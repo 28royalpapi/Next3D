@@ -944,27 +944,40 @@ public partial class MainWindow : Window
 
 
     private sealed record ViewportPoint(double X, double Y, double Z);
+    private sealed record ViewportPath(IReadOnlyList<ViewportPoint> Points, bool Closed);
     private sealed record ViewportPrimitive(
         string NativeObjectId,
         string NativeType,
         string Label,
-        string GeometryType,
-        List<ViewportPoint> Points,
-        bool Closed,
-        double Radius,
-        ViewportPoint Center);
+        bool IsBounds,
+        List<ViewportPath> Paths);
 
     private string? _selectedNativeObjectId;
     private string? _selectedNativeHostId;
     private string? _selectedNativeDocumentId;
+    private bool _nativeViewportIsometric;
 
     private void NativeViewportSurface_SizeChanged(object sender, SizeChangedEventArgs e)
         => RefreshNativeViewport();
 
+    private void NativeViewportModeToggle_Checked(object sender, RoutedEventArgs e)
+    {
+        _nativeViewportIsometric = true;
+        NativeViewportModeToggle.Content = "PLAN VIEW";
+        RefreshNativeViewport();
+    }
+
+    private void NativeViewportModeToggle_Unchecked(object sender, RoutedEventArgs e)
+    {
+        _nativeViewportIsometric = false;
+        NativeViewportModeToggle.Content = "3D VIEW";
+        RefreshNativeViewport();
+    }
+
     private static bool TryReadViewportPoint(JsonElement value, out ViewportPoint point)
     {
         point = new ViewportPoint(0, 0, 0);
-        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() < 2)
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() < 2 || value.GetArrayLength() > 3)
             return false;
         double x = value[0].GetDouble();
         double y = value[1].GetDouble();
@@ -973,6 +986,16 @@ public partial class MainWindow : Window
             return false;
         point = new ViewportPoint(x, y, z);
         return true;
+    }
+
+    private Point ProjectViewportPoint(ViewportPoint point, double mmPerUnit)
+    {
+        double x = point.X * mmPerUnit;
+        double y = point.Y * mmPerUnit;
+        double z = point.Z * mmPerUnit;
+        return _nativeViewportIsometric
+            ? new Point((x - y) * 0.8660254037844386, (x + y) * 0.5 - z)
+            : new Point(x, y);
     }
 
     private void RefreshNativeViewport()
@@ -1010,48 +1033,64 @@ public partial class MainWindow : Window
             _selectedNativeDocumentId = null;
             _assistant?.ClearNativeSelectionContext();
         }
+
         double mmPerUnit = root.TryGetProperty("millimeters_per_unit", out JsonElement unitNode)
             ? unitNode.GetDouble() : 1.0;
         if (!double.IsFinite(mmPerUnit) || mmPerUnit <= 0)
             return;
 
         var primitives = new List<ViewportPrimitive>();
-        double minX = double.PositiveInfinity, minY = double.PositiveInfinity;
-        double maxX = double.NegativeInfinity, maxY = double.NegativeInfinity;
         if (!root.TryGetProperty("objects", out JsonElement objects) || objects.ValueKind != JsonValueKind.Array)
             return;
 
         foreach (JsonElement item in objects.EnumerateArray())
         {
+            if (primitives.Count >= 20000) break;
+            if (item.TryGetProperty("visible", out JsonElement visibleNode) &&
+                visibleNode.ValueKind == JsonValueKind.False)
+                continue;
             if (!item.TryGetProperty("geometry", out JsonElement geometry) || geometry.ValueKind != JsonValueKind.Object)
                 continue;
+
             string geometryType = ReadSnapshotString(geometry, "type");
             string nativeId = ReadSnapshotString(item, "native_object_id");
             string nativeType = ReadSnapshotString(item, "native_type");
             string label = ReadSnapshotString(item, "label");
             if (nativeId.Length == 0) continue;
 
-            var points = new List<ViewportPoint>();
-            bool closed = false;
-            double radius = 0;
-            ViewportPoint center = new(0, 0, 0);
+            var paths = new List<ViewportPath>();
+            bool isBounds = false;
             if (geometryType == "polyline" &&
                 geometry.TryGetProperty("points", out JsonElement rawPoints) &&
                 rawPoints.ValueKind == JsonValueKind.Array)
             {
+                var points = new List<ViewportPoint>();
                 foreach (JsonElement rawPoint in rawPoints.EnumerateArray())
                     if (TryReadViewportPoint(rawPoint, out ViewportPoint point))
                         points.Add(point);
-                closed = geometry.TryGetProperty("closed", out JsonElement closedNode) &&
+                if (points.Count < 2) continue;
+                bool closed = geometry.TryGetProperty("closed", out JsonElement closedNode) &&
                     closedNode.ValueKind == JsonValueKind.True;
+                paths.Add(new ViewportPath(points, closed));
             }
             else if (geometryType == "circle" &&
                 geometry.TryGetProperty("center", out JsonElement rawCenter) &&
-                TryReadViewportPoint(rawCenter, out center) &&
+                TryReadViewportPoint(rawCenter, out ViewportPoint center) &&
                 geometry.TryGetProperty("radius", out JsonElement rawRadius))
             {
-                radius = rawRadius.GetDouble();
+                double radius = rawRadius.GetDouble();
                 if (!double.IsFinite(radius) || radius <= 0) continue;
+                var circlePoints = new List<ViewportPoint>();
+                const int segments = 48;
+                for (int i = 0; i < segments; i++)
+                {
+                    double angle = 2.0 * Math.PI * i / segments;
+                    circlePoints.Add(new ViewportPoint(
+                        center.X + radius * Math.Cos(angle),
+                        center.Y + radius * Math.Sin(angle),
+                        center.Z));
+                }
+                paths.Add(new ViewportPath(circlePoints, true));
             }
             else if (geometryType == "bounds" &&
                 geometry.TryGetProperty("min", out JsonElement rawMin) &&
@@ -1059,47 +1098,51 @@ public partial class MainWindow : Window
                 TryReadViewportPoint(rawMin, out ViewportPoint boxMin) &&
                 TryReadViewportPoint(rawMax, out ViewportPoint boxMax))
             {
-                points.Add(new ViewportPoint(boxMin.X, boxMin.Y, boxMin.Z));
-                points.Add(new ViewportPoint(boxMax.X, boxMin.Y, boxMin.Z));
-                points.Add(new ViewportPoint(boxMax.X, boxMax.Y, boxMax.Z));
-                points.Add(new ViewportPoint(boxMin.X, boxMax.Y, boxMax.Z));
-                closed = true;
-                geometryType = "polyline";
+                var bottom = new[]
+                {
+                    new ViewportPoint(boxMin.X, boxMin.Y, boxMin.Z),
+                    new ViewportPoint(boxMax.X, boxMin.Y, boxMin.Z),
+                    new ViewportPoint(boxMax.X, boxMax.Y, boxMin.Z),
+                    new ViewportPoint(boxMin.X, boxMax.Y, boxMin.Z)
+                };
+                var top = new[]
+                {
+                    new ViewportPoint(boxMin.X, boxMin.Y, boxMax.Z),
+                    new ViewportPoint(boxMax.X, boxMin.Y, boxMax.Z),
+                    new ViewportPoint(boxMax.X, boxMax.Y, boxMax.Z),
+                    new ViewportPoint(boxMin.X, boxMax.Y, boxMax.Z)
+                };
+                paths.Add(new ViewportPath(bottom, true));
+                paths.Add(new ViewportPath(top, true));
+                for (int i = 0; i < 4; i++)
+                    paths.Add(new ViewportPath(new[] { bottom[i], top[i] }, false));
+                isBounds = true;
             }
             else
             {
                 continue;
             }
 
-            if (geometryType == "polyline" && points.Count < 2) continue;
-            primitives.Add(new ViewportPrimitive(nativeId, nativeType, label, geometryType,
-                points, closed, radius, center));
-            if (geometryType == "polyline")
-            {
-                foreach (ViewportPoint point in points)
-                {
-                    minX = Math.Min(minX, point.X * mmPerUnit);
-                    maxX = Math.Max(maxX, point.X * mmPerUnit);
-                    minY = Math.Min(minY, point.Y * mmPerUnit);
-                    maxY = Math.Max(maxY, point.Y * mmPerUnit);
-                }
-            }
-            else
-            {
-                minX = Math.Min(minX, (center.X - radius) * mmPerUnit);
-                maxX = Math.Max(maxX, (center.X + radius) * mmPerUnit);
-                minY = Math.Min(minY, (center.Y - radius) * mmPerUnit);
-                maxY = Math.Max(maxY, (center.Y + radius) * mmPerUnit);
-            }
+            primitives.Add(new ViewportPrimitive(nativeId, nativeType, label, isBounds, paths));
         }
 
-        if (primitives.Count == 0 || !double.IsFinite(minX) || !double.IsFinite(minY) ||
-            !double.IsFinite(maxX) || !double.IsFinite(maxY))
+        var allProjected = new List<Point>();
+        foreach (ViewportPrimitive primitive in primitives)
+        {
+            IEnumerable<ViewportPath> activePaths = !_nativeViewportIsometric && primitive.IsBounds
+                ? primitive.Paths.Take(1)
+                : primitive.Paths;
+            foreach (ViewportPath path in activePaths)
+                foreach (ViewportPoint point in path.Points)
+                    allProjected.Add(ProjectViewportPoint(point, mmPerUnit));
+        }
+
+        if (allProjected.Count == 0)
         {
             NativeViewportSurface.Children.Add(new TextBlock
             {
                 Text = "Connected to " + hostId + " · " + documentId +
-                    "\nThe host published a snapshot, but it contains no supported visible geometry primitives.",
+                    "\nThe host published a snapshot, but it contains no supported geometry primitives.",
                 Foreground = new SolidColorBrush(Color.FromRgb(145, 165, 183)),
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
@@ -1108,9 +1151,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        double minX = allProjected.Min(point => point.X);
+        double minY = allProjected.Min(point => point.Y);
+        double maxX = allProjected.Max(point => point.X);
+        double maxY = allProjected.Max(point => point.Y);
         double width = NativeViewportSurface.ActualWidth;
         double height = NativeViewportSurface.ActualHeight;
-        const double padding = 42;
+        const double padding = 48;
         double rangeX = Math.Max(1, maxX - minX);
         double rangeY = Math.Max(1, maxY - minY);
         double scale = Math.Min((width - padding * 2) / rangeX, (height - padding * 2) / rangeY);
@@ -1118,48 +1165,40 @@ public partial class MainWindow : Window
         double drawnHeight = rangeY * scale;
         double offsetX = (width - drawnWidth) / 2.0;
         double offsetY = (height - drawnHeight) / 2.0;
-        Point ToCanvas(ViewportPoint point) => new(
-            offsetX + (point.X * mmPerUnit - minX) * scale,
-            height - offsetY - (point.Y * mmPerUnit - minY) * scale);
+
+        Point ToCanvas(ViewportPoint point)
+        {
+            Point projected = ProjectViewportPoint(point, mmPerUnit);
+            return new Point(
+                offsetX + (projected.X - minX) * scale,
+                height - offsetY - (projected.Y - minY) * scale);
+        }
 
         foreach (ViewportPrimitive primitive in primitives)
         {
             bool selected = string.Equals(_selectedNativeObjectId, primitive.NativeObjectId, StringComparison.Ordinal) &&
-                    string.Equals(_selectedNativeHostId, hostId, StringComparison.Ordinal) &&
-                    string.Equals(_selectedNativeDocumentId, documentId, StringComparison.Ordinal);
+                string.Equals(_selectedNativeHostId, hostId, StringComparison.Ordinal) &&
+                string.Equals(_selectedNativeDocumentId, documentId, StringComparison.Ordinal);
             Brush stroke = selected ? Brushes.White : Brushes.LightSkyBlue;
-            if (primitive.GeometryType == "polyline")
+            IEnumerable<ViewportPath> activePaths = !_nativeViewportIsometric && primitive.IsBounds
+                ? primitive.Paths.Take(1)
+                : primitive.Paths;
+            foreach (ViewportPath path in activePaths)
             {
-                var shape = new Polyline
+                var points = new PointCollection(path.Points.Select(ToCanvas));
+                if (path.Closed && points.Count >= 3)
+                    points.Add(points[0]);
+                var shape = new System.Windows.Shapes.Polyline
                 {
-                    Points = new PointCollection(primitive.Points.Select(ToCanvas)),
+                    Points = points,
                     Stroke = stroke,
                     StrokeThickness = selected ? 2.8 : 1.2,
                     Fill = Brushes.Transparent,
                     Tag = primitive.NativeObjectId,
-                    ToolTip = primitive.Label + "\n" + primitive.NativeType + "\nNative ID: " + primitive.NativeObjectId
+                    ToolTip = primitive.Label + "\n" + primitive.NativeType +
+                        "\nNative ID: " + primitive.NativeObjectId +
+                        (primitive.IsBounds ? "\nNative element bounds" : "")
                 };
-                if (primitive.Closed && shape.Points.Count >= 3)
-                    shape.Points.Add(shape.Points[0]);
-                shape.MouseLeftButtonDown += NativeViewportShape_MouseLeftButtonDown;
-                NativeViewportSurface.Children.Add(shape);
-            }
-            else if (primitive.GeometryType == "circle")
-            {
-                Point center = ToCanvas(primitive.Center);
-                double diameter = primitive.Radius * mmPerUnit * scale * 2.0;
-                var shape = new Ellipse
-                {
-                    Width = diameter,
-                    Height = diameter,
-                    Stroke = stroke,
-                    StrokeThickness = selected ? 2.8 : 1.2,
-                    Fill = Brushes.Transparent,
-                    Tag = primitive.NativeObjectId,
-                    ToolTip = primitive.Label + "\n" + primitive.NativeType + "\nNative ID: " + primitive.NativeObjectId
-                };
-                Canvas.SetLeft(shape, center.X - diameter / 2.0);
-                Canvas.SetTop(shape, center.Y - diameter / 2.0);
                 shape.MouseLeftButtonDown += NativeViewportShape_MouseLeftButtonDown;
                 NativeViewportSurface.Children.Add(shape);
             }
@@ -1168,7 +1207,9 @@ public partial class MainWindow : Window
         var viewportTitle = new TextBlock
         {
             Text = hostId.ToUpperInvariant() + "  ·  " + documentId + "  ·  " +
-                primitives.Count.ToString(CultureInfo.InvariantCulture) + " native geometry records  ·  XY projection",
+                primitives.Count.ToString(CultureInfo.InvariantCulture) + " native geometry records  ·  " +
+                (_nativeViewportIsometric ? "AXONOMETRIC 3D PROJECTION" : "PLAN XY PROJECTION") +
+                "  ·  read-only view",
             Foreground = new SolidColorBrush(Color.FromRgb(150, 174, 193)),
             FontSize = 10,
             Background = new SolidColorBrush(Color.FromArgb(210, 8, 15, 23)),
@@ -1178,11 +1219,14 @@ public partial class MainWindow : Window
         Canvas.SetTop(viewportTitle, 10);
         NativeViewportSurface.Children.Add(viewportTitle);
 
-        if (!string.IsNullOrWhiteSpace(_selectedNativeObjectId))
+        if (!string.IsNullOrWhiteSpace(_selectedNativeObjectId) &&
+            string.Equals(_selectedNativeHostId, hostId, StringComparison.Ordinal) &&
+            string.Equals(_selectedNativeDocumentId, documentId, StringComparison.Ordinal))
         {
             var selectedLabel = new TextBlock
             {
-                Text = "Selected native object: " + _selectedNativeObjectId + "  ·  click another object to change selection",
+                Text = "Selected native object: " + _selectedNativeObjectId +
+                    "  ·  selection is routed to the host; edits still require approval",
                 Foreground = Brushes.WhiteSmoke,
                 FontSize = 10,
                 Background = new SolidColorBrush(Color.FromArgb(210, 8, 15, 23)),
