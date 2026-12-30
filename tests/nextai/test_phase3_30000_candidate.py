@@ -69,7 +69,7 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
         )
         self.assertEqual(rules["bungalow"]["storeys_above_ground"], 0)
         self.assertIn(
-            "No intermediate suspended floor slab",
+            "no invented intermediate suspended floor slab",
             rules["bungalow"]["required_understanding"][3],
         )
         self.assertEqual(
