@@ -316,7 +316,7 @@ internal static class Program
                 description =
                     "Accept a complete nextai.building-model-intent.v1 design, validate its levels, floor plans, dimensions, uncertainty register, stair coordination and host limitations, " +
                     "translate it into the selected native host's multi-storey payload, then submit one approval-gated native create_floor_plan action. " +
-                    "Host modes: AutoCAD editable 2D storey-plan sets and 2D stair details; Revit native multi-storey levels/walls/Rooms/hosted openings plus optional floor slabs, slab voids/stair wells and flat/gable footprint roofs in three_dimensional_massing mode, with 2D stair details only; FreeCAD native 3D multi-storey walls/slabs/voids/stairs/roof; BIMCraft native command script for levels/walls/floors/rooms/openings/stairs/slab holes/flat or gable roofs (confirmed stair run_path required). " +
+                    "Host modes: AutoCAD editable 2D storey-plan sets and 2D stair details; Revit native multi-storey levels/walls/Rooms/hosted openings plus optional floor slabs, slab voids/stair wells and flat/gable footprint roofs in three_dimensional_massing mode. The Revit building compiler still emits 2D stair plan details, while a separate live revit.create_stair action creates native straight or dog-leg 3D stair runs after the base/top levels exist; FreeCAD native 3D multi-storey walls/slabs/voids/stairs/roof; BIMCraft native command script for levels/walls/floors/rooms/openings/stairs/slab holes/flat or gable roofs (confirmed stair run_path required). " +
                     "MEP is proposed separately and is not yet verified as coordinated or engineering-solved. Unknown or assumed critical values must be clarified first. It never bypasses local Windows approval.",
                 inputSchema = new
                 {
@@ -1959,7 +1959,7 @@ internal static class Program
                 throw new InvalidDataException("The current Revit architectural builder does not create these requested MEP/equipment objects: " + string.Join(", ", unsupported));
             if (mode == "three_dimensional_massing" &&
                 (!objects.Contains("floor_slabs") || !objects.Contains("slab_openings") || !objects.Contains("roof")))
-                throw new InvalidDataException("Revit three_dimensional_massing currently requires explicit floor_slabs, slab_openings and roof intent. Stair solids remain unsupported; the native stair output is a coordinated 2D plan detail.");
+                throw new InvalidDataException("Revit three_dimensional_massing currently requires explicit floor_slabs, slab_openings and roof intent. The building compiler emits 2D stair plan details; after the base/top levels exist, a separate approved revit.create_stair action can create native straight or dog-leg 3D stair runs.");
         }
         else if (host is "freecad" or "bimcraft")
         {
