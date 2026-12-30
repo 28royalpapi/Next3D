@@ -3,12 +3,15 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 from pathlib import Path
+import sys
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
 DISPATCHER_PATH = ROOT / "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py"
 BUILDER_PATH = ROOT / "adapters/freecad/NextAIWorkbench/mep_native_builder.py"
+if str(BUILDER_PATH.parent) not in sys.path:
+    sys.path.insert(0, str(BUILDER_PATH.parent))
 
 SPEC = importlib.util.spec_from_file_location("nextai_freecad_native_dispatcher", DISPATCHER_PATH)
 DISPATCHER = importlib.util.module_from_spec(SPEC)
