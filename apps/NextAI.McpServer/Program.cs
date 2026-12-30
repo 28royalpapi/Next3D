@@ -2559,6 +2559,7 @@ internal static class Program
 
         var prepared = new List<object>();
         var summaries = new List<string>();
+        int totalArgumentCharacters = 0;
         int index = 0;
         foreach (JsonElement action in actions.EnumerateArray())
         {
@@ -2595,6 +2596,9 @@ internal static class Program
                 schema.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("The live tool has no typed input schema: " + toolId);
             HostHandoffStore.ValidateNativeToolArguments(arguments, schema);
+            totalArgumentCharacters += arguments.GetRawText().Length;
+            if (totalArgumentCharacters > 256 * 1024)
+                throw new InvalidDataException("The complete native drawing sequence exceeds the 256 KB typed-argument limit.");
 
             prepared.Add(new
             {
