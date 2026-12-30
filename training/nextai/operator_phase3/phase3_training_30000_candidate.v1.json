@@ -535,7 +535,8 @@
       "candidate_specific_sft_builder_for_all_11_task_families": "NOT_YET_IMPLEMENTED",
       "external_result_to_host_specific_structural_detail_action_plan_training": "NOT_YET_CONNECTED",
       "candidate_kaggle_notebook_and_resume_receipt": "NOT_YET_IMPLEMENTED",
-      "reviewed_source_records_and_images": "NOT_YET_ASSEMBLED"
+      "reviewed_source_records_and_images": "NOT_YET_ASSEMBLED",
+      "multi_discipline_code_basis_contract": "IMPLEMENTED_SCHEMA_REGISTRY_AND_VALIDATOR; SFT_INTEGRATION_NOT_YET_IMPLEMENTED"
     },
     "evidence_boundary": [
       "The structural result validator checks source/request/provider/code/member binding and completeness; it does not prove mathematical engineering correctness.",
@@ -548,7 +549,35 @@
       "Implement candidate-specific validation and SFT conversion for all task families and split quotas.",
       "Collect and human-review source drawing groups, code-specific worked examples and rights/usage clearances.",
       "Create a separate candidate notebook with exact Phase 2 lineage, clean checkpoint/resume and T4 timed-throughput tests.",
-      "Pass Kaggle private dataset lookup, download, full manifest validation and GPU preflight before any training push."
+      "Pass Kaggle private dataset lookup, download, full manifest validation and GPU preflight before any training push.",
+      "Bind the multi-discipline code-basis contract into all candidate SFT tasks and verify project-selected clauses/editions for architecture, electrical, plumbing, HVAC and mechanical work."
+    ]
+  },
+  "code_basis_policy": {
+    "registry": "training/nextai/operator_phase3/engineering_discipline_code_profiles.v1.json",
+    "schema": "training/nextai/operator_phase3/engineering_discipline_code_basis.v1.schema.json",
+    "validator": "training/nextai/operator_phase3/validate_engineering_discipline_code_basis.py",
+    "scope": [
+      "architecture",
+      "structural",
+      "electrical",
+      "plumbing",
+      "hvac",
+      "mechanical_building_services",
+      "mechanical_component",
+      "fire_life_safety",
+      "accessibility",
+      "building_energy"
+    ],
+    "selection_rule": "Project jurisdiction, local authority/utility requirements and project specifications must determine each discipline's exact standard title, edition, amendments and National Annex/local adoption. No universal or remembered-code default.",
+    "formula_rule": "Every formula or design method used by an external solver or a drawing rule must cite the exact standard, edition, clause, source hash, symbols, input/output units, assumptions and applicability.",
+    "stale_code_rule": "A previous or familiar edition is not automatically valid. Transition/withdrawn/legacy status requires authority confirmation and documented project justification.",
+    "missing_basis_disposition": "REQUIRES_CLARIFICATION_NO_CODE_COMPLIANCE_CLAIM",
+    "boundaries": [
+      "NextAI may identify and validate code references and completeness.",
+      "NextAI does not invent equations or substitute an old edition.",
+      "Numerical safety-critical design calculations remain with the selected external solver and independent professional review.",
+      "The code-basis validator does not certify compliance and never authorizes native mutation."
     ]
   }
 }
