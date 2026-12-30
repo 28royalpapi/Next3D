@@ -85,7 +85,7 @@ def base_request() -> dict:
         "confirmed load schedule and combinations",
     }
     return {
-        "schema_version": "nextai.phase3.structural-calculation-request.v1",
+        "schema_version": "nextai.phase3.structural-calculation-request.v2",
         "request_id": "REQ-BUNGALOW-001",
         "request_status": "requires_clarification",
         "project_context": {
@@ -93,6 +93,8 @@ def base_request() -> dict:
             "jurisdiction": "Nigeria",
             "building_type": "bungalow",
             "storey_count": 1,
+            "storeys_above_ground": 0,
+            "occupied_floor_level_ids": ["L00"],
             "occupancy_or_use": "single-family residence",
             "structural_system": "reinforced_concrete_frame",
             "units": "mm",
