@@ -73,6 +73,13 @@ class BimCraftMepCommandContractTests(unittest.TestCase):
         self.assertIn("GetManifestResourceStream", self.contracts)
         self.assertIn("Registry.Value.RootElement", self.contracts)
 
+    def test_multistorey_mep_units_read_canonical_building_intent_level_identity(self):
+        self.assertIn('TryGetProperty("id", out JsonElement idNode)', self.mcp)
+        self.assertIn('TryGetProperty("name", out JsonElement nameNode)', self.mcp)
+        self.assertIn('TryGetProperty("level_id", out JsonElement compiledIdNode)', self.mcp)
+        self.assertIn('TryGetProperty("level_name", out JsonElement compiledNameNode)', self.mcp)
+        self.assertIn('execution_unit_id = $"{level.LevelId}-{discipline}-mep"', self.mcp)
+
     def test_bimcraft_network_and_engineering_sizing_are_not_claimed(self):
         safety = self.registry["safety"]
         limitations = self.registry["limitations"]
