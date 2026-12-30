@@ -31,7 +31,7 @@ class FreeCADMepRoute3DTests(unittest.TestCase):
 
     def test_native_pipe_and_duct_profiles_are_extruded_along_explicit_3d_segments(self):
         start = self.dispatcher.index('if tool_id == "freecad.create_mep_route_3d":')
-        end = self.dispatcher.index('if tool_id == "freecad.apply_part_feature":', start)
+        end = self.dispatcher.index('if tool_id == "freecad.create_primitive_solid":', start)
         implementation = self.dispatcher[start:end]
         self.assertIn("Part.makeCircle(outer_radius, start_point, direction)", implementation)
         self.assertIn("Part.makeCircle(inner_radius, start_point, direction)", implementation)
