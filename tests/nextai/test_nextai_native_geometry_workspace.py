@@ -133,6 +133,8 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("ValidateNativeActionAgainstLiveTools(action, projectContext)", designer)
         self.assertIn("NativeActionSequenceJson", designer)
         self.assertIn("ExecuteNativeActionSequenceAsync", self.window)
+        self.assertIn("Select exactly one mutation path per response", designer)
+        self.assertIn("must be a separate mutation response", designer)
         self.assertIn("HostHandoffStore.ValidateNativeToolArguments(arguments, schema)", self.window)
         self.assertIn("MonitorNativeActionReceiptAsync(requestId, control, activeHost.Name)", self.window)
         self.assertIn("active host version, document or session changed during the sequence", self.window)
