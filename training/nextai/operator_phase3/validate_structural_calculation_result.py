@@ -1,0 +1,193 @@
+"""Validate external structural calculations before NextAI may prepare drawing plans.
+
+This validator checks binding, provenance, coverage and completeness. It does not
+recalculate, certify or independently prove the engineering correctness of results.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator
+
+HERE = Path(__file__).resolve().parent
+RESULT_SCHEMA_PATH = HERE / "structural_calculation_result.v1.schema.json"
+REQUEST_VALIDATOR_PATH = HERE / "validate_structural_orchestration.py"
+
+
+def _canonical(value: Any) -> bytes:
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
+
+
+def _sha(value: Any) -> str:
+    return hashlib.sha256(_canonical(value)).hexdigest()
+
+
+def _fail(message: str) -> None:
+    raise ValueError(message)
+
+
+def validate_structural_calculation_result(
+    result: dict[str, Any],
+    request: dict[str, Any],
+) -> dict[str, Any]:
+    """Return PASS only for a complete, source-bound and independently approved result.
+
+    PASS permits preparation of a host-specific drawing action plan only. It never
+    grants native mutation or execution permission.
+    """
+    schema = json.loads(RESULT_SCHEMA_PATH.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    errors = sorted(Draft202012Validator(schema).iter_errors(result), key=lambda item: list(item.path))
+    if errors:
+        _fail("structural calculation result schema failed: " + "; ".join(e.message for e in errors[:10]))
+
+    binding = result["request_binding"]
+    source = request["source_model_context"]
+    project = request["project_context"]
+    if binding["request_id"] != request["request_id"]:
+        _fail("result request_id does not match the exact external calculation request")
+    if binding["project_id"] != project["project_id"]:
+        _fail("result project_id does not match the structural request")
+    if binding["document_sha256"] != source["document_sha256"]:
+        _fail("result document hash does not match the native source model")
+    if binding["drawing_bundle_sha256"] != source["drawing_bundle_sha256"]:
+        _fail("result drawing-bundle hash does not match the reviewed source sheets")
+    if binding["request_sha256"] != _sha(request):
+        _fail("result request hash does not match the exact request payload")
+
+    provider = request["external_provider"]
+    run = result["provider_run"]
+    if provider.get("status") != "selected" or run["provider_id"] != provider.get("provider_id") or run["model_id"] != provider.get("model_id"):
+        _fail("calculation response provider/model does not match the user-selected external model")
+    basis = request["design_basis"]
+    returned_basis = result["design_basis"]
+    for key in ("code_profile_id", "standard_title", "edition", "national_annex_id"):
+        if returned_basis.get(key) != basis.get(key):
+            _fail("external result code basis differs from the exact project request: " + key)
+
+    elements = {item["element_id"]: item for item in request["element_inventory"]}
+    expected: dict[tuple[str, str], dict[str, Any]] = {}
+    for calculation in request["requested_calculations"]:
+        for element_id in calculation["element_ids"]:
+            key = (calculation["calculation_id"], element_id)
+            if key in expected:
+                _fail("request contains a duplicate calculation/member pair: " + repr(key))
+            expected[key] = calculation
+
+    observed: dict[tuple[str, str], dict[str, Any]] = {}
+    for member in result["member_results"]:
+        key = (member["calculation_id"], member["element_id"])
+        if key not in expected:
+            _fail("external result contains an unrequested or unknown member: " + repr(key))
+        if key in observed:
+            _fail("external result repeats a calculation/member pair: " + repr(key))
+        source_element = elements.get(member["element_id"])
+        if source_element is None:
+            _fail("external result references an element absent from the source inventory")
+        if member["element_type"] != source_element["element_type"]:
+            _fail("external result element type differs from the source inventory: " + member["element_id"])
+        if member["level_id"] != source_element["level_id"]:
+            _fail("external result level differs from the source inventory: " + member["element_id"])
+        if member["result_status"] != "complete":
+            _fail("external calculation is incomplete or failed for member " + member["element_id"])
+        if not member["units"].strip():
+            _fail("external calculation has no units for member " + member["element_id"])
+
+        required_outputs = set(expected[key]["required_outputs"])
+        supplied_outputs = set(member["provided_outputs"])
+        absent_outputs = required_outputs - supplied_outputs
+        if absent_outputs:
+            _fail(
+                "external result omits requested outputs for " + member["element_id"] + ": "
+                + ", ".join(sorted(absent_outputs))
+            )
+        checks = member["design_checks"]
+        if not checks or any(check["result_status"] != "pass" for check in checks):
+            _fail("failed or unchecked design check blocks drawing translation for " + member["element_id"])
+
+        detail = member["reinforcement_detailing"]
+        if detail["cover_mm"] <= 0 or not detail["anchorage_and_lap_details"]:
+            _fail("reinforcement cover, anchorage or lap details are incomplete for " + member["element_id"])
+        if not detail["section_detail_ids"] or not detail["bar_schedule_ids"]:
+            _fail("member sections/details or bar schedule references are missing for " + member["element_id}")
+
+        element_type = member["element_type"]
+        main_bars = detail["main_bar_groups"]
+        distribution_bars = detail["distribution_bar_groups"]
+        links = detail["shear_link_tie_groups"]
+        if element_type in {"beam", "column"} and not main_bars:
+            _fail("main reinforcement bars are missing for " + member["element_id"])
+        if element_type == "beam":
+            faces = {bar["face"] for bar in main_bars}
+            if not {"top", "bottom"}.issubset(faces) or not links:
+                _fail("beam top/bottom bars and shear links/stirrups are required for " + member["element_id"])
+        if element_type == "column":
+            if not links or not any(item["link_type"] in {"column_tie", "confinement_link"} for item in links):
+                _fail("column main bars and ties/confinement links are required for " + member["element_id"])
+        if element_type in {"ground_bearing_slab", "suspended_floor_slab", "roof_slab"}:
+            if not main_bars or not distribution_bars:
+                _fail("slab main and distribution reinforcement groups are required for " + member["element_id"])
+        structural_role = str(member.get("structural_role") or "").lower()
+        if "cantilever" in structural_role:
+            cantilever = detail.get("cantilever_detail")
+            if not cantilever:
+                _fail("cantilever support, backspan, anchorage and deflection reference are required for " + member["element_id"])
+            if not any("deflection" in check["description"].lower() for check in checks):
+                _fail("cantilever deflection/serviceability check is missing for " + member["element_id"])
+        observed[key] = member
+
+    missing = set(expected) - set(observed)
+    if missing:
+        _fail("external result omits requested structural members: " + ", ".join(f"{a}/{b}" for a, b in sorted(missing)))
+
+    bar_marks: set[str] = set()
+    known_elements = set(elements)
+    for bar in result["drawing_package"]["bar_bending_schedule"]:
+        if bar["element_id"] not in known_elements:
+            _fail("bar-bending schedule references an element not in the source request")
+        if bar["bar_mark"] in bar_marks:
+            _fail("bar-bending schedule contains duplicate bar marks")
+        bar_marks.add(bar["bar_mark"])
+
+    required_sheets = {
+        "structural_foundation_plan",
+        "structural_column_layout",
+        "structural_beam_framing_plan",
+        "structural_slab_layout",
+        "structural_sections_and_details",
+    }
+    sheet_register = result["drawing_package"]["sheet_register"]
+    sheet_status = {item["sheet_type"]: item for item in sheet_register}
+    for sheet_type in required_sheets:
+        item = sheet_status.get(sheet_type)
+        if item is None:
+            _fail("structural drawing package lacks sheet-register entry: " + sheet_type)
+        if item["status"] == "not_applicable" and not item.get("not_applicable_reason"):
+            _fail("not-applicable structural sheet requires an explicit reason: " + sheet_type)
+    if result["result_status"] != "complete_and_independently_reviewed":
+        _fail("external calculation result is not marked complete and independently reviewed")
+    review = result["independent_review"]
+    if review["status"] != "approved":
+        _fail("independent engineer review is not approved")
+    if not review.get("review_artifact_sha256"):
+        _fail("independent engineer review evidence is not hash-bound")
+    if result["native_mutation_permitted"] is not False or result["native_execution_authorized"] is not False:
+        _fail("a calculation result must never authorize native mutation or execution")
+
+    return {
+        "status": "PASS",
+        "request_id": request["request_id"],
+        "result_id": result["result_id"],
+        "member_result_count": len(observed),
+        "bar_mark_count": len(bar_marks),
+        "independent_review": "APPROVED_HASH_BOUND",
+        "drawing_plan_preparation_permitted": True,
+        "native_mutation_permitted": False,
+        "native_execution_authorized": False,
+        "local_structural_calculation_performed": False,
+    }
