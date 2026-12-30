@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using System.Windows.Shapes;
@@ -1247,9 +1248,102 @@ public partial class MainWindow : Window
     private string? _selectedNativeDocumentId;
     private bool _nativeViewportIsometric;
     private string _lastViewportRenderKey = string.Empty;
+    private double _nativeViewportYawRadians = -Math.PI / 4.0;
+    private double _nativeViewportPitchRadians = Math.PI / 4.0;
+    private double _nativeViewportZoom = 1.0;
+    private double _nativeViewportPanX;
+    private double _nativeViewportPanY;
+    private bool _nativeViewportOrbitDragging;
+    private bool _nativeViewportPanDragging;
+    private Point _nativeViewportLastPointer;
+    private long _lastViewportInteractionRenderTicks;
 
     private void NativeViewportSurface_SizeChanged(object sender, SizeChangedEventArgs e)
         => RefreshNativeViewport();
+
+    private void NativeViewportSurface_RightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_nativeViewportIsometric) return;
+        _nativeViewportOrbitDragging = true;
+        _nativeViewportLastPointer = e.GetPosition(NativeViewportSurface);
+        NativeViewportSurface.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void NativeViewportSurface_RightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_nativeViewportOrbitDragging) return;
+        _nativeViewportOrbitDragging = false;
+        if (!_nativeViewportPanDragging) NativeViewportSurface.ReleaseMouseCapture();
+        _lastViewportRenderKey = string.Empty;
+        RefreshNativeViewport();
+        e.Handled = true;
+    }
+
+    private void NativeViewportSurface_MiddleButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _nativeViewportPanDragging = true;
+        _nativeViewportLastPointer = e.GetPosition(NativeViewportSurface);
+        NativeViewportSurface.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void NativeViewportSurface_MiddleButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_nativeViewportPanDragging) return;
+        _nativeViewportPanDragging = false;
+        if (!_nativeViewportOrbitDragging) NativeViewportSurface.ReleaseMouseCapture();
+        _lastViewportRenderKey = string.Empty;
+        RefreshNativeViewport();
+        e.Handled = true;
+    }
+
+    private void NativeViewportSurface_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_nativeViewportOrbitDragging && !_nativeViewportPanDragging) return;
+        Point current = e.GetPosition(NativeViewportSurface);
+        Vector delta = current - _nativeViewportLastPointer;
+        _nativeViewportLastPointer = current;
+
+        if (_nativeViewportOrbitDragging && _nativeViewportIsometric)
+        {
+            _nativeViewportYawRadians += delta.X * 0.010;
+            _nativeViewportPitchRadians = Math.Clamp(
+                _nativeViewportPitchRadians + delta.Y * 0.008,
+                0.12, 1.48);
+        }
+        if (_nativeViewportPanDragging)
+        {
+            _nativeViewportPanX += delta.X;
+            _nativeViewportPanY += delta.Y;
+        }
+
+        long now = Environment.TickCount64;
+        if (now - _lastViewportInteractionRenderTicks < 32) return;
+        _lastViewportInteractionRenderTicks = now;
+        _lastViewportRenderKey = string.Empty;
+        RefreshNativeViewport();
+    }
+
+    private void NativeViewportSurface_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        double factor = Math.Pow(1.0015, e.Delta);
+        _nativeViewportZoom = Math.Clamp(_nativeViewportZoom * factor, 0.15, 12.0);
+        _lastViewportRenderKey = string.Empty;
+        RefreshNativeViewport();
+        e.Handled = true;
+    }
+
+    private void NativeViewportFit_Click(object sender, RoutedEventArgs e)
+    {
+        _nativeViewportYawRadians = -Math.PI / 4.0;
+        _nativeViewportPitchRadians = Math.PI / 4.0;
+        _nativeViewportZoom = 1.0;
+        _nativeViewportPanX = 0;
+        _nativeViewportPanY = 0;
+        _lastViewportRenderKey = string.Empty;
+        RefreshNativeViewport();
+    }
 
     private void NativeViewportModeToggle_Checked(object sender, RoutedEventArgs e)
     {
@@ -1284,9 +1378,16 @@ public partial class MainWindow : Window
         double x = point.X * mmPerUnit;
         double y = point.Y * mmPerUnit;
         double z = point.Z * mmPerUnit;
-        return _nativeViewportIsometric
-            ? new Point((x - y) * 0.8660254037844386, (x + y) * 0.5 - z)
-            : new Point(x, y);
+        if (!_nativeViewportIsometric)
+            return new Point(x, y);
+
+        double cosYaw = Math.Cos(_nativeViewportYawRadians);
+        double sinYaw = Math.Sin(_nativeViewportYawRadians);
+        double cosPitch = Math.Cos(_nativeViewportPitchRadians);
+        double sinPitch = Math.Sin(_nativeViewportPitchRadians);
+        double horizontal = x * cosYaw + y * sinYaw;
+        double depth = -x * sinYaw + y * cosYaw;
+        return new Point(horizontal, depth * cosPitch - z * sinPitch);
     }
 
     private void RefreshNativeViewport()
@@ -1324,6 +1425,11 @@ public partial class MainWindow : Window
         string capturedAt = ReadSnapshotString(root, "captured_at_utc");
         string renderKey = string.Join("|", hostId, hostVersion, sessionId, documentId, capturedAt,
             _nativeViewportIsometric ? "iso" : "plan",
+            _nativeViewportYawRadians.ToString("0.0000", CultureInfo.InvariantCulture),
+            _nativeViewportPitchRadians.ToString("0.0000", CultureInfo.InvariantCulture),
+            _nativeViewportZoom.ToString("0.0000", CultureInfo.InvariantCulture),
+            _nativeViewportPanX.ToString("0.0", CultureInfo.InvariantCulture),
+            _nativeViewportPanY.ToString("0.0", CultureInfo.InvariantCulture),
             NativeViewportSurface.ActualWidth.ToString("0.0", CultureInfo.InvariantCulture),
             NativeViewportSurface.ActualHeight.ToString("0.0", CultureInfo.InvariantCulture),
             _selectedNativeObjectId ?? "");
@@ -1532,11 +1638,12 @@ public partial class MainWindow : Window
         const double padding = 48;
         double rangeX = Math.Max(1, maxX - minX);
         double rangeY = Math.Max(1, maxY - minY);
-        double scale = Math.Min((width - padding * 2) / rangeX, (height - padding * 2) / rangeY);
+        double fitScale = Math.Min((width - padding * 2) / rangeX, (height - padding * 2) / rangeY);
+        double scale = fitScale * _nativeViewportZoom;
         double drawnWidth = rangeX * scale;
         double drawnHeight = rangeY * scale;
-        double offsetX = (width - drawnWidth) / 2.0;
-        double offsetY = (height - drawnHeight) / 2.0;
+        double offsetX = (width - drawnWidth) / 2.0 + _nativeViewportPanX;
+        double offsetY = (height - drawnHeight) / 2.0 - _nativeViewportPanY;
 
         Point ToCanvas(ViewportPoint point)
         {
