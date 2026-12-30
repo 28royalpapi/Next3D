@@ -66,6 +66,20 @@ internal static class RevitNativeToolDispatcher
             """{"type":"object","properties":{},"additionalProperties":false}""");
         using JsonDocument selectSchema = JsonDocument.Parse(
             """{"type":"object","properties":{"element_ids":{"type":"array","items":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"minItems":1,"maxItems":500}},"required":["element_ids"],"additionalProperties":false}""");
+        using JsonDocument solidFeatureSchema = JsonDocument.Parse("""
+        {
+          "type":"object",
+          "properties":{
+            "operation":{"type":"string","enum":["boolean_union","boolean_subtract","boolean_intersect"]},
+            "input_element_ids":{"type":"array","items":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"minItems":2,"maxItems":16},
+            "units":{"type":"string","enum":["mm"]},
+            "coordinate_system":{"type":"string","enum":["project_internal_origin"]},
+            "label":{"type":"string","maxLength":120}
+          },
+          "required":["operation","input_element_ids","units","coordinate_system"],
+          "additionalProperties":false
+        }
+        """);
         using JsonDocument primitiveSolidSchema = JsonDocument.Parse("""
         {
           "type":"object",
@@ -98,6 +112,7 @@ internal static class RevitNativeToolDispatcher
             DescribeTool("revit.modify_model_curve", modifyCurveSchema.RootElement, false),
             DescribeTool("revit.create_floor_plan", floorPlanSchema.RootElement, false),
             DescribeTool("revit.create_primitive_solid", primitiveSolidSchema.RootElement, false),
+            DescribeTool("revit.apply_solid_feature", solidFeatureSchema.RootElement, false),
             DescribeTool("revit.create_stair", stairSchema.RootElement, false),
             DescribeTool("revit.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("revit.undo_native_action", undoSchema.RootElement, false),
@@ -135,6 +150,7 @@ internal static class RevitNativeToolDispatcher
             "revit.modify_model_curve" => ModifyModelCurve(uiapp, document, requestId, operationId, arguments),
             "revit.create_floor_plan" => CreateFloorPlan(uiapp, document, requestId, operationId, arguments),
             "revit.create_primitive_solid" => CreatePrimitiveSolid(uiapp, document, requestId, operationId, arguments),
+            "revit.apply_solid_feature" => ApplySolidFeature(uiapp, document, requestId, operationId, arguments),
             "revit.create_stair" => CreateStair(uiapp, document, requestId, operationId, arguments),
             "revit.create_mep_schematic" => CreateMepSchematic(uiapp, document, requestId, operationId, arguments),
             "revit.undo_native_action" => UndoNativeAction(uiapp, document, requestId, operationId, arguments),
@@ -167,6 +183,143 @@ internal static class RevitNativeToolDispatcher
             native_operation = "NextAI.Revit.FloorPlanBuilder native Revit Transaction/TransactionGroup",
             native_object_ids = nativeIds, builder_receipt = receipt,
             verification = new { element_ids_returned = nativeIds.Length, builder_transaction_committed = true },
+            saved = document.IsModified == false, save_reopen = "not_performed"
+        });
+    }
+
+    private static string ApplySolidFeature(UIApplication uiapp, Document document,
+        string requestId, string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "units") != "mm" ||
+            ReadString(arguments, "coordinate_system") != "project_internal_origin")
+            throw new InvalidDataException("Revit solid features require millimetres in the project internal coordinate frame.");
+        string operation = ReadString(arguments, "operation");
+        if (operation is not ("boolean_union" or "boolean_subtract" or "boolean_intersect"))
+            throw new InvalidDataException("Unsupported Revit solid feature operation: " + operation);
+        if (!arguments.TryGetProperty("input_element_ids", out JsonElement rawIds) ||
+            rawIds.ValueKind != JsonValueKind.Array ||
+            rawIds.GetArrayLength() < 2 || rawIds.GetArrayLength() > 16)
+            throw new InvalidDataException("Revit solid features require 2 to 16 existing DirectShape ElementIds.");
+        if (operation != "boolean_union" && rawIds.GetArrayLength() != 2)
+            throw new InvalidDataException(operation + " currently requires exactly two DirectShape inputs.");
+
+        string[] inputIds = rawIds.EnumerateArray().Select(item => item.GetString() ?? "").ToArray();
+        if (inputIds.Any(id => !long.TryParse(id, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out _)) ||
+            inputIds.Distinct(StringComparer.Ordinal).Count() != inputIds.Length)
+            throw new InvalidDataException("Revit solid feature inputs must be unique decimal native ElementIds.");
+
+        var sourceSolids = new List<Solid>();
+        var sourceVolumesMm3 = new List<double>();
+        foreach (string textId in inputIds)
+        {
+            long numericId = long.Parse(textId, System.Globalization.CultureInfo.InvariantCulture);
+            Element element = document.GetElement(CreateElementId(numericId))
+                ?? throw new InvalidOperationException("Revit solid feature input no longer exists: " + textId);
+            if (element is not DirectShape)
+                throw new InvalidOperationException("Revit general Boolean features currently accept only verified NextAI DirectShape inputs; semantic Walls/Floors/Families are not silently converted.");
+            GeometryElement geometry = element.get_Geometry(new Options());
+            Solid[] solids = geometry.OfType<Solid>()
+                .Where(solid => solid.Faces.Size > 0 && solid.Volume > 0).ToArray();
+            if (solids.Length != 1)
+                throw new InvalidOperationException("Revit DirectShape input must contain exactly one positive-volume solid: " + textId);
+            sourceSolids.Add(solids[0]);
+            sourceVolumesMm3.Add(UnitUtils.ConvertFromInternalUnits(solids[0].Volume, UnitTypeId.CubicMillimeters));
+        }
+
+        Solid resultSolid = sourceSolids[0];
+        for (int index = 1; index < sourceSolids.Count; index++)
+        {
+            BooleanOperationsType booleanType = operation switch
+            {
+                "boolean_union" => BooleanOperationsType.Union,
+                "boolean_subtract" => BooleanOperationsType.Difference,
+                "boolean_intersect" => BooleanOperationsType.Intersect,
+                _ => throw new InvalidDataException("Unsupported Revit Boolean operation.")
+            };
+            resultSolid = BooleanOperationsUtils.ExecuteBooleanOperation(
+                resultSolid, sourceSolids[index], booleanType);
+            if (resultSolid is null || resultSolid.Faces.Size == 0 || resultSolid.Volume <= 0)
+                throw new InvalidOperationException("Revit Boolean operation returned an empty result: " + operation);
+        }
+        double sourceResultVolumeMm3 = UnitUtils.ConvertFromInternalUnits(
+            resultSolid.Volume, UnitTypeId.CubicMillimeters);
+        if (!double.IsFinite(sourceResultVolumeMm3) || sourceResultVolumeMm3 <= 0)
+            throw new InvalidOperationException("Revit Boolean result volume is not finite and positive.");
+        if (operation == "boolean_subtract" &&
+            Math.Abs(sourceResultVolumeMm3 - sourceVolumesMm3[0]) <= Math.Max(0.01, sourceVolumesMm3[0] * 1e-7))
+            throw new InvalidOperationException("Revit subtraction did not change the base solid volume; the two inputs may not intersect.");
+
+        ElementId resultId;
+        string resultUniqueId;
+        double persistedVolumeMm3;
+        double[] boundsMm;
+        using (Transaction transaction = new Transaction(document, "NextAI: create native Revit Boolean DirectShape"))
+        {
+            transaction.Start();
+            DirectShape result = DirectShape.CreateElement(
+                document, new ElementId(BuiltInCategory.OST_GenericModel));
+            result.ApplicationId = "NextAI";
+            result.ApplicationDataId = requestId;
+            string label = ReadString(arguments, "label");
+            result.SetName(label.Length > 0 ? label : "NextAI " + operation.Replace("_", " "));
+            result.SetShape(new List<GeometryObject> { resultSolid });
+            document.Regenerate();
+
+            if (document.GetElement(result.Id) is not DirectShape persisted)
+                throw new InvalidOperationException("Revit could not read back the Boolean DirectShape.");
+            Solid[] readBack = persisted.get_Geometry(new Options()).OfType<Solid>()
+                .Where(solid => solid.Faces.Size > 0 && solid.Volume > 0).ToArray();
+            if (readBack.Length != 1)
+                throw new InvalidOperationException("Revit Boolean DirectShape did not retain exactly one solid.");
+            persistedVolumeMm3 = UnitUtils.ConvertFromInternalUnits(readBack[0].Volume, UnitTypeId.CubicMillimeters);
+            if (!double.IsFinite(persistedVolumeMm3) ||
+                Math.Abs(persistedVolumeMm3 - sourceResultVolumeMm3) > Math.Max(0.01, sourceResultVolumeMm3 * 1e-7))
+                throw new InvalidOperationException("Persisted Revit Boolean geometry volume differs from its source solid.");
+            BoundingBoxXYZ? box = persisted.get_BoundingBox(null);
+            if (box is null)
+                throw new InvalidOperationException("Revit Boolean DirectShape has no persisted bounding box.");
+            boundsMm = new[]
+            {
+                UnitUtils.ConvertFromInternalUnits(box.Max.X - box.Min.X, UnitTypeId.Millimeters),
+                UnitUtils.ConvertFromInternalUnits(box.Max.Y - box.Min.Y, UnitTypeId.Millimeters),
+                UnitUtils.ConvertFromInternalUnits(box.Max.Z - box.Min.Z, UnitTypeId.Millimeters)
+            };
+            if (boundsMm.Any(value => !double.IsFinite(value) || value <= 0))
+                throw new InvalidOperationException("Revit Boolean DirectShape has invalid persisted extents.");
+            resultId = persisted.Id;
+            resultUniqueId = persisted.UniqueId;
+            transaction.Commit();
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId, operation_id = operationId, host_id = "revit",
+            host_version = uiapp.Application.VersionNumber, document_id = ActiveDocumentId(document),
+            tool_id = "revit.apply_solid_feature", status = "succeeded", verified = true,
+            native_operation = "Autodesk.Revit.DB.BooleanOperationsUtils.ExecuteBooleanOperation on native DirectShape geometry",
+            native_object_ids = new[] { resultId.ToString() },
+            native_unique_ids = new[] { resultUniqueId },
+            source_native_object_ids = inputIds,
+            geometry = new
+            {
+                operation, units = "mm",
+                bounding_box_mm = new { x = boundsMm[0], y = boundsMm[1], z = boundsMm[2] },
+                volume_mm3 = persistedVolumeMm3, input_count = inputIds.Length,
+                category = "OST_GenericModel", semantic_family_instance = false
+            },
+            verification = new
+            {
+                native_boolean_result_read_back = true,
+                source_shapes_preserved = true,
+                persisted_volume_matches_memory = true,
+                positive_bounding_box = true
+            },
+            limitations = new[]
+            {
+                "Inputs must be DirectShape objects; semantic Revit Walls/Floors/Families and connected MEP systems are not implicitly converted.",
+                "The result is a Generic Model DirectShape, not a parametric family or certified design."
+            },
             saved = document.IsModified == false, save_reopen = "not_performed"
         });
     }
@@ -789,7 +942,7 @@ internal static class RevitNativeToolDispatcher
                 restoredLocation.Curve.GetEndPoint(1).DistanceTo(end) > 1e-7)
                 throw new InvalidOperationException("Revit could not verify restoration of the original ModelCurve geometry.");
         }
-        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan" or "revit.create_mep_schematic" or "revit.create_stair" or "revit.create_primitive_solid")
+        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan" or "revit.create_mep_schematic" or "revit.create_stair" or "revit.create_primitive_solid" or "revit.apply_solid_feature")
         {
             var elementIds = new List<ElementId>();
             foreach (string value in ids)
