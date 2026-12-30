@@ -275,7 +275,7 @@ public partial class MainWindow : Window
 
             PersistenceComparison result =
                 NativeGeometryPersistenceAcceptance.VerifyReopened(hostId, snapshot.RootElement);
-            string receiptPath = Path.Combine(
+            string receiptPath = System.IO.Path.Combine(
                 HostHandoffStore.RootDirectory, "persistence", hostId + ".verification.json");
             HostState.Text = hostId.ToUpperInvariant() + (result.Passed
                 ? " · geometry persistence PASS"
