@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RevitYear Condition="'$(RevitYear)' == ''">2027</RevitYear>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RevitYear)' == '2021'">
+    <DefineConstants>$(DefineConstants);REVIT_2021</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup>
     <RevitRuntime Condition="'$(RevitRuntime)' == '' and '$(RevitYear)' &gt;= '2021' and '$(RevitYear)' &lt;= '2024'">net48</RevitRuntime>
     <RevitRuntime Condition="'$(RevitRuntime)' == '' and '$(RevitYear)' == '2027'">net10</RevitRuntime>
     <TargetFramework Condition="'$(RevitYear)' &gt;= '2021' and '$(RevitYear)' &lt;= '2024' and '$(RevitRuntime)' == 'net48'">net48</TargetFramework>
