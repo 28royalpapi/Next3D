@@ -331,6 +331,16 @@ public static class FloorPlanBuilder
         }
         var receipts = new List<IReadOnlyDictionary<string, object>>();
         var stairReceipts = new List<Dictionary<string, object>>();
+        // Keep final receipt state outside the TransactionGroup try block so it
+        // remains in scope after successful assimilation and before serialization.
+        var slabReceipts = new List<Dictionary<string, object>>();
+        var roofReceipt = new Dictionary<string, object>();
+        JsonElement designIntent = root.TryGetProperty("three_dimensional_intent", out JsonElement designNode)
+            ? designNode : default;
+        string designMode = designIntent.ValueKind == JsonValueKind.Object &&
+            designIntent.TryGetProperty("mode", out JsonElement modeNode)
+            ? modeNode.GetString() ?? "two_dimensional_drawing" : "two_dimensional_drawing";
+        bool createThreeDimensionalShell = designMode == "three_dimensional_massing";
         using TransactionGroup group = new(doc, "NextAI: create coordinated multi-storey building plans");
         group.Start();
         try
@@ -359,14 +369,6 @@ public static class FloorPlanBuilder
             foreach (var plan in plans)
                 receipts.Add(Build(uiapp, plan.Spec, userApproved: true));
 
-            var slabReceipts = new List<Dictionary<string, object>>();
-            var roofReceipt = new Dictionary<string, object>();
-            JsonElement designIntent = root.TryGetProperty("three_dimensional_intent", out JsonElement designNode)
-                ? designNode : default;
-            string designMode = designIntent.ValueKind == JsonValueKind.Object &&
-                designIntent.TryGetProperty("mode", out JsonElement modeNode)
-                ? modeNode.GetString() ?? "two_dimensional_drawing" : "two_dimensional_drawing";
-            bool createThreeDimensionalShell = designMode == "three_dimensional_massing";
             if (createThreeDimensionalShell)
             {
                 using (Transaction shellTransaction = new(doc, "NextAI: create Revit floor slabs, openings and roof"))
@@ -940,10 +942,10 @@ public static class FloorPlanBuilder
                 throw new InvalidOperationException("Revit footprint roof did not return its native boundary ModelCurve mapping.");
             bool definesSlope = roofKind == "gable" &&
                 (ridge == "x" ? index == 0 || index == 2 : index == 1 || index == 3);
-            roof.DefinesSlope[modelCurve] = definesSlope;
+            roof.set_DefinesSlope(modelCurve, definesSlope);
             if (definesSlope)
             {
-                roof.SlopeAngle[modelCurve] = Math.Tan(pitchDegrees * Math.PI / 180.0);
+                roof.set_SlopeAngle(modelCurve, Math.Tan(pitchDegrees * Math.PI / 180.0));
                 slopeCurveIds.Add(modelCurve.Id.ToString());
             }
             index++;
@@ -955,6 +957,35 @@ public static class FloorPlanBuilder
         if (doc.GetElement(roof.Id) is not FootPrintRoof persisted ||
             persisted.get_BoundingBox(null) is null)
             throw new InvalidOperationException("Revit did not retain the native footprint roof after creation.");
+
+        var persistedSlopeCurveIds = new List<string>();
+        iterator.Reset();
+        while (iterator.MoveNext())
+        {
+            if (iterator.Current is not ModelCurve modelCurve)
+                throw new InvalidOperationException("Revit footprint roof lost a boundary ModelCurve during slope read-back.");
+            bool expectedDefinesSlope = roofKind == "gable" &&
+                (ridge == "x" ? persistedSlopeCurveIds.Count == 0 || persistedSlopeCurveIds.Count == 1 : false);
+            // Match slope membership by the IDs selected during creation, not by
+            // collection ordering, which the Revit API does not promise.
+            bool expectedSlopeForCurve = slopeCurveIds.Contains(modelCurve.Id.ToString(), StringComparer.Ordinal);
+            bool actualDefinesSlope = persisted.get_DefinesSlope(modelCurve);
+            if (actualDefinesSlope != expectedSlopeForCurve)
+                throw new InvalidOperationException("Revit footprint roof did not retain the approved slope definition for boundary curve " + modelCurve.Id + ".");
+            if (actualDefinesSlope)
+            {
+                double actualSlope = persisted.get_SlopeAngle(modelCurve);
+                double expectedSlope = Math.Tan(pitchDegrees * Math.PI / 180.0);
+                if (double.IsNaN(actualSlope) || double.IsInfinity(actualSlope) ||
+                    Math.Abs(actualSlope - expectedSlope) > 1e-8)
+                    throw new InvalidOperationException("Revit footprint roof slope angle failed native read-back for boundary curve " + modelCurve.Id + ".");
+                persistedSlopeCurveIds.Add(modelCurve.Id.ToString());
+            }
+        }
+        if (persistedSlopeCurveIds.Count != slopeCurveIds.Count ||
+            (roofKind == "gable" && persistedSlopeCurveIds.Count != 2))
+            throw new InvalidOperationException("Revit footprint roof did not retain the expected number of native slope definitions.");
+
         return new Dictionary<string, object>
         {
             ["roof_element_id"] = roof.Id.ToString(),
@@ -963,7 +994,7 @@ public static class FloorPlanBuilder
             ["ridge_direction"] = ridge,
             ["pitch_degrees"] = pitchDegrees,
             ["overhang_mm"] = overhang,
-            ["slope_model_curve_ids"] = slopeCurveIds,
+            ["slope_model_curve_ids"] = persistedSlopeCurveIds,
             ["native_roof_read_back"] = true,
             ["elevation_views_created"] = false
         };
