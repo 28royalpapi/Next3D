@@ -157,7 +157,7 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("native_floor_slabs = true", mcp)
         self.assertIn("native_slab_openings_and_stair_wells = true", mcp)
         self.assertIn("native_roof_geometry = true", mcp)
-        self.assertIn("native_3d_stairs = false", mcp)
+        self.assertIn("native_3d_stairs = architectureNativeTools.Any", mcp)
         self.assertIn("CreateNativeFloorSlab", builder)
         self.assertIn("CreateFloorSlabOpening", builder)
         self.assertIn("CreateNativeFootprintRoof", builder)
