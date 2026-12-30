@@ -1,0 +1,309 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PHASE3 = ROOT / "training" / "nextai" / "operator_phase3"
+if str(PHASE3) not in sys.path:
+    sys.path.insert(0, str(PHASE3))
+
+from validate_structural_orchestration import validate_structural_calculation_request
+
+
+def sha(seed: str) -> str:
+    import hashlib
+    return hashlib.sha256(seed.encode("utf-8")).hexdigest()
+
+
+def base_request() -> dict:
+    element_inventory = [
+        {
+            "element_id": "GBS-01",
+            "element_type": "ground_bearing_slab",
+            "level_id": "L00",
+            "identification_status": "confirmed_from_source",
+            "source_evidence": {
+                "drawing_id": "D-01",
+                "sheet_id": "S-A-01",
+                "image_sha256": sha("ground-plan"),
+                "location": "Ground floor plan, grid A/1-5",
+                "member_mark": "S0",
+            },
+            "support_element_ids": ["ground"],
+            "notes": ["Ground-bearing slab, not a suspended floor."],
+        },
+        {
+            "element_id": "COL-01",
+            "element_type": "column",
+            "level_id": "L00",
+            "identification_status": "confirmed_from_source",
+            "source_evidence": {
+                "drawing_id": "D-02",
+                "sheet_id": "S-S-01",
+                "image_sha256": sha("column-plan"),
+                "location": "Column layout, grid A/2",
+                "member_mark": "C1",
+            },
+            "support_element_ids": ["GBS-01"],
+        },
+        {
+            "element_id": "BM-01",
+            "element_type": "beam",
+            "level_id": "L00",
+            "identification_status": "confirmed_from_source",
+            "source_evidence": {
+                "drawing_id": "D-03",
+                "sheet_id": "S-S-02",
+                "image_sha256": sha("beam-plan"),
+                "location": "Roof framing, grid A-B/2",
+                "member_mark": "B1",
+            },
+            "support_element_ids": ["COL-01"],
+        },
+    ]
+    missing_inputs = {
+        "project_selected_design_code_and_exact_edition",
+        "user_selected_external_provider_and_model",
+        "complete_project_load_cases_and_combinations",
+        "load_case:dead",
+        "load_case:live",
+        "load_combination:ULS-01",
+        "slab_role",
+        "clear_spans_x_y",
+        "support_edges",
+        "continuity",
+        "openings",
+        "dead_loads",
+        "live_loads",
+        "load_combinations",
+        "concrete_grade",
+        "reinforcement_grade",
+    }
+    return {
+        "schema_version": "nextai.phase3.structural-calculation-request.v1",
+        "request_id": "REQ-BUNGALOW-001",
+        "request_status": "requires_clarification",
+        "project_context": {
+            "project_id": "BUNGALOW-001",
+            "jurisdiction": "Nigeria",
+            "building_type": "bungalow",
+            "storey_count": 1,
+            "occupancy_or_use": "single-family residence",
+            "structural_system": "reinforced_concrete_frame",
+            "units": "mm",
+        },
+        "source_model_context": {
+            "document_id": "MODEL-001",
+            "document_sha256": sha("model"),
+            "drawing_bundle_sha256": sha("bundle"),
+            "native_host": "revit",
+            "application_version": "2027",
+            "level_ids": ["L00", "ROOF"],
+            "grid_ids": ["A", "B", "1", "2"],
+            "source_sheet_ids": ["S-A-01", "S-S-01", "S-S-02", "S-S-03", "S-S-04", "S-S-05"],
+        },
+        "element_inventory": element_inventory,
+        "slab_schedule": {
+            "ground_bearing_slab_ids": ["GBS-01"],
+            "suspended_floor_slab_ids": [],
+            "roof_slab_ids": [],
+            "ceiling_surface_ids": ["CEIL-01"],
+            "count_policy": "explicit_source_only",
+            "ceiling_is_structural_slab": False,
+        },
+        "design_basis": {
+            "status": "unresolved",
+            "jurisdiction": "Nigeria",
+            "code_profile_id": None,
+            "standard_title": None,
+            "edition": None,
+            "national_annex_id": None,
+            "selection_authority": None,
+            "project_specification_reference": None,
+            "legacy_project_justification": None,
+        },
+        "load_basis": {
+            "load_cases": [
+                {"action_type": "dead", "value_status": "missing", "source_reference": None},
+                {"action_type": "live", "value_status": "missing", "source_reference": None},
+            ],
+            "load_combinations": [
+                {"combination_id": "ULS-01", "source_reference": "project brief pending", "status": "missing"}
+            ],
+            "design_actions_status": "incomplete",
+            "missing_actions": ["confirmed load schedule and combinations"],
+        },
+        "site_context": {"geotechnical_status": "not_required_for_requested_scope", "soil_report": None},
+        "requested_calculations": [
+            {
+                "calculation_id": "SLAB-GBS-01",
+                "scope": "slab",
+                "element_ids": ["GBS-01"],
+                "confirmed_inputs": [],
+                "request_inputs": [],
+                "missing_input_ids": [
+                    "slab_role", "clear_spans_x_y", "support_edges", "continuity", "openings",
+                    "dead_loads", "live_loads", "load_combinations", "concrete_grade", "reinforcement_grade",
+                ],
+                "required_outputs": [
+                    "unit-bearing flexural/shear effects and design checks",
+                    "reinforcement by required face and direction",
+                    "bar diameter/spacing/cover/anchorage/development/laps",
+                    "sections and bar schedule",
+                ],
+                "clarification_questions": [
+                    "Confirm the slab support and ground preparation details.",
+                    "Provide the project-selected structural code and load basis.",
+                ],
+            }
+        ],
+        "external_provider": {"status": "not_selected", "provider_id": None, "model_id": None},
+        "data_sharing_consent": {"status": "not_granted", "transmission_permitted": False},
+        "missing_inputs": sorted(missing_inputs | {"complete source-backed load cases and combinations"}),
+        "clarification_questions": [
+            "Which structural design standard and exact edition does the project specification select?",
+            "Please confirm the slab support, thickness/system and load basis.",
+        ],
+        "native_mutation_permitted": False,
+        "numerical_design_values_generated": False,
+    }
+
+
+class StructuralOrchestrationContractTests(unittest.TestCase):
+    def test_bungalow_ceiling_is_not_an_intermediate_slab(self):
+        request = base_request()
+        result = validate_structural_calculation_request(request)
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(request["project_context"]["storey_count"], 1)
+        self.assertEqual(request["slab_schedule"]["ground_bearing_slab_ids"], ["GBS-01"])
+        self.assertEqual(request["slab_schedule"]["suspended_floor_slab_ids"], [])
+        self.assertEqual(request["slab_schedule"]["ceiling_is_structural_slab"], False)
+        self.assertEqual(result["external_submission_status"], "NOT_SUBMITTED_PLANNING_ONLY")
+
+    def test_ceiling_surface_cannot_be_promoted_to_structural_element(self):
+        request = base_request()
+        request["element_inventory"].append({
+            "element_id": "CEIL-01",
+            "element_type": "other",
+            "level_id": "L00",
+            "identification_status": "confirmed_from_source",
+            "source_evidence": {
+                "drawing_id": "D-01", "sheet_id": "S-A-01",
+                "image_sha256": sha("ground-plan"), "location": "Reflected ceiling plan",
+            },
+            "support_element_ids": [],
+        })
+        with self.assertRaisesRegex(ValueError, "ceiling surfaces"):
+            validate_structural_calculation_request(request)
+
+    def test_one_slab_cannot_be_counted_in_two_roles(self):
+        request = base_request()
+        request["slab_schedule"]["roof_slab_ids"] = ["GBS-01"]
+        with self.assertRaisesRegex(ValueError, "more than one"):
+            validate_structural_calculation_request(request)
+
+    def test_slab_request_cannot_target_a_column(self):
+        request = base_request()
+        request["requested_calculations"][0]["element_ids"] = ["COL-01"]
+        with self.assertRaisesRegex(ValueError, "scope does not match"):
+            validate_structural_calculation_request(request)
+
+    def test_national_annex_is_required_for_selected_uk_eurocode_profile(self):
+        request = base_request()
+        request["design_basis"].update({
+            "status": "selected",
+            "jurisdiction": "United Kingdom",
+            "code_profile_id": "uk-eurocode2-second-generation",
+            "standard_title": "BS EN 1992-1-1",
+            "edition": "BS EN 1992-1-1:2023",
+        })
+        request["missing_inputs"] = sorted(set(request["missing_inputs"]) - {"project_selected_design_code_and_exact_edition"})
+        with self.assertRaisesRegex(ValueError, "National Annex"):
+            validate_structural_calculation_request(request)
+
+    def test_withdrawn_bs8110_requires_legacy_justification(self):
+        request = base_request()
+        request["design_basis"].update({
+            "status": "selected",
+            "jurisdiction": "United Kingdom",
+            "code_profile_id": "uk-bs8110-legacy",
+            "standard_title": "BS 8110-1",
+            "edition": "BS 8110-1:1997",
+        })
+        request["missing_inputs"] = sorted(set(request["missing_inputs"]) - {"project_selected_design_code_and_exact_edition"})
+        with self.assertRaisesRegex(ValueError, "legacy_project_justification"):
+            validate_structural_calculation_request(request)
+
+    def test_provider_consent_must_remain_not_granted(self):
+        request = base_request()
+        request["data_sharing_consent"] = {"status": "granted", "transmission_permitted": True}
+        with self.assertRaises(ValueError):
+            validate_structural_calculation_request(request)
+
+    def test_structural_request_cannot_mutate_native_model(self):
+        request = base_request()
+        request["native_mutation_permitted"] = True
+        with self.assertRaises(ValueError):
+            validate_structural_calculation_request(request)
+
+    def test_structural_request_cannot_generate_numerical_design_values(self):
+        request = base_request()
+        request["numerical_design_values_generated"] = True
+        with self.assertRaises(ValueError):
+            validate_structural_calculation_request(request)
+
+    def test_foundation_scope_requires_engineer_reviewed_soil_evidence(self):
+        request = base_request()
+        request["element_inventory"].append({
+            "element_id": "FTG-01",
+            "element_type": "foundation",
+            "level_id": "L00",
+            "identification_status": "confirmed_from_source",
+            "source_evidence": {
+                "drawing_id": "D-04", "sheet_id": "S-S-03",
+                "image_sha256": sha("foundation-plan"), "location": "Footing F1",
+            },
+            "support_element_ids": ["COL-01"],
+        })
+        request["requested_calculations"].append({
+            "calculation_id": "FOUND-01", "scope": "foundation", "element_ids": ["FTG-01"],
+            "confirmed_inputs": [], "request_inputs": [],
+            "missing_input_ids": [
+                "support_reactions","ground_model","groundwater","foundation_level","foundation_type",
+                "settlement_criteria","geotechnical_report","load_combinations",
+            ],
+            "required_outputs": [
+                "bearing and settlement checks","stability checks as applicable",
+                "foundation reinforcement and sections",
+            ],
+            "clarification_questions": ["Provide the engineer-reviewed soil investigation report."],
+        })
+        request["missing_inputs"] = sorted(set(request["missing_inputs"]) | {
+            "engineer_reviewed_source_hashed_geotechnical_report"
+        })
+        request["site_context"]["geotechnical_status"] = "missing"
+        with self.assertRaisesRegex(ValueError, "top-level missing_inputs"):
+            request["missing_inputs"].remove("engineer_reviewed_source_hashed_geotechnical_report")
+            validate_structural_calculation_request(request)
+
+    def test_selected_code_edition_must_match_versioned_profile(self):
+        request = base_request()
+        request["design_basis"].update({
+            "status": "selected",
+            "jurisdiction": "United Kingdom",
+            "code_profile_id": "uk-eurocode2-second-generation",
+            "standard_title": "BS EN 1992-1-1",
+            "edition": "BS EN 1992-1-1:2004+A1:2014",
+            "national_annex_id": "NA to BS EN 1992-1-1:2023:2026",
+        })
+        request["missing_inputs"] = sorted(set(request["missing_inputs"]) - {"project_selected_design_code_and_exact_edition"})
+        with self.assertRaisesRegex(ValueError, "edition differs"):
+            validate_structural_calculation_request(request)
+
+
+if __name__ == "__main__":
+    unittest.main()
