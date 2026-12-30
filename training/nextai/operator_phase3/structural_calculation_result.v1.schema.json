@@ -29,7 +29,7 @@
       "enum": [
         "incomplete",
         "design_requires_revision",
-        "complete_for_engineer_review"
+        "complete_and_independently_reviewed"
       ]
     },
     "request_binding": {
