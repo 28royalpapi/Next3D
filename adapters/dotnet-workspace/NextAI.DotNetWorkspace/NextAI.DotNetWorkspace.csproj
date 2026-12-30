@@ -9,6 +9,10 @@
     <AssemblyName>NextAI.DotNetWorkspace</AssemblyName>
     <RootNamespace>NextAI.DotNetWorkspace</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../universal-host/bimcraft-mep-command-contracts.v1.json"
+                      LogicalName="NextAI.DotNetWorkspace.bimcraft-mep-command-contracts.v1.json" />
+  </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <Reference Include="System.Net.Http" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" />
