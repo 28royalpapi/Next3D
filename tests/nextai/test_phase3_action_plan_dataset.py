@@ -734,12 +734,34 @@ class ActionPlanDatasetTests(unittest.TestCase):
 
     def test_kaggle_preflight_requires_independent_manifest_sidecar_verification(self):
         workflow = (TEST_ROOT / ".github/workflows/nextai-phase3-kaggle-preflight.yml").read_text(encoding="utf-8")
-        self.assertIn('manifest.get("immutable") is not True', workflow)
-        self.assertIn('dataset_manifest.sha256', workflow)
-        self.assertIn('PHASE3_DATASET_MANIFEST_SHA256_MISMATCH', workflow)
-        self.assertIn('from build_action_plan_dataset_manifest import verify_manifest', workflow)
-        self.assertIn('verification = verify_manifest(path.parent)', workflow)
-        self.assertIn('PHASE3_DATASET_INDEPENDENT_VALIDATION_FAILED', workflow)
+        gate = (TEST_ROOT / "training/nextai/operator_phase3/phase3_kaggle_preflight.py").read_text(encoding="utf-8")
+
+        # Manifest and immutable sidecar checks live in the dedicated, unit-tested
+        # planning-supervision gate module rather than duplicated YAML source text.
+        self.assertIn("from phase3_kaggle_preflight import", workflow)
+        self.assertIn("def planning_manifest_header_blockers(", gate)
+        self.assertIn('manifest.get("immutable") is not True', gate)
+        self.assertIn("def validate_manifest_sidecars(", gate)
+        self.assertIn("dataset_manifest.sha256", gate)
+        self.assertIn("PHASE3_DATASET_MANIFEST_SHA256_MISMATCH", gate)
+        self.assertIn("validate_manifest_sidecars(manifest_path)", workflow)
+        self.assertIn("from build_action_plan_dataset_manifest import verify_manifest", workflow)
+        self.assertIn("verification = verify_manifest(manifest_path.parent)", workflow)
+        self.assertIn("PHASE3_DATASET_INDEPENDENT_VALIDATION_FAILED", workflow)
+
+        # Kaggle preflight must verify a distinct private Phase 3 dataset and
+        # read it back; it must never submit or start the GPU training job.
+        self.assertIn("validate_kernel_dataset_bindings(kernel_metadata, notebook)", workflow)
+        self.assertIn("PHASE3_DATASET_NOT_FOUND_IN_KAGGLE_MYPRIVATE_LIST", workflow)
+        self.assertIn("kagglehub.dataset_download(PHASE3_DATASET_SLUG)", workflow)
+        self.assertIn('"training_submission_allowed": not blockers', workflow)
+        self.assertIn('"training_kernel_push_attempted": False', workflow)
+        self.assertIn('"gpu_training_started": False', workflow)
+
+        # Native execution receipts are a separate evidence class and are not a
+        # prerequisite for the approved planning_supervision corpus.
+        self.assertNotIn("NO_POSITIVE_NATIVE_TRAINING_RECORDS_HAVE_BEEN_ADMITTED", workflow)
+        self.assertNotIn("SAME_BUILDING_EIGHT_SHEET_COORDINATED_MEP_PACKAGE_IS_INCOMPLETE", workflow)
 
     def test_manifest_builder_fails_closed_without_leaving_a_published_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
