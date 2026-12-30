@@ -778,3 +778,13 @@ The timestamp-validation follow-up was committed in `c5b33673165cf7e380bf6823900
 - Kaggle no-submit preflight `52787852845`: workflow **success**, but its receipt is **BLOCKED**. The Phase 3 planning dataset remains absent from the authenticated private dataset listing and unverified as published/private. No dataset download, kernel push or GPU training occurred.
 
 The progress timestamp gate now requires every non-zero progress value to carry an ISO 8601 UTC timestamp. A timestamp with a non-zero local offset is rejected. The Python scene validator also rejects missing timestamps for non-zero progress. These rules are covered by negative tests.
+
+## Native structural host audit — next implementation target
+
+The host-neutral structural candidate and reinforcement-path validator is implemented, but `PrepareNativeDrawingIntent` still returns an intent package with `native_mutation_permitted=false`. This remains the honest boundary until a host-specific compiler emits operations against exact live tools and verifies every native receipt.
+
+A source-catalogue inspection found a promising BIMCraft route in `docs/next-ai/catalogs/BIMCRAFT_NATIVE_COMMANDS.v1.json`: commands `beam`, `column`, `floor`, `footing` and `reinforce` are described as undoable native edits. The `reinforce` command description says it creates native `rebar` elements for beam, column, footing and floor hosts, with distinct bottom/top/directional groups, bar diameter/spacing/cover/anchorage inputs, and returned native IDs/weight/notes.
+
+This is **source-catalogue evidence, not live execution acceptance**. The MCP server must still observe the connected BIMCraft command catalogue and callable native tool schemas, verify registration as an undoable edit, map a reviewed structural candidate into exact command arguments, route them through one local approval sequence, and read back the created rebar IDs/host associations/geometry. Do not infer live capability from a checked-in catalogue alone. Revit, FreeCAD and AutoCAD also need their own explicit structural-member and rebar operation paths; generic primitive solids are not a substitute for semantic reinforcement or a rebar schedule.
+
+Current branch after this handoff update is a documentation checkpoint only; the implementation and CI evidence remain those in the preceding sections.
