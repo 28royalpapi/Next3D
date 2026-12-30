@@ -1874,7 +1874,11 @@ internal static class RevitNativeToolDispatcher
 
         void AddGeometry(GeometryElement items, int depth)
         {
-            if (depth > 8) return;
+            if (depth > 8)
+            {
+                truncated = true;
+                return;
+            }
             if (triangles.Count >= maximumTriangles || vertices.Count >= maximumVertices)
             {
                 truncated = true;
@@ -1910,7 +1914,7 @@ internal static class RevitNativeToolDispatcher
                 else if (item is GeometryInstance instance)
                 {
                     try { AddGeometry(instance.GetInstanceGeometry(), depth + 1); }
-                    catch { }
+                    catch { truncated = true; }
                 }
             }
         }
