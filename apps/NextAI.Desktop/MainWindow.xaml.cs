@@ -196,6 +196,122 @@ public partial class MainWindow : Window
         }
     }
 
+    private void CaptureGeometryBaseline_Click(object sender, RoutedEventArgs e)
+    {
+        string? hostId = SelectedHostId();
+        if (string.IsNullOrWhiteSpace(hostId)) return;
+        MessageBoxResult saved = MessageBox.Show(
+            this,
+            "Have you saved the current native project in " + hostId.ToUpperInvariant() +
+            " and confirmed that the file on disk is the state you want to test?\n\n" +
+            "NextAI will capture the live native object IDs and geometry as the persistence baseline. " +
+            "After that, close the project, reopen the exact same saved file, reconnect the host if required, and choose Verify reopened geometry.",
+            "Capture native geometry persistence baseline",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (saved != MessageBoxResult.Yes) return;
+
+        try
+        {
+            using JsonDocument? status = HostHandoffStore.ReadConnectorStatus(hostId, maxAgeSeconds: 30);
+            if (status is null)
+                throw new InvalidOperationException("The selected native host is disconnected or its heartbeat is stale.");
+            using JsonDocument? snapshot = NativeGeometrySnapshotStore.Read(hostId, maxAgeSeconds: 15);
+            if (snapshot is null)
+                throw new InvalidOperationException("No fresh native geometry snapshot is available. Wait for the active host to publish its live geometry and try again.");
+            string statusDocument = ReadString(status.RootElement, "document_id", "");
+            string snapshotDocument = ReadString(snapshot.RootElement, "document_id", "");
+            if (!string.Equals(statusDocument, snapshotDocument, StringComparison.Ordinal))
+                throw new InvalidOperationException("The live host document ID does not match the geometry snapshot. Refresh the host before capturing a baseline.");
+
+            string hash = NativeGeometryPersistenceAcceptance.CaptureBaseline(hostId, snapshot.RootElement);
+            int count = snapshot.RootElement.GetProperty("objects").GetArrayLength();
+            string receiptPath = NativeGeometryPersistenceAcceptance.BaselinePath(hostId);
+            HostState.Text = hostId.ToUpperInvariant() + " · persistence baseline captured";
+            HostState.ToolTip = "Native records: " + count.ToString(CultureInfo.InvariantCulture) +
+                Environment.NewLine + "Geometry SHA-256: " + hash +
+                Environment.NewLine + "Baseline: " + receiptPath;
+            MessageBox.Show(this,
+                "Persistence baseline captured.\n\nNative geometry records: " +
+                count.ToString(CultureInfo.InvariantCulture) + "\nSHA-256: " + hash +
+                "\n\nNow close the native project, reopen the exact same saved file, and reconnect NextAI before verifying.",
+                "NextAI persistence baseline captured",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            HostState.Text = hostId.ToUpperInvariant() + " · baseline capture blocked";
+            HostState.ToolTip = ex.Message;
+            MessageBox.Show(this, ex.Message, "Native geometry baseline not captured",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void VerifyGeometryReopen_Click(object sender, RoutedEventArgs e)
+    {
+        string? hostId = SelectedHostId();
+        if (string.IsNullOrWhiteSpace(hostId)) return;
+        MessageBoxResult reopened = MessageBox.Show(
+            this,
+            "Have you saved the project, closed it in " + hostId.ToUpperInvariant() +
+            ", and reopened the exact same native project file?\n\n" +
+            "This check compares the reopened native object IDs and geometry to the saved baseline. " +
+            "It does not assume that a successful in-session create receipt proves persistence.",
+            "Verify native geometry after close and reopen",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (reopened != MessageBoxResult.Yes) return;
+
+        try
+        {
+            using JsonDocument? status = HostHandoffStore.ReadConnectorStatus(hostId, maxAgeSeconds: 30);
+            if (status is null)
+                throw new InvalidOperationException("The selected native host is disconnected or its heartbeat is stale. Reconnect the native project first.");
+            using JsonDocument? snapshot = NativeGeometrySnapshotStore.Read(hostId, maxAgeSeconds: 15);
+            if (snapshot is null)
+                throw new InvalidOperationException("The reopened native host has not published a fresh geometry snapshot yet.");
+            string statusDocument = ReadString(status.RootElement, "document_id", "");
+            string snapshotDocument = ReadString(snapshot.RootElement, "document_id", "");
+            if (!string.Equals(statusDocument, snapshotDocument, StringComparison.Ordinal))
+                throw new InvalidOperationException("The current host heartbeat and reopened geometry snapshot refer to different documents.");
+
+            PersistenceComparison result =
+                NativeGeometryPersistenceAcceptance.VerifyReopened(hostId, snapshot.RootElement);
+            string receiptPath = Path.Combine(
+                HostHandoffStore.RootDirectory, "persistence", hostId + ".verification.json");
+            HostState.Text = hostId.ToUpperInvariant() + (result.Passed
+                ? " · geometry persistence PASS"
+                : " · geometry persistence FAIL");
+            HostState.ToolTip = "Baseline objects: " + result.BaselineObjectCount.ToString(CultureInfo.InvariantCulture) +
+                Environment.NewLine + "Reopened objects: " + result.ReopenedObjectCount.ToString(CultureInfo.InvariantCulture) +
+                Environment.NewLine + "Geometry hash match: " + result.GeometryMatches +
+                Environment.NewLine + "Missing native IDs: " + result.MissingNativeObjectIds.Length.ToString(CultureInfo.InvariantCulture) +
+                Environment.NewLine + "Added native IDs: " + result.AddedNativeObjectIds.Length.ToString(CultureInfo.InvariantCulture) +
+                Environment.NewLine + "Receipt: " + receiptPath;
+
+            string details = "Baseline objects: " + result.BaselineObjectCount.ToString(CultureInfo.InvariantCulture) +
+                "\nReopened objects: " + result.ReopenedObjectCount.ToString(CultureInfo.InvariantCulture) +
+                "\nGeometry SHA-256 match: " + result.GeometryMatches +
+                "\nMissing native IDs: " + (result.MissingNativeObjectIds.Length == 0
+                    ? "none" : string.Join(", ", result.MissingNativeObjectIds.Take(20))) +
+                "\nAdded native IDs: " + (result.AddedNativeObjectIds.Length == 0
+                    ? "none" : string.Join(", ", result.AddedNativeObjectIds.Take(20))) +
+                "\n\nReceipt: " + receiptPath;
+            MessageBox.Show(this,
+                result.Passed
+                    ? "Native geometry persistence passed for " + hostId.ToUpperInvariant() + ".\n\n" + details
+                    : "Native geometry persistence did not pass for " + hostId.ToUpperInvariant() + ".\n\n" + details,
+                result.Passed ? "Native geometry persistence PASS" : "Native geometry persistence FAIL",
+                MessageBoxButton.OK,
+                result.Passed ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            HostState.Text = hostId.ToUpperInvariant() + " · reopen verification blocked";
+            HostState.ToolTip = ex.Message;
+            MessageBox.Show(this, ex.Message, "Native geometry persistence not verified",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private async void VerifyBIMCraftReopen_Click(object sender, RoutedEventArgs e)
     {
         BIMCraftMcpService? service = _bimCraft;
