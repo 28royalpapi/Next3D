@@ -89,6 +89,20 @@ internal static class AutoCADNativeToolDispatcher
         {"type":"object","properties":{"part_spec_json":{"type":"string","minLength":20,"maxLength":100000}},
          "required":["part_spec_json"],"additionalProperties":false}
         """);
+        using JsonDocument solidFeatureSchema = JsonDocument.Parse("""
+        {
+          "type":"object",
+          "properties":{
+            "operation":{"type":"string","enum":["boolean_union","boolean_subtract","boolean_intersect"]},
+            "input_object_handles":{"type":"array","items":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9A-Fa-f]+$"},"minItems":2,"maxItems":16},
+            "units":{"type":"string","enum":["mm"]},
+            "coordinate_system":{"type":"string","enum":["world"]},
+            "label":{"type":"string","maxLength":120}
+          },
+          "required":["operation","input_object_handles","units","coordinate_system"],
+          "additionalProperties":false
+        }
+        """);
         using JsonDocument primitiveSolidSchema = JsonDocument.Parse("""
         {
           "type":"object",
@@ -140,6 +154,7 @@ internal static class AutoCADNativeToolDispatcher
             DescribeTool("autocad.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("autocad.create_mechanical_part", mechanicalPartSchema.RootElement, false),
             DescribeTool("autocad.create_primitive_solid", primitiveSolidSchema.RootElement, false),
+            DescribeTool("autocad.apply_solid_feature", solidFeatureSchema.RootElement, false),
             DescribeTool("autocad.undo_native_action", undoSchema.RootElement, false),
             DescribeTool("autocad.inspect_drawing", inspectSchema.RootElement, true),
             DescribeTool("autocad.select_object", selectObjectSchema.RootElement, true)
@@ -180,6 +195,7 @@ internal static class AutoCADNativeToolDispatcher
             "autocad.create_mep_schematic" => CreateMepSchematic(document, requestId, operationId, arguments),
             "autocad.create_mechanical_part" => CreateMechanicalPart(document, requestId, operationId, arguments),
             "autocad.create_primitive_solid" => CreatePrimitiveSolid(document, requestId, operationId, arguments),
+            "autocad.apply_solid_feature" => ApplySolidFeature(document, requestId, operationId, arguments),
             "autocad.undo_native_action" => UndoNativeAction(document, requestId, operationId, arguments),
             "autocad.inspect_drawing" => Inspect(document, requestId, operationId),
             "autocad.select_object" => SelectObject(document, requestId, operationId, arguments),
@@ -233,7 +249,7 @@ internal static class AutoCADNativeToolDispatcher
         }
         else if (targetTool is "autocad.create_line" or "autocad.create_polyline" or "autocad.create_circle" or
                  "autocad.create_arc" or "autocad.create_floor_plan" or "autocad.create_mep_schematic" or
-                 "autocad.create_mechanical_part" or "autocad.create_primitive_solid")
+                 "autocad.create_mechanical_part" or "autocad.create_primitive_solid" or "autocad.apply_solid_feature")
         {
             var ids = new List<ObjectId>();
             foreach (string handleText in handles)
@@ -467,6 +483,165 @@ internal static class AutoCADNativeToolDispatcher
         }
 
         throw new InvalidDataException("Unsupported controlled mechanical drawing_id. Supported seeds are MCH-001 and MCH-002.");
+    }
+
+    private static string ApplySolidFeature(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        string operation = ReadString(arguments, "operation");
+        if (ReadString(arguments, "units") != "mm" || ReadString(arguments, "coordinate_system") != "world")
+            throw new InvalidDataException("AutoCAD solid features require millimetres in the world coordinate system.");
+        if (operation is not ("boolean_union" or "boolean_subtract" or "boolean_intersect"))
+            throw new InvalidDataException("Unsupported AutoCAD native solid feature operation: " + operation);
+        if (!arguments.TryGetProperty("input_object_handles", out JsonElement rawHandles) ||
+            rawHandles.ValueKind != JsonValueKind.Array || rawHandles.GetArrayLength() < 2 ||
+            rawHandles.GetArrayLength() > 16)
+            throw new InvalidDataException("A solid feature requires 2 to 16 existing native 3DSOLID handles.");
+        if (operation != "boolean_union" && rawHandles.GetArrayLength() != 2)
+            throw new InvalidDataException(operation + " currently requires exactly two input 3DSOLID handles.");
+
+        string[] handles = rawHandles.EnumerateArray().Select(item => item.GetString() ?? "").ToArray();
+        if (handles.Any(handle => !Regex.IsMatch(handle, "^[0-9a-fA-F]+$", RegexOptions.CultureInvariant)) ||
+            handles.Distinct(StringComparer.OrdinalIgnoreCase).Count() != handles.Length)
+            throw new InvalidDataException("Solid feature input handles must be unique hexadecimal AutoCAD handles.");
+
+        var objectIds = handles.Select(handle =>
+        {
+            if (!long.TryParse(handle, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long rawHandle))
+                throw new InvalidDataException("Invalid AutoCAD native object handle: " + handle);
+            return document.Database.GetObjectId(false, new Handle(rawHandle), 0);
+        }).ToArray();
+
+        var clones = new List<Solid3d>();
+        Solid3d? result = null;
+        ObjectId newId = ObjectId.Null;
+        bool appended = false;
+        try
+        {
+            using (Transaction read = document.Database.TransactionManager.StartTransaction())
+            {
+                foreach (ObjectId objectId in objectIds)
+                {
+                    if (read.GetObject(objectId, OpenMode.ForRead, false) is not Solid3d source)
+                        throw new InvalidOperationException("The selected AutoCAD input is not a native 3DSOLID: " + objectId.Handle);
+                    Solid3d? clone = source.Clone() as Solid3d;
+                    if (clone is null)
+                        throw new InvalidOperationException("AutoCAD could not clone native 3DSOLID " + objectId.Handle + ".");
+                    clones.Add(clone);
+                }
+                read.Commit();
+            }
+
+            result = clones[0];
+            for (int index = 1; index < clones.Count; index++)
+            {
+                Solid3d operand = clones[index];
+                BooleanOperationType operationType = operation switch
+                {
+                    "boolean_union" => BooleanOperationType.BoolUnite,
+                    "boolean_subtract" => BooleanOperationType.BoolSubtract,
+                    "boolean_intersect" => BooleanOperationType.BoolIntersect,
+                    _ => throw new InvalidDataException("Unsupported solid feature operation.")
+                };
+                result.BooleanOperation(operationType, operand);
+                // BooleanOperation consumes the operand's ShapeManager on success.
+                operand.Dispose();
+                clones[index] = null!;
+            }
+
+            if (result.IsNull || result.MassProperties.Volume <= 0 ||
+                !IsFinite(result.MassProperties.Volume))
+                throw new InvalidOperationException("AutoCAD Boolean feature returned an empty or invalid solid.");
+            double sourceVolume = result.MassProperties.Volume;
+            Extents3d sourceExtents = result.GeometricExtents;
+            double unitToMm = 1.0 / UnitScaleToDrawing(document.Database, "mm");
+            double[] sourceBounds =
+            {
+                (sourceExtents.MaxPoint.X - sourceExtents.MinPoint.X) * unitToMm,
+                (sourceExtents.MaxPoint.Y - sourceExtents.MinPoint.Y) * unitToMm,
+                (sourceExtents.MaxPoint.Z - sourceExtents.MinPoint.Z) * unitToMm
+            };
+            if (sourceBounds.Any(value => !IsFinite(value) || value <= 0))
+                throw new InvalidOperationException("AutoCAD Boolean feature produced non-positive geometric extents.");
+
+            newId = AppendNativeEntity(document, result, "NEXTAI-3D-FEATURE");
+            appended = true;
+            double persistedVolume;
+            double[] persistedBounds;
+            using (Transaction verify = document.Database.TransactionManager.StartTransaction())
+            {
+                if (verify.GetObject(newId, OpenMode.ForRead, false) is not Solid3d persisted)
+                    throw new InvalidOperationException("AutoCAD could not read back the committed Boolean 3DSOLID.");
+                persistedVolume = persisted.MassProperties.Volume;
+                Extents3d extents = persisted.GeometricExtents;
+                persistedBounds = new[]
+                {
+                    (extents.MaxPoint.X - extents.MinPoint.X) * unitToMm,
+                    (extents.MaxPoint.Y - extents.MinPoint.Y) * unitToMm,
+                    (extents.MaxPoint.Z - extents.MinPoint.Z) * unitToMm
+                };
+                verify.Commit();
+            }
+            if (!IsFinite(persistedVolume) || persistedVolume <= 0 ||
+                Math.Abs(persistedVolume - sourceVolume) > Math.Max(1e-8, sourceVolume * 1e-8) ||
+                persistedBounds.Any(value => !IsFinite(value) || value <= 0))
+                throw new InvalidOperationException("Persisted AutoCAD Boolean solid did not match its measured in-memory geometry.");
+
+            return JsonSerializer.Serialize(new
+            {
+                request_id = requestId, operation_id = operationId, host_id = "autocad",
+                host_version = HostInfo.Version(), document_id = document.Name,
+                tool_id = "autocad.apply_solid_feature", status = "succeeded", verified = true,
+                native_operation = "AutoCAD Solid3d.BooleanOperation " + operation + " on cloned native 3DSOLIDs",
+                native_object_ids = new[] { newId.Handle.ToString() },
+                source_native_object_ids = handles,
+                geometry = new
+                {
+                    operation, units = "mm",
+                    bounding_box_mm = new { x = persistedBounds[0], y = persistedBounds[1], z = persistedBounds[2] },
+                    volume_drawing_units_cubed = persistedVolume,
+                    input_count = handles.Length
+                },
+                verification = new
+                {
+                    input_solids_cloned = true,
+                    original_input_objects_preserved = true,
+                    native_solid_read_back = true,
+                    persisted_volume_matches_memory = true,
+                    persisted_extents_positive = true
+                },
+                saved = false, save_reopen = "not_performed"
+            });
+        }
+        catch
+        {
+            if (appended)
+            {
+                try
+                {
+                    using (document.LockDocument())
+                    using (Transaction cleanup = document.Database.TransactionManager.StartTransaction())
+                    {
+                        if (cleanup.GetObject(newId, OpenMode.ForWrite, false) is Entity entity && !entity.IsErased)
+                            entity.Erase();
+                        cleanup.Commit();
+                    }
+                }
+                catch { }
+            }
+            throw;
+        }
+        finally
+        {
+            foreach (Solid3d? clone in clones)
+            {
+                if (clone is null || ReferenceEquals(clone, result)) continue;
+                try { clone.Dispose(); } catch { }
+            }
+            if (result is not null)
+            {
+                try { result.Dispose(); } catch { }
+            }
+        }
     }
 
     private static string CreatePrimitiveSolid(Document document, string requestId, string operationId, JsonElement arguments)
