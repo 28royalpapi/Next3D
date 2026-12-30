@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import json
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+CANDIDATE_PATH = (
+    ROOT / "training" / "nextai" / "operator_phase3" / "phase3_training_30000_candidate.v1.json"
+)
+ACTIVE_BUDGET_PATH = (
+    ROOT / "training" / "nextai" / "operator_phase3" / "phase3_training_budget.v1.json"
+)
+
+
+class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.candidate = json.loads(CANDIDATE_PATH.read_text(encoding="utf-8"))
+        cls.active_budget = json.loads(ACTIVE_BUDGET_PATH.read_text(encoding="utf-8"))
+
+    def test_ten_stage_candidate_totals_exactly_30000_steps(self):
+        stages = self.candidate["stages"]
+        self.assertEqual(len(stages), 10)
+        self.assertEqual(sum(stage["steps"] for stage in stages), 30000)
+        self.assertEqual(stages[0]["start"], 1)
+        self.assertEqual(stages[-1]["end"], 30000)
+        for prior, current in zip(stages, stages[1:]):
+            self.assertEqual(prior["end"] + 1, current["start"])
+        for stage in stages:
+            self.assertEqual(stage["end"] - stage["start"] + 1, stage["steps"])
+            self.assertEqual(sum(stage["host_steps"].values()), stage["steps"])
+
+    def test_candidate_covers_all_required_learning_areas(self):
+        names = {stage["name"] for stage in self.candidate["stages"]}
+        self.assertTrue(any("architectural_drawing" in name for name in names))
+        self.assertTrue(any("architectural_existing_model_editing" in name for name in names))
+        self.assertTrue(any("structural_design_orchestration" in name for name in names))
+        self.assertTrue(any("electrical" in name for name in names))
+        self.assertTrue(any("plumbing" in name for name in names))
+        self.assertTrue(any("hvac_mechanical_services" in name for name in names))
+        self.assertTrue(any("mechanical_parts" in name for name in names))
+        self.assertTrue(any("native_edit_undo" in name for name in names))
+        self.assertEqual(
+            self.candidate["structural_coverage"]["storeys_above_ground_supported"],
+            [0, 1, 2, 3, 4, 5],
+        )
+        self.assertEqual(
+            set(self.candidate["structural_coverage"]["reinforcement_outputs"]),
+            {
+                "slab main/distribution bars; bottom-X/bottom-Y/top-X/top-Y where applicable",
+                "beam top/bottom longitudinal bars and stirrups/shear links",
+                "column longitudinal bars and ties/confinement links",
+                "foundation bars, starters/dowels and anchorage where applicable",
+                "bar marks, diameter, spacing, cover, laps, development, curtailment and schedules",
+                "sections, hooks/bends and bar-bending schedule",
+            },
+        )
+
+    def test_candidate_record_quotas_match_30000_step_training_design(self):
+        coverage = self.candidate["data_coverage"]
+        self.assertEqual(coverage["split_record_targets"], {
+            "train": 12000,
+            "validation": 1500,
+            "test": 1500,
+        })
+        self.assertEqual(coverage["expected_total_records"], 15000)
+        self.assertEqual(sum(coverage["split_reference_group_targets"].values()), 3915)
+        for split, families in coverage["family_group_targets"].items():
+            record_count = sum(
+                group_count * len(coverage["reference_group_family_hosts"][family])
+                for family, group_count in families.items()
+            )
+            self.assertEqual(record_count, coverage["split_record_targets"][split])
+
+    def test_mechanical_part_training_is_not_fabricated_for_unsupported_hosts(self):
+        hosts = self.candidate["data_coverage"]["reference_group_family_hosts"][
+            "mechanical_component_assembly"
+        ]
+        self.assertEqual(set(hosts), {"autocad", "freecad"})
+
+    def test_gpu_split_is_a_benchmark_dependent_candidate_not_a_time_promise(self):
+        quota = self.candidate["quota_plan"]
+        self.assertEqual(quota["desired_split"]["current_window_step_target"], 20000)
+        self.assertEqual(quota["desired_split"]["january_2_window_step_target"], 10000)
+        self.assertEqual(quota["status"], "UNVERIFIED_THROUGHPUT_TARGET_NOT_A_RUNTIME_PROMISE")
+        self.assertTrue(quota["no_runtime_estimate_without_benchmark"])
+
+    def test_candidate_does_not_change_the_active_6000_step_training_guard(self):
+        active = self.active_budget["optimizer_steps"]
+        self.assertEqual(active["planned_additional_steps"], 6000)
+        self.assertEqual(active["target_global_step"], 6000)
+        self.assertEqual(
+            self.candidate["active_guard_policy"]["current_phase3_additional_step_guard"],
+            6000,
+        )
+        self.assertFalse(self.candidate["active_guard_policy"]["change_active_guard"])
+        self.assertEqual(
+            self.candidate["status"],
+            "CANDIDATE_DEFINED_DATASET_AND_GPU_PREFLIGHT_NOT_YET_PASSED_LAUNCH_NOT_AUTHORIZED",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
