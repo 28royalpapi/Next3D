@@ -85,6 +85,7 @@
      <ColumnDefinition Width="Auto"/><ColumnDefinition Width="220"/>
      <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
      <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
     </Grid.ColumnDefinitions>
     <TextBlock Text="NATIVE ENGINE" FontSize="9" FontWeight="Bold" Foreground="#7F95A8"
                VerticalAlignment="Center" Margin="0,0,12,0"/>
@@ -98,7 +99,13 @@
     <Button x:Name="InstallConnectorsButton" Grid.Column="4" Content="Install connectors" Margin="6,0,0,0"
             Click="InstallConnectors_Click"
             ToolTip="Install native FreeCAD, AutoCAD and Revit adapters detected on this computer."/>
-    <Button x:Name="VerifyBIMCraftReopenButton" Grid.Column="5" Content="Verify BIMCraft reopen"
+    <Button x:Name="CaptureGeometryBaselineButton" Grid.Column="5" Content="Capture persistence baseline"
+            Margin="6,0,0,0" Click="CaptureGeometryBaseline_Click"
+            ToolTip="Capture native IDs and geometry after saving the current project, before closing it."/>
+    <Button x:Name="VerifyGeometryReopenButton" Grid.Column="6" Content="Verify reopened geometry"
+            Margin="6,0,0,0" Click="VerifyGeometryReopen_Click"
+            ToolTip="After closing and reopening the same saved project, compare its native IDs and geometry with the captured baseline."/>
+    <Button x:Name="VerifyBIMCraftReopenButton" Grid.Column="7" Content="Verify BIMCraft undo"
             Margin="6,0,0,0" Click="VerifyBIMCraftReopen_Click" IsEnabled="False"
             ToolTip="Verify the saved, closed and reopened BIMCraft project against the native undo acceptance state."/>
    </Grid>
