@@ -1092,9 +1092,13 @@ jobs:
 
             # When every requested service exposes a typed, undoable command,
             # the planner must produce one storey/discipline action unit.
-            $typedWireSchema = '{"type":"object","properties":{"points":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2},"minItems":2,"maxItems":200},"system":{"type":"string"}},"required":["points"],"additionalProperties":false}'
-            $typedDuctSchema = '{"type":"object","properties":{"points":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2},"minItems":2,"maxItems":200},"system":{"type":"string"}},"required":["points"],"additionalProperties":false}'
-            $typedPipeSchema = '{"type":"object","properties":{"points":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2},"minItems":2,"maxItems":200},"system":{"type":"string"}},"required":["points"],"additionalProperties":false}'
+            # Use the exact source-pinned NextAI contracts. A reduced fixture schema
+            # would not exercise the production compatibility check, which requires
+            # every contract property to remain represented in the live command schema.
+            $bimCraftMepContractRegistry = Get-Content "adapters/universal-host/bimcraft-mep-command-contracts.v1.json" -Raw | ConvertFrom-Json
+            $typedWireSchema = $bimCraftMepContractRegistry.commands.wire.parameter_schema | ConvertTo-Json -Depth 30 -Compress
+            $typedDuctSchema = $bimCraftMepContractRegistry.commands.duct.parameter_schema | ConvertTo-Json -Depth 30 -Compress
+            $typedPipeSchema = $bimCraftMepContractRegistry.commands.pipe.parameter_schema | ConvertTo-Json -Depth 30 -Compress
             $typedBimCraftCommands = @(
               $bimCraftCommandRecords | ForEach-Object {
                 $command = @{} + $_
