@@ -106,6 +106,14 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
             "actual_segment_heights_mm",
             "exact_requested_element_class_read_back = true",
             "persisted_segment_sizes_match_request = true",
+            '"segment_level_ids":{"type":"array"',
+            "segmentLevelIds.Add(segmentLevelId)",
+            "segmentLevelIds.Add(levelId)",
+            "segmentLevelIds[index]",
+            "created.ReferenceLevel",
+            "persisted.ReferenceLevel",
+            "segment_level_ids = segmentLevelIds.Select",
+            "cross_level_segments = segmentLevelIds.Distinct().Count() > 1",
             "Revit MEP route read-back failed and cleanup could not prove removal",
         ):
             self.assertIn(evidence, implementation)
