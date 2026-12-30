@@ -132,6 +132,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private string? _pendingFloorPlan;
     private string? _pendingNativeAction;
     private string? _pendingFloorPlanIdempotencyKey;
+    private string _nativeSelectionContext = string.Empty;
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
     public event EventHandler<NativeActionApprovedEventArgs>? NativeActionApproved;
@@ -400,6 +401,25 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _busyIndicator.IsIndeterminate = busy;
         _send.Content = busy ? "Working…" : "Send";
     }
+
+    public void SetNativeSelectionContext(
+        string hostId, string hostVersion, string documentId, string sessionId,
+        string nativeObjectId, string nativeType, string label)
+    {
+        _nativeSelectionContext = JsonSerializer.Serialize(new
+        {
+            host_id = hostId,
+            host_version = hostVersion,
+            document_id = documentId,
+            session_id = sessionId,
+            native_object_id = nativeObjectId,
+            native_type = nativeType,
+            label
+        });
+    }
+
+    public void ClearNativeSelectionContext()
+        => _nativeSelectionContext = string.Empty;
 
     public void SetPromptText(string prompt)
     {
@@ -897,6 +917,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "grid" or "grid_based" or "site_grid" or "grid_allocation";
         string activeSystemPrompt = SystemPrompt + Environment.NewLine + Environment.NewLine +
             HostOperationProfile(_hostId);
+        if (!string.IsNullOrWhiteSpace(_nativeSelectionContext))
+        {
+            activeSystemPrompt += Environment.NewLine + Environment.NewLine +
+                "CURRENT WORKSPACE SELECTION (READ-ONLY NATIVE IDENTITY): " + _nativeSelectionContext +
+                ". This ID belongs only to the stated host session and document. Use it only with a live native tool " +
+                "from that same host and document. Do not treat viewport selection as a native edit or execution receipt. " +
+                "Any mutation must still pass the exact live tool schema, local approval and native receipt verification.";
+        }
         activeSystemPrompt += Environment.NewLine + Environment.NewLine +
             "LIVE NATIVE UI INVENTORY CONTRACT: Inspect host_context.project.native_ui_catalog when it is present. " +
             "This catalogue comes from the actually running application and its installed version. For AutoCAD/Revit, " +
