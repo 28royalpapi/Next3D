@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private NextAIDesignerControl? _assistant;
     private BIMCraftMcpService? _bimCraft;
     private bool _bimCraftStarting;
+    private bool _nativeSequenceExecuting;
     private string? _pendingPalettePrompt;
 
     public MainWindow()
@@ -60,6 +61,15 @@ public partial class MainWindow : Window
                 await _bimCraft.PollApprovedQueueAsync();
             if (McpApprovalBridge.ProcessNextPendingRequest(this))
                 HostState.Text = "MCP proposal reviewed · native action not yet verified";
+            if (!_nativeSequenceExecuting &&
+                _assistant is not null &&
+                HostSelector.SelectedItem is HostOption sequenceHost &&
+                McpApprovalBridge.TryClaimNextApprovedSequence(
+                    sequenceHost.Id, out string mcpSequenceRequestId, out string mcpActionsJson))
+            {
+                _ = ExecuteNativeActionSequenceAsync(
+                    sequenceHost, _assistant, mcpActionsJson, mcpSequenceRequestId);
+            }
             RefreshHost();
             RefreshNativeViewport();
         };
@@ -268,8 +278,11 @@ public partial class MainWindow : Window
     }
 
     private async Task ExecuteNativeActionSequenceAsync(
-        HostOption activeHost, NextAIDesignerControl control, string actionsJson)
+        HostOption activeHost, NextAIDesignerControl control, string actionsJson,
+        string? mcpSequenceRequestId = null)
     {
+        _nativeSequenceExecuting = true;
+        int completedActions = 0;
         try
         {
             using JsonDocument sequence = JsonDocument.Parse(actionsJson);
@@ -365,27 +378,47 @@ public partial class MainWindow : Window
                 bool verified = await MonitorNativeActionReceiptAsync(requestId, control, activeHost.Name);
                 if (!verified)
                 {
-                    control.ReportProgress("Drawing sequence stopped after step " +
+                    string failureMessage = "Drawing sequence stopped after step " +
                         (index + 1).ToString(CultureInfo.InvariantCulture) +
-                        ". Remaining operations were not queued; review the last native receipt before continuing.");
+                        ". Remaining operations were not queued; review the last native receipt before continuing.";
+                    control.ReportProgress(failureMessage);
+                    if (mcpSequenceRequestId is not null)
+                        McpApprovalBridge.CompleteApprovedSequence(
+                            mcpSequenceRequestId, "failed", failureMessage, completedActions);
                     return;
                 }
+                completedActions++;
                 if (index + 1 < prepared.Count)
                     control.ReportProgress("Step " + (index + 1).ToString(CultureInfo.InvariantCulture) +
                         " verified. Revalidating the active document before the next native operation.");
             }
 
-            control.ReportProgress("Complete: all " + prepared.Count +
-                " native drawing operations returned successful verified receipts.");
+            string successMessage = "Complete: all " + prepared.Count +
+                " native drawing operations returned successful verified receipts.";
+            control.ReportProgress(successMessage);
             HostState.Text = activeHost.Name + " · drawing sequence verified";
+            if (mcpSequenceRequestId is not null)
+                McpApprovalBridge.CompleteApprovedSequence(
+                    mcpSequenceRequestId, "succeeded", successMessage, completedActions);
         }
         catch (Exception ex)
         {
-            control.ReportProgress("Native drawing sequence stopped safely: " + ex.Message);
+            string failureMessage = "Native drawing sequence stopped safely: " + ex.Message;
+            control.ReportProgress(failureMessage);
             HostState.Text = activeHost.Name + " · drawing sequence blocked";
+            if (mcpSequenceRequestId is not null)
+            {
+                try
+                {
+                    McpApprovalBridge.CompleteApprovedSequence(
+                        mcpSequenceRequestId, "blocked", failureMessage, completedActions);
+                }
+                catch { }
+            }
         }
         finally
         {
+            _nativeSequenceExecuting = false;
             RefreshHost();
         }
     }
