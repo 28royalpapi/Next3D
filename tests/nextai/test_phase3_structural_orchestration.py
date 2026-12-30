@@ -187,6 +187,85 @@ class StructuralOrchestrationContractTests(unittest.TestCase):
         self.assertEqual(request["slab_schedule"]["ceiling_is_structural_slab"], False)
         self.assertEqual(result["external_submission_status"], "NOT_SUBMITTED_PLANNING_ONLY")
 
+    def test_ground_first_second_is_two_upper_storeys_and_three_occupied_levels(self):
+        request = base_request()
+        request["project_context"].update({
+            "building_type": "multi_storey_residential",
+            "storey_count": 3,
+            "storeys_above_ground": 2,
+            "occupied_floor_level_ids": ["L00", "L01", "L02"],
+        })
+        request["source_model_context"]["level_ids"] = ["L00", "L01", "L02", "ROOF"]
+        suspended_ids = []
+        base_missing = list(request["requested_calculations"][0]["missing_input_ids"])
+        base_outputs = list(request["requested_calculations"][0]["required_outputs"])
+        for level in ("L01", "L02"):
+            element_id = "SUS-" + level
+            suspended_ids.append(element_id)
+            request["element_inventory"].append({
+                "element_id": element_id,
+                "element_type": "suspended_floor_slab",
+                "level_id": level,
+                "identification_status": "confirmed_from_source",
+                "source_evidence": {
+                    "drawing_id": "D-04",
+                    "sheet_id": "S-S-04",
+                    "image_sha256": sha("suspended-" + level),
+                    "location": "Suspended slab layout at " + level,
+                },
+                "support_element_ids": ["BM-01"],
+            })
+            request["requested_calculations"].append({
+                "calculation_id": "SLAB-" + level,
+                "scope": "slab",
+                "element_ids": [element_id],
+                "confirmed_inputs": [],
+                "request_inputs": [],
+                "missing_input_ids": base_missing,
+                "required_outputs": base_outputs,
+                "clarification_questions": ["Confirm source-backed slab spans and loading at " + level + "."],
+            })
+        request["slab_schedule"]["suspended_floor_slab_ids"] = suspended_ids
+        request["missing_inputs"] = sorted(
+            set(request["missing_inputs"]).union(base_missing)
+        )
+        validated = validate_structural_calculation_request(request)
+        self.assertEqual(validated["status"], "PASS")
+        self.assertEqual(request["project_context"]["storeys_above_ground"], 2)
+        self.assertEqual(len(request["project_context"]["occupied_floor_level_ids"]), 3)
+
+    def test_multistorey_request_cannot_omit_an_elevated_suspended_floor(self):
+        request = base_request()
+        request["project_context"].update({
+            "building_type": "multi_storey_residential",
+            "storey_count": 2,
+            "storeys_above_ground": 1,
+            "occupied_floor_level_ids": ["L00", "L01"],
+        })
+        request["source_model_context"]["level_ids"] = ["L00", "L01", "ROOF"]
+        with self.assertRaisesRegex(ValueError, "each occupied floor above ground"):
+            validate_structural_calculation_request(request)
+
+    def test_storey_count_must_equal_upper_storeys_plus_one(self):
+        request = base_request()
+        request["project_context"]["storeys_above_ground"] = 2
+        with self.assertRaisesRegex(ValueError, "storey_count must equal"):
+            validate_structural_calculation_request(request)
+
+    def test_candidate_limit_is_five_storeys_above_ground(self):
+        from jsonschema import Draft202012Validator
+        schema = json.loads(
+            (PHASE3 / "structural_calculation_request.v2.schema.json").read_text(encoding="utf-8")
+        )
+        request = base_request()
+        request["project_context"]["storeys_above_ground"] = 6
+        request["project_context"]["storey_count"] = 7
+        request["project_context"]["occupied_floor_level_ids"] = [
+            "L00", "L01", "L02", "L03", "L04", "L05", "L06"
+        ]
+        errors = list(Draft202012Validator(schema).iter_errors(request))
+        self.assertTrue(errors, "Six storeys above ground must be rejected by the initial five-storey limit.")
+
     def test_ceiling_surface_cannot_be_promoted_to_structural_element(self):
         request = base_request()
         request["element_inventory"].append({
