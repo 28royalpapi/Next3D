@@ -49,6 +49,19 @@ class AutoCADPrimitiveSolidToolTests(unittest.TestCase):
         self.assertIn("entity.Erase()", self.dispatcher)
         self.assertIn("solid.Dispose()", self.dispatcher)
 
+    def test_native_selection_parses_hex_handle_to_sdk_numeric_id(self):
+        start = self.dispatcher.index("private static string SelectObject")
+        end = self.dispatcher.index("private static string", start + len("private static string SelectObject"))
+        implementation = self.dispatcher[start:end]
+        self.assertIn('ReadString(arguments, "object_handle")', implementation)
+        self.assertIn('Regex.IsMatch(handleText, "^[0-9A-Fa-f]+$", RegexOptions.CultureInvariant)', implementation)
+        self.assertIn("long.TryParse(handleText, NumberStyles.HexNumber", implementation)
+        self.assertIn("CultureInfo.InvariantCulture, out long numericHandle)", implementation)
+        self.assertIn("new Handle(numericHandle)", implementation)
+        self.assertIn("document.Database.GetObjectId(false", implementation)
+        self.assertIn("outside the supported native handle range", implementation)
+        self.assertNotIn("new Handle(handleText)", implementation)
+
     def test_autocad_drawing_units_must_be_known_and_converted_from_mm(self):
         self.assertIn("UnitsValue.Millimeters", self.dispatcher)
         self.assertIn("UnitsValue.Centimeters", self.dispatcher)
