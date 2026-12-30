@@ -357,7 +357,8 @@
       "every element/input retains source sheet/location/hash or confirmed user/native/geotechnical provenance",
       "external model calculates and returns unit-bearing checks/detailing; NextAI validates completeness but does not certify numbers",
       "Every request records both storeys_above_ground (0-5) and occupied_floor_level_ids; storey_count must equal storeys_above_ground + 1. Ground + First + Second is 2 upper storeys and 3 occupied floor levels.",
-      "Every structural project must explicitly classify a source-backed roof system (RC roof slab, RC beam roof, steel/timber truss or rafter, hybrid, or other documented system), identify its roof level/members and source sheets, and request external calculations for each roof member. A ceiling plane is not a roof structure."
+      "Every structural project must explicitly classify a source-backed roof system (RC roof slab, RC beam roof, steel/timber truss or rafter, hybrid, or other documented system), identify its roof level/members and source sheets, and request external calculations for each roof member. A ceiling plane is not a roof structure.",
+      "Identify the source-backed roof system separately from ceiling surfaces; include every roof member in its appropriate external calculation scope and drawing sheet register."
     ],
     "two_way_slab_outputs": [
       "Mx+",
