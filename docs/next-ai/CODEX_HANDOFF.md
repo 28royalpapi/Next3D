@@ -96,3 +96,34 @@ Start with the latest actual CI failure, inspect the implementation and test, fi
 ## Session closeout rule
 
 Every Codex session that changes code must update this file with the latest SHA, commits, checks, evidence and unresolved blockers. A new Codex conversation should be able to resume from this repository state without depending on the old conversation transcript.
+
+## Addendum — 30 December 2026, later native-contract regression pass
+
+This addendum supersedes any older "latest code/test SHA" in the earlier checkpoint sections above.
+
+- Latest implementation/test change at time of this addendum: `75ef991cbad6b56abdee1763fc65a916fce60773`.
+- This change updates `tests/nextai/test_phase3_mechanical_native_tools.py` so AutoCAD assertions match the actual live typed registration and receipt-based undo path.
+- Preceding fixes on this branch also corrected stale assertions in AutoCAD primitive-solid, Revit primitive-solid, Revit solid-feature undo, AutoCAD solid-feature undo tests and the Windows Path ambiguity.
+- The native contract workflow on earlier commits exposed sequential obsolete source-text assertions. The last observed failure before the 75ef991 rerun was the AutoCAD mechanical tool assertion; it has been corrected. Do not claim the current native workflow passed until the latest exact-PR-head job completes.
+
+### Exact-head runs at the time of this addendum
+
+On `75ef991...`, latest observed GitHub Actions run IDs were:
+- Native connector contract: https://github.com/28royalpapi/Next3D/actions/runs/52715157330
+  - Windows desktop + AutoCAD/Revit compile job: queued (job 163146824497)
+  - Typed host action handoff + FreeCAD syntax job: queued (job 163146825036)
+- Planning-supervision: https://github.com/28royalpapi/Next3D/actions/runs/52715157333
+  - job 163146824327 queued
+- Kaggle no-submission preflight: https://github.com/28royalpapi/Next3D/actions/runs/52715157314
+  - job 163147099771 queued
+- Source audit and view workflows were also queued or in progress.
+
+These are status-at-checkpoint observations only. Re-query the live PR and exact-head Actions jobs before continuing.
+
+### Kaggle preflight semantics
+
+The last completed preflight receipt available to this checkpoint (run 52714706256) had `status=BLOCKED`, `training_submission_allowed=false`, Kaggle authentication passed, and no kernel push or GPU training. The seven blockers listed in the main checkpoint remain the exact known data/rights/review blockers unless the newer queued receipt says otherwise.
+
+### Continue from here
+
+The current next action is to inspect the completed native connector run on the current PR head; fix any real remaining source/test failure, not another guess from old logs. Then inspect the Windows compile result and Kaggle receipt. Keep both delivery tracks active. Continue actual host acceptance and the reviewed corpus work after CI. Do not merge or mark PR #25 ready from this checkpoint.
