@@ -42,13 +42,18 @@ The WPF canvas renders a fit-to-view XY plan or an axonometric projection
 of supported native polylines, circles, insertion points and bounding-box
 proxies. It retains each host-native object ID and scopes selection to the
 exact host version, session and document. Clicking AutoCAD/Revit/FreeCAD
-geometry routes a read-only selection call to the actual native application
-(AutoCAD handle, Revit ElementId or FreeCAD object name). BIMCraft's
-`select_by_id` command only resolves and verifies the native ID; it does not
-change BIMCraft's GUI selection, so the object is highlighted in NextAI's
-canvas while a native BIMCraft GUI-selection bridge remains outstanding.
-Actual edits still use live typed tool schemas, Windows approval and
-host-produced receipts.
+geometry routes a native selection call to the actual application
+(AutoCAD handle, Revit ElementId, FreeCAD object name or BIMCraft desktop
+element ID). For BIMCraft, NextAI first resolves the exact ID with
+`select_by_id`, then calls the connected desktop's `desktop_show` operation
+to open/navigate to the element and select it in the real BIMCraft UI. It
+verifies the returned `desktop_context.selection` and `active_view` before
+reporting success. This requires the project to be open through BIMCraft's
+desktop-connected MCP (`bimcraft-cli mcp --connect`) and the user to enable
+**File → Settings → Agents → Let agents move my view**; BIMCraft keeps that
+permission off by default and refuses view movement while the user is drawing,
+dragging or sketching. Actual model edits still use live typed tool schemas,
+Windows approval and host-produced receipts.
 
 This is a read-only native-geometry projection, not a re-parented AutoCAD,
 Revit or FreeCAD window and not yet a full solid-face 3D renderer. Perspective
