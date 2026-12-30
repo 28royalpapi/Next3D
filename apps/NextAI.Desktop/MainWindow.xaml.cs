@@ -1223,7 +1223,7 @@ public partial class MainWindow : Window
                         StrokeThickness = 1,
                         Tag = primitive.NativeObjectId,
                         ToolTip = primitive.Label + "\\n" + primitive.NativeType +
-                            "\\nNative ID: " + primitive.NativeObjectId + "\\nNative insertion point only"
+                            "\nNative ID: " + primitive.NativeObjectId + "\nNative insertion point only"
                     };
                     Canvas.SetLeft(marker, position.X - marker.Width / 2.0);
                     Canvas.SetTop(marker, position.Y - marker.Height / 2.0);
