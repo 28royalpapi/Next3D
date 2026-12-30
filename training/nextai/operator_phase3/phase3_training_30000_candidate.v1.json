@@ -521,5 +521,34 @@
       "A missing drawing, calculation output or member schedule must be marked missing/clarification-required, never filled with guessed bars."
     ],
     "sheet_not_applicable_rule": "A sheet may be not_applicable only with a source/project-specific reason and the reviewer must confirm that the underlying structural element truly does not exist."
+  },
+  "implementation_readiness": {
+    "current_6000_step_path": {
+      "structural_request_orchestration": "IMPLEMENTED_AND_VALIDATED_AS_REQUEST_ONLY",
+      "structural_external_result_schema": "IMPLEMENTED",
+      "structural_external_result_completeness_validator": "IMPLEMENTED_WITH_UNIT_TESTS",
+      "trainer_structural_request_hash_and_consent_checks": "IMPLEMENTED"
+    },
+    "30000_candidate_only": {
+      "task_family_quotas": "DEFINED_AS_TARGETS_ONLY",
+      "candidate_specific_dataset_validator": "NOT_YET_IMPLEMENTED",
+      "candidate_specific_sft_builder_for_all_11_task_families": "NOT_YET_IMPLEMENTED",
+      "external_result_to_host_specific_structural_detail_action_plan_training": "NOT_YET_CONNECTED",
+      "candidate_kaggle_notebook_and_resume_receipt": "NOT_YET_IMPLEMENTED",
+      "reviewed_source_records_and_images": "NOT_YET_ASSEMBLED"
+    },
+    "evidence_boundary": [
+      "The structural result validator checks source/request/provider/code/member binding and completeness; it does not prove mathematical engineering correctness.",
+      "No real external model calculation has been run by this candidate and no reinforcement values are invented as training truth.",
+      "No structural native drawing has been executed or acceptance-tested in AutoCAD, Revit, FreeCAD or BIMcraft by this candidate.",
+      "The 30,000-step JSON is a curriculum and quota proposal, not a training-ready corpus, active optimizer guard or Kaggle submission permission."
+    ],
+    "next_candidate_gates": [
+      "Connect independently reviewed external result records to a separate structural-detailing planning family.",
+      "Implement candidate-specific validation and SFT conversion for all task families and split quotas.",
+      "Collect and human-review source drawing groups, code-specific worked examples and rights/usage clearances.",
+      "Create a separate candidate notebook with exact Phase 2 lineage, clean checkpoint/resume and T4 timed-throughput tests.",
+      "Pass Kaggle private dataset lookup, download, full manifest validation and GPU preflight before any training push."
+    ]
   }
 }
