@@ -4,21 +4,21 @@ import tempfile
 import unittest
 from pathlib import Path
 
-MODULE = Path(__file__).resolve().parents[2] / "apps" / "ASTER" / "4d" / "build_4d_scene.py"
-spec = importlib.util.spec_from_file_location("aster_4d_scene", MODULE)
+MODULE = Path(__file__).resolve().parents[2] / "apps" / "NextAI" / "4d" / "build_4d_scene.py"
+spec = importlib.util.spec_from_file_location("nextai_4d_scene", MODULE)
 scene = importlib.util.module_from_spec(spec)
 assert spec and spec.loader
 spec.loader.exec_module(scene)
 
 
-class Aster4DManifestTests(unittest.TestCase):
+class NextAI4DManifestTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         glb = self.root / "building.glb"
         glb.write_bytes(b"glTF-placeholder-test-bytes")
         self.manifest = {
-            "schema_version": "aster.4d-scene.v1",
+            "schema_version": "nextai.4d-scene.v1",
             "native_source": {
                 "host_id": "revit",
                 "application_version": "2027",

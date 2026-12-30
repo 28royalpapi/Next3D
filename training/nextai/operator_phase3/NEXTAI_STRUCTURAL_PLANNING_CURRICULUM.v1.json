@@ -1,6 +1,6 @@
 {
-  "schema_version": "nextai.aster-structural-planning-curriculum.v1",
-  "training_role": "teach the compact local NextAI model the ASTER structural workflow and native drawing protocol; do not train it to replace an external structural calculation model",
+  "schema_version": "nextai.structural-planning-curriculum.v1",
+  "training_role": "teach the compact local NextAI model the NextAI structural design structural workflow and native drawing protocol; do not train it to replace an external structural calculation model",
   "local_model_responsibilities": [
     "inspect native building context and identify confirmed and missing geometry inputs",
     "route bungalow, multi-storey residence, mansion, commercial and industrial requests by measured geometry, use and structural system",

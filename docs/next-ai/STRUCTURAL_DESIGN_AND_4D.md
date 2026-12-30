@@ -1,18 +1,18 @@
-# ASTER — structural design workflow and 4D product contract
+# NextAI — structural design workflow and 4D product contract
 
 ## 1. Product decision
 
-ASTER is not a new structural foundation model. The existing compact NextAI model owns local task understanding, project context, orchestration and drawing-workflow rules. An external reasoning model, explicitly selected by the user, performs the heavy structural calculations. ASTER forces that model to answer in a complete, auditable structure and then turns the verified result into native drawing intent.
+NextAI is not a new structural foundation model. The existing compact NextAI model owns local task understanding, project context, orchestration and drawing-workflow rules. An external reasoning model, explicitly selected by the user, performs the heavy structural calculations. NextAI forces that model to answer in a complete, auditable structure and then turns the verified result into native drawing intent.
 
 The product loop is:
 
 **Inspect building → confirm design basis → inspect soil evidence where needed → choose provider and consent → calculate externally → validate result structure → prepare 3D members/rebar → approve native actions → inspect host receipts → issue drawing set → build 4D programme.**
 
-The four native model authorities remain AutoCAD, Revit, FreeCAD and BIMCraft. The NextAI workspace shell, chat, selection context and approval path are reused. ASTER is a discipline/workflow pack inside that workspace, not a replacement interface.
+The four native model authorities remain AutoCAD, Revit, FreeCAD and BIMCraft. The NextAI workspace shell, chat, selection context and approval path are reused. NextAI is a discipline/workflow pack inside that workspace, not a replacement interface.
 
 ## 2. What the local model must learn
 
-Train the local model on the ASTER workflow, not on pretending it can solve structural calculations. It should learn to:
+Train the local model on the NextAI workflow, not on pretending it can solve structural calculations. It should learn to:
 
 - detect the current building type/use and ask whether it is residential, mansion/large residence, commercial, industrial or mixed-use;
 - read actual native grids, levels, footprint, clear spans, openings, supports, material declarations and existing architectural/MEP constraints;
@@ -77,23 +77,23 @@ No model can switch the code profile mid-request or mark a withdrawn standard as
 
 Provider ID and model ID are user choices. The consent record binds the exact provider, model, project/document hash, design-basis hash and data categories being shared. A changed document, model, provider or scope requires renewed consent. No silent provider fallback is permitted. External output must identify method, solver/calculation engine and version; it remains draft_unverified. The external model cannot set engineer approval, professional certification or issue-for-construction status.
 
-ASTER's current validation checks presence, identity, units, member coverage, moment/reinforcement grouping and traceability. It does **not** prove the numerical solution is correct or that a code check is valid. Independent calculation verification, code review and qualified professional sign-off remain mandatory before construction issue.
+NextAI's current validation checks presence, identity, units, member coverage, moment/reinforcement grouping and traceability. It does **not** prove the numerical solution is correct or that a code check is valid. Independent calculation verification, code review and qualified professional sign-off remain mandatory before construction issue.
 
 ## 7. Native drawings and evidence
 
-The drawing intent is host-neutral and bound to one host/version/document. The live host must publish exact structural member, 3D bar/sweep, tag/dimension, section and schedule tools before ASTER compiles actions. No generic wireframe or text description may be relabelled as native structural geometry. Every mutating sequence follows NextAI's existing Windows approval, one-action-at-a-time execution and verified native receipts/read-back. Unsupported tools block rather than degrade the drawing silently.
+The drawing intent is host-neutral and bound to one host/version/document. The live host must publish exact structural member, 3D bar/sweep, tag/dimension, section and schedule tools before NextAI compiles actions. No generic wireframe or text description may be relabelled as native structural geometry. Every mutating sequence follows NextAI's existing Windows approval, one-action-at-a-time execution and verified native receipts/read-back. Unsupported tools block rather than degrade the drawing silently.
 
 Deliverables by scope include structural design basis/notes, grid/setting-out, global framing/load path, foundation layout/sections/schedule, per-level column/beam/slab plans and details, stair/retaining/connection details, and bar bending/rebar schedules. A sheet register is only a planned list; each sheet becomes generated only after its native drawing/viewport/export is verified.
 
 ## 8. 4D construction intelligence
 
-4D is in the ASTER product now. Activities bind to actual native element IDs and can include survey/set-out, excavation, reinforcement fixing, formwork, concrete placing/curing, frame/slab cycles, blockwork and MEP installation, inspection and handover. The user chooses crew counts and productivity assumptions for surveyors, structural/site engineers, foremen, masons, carpenters, steel fixers, concreters, plant operators, QA/QC, HSE, electricians and plumbers. The production role is explicit so a mason, engineer or machine operator is not incorrectly counted as interchangeable output. Changing the production crew recalculates duration and the CPM finish.
+4D is in the NextAI product now. Activities bind to actual native element IDs and can include survey/set-out, excavation, reinforcement fixing, formwork, concrete placing/curing, frame/slab cycles, blockwork and MEP installation, inspection and handover. The user chooses crew counts and productivity assumptions for surveyors, structural/site engineers, foremen, masons, carpenters, steel fixers, concreters, plant operators, QA/QC, HSE, electricians and plumbers. The production role is explicit so a mason, engineer or machine operator is not incorrectly counted as interchangeable output. Changing the production crew recalculates duration and the CPM finish.
 
 The cinematic renderer uses Blender with a GLB exported from the native host. It maps each GLB object to the originating native ID and checks the GLB file hash before creating a scene. Scheduled elements appear progressively; task cards show crew/equipment and the camera moves around the model. The scene and movie are separate presentation outputs, not an authoritative design model. Crew/resource levelling, calendars, actual progress, cost, detailed worker animation and construction physics are explicit next capabilities, not assumed features of the current renderer.
 
 ## 9. Training and GPU plan
 
-Phase 3's local-model dataset should teach ASTER workflow routing, questions, output schemas, structural patterns, refusal/blocking checks, native tool selection and 4D planning. It should not treat external model answers as ground-truth structural calculations unless an independently reviewed solver result exists. Separate planning examples from native-execution receipts; keep source licences, held-out splits and reviewer provenance.
+Phase 3's local-model dataset should teach NextAI workflow routing, questions, output schemas, structural patterns, refusal/blocking checks, native tool selection and 4D planning. It should not treat external model answers as ground-truth structural calculations unless an independently reviewed solver result exists. Separate planning examples from native-execution receipts; keep source licences, held-out splits and reviewer provenance.
 
 A 30,000 / 35,000 / 40,000-step training budget is a candidate to benchmark, not an approved change to the existing 6,000-step guard. First verify the private dataset exists, assemble and hash the complete corpus, run the preflight, then measure actual steps/second and GPU memory on the exact training recipe. Only then select a step count that fits the available GPU quota with time for save/checkpoint/evaluation. The GPU allocation must not be spent on an incomplete or unverified dataset.
 
