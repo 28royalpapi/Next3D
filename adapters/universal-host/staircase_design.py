@@ -93,6 +93,8 @@ def verify_stair_landing_bounds(
     landing: dict[str, float],
     *,
     clear_width_mm: float,
+    landing_depth_mm: float,
+    flight_gap_mm: float,
     intermediate_elevation_mm: float,
     upper_elevation_mm: float,
     tolerance_mm: float = 1.0,
@@ -113,13 +115,16 @@ def verify_stair_landing_bounds(
             raise StaircaseDesignError(f"{label} bounds have invalid extents.")
     for label, value in (
         ("clear_width_mm", clear_width_mm),
+        ("landing_depth_mm", landing_depth_mm),
+        ("flight_gap_mm", flight_gap_mm),
         ("intermediate_elevation_mm", intermediate_elevation_mm),
         ("upper_elevation_mm", upper_elevation_mm),
         ("tolerance_mm", tolerance_mm),
     ):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
             raise StaircaseDesignError(f"{label} must be finite numeric.")
-    if clear_width_mm <= 0 or tolerance_mm < 0 or upper_elevation_mm <= intermediate_elevation_mm:
+    if (clear_width_mm <= 0 or landing_depth_mm <= 0 or flight_gap_mm < 0 or
+        tolerance_mm < 0 or upper_elevation_mm <= intermediate_elevation_mm):
         raise StaircaseDesignError("Stair continuity dimensions or elevations are invalid.")
 
     if (abs(first["z_max"] - intermediate_elevation_mm) > tolerance_mm or
@@ -130,6 +135,10 @@ def verify_stair_landing_bounds(
     if (abs(first["y_max"] - landing["y_min"]) > tolerance_mm or
         abs(second["y_max"] - landing["y_max"]) > tolerance_mm):
         raise StaircaseDesignError("Stair flight ends do not meet both landing interfaces.")
+    if abs((landing["y_max"] - landing["y_min"]) - landing_depth_mm) > tolerance_mm:
+        raise StaircaseDesignError("Native landing depth does not match the approved stair specification.")
+    if abs((second["x_min"] - first["x_max"]) - flight_gap_mm) > tolerance_mm:
+        raise StaircaseDesignError("The inter-flight gap does not match the approved stair specification.")
     for label, flight in (("first", first), ("second", second)):
         overlap = min(flight["x_max"], landing["x_max"]) - max(flight["x_min"], landing["x_min"])
         if overlap < clear_width_mm - tolerance_mm:

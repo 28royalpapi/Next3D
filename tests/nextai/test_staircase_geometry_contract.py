@@ -86,14 +86,16 @@ class StaircaseGeometryContractTests(unittest.TestCase):
         second = {"x_min": 1150, "x_max": 2150, "y_min": 1000, "y_max": 2960, "z_min": 1400, "z_max": 2800}
         landing = {"x_min": 0, "x_max": 2150, "y_min": 1960, "y_max": 2960, "z_min": 1250, "z_max": 1400}
         self.assertTrue(verify_stair_landing_bounds(
-            first, second, landing, clear_width_mm=1000,
-            intermediate_elevation_mm=1400, upper_elevation_mm=2800,
+            first, second, landing, clear_width_mm=1000, landing_depth_mm=1000,
+            flight_gap_mm=150, intermediate_elevation_mm=1400, upper_elevation_mm=2800,
         ))
         cases = (
             (dict(first, y_max=1950), second, landing),
             (first, dict(second, y_max=2950), landing),
             (first, second, dict(landing, z_max=1390)),
             (first, dict(second, x_min=1155, x_max=2155), landing),
+            (first, dict(second, x_min=1160, x_max=2160), landing),
+            (first, second, dict(landing, y_max=2900)),
             (first, dict(second, z_max=2790), landing),
         )
         for bad_first, bad_second, bad_landing in cases:
@@ -101,6 +103,7 @@ class StaircaseGeometryContractTests(unittest.TestCase):
                 with self.assertRaises(StaircaseDesignError):
                     verify_stair_landing_bounds(
                         bad_first, bad_second, bad_landing, clear_width_mm=1000,
+                        landing_depth_mm=1000, flight_gap_mm=150,
                         intermediate_elevation_mm=1400, upper_elevation_mm=2800,
                     )
 
