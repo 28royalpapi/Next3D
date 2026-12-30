@@ -59,6 +59,7 @@
         "label": { "type": "string", "maxLength": 1024 },
         "category": { "type": "string", "maxLength": 256 },
         "layer_or_level": { "type": "string", "maxLength": 512 },
+        "fragment_index": { "type": "integer", "minimum": 0 },
         "visible": { "type": "boolean" },
         "bounds": {
           "type": ["object", "null"],
