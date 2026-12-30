@@ -99,12 +99,29 @@ class Phase3NotebookSyntaxTests(unittest.TestCase):
         cell4 = cell_source(self.notebook, 4)
         self.assertIn("search_roots = (INPUT_ROOT, WORK_ROOT)", cell4)
 
-    def test_phase3_kernel_metadata_attaches_only_verified_phase2_adapter_input_so_far(self):
+    def test_phase3_kernel_metadata_attaches_phase2_lineage_and_separate_planning_dataset(self):
         metadata_path = NOTEBOOK.with_name("kernel-metadata.json")
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
         self.assertEqual(
             metadata["dataset_sources"],
-            ["habeeblateef/nextai-phase2-final-adapter-verified-20261228"],
+            [
+                "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
+                "habeeblateef/nextai-phase3-planning-supervision-6000",
+            ],
+        )
+        notebook_kaggle = self.notebook.get("metadata", {}).get("kaggle", {})
+        self.assertEqual(
+            notebook_kaggle.get("dataSources"),
+            [
+                {
+                    "sourceId": "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
+                    "sourceType": "dataset",
+                },
+                {
+                    "sourceId": "habeeblateef/nextai-phase3-planning-supervision-6000",
+                    "sourceType": "dataset",
+                },
+            ],
         )
         self.assertEqual(metadata["enable_gpu"], True)
         self.assertEqual(metadata["machine_shape"], "NvidiaTeslaT4")
