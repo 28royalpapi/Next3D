@@ -127,3 +127,44 @@ The last completed preflight receipt available to this checkpoint (run 527147062
 ### Continue from here
 
 The current next action is to inspect the completed native connector run on the current PR head; fix any real remaining source/test failure, not another guess from old logs. Then inspect the Windows compile result and Kaggle receipt. Keep both delivery tracks active. Continue actual host acceptance and the reviewed corpus work after CI. Do not merge or mark PR #25 ready from this checkpoint.
+
+## Addendum — 30 December 2026, workflow repair and Revit MEP regression correction
+
+This is the newest session checkpoint. Re-fetch PR #25 and exact-head checks before treating statuses as current.
+
+### Current branch and commits
+
+- Branch: `nextai-phase3-action-planning-20261228`
+- PR #25 remains open and draft; not merged.
+- Latest observed branch/PR head at checkpoint: `19390d0ed8d82275d656f90b7844d71a3fe399d3`.
+- `e8737d56ba727d132ca9d4a9234242277cc26f8c`: repaired the native connector workflow file by removing 149 orphaned lines appended after the completed Revit compile step. The earlier run on `b0e462a...` had a workflow-level failure with zero jobs; the workflow file ended with a stray root-level `-or` and a duplicated tail of a PowerShell block. This was a workflow syntax/structure defect, not a compiler or test failure.
+- `59f7cd373fac8e9f5746410dbd0d78e819989252`: corrected stale Revit native MEP regression assertions. The old tests expected pre-refactor `route_kind is ...` strings and searched for the embedded JSON schema inside the C# route method rather than in the separately declared `mepRouteSchema`.
+- `19390d0ed8d82275d656f90b7844d71a3fe399d3`: added a structural regression test that parses the actual embedded Revit route schema and verifies per-segment Level ElementId array type, numeric-string pattern, 1–49 capacity and optionality.
+
+### CI evidence
+
+- The broken workflow run on `b0e462a...` was https://github.com/28royalpapi/Next3D/actions/runs/52722817530. It failed before creating jobs (zero jobs), which led to the orphaned-tail diagnosis.
+- The workflow repair on `e8737d5...` triggered https://github.com/28royalpapi/Next3D/actions/runs/52723155859 and another overlapping run https://github.com/28royalpapi/Next3D/actions/runs/52723161434. A subsequent Revit MEP test failure was observed in run 52723161434, job 163173769159. Its two stale assertions were corrected in commit 59f7cd3.
+- The 59f7cd3 native connector run 52723260524 was cancelled by newer concurrent branch activity before it could validate the fix. Do not call that test fix green.
+- Latest native connector run for head 19390d0: https://github.com/28royalpapi/Next3D/actions/runs/52723316026
+  - Windows desktop + AutoCAD/Revit compile job 163174335791 was in progress at checkpoint.
+  - Typed host action handoff + FreeCAD adapter syntax job 163174336521 was queued at checkpoint.
+- Latest other exact-head check results should be re-fetched. Some concurrent workflow runs on prior heads completed, but they do not certify the current head.
+
+### Kaggle and corpus
+
+- The completed Kaggle preflight on `b0e462a...` (run 52722827066) and later `e8737d5...` (run 52723161318) both completed as GitHub Actions successes but emitted a **BLOCKED** receipt. Kaggle account authentication passed; no Phase 3 kernel push was attempted and no GPU training started.
+- The known receipt blockers remain: no reviewed immutable 2,400/298/298 manifest and SHA sidecar; no published/attached Phase 3 dataset; no full reviewed corpus in the submission checkout; no human-approved complete four-host action-plan/reference group; no positive native execution records; and no complete same-building eight-sheet coordinated MEP package.
+- The reference inventory still labels the bundle `PARTIAL_USER_APPROVED_SOURCE_PREVIEWS_TRACKED_FULL_NATIVE_TRAINING_BUNDLE_BLOCKED`. Four approved Innerscene PNG previews are reference inputs, not positive native training traces. The original source bytes are not yet materialized for those previews.
+- The buildingSMART Duplex source audit found useful architecture and plumbing/electrical-device/heating candidates but no IFC system/port relationships, no adequate ventilation coverage, and no connected service graph. It remains ineligible as a complete coordinated eight-sheet MEP package.
+- BIMpedia Clinic has hash-verified, same-building architecture/structure/heating/supply-air IFC splits and shared storey identities, but no electrical or sanitary/domestic-water plumbing. It is a verified partial package only, not the complete MEP reference.
+- Autodesk Snowdon Towers is the strongest technical candidate for complete four-discipline same-building coverage, but training/redistribution rights are not established. Do not materialize/admit it for training until rights are confirmed. VTT BIM4LCA is an open-licence candidate but plumbing completeness is not established; do not relabel sprinkler/HVAC as plumbing.
+
+### Next actions
+
+1. Inspect run 52723316026 and its jobs/logs on the latest head. Confirm whether the Revit test correction and workflow structure now pass. Fix actual new failures only.
+2. Confirm Windows desktop, AutoCAD 2027 and Revit version-matrix builds. A Windows job still running is not a pass.
+3. Continue source review on the active audit workflows, but preserve source licensing, same-building identity, discipline completeness and human review. Do not promote partial IFC projections to full coordinated MEP records.
+4. Continue real four-host application acceptance separately from CI: actual app launch, native create/edit/select/undo, save-close-reopen and geometry/identity read-back.
+5. Keep Kaggle preflight fail-closed. Do not submit or consume T4 until a full reviewed dataset and independently verified immutable manifest exist.
+6. Investigate the preflight workflow's permanent blocker conditions before the final dataset arrives: the current receipt generator unconditionally appends some missing-dataset and incomplete-MEP blockers. Replace those with evidence-based checks when the corresponding evidence sources are available; do not merely delete the blockers or mark the dataset as ready.
