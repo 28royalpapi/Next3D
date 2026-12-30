@@ -1,0 +1,141 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+class NativeGeometryWorkspaceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.snapshot_schema = json.loads(
+            read("adapters/universal-host/native-geometry-snapshot.schema.v1.json")
+        )
+        cls.store = read(
+            "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeGeometrySnapshotStore.cs"
+        )
+        cls.window = read("apps/NextAI.Desktop/MainWindow.xaml.cs")
+        cls.xaml = read("apps/NextAI.Desktop/MainWindow.xaml")
+        cls.bimcraft = read("apps/NextAI.Desktop/BIMCraftMcpService.cs")
+        cls.autocad = read("adapters/autocad/NextAI.AutoCAD/AutoCADNativeToolDispatcher.cs")
+        cls.revit = read("adapters/revit/NextAI.Revit/RevitNativeToolDispatcher.cs")
+        cls.freecad = read("adapters/freecad/NextAIWorkbench/native_action_dispatcher.py")
+        cls.freecad_panel = read("adapters/freecad/NextAIWorkbench/nextai_panel.py")
+
+    def test_snapshot_schema_is_host_scoped_and_preserves_native_ids(self):
+        self.assertEqual(
+            self.snapshot_schema["properties"]["schema_version"]["const"],
+            "nextai.native-geometry-snapshot.v1",
+        )
+        self.assertEqual(
+            set(self.snapshot_schema["properties"]["host_id"]["enum"]),
+            {"autocad", "revit", "freecad", "bimcraft"},
+        )
+        required = set(self.snapshot_schema["required"])
+        self.assertTrue({
+            "host_version", "session_id", "document_id", "captured_at_utc",
+            "coordinate_space", "millimeters_per_unit", "objects",
+        }.issubset(required))
+        object_required = set(self.snapshot_schema["$defs"]["nativeObject"]["required"])
+        self.assertTrue({"native_object_id", "native_type", "geometry"}.issubset(object_required))
+        geometry_alternatives = self.snapshot_schema["$defs"]["nativeObject"]["properties"]["geometry"]["oneOf"]
+        geometry_types = {
+            alternative["properties"]["type"]["const"]
+            for alternative in geometry_alternatives
+        }
+        self.assertTrue({"polyline", "circle", "bounds", "point"}.issubset(geometry_types))
+
+    def test_snapshot_store_is_atomic_local_and_rejects_stale_snapshots(self):
+        self.assertIn("HostHandoffStore.RootDirectory", self.store)
+        self.assertIn('Path.Combine(HostHandoffStore.RootDirectory, "geometry", host + ".json")', self.store)
+        self.assertIn("File.Replace(temporary, path, null, true)", self.store)
+        self.assertIn("maxAgeSeconds = 10", self.store)
+        self.assertIn("SchemaVersion", self.store)
+        self.assertIn("Clear(string hostId)", self.store)
+
+    def test_autocad_snapshot_uses_entity_handles_and_actual_modelspace_geometry(self):
+        self.assertIn("PublishGeometrySnapshot(Document document)", self.autocad)
+        self.assertIn("entity.Handle.ToString()", self.autocad)
+        self.assertIn("BlockTableRecord.ModelSpace", self.autocad)
+        self.assertIn("autocad.select_object", self.autocad)
+        self.assertIn("Editor.SetImpliedSelection", self.autocad)
+
+    def test_revit_snapshot_uses_element_ids_and_selection_api(self):
+        self.assertIn("PublishGeometrySnapshot(Document document", self.revit)
+        self.assertIn("native_object_id = id", self.revit)
+        self.assertIn("revit.select_elements", self.revit)
+        self.assertIn("Selection.SetElementIds", self.revit)
+
+    def test_freecad_snapshot_uses_document_names_and_real_shape_edges(self):
+        self.assertIn("_publish_freecad_geometry_snapshot", self.freecad_panel)
+        self.assertIn("native_object_id", self.freecad_panel)
+        self.assertIn("shape.Edges", self.freecad_panel)
+        self.assertIn("edge.discretize", self.freecad_panel)
+        self.assertIn("freecad.select_objects", self.freecad)
+        self.assertIn("Gui.Selection.addSelection", self.freecad)
+
+    def test_bimcraft_snapshot_uses_query_elements_and_does_not_claim_gui_selection(self):
+        self.assertIn('CallTool("query_elements"', self.bimcraft)
+        self.assertIn("GeometryIdentity", self.bimcraft)
+        self.assertIn('"runs"', self.bimcraft)
+        self.assertIn('"boundary"', self.bimcraft)
+        self.assertIn('"courtyards"', self.bimcraft)
+        self.assertIn("CollectBimCraftLevelData", self.bimcraft)
+        self.assertIn("ResolveNativeElementIdentity", self.bimcraft)
+        self.assertIn('"select_by_id"', self.bimcraft)
+        self.assertNotIn("Gui.Selection", self.bimcraft)
+        self.assertIn("GUI selection not exposed by MCP", self.window)
+
+    def test_workspace_renders_snapshots_in_plan_and_axonometric_projection(self):
+        self.assertIn("NativeViewportSurface", self.xaml)
+        self.assertIn("NativeViewportModeToggle", self.xaml)
+        self.assertIn("RefreshNativeViewport", self.window)
+        self.assertIn("AXONOMETRIC 3D PROJECTION", self.window)
+        self.assertIn("PLAN XY PROJECTION", self.window)
+        self.assertIn('geometryType == "point"', self.window)
+        self.assertIn("NativeGeometrySnapshotStore.Read", self.window)
+        self.assertIn("_lastViewportRenderKey", self.window)
+
+    def test_viewport_selection_is_bound_to_host_document_and_session(self):
+        self.assertIn("RouteNativeViewportSelection", self.window)
+        self.assertIn("host_version", self.window)
+        self.assertIn("session_id", self.window)
+        self.assertIn("document_id", self.window)
+        self.assertIn("PublishApprovedNativeAction", self.window)
+        self.assertIn("SetNativeSelectionContext", self.window)
+
+    def test_provider_switch_keeps_one_designer_control(self):
+        providers = read("adapters/dotnet-workspace/NextAI.DotNetWorkspace/ReasoningProviders.cs")
+        designer = read("adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs")
+        self.assertIn("interface IReasoningProvider", providers)
+        self.assertIn("LocalNextAIReasoningProvider", providers)
+        self.assertIn("OpenAiCompatibleReasoningProvider", providers)
+        self.assertIn("SetReasoningProvider", designer)
+        self.assertIn("SwitchHost", designer)
+        self.assertIn("SetReasoningProvider(new OpenAiCompatibleReasoningProvider())", self.window)
+        self.assertIn("SetReasoningProvider(new LocalNextAIReasoningProvider())", self.window)
+        self.assertIn("The same NextAI conversation remains open", self.window)
+        self.assertNotIn("AssistantSurface.Content = ExternalReasoningCard()", self.window)
+
+    def test_revit_3d_shell_claims_only_native_slabs_openings_and_roof(self):
+        mcp = read("apps/NextAI.McpServer/Program.cs")
+        builder = read("adapters/revit/NextAI.Revit/FloorPlanBuilder.cs")
+        self.assertIn("native_floor_slabs = true", mcp)
+        self.assertIn("native_slab_openings_and_stair_wells = true", mcp)
+        self.assertIn("native_roof_geometry = true", mcp)
+        self.assertIn("native_3d_stairs = false", mcp)
+        self.assertIn("CreateNativeFloorSlab", builder)
+        self.assertIn("CreateFloorSlabOpening", builder)
+        self.assertIn("CreateNativeFootprintRoof", builder)
+        self.assertIn("native_2d_plan_detail_only_not_a_3d_revit_stair_element", builder)
+
+
+if __name__ == "__main__":
+    unittest.main()
