@@ -385,3 +385,88 @@ This is source compilation and MCP smoke evidence only. **It is not** installed 
 4. Continue the pinned IFC audit and inspect BIMpedia/VTT/WBDG source reports; admit no candidate without the required human review and provenance evidence.
 5. Continue real coordinated multi-storey MEP execution, including host-specific native objects, connector/read-back verification and cross-discipline coordination. Do not describe schematics or IFC relationship counts alone as engineering acceptance.
 
+## Addendum — 30 December 2026, West Riverside system-specific MEP view extraction
+
+This update supersedes the prior broad-view-only West Riverside observations above. It records an additional model-derived diagnostic extraction; it does not change the source's training-admission status.
+
+### PR/code state
+
+- PR #25 remains **open, draft, not merged**.
+- Branch: `nextai-phase3-action-planning-20261228`.
+- System-view implementation and strict workflow guard are on code head `dfb26b1eb3e4f642959c61f1cfcea4b4fc0b768f`.
+- The technical review document was updated in commit `05665b9f022fbf583e043e8e1f3245b215076100`, which is the latest PR head at this checkpoint.
+- No local clone/worktree was available for local git status; all inspections and writes were against the GitHub branch.
+
+### New implementation and CI evidence
+
+The extractor now supports exact IFC STEP-ID selections under the West Riverside entry in `reference_source_registry.v1.json`. It resolves `IfcRelAssignsToGroup` members, restricts them to MEP products contained on the selected storey, and emits separate system-only and architecture-context PNG/SVG diagnostics. The report includes member class counts, port counts, `IfcRelConnectsPorts` and `IfcRelConnectsPortToElement` relationship counts, and union-find component statistics.
+
+Pinned selectors:
+- Mechanical IFC: 2042895 (SA / Supply Air), 2073318 (RA 52 / Return Air).
+- Plumbing IFC: 681143 (Domestic Cold Water 3), 689533 (Sanitary 26).
+- Electrical IFC: 130026 (System 32; light-fixture membership only).
+
+Tests were added for exact STEP ID selection, unknown-system fail-closed behavior, filtering by system membership plus storey containment, graph diagnostics and deterministic output naming.
+
+Strict workflow: https://github.com/28royalpapi/Next3D/actions/runs/52731632998
+- Job `163202363455`: **success**.
+- IFC extractor tests: success.
+- Four pinned IFC4 source files and byte hashes: success.
+- Broad Level 1/Level 2 extraction: success.
+- All eight broad discipline views and source hashes: success.
+- All pinned system IDs present; system view reports remain review-only and training-ineligible: success.
+- PNG/SVG/report upload: success.
+- Artifact: [18233108236](https://github.com/28royalpapi/Next3D/actions/runs/52731632998/artifacts/18233108236), `nextai-phase3-west-riverside-four-discipline-review`, 12,287,569 bytes.
+
+### Actual extracted results and visual disposition
+
+The report records 8 broad views, 10 selected system/storey records and 8 renderable system views. Its overall status remains `MODEL_DERIVED_VIEWS_GENERATED_REVIEW_REQUIRED`; `positive_training_eligible=false`.
+
+- Supply air / SA 2042895:
+  - Level 1: 203 storey-contained MEP products, 1,571 projected segments. The system-only image shows recognizable distributed duct runs and fittings.
+  - Level 2: 223 products, 1,669 segments, but the visible geometry is fragmented into many short markers/isolated pieces; not a complete floor plan.
+- Return air / RA 52 2073318:
+  - Level 1: 87 products, 308 segments; several localized duct routes with bends are visible.
+  - Level 2: 60 products, 258 segments; the view is sparse and fragmented.
+- Domestic cold water 3 / 681143:
+  - Level 1: only 1 MEP product on the selected level and 10 segments; visually one small isolated loop-like geometry, not a whole-floor route.
+  - Level 2: 36 products and 370 segments; a longer trunk-like run with branches is visible, but this remains partial and lacks room/fixture semantics, flow validation and a whole-building route.
+- Sanitary 26 / 689533:
+  - Level 1: only 1 MEP product and 15 segments; visually a small isolated loop, not a whole-floor drainage network.
+  - Level 2: 111 products and 890 segments; a horizontal route with multiple vertical branches is visible, but it remains a model-derived partial projection without fixture/room identity, drainage slope/invert levels or verified whole-floor connectivity.
+- Electrical system 32 / 130026:
+  - 71 group members in the source IFC, but **zero MEP members contained on either selected storey**, zero ports and zero port relationships for the selected system. Both storey records correctly report `NO_SYSTEM_MEMBERS_ON_STOREY`; no circuit visual was generated. This STEP group is identified as light-fixture membership only, not a cable/conduit/circuit route.
+
+### Interpretation limits
+
+The relationship counts are exact IFC source relationships within each selected group. The connected-component calculation is only a graph diagnostic over IFC group members and explicit port relationships. It is **not** proof of continuous flow, complete network routing, correct equipment assignment, hydraulic/airflow sizing, pressure loss, balancing, electrical circuit continuity, clash clearance or code compliance.
+
+The extra system-specific images materially improve traceability and isolate the weak broad MEP views, but they do not solve source completeness:
+- Upper-level HVAC remains fragmented.
+- Lower-level domestic water and sanitary views are single-object fragments.
+- Upper-level water and sanitary are partial route projections, not full plans.
+- The electrical system chosen has no selected storey members.
+- The source remains a model-derived review candidate and not eight source-authored, dimensioned discipline sheets.
+
+All 10 system records retain `training_eligible=false` and `review_status=PENDING_HUMAN_VISUAL_REVIEW`. No human engineering approval, native host reconstruction, or positive training admission is implied. The expanded review and exact findings were appended to `training/nextai/operator_phase3/reference_images/WEST_RIVERSIDE_MODEL_DERIVED_VIEW_TECHNICAL_REVIEW_2026-12-29.md`.
+
+### Latest core CI and Kaggle status
+
+On code head `dfb26b1...`:
+- Windows native connector run [52731632985](https://github.com/28royalpapi/Next3D/actions/runs/52731632985): **success** — desktop build, MCP build/smoke, AutoCAD 2027 compile and all nine Revit year/runtime targets passed.
+- Typed host handoff + FreeCAD/Python contract job: **success**.
+- Planning-supervision validation [52731633046](https://github.com/28royalpapi/Next3D/actions/runs/52731633046): **success**.
+- Live UI capture contract, Windows and Ubuntu [52731633010](https://github.com/28royalpapi/Next3D/actions/runs/52731633010): **success**.
+- BIMpedia Clinic audit [52731632897], VTT index [52731633047], WBDG audit/views [52731633106], buildingSMART Duplex audit [52731633008] and Duplex discipline views [52731632895]: **success**.
+- Pinned IFC source audit [52731633077] was still in progress at last check; re-query.
+
+Phase 3 Kaggle preflight [52731632943] ran successfully as a workflow but its receipt is still **BLOCKED**: Kaggle authentication passed; the Phase 3 dataset is not present in the private Kaggle dataset list, no dataset download/manifest inspection occurred, and no kernel push or GPU training started. Required splits remain 2,400 / 298 / 298; Phase 3 target remains 6,000 planning steps, cumulative target 22,000. Do not submit until actual publication/private listing, dataset download, immutable manifest + sidecar/split hashes and independent verifier all pass.
+
+### Next actions
+
+1. Re-query checks on documentation head `05665b9...` (the code head remains `dfb26b1...`); resolve only real new failures.
+2. Continue the remaining pinned IFC source audit and inspect its provenance/rights/review report.
+3. Continue West Riverside geometry-quality work: explain why Level 1 plumbing group membership reduces to one contained product per system while the full systems are much larger; improve source/storey assignment only from verified IFC relationships and spatial containment, not by relaxing filters.
+4. Human-review the new focused images and source rights before deciding whether any narrow task is suitable for planning-supervision. Do not treat them as a complete eight-sheet MEP package.
+5. Keep native AutoCAD/Revit/FreeCAD/BIMCraft GUI acceptance separate and unclaimed until actual host-run create/edit/select/undo/save/close/reopen receipts exist.
+6. Publish the private Phase 3 planning dataset and produce/verify the immutable 2,400/298/298 corpus before any explicit Kaggle submission or T4 use.
