@@ -178,6 +178,19 @@ def validate_structural_calculation_request(
         _fail("ceiling surfaces are not structural slab elements and must not appear in element_inventory")
     if slab_schedule["ceiling_is_structural_slab"] is not False:
         _fail("ceiling_is_structural_slab must be false")
+    if storeys_above_ground > 0:
+        for level_id in occupied_floor_ids[1:]:
+            elevated_slabs = [
+                element_id for element_id in slab_schedule["suspended_floor_slab_ids"]
+                if elements[element_id]["level_id"] == level_id
+            ]
+            if not elevated_slabs:
+                _fail(
+                    "each occupied floor above ground must have a source-confirmed suspended floor slab "
+                    "at level " + level_id
+                )
+    elif slab_schedule["suspended_floor_slab_ids"]:
+        _fail("a bungalow must not invent an intermediate suspended floor slab")
 
     code_profile_id = basis.get("code_profile_id")
     if basis["status"] == "selected":
