@@ -98,6 +98,9 @@ internal static class AsterContract
     private static string Hash(string value) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
 
+    private static string RawJson(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Undefined ? "null" : value.GetRawText();
+
     private static bool IsHash(string value) =>
         value.Length == 64 && value.All(Uri.IsHexDigit) && value == value.ToLowerInvariant();
 
@@ -266,7 +269,7 @@ internal static class AsterContract
             status = errors.Count == 0 ? "ready_for_external_reasoning" : "blocked_missing_or_invalid_inputs",
             errors,
             brief_sha256 = Hash(doc.RootElement.GetRawText()),
-            design_basis_sha256 = Hash(Child(doc.RootElement, "design_basis").GetRawText()),
+            design_basis_sha256 = Hash(RawJson(Child(doc.RootElement, "design_basis"))),
             external_provider = Text(Child(doc.RootElement, "external_reasoning"), "provider_id"),
             external_model = Text(Child(doc.RootElement, "external_reasoning"), "model_id"),
             design_is_not_approved = true,
@@ -348,7 +351,7 @@ internal static class AsterContract
         if (Text(candidate, "request_id") != Text(brief, "request_id")) errors.Add("Candidate request ID mismatch.");
         if (Text(candidate, "document_sha256") != Text(native, "document_sha256")) errors.Add("Candidate is bound to a different native model snapshot.");
         if (Text(candidate, "brief_sha256") != Hash(brief.GetRawText())) errors.Add("Candidate is not bound to the exact brief/context.");
-        if (Text(candidate, "design_basis_sha256") != Hash(Child(brief, "design_basis").GetRawText())) errors.Add("Candidate design basis hash mismatch.");
+        if (Text(candidate, "design_basis_sha256") != Hash(RawJson(Child(brief, "design_basis")))) errors.Add("Candidate design basis hash mismatch.");
         if (Text(candidate, "provider_id") != Text(external, "provider_id") ||
             Text(candidate, "provider_model_id") != Text(external, "model_id"))
             errors.Add("Candidate provider/model does not match the user-selected provider.");
