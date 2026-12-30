@@ -114,7 +114,7 @@ def validate_structural_calculation_result(
         if detail["cover_mm"] <= 0 or not detail["anchorage_and_lap_details"]:
             _fail("reinforcement cover, anchorage or lap details are incomplete for " + member["element_id"])
         if not detail["section_detail_ids"] or not detail["bar_schedule_ids"]:
-            _fail("member sections/details or bar schedule references are missing for " + member["element_id}")
+            _fail("member sections/details or bar schedule references are missing for " + member["element_id"])
 
         element_type = member["element_type"]
         main_bars = detail["main_bar_groups"]
