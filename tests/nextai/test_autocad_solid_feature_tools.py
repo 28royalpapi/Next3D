@@ -44,8 +44,8 @@ class AutoCADSolidFeatureToolTests(unittest.TestCase):
         implementation = self.dispatcher[start:end]
         self.assertIn("AppendNativeEntity(document, result, \"NEXTAI-3D-FEATURE\")", implementation)
         self.assertIn("MassProperties.Volume", implementation)
-        self.assertIn("NativeSolidReadBack", implementation)
         self.assertIn("persisted_volume", implementation)
+        self.assertIn("native_solid_read_back = true", implementation)
         self.assertIn("if (appended)", implementation)
         self.assertIn("entity.Erase()", implementation)
         self.assertIn("if (result is not null && !appended)", implementation)
