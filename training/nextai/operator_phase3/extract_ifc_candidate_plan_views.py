@@ -353,8 +353,9 @@ def _distribution_system_members(model, system_id: int | str) -> dict[str, Any]:
         second = getattr(relation, "RelatedPort", None)
         if first is not None and second is not None:
             try:
-                if int(first.id()) in ports and int(second.id()) in ports and union(first, second):
+                if int(first.id()) in ports and int(second.id()) in ports:
                     port_port_edges += 1
+                    union(first, second)
             except (AttributeError, TypeError, ValueError):
                 continue
 
@@ -364,8 +365,9 @@ def _distribution_system_members(model, system_id: int | str) -> dict[str, Any]:
         element = getattr(relation, "RelatedElement", None)
         if port is not None and element is not None:
             try:
-                if int(port.id()) in ports and int(element.id()) in member_ids and union(port, element):
+                if int(port.id()) in ports and int(element.id()) in member_ids:
                     port_to_element_edges += 1
+                    union(port, element)
             except (AttributeError, TypeError, ValueError):
                 continue
 
