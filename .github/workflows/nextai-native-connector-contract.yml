@@ -939,6 +939,11 @@ jobs:
             type = "gable"; height_mm = 2400; ridge_direction = "y"; overhang_mm = 300
           }
           $revitBuildingModelJson = ConvertTo-Json -InputObject $revitIntent -Depth 50 -Compress
+          # The AutoCAD MEP inspection and creation preflights must explicitly request
+          # MEP disciplines; the generic building fixture is architecture-only.
+          $autocadMepIntent = ConvertFrom-Json -InputObject $buildingModelJson -AsHashtable
+          $autocadMepIntent.engineering = @{ services_requested = @("architectural","electrical","mechanical","plumbing") }
+          $autocadMepBuildingModelJson = ConvertTo-Json -InputObject $autocadMepIntent -Depth 50 -Compress
           $bimCraftMessages = @(
             '{"jsonrpc":"2.0","id":20,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"nextai-four-host-building-contract-smoke","version":"1.0"}}}',
             '{"jsonrpc":"2.0","method":"notifications/initialized"}',
@@ -975,7 +980,7 @@ jobs:
               method = "tools/call"
               params = @{
                 name = "nextai.inspect_building_execution_plan"
-                arguments = @{ host = "autocad"; building_model_json = $buildingModelJson }
+                arguments = @{ host = "autocad"; building_model_json = $autocadMepBuildingModelJson }
               }
             } | ConvertTo-Json -Depth 60 -Compress)
           )
@@ -1370,6 +1375,7 @@ jobs:
             if ($autocadPlan.host -ne "autocad" -or
                 $autocadPlan.mep.live_tools.Count -ne 1 -or
                 $autocadPlan.mep.live_tools[0].tool_id -ne "autocad.inspect_mep" -or
+                $autocadPlan.mep.live_tools[0].read_only -ne $true -or
                 $autocadPlan.mep.available -ne $false -or
                 $autocadPlan.mep.status -ne "no_exact_live_host_mep_tool" -or
                 $autocadPlan.mep.required_native_tool_id -ne "autocad.create_mep_schematic" -or
@@ -1403,7 +1409,7 @@ jobs:
                 method = "tools/call"
                 params = @{
                   name = "nextai.inspect_building_execution_plan"
-                  arguments = @{ host = "autocad"; building_model_json = $buildingModelJson }
+                  arguments = @{ host = "autocad"; building_model_json = $autocadMepBuildingModelJson }
                 }
               } | ConvertTo-Json -Depth 60 -Compress)
             )
