@@ -5,6 +5,114 @@ from pathlib import Path
 import sys
 
 
+def _publish_freecad_geometry_snapshot(App, document, application_version, session_id):
+    """Atomically publish exact FreeCAD object names and their current native shape edges."""
+    import math
+    from datetime import datetime, timezone
+
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    root = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
+    target = root / "NextAI" / "handoff" / "geometry" / "freecad.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if document is None:
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return
+
+    records = []
+    overall_min = [float("inf"), float("inf"), float("inf")]
+    overall_max = [float("-inf"), float("-inf"), float("-inf")]
+    captured = 0
+    for obj in document.Objects:
+        if captured >= 250000:
+            break
+        try:
+            shape = getattr(obj, "Shape", None)
+            if shape is None or shape.isNull():
+                continue
+            box = shape.BoundBox
+            box_min = [float(box.XMin), float(box.YMin), float(box.ZMin)]
+            box_max = [float(box.XMax), float(box.YMax), float(box.ZMax)]
+            if not all(math.isfinite(v) for v in box_min + box_max):
+                continue
+            for axis in range(3):
+                overall_min[axis] = min(overall_min[axis], box_min[axis])
+                overall_max[axis] = max(overall_max[axis], box_max[axis])
+
+            fragments = []
+            for edge in list(shape.Edges)[:2000]:
+                try:
+                    raw_points = edge.discretize(Number=16)
+                except Exception:
+                    raw_points = [vertex.Point for vertex in edge.Vertexes]
+                points = [
+                    [float(point.x), float(point.y), float(point.z)]
+                    for point in raw_points
+                    if all(math.isfinite(float(value)) for value in (point.x, point.y, point.z))
+                ]
+                if len(points) >= 2:
+                    fragments.append(points)
+            label = str(getattr(obj, "Label", obj.Name))
+            native_type = str(getattr(obj, "TypeId", type(obj).__name__))
+            level_id = ""
+            try:
+                if "NextAILevelId" in getattr(obj, "PropertiesList", []):
+                    level_id = str(getattr(obj, "NextAILevelId", ""))
+            except Exception:
+                pass
+            visible = bool(getattr(getattr(obj, "ViewObject", None), "Visibility", True))
+            if fragments:
+                for fragment_index, points in enumerate(fragments):
+                    records.append({
+                        "native_object_id": str(obj.Name),
+                        "native_type": native_type,
+                        "label": label,
+                        "category": native_type,
+                        "layer_or_level": level_id,
+                        "visible": visible,
+                        "bounds": {"min": box_min, "max": box_max},
+                        "geometry": {"type": "polyline", "closed": False, "points": points},
+                        "fragment_index": fragment_index,
+                    })
+            else:
+                records.append({
+                    "native_object_id": str(obj.Name),
+                    "native_type": native_type,
+                    "label": label,
+                    "category": native_type,
+                    "layer_or_level": level_id,
+                    "visible": visible,
+                    "bounds": {"min": box_min, "max": box_max},
+                    "geometry": {"type": "bounds", "min": box_min, "max": box_max},
+                })
+            captured += 1
+        except Exception:
+            # A failed proxy/custom shape is omitted; no synthetic geometry is substituted.
+            continue
+
+    bounds = None
+    if captured and all(math.isfinite(v) for v in overall_min + overall_max):
+        bounds = {"min": overall_min, "max": overall_max}
+    payload = {
+        "schema_version": "nextai.native-geometry-snapshot.v1",
+        "host_id": "freecad",
+        "host_version": str(application_version),
+        "session_id": str(session_id),
+        "document_id": str(document.Name),
+        "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+        "coordinate_space": "document_world",
+        "source_units": "mm",
+        "millimeters_per_unit": 1.0,
+        "objects": records,
+        "bounds": bounds,
+    }
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    temporary.replace(target)
+
+
 def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
     """Heartbeat and consume approved standalone NextAI requests on FreeCAD's GUI thread."""
     if getattr(dock, "_nextai_handoff_timer", None) is not None:
@@ -87,6 +195,10 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                 document_id=document_id,
                 session_id=NATIVE_ACTION_SESSION_ID,
             )
+            try:
+                _publish_freecad_geometry_snapshot(App, active_document, version, NATIVE_ACTION_SESSION_ID)
+            except Exception as snapshot_error:
+                App.Console.PrintWarning("NextAI geometry snapshot unavailable: %s\\n" % snapshot_error)
             if state["busy"]:
                 return
 
