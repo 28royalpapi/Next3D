@@ -1980,6 +1980,28 @@ public sealed class BIMCraftMcpService : IDisposable
         return false;
     }
 
+    private static bool TryBimCraftStairRunAxes(JsonElement element, out double[][][] runs)
+    {
+        runs = Array.Empty<double[][]>();
+        if (!element.TryGetProperty("runs", out JsonElement rawRuns) || rawRuns.ValueKind != JsonValueKind.Array)
+            return false;
+
+        var parsed = new List<double[][]>();
+        foreach (JsonElement run in rawRuns.EnumerateArray())
+        {
+            if (run.ValueKind != JsonValueKind.Array || run.GetArrayLength() != 2 ||
+                !TryGeometryPoint(run[0], out double[] start) ||
+                !TryGeometryPoint(run[1], out double[] end))
+                continue;
+            if (Math.Abs(start[0] - end[0]) + Math.Abs(start[1] - end[1]) < 1.0)
+                continue;
+            parsed.Add(new[] { start, end });
+        }
+        if (parsed.Count == 0) return false;
+        runs = parsed.ToArray();
+        return true;
+    }
+
     private static string GeometryIdentity(JsonElement element)
     {
         foreach (string key in new[] { "native_object_id", "element_id", "object_id", "id", "guid", "global_id" })
@@ -2032,7 +2054,14 @@ public sealed class BIMCraftMcpService : IDisposable
                 JsonElement geometrySource = node.TryGetProperty("geometry", out JsonElement nestedGeometry) &&
                     nestedGeometry.ValueKind == JsonValueKind.Object ? nestedGeometry : node;
                 object? geometry = null;
-                if (TryGeometryPath(geometrySource, out double[][] points, out bool closed))
+                string nativeCategory = GeometryText(node, "category");
+                if (string.Equals(nativeCategory, "room", StringComparison.OrdinalIgnoreCase) &&
+                    node.TryGetProperty("point", out JsonElement roomPointNode) &&
+                    TryGeometryPoint(roomPointNode, out double[] roomPoint))
+                {
+                    geometry = new { type = "point", point = roomPoint, marker_kind = "room_location_point" };
+                }
+                else if (TryGeometryPath(geometrySource, out double[][] points, out bool closed))
                 {
                     geometry = new { type = "polyline", closed, points };
                 }
@@ -2051,6 +2080,28 @@ public sealed class BIMCraftMcpService : IDisposable
                 else if (TryGeometryBounds(node, out min, out max))
                 {
                     geometry = new { type = "bounds", min, max };
+                }
+
+                if (geometry is null &&
+                    string.Equals(nativeCategory, "stair", StringComparison.OrdinalIgnoreCase) &&
+                    TryBimCraftStairRunAxes(geometrySource, out double[][][] nativeStairRuns))
+                {
+                    int runIndex = 0;
+                    foreach (double[][] runAxis in nativeStairRuns)
+                    {
+                        records.Add(new
+                        {
+                            native_object_id = nativeId,
+                            native_type = "stair_run_axis",
+                            label = GeometryText(node, "name", "mark") + " run " + (++runIndex).ToString(CultureInfo.InvariantCulture),
+                            category = "stair_run_axis",
+                            layer_or_level = GeometryText(node, "level", "level_name", "storey", "storey_name"),
+                            visible = true,
+                            bounds = (object?)null,
+                            fragment_index = runIndex,
+                            geometry = new { type = "polyline", closed = false, points = runAxis }
+                        });
+                    }
                 }
 
                 if (geometry is not null)
@@ -2076,9 +2127,11 @@ public sealed class BIMCraftMcpService : IDisposable
                     });
                     // Floor.boundary and Floor.openings are exact native BIMCraft rings.
                     // Publish every hole as a separate fragment under the same native floor ID.
-                    if (node.TryGetProperty("openings", out JsonElement openings) &&
-                        openings.ValueKind == JsonValueKind.Array)
+                    foreach (string ringKey in new[] { "openings", "courtyards" })
                     {
+                        if (!node.TryGetProperty(ringKey, out JsonElement openings) ||
+                            openings.ValueKind != JsonValueKind.Array)
+                            continue;
                         int openingIndex = 0;
                         foreach (JsonElement ring in openings.EnumerateArray())
                         {
