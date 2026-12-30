@@ -1298,18 +1298,32 @@ internal static class RevitNativeToolDispatcher
                 saved = false, save_reopen = "not_performed"
             });
         }
-        catch
+        catch (Exception verificationError)
         {
             try
             {
+                ElementId[] generatedIds = routeElementIds.Concat(fittingElementIds).Distinct().ToArray();
                 using Transaction cleanup = new Transaction(document, "NextAI: remove unverified native MEP route");
                 cleanup.Start();
-                foreach (ElementId id in routeElementIds.Concat(fittingElementIds).Distinct())
+                foreach (ElementId id in generatedIds)
                     if (document.GetElement(id) is not null) document.Delete(id);
                 cleanup.Commit();
+                ElementId[] remainingIds = generatedIds
+                    .Where(id => document.GetElement(id) is not null).ToArray();
+                if (remainingIds.Length > 0)
+                    throw new InvalidOperationException(
+                        "Revit retained unverified MEP route or fitting elements after cleanup: " +
+                        string.Join(", ", remainingIds.Select(id => id.ToString())));
             }
-            catch { }
-            throw;
+            catch (Exception cleanupError)
+            {
+                throw new AggregateException(
+                    "Revit MEP route read-back failed and cleanup could not prove removal of every generated segment/fitting.",
+                    verificationError, cleanupError);
+            }
+            throw new InvalidOperationException(
+                "Revit MEP route read-back failed; the generated route was removed instead of returning an unverified success receipt.",
+                verificationError);
         }
     }
 
@@ -1553,7 +1567,7 @@ internal static class RevitNativeToolDispatcher
             if (connectorCount != 2)
                 throw new InvalidOperationException("Persisted Revit MEP curve does not expose two end connectors.");
         }
-        catch
+        catch (Exception verificationError)
         {
             try
             {
@@ -1562,9 +1576,18 @@ internal static class RevitNativeToolDispatcher
                 if (document.GetElement(resultId) is not null)
                     document.Delete(resultId);
                 cleanup.Commit();
+                if (document.GetElement(resultId) is not null)
+                    throw new InvalidOperationException("Revit retained the unverified native MEP element after cleanup.");
             }
-            catch { }
-            throw;
+            catch (Exception cleanupError)
+            {
+                throw new AggregateException(
+                    "Revit MEP segment read-back failed and cleanup could not prove the generated element was removed.",
+                    verificationError, cleanupError);
+            }
+            throw new InvalidOperationException(
+                "Revit MEP segment read-back failed; the generated element was removed instead of returning an unverified success receipt.",
+                verificationError);
         }
 
         return JsonSerializer.Serialize(new
