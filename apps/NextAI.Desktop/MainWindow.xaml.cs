@@ -1198,6 +1198,68 @@ public partial class MainWindow : Window
         => value.TryGetProperty(property, out JsonElement node) && node.ValueKind == JsonValueKind.String
             ? node.GetString() ?? "" : "";
 
+    private void RouteNativeViewportSelection(
+        string hostId, string hostVersion, string documentId, string sessionId, string nativeObjectId)
+    {
+        if (hostId == "bimcraft")
+        {
+            if (_bimCraft is not { IsConnected: true })
+                throw new InvalidOperationException("BIMCraft is not connected to the active project.");
+            _bimCraft.SelectNativeElement(nativeObjectId);
+            HostState.Text = "BIMCraft · native element selected " + nativeObjectId;
+            return;
+        }
+
+        using JsonDocument? liveStatus = HostHandoffStore.ReadConnectorStatus(hostId, maxAgeSeconds: 30);
+        if (liveStatus is null)
+            throw new InvalidOperationException("The native host heartbeat is stale. Reconnect before routing selection.");
+        JsonElement status = liveStatus.RootElement;
+        if (ReadString(status, "application_version", "") != hostVersion ||
+            ReadString(status, "document_id", "") != documentId ||
+            ReadString(status, "session_id", "") != sessionId)
+            throw new InvalidOperationException("The host version, session or document changed after this viewport snapshot was captured.");
+
+        string toolId = hostId switch
+        {
+            "autocad" => "autocad.select_object",
+            "revit" => "revit.select_elements",
+            "freecad" => "freecad.select_objects",
+            _ => throw new InvalidOperationException("No native selection adapter is available for " + hostId + ".")
+        };
+        if (!status.TryGetProperty("available_native_tools", out JsonElement tools) ||
+            tools.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("The active host did not publish a live native tool catalogue.");
+        JsonElement selectedTool = default;
+        foreach (JsonElement tool in tools.EnumerateArray())
+        {
+            if (ReadString(tool, "tool_id", "") == toolId)
+            {
+                selectedTool = tool;
+                break;
+            }
+        }
+        if (selectedTool.ValueKind != JsonValueKind.Object ||
+            selectedTool.TryGetProperty("read_only", out JsonElement readOnly) &&
+            readOnly.ValueKind != JsonValueKind.True)
+            throw new InvalidOperationException("The exact host-native selection tool is not available as a read-only operation.");
+
+        object arguments = hostId switch
+        {
+            "autocad" => new { object_handle = nativeObjectId },
+            "revit" => new { element_ids = new[] { nativeObjectId } },
+            "freecad" => new { object_names = new[] { nativeObjectId } },
+            _ => throw new InvalidOperationException("Unsupported host selection adapter.")
+        };
+        string schemaHash = ReadString(selectedTool, "schema_sha256", "");
+        string requestId = HostHandoffStore.PublishApprovedNativeAction(
+            hostId, hostVersion, documentId, toolId, schemaHash,
+            JsonSerializer.Serialize(arguments), Guid.NewGuid().ToString("N"));
+        HostState.Text = hostId + " · routing native selection " + nativeObjectId;
+        if (_assistant is not null)
+            _ = MonitorNativeActionReceiptAsync(requestId, _assistant,
+                (HostSelector.SelectedItem as HostOption)?.Name ?? hostId);
+    }
+
     private void NativeViewportShape_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (sender is not Shape shape || shape.Tag is not string nativeObjectId)
@@ -1226,7 +1288,17 @@ public partial class MainWindow : Window
         }
         _assistant?.SetNativeSelectionContext(hostId, hostVersion, documentId, sessionId,
             nativeObjectId, nativeType, label);
-        HostState.Text = hostId + " · selected native object " + nativeObjectId;
+        try
+        {
+            RouteNativeViewportSelection(hostId, hostVersion, documentId, sessionId, nativeObjectId);
+        }
+        catch (Exception ex)
+        {
+            HostState.Text = hostId + " · viewport selection not routed";
+            HostState.ToolTip = ex.Message;
+            _assistant?.ReportProgress("Selected object " + nativeObjectId +
+                " is available in NextAI context, but the native host selection could not be changed: " + ex.Message);
+        }
         RefreshNativeViewport();
         e.Handled = true;
     }
