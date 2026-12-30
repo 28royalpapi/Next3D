@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
-SCHEMA_PATH = HERE / "structural_calculation_request.v1.schema.json"
+SCHEMA_PATH = HERE / "structural_calculation_request.v2.schema.json"
 CODE_PROFILES_PATH = HERE / "structural_code_profiles.v1.json"
 
 REQUIRED_INPUTS = {
@@ -115,8 +115,22 @@ def validate_structural_calculation_request(
         if set(source["source_sheet_ids"]) != set(source_images):
             _fail("source_sheet_ids must exactly match the paired reference-image sheet IDs")
 
-    if project["building_type"] in {"bungalow", "single_storey"} and project["storey_count"] != 1:
-        _fail("bungalow/single_storey must have storey_count=1")
+    storeys_above_ground = project["storeys_above_ground"]
+    occupied_floor_ids = project["occupied_floor_level_ids"]
+    if project["storey_count"] != storeys_above_ground + 1:
+        _fail("storey_count must equal storeys_above_ground + 1 occupied levels")
+    if len(occupied_floor_ids) != project["storey_count"]:
+        _fail("occupied_floor_level_ids count must match storey_count")
+    if len(set(occupied_floor_ids)) != len(occupied_floor_ids):
+        _fail("occupied_floor_level_ids must be unique")
+    if not set(occupied_floor_ids).issubset(set(source["level_ids"])):
+        _fail("occupied_floor_level_ids must refer to source-backed native model levels")
+    if project["building_type"] in {"bungalow", "single_storey"} and (
+        project["storey_count"] != 1 or storeys_above_ground != 0
+    ):
+        _fail("bungalow/single_storey must have one occupied ground level and zero upper storeys")
+    if project["building_type"] == "multi_storey_residential" and storeys_above_ground < 1:
+        _fail("multi_storey_residential must identify at least one storey above ground")
     if project["building_type"] == "multi_storey_residential" and project["storey_count"] < 2:
         _fail("multi_storey_residential must have at least two storeys")
 
