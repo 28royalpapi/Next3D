@@ -1,0 +1,134 @@
+{
+  "schema_version": "nextai.phase3.engineering-discipline-code-profiles.v1",
+  "status": "PROJECT_SELECTED_PROFILES_ONLY_NO_UNIVERSAL_DEFAULT",
+  "supported_disciplines": [
+    "architecture",
+    "structural",
+    "electrical",
+    "plumbing",
+    "hvac",
+    "mechanical_building_services",
+    "mechanical_component",
+    "fire_life_safety",
+    "accessibility",
+    "building_energy"
+  ],
+  "selection_rules": [
+    "The applicable code basis is selected per project jurisdiction, authority requirements, contract specifications and scope; never assume one standard applies to every country or discipline.",
+    "Record the exact standard title, edition/year, amendments, National Annex or local adoption where applicable, effective/transition status and the clause actually used.",
+    "A familiar or previously used code edition is not automatically valid for a new project.",
+    "Do not use a formula unless its source, clause, symbols, assumptions, input units, output units and applicability are recorded.",
+    "If the selected standard/edition, authority instruction or relevant clause is unresolved, ask for clarification and do not mark the discipline ready.",
+    "For calculations delegated to an external model, bind its result to the exact request code profile and require independent professional review where engineering safety is involved.",
+    "Drawing interpretation and native drawing operations must preserve the selected code basis as project metadata; no numerical compliance claim is allowed without evidence."
+  ],
+  "jurisdiction_profiles": {
+    "Nigeria": {
+      "selection": "PROJECT_AND_AUTHORITY_SELECTED",
+      "mandatory_capture": [
+        "state_or_FCT",
+        "local_planning_or_building_authority",
+        "project_specification",
+        "applicable_Nigerian_or_project-adopted_standard",
+        "current_amendments_or_adoptions"
+      ]
+    },
+    "United_Kingdom": {
+      "selection": "PROJECT_AND_AUTHORITY_SELECTED",
+      "mandatory_capture": [
+        "nation_or_devolved_jurisdiction",
+        "local_building_control_authority",
+        "applicable_British_Standard_or_regulation",
+        "current_edition_amendments_and_transition",
+        "National_Annex_where_applicable"
+      ]
+    },
+    "other": {
+      "selection": "PROJECT_AND_AUTHORITY_SELECTED",
+      "mandatory_capture": [
+        "country_and_subnational_jurisdiction",
+        "competent_authority",
+        "project_specification",
+        "locally_applicable_standard_and_edition"
+      ]
+    }
+  },
+  "discipline_scope": {
+    "architecture": [
+      "planning/building regulations",
+      "fire and escape provisions",
+      "accessibility and inclusive design",
+      "space/occupancy and dimensional requirements",
+      "energy/conservation rules where relevant"
+    ],
+    "structural": [
+      "selected structural material standards",
+      "design and execution standards",
+      "National Annex/local adoption",
+      "load and combination standards"
+    ],
+    "electrical": [
+      "electrical installation/wiring regulations",
+      "utility/distribution operator requirements",
+      "earthing/protection requirements",
+      "fire and emergency power rules"
+    ],
+    "plumbing": [
+      "water supply and water quality requirements",
+      "sanitary drainage and venting",
+      "rainwater/stormwater drainage",
+      "local water/sewer authority requirements"
+    ],
+    "hvac": [
+      "ventilation/indoor-air quality",
+      "thermal comfort and energy",
+      "refrigerant/safety requirements",
+      "smoke control/fire interface",
+      "equipment and duct installation"
+    ],
+    "mechanical_building_services": [
+      "plant/equipment safety",
+      "pressure systems where applicable",
+      "service routing, insulation, access and maintainability"
+    ],
+    "mechanical_component": [
+      "material specification",
+      "geometric dimensioning and tolerancing",
+      "fits/tolerances and manufacturing standard",
+      "welding/fasteners/surface finish where applicable"
+    ],
+    "fire_life_safety": [
+      "fire resistance and compartmentation",
+      "means of escape",
+      "fire detection/suppression and smoke control",
+      "local authority/fire service requirements"
+    ],
+    "accessibility": [
+      "accessible routes and circulation",
+      "door clearances and sanitary provision",
+      "accessible parking/lifts/signage where applicable"
+    ],
+    "building_energy": [
+      "envelope/thermal performance",
+      "lighting/plant energy limits",
+      "energy calculation methodology and reporting"
+    ]
+  },
+  "training_record_required_fields": [
+    "project_jurisdiction",
+    "authority_or_approving_body",
+    "project_specification_reference_and_hash",
+    "discipline_scope",
+    "exact_standard_title",
+    "edition_and_amendments",
+    "national_annex_or_local_adoption_if_applicable",
+    "effective_or_transition_status",
+    "referenced_clause",
+    "formula_or_rule_source",
+    "input_symbols_and_units",
+    "output_units",
+    "assumptions_and_applicability",
+    "source_document_hash",
+    "review_disposition"
+  ]
+}
