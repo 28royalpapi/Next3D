@@ -38,6 +38,23 @@ class GeometryDesignCompilerTests(unittest.TestCase):
         self.assertIn('"document_world"', self.server)
         self.assertIn('"project_internal_origin"', self.server)
 
+    def test_general_curve_compiler_maps_lines_and_polylines_to_native_tools(self):
+        self.assertIn("CompileCurveGeometryDesign(host, root, sourceGeometry)", self.server)
+        self.assertIn('"autocad.create_line"', self.server)
+        self.assertIn('"freecad.create_line"', self.server)
+        self.assertIn('"revit.create_model_curve"', self.server)
+        self.assertIn('"autocad.create_polyline"', self.server)
+        self.assertIn('"freecad.create_polyline"', self.server)
+        self.assertIn("segmentCount = closed ? points.Count : points.Count - 1", self.server)
+        self.assertIn("HostHandoffStore.ValidateNativeToolArguments(args, tool.Schema)", self.server)
+
+    def test_curve_compiler_refuses_unsupported_approximation_and_nonplanar_autocad_polyline(self):
+        self.assertIn('if (host == "revit")', self.server)
+        self.assertIn("The circle was not approximated.", self.server)
+        self.assertIn("The arc was not approximated.", self.server)
+        self.assertIn("must be planar at one elevation", self.server)
+        self.assertIn("Curve and primitive-solid entities must currently be submitted as separate reviewed sequences.", self.server)
+
     def test_host_specific_native_primitive_coverage_is_truthful(self):
         self.assertIn('"autocad.create_primitive_solid"', self.auto)
         self.assertIn('"freecad.create_primitive_solid"', self.freecad)
