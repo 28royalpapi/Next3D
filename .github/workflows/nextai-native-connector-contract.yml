@@ -1189,5 +1189,22 @@ jobs:
           }
       - name: Compile AutoCAD 2027 native adapter against pinned API package
         run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj -c Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
-      - name: Compile Revit 2027 native adapter against pinned API packages
-        run: dotnet build adapters/revit/NextAI.Revit/NextAI.Revit.csproj -c Release -p:RevitYear=2027 -p:RevitRuntime=net10 -p:RevitUseNuGetSdk=true
+      - name: Compile Revit 2021–2027 native adapters against pinned API packages
+        shell: pwsh
+        run: |
+          $targets = @(
+            @{ Year = "2021"; Runtime = "net48" },
+            @{ Year = "2022"; Runtime = "net48" },
+            @{ Year = "2023"; Runtime = "net48" },
+            @{ Year = "2024"; Runtime = "net48" },
+            @{ Year = "2025"; Runtime = "net8" },
+            @{ Year = "2025"; Runtime = "net10" },
+            @{ Year = "2026"; Runtime = "net8" },
+            @{ Year = "2026"; Runtime = "net10" },
+            @{ Year = "2027"; Runtime = "net10" }
+          )
+          foreach ($target in $targets) {
+            Write-Host ("Building Revit " + $target.Year + " / " + $target.Runtime)
+            dotnet build adapters/revit/NextAI.Revit/NextAI.Revit.csproj -c Release -p:RevitYear=$($target.Year) -p:RevitRuntime=$($target.Runtime) -p:RevitUseNuGetSdk=true
+            if ($LASTEXITCODE -ne 0) { throw ("Revit " + $target.Year + " / " + $target.Runtime + " build failed.") }
+          }
