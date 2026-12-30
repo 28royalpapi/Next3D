@@ -307,9 +307,20 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
         LastContextRefreshUtc = DateTime.UtcNow;
         string requestId = handoffEnvelope?.RootElement.GetProperty("request_id").GetString() ?? "";
         string operationId = handoffEnvelope?.RootElement.GetProperty("operation_id").GetString() ?? "";
-        if (request == RequestKind.RefreshContext) return;
+        if (request == RequestKind.RefreshContext)
+        {
+            if (doc is null)
+                NativeGeometrySnapshotStore.Clear("revit");
+            else
+            {
+                try { RevitNativeToolDispatcher.PublishGeometrySnapshot(doc, uiapp.Application.VersionNumber); }
+                catch { /* Read-only viewport capture must not interrupt Revit's API event loop. */ }
+            }
+            return;
+        }
         if (doc is null)
         {
+            NativeGeometrySnapshotStore.Clear("revit");
             if (handoffEnvelope is not null && processingPath is not null)
             {
                 if (nativeAction)
