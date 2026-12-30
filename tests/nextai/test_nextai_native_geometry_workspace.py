@@ -115,6 +115,28 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("model_geometry_changed = false", self.bimcraft)
         self.assertIn('permission_default = "off"', self.bimcraft)
 
+    def test_all_four_native_hosts_have_save_close_reopen_geometry_acceptance(self):
+        persistence = read("adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeGeometryPersistenceAcceptance.cs")
+        window_xaml = self.xaml
+        window = self.window
+        self.assertIn("nextai.native-geometry-persistence-baseline.v1", persistence)
+        self.assertIn("CaptureBaseline", persistence)
+        self.assertIn("VerifyReopened", persistence)
+        self.assertIn("geometry_sha256", persistence)
+        self.assertIn("native_object_ids", persistence)
+        self.assertIn("MissingNativeObjectIds", persistence)
+        self.assertIn("AddedNativeObjectIds", persistence)
+        self.assertIn("nextai.native-geometry-persistence-receipt.v1", persistence)
+        self.assertIn("close_reopen_user_attested = true", persistence)
+        self.assertIn("CaptureGeometryBaseline_Click", window_xaml)
+        self.assertIn("VerifyGeometryReopen_Click", window_xaml)
+        self.assertIn("NativeGeometryPersistenceAcceptance.CaptureBaseline", window)
+        self.assertIn("NativeGeometryPersistenceAcceptance.VerifyReopened", window)
+        self.assertIn("Have you saved the current native project", window)
+        self.assertIn("Have you saved the project", window)
+        for host in ('"autocad"', '"revit"', '"freecad"', '"bimcraft"'):
+            self.assertIn(host, self.window)
+
     def test_workspace_renders_snapshots_in_plan_and_axonometric_projection(self):
         self.assertIn("NativeViewportSurface", self.xaml)
         self.assertIn("NativeViewportModeToggle", self.xaml)
