@@ -230,14 +230,17 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
             def __init__(self):
                 self.system = FakeEntity(100, "Sanitary Riser", "IfcDistributionSystem")
                 self.other_system = FakeEntity(101, "Unrelated", "IfcDistributionSystem")
+                self.level_one = FakeEntity(10, "Level 1", "IfcBuildingStorey")
+                self.level_two = FakeEntity(20, "Level 2", "IfcBuildingStorey")
                 self.pipe = FakeEntity(200, "Pipe", "IfcPipeSegment", ["IfcDistributionElement"])
                 self.fitting = FakeEntity(201, "Elbow", "IfcPipeFitting", ["IfcDistributionElement"])
+                self.uncontained_pipe = FakeEntity(202, "Uncontained pipe", "IfcPipeSegment", ["IfcDistributionElement"])
                 self.port_a = FakeEntity(300, "Port A", "IfcDistributionPort")
                 self.port_b = FakeEntity(301, "Port B", "IfcDistributionPort")
-                self.unrelated_pipe = FakeEntity(202, "Other pipe", "IfcPipeSegment", ["IfcDistributionElement"])
+                self.unrelated_pipe = FakeEntity(203, "Other pipe", "IfcPipeSegment", ["IfcDistributionElement"])
                 self.group = type("RelAssignsToGroup", (), {
                     "RelatingGroup": self.system,
-                    "RelatedObjects": [self.pipe, self.fitting, self.port_a, self.port_b],
+                    "RelatedObjects": [self.pipe, self.fitting, self.uncontained_pipe, self.port_a, self.port_b],
                 })()
                 self.other_group = type("RelAssignsToGroup", (), {
                     "RelatingGroup": self.other_system,
@@ -252,11 +255,19 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
                 self.fitting_link = type("RelConnectsPortToElement", (), {
                     "RelatingPort": self.port_b, "RelatedElement": self.fitting,
                 })()
+                self.level_one_relation = type("RelContainedInSpatialStructure", (), {
+                    "RelatingStructure": self.level_one, "RelatedElements": [self.pipe],
+                })()
+                self.level_two_relation = type("RelContainedInSpatialStructure", (), {
+                    "RelatingStructure": self.level_two, "RelatedElements": [self.fitting],
+                })()
 
             def by_type(self, name):
                 return {
                     "IfcDistributionSystem": [self.system, self.other_system],
+                    "IfcBuildingStorey": [self.level_one, self.level_two],
                     "IfcRelAssignsToGroup": [self.group, self.other_group],
+                    "IfcRelContainedInSpatialStructure": [self.level_one_relation, self.level_two_relation],
                     "IfcRelConnectsPorts": [self.port_link],
                     "IfcRelConnectsPortToElement": [self.pipe_link, self.fitting_link],
                 }.get(name, [])
@@ -264,17 +275,21 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
         model = FakeModel()
         selected = VIEWS._distribution_system_members(model, 100)
         self.assertEqual(selected["system"].Name, "Sanitary Riser")
-        self.assertEqual(selected["member_ids"], {200, 201, 300, 301})
+        self.assertEqual(selected["member_ids"], {200, 201, 202, 300, 301})
         self.assertEqual(
             selected["member_entity_type_counts"],
-            {"IfcDistributionPort": 2, "IfcPipeFitting": 1, "IfcPipeSegment": 1},
+            {"IfcDistributionPort": 2, "IfcPipeFitting": 1, "IfcPipeSegment": 2},
         )
+        self.assertEqual(selected["system_mep_member_count"], 3)
+        self.assertEqual(selected["member_storey_containment_counts"], {"Level 1": 1, "Level 2": 1})
+        self.assertEqual(selected["system_mep_members_with_storey_containment_count"], 2)
+        self.assertEqual(selected["system_mep_members_without_storey_containment_count"], 1)
         self.assertEqual(selected["system_port_count"], 2)
         self.assertEqual(selected["connected_port_pair_count"], 1)
         self.assertEqual(selected["port_to_element_relation_count"], 2)
-        self.assertEqual(selected["connectivity_graph_node_count"], 4)
+        self.assertEqual(selected["connectivity_graph_node_count"], 5)
         self.assertEqual(selected["connectivity_graph_edge_count"], 3)
-        self.assertEqual(selected["connectivity_graph_component_count"], 1)
+        self.assertEqual(selected["connectivity_graph_component_count"], 2)
         self.assertEqual(selected["connectivity_graph_largest_component_node_count"], 4)
         self.assertIn("not a certification", selected["connectivity_scope"])
 
