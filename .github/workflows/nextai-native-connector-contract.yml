@@ -897,7 +897,7 @@ jobs:
           $freecadIntent = ConvertFrom-Json -InputObject $nativeMultiStoreyBuildingModelJson -AsHashtable
           $freecadIntent.engineering = @{ services_requested = @("architectural","electrical","mechanical","plumbing") }
           $freecadIntent.three_dimensional_intent.mode = "three_dimensional_massing"
-          $freecadIntent.three_dimensional_intent.objects = @("walls","doors","windows","dimensions","floor_slabs","slab_openings","roof")
+          $freecadIntent.three_dimensional_intent.objects = @("walls","doors","windows","dimensions","floor_slabs","slab_openings","stairs","roof")
           $freecadIntent.levels[1].voids = @(
             @{ id = "upper-open-to-below"; rect = @{ x_mm = 1000; y_mm = 7000; width_mm = 900; depth_mm = 900 } }
           )
