@@ -111,6 +111,31 @@
             {
               "type": "object",
               "properties": {
+                "type": { "const": "mesh" },
+                "vertices": {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/point3" },
+                  "minItems": 3,
+                  "maxItems": 50000
+                },
+                "triangles": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 0 },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "minItems": 1,
+                  "maxItems": 100000
+                }
+              },
+              "required": ["type", "vertices", "triangles"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
                 "type": { "const": "point" },
                 "point": { "$ref": "#/$defs/point3" },
                 "marker_kind": { "type": "string", "maxLength": 80 }
