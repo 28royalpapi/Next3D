@@ -9,6 +9,7 @@ on:
       - "training/nextai/kaggle-operator-phase3-6000/**"
       - "training/nextai/operator_phase3/**"
       - "training/nextai/train_nextai.py"
+      - "tests/nextai/test_phase3_kaggle_preflight.py"
       - "training/nextai/operator_phase3/reference_images/**"
       - "training/nextai/operator_phase3/review_queue/**"
   pull_request:
@@ -49,6 +50,9 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check "kagglehub>=0.3.0" "nbformat>=5.9" jsonschema pillow
 
+      - name: Test the Phase 3 planning-supervision launch gate
+        run: python -m unittest discover -s tests/nextai -p 'test_phase3_kaggle_preflight.py' -v
+
       - name: Verify pinned source, Phase 2 adapter provenance, notebook syntax and T4 metadata
         id: static
         run: |
@@ -74,16 +78,22 @@ jobs:
               return hashlib.sha256(data).hexdigest()
 
           expected_slug = "habeeblateef/nextai-phase3-native-operator-6000"
-          phase2_slug = "habeeblateef/nextai-phase2-final-adapter-verified-20261228"
           assert metadata["id"] == expected_slug
           assert metadata["is_private"] is True
           assert metadata["enable_gpu"] is True
           assert metadata["machine_shape"] == "NvidiaTeslaT4"
-          assert metadata["dataset_sources"] == [phase2_slug]
+          import sys
+          sys.path.insert(0, str(root / "operator_phase3"))
+          from phase3_kaggle_preflight import (
+              REQUIRED_SOURCES, validate_kernel_dataset_bindings
+          )
+          binding_blockers = validate_kernel_dataset_bindings(metadata, notebook)
+          if binding_blockers:
+              raise SystemExit("; ".join(binding_blockers))
           kaggle_meta = notebook.get("metadata", {}).get("kaggle", {})
           assert kaggle_meta.get("enableGpu") is True
           assert kaggle_meta.get("accelerator") == "gpu"
-          assert kaggle_meta.get("dataSources") == [{"sourceId": phase2_slug, "sourceType": "dataset"}]
+          print("PHASE3_KERNEL_DATASET_SOURCES=" + json.dumps(REQUIRED_SOURCES))
 
           code_cells = []
           compile_count = 0
@@ -179,136 +189,181 @@ jobs:
           print("KAGGLE_AUTH=PASS")
           PY
 
-      - name: Evaluate full dataset coverage and emit a fail-closed submission decision
+      - name: Evaluate the published private planning dataset and emit a fail-closed preflight decision
         id: decision
         env:
           KAGGLE_AUTH_STEP_OUTCOME: ${{ steps.kaggle_auth.outcome }}
         run: |
           set -euo pipefail
           python - <<'PY'
-          import hashlib, json, os
+          import json, os, sys
           from datetime import datetime, timezone
           from pathlib import Path
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
 
-          root = Path("training/nextai/operator_phase3")
-          required = {"train": 2400, "validation": 298, "test": 298}
-          manifest_candidates = list(root.rglob("dataset_manifest.json"))
+          operator_root = Path("training/nextai/operator_phase3")
+          kernel_root = Path("training/nextai/kaggle-operator-phase3-6000")
+          sys.path.insert(0, str(operator_root))
+          from phase3_kaggle_preflight import (
+              PHASE3_DATASET_SLUG,
+              REQUIRED_SOURCES,
+              amatect_rights_blockers,
+              find_single_manifest,
+              planning_manifest_header_blockers,
+              validate_kernel_dataset_bindings,
+              validate_manifest_sidecars,
+          )
+          from build_action_plan_dataset_manifest import verify_manifest
+
           blockers = []
           inspected = []
           kaggle_auth_outcome = os.environ.get("KAGGLE_AUTH_STEP_OUTCOME")
           if kaggle_auth_outcome != "success":
               blockers.append("KAGGLE_AUTHENTICATION_NOT_VERIFIED")
-          if len(manifest_candidates) != 1:
-              blockers.append(
-                  "EXPECTED_EXACTLY_ONE_REVIEWED_PHASE3_DATASET_MANIFEST; found "
-                  + str(len(manifest_candidates))
-              )
-          else:
-              path = manifest_candidates[0]
-              manifest = json.loads(path.read_text(encoding="utf-8"))
-              inspected.append({
-                  "path": str(path),
-                  "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-                  "status": manifest.get("status"),
-                  "split_counts": manifest.get("split_counts"),
-                  "group_counts": manifest.get("group_counts"),
-              })
-              if manifest.get("status") != "PASS":
-                  blockers.append("PHASE3_DATASET_MANIFEST_NOT_PASS")
-              if manifest.get("full_training_coverage") is not True:
-                  blockers.append("PHASE3_DATASET_FULL_TRAINING_COVERAGE_FALSE")
-              if manifest.get("split_counts") != required:
-                  blockers.append("PHASE3_SPLIT_COUNTS_DO_NOT_MATCH_2400_298_298")
-              if manifest.get("native_execution_claimed") is not False:
-                  blockers.append("PHASE3_PLANNING_DATASET_MUST_NOT_CLAIM_NATIVE_EXECUTION")
-              if manifest.get("immutable") is not True:
-                  blockers.append("PHASE3_DATASET_MANIFEST_NOT_MARKED_IMMUTABLE")
-              digest_path = path.with_name("dataset_manifest.sha256")
-              if not digest_path.is_file():
-                  blockers.append("PHASE3_DATASET_MANIFEST_SHA256_SIDECAR_MISSING")
-              else:
-                  expected_manifest_sha256 = digest_path.read_text(encoding="ascii").strip().lower()
-                  actual_manifest_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
-                  if expected_manifest_sha256 != actual_manifest_sha256:
-                      blockers.append("PHASE3_DATASET_MANIFEST_SHA256_MISMATCH")
-              # Re-run the full source validator, not just the lightweight receipt
-              # checks below. This verifies paired host groups, source images,
-              # schemas, review provenance, split isolation and the exact budget.
-              import sys
-              sys.path.insert(0, str(root))
-              try:
-                  from build_action_plan_dataset_manifest import verify_manifest
-                  verification = verify_manifest(path.parent)
-                  inspected.append({"independent_manifest_validation": verification})
-              except Exception as exc:
-                  blockers.append("PHASE3_DATASET_INDEPENDENT_VALIDATION_FAILED: " + str(exc))
-              for split in ("train", "validation", "test"):
-                  split_path = path.parent / f"{split}.jsonl"
-                  if not split_path.is_file():
-                      blockers.append("PHASE3_SPLIT_FILE_MISSING_" + split.upper())
-                  elif manifest.get("source_split_sha256", {}).get(split) != hashlib.sha256(split_path.read_bytes()).hexdigest():
-                      blockers.append("PHASE3_SPLIT_SHA256_MISMATCH_" + split.upper())
-          blockers.append("PHASE3_KAGGLE_DATASET_SOURCE_HAS_NOT_BEEN_PUBLISHED_OR_ATTACHED")
-          blockers.append("NO_FULL_REVIEWED_2_400_298_298_CORPUS_IS_PRESENT_IN_THIS_SUBMISSION_CHECKOUT")
 
-          # Keep the known source-quality and licensing decisions visible in the receipt,
-          # even when no manifest exists yet.
-          registry_path = root / "reference_source_registry.v1.json"
-          if registry_path.is_file():
-              registry = json.loads(registry_path.read_text(encoding="utf-8"))
-              amatect = next(
-                  (item for item in registry.get("candidates", [])
-                   if item.get("id") == "amatect-virginia-farmhouse-drawing-set-v001-25page-pdf"),
-                  None,
+          kernel_metadata = json.loads(
+              (kernel_root / "kernel-metadata.json").read_text(encoding="utf-8")
+          )
+          notebook = json.loads(
+              (kernel_root / "nextai_phase3_native_operator_6000.ipynb").read_text(encoding="utf-8")
+          )
+          binding_blockers = validate_kernel_dataset_bindings(kernel_metadata, notebook)
+          blockers.extend(binding_blockers)
+
+          private_list_verified = False
+          dataset_downloaded = False
+          dataset_root = None
+          token = os.environ.get("KAGGLE_API_TOKEN", "")
+          if kaggle_auth_outcome == "success" and token:
+              # A private-list query is deliberately separate from a successful
+              # download: it proves the source is visible in the owner's myPrivate
+              # dataset collection, not merely that a public slug can be fetched.
+              query = urlencode({
+                  "group": "myPrivate",
+                  "user": "habeeblateef",
+                  "search": PHASE3_DATASET_SLUG.rsplit("/", 1)[1],
+                  "page": 1,
+              })
+              request = Request(
+                  "https://www.kaggle.com/api/v1/datasets/list?" + query,
+                  headers={
+                      "Authorization": "Bearer " + token,
+                      "Accept": "application/json",
+                      "User-Agent": "NextAI-Phase3-Preflight/1.0",
+                  },
               )
-              if amatect:
-                  inspected.append({
-                      "source_id": amatect.get("id"),
-                      "license": amatect.get("licence"),
-                      "license_compatibility_status": amatect.get("license_compatibility_status"),
-                      "project_license_decision": (amatect.get("project_license_decision") or {}).get("decision_file"),
-                      "training_status": amatect.get("training_status"),
-                      "positive_training_eligible": amatect.get("positive_training_eligible"),
-                      "dwg_sha256": (amatect.get("source_cad") or {}).get("dwg_sha256"),
-                      "vector_audit_sha256": ((amatect.get("source_cad") or {}).get("vector_audit") or {}).get("sha256"),
-                  })
-                  required_license_decision = "PROJECT_OWNER_CONDITIONALLY_APPROVED_PRIVATE_TRAINING_USE_CC_BY_SA_3_0"
-                  if amatect.get("license_compatibility_status") != required_license_decision:
-                      blockers.append("AMATECT_CC_BY_SA_3_0_PRIVATE_TRAINING_USE_NOT_APPROVED")
-                  review_queue_path = root / "review_queue" / "AMATECT_FARMHOUSE_V001_FOUR_HOST_ARCHITECTURE_REVIEW.v1.json"
-                  if review_queue_path.is_file():
-                      review_queue = json.loads(review_queue_path.read_text(encoding="utf-8"))
-                      if review_queue.get("status") != "HUMAN_REVIEWED_APPROVED":
-                          blockers.append("AMATECT_FOUR_HOST_PLANS_AND_COORDINATE_SEMANTIC_MAPPING_NOT_HUMAN_APPROVED")
+              try:
+                  with urlopen(request, timeout=45) as response:
+                      private_payload = json.loads(response.read().decode("utf-8"))
+                  private_list_verified = (
+                      PHASE3_DATASET_SLUG.lower() in json.dumps(
+                          private_payload, ensure_ascii=False
+                      ).lower()
+                  )
+                  if not private_list_verified:
+                      blockers.append("PHASE3_DATASET_NOT_FOUND_IN_KAGGLE_MYPRIVATE_LIST")
                   else:
-                      blockers.append("AMATECT_FOUR_HOST_REVIEW_QUEUE_MISSING")
-              inventory_path = root / "phase3_reference_asset_inventory.v1.json"
-              if inventory_path.is_file():
-                  inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
-                  if int((inventory.get("reference_admission_summary") or {}).get("complete_controlled_reference_group_count", 0)) == 0:
-                      blockers.append("NO_COMPLETE_CONTROLLED_REFERENCE_GROUP_HAS_BEEN_ADMITTED")
-                  if int((inventory.get("reference_admission_summary") or {}).get("positive_native_training_record_count", 0)) == 0:
-                      blockers.append("NO_POSITIVE_NATIVE_TRAINING_RECORDS_HAVE_BEEN_ADMITTED")
-                  blockers.append("SAME_BUILDING_EIGHT_SHEET_COORDINATED_MEP_PACKAGE_IS_INCOMPLETE")
+                      inspected.append({
+                          "private_dataset_slug": PHASE3_DATASET_SLUG,
+                          "private_visibility": "listed_under_myPrivate",
+                      })
+              except Exception as exc:
+                  blockers.append(
+                      "PHASE3_PRIVATE_DATASET_LIST_VERIFICATION_FAILED: " + str(exc)
+                  )
+          else:
+              blockers.append("PHASE3_PRIVATE_DATASET_LIST_NOT_CHECKED_AUTH_UNAVAILABLE")
+
+          if private_list_verified and not binding_blockers:
+              try:
+                  import kagglehub
+                  dataset_root = Path(kagglehub.dataset_download(PHASE3_DATASET_SLUG)).resolve()
+                  dataset_downloaded = dataset_root.is_dir()
+                  if not dataset_downloaded:
+                      blockers.append("PHASE3_DATASET_DOWNLOAD_DID_NOT_RETURN_A_DIRECTORY")
+              except Exception as exc:
+                  blockers.append("PHASE3_DATASET_DOWNLOAD_FAILED: " + str(exc))
+          elif not private_list_verified:
+              blockers.append("PHASE3_DATASET_NOT_VERIFIED_AS_PUBLISHED_AND_PRIVATE")
+
+          if dataset_downloaded and dataset_root is not None:
+              manifest_path, manifest_errors = find_single_manifest(dataset_root)
+              blockers.extend(manifest_errors)
+              if manifest_path is not None:
+                  manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                  manifest_blockers = planning_manifest_header_blockers(manifest)
+                  blockers.extend(manifest_blockers)
+                  sidecar_blockers = validate_manifest_sidecars(manifest_path)
+                  blockers.extend(sidecar_blockers)
+                  inspected.append({
+                      "dataset_root": str(dataset_root),
+                      "manifest_path": str(manifest_path),
+                      "manifest_sha256": __import__("hashlib").sha256(
+                          manifest_path.read_bytes()
+                      ).hexdigest(),
+                      "evidence_class": manifest.get("evidence_class"),
+                      "split_counts": manifest.get("split_counts"),
+                      "group_counts": manifest.get("group_counts"),
+                      "native_execution_claimed": manifest.get("native_execution_claimed"),
+                  })
+                  try:
+                      # This is the authoritative, independent planning-corpus
+                      # validation. It enforces all paired host groups, complete
+                      # eight-sheet same-building MEP groups, exact split budgets,
+                      # image bytes/hashes, tool schemas, review provenance and
+                      # train/validation/test isolation. It does not require
+                      # native execution receipts for planning_supervision.
+                      verification = verify_manifest(manifest_path.parent)
+                      inspected.append({"independent_manifest_validation": verification})
+                  except Exception as exc:
+                      blockers.append(
+                          "PHASE3_DATASET_INDEPENDENT_VALIDATION_FAILED: " + str(exc)
+                      )
+
+                  used, rights_blockers, rights_info = amatect_rights_blockers(
+                      manifest_path.parent,
+                      operator_root / "reference_source_registry.v1.json",
+                      operator_root / "review_queue" /
+                      "AMATECT_FARMHOUSE_V001_FOUR_HOST_ARCHITECTURE_REVIEW.v1.json",
+                  )
+                  blockers.extend(rights_blockers)
+                  inspected.append({"amatect_rights_review": rights_info})
+                  inspected.append({
+                      "planning_supervision_native_receipts_required": False,
+                      "native_execution_acceptance_is_separate_gate": True,
+                  })
 
           receipt = {
               "schema_version": "nextai.phase3.kaggle-preflight-receipt.v1",
               "created_at_utc": datetime.now(timezone.utc).isoformat(),
               "github_commit": os.environ["GITHUB_SHA"],
               "status": "BLOCKED" if blockers else "PASS",
-              "training_submission_allowed": False,
+              "training_submission_allowed": not blockers,
+              "preflight_only_no_submission": True,
               "kaggle_auth_step_outcome": kaggle_auth_outcome,
+              "phase3_dataset_private_list_verified": private_list_verified,
+              "phase3_dataset_downloaded": dataset_downloaded,
               "training_kernel_push_attempted": False,
               "gpu_training_started": False,
               "required_step_count": 6000,
               "expected_cumulative_optimizer_steps": 22000,
-              "expected_splits": required,
+              "expected_splits": {"train": 2400, "validation": 298, "test": 298},
+              "dataset_sources": REQUIRED_SOURCES,
               "dataset_manifests_inspected": inspected,
               "blockers": blockers,
-              "decision": "Do not push the Kaggle kernel or consume T4 time until all Phase 3 data, rights, human review, manifest and Kaggle input-source gates pass.",
+              "decision": (
+                  "This is a no-submission preflight only. A PASS authorizes a separate "
+                  "explicit training submission step; it never pushes the kernel or "
+                  "starts GPU training. The 6,000-step target consumes planning_supervision "
+                  "only; native execution evidence remains a separate gate."
+              ),
           }
           out = Path("phase3-kaggle-preflight-receipt.json")
-          out.write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+          out.write_text(
+              json.dumps(receipt, indent=2, ensure_ascii=False) + "\n",
+              encoding="utf-8",
+          )
           print(json.dumps(receipt, indent=2, ensure_ascii=False))
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
               handle.write("blocked=" + ("true" if blockers else "false") + "\n")
