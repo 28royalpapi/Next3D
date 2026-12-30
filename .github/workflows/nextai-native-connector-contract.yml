@@ -647,9 +647,9 @@ jobs:
             @{ id = "room"; parameters = "{point: [x,y], level?, name?, number?}"; registration_kind = "edit"; undoable = $true },
             @{ id = "stair"; parameters = "{start: [x,y], end?: [x,y], level?, top_level?, height?, width?, riser?, tread?, landings?: [{at,turn}]}"; registration_kind = "edit"; undoable = $true },
             @{ id = "roof"; parameters = "{level?, boundary?, slope?, overhang?, gables?: [edge,…]}"; registration_kind = "edit"; undoable = $true },
-            @{ id = "wire"; parameters = "{points: [[x,y],…], type?, level?, offset?, system?}"; registration_kind = "edit"; undoable = $true },
-            @{ id = "duct"; parameters = "{points: [[x,y],…], type?, level?, offset?, system?}"; registration_kind = "edit"; undoable = $true },
-            @{ id = "pipe"; parameters = "{points: [[x,y],…], type?, level?, offset?, system?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "wire"; parameters = "{points: [[x,y],…], closed?, type?, level?, offset?, end_offset?, justify?, system?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "duct"; parameters = "{points: [[x,y],…] | [[x,y,z],…], closed?, type?, level?, offset?, end_offset?, justify?, system?, size?, roll?}"; registration_kind = "edit"; undoable = $true },
+            @{ id = "pipe"; parameters = "{points: [[x,y],…] | [[x,y,z],…], closed?, type?, level?, offset?, end_offset?, slope?, justify?, system?, size?, slope_arrow?, follow?}"; registration_kind = "edit"; undoable = $true },
             @{ id = "network"; parameters = "{system?, level?, tolerance?}"; registration_kind = "other"; undoable = $false }
           )
           $bimCraftConnectorDirectory = Join-Path $env:LOCALAPPDATA "NextAI\handoff\connectors"
