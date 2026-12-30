@@ -1,9 +1,9 @@
 {
   "schema_version": "nextai.phase3.reference-asset-inventory.v1",
-  "audit_date": "2026-12-28",
+  "audit_date": "2026-12-30",
   "repository": "28royalpapi/Next3D",
-  "branch": "nextai-phase3-native-reconstruction-operator-20261224",
-  "audited_commit": "0c9fed2f41c24200de22a6859d7adf27c8eefecc",
+  "branch": "nextai-phase3-action-planning-20261228",
+  "audited_commit": "da7f096ae4222a88427be591ab94a493353eaa7b",
   "status": "PARTIAL_USER_APPROVED_SOURCE_PREVIEWS_TRACKED_FULL_NATIVE_TRAINING_BUNDLE_BLOCKED",
   "tracked_image_files": {
     "count": 6,
@@ -369,9 +369,9 @@
     "user_approved_preview_count": 4,
     "complete_controlled_reference_group_count": 0,
     "positive_native_training_record_count": 0,
-    "reason": "Source previews are user-approved, but source vector files, complete same-building discipline/level reconciliation, per-host native execution traces, independent geometry checks, undo and save/close/reopen evidence are not all present."
+    "reason": "The four approved PNGs are preview-only inputs. Three belong to the identified 17 x 9 m house (A-201, A-202, E-101); the generic plumbing detail is an unrelated practice reference. M-101 is an indexed HVAC candidate but its level and original bytes are unverified. The five remaining same-building MEP sheet requirements (upper electrical, ground/upper HVAC, ground/upper plumbing) are not all verified/materialized; original source bytes, human-approved host plans, four-host native traces and independent geometry/save-reopen checks are still missing."
   },
-  "source_update_note": "2026-12-29: Four approved preview PNG SHA-256 values recomputed from the exact committed bytes and reconciled in the reference observations and inventory. Original DXF/PDF/SVG sources remain unmaterialized; this integrity repair does not change training eligibility.",
+  "source_update_note": "2026-12-30 exact PR #25 refresh: the reference_images directory was re-enumerated on this branch and contains exactly four approved preview PNGs plus preliminary observations JSON and technical-review documents. A-201, A-202 and E-101 are the identified same-building previews; the generic plumbing detail is explicitly unrelated. M-101 is an indexed same-building HVAC source-page candidate with unverified floor level and unavailable source bytes. No complete eight-sheet same-building architecture/electrical/HVAC/plumbing bundle, original source vector bytes, reviewed host action plans, or positive native training record is present.",
   "materialization_status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",
   "source_materialization_audit": {
     "status": "BLOCKED_BULK_DOWNLOAD_GUARD_NO_ORIGINAL_SOURCE_BYTES_MATERIALIZED",

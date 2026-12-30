@@ -470,3 +470,66 @@ Phase 3 Kaggle preflight [52731632943] ran successfully as a workflow but its re
 4. Human-review the new focused images and source rights before deciding whether any narrow task is suitable for planning-supervision. Do not treat them as a complete eight-sheet MEP package.
 5. Keep native AutoCAD/Revit/FreeCAD/BIMCraft GUI acceptance separate and unclaimed until actual host-run create/edit/select/undo/save/close/reopen receipts exist.
 6. Publish the private Phase 3 planning dataset and produce/verify the immutable 2,400/298/298 corpus before any explicit Kaggle submission or T4 use.
+
+
+## Addendum — 30 December 2026, native Revit stair/MEP route implementation and exact-head CI
+
+### Current PR and source-of-truth boundary
+
+- PR #25 remains **open, draft, not merged**: https://github.com/28royalpapi/Next3D/pull/25
+- Branch: `nextai-phase3-action-planning-20261228`.
+- Exact current PR head: `da7f096ae4222a88427be591ab94a493353eaa7b`.
+- No local clone/worktree is mounted in this execution environment. All branch, file and CI inspections/commits below are remote GitHub state; no local `git status` is claimed.
+- This handoff is a checkpoint, not a claim of installed-host acceptance or a Kaggle training run.
+
+### Commits applied in this continuation
+
+- `8174a269b1314fddfde16a0e54fd134b48294907` — bounded retries for transient BIMpedia source-download network failures. Permanent HTTP errors and invalid/oversized/HTML content still fail immediately; three regression tests cover recovery, 404 and invalid payloads.
+- `b62af5d60cafe559c8f963775fcd50f5dfefb7d2` — connects the approved Revit multi-storey 3D floor-plan flow to its existing native Stairs builder; adds exact riser/landing/footprint requirements and 0/90-degree stairwell orientation.
+- `32662a3bcafb921ed86deaf734e142cf9c5198e0` — preserves existing massing/shell semantics while allowing native-parametric stair intent; fixes orientation test assertions.
+- `110227549752217e27b6bf85166edc1398f2ead3` — corrects native-parametric build receipts so they do not claim floor slabs, slab openings or a roof shell that were not generated in that mode.
+- `07c60d38ebb8115b70c68594f08d05f3b0f5c6de` — adds read-only exact MEP connector inventory plus optional paired start/end connector binding for Revit Pipe/Duct/Conduit/CableTray routes, with connector validation, reciprocal read-back and failure cleanup.
+- `19aca0e07b83f6f68d50e9c8a0c6ca993fc37ee2` — corrects connector coordinate conversion to millimetres and revalidates that failed route cleanup leaves original host connectors unconnected.
+- `da7f096ae4222a88427be591ab94a493353eaa7b` — aligns MEP connector regression assertions with implementation and checks the cleanup guard.
+
+### Latest exact-head CI — PASS
+
+- Exact-head native connector workflow: https://github.com/28royalpapi/Next3D/actions/runs/52742720411 — **success** on `da7f096ae4222a88427be591ab94a493353eaa7b`.
+- Windows job `163239758522` — **success**: standalone NextAI desktop/shared gateway build; local MCP server build; MCP stdio/tool-discovery smoke test; AutoCAD 2027 pinned adapter compilation; Revit 2021–2027 pinned API compilation.
+- Typed host action handoff / FreeCAD Python connector job `163239758209` — **success**: native action handoff and existing host contract tests; Phase 2 model recovery and multimodal export gates; Python connector module compilation.
+- These CI checks prove build/test compatibility only; they do not prove an interactive Revit/AutoCAD session, real native geometry creation, full MEP acceptance or save/close/reopen persistence.
+
+### Native Revit stair implementation
+
+- The multi-storey Revit action now calls the existing strict native `CreateStair` implementation for explicit 3D stair intent. It creates a real Revit `Stairs` parent and one or two `StairsRun` elements; dog-leg/half-turn uses Revit's automatic `StairsLanding`.
+- The stair contract requires exact levels, stairwell rectangle, clear width, tread depth and explicit integer riser count. Dog-leg/half-turn also requires an explicit landing gap and an even riser count. Unsupported shapes, missing values, insufficient footprints or Revit landing/read-back failures stop the build.
+- It verifies committed parent/run/landing IDs and UniqueIds, actual risers/treads, widths and landing parent/automatic status. Revit failure messages fail the edit scope closed.
+- `native_parametric_model` explicitly does not generate floor slabs, slab openings or a roof shell; `three_dimensional_massing` retains its existing shell behaviour.
+- The 2D detail-only path remains separate. No live Revit run, geometry screenshot, undo/save/close/reopen result or desktop acceptance receipt has been captured.
+
+### Native Revit MEP endpoint implementation
+
+- `revit.inspect_mep_types` now adds a read-only live-project physical End-connector inventory (up to 2,000, with truncation flagged), including exact owner ElementId/UniqueId, connector ID, domain, origin and basis-Z direction.
+- `revit.create_mep_route` accepts optional `start_connection` and `end_connection`, but only as a pair. It requires exact current project owner ID and UniqueId, connector ID, expected origin and direction. It rejects stale owners/connectors, wrong domains, non-physical/non-end connectors, already-connected endpoints, changed geometry/orientation and route-direction mismatch.
+- Native route endpoints are connected with Revit's connector API. Both connections must be reciprocal in post-commit read-back. If verification fails, the action deletes the generated route/fittings and verifies both original connectors are open again.
+- The receipt only claims the submitted route and its exact two endpoint attachments. `full_building_network_graph_verified=false` remains explicit. No branch/tee/transition/valve/whole-building orchestration, sizing, flow/pressure/load calculations, clash checks or code compliance are claimed.
+- This code compiled in CI; it is not a live-project route acceptance. No save/close/reopen receipt exists.
+
+### Phase 3 reference and Kaggle state
+
+- Four approved PNG previews are in the reference folder. A-201/A-202/E-101 are the identified same-building 17 x 9 m house sheets; the generic plumbing detail is unrelated and excluded from that house.
+- M-101 is an indexed same-building HVAC source candidate, but its floor level and original DXF/PDF/SVG bytes are not verified/materialized. Five requirements remain unverified for the eight-sheet same-building MEP group: upper electrical, ground/upper HVAC and ground/upper plumbing.
+- The Innerscene source index declares 14 sheets; 12 individual sheet pages have been identified, but two remain unidentified. The corrected source audit rejected 11 anti-bulk guard responses and one M-101 request was rate-limited (HTTP 429); zero original source files were accepted.
+- Kaggle preflight: https://github.com/28royalpapi/Next3D/actions/runs/52742648498; artifact `18236643771`. Authentication succeeded, but the receipt is **`BLOCKED`**: private listing false; dataset download false; manifests inspected none; `training_submission_allowed=false`; no kernel push and no GPU training.
+- The preflight receipt records merge ref `8cc3266b835653d8a6ac9feed5654aab1724785d`; GitHub confirms its second parent is PR head `19aca0e07b83f6f68d50e9c8a0c6ca993fc37ee2`. This is the expected pull-request merge checkout, not a source mismatch.
+- Required target remains 6,000 additional Phase 3 planning-supervision optimizer steps, 22,000 cumulative with verified prior lineage, and 2,400/298/298 train/validation/test records. The Phase 3 dataset is not visible in Kaggle's `myPrivate` listing. No manifest was inspected and no training was submitted or started.
+
+### Remaining work — do not close these as complete
+
+1. Run the multi-storey stair implementation in an installed Revit project with a reviewed explicit staircase; verify native geometry, levels, landing, failure rollback and save/close/reopen persistence.
+2. Test the MEP connector inventory and route against real equipment/stubs in a live Revit project, then verify undo, failure cleanup and saved/reopened network state.
+3. Complete separate live desktop acceptance in AutoCAD, Revit, FreeCAD and BIMCraft; CI compile/smoke checks are not substitutes.
+4. Obtain authorized original source files or a source-owner-provided bundle for the Innerscene set; verify all 14 index sheets, exact building/level relationships, file bytes and hashes. Do not reuse unrelated generic plumbing.
+5. Prepare the full reviewed host-specific `planning_supervision` records, immutable manifest and sidecars; publish the private Phase 3 dataset, rerun preflight and only then consider a separately explicit kernel submission.
+6. Continue MEP branch/tee/transition work and cross-host orchestration only after live connector/type, same-building and engineering-review evidence exists.
+
