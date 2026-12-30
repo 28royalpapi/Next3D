@@ -901,6 +901,10 @@ jobs:
           $freecadIntent.levels[1].voids = @(
             @{ id = "upper-open-to-below"; rect = @{ x_mm = 1000; y_mm = 7000; width_mm = 900; depth_mm = 900 } }
           )
+          # Exercise real roof intent, rather than inherit the base flat-roof fixture.
+          $freecadIntent.roof = @{
+            type = "gable"; height_mm = 2400; ridge_direction = "y"; overhang_mm = 300
+          }
           $freecadBuildingJson = ConvertTo-Json -InputObject $freecadIntent -Depth 50 -Compress
 
           $bimCraftIntent = $buildingIntent.Clone()
@@ -1337,7 +1341,11 @@ jobs:
             if ($freecadPayload.levels.Count -ne 2 -or
                 $freecadPayload.staircases.Count -ne 1 -or
                 $freecadPayload.voids.Count -ne 1 -or
-                $freecadPayload.roof.type -ne "gable") {
+                $freecadPayload.roof.type -ne "gable" -or
+                $freecadPayload.roof.pitch_degrees -le 1 -or
+                $freecadPayload.roof.ridge_direction -ne "y" -or
+                $freecadPayload.roof.thickness_mm -le 0 -or
+                $freecadPayload.roof.overhang_mm -ne 300) {
               throw "FreeCAD 3D compiler did not preserve floors, stair transition, slab void and gable roof intent."
             }
             Write-Host "NEXTAI_FREECAD_NATIVE_3D_MULTI_STOREY_COMPILER=PASS"
