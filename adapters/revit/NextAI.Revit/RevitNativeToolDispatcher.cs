@@ -972,7 +972,7 @@ internal static class RevitNativeToolDispatcher
             ReadString(arguments, "coordinate_system") != "project_internal_origin")
             throw new InvalidDataException("Revit native MEP routes require millimetres from the project internal origin.");
         string routeKind = ReadString(arguments, "route_kind");
-        if (routeKind is not ("pipe" or "duct"))
+        if (routeKind is not ("pipe" or "duct" or "conduit" or "cable_tray"))
             throw new InvalidDataException("Revit native MEP route_kind must be pipe or duct.");
 
         static ElementId ResolveProjectElement(Document document, JsonElement args, string property)
@@ -1047,11 +1047,11 @@ internal static class RevitNativeToolDispatcher
                     "Straight intermediate points and non-90-degree bends must be simplified or explicitly modelled with a separately supported fitting operation.");
         }
 
-        double requestedDiameterMm = routeKind == "pipe"
+        double requestedDiameterMm = routeKind is "pipe" or "conduit"
             ? RequiredFinite(arguments, "diameter_mm", 6, 2000) : 0;
-        double requestedWidthMm = routeKind == "duct"
+        double requestedWidthMm = routeKind is "duct" or "cable_tray"
             ? RequiredFinite(arguments, "width_mm", 50, 5000) : 0;
-        double requestedHeightMm = routeKind == "duct"
+        double requestedHeightMm = routeKind is "duct" or "cable_tray"
             ? RequiredFinite(arguments, "height_mm", 50, 5000) : 0;
         string label = ReadString(arguments, "label");
 
@@ -1282,7 +1282,7 @@ internal static class RevitNativeToolDispatcher
             ReadString(arguments, "coordinate_system") != "project_internal_origin")
             throw new InvalidDataException("Revit native MEP segments require millimetres from the project internal origin.");
         string routeKind = ReadString(arguments, "route_kind");
-        if (routeKind is not ("pipe" or "duct"))
+        if (routeKind is not ("pipe" or "duct" or "conduit" or "cable_tray"))
             throw new InvalidDataException("Revit native MEP segment route_kind must be pipe or duct.");
 
         static ElementId ReadNumericElementId(Document document, JsonElement args, string property)
@@ -1297,25 +1297,34 @@ internal static class RevitNativeToolDispatcher
             return id;
         }
 
-        ElementId systemTypeId = ReadNumericElementId(document, arguments, "system_type_id");
+        ElementId? systemTypeId = null;
+        if (routeKind == "pipe")
+        {
+            ElementId systemId = ReadNumericElementId(document, arguments, "system_type_id");
+            systemTypeId = systemId;
+            if (document.GetElement(systemId) is not PipingSystemType)
+                throw new InvalidDataException("system_type_id must identify a loaded Revit PipingSystemType for a pipe.");
+        }
+        else if (routeKind == "duct")
+        {
+            ElementId systemId = ReadNumericElementId(document, arguments, "system_type_id");
+            systemTypeId = systemId;
+            if (document.GetElement(systemId) is not MechanicalSystemType)
+                throw new InvalidDataException("system_type_id must identify a loaded Revit MechanicalSystemType for a duct.");
+        }
+
         ElementId curveTypeId = ReadNumericElementId(document, arguments, "curve_type_id");
         ElementId levelId = ReadNumericElementId(document, arguments, "level_id");
         if (document.GetElement(levelId) is not Level)
             throw new InvalidDataException("level_id must identify a native Revit Level.");
-        if (routeKind == "pipe")
-        {
-            if (document.GetElement(systemTypeId) is not PipingSystemType)
-                throw new InvalidDataException("system_type_id must identify a loaded Revit PipingSystemType for a pipe.");
-            if (document.GetElement(curveTypeId) is not PipeType)
-                throw new InvalidDataException("curve_type_id must identify a loaded Revit PipeType.");
-        }
-        else
-        {
-            if (document.GetElement(systemTypeId) is not MechanicalSystemType)
-                throw new InvalidDataException("system_type_id must identify a loaded Revit MechanicalSystemType for a duct.");
-            if (document.GetElement(curveTypeId) is not DuctType)
-                throw new InvalidDataException("curve_type_id must identify a loaded Revit DuctType.");
-        }
+        if (routeKind == "pipe" && document.GetElement(curveTypeId) is not PipeType)
+            throw new InvalidDataException("curve_type_id must identify a loaded Revit PipeType.");
+        if (routeKind == "duct" && document.GetElement(curveTypeId) is not DuctType)
+            throw new InvalidDataException("curve_type_id must identify a loaded Revit DuctType.");
+        if (routeKind == "conduit" && document.GetElement(curveTypeId) is not ConduitType)
+            throw new InvalidDataException("curve_type_id must identify a loaded Revit ConduitType.");
+        if (routeKind == "cable_tray" && document.GetElement(curveTypeId) is not CableTrayType)
+            throw new InvalidDataException("curve_type_id must identify a loaded Revit CableTrayType.");
 
         XYZ startMm = ReadPoint(arguments.GetProperty("start_mm"));
         XYZ endMm = ReadPoint(arguments.GetProperty("end_mm"));
