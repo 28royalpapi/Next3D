@@ -951,7 +951,7 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
                 float(level["finished_floor_elevation_mm"]),
             )
             level_anchor_values = {
-                "NextAILevelOrder": (int(level["level_index"]), "App::PropertyInteger"),
+                "NextAILevelOrder": (int(level["sequence"]), "App::PropertyInteger"),
                 "NextAIFloorPlateXMM": (float(level["floor_plate"]["x_mm"]), "App::PropertyFloat"),
                 "NextAIFloorPlateYMM": (float(level["floor_plate"]["y_mm"]), "App::PropertyFloat"),
                 "NextAIFloorPlateWidthMM": (float(level["floor_plate"]["width_mm"]), "App::PropertyFloat"),
