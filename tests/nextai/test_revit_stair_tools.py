@@ -15,6 +15,8 @@ class RevitNativeStairToolTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dispatcher = read("adapters/revit/NextAI.Revit/RevitNativeToolDispatcher.cs")
+        cls.floorplan_builder = read("adapters/revit/NextAI.Revit/FloorPlanBuilder.cs")
+        cls.native_palette = read("adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeToolPaletteWindow.cs")
 
     def test_stair_is_a_live_typed_native_tool(self):
         self.assertIn('DescribeTool("revit.create_stair", stairSchema.RootElement, false)', self.dispatcher)
@@ -36,7 +38,7 @@ class RevitNativeStairToolTests(unittest.TestCase):
         self.assertIn("StairsRun.CreateStraightRun", implementation)
         self.assertIn("StairsLanding.CanCreateAutomaticLanding", implementation)
         self.assertIn("StairsLanding.CreateAutomaticLanding", implementation)
-        self.assertIn("stairsScope.Commit()", implementation)
+        self.assertIn("stairsScope.Commit(new ContinueStairFailuresPreprocessor())", implementation)
         self.assertIn("stairsScope.Cancel()", implementation)
 
     def test_post_commit_readback_verifies_each_run_landing_and_stable_identity(self):
@@ -71,6 +73,42 @@ class RevitNativeStairToolTests(unittest.TestCase):
         self.assertIn("orphanedComponents", implementation)
         self.assertIn("remaining.Length > 0", implementation)
         self.assertIn("generated stair was removed instead of returning an unverified success receipt", implementation)
+
+    def test_revit_2021_net48_shared_source_compatibility(self):
+        self.assertIn("using System.Globalization;", self.dispatcher)
+        self.assertIn("private static bool IsFinite(double value)", self.dispatcher)
+        self.assertNotIn("double.IsFinite(", self.dispatcher)
+        self.assertIn("private static string InspectMepTypes(", self.dispatcher)
+        self.assertIn("return JsonSerializer.Serialize(new", self.dispatcher)
+        self.assertIn("class ContinueStairFailuresPreprocessor : IFailuresPreprocessor", self.dispatcher)
+        self.assertIn("FailureProcessingResult.Continue", self.dispatcher)
+        self.assertNotIn(
+            "value.Contains(token, StringComparison.Ordinal)",
+            self.native_palette,
+        )
+        self.assertIn("value.IndexOf(token, StringComparison.Ordinal) >= 0", self.native_palette)
+
+    def test_multistorey_receipt_state_is_declared_outside_transaction_try_scope(self):
+        start = self.floorplan_builder.index("public static IReadOnlyDictionary<string, object> BuildMultiStorey")
+        end = self.floorplan_builder.index("private static void Validate(", start)
+        implementation = self.floorplan_builder[start:end]
+        transaction_group = implementation.index("using TransactionGroup group")
+        for declaration in (
+            "var slabReceipts = new List<Dictionary<string, object>>()",
+            "var roofReceipt = new Dictionary<string, object>()",
+            "bool createThreeDimensionalShell = designMode == \"three_dimensional_massing\"",
+        ):
+            self.assertLess(implementation.index(declaration), transaction_group)
+        self.assertIn("[\"slabs\"] = slabReceipts", implementation)
+        self.assertIn("[\"roof\"] = roofReceipt", implementation)
+
+    def test_footprint_roof_uses_legacy_api_accessors_and_reads_back_slope(self):
+        self.assertIn("roof.set_DefinesSlope(modelCurve, definesSlope)", self.floorplan_builder)
+        self.assertIn("roof.set_SlopeAngle(modelCurve,", self.floorplan_builder)
+        self.assertIn("persisted.get_DefinesSlope(modelCurve)", self.floorplan_builder)
+        self.assertIn("persisted.get_SlopeAngle(modelCurve)", self.floorplan_builder)
+        self.assertNotIn("roof.DefinesSlope[modelCurve]", self.floorplan_builder)
+        self.assertNotIn("roof.SlopeAngle[modelCurve]", self.floorplan_builder)
 
     def test_receipt_does_not_claim_save_reopen_acceptance(self):
         start = self.dispatcher.index("private static string CreateStair")
