@@ -84,3 +84,60 @@ The service IFC geometry was rendered again over its same-storey architecture fo
 - All 14 rendered images (eight standalones and six context overlays) remain `positive_training_eligible=false`. No user visual approval, human engineering review, host-specific action-plan review or native host reconstruction is implied.
 
 The review contact sheet for the six overlays is provided separately for visual inspection. This is an AI-assisted technical triage, not a human design sign-off.
+
+## IFC-system-filtered MEP diagnostic views — 30 December 2026
+
+The original four-model IFC4 source audit and broad eight-view workflow were extended with **exact, registry-pinned IFC system selections**. This is a supplementary diagnostic extraction. It does not replace the broad discipline views, does not create authored sheets, and does not change the source admission decision.
+
+- Strict system-view workflow: [52731632998](https://github.com/28royalpapi/Next3D/actions/runs/52731632998) — **success**.
+- Job: `163202363455`.
+- Artifact: [18233108236](https://github.com/28royalpapi/Next3D/actions/runs/52731632998/artifacts/18233108236) (`nextai-phase3-west-riverside-four-discipline-review`, 12,287,569 bytes).
+- The extractor and exact-system tests passed before the four pinned IFC4 files were opened and byte-hash verified.
+- The strict workflow verified all five configured STEP IDs are present in the report, at least one selected system produces geometry, each system view is pending human review and not training eligible, and the system connectivity caveat remains explicit.
+- Output report: `views/view-extraction-report.json`.
+- Report status: `MODEL_DERIVED_VIEWS_GENERATED_REVIEW_REQUIRED`.
+- Broad discipline views: 8.
+- Selected system/storey records: 10.
+- System/storey records with renderable geometry: 8.
+- Report-wide `positive_training_eligible`: **false**.
+
+### Exact system selection and report metrics
+
+The source registry contains the following exact IFC STEP IDs, not fuzzy name searches:
+
+| Source IFC | STEP ID | IFC system | Level | System members | MEP members contained on level | Port-port relationships | Port-to-element relationships | Projected segments | Disposition |
+|---|---:|---|---|---:|---:|---:|---:|---:|---|
+| Mechanical | 2042895 | SA / Supply Air | Level 1 | 5,331 | 203 | 1,776 | 3,552 | 1,571 | Rendered, review-only |
+| Mechanical | 2042895 | SA / Supply Air | Level 2 | 5,331 | 223 | 1,776 | 3,552 | 1,669 | Rendered, review-only |
+| Mechanical | 2073318 | RA 52 / Return Air | Level 1 | 1,102 | 87 | 368 | 736 | 308 | Rendered, review-only |
+| Mechanical | 2073318 | RA 52 / Return Air | Level 2 | 1,102 | 60 | 368 | 736 | 258 | Rendered, review-only |
+| Plumbing | 681143 | Domestic Cold Water 3 | Level 1 | 2,065 | 1 | 688 | 1,376 | 10 | Rendered, highly sparse |
+| Plumbing | 681143 | Domestic Cold Water 3 | Level 2 | 2,065 | 36 | 688 | 1,376 | 370 | Rendered, partial |
+| Plumbing | 689533 | Sanitary 26 | Level 1 | 2,162 | 1 | 723 | 1,446 | 15 | Rendered, highly sparse |
+| Plumbing | 689533 | Sanitary 26 | Level 2 | 2,162 | 111 | 723 | 1,446 | 890 | Rendered, partial |
+| Electrical | 130026 | System 32 (light-fixture group) | Level 1 | 71 | 0 | 0 | 0 | 0 | No members on this level |
+| Electrical | 130026 | System 32 (light-fixture group) | Level 2 | 71 | 0 | 0 | 0 | 0 | No members on this level |
+
+**Important graph interpretation:** the relationship values above are counts of IFC `IfcRelConnectsPorts` and `IfcRelConnectsPortToElement` relationships among members of the selected IFC group. The extractor also writes union-find graph node/edge/component diagnostics and largest-component size. These are source-data topology diagnostics only. They do not prove hydraulic or airflow continuity, correct direction, branch completeness, service-to-equipment assignment, capacity, balancing, circuit continuity, clash clearance or engineering compliance.
+
+### Visual inspection of the generated system-only and architecture-context PNGs
+
+The standalone system views and their architecture-context overlays were inspected after the artifact was downloaded.
+
+- **SA / Supply Air (2042895):** Level 1 contains identifiable distributed duct runs and fittings across two broad parts of the floorplate. Level 2 is much more fragmented, with many isolated markers and short fragments. It remains a partial geometry candidate, not a whole-floor HVAC drawing.
+- **RA 52 / Return Air (2073318):** Level 1 shows several localized duct runs with bends. Level 2 is sparse and fragmented, mostly isolated duct/fitting symbols. The source group name and IFC relationships do not make the Level 2 projection a complete return-air plan.
+- **Domestic Cold Water 3 (681143):** Level 1 has only one MEP product projected on the target storey; its 10 segments form a single isolated small loop-like shape, not a usable floor-wide water route. Level 2 shows a longer trunk-like run with several drops, but the view has no readable fixture/room labels or hydraulic data and covers only part of the floorplate.
+- **Sanitary 26 (689533):** Level 1 likewise has one MEP product and 15 projected segments forming a small isolated loop-like shape. Level 2 is more informative: a long horizontal route with several vertical branches is visible, but it is still a partial model-derived route without fixture/room semantics, drainage slopes, invert levels or a verified whole-floor connection map.
+- **Electrical system 32 (130026):** the selected group has 71 members in the source IFC, but none of those members is contained on the two selected storeys and the group exposes zero distribution ports/port relationships. No electrical system view was invented. This source selection is a light-fixture group, not a cable/conduit/circuit route.
+
+### Admission decision after system-specific extraction
+
+The extractor materially improves traceability: it can isolate a named IFC group and report exact per-storey membership and its IFC relationship diagnostics. It does **not** solve the core visual/data-quality gap by itself.
+
+- The eight broad discipline projections remain review candidates with the earlier limitations.
+- Four mechanical system/storey views (SA and RA 52 across two levels) render; the SA Level 1 and RA Level 1 images are the most interpretable, while Level 2 views remain sparse.
+- Four plumbing system/storey records render, but the two Level 1 records are single-object fragments and Level 2 routes are partial, not whole-floor service plans.
+- The electrical STEP group has no Level 1/Level 2 members, so no circuit/schematic visual is available from this selected group.
+- The source still has no eight source-authored, dimensioned architecture/electrical/HVAC/plumbing sheets. Model-derived system geometry is not a substitute.
+- All 10 system records explicitly retain `training_eligible=false` and `PENDING_HUMAN_VISUAL_REVIEW`. **No system view has been human-approved or admitted to train/validation/test.**
+- The source-level status remains `NOT_ADMITTED_REFERENCE_MODEL_ONLY`. Rights/attribution, level/coordinate verification, independent human engineering review and actual four-host reconstruction/action plans remain outstanding.
