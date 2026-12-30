@@ -60,7 +60,12 @@ class BimCraftMepCommandContractTests(unittest.TestCase):
         self.assertIn("BimCraftMepCommandContracts.LiveContractCompatible(", self.mcp)
         self.assertIn("all_requested_disciplines_have_nextai_local_parameter_contracts", self.mcp)
         self.assertIn("parameter_contract_evidence = \"NEXTAI_LOCAL_SCHEMA_DERIVED_FROM_PINNED_BIMCRAFT_SOURCE\"", self.mcp)
-        self.assertIn("native_server_publishes_per_command_json_schema = false", self.mcp)
+        self.assertIn("native_server_publishes_per_command_json_schema = bimCraftNativeMepSchemasPublished", self.mcp)
+        self.assertIn('TryGetProperty("parameter_schema"', self.mcp)
+        self.assertIn("command.ParameterSchema", self.mcp)
+        self.assertIn("parameter_schema_source", self.mcp)
+        self.assertIn("parameter_description = command.Parameters", self.mcp)
+        self.assertIn("BimCraftMepCommandContracts.LiveContractCompatible(", self.mcp)
 
     def test_desktop_revalidates_live_command_before_direct_and_atomic_script_writes(self):
         self.assertIn("BimCraftMepCommandContracts.Validate(commandId, parameters, records[commandId])", self.service)
