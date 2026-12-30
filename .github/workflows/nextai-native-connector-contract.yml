@@ -1319,6 +1319,7 @@ jobs:
                 ($freecadDiagnostic | ConvertTo-Json -Depth 18 -Compress))
             }
             $freecadPayload = $freecadPlan.architecture.compiled_payload_json | ConvertFrom-Json
+            Write-Host ("NEXTAI_FREECAD_COMPILED_PAYLOAD_JSON=" + $freecadPlan.architecture.compiled_payload_json)
             $freecadPayloadCheck = [ordered]@{
               levels_type = if ($null -eq $freecadPayload.levels) { "null" } else { $freecadPayload.levels.GetType().FullName }
               level_count = @($freecadPayload.levels).Count
