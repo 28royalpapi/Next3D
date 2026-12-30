@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -19,64 +20,18 @@ public static class BimCraftMepCommandContracts
     public const string UpstreamCommit = "e589172ce701d087185d8e83b665591dda675a1f";
     public const string UpstreamSourcePath = "crates/core/src/commands.rs";
 
-    private const string PipeSchema = """
-    {
-      "type":"object",
-      "required":["points"],
-      "properties":{
-        "points":{"type":"array","minItems":2,"maxItems":10000,"items":{"type":"array","minItems":2,"maxItems":3,"items":{"type":"number"}}},
-        "closed":{"type":"boolean"},
-        "type":{"type":"string","minLength":1,"maxLength":200},
-        "level":{"type":"string","minLength":1,"maxLength":200},
-        "offset":{"type":"number"},
-        "end_offset":{"type":"number"},
-        "slope":{"type":"number","minimum":-100,"maximum":100},
-        "justify":{"type":"string","enum":["top","centre","bottom"]},
-        "system":{"type":"string","maxLength":200},
-        "size":{"type":"string","minLength":1,"maxLength":80},
-        "slope_arrow":{"type":"boolean"}
-      },
-      "additionalProperties":false
-    }
-    """;
+    private static readonly Lazy<JsonDocument> Registry = new(LoadRegistry);
 
-    private const string DuctSchema = """
+    private static JsonDocument LoadRegistry()
     {
-      "type":"object",
-      "required":["points"],
-      "properties":{
-        "points":{"type":"array","minItems":2,"maxItems":10000,"items":{"type":"array","minItems":2,"maxItems":3,"items":{"type":"number"}}},
-        "closed":{"type":"boolean"},
-        "type":{"type":"string","minLength":1,"maxLength":200},
-        "level":{"type":"string","minLength":1,"maxLength":200},
-        "offset":{"type":"number"},
-        "end_offset":{"type":"number"},
-        "justify":{"type":"string","enum":["top","centre","bottom"]},
-        "system":{"type":"string","maxLength":200},
-        "size":{"type":"string","minLength":1,"maxLength":80},
-        "roll":{"type":"number","enum":[0,90,180,270]}
-      },
-      "additionalProperties":false
+        const string resourceName = "NextAI.DotNetWorkspace.bimcraft-mep-command-contracts.v1.json";
+        using Stream? stream = typeof(BimCraftMepCommandContracts).Assembly.GetManifestResourceStream(resourceName);
+        if (stream is null)
+            throw new InvalidOperationException("The embedded BIMCraft MEP contract registry is missing from the NextAI workspace assembly.");
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return JsonDocument.Parse(memory.ToArray());
     }
-    """;
-
-    private const string WireSchema = """
-    {
-      "type":"object",
-      "required":["points"],
-      "properties":{
-        "points":{"type":"array","minItems":2,"maxItems":10000,"items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}},
-        "closed":{"type":"boolean"},
-        "type":{"type":"string","minLength":1,"maxLength":200},
-        "level":{"type":"string","minLength":1,"maxLength":200},
-        "offset":{"type":"number"},
-        "end_offset":{"type":"number"},
-        "justify":{"type":"string","enum":["top","centre","bottom"]},
-        "system":{"type":"string","maxLength":200}
-      },
-      "additionalProperties":false
-    }
-    """;
 
     public static string[] CommandsForDiscipline(string discipline) => discipline switch
     {
@@ -89,13 +44,14 @@ public static class BimCraftMepCommandContracts
     public static bool Supports(string commandId)
         => commandId is "wire" or "duct" or "pipe";
 
-    public static string SchemaJson(string commandId) => commandId switch
+    public static string SchemaJson(string commandId)
     {
-        "pipe" => PipeSchema,
-        "duct" => DuctSchema,
-        "wire" => WireSchema,
-        _ => throw new ArgumentOutOfRangeException(nameof(commandId), commandId, "No local BIMCraft MEP parameter contract exists.")
-    };
+        if (!Supports(commandId))
+            throw new ArgumentOutOfRangeException(nameof(commandId), commandId, "No local BIMCraft MEP parameter contract exists.");
+        JsonElement schema = Registry.Value.RootElement.GetProperty("commands")
+            .GetProperty(commandId).GetProperty("parameter_schema");
+        return schema.GetRawText();
+    }
 
     public static bool LiveDescriptionDocuments(JsonElement liveCommand, string commandId, JsonElement arguments)
     {
