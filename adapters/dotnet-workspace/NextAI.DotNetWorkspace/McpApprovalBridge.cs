@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Controls;
 using MessageBox = System.Windows.MessageBox;
 
 namespace NextAI.DotNetWorkspace;
@@ -287,10 +288,8 @@ public static class McpApprovalBridge
             string.Join(Environment.NewLine + Environment.NewLine, reviewLines) +
             "\n\nApprove the complete sequence? NextAI will execute each operation serially, revalidate the live host and schema, and wait for a successful verified receipt after every operation. The sequence is not atomic; completed earlier steps remain if a later step fails.";
 
-        MessageBoxResult decision = MessageBox.Show(
-            owner, message, "NextAI — approve external native drawing sequence",
-            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (decision != MessageBoxResult.Yes)
+        bool approvedByUser = ShowSequenceApprovalDialog(owner, message);
+        if (!approvedByUser)
         {
             WriteResult(requestId, new
             {
@@ -330,6 +329,73 @@ public static class McpApprovalBridge
             action_count = index,
             message = "The Windows user approved the sequence. It is ready for serial execution; no native operation is yet verified."
         });
+    }
+
+    private static bool ShowSequenceApprovalDialog(Window? owner, string content)
+    {
+        var dialog = new Window
+        {
+            Title = "NextAI — review and approve native drawing sequence",
+            Width = 900,
+            Height = 680,
+            MinWidth = 620,
+            MinHeight = 420,
+            ResizeMode = ResizeMode.CanResize,
+            WindowStartupLocation = owner is null
+                ? WindowStartupLocation.CenterScreen
+                : WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false
+        };
+        if (owner is not null) dialog.Owner = owner;
+
+        var layout = new Grid { Margin = new Thickness(14) };
+        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var review = new TextBox
+        {
+            Text = content,
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            FontFamily = new System.Windows.Media.FontFamily("Consolas"),
+            FontSize = 13,
+            Padding = new Thickness(10),
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+        Grid.SetRow(review, 0);
+        layout.Children.Add(review);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        var decline = new Button
+        {
+            Content = "Decline",
+            Width = 112,
+            Height = 34,
+            Margin = new Thickness(0, 0, 8, 0),
+            IsCancel = true
+        };
+        var approve = new Button
+        {
+            Content = "Approve complete sequence",
+            Width = 210,
+            Height = 34,
+            IsDefault = true
+        };
+        decline.Click += (_, _) => dialog.DialogResult = false;
+        approve.Click += (_, _) => dialog.DialogResult = true;
+        buttons.Children.Add(decline);
+        buttons.Children.Add(approve);
+        Grid.SetRow(buttons, 1);
+        layout.Children.Add(buttons);
+        dialog.Content = layout;
+        return dialog.ShowDialog() == true;
     }
 
     public static bool TryClaimNextApprovedSequence(
