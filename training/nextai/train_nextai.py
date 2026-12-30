@@ -535,6 +535,9 @@ def validate_operator_phase3_planning_manifest(
     image_split: dict[str, str] = {}
     from operator_phase3.prepare_action_plan_sft import (
         NESTED_CONTRACTS_PATH,
+        STRUCTURAL_REQUEST_SCHEMA_PATH,
+        STRUCTURAL_CODE_PROFILES_PATH,
+        STRUCTURAL_TASK_FAMILY,
         build_completion,
         build_prompt,
         nested_contracts_for_record,
@@ -547,6 +550,26 @@ def validate_operator_phase3_planning_manifest(
         raise ValueError("Nested native-tool payload contract registry SHA-256 mismatch.")
     if manifest.get("nested_contracts_embedded_in_user_context") is not True:
         raise ValueError("Prepared SFT does not declare embedded nested native-tool contracts.")
+
+    structural_schema_sha256 = hashlib.sha256(STRUCTURAL_REQUEST_SCHEMA_PATH.read_bytes()).hexdigest()
+    structural_code_profiles_sha256 = hashlib.sha256(STRUCTURAL_CODE_PROFILES_PATH.read_bytes()).hexdigest()
+    structural_manifest_flags = {
+        "structural_request_contract_embedded_in_user_context": True,
+        "structural_rows_are_request_only": True,
+        "structural_training_consent_always_not_granted": True,
+        "structural_request_schema_sha256": structural_schema_sha256,
+        "structural_code_profile_registry_sha256": structural_code_profiles_sha256,
+    }
+    structural_manifest_mismatches = {
+        key: {"expected": expected_value, "actual": manifest.get(key)}
+        for key, expected_value in structural_manifest_flags.items()
+        if manifest.get(key) != expected_value
+    }
+    if structural_manifest_mismatches:
+        raise ValueError(
+            "Prepared SFT structural-orchestration contract mismatch: "
+            + json.dumps(structural_manifest_mismatches, ensure_ascii=False, sort_keys=True)
+        )
 
     planning_budget = json.loads(
         (Path(__file__).with_name("operator_phase3") / "phase3_training_budget.v1.json").read_text(encoding="utf-8")
@@ -675,6 +698,27 @@ def validate_operator_phase3_planning_manifest(
                 expected_target = json.loads(build_completion(source_record))
                 if target != expected_target:
                     raise ValueError(f"{rid}: prepared SFT action-plan target differs from the reviewed source record.")
+                is_structural_request = source_record.get("task_family") == STRUCTURAL_TASK_FAMILY
+                if row.get("structural_request_only") is not is_structural_request:
+                    raise ValueError(f"{rid}: prepared SFT structural request-only marker differs from source task family.")
+                expected_request_schema_hash = structural_schema_sha256 if is_structural_request else None
+                expected_code_registry_hash = structural_code_profiles_sha256 if is_structural_request else None
+                if row.get("structural_request_schema_sha256") != expected_request_schema_hash:
+                    raise ValueError(f"{rid}: prepared SFT structural request schema hash mismatch.")
+                if row.get("structural_code_profile_registry_sha256") != expected_code_registry_hash:
+                    raise ValueError(f"{rid}: prepared SFT structural code-profile registry hash mismatch.")
+                if is_structural_request:
+                    request = target.get("external_calculation_request") or {}
+                    consent = request.get("data_sharing_consent") or {}
+                    if (
+                        target.get("proposed_actions") != []
+                        or target.get("native_mutation_permitted") is not False
+                        or target.get("numerical_design_values_generated") is not False
+                        or consent.get("status") != "not_granted"
+                        or consent.get("transmission_permitted") is not False
+                        or target.get("external_submission_status") != "NOT_SUBMITTED_PLANNING_ONLY"
+                    ):
+                        raise ValueError(f"{rid}: structural request target must remain request-only, untransmitted and non-mutating.")
                 if target.get("execution_status") != "NOT_EXECUTED_PLANNING_ONLY":
                     raise ValueError(f"{rid}: prepared target falsely claims native execution.")
                 source_group_id = str(row.get("source_reference_group_id") or "")
