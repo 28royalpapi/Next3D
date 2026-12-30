@@ -141,9 +141,10 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         for field in (
             "mep_connector_inventory", "owner_element_id = owner.Id.ToString()",
             "owner_unique_id = owner.UniqueId", "connector_id = connector.Id",
-            "connector.ConnectorType == ConnectorType.End",
+            "item.ConnectorType == ConnectorType.End",
             "Domain.DomainCableTrayConduit", "origin_mm =",
-            "expected_basis_z =", "mep_connector_inventory_truncated"
+            "expected_basis_z =", "UnitTypeId.Millimeters",
+            "mep_connector_inventory_truncated"
         ):
             self.assertIn(field, implementation)
 
@@ -174,6 +175,10 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         self.assertIn("persistedHostEnd", route)
         self.assertIn("externalEndpointConnectionCount == 2", route)
         self.assertIn("full_building_network_graph_verified = false", route)
+        cleanup = route[route.index("catch (Exception verificationError)"):]
+        self.assertIn("ResolveMepEndpointConnector(", cleanup)
+        self.assertIn("requireUnconnected: true", cleanup)
+        self.assertIn("failed post-commit receipt must not leave equipment attached", cleanup)
 
     def test_endpoint_attachments_are_never_reported_as_full_building_network_acceptance(self):
         start = self.dispatcher.index("private static string CreateMepRoute")
