@@ -1215,16 +1215,65 @@ internal static class RevitNativeToolDispatcher
         {
             int reopenedConnectedCount = 0;
             var persistedLengths = new List<double>();
+            var persistedDiametersMm = new List<double>();
+            var persistedWidthsMm = new List<double>();
+            var persistedHeightsMm = new List<double>();
             foreach (ElementId id in routeElementIds)
             {
                 if (document.GetElement(id) is not MEPCurve persisted ||
                     persisted.Location is not LocationCurve location)
                     throw new InvalidOperationException("A committed Revit route segment could not be read back.");
+                if (routeKind == "pipe" && persisted is not Pipe ||
+                    routeKind == "duct" && persisted is not Duct ||
+                    routeKind == "conduit" && persisted is not Conduit ||
+                    routeKind == "cable_tray" && persisted is not CableTray)
+                    throw new InvalidOperationException("A committed Revit route segment does not match the requested native element class.");
                 double length = UnitUtils.ConvertFromInternalUnits(
                     location.Curve.Length, UnitTypeId.Millimeters);
                 if (double.IsNaN(length) || double.IsInfinity(length) || length <= 0)
                     throw new InvalidOperationException("A committed Revit MEP route segment has invalid length.");
                 persistedLengths.Add(length);
+
+                if (routeKind is "pipe" or "conduit")
+                {
+                    BuiltInParameter diameterParameter = routeKind == "pipe"
+                        ? BuiltInParameter.RBS_PIPE_DIAMETER_PARAM
+                        : BuiltInParameter.RBS_CONDUIT_DIAMETER_PARAM;
+                    Parameter? diameter = persisted.get_Parameter(diameterParameter);
+                    if (diameter is null)
+                        throw new InvalidOperationException("A committed Revit " + routeKind + " route segment has no diameter parameter.");
+                    double actualDiameter = UnitUtils.ConvertFromInternalUnits(
+                        diameter.AsDouble(), UnitTypeId.Millimeters);
+                    if (double.IsNaN(actualDiameter) || double.IsInfinity(actualDiameter) ||
+                        Math.Abs(actualDiameter - requestedDiameterMm) > 0.1)
+                        throw new InvalidOperationException("A committed Revit " + routeKind + " route segment failed diameter read-back.");
+                    persistedDiametersMm.Add(actualDiameter);
+                }
+                else
+                {
+                    BuiltInParameter widthParameter = routeKind == "duct"
+                        ? BuiltInParameter.RBS_CURVE_WIDTH_PARAM
+                        : BuiltInParameter.RBS_CABLETRAY_WIDTH_PARAM;
+                    BuiltInParameter heightParameter = routeKind == "duct"
+                        ? BuiltInParameter.RBS_CURVE_HEIGHT_PARAM
+                        : BuiltInParameter.RBS_CABLETRAY_HEIGHT_PARAM;
+                    Parameter? width = persisted.get_Parameter(widthParameter);
+                    Parameter? height = persisted.get_Parameter(heightParameter);
+                    if (width is null || height is null)
+                        throw new InvalidOperationException("A committed Revit " + routeKind + " route segment has no width/height parameters.");
+                    double actualWidth = UnitUtils.ConvertFromInternalUnits(
+                        width.AsDouble(), UnitTypeId.Millimeters);
+                    double actualHeight = UnitUtils.ConvertFromInternalUnits(
+                        height.AsDouble(), UnitTypeId.Millimeters);
+                    if (double.IsNaN(actualWidth) || double.IsInfinity(actualWidth) ||
+                        double.IsNaN(actualHeight) || double.IsInfinity(actualHeight) ||
+                        Math.Abs(actualWidth - requestedWidthMm) > 0.1 ||
+                        Math.Abs(actualHeight - requestedHeightMm) > 0.1)
+                        throw new InvalidOperationException("A committed Revit " + routeKind + " route segment failed width/height read-back.");
+                    persistedWidthsMm.Add(actualWidth);
+                    persistedHeightsMm.Add(actualHeight);
+                }
+
                 reopenedConnectedCount += persisted.ConnectorManager.Connectors
                     .Cast<Connector>().Count(connector => connector.IsConnected);
             }
@@ -1266,10 +1315,13 @@ internal static class RevitNativeToolDispatcher
                     segment_count = routeElementIds.Count,
                     requested_segment_lengths_mm = segmentLengthsMm,
                     actual_segment_lengths_after_fittings_mm = persistedLengths,
+                    actual_segment_diameters_mm = persistedDiametersMm,
+                    actual_segment_widths_mm = persistedWidthsMm,
+                    actual_segment_heights_mm = persistedHeightsMm,
                     intended_centerline_length_mm = intendedCenterlineLengthMm,
-                    diameter_mm = routeKind is "pipe" or "conduit" ? requestedDiameterMm : (double?)null,
-                    width_mm = routeKind is "duct" or "cable_tray" ? requestedWidthMm : (double?)null,
-                    height_mm = routeKind is "duct" or "cable_tray" ? requestedHeightMm : (double?)null
+                    requested_diameter_mm = routeKind is "pipe" or "conduit" ? requestedDiameterMm : (double?)null,
+                    requested_width_mm = routeKind is "duct" or "cable_tray" ? requestedWidthMm : (double?)null,
+                    requested_height_mm = routeKind is "duct" or "cable_tray" ? requestedHeightMm : (double?)null
                 },
                 connectivity = new
                 {
@@ -1284,6 +1336,8 @@ internal static class RevitNativeToolDispatcher
                 verification = new
                 {
                     native_mep_segments_read_back = true,
+                    exact_requested_element_class_read_back = true,
+                    persisted_segment_sizes_match_request = true,
                     every_internal_turn_has_native_elbow = true,
                     every_internal_connector_is_connected = true,
                     persisted_route_connectivity_matches_transaction = true
