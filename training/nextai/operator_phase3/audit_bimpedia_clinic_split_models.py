@@ -8,9 +8,13 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+import errno
 import hashlib
 import json
 from pathlib import Path
+import socket
+import time
+from urllib.error import HTTPError, URLError
 import urllib.request
 
 CANDIDATE_ID = "bimpedia-clinic-three-storey-architecture-structure-mep-cc-by-4"
@@ -38,6 +42,18 @@ SOURCES = {
     },
 }
 MAX_FILE_BYTES = 2_000_000
+MAX_DOWNLOAD_ATTEMPTS = 4
+DOWNLOAD_RETRY_BACKOFF_SECONDS = (1.0, 2.0, 4.0)
+RETRYABLE_HTTP_STATUSES = frozenset({408, 425, 429, 500, 502, 503, 504})
+RETRYABLE_NETWORK_ERRNOS = frozenset({
+    errno.ECONNRESET,
+    errno.ECONNREFUSED,
+    errno.ETIMEDOUT,
+    errno.ENETUNREACH,
+    getattr(errno, "EHOSTUNREACH", -1),
+    getattr(errno, "EHOSTDOWN", -1),
+    errno.EPIPE,
+})
 FLOW_RELEVANT = (
     "IfcUnitaryEquipment", "IfcDamper", "IfcDuctSegment", "IfcDuctFitting",
     "IfcPipeSegment", "IfcPipeFitting", "IfcPump", "IfcFan",
@@ -51,19 +67,46 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _is_retryable_transport_error(error: BaseException) -> bool:
+    """Return true only for bounded, transient download transport failures."""
+    if isinstance(error, HTTPError):
+        return error.code in RETRYABLE_HTTP_STATUSES
+
+    reason = error.reason if isinstance(error, URLError) else error
+    if isinstance(reason, (TimeoutError, socket.timeout)):
+        return True
+    if isinstance(reason, socket.gaierror):
+        return reason.errno == socket.EAI_AGAIN
+    if isinstance(reason, OSError):
+        return reason.errno in RETRYABLE_NETWORK_ERRNOS
+    return False
+
+
 def download(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": "NextAI-Phase3-SourceAudit/1.0"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        if response.status != 200:
-            raise RuntimeError(f"Unexpected HTTP status {response.status}: {url}")
-        data = response.read(MAX_FILE_BYTES + 1)
-    if not data or len(data) > MAX_FILE_BYTES:
-        raise ValueError(f"Source byte count outside safety limit: {url} ({len(data)})")
-    if not data.lstrip().startswith(b"ISO-10303-21;"):
-        raise ValueError(f"Downloaded source is not an IFC STEP file: {url}")
-    if b"HTML" in data[:200].upper() or b"<HTML" in data[:200].upper():
-        raise ValueError(f"Downloaded HTML/guard page instead of IFC: {url}")
-    return data
+    for attempt in range(MAX_DOWNLOAD_ATTEMPTS):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                if response.status != 200:
+                    raise RuntimeError(f"Unexpected HTTP status {response.status}: {url}")
+                data = response.read(MAX_FILE_BYTES + 1)
+
+            # Content validation is deliberately outside the retry handler:
+            # invalid, truncated, oversized or HTML payloads are not retried or
+            # silently replaced with a cached/alternate source.
+            if not data or len(data) > MAX_FILE_BYTES:
+                raise ValueError(f"Source byte count outside safety limit: {url} ({len(data)})")
+            if not data.lstrip().startswith(b"ISO-10303-21;"):
+                raise ValueError(f"Downloaded source is not an IFC STEP file: {url}")
+            if b"HTML" in data[:200].upper() or b"<HTML" in data[:200].upper():
+                raise ValueError(f"Downloaded HTML/guard page instead of IFC: {url}")
+            return data
+        except (HTTPError, URLError, OSError, TimeoutError) as error:
+            if attempt + 1 >= MAX_DOWNLOAD_ATTEMPTS or not _is_retryable_transport_error(error):
+                raise
+            time.sleep(DOWNLOAD_RETRY_BACKOFF_SECONDS[attempt])
+
+    raise RuntimeError(f"Source download exhausted retry budget: {url}")
 
 
 def _safe_by_type(model, name):
