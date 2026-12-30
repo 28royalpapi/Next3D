@@ -723,11 +723,23 @@ jobs:
             throw "ASTER did not validate the complete four-moment/two-face/two-direction slab candidate as an unapproved draft."
           }
           $asterDrawingIntent = $responses[26].result.structuredContent
-          if ($responses[26].id -ne 27 -or $asterDrawingIntent.status -ne "native_structural_drawing_intent_prepared" -or
-              $asterDrawingIntent.reinforcement_bar_paths.Count -ne 4 -or
+          $asterDrawingIntentSummary = @{
+            id = $responses[26].id
+            isError = $responses[26].result.isError
+            status = $asterDrawingIntent.status
+            pathCount = @($asterDrawingIntent.reinforcement_bar_paths).Count
+            nativeMutationPermitted = $asterDrawingIntent.native_mutation_permitted
+            issueForConstruction = $asterDrawingIntent.issue_for_construction
+            message = $asterDrawingIntent.message
+            validationStatus = $asterDrawingIntent.validation.status
+          } | ConvertTo-Json -Depth 8 -Compress
+          Write-Host "ASTER_DRAWING_INTENT_DIAGNOSTIC=$asterDrawingIntentSummary"
+          if ($responses[26].id -ne 27 -or $responses[26].result.isError -eq $true -or
+              $asterDrawingIntent.status -ne "native_structural_drawing_intent_prepared" -or
+              @($asterDrawingIntent.reinforcement_bar_paths).Count -ne 4 -or
               $asterDrawingIntent.native_mutation_permitted -ne $false -or
               $asterDrawingIntent.issue_for_construction -ne $false) {
-            throw "ASTER did not prepare the four native slab bar paths as a non-mutating drawing intent."
+            throw "ASTER drawing intent response failed contract: $asterDrawingIntentSummary"
           }
           $asterRegister = $responses[27].result.structuredContent
           if ($responses[27].id -ne 28 -or $asterRegister.status -ne "draft_sheet_register_created" -or
