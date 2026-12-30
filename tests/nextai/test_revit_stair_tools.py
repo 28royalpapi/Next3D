@@ -38,7 +38,7 @@ class RevitNativeStairToolTests(unittest.TestCase):
         self.assertIn("StairsRun.CreateStraightRun", implementation)
         self.assertIn("StairsLanding.CanCreateAutomaticLanding", implementation)
         self.assertIn("StairsLanding.CreateAutomaticLanding", implementation)
-        self.assertIn("stairsScope.Commit(new ContinueStairFailuresPreprocessor())", implementation)
+        self.assertIn("stairsScope.Commit(new RollBackOnFailureStairPreprocessor())", implementation)
         self.assertIn("stairsScope.Cancel()", implementation)
 
     def test_post_commit_readback_verifies_each_run_landing_and_stable_identity(self):
@@ -80,7 +80,10 @@ class RevitNativeStairToolTests(unittest.TestCase):
         self.assertNotIn("double.IsFinite(", self.dispatcher)
         self.assertIn("private static string InspectMepTypes(", self.dispatcher)
         self.assertIn("return JsonSerializer.Serialize(new", self.dispatcher)
-        self.assertIn("class ContinueStairFailuresPreprocessor : IFailuresPreprocessor", self.dispatcher)
+        self.assertIn("class RollBackOnFailureStairPreprocessor : IFailuresPreprocessor", self.dispatcher)
+        self.assertIn("failuresAccessor.GetFailureMessages()", self.dispatcher)
+        self.assertIn("failureMessages.Count > 0", self.dispatcher)
+        self.assertIn("FailureProcessingResult.ProceedWithRollBack", self.dispatcher)
         self.assertIn("FailureProcessingResult.Continue", self.dispatcher)
         self.assertNotIn(
             "value.Contains(token, StringComparison.Ordinal)",

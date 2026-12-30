@@ -21,11 +21,17 @@ internal static class RevitNativeToolDispatcher
     internal static readonly string SessionId = Guid.NewGuid().ToString("N");
 
     // Revit 2021 requires an explicit IFailuresPreprocessor for EditScope.Commit.
-    // Continue leaves the host's warnings/failures visible to Revit; it does not suppress them.
-    private sealed class ContinueStairFailuresPreprocessor : IFailuresPreprocessor
+    // Fail closed: any host failure message (including a warning) rolls the edit scope back.
+    // No warning is deleted, downgraded or silently accepted.
+    private sealed class RollBackOnFailureStairPreprocessor : IFailuresPreprocessor
     {
-        public FailureProcessingResult PreprocessFailures(FailuresAccessor failuresAccessor) =>
-            FailureProcessingResult.Continue;
+        public FailureProcessingResult PreprocessFailures(FailuresAccessor failuresAccessor)
+        {
+            IList<FailureMessageAccessor> failureMessages = failuresAccessor.GetFailureMessages();
+            return failureMessages.Count > 0
+                ? FailureProcessingResult.ProceedWithRollBack
+                : FailureProcessingResult.Continue;
+        }
     }
 
     // Revit 2021–2024 exposes ElementId(int); Revit 2025+ uses 64-bit IDs.
@@ -679,7 +685,7 @@ internal static class RevitNativeToolDispatcher
                         throw;
                     }
                 }
-                stairsScope.Commit(new ContinueStairFailuresPreprocessor());
+                stairsScope.Commit(new RollBackOnFailureStairPreprocessor());
             }
             catch
             {
