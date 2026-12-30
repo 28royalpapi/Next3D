@@ -85,6 +85,16 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
             rules["reinforcement_schedule_rules"],
         )
 
+    def test_candidate_has_a_structural_drawing_plan_contract_but_not_live_execution(self):
+        candidate = self.candidate["implementation_readiness"]["30000_candidate_only"]
+        self.assertEqual(
+            candidate["external_result_to_host_specific_structural_detail_action_plan_training"],
+            "PLAN_SCHEMA_AND_VALIDATOR_IMPLEMENTED; LIVE_HOST_TOOL_MAPPINGS_AND_SFT_NOT_CONNECTED",
+        )
+        self.assertTrue((ROOT / "training" / "nextai" / "operator_phase3" / "structural_native_drawing_plan.v1.schema.json").exists())
+        self.assertTrue((ROOT / "training" / "nextai" / "operator_phase3" / "validate_structural_native_drawing_plan.py").exists())
+        self.assertIn("real host receipts", self.candidate["implementation_readiness"]["next_candidate_gates"][-1])
+
     def test_candidate_requires_exact_project_selected_codes_for_every_discipline(self):
         policy = self.candidate["code_basis_policy"]
         self.assertIn("architecture", policy["scope"])
@@ -127,7 +137,7 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
         candidate = readiness["30000_candidate_only"]
         self.assertEqual(candidate["candidate_specific_dataset_validator"], "NOT_YET_IMPLEMENTED")
         self.assertEqual(candidate["candidate_specific_sft_builder_for_all_11_task_families"], "NOT_YET_IMPLEMENTED")
-        self.assertEqual(candidate["external_result_to_host_specific_structural_detail_action_plan_training"], "NOT_YET_CONNECTED")
+        self.assertEqual(candidate["external_result_to_host_specific_structural_detail_action_plan_training"], "PLAN_SCHEMA_AND_VALIDATOR_IMPLEMENTED; LIVE_HOST_TOOL_MAPPINGS_AND_SFT_NOT_CONNECTED")
         self.assertEqual(candidate["candidate_kaggle_notebook_and_resume_receipt"], "NOT_YET_IMPLEMENTED")
         self.assertEqual(candidate["reviewed_source_records_and_images"], "NOT_YET_ASSEMBLED")
         self.assertIn("does not prove mathematical engineering correctness", readiness["evidence_boundary"][0])
