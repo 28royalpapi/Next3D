@@ -1335,7 +1335,7 @@ internal static class Program
                     ? "Revit MEP currently creates native 2D detail-curve/text schematic overlays, not connected Pipe/Duct/CableTray/Conduit systems or calculated networks; submit one approved MEP drawing per storey."
                     : host == "freecad"
                         ? "FreeCAD can create one approval-gated package of separate editable MEP sheets per storey and discipline at coordinated level elevations/offsets. It does not calculate connected cross-level service networks, engineering sizing, clash detection or code compliance; save/close/reopen acceptance remains separate."
-                        : "BIMCraft exposes live pipe, duct and wire commands, but machine-readable typed arguments and coordinated same-building MEP execution are not verified. Its multi-storey architectural route does not imply coordinated MEP readiness.",
+                        : "BIMCraft exposes live pipe, duct and wire commands. NextAI validates their parameters with a locally authored schema derived from a pinned upstream implementation because the native server publishes prose descriptions, not JSON Schemas. The routes can be proposed per storey and discipline, but same-building cross-level coordination, connected network validation, sizing, clashes and code compliance are not verified.",
             warning = "A plan is not an execution receipt. Every write requires local Windows approval and native host verification."
         };
     }
