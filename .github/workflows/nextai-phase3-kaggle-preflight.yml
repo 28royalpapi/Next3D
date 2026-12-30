@@ -47,7 +47,7 @@ jobs:
 
       - name: Install notebook and Kaggle preflight dependencies
         run: |
-          python -m pip install --disable-pip-version-check "kagglehub>=0.3.0" "nbformat>=5.9"
+          python -m pip install --disable-pip-version-check "kagglehub>=0.3.0" "nbformat>=5.9" jsonschema pillow
 
       - name: Verify pinned source, Phase 2 adapter provenance, notebook syntax and T4 metadata
         id: static
@@ -221,6 +221,27 @@ jobs:
                   blockers.append("PHASE3_SPLIT_COUNTS_DO_NOT_MATCH_2400_298_298")
               if manifest.get("native_execution_claimed") is not False:
                   blockers.append("PHASE3_PLANNING_DATASET_MUST_NOT_CLAIM_NATIVE_EXECUTION")
+              if manifest.get("immutable") is not True:
+                  blockers.append("PHASE3_DATASET_MANIFEST_NOT_MARKED_IMMUTABLE")
+              digest_path = path.with_name("dataset_manifest.sha256")
+              if not digest_path.is_file():
+                  blockers.append("PHASE3_DATASET_MANIFEST_SHA256_SIDECAR_MISSING")
+              else:
+                  expected_manifest_sha256 = digest_path.read_text(encoding="ascii").strip().lower()
+                  actual_manifest_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+                  if expected_manifest_sha256 != actual_manifest_sha256:
+                      blockers.append("PHASE3_DATASET_MANIFEST_SHA256_MISMATCH")
+              # Re-run the full source validator, not just the lightweight receipt
+              # checks below. This verifies paired host groups, source images,
+              # schemas, review provenance, split isolation and the exact budget.
+              import sys
+              sys.path.insert(0, str(root))
+              try:
+                  from build_action_plan_dataset_manifest import verify_manifest
+                  verification = verify_manifest(path.parent)
+                  inspected.append({"independent_manifest_validation": verification})
+              except Exception as exc:
+                  blockers.append("PHASE3_DATASET_INDEPENDENT_VALIDATION_FAILED: " + str(exc))
               for split in ("train", "validation", "test"):
                   split_path = path.parent / f"{split}.jsonl"
                   if not split_path.is_file():
