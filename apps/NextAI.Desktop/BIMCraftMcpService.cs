@@ -2040,6 +2040,14 @@ public sealed class BIMCraftMcpService : IDisposable
                 {
                     geometry = new { type = "bounds", min, max };
                 }
+                else if (GeometryText(node, "category") is "door" or "window" &&
+                    node.TryGetProperty("at", out JsonElement insertionNode) &&
+                    TryGeometryPoint(insertionNode, out double[] insertionPoint))
+                {
+                    // BIMCraft exposes a real insertion coordinate for openings, not their full wall-hosted solid.
+                    // Keep it as a point marker; never fabricate a door/window rectangle from width and height alone.
+                    geometry = new { type = "point", point = insertionPoint, marker_kind = "native_insertion_point" };
+                }
                 else if (TryGeometryBounds(node, out min, out max))
                 {
                     geometry = new { type = "bounds", min, max };
@@ -2066,6 +2074,38 @@ public sealed class BIMCraftMcpService : IDisposable
                         bounds = objectBounds,
                         geometry
                     });
+                    // Floor.boundary and Floor.openings are exact native BIMCraft rings.
+                    // Publish every hole as a separate fragment under the same native floor ID.
+                    if (node.TryGetProperty("openings", out JsonElement openings) &&
+                        openings.ValueKind == JsonValueKind.Array)
+                    {
+                        int openingIndex = 0;
+                        foreach (JsonElement ring in openings.EnumerateArray())
+                        {
+                            var ringPoints = new List<double[]>();
+                            if (ring.ValueKind == JsonValueKind.Array)
+                            {
+                                foreach (JsonElement rawPoint in ring.EnumerateArray())
+                                    if (TryGeometryPoint(rawPoint, out double[] ringPoint))
+                                        ringPoints.Add(ringPoint);
+                            }
+                            if (ringPoints.Count >= 3)
+                            {
+                                records.Add(new
+                                {
+                                    native_object_id = nativeId,
+                                    native_type = "floor_opening",
+                                    label = GeometryText(node, "name", "mark") + " opening",
+                                    category = "floor_opening",
+                                    layer_or_level = GeometryText(node, "level", "level_name", "storey", "storey_name"),
+                                    visible = true,
+                                    bounds = (object?)null,
+                                    fragment_index = ++openingIndex,
+                                    geometry = new { type = "polyline", closed = true, points = ringPoints.ToArray() }
+                                });
+                            }
+                        }
+                    }
                 }
             }
             foreach (JsonProperty property in node.EnumerateObject())
