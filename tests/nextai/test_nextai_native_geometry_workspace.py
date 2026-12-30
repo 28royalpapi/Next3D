@@ -138,6 +138,19 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("active host version, document or session changed during the sequence", self.window)
         self.assertIn("Remaining operations were not queued", self.window)
 
+    def test_revit_exposes_native_straight_and_dog_leg_3d_stairs(self):
+        dispatcher = read("adapters/revit/NextAI.Revit/RevitNativeToolDispatcher.cs")
+        self.assertIn('DescribeTool("revit.create_stair", stairSchema.RootElement, false)', dispatcher)
+        self.assertIn('"revit.create_stair" => CreateStair', dispatcher)
+        self.assertIn("new StairsEditScope(document", dispatcher)
+        self.assertIn("StairsRun.CreateStraightRun", dispatcher)
+        self.assertIn("StairsLanding.CanCreateAutomaticLanding", dispatcher)
+        self.assertIn("StairsLanding.CreateAutomaticLanding", dispatcher)
+        self.assertIn("persistedStairs.GetStairsRuns()", dispatcher)
+        self.assertIn("persistedStairs.GetStairsLandings()", dispatcher)
+        self.assertIn('or "revit.create_stair"', dispatcher)
+        self.assertIn("dog_leg_has_native_landing", dispatcher)
+
     def test_revit_3d_shell_claims_only_native_slabs_openings_and_roof(self):
         mcp = read("apps/NextAI.McpServer/Program.cs")
         builder = read("adapters/revit/NextAI.Revit/FloorPlanBuilder.cs")
