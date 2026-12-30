@@ -124,6 +124,20 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("The same NextAI conversation remains open", self.window)
         self.assertNotIn("AssistantSurface.Content = ExternalReasoningCard()", self.window)
 
+    def test_local_reasoner_can_propose_ordered_live_native_drawing_sequences(self):
+        designer = read("adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs")
+        self.assertIn("native_action_sequence", designer)
+        self.assertIn("maxItems = 24", designer)
+        self.assertIn("BuildNativeActionResponseSchema(projectContext, _hostId)", designer)
+        self.assertIn("NativeActionSequenceApproved", designer)
+        self.assertIn("ValidateNativeActionAgainstLiveTools(action, projectContext)", designer)
+        self.assertIn("NativeActionSequenceJson", designer)
+        self.assertIn("ExecuteNativeActionSequenceAsync", self.window)
+        self.assertIn("HostHandoffStore.ValidateNativeToolArguments(arguments, schema)", self.window)
+        self.assertIn("MonitorNativeActionReceiptAsync(requestId, control, activeHost.Name)", self.window)
+        self.assertIn("active host version, document or session changed during the sequence", self.window)
+        self.assertIn("Remaining operations were not queued", self.window)
+
     def test_revit_3d_shell_claims_only_native_slabs_openings_and_roof(self):
         mcp = read("apps/NextAI.McpServer/Program.cs")
         builder = read("adapters/revit/NextAI.Revit/FloorPlanBuilder.cs")
