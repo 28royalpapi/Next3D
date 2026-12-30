@@ -191,5 +191,42 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
         )
 
 
+
+    def test_twenty_thousand_plus_ten_thousand_quota_windows_cover_exactly_30000(self):
+        quota = self.candidate["quota_plan"]
+        split = quota["desired_split"]
+        self.assertEqual(split["current_window_step_target"], 20000)
+        self.assertEqual(split["january_2_window_step_target"], 10000)
+        self.assertEqual(split["current_window_step_target"] + split["january_2_window_step_target"], 30000)
+        self.assertTrue(quota["windows_are_separate_not_stacked"])
+        self.assertTrue(quota["no_runtime_estimate_without_benchmark"])
+        self.assertIn("checkpoint", " ".join(quota["rules"]).lower())
+        self.assertIn("resume", " ".join(quota["rules"]).lower())
+
+    def test_host_step_totals_cover_all_30000_updates_without_losing_a_host(self):
+        totals = {}
+        for stage in self.candidate["stages"]:
+            for host, steps in stage["host_steps"].items():
+                totals[host] = totals.get(host, 0) + steps
+        self.assertEqual(set(totals), {"autocad", "revit", "freecad", "bimcraft"})
+        self.assertEqual(sum(totals.values()), 30000)
+        self.assertEqual(totals, {"autocad": 10956, "revit": 9454, "freecad": 5546, "bimcraft": 4044})
+
+    def test_structural_cases_cover_bungalow_multistorey_and_cantilever(self):
+        structural = self.candidate["structural_coverage"]
+        bungalow = structural["archetypes"]["bungalow"]["required_concepts"]
+        multi = structural["archetypes"]["multi_storey"]["required_concepts"]
+        cantilever = structural["archetypes"]["cantilever"]["required_concepts"]
+        self.assertTrue(any("ground-bearing slab" in item for item in bungalow))
+        self.assertTrue(any("no invented intermediate suspended floor slab" in item for item in bungalow))
+        self.assertTrue(any("level-by-level" in item for item in multi))
+        self.assertTrue(any("load path" in item for item in multi))
+        self.assertTrue(any("anchorage/development" in item for item in cantilever))
+        self.assertGreaterEqual(structural["archetypes"]["cantilever"]["minimum_share_of_structural_cases"], 0.3)
+        self.assertEqual(
+            self.candidate["structural_drawing_package_rules"]["reinforcement_schedule_rules"][0],
+            "Every beam mark must map to top/bottom main reinforcement and links/stirrups as returned by the calculation model.",
+        )
+
 if __name__ == "__main__":
     unittest.main()
