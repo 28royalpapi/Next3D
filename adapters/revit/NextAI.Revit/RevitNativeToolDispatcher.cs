@@ -674,14 +674,157 @@ internal static class RevitNativeToolDispatcher
             }
         }
 
-        if (document.GetElement(stairsId) is not Stairs persistedStairs)
-            throw new InvalidOperationException("The Revit Stairs parent was not retained after the native stair edit scope committed.");
-        string[] persistedRunIds = persistedStairs.GetStairsRuns().Select(id => id.ToString()).ToArray();
-        string[] persistedLandingIds = persistedStairs.GetStairsLandings().Select(id => id.ToString()).ToArray();
-        if (persistedRunIds.Length != runIds.Length ||
-            persistedLandingIds.Length != landingIds.Length ||
-            persistedStairs.ActualRisersNumber != riserCount)
-            throw new InvalidOperationException("The committed Revit Stairs element failed native run/landing/riser read-back verification.");
+        Stairs persistedStairs;
+        string[] persistedRunIds;
+        string[] persistedLandingIds;
+        object[] runReadBack;
+        object[] landingReadBack;
+
+        void DeleteUnverifiedStair()
+        {
+            var componentIds = new HashSet<ElementId> { stairsId };
+            foreach (string value in runIds.Concat(landingIds))
+            {
+                if (!long.TryParse(value, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out long numeric))
+                    throw new InvalidDataException("A Revit stair component ID is invalid during cleanup: " + value);
+                componentIds.Add(CreateElementId(numeric));
+            }
+
+            using (Transaction cleanup = new Transaction(document, "NextAI: remove stair after failed verification"))
+            {
+                cleanup.Start();
+                if (document.GetElement(stairsId) is not null)
+                    document.Delete(stairsId);
+                ElementId[] orphanedComponents = componentIds
+                    .Where(id => id != stairsId && document.GetElement(id) is not null)
+                    .ToArray();
+                if (orphanedComponents.Length > 0)
+                    document.Delete(orphanedComponents);
+                document.Regenerate();
+                cleanup.Commit();
+            }
+
+            ElementId[] remaining = componentIds.Where(id => document.GetElement(id) is not null).ToArray();
+            if (remaining.Length > 0)
+                throw new InvalidOperationException(
+                    "Revit failed to remove every unverified stair parent/run/landing element: " +
+                    string.Join(", ", remaining.Select(id => id.ToString())));
+        }
+
+        try
+        {
+            persistedStairs = document.GetElement(stairsId) as Stairs
+                ?? throw new InvalidOperationException("The Revit Stairs parent was not retained after the native stair edit scope committed.");
+            persistedRunIds = persistedStairs.GetStairsRuns().Select(id => id.ToString()).ToArray();
+            persistedLandingIds = persistedStairs.GetStairsLandings().Select(id => id.ToString()).ToArray();
+
+            if (persistedRunIds.Length != runIds.Length ||
+                !new HashSet<string>(persistedRunIds, StringComparer.Ordinal)
+                    .SetEquals(runIds) ||
+                persistedLandingIds.Length != landingIds.Length ||
+                !new HashSet<string>(persistedLandingIds, StringComparer.Ordinal)
+                    .SetEquals(landingIds) ||
+                persistedStairs.ActualRisersNumber != riserCount)
+                throw new InvalidOperationException(
+                    "The committed Revit Stairs element did not retain the exact run/landing IDs and requested parent riser count.");
+
+            var persistedRuns = new List<StairsRun>();
+            foreach (string value in persistedRunIds)
+            {
+                if (!long.TryParse(value, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out long numeric))
+                    throw new InvalidDataException("A persisted Revit stair run ID is invalid: " + value);
+                StairsRun run = document.GetElement(CreateElementId(numeric)) as StairsRun
+                    ?? throw new InvalidOperationException("Revit did not retain stair run component " + value + ".");
+                double actualWidthMm = UnitUtils.ConvertFromInternalUnits(
+                    run.ActualRunWidth, UnitTypeId.Millimeters);
+                double baseElevationMm = UnitUtils.ConvertFromInternalUnits(
+                    run.BaseElevation, UnitTypeId.Millimeters);
+                double topElevationMm = UnitUtils.ConvertFromInternalUnits(
+                    run.TopElevation, UnitTypeId.Millimeters);
+                if (run.ActualRisersNumber <= 0 || run.ActualTreadsNumber <= 0 ||
+                    !double.IsFinite(actualWidthMm) ||
+                    Math.Abs(actualWidthMm - runWidthMm) > 1.0 ||
+                    !double.IsFinite(baseElevationMm) || !double.IsFinite(topElevationMm) ||
+                    topElevationMm <= baseElevationMm)
+                    throw new InvalidOperationException(
+                        "Revit stair run " + value + " failed post-commit width/riser/tread/elevation read-back.");
+                persistedRuns.Add(run);
+            }
+
+            int verifiedRunRisers = persistedRuns.Sum(run => run.ActualRisersNumber);
+            if (verifiedRunRisers < riserCount ||
+                (shape == "dog_leg" && persistedRuns.Count != 2))
+                throw new InvalidOperationException(
+                    "Revit stair run read-back does not cover the requested risers or the two-flight dog-leg structure.");
+
+            var persistedLandings = new List<StairsLanding>();
+            foreach (string value in persistedLandingIds)
+            {
+                if (!long.TryParse(value, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out long numeric))
+                    throw new InvalidDataException("A persisted Revit stair landing ID is invalid: " + value);
+                StairsLanding landing = document.GetElement(CreateElementId(numeric)) as StairsLanding
+                    ?? throw new InvalidOperationException("Revit did not retain stair landing component " + value + ".");
+                double thicknessMm = UnitUtils.ConvertFromInternalUnits(
+                    landing.Thickness, UnitTypeId.Millimeters);
+                double baseElevationMm = UnitUtils.ConvertFromInternalUnits(
+                    landing.BaseElevation, UnitTypeId.Millimeters);
+                Stairs? landingParent = landing.GetStairs();
+                if (landingParent is null || !landingParent.Id.Equals(persistedStairs.Id) ||
+                    !double.IsFinite(thicknessMm) || thicknessMm <= 0 ||
+                    !double.IsFinite(baseElevationMm) ||
+                    (shape == "dog_leg" && !landing.IsAutomaticLanding))
+                    throw new InvalidOperationException(
+                        "Revit stair landing " + value + " failed parent/automatic-landing/thickness read-back.");
+                persistedLandings.Add(landing);
+            }
+
+            if (shape == "dog_leg" && persistedLandings.Count == 0)
+                throw new InvalidOperationException("The committed Revit dog-leg stair has no read-back landing component.");
+
+            runReadBack = persistedRuns.Select(run => (object)new
+            {
+                element_id = run.Id.ToString(),
+                unique_id = run.UniqueId,
+                actual_risers = run.ActualRisersNumber,
+                actual_treads = run.ActualTreadsNumber,
+                actual_run_width_mm = UnitUtils.ConvertFromInternalUnits(
+                    run.ActualRunWidth, UnitTypeId.Millimeters),
+                base_elevation_relative_to_stairs_mm = UnitUtils.ConvertFromInternalUnits(
+                    run.BaseElevation, UnitTypeId.Millimeters),
+                top_elevation_relative_to_stairs_mm = UnitUtils.ConvertFromInternalUnits(
+                    run.TopElevation, UnitTypeId.Millimeters)
+            }).ToArray();
+            landingReadBack = persistedLandings.Select(landing => (object)new
+            {
+                element_id = landing.Id.ToString(),
+                unique_id = landing.UniqueId,
+                is_automatic = landing.IsAutomaticLanding,
+                thickness_mm = UnitUtils.ConvertFromInternalUnits(
+                    landing.Thickness, UnitTypeId.Millimeters),
+                base_elevation_relative_to_stairs_mm = UnitUtils.ConvertFromInternalUnits(
+                    landing.BaseElevation, UnitTypeId.Millimeters),
+                parent_stairs_element_id = landing.GetStairs().Id.ToString()
+            }).ToArray();
+        }
+        catch (Exception verificationError)
+        {
+            try
+            {
+                DeleteUnverifiedStair();
+            }
+            catch (Exception cleanupError)
+            {
+                throw new AggregateException(
+                    "Revit stair read-back failed and cleanup could not prove removal of every generated component.",
+                    verificationError, cleanupError);
+            }
+            throw new InvalidOperationException(
+                "Revit stair read-back failed; the generated stair was removed instead of returning an unverified success receipt.",
+                verificationError);
+        }
 
         return JsonSerializer.Serialize(new
         {
@@ -697,9 +840,11 @@ internal static class RevitNativeToolDispatcher
             native_object_ids = new[] { persistedStairs.Id.ToString() },
             native_unique_ids = new[] { persistedStairs.UniqueId },
             run_element_ids = persistedRunIds,
-            run_unique_ids = runUniqueIds,
+            run_unique_ids = runReadBack.Select(item => item.GetType().GetProperty("unique_id")?.GetValue(item)?.ToString() ?? "").ToArray(),
             landing_element_ids = persistedLandingIds,
-            landing_unique_ids = landingUniqueIds,
+            landing_unique_ids = landingReadBack.Select(item => item.GetType().GetProperty("unique_id")?.GetValue(item)?.ToString() ?? "").ToArray(),
+            run_components = runReadBack,
+            landing_components = landingReadBack,
             shape,
             levels = new { base_level_id = baseLevel.Id.ToString(), top_level_id = topLevel.Id.ToString() },
             geometry = new
@@ -714,11 +859,18 @@ internal static class RevitNativeToolDispatcher
             verification = new
             {
                 stairs_parent_read_back = true,
+                run_component_ids_match_scope_receipt = true,
+                run_geometry_read_back = true,
+                run_width_matches_request = true,
+                total_run_risers_cover_parent = true,
                 native_run_count = persistedRunIds.Length,
+                landing_component_ids_match_scope_receipt = true,
+                landing_parent_relationships_read_back = true,
+                landing_geometry_read_back = true,
                 native_landing_count = persistedLandingIds.Length,
                 requested_riser_count_matches = actualRisers == riserCount,
                 dog_leg_has_two_native_runs = shape != "dog_leg" || persistedRunIds.Length == 2,
-                dog_leg_has_native_landing = shape != "dog_leg" || persistedLandingIds.Length > 0
+                dog_leg_has_automatic_native_landing = shape != "dog_leg" || landingReadBack.Length > 0
             },
             saved = false,
             save_reopen = "not_performed"
