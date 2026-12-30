@@ -210,8 +210,8 @@ public static class McpApprovalBridge
         string documentId = RequiredString(root, "document_id");
         string proposedSession = RequiredString(root, "session_id");
         if (!root.TryGetProperty("actions", out JsonElement actions) ||
-            actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 24)
-            throw new InvalidDataException("The MCP drawing sequence must contain between 1 and 24 operations.");
+            actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 256)
+            throw new InvalidDataException("The MCP drawing sequence must contain between 1 and 256 operations.");
 
         using JsonDocument status = HostHandoffStore.ReadConnectorStatus(host, maxAgeSeconds: 30)
             ?? throw new InvalidOperationException("The target native host is disconnected or its heartbeat is stale.");
@@ -433,7 +433,7 @@ public static class McpApprovalBridge
                     root.GetProperty("approved_by_user").ValueKind != JsonValueKind.True)
                     throw new InvalidDataException("The approved MCP sequence failed its local approval contract.");
                 JsonElement actions = root.GetProperty("actions");
-                if (actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 24)
+                if (actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 256)
                     throw new InvalidDataException("The approved MCP sequence contains an invalid number of operations.");
                 requestId = RequiredString(root, "request_id");
                 actionsJson = actions.GetRawText();
