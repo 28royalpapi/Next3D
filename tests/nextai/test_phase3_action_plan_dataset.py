@@ -746,7 +746,7 @@ class ActionPlanDatasetTests(unittest.TestCase):
             root = Path(temp)
             self.create_valid_source_dataset(root)
             manifest = root / "dataset_manifest.json"
-            original = b'{"status":"PASS","immutable":true}\\n'
+            original = b'{"status":"PASS","immutable":true}\n'
             manifest.write_bytes(original)
             with self.assertRaisesRegex(FileExistsError, "write-once"):
                 build_manifest(root)
@@ -756,8 +756,8 @@ class ActionPlanDatasetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             manifest = root / "dataset_manifest.json"
-            manifest.write_text('{"status":"PASS","immutable":true}\\n', encoding="utf-8")
-            (root / "dataset_manifest.sha256").write_text("0" * 64 + "\\n", encoding="ascii")
+            manifest.write_text('{"status":"PASS","immutable":true}\n', encoding="utf-8")
+            (root / "dataset_manifest.sha256").write_text("0" * 64 + "\n", encoding="ascii")
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                 verify_manifest(root)
 
