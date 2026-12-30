@@ -964,8 +964,6 @@ public static class FloorPlanBuilder
         {
             if (iterator.Current is not ModelCurve modelCurve)
                 throw new InvalidOperationException("Revit footprint roof lost a boundary ModelCurve during slope read-back.");
-            bool expectedDefinesSlope = roofKind == "gable" &&
-                (ridge == "x" ? persistedSlopeCurveIds.Count == 0 || persistedSlopeCurveIds.Count == 1 : false);
             // Match slope membership by the IDs selected during creation, not by
             // collection ordering, which the Revit API does not promise.
             bool expectedSlopeForCurve = slopeCurveIds.Contains(modelCurve.Id.ToString(), StringComparer.Ordinal);
