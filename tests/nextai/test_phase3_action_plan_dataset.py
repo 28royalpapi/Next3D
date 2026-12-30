@@ -13,7 +13,7 @@ TRAINING_DIR = TEST_ROOT / "training" / "nextai"
 sys.path.insert(0, str(PHASE3_DIR))
 sys.path.insert(0, str(TRAINING_DIR))
 
-from build_action_plan_dataset_manifest import build_manifest
+from build_action_plan_dataset_manifest import build_manifest, verify_manifest
 from validate_action_plan_dataset import (
     SCHEMA,
     requirements_sha256,
@@ -732,15 +732,34 @@ class ActionPlanDatasetTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_dataset(root)
 
-    def test_manifest_builder_fails_closed_when_full_coverage_is_missing(self):
+    def test_manifest_builder_fails_closed_without_leaving_a_published_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             self.create_valid_source_dataset(root)
             with self.assertRaises(ValueError):
                 build_manifest(root)
-            failed_manifest = json.loads((root / "dataset_manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(failed_manifest["status"], "FAILED")
-            self.assertTrue(failed_manifest.get("validation_error"))
+            self.assertFalse((root / "dataset_manifest.json").exists())
+            self.assertFalse((root / "dataset_manifest.sha256").exists())
+
+    def test_manifest_builder_never_overwrites_an_existing_manifest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.create_valid_source_dataset(root)
+            manifest = root / "dataset_manifest.json"
+            original = b'{"status":"PASS","immutable":true}\\n'
+            manifest.write_bytes(original)
+            with self.assertRaisesRegex(FileExistsError, "write-once"):
+                build_manifest(root)
+            self.assertEqual(manifest.read_bytes(), original)
+
+    def test_independent_manifest_verifier_rejects_tampered_manifest_bytes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = root / "dataset_manifest.json"
+            manifest.write_text('{"status":"PASS","immutable":true}\\n', encoding="utf-8")
+            (root / "dataset_manifest.sha256").write_text("0" * 64 + "\\n", encoding="ascii")
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                verify_manifest(root)
 
     def test_rejects_unreviewed_or_falsely_executed_records(self):
         with tempfile.TemporaryDirectory() as temp:
