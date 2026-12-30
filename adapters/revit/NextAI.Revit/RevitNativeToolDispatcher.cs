@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Architecture;
+using Autodesk.Revit.DB.Electrical;
 using Autodesk.Revit.DB.Mechanical;
 using Autodesk.Revit.DB.Plumbing;
 using Autodesk.Revit.UI;
@@ -66,7 +67,7 @@ internal static class RevitNativeToolDispatcher
         {
           "type":"object",
           "properties":{
-            "route_kind":{"type":"string","enum":["pipe","duct"]},
+            "route_kind":{"type":"string","enum":["pipe","duct","conduit","cable_tray"]},
             "system_type_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
             "curve_type_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
             "level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
@@ -79,10 +80,12 @@ internal static class RevitNativeToolDispatcher
             "coordinate_system":{"type":"string","enum":["project_internal_origin"]},
             "label":{"type":"string","maxLength":120}
           },
-          "required":["route_kind","system_type_id","curve_type_id","level_id","start_mm","end_mm","units","coordinate_system"],
+          "required":["route_kind","curve_type_id","level_id","start_mm","end_mm","units","coordinate_system"],
           "allOf":[
-            {"if":{"properties":{"route_kind":{"const":"pipe"}},"required":["route_kind"]},"then":{"required":["diameter_mm"]}},
-            {"if":{"properties":{"route_kind":{"const":"duct"}},"required":["route_kind"]},"then":{"required":["width_mm","height_mm"]}}
+            {"if":{"properties":{"route_kind":{"const":"pipe"}},"required":["route_kind"]},"then":{"required":["system_type_id","diameter_mm"]}},
+            {"if":{"properties":{"route_kind":{"const":"duct"}},"required":["route_kind"]},"then":{"required":["system_type_id","width_mm","height_mm"]}},
+            {"if":{"properties":{"route_kind":{"const":"conduit"}},"required":["route_kind"]},"then":{"required":["diameter_mm"]}},
+            {"if":{"properties":{"route_kind":{"const":"cable_tray"}},"required":["route_kind"]},"then":{"required":["width_mm","height_mm"]}}
           ],
           "additionalProperties":false
         }
@@ -91,7 +94,7 @@ internal static class RevitNativeToolDispatcher
         {
           "type":"object",
           "properties":{
-            "route_kind":{"type":"string","enum":["pipe","duct"]},
+            "route_kind":{"type":"string","enum":["pipe","duct","conduit","cable_tray"]},
             "system_type_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
             "curve_type_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
             "level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
@@ -103,10 +106,12 @@ internal static class RevitNativeToolDispatcher
             "coordinate_system":{"type":"string","enum":["project_internal_origin"]},
             "label":{"type":"string","maxLength":120}
           },
-          "required":["route_kind","system_type_id","curve_type_id","level_id","points_mm","units","coordinate_system"],
+          "required":["route_kind","curve_type_id","level_id","points_mm","units","coordinate_system"],
           "allOf":[
-            {"if":{"properties":{"route_kind":{"const":"pipe"}},"required":["route_kind"]},"then":{"required":["diameter_mm"]}},
-            {"if":{"properties":{"route_kind":{"const":"duct"}},"required":["route_kind"]},"then":{"required":["width_mm","height_mm"]}}
+            {"if":{"properties":{"route_kind":{"const":"pipe"}},"required":["route_kind"]},"then":{"required":["system_type_id","diameter_mm"]}},
+            {"if":{"properties":{"route_kind":{"const":"duct"}},"required":["route_kind"]},"then":{"required":["system_type_id","width_mm","height_mm"]}},
+            {"if":{"properties":{"route_kind":{"const":"conduit"}},"required":["route_kind"]},"then":{"required":["diameter_mm"]}},
+            {"if":{"properties":{"route_kind":{"const":"cable_tray"}},"required":["route_kind"]},"then":{"required":["width_mm","height_mm"]}}
           ],
           "additionalProperties":false
         }
@@ -922,6 +927,14 @@ internal static class RevitNativeToolDispatcher
             .OfClass(typeof(DuctType)).Cast<DuctType>()
             .OrderBy(type => type.Name, StringComparer.OrdinalIgnoreCase)
             .Select(type => new { id = type.Id.ToString(), unique_id = type.UniqueId, name = type.Name }).ToArray();
+        var conduitTypes = new FilteredElementCollector(document)
+            .OfClass(typeof(ConduitType)).Cast<ConduitType>()
+            .OrderBy(type => type.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(type => new { id = type.Id.ToString(), unique_id = type.UniqueId, name = type.Name }).ToArray();
+        var cableTrayTypes = new FilteredElementCollector(document)
+            .OfClass(typeof(CableTrayType)).Cast<CableTrayType>()
+            .OrderBy(type => type.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(type => new { id = type.Id.ToString(), unique_id = type.UniqueId, name = type.Name }).ToArray();
         var pipeSystems = new FilteredElementCollector(document)
             .OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
             .OrderBy(type => type.Name, StringComparer.OrdinalIgnoreCase)
@@ -945,7 +958,10 @@ internal static class RevitNativeToolDispatcher
             pipe_types = pipeTypes,
             mechanical_system_types = ductSystems,
             duct_types = ductTypes,
-            note = "Only IDs from this active project catalogue may be supplied to revit.create_mep_segment. Catalogue presence does not prove sizing, connectivity, equipment compatibility or code compliance."
+            conduit_types = conduitTypes,
+            cable_tray_types = cableTrayTypes,
+            electrical_route_note = "Conduit and CableTray use their own native type IDs and do not require PipingSystemType or MechanicalSystemType IDs.",
+            note = "Only IDs from this active project catalogue may be supplied to revit.create_mep_segment or revit.create_mep_route. Catalogue presence does not prove sizing, circuit connectivity, equipment compatibility or code compliance."
         };
     }
 
