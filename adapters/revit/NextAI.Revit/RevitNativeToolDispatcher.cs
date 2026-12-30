@@ -67,7 +67,7 @@ internal static class RevitNativeToolDispatcher
         using JsonDocument selectSchema = JsonDocument.Parse(
             """{"type":"object","properties":{"element_ids":{"type":"array","items":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"minItems":1,"maxItems":500}},"required":["element_ids"],"additionalProperties":false}""");
         using JsonDocument stairSchema = JsonDocument.Parse(
-            """{"type":"object","properties":{"base_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"top_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"shape":{"type":"string","enum":["straight","dog_leg"]},"footprint_mm":{"type":"object","properties":{"x_mm":{"type":"number"},"y_mm":{"type":"number"},"width_mm":{"type":"number","minimum":1000,"maximum":30000},"depth_mm":{"type":"number","minimum":700,"maximum":30000}},"required":["x_mm","y_mm","width_mm","depth_mm"],"additionalProperties":false},"run_width_mm":{"type":"number","minimum":600,"maximum":3000},"tread_depth_mm":{"type":"number","minimum":220,"maximum":450},"riser_count":{"type":"integer","minimum":2,"maximum":80},"landing_gap_mm":{"type":"number","minimum":0,"maximum":1000}},"required":["base_level_id","top_level_id","shape","footprint_mm","run_width_mm","tread_depth_mm","riser_count"],"additionalProperties":false}""");
+            """{"type":"object","properties":{"base_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"top_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"shape":{"type":"string","enum":["straight","dog_leg"]},"footprint_mm":{"type":"object","properties":{"x_mm":{"type":"number"},"y_mm":{"type":"number"},"width_mm":{"type":"number","minimum":1000,"maximum":30000},"depth_mm":{"type":"number","minimum":700,"maximum":30000}},"required":["x_mm","y_mm","width_mm","depth_mm"],"additionalProperties":false},"run_width_mm":{"type":"number","minimum":600,"maximum":3000},"tread_depth_mm":{"type":"number","minimum":220,"maximum":450},"riser_count":{"type":"integer","minimum":2,"maximum":80},"landing_gap_mm":{"type":"number","minimum":0,"maximum":1000}},"properties":{"coordinate_system":{"type":"string","enum":["project_internal_origin"]}},"required":["base_level_id","top_level_id","shape","footprint_mm","run_width_mm","tread_depth_mm","riser_count","coordinate_system"],"additionalProperties":false}""");
         return new object[]
         {
             DescribeTool("revit.create_model_curve", curveSchema.RootElement, false),
@@ -149,6 +149,8 @@ internal static class RevitNativeToolDispatcher
     private static string CreateStair(UIApplication uiapp, Document document,
         string requestId, string operationId, JsonElement arguments)
     {
+        if (ReadString(arguments, "coordinate_system") != "project_internal_origin")
+            throw new InvalidDataException("Revit stair footprint coordinates must be millimetres from the project internal origin.");
         string baseLevelText = ReadString(arguments, "base_level_id");
         string topLevelText = ReadString(arguments, "top_level_id");
         if (!long.TryParse(baseLevelText, System.Globalization.NumberStyles.None,
@@ -643,13 +645,20 @@ internal static class RevitNativeToolDispatcher
             }
             if (elementIds.Any(id => document.GetElement(id) is not null))
                 throw new InvalidOperationException("Revit did not delete every native object from the target action.");
-            if (targetTool == "revit.create_stair" &&
-                result.TryGetProperty("run_element_ids", out JsonElement stairRunIds) &&
-                stairRunIds.EnumerateArray().Any(item =>
-                    long.TryParse(item.ToString(), System.Globalization.NumberStyles.None,
-                        System.Globalization.CultureInfo.InvariantCulture, out long runValue) &&
-                    document.GetElement(CreateElementId(runValue)) is not null))
-                throw new InvalidOperationException("Revit retained a native run component after deleting the stair parent.");
+            if (targetTool == "revit.create_stair")
+            {
+                foreach (string componentKey in new[] { "run_element_ids", "landing_element_ids" })
+                {
+                    if (!result.TryGetProperty(componentKey, out JsonElement componentIds) ||
+                        componentIds.ValueKind != JsonValueKind.Array)
+                        throw new InvalidDataException("The Revit stair receipt is missing native component IDs: " + componentKey);
+                    if (componentIds.EnumerateArray().Any(item =>
+                        long.TryParse(item.ToString(), System.Globalization.NumberStyles.None,
+                            System.Globalization.CultureInfo.InvariantCulture, out long componentValue) &&
+                        document.GetElement(CreateElementId(componentValue)) is not null))
+                        throw new InvalidOperationException("Revit retained a native stair run or landing component after deleting the stair parent.");
+                }
+            }
         }
         else
         {
