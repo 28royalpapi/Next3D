@@ -169,7 +169,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_freecad_part_feature_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_staircase_geometry_contract.py' -v
           python -m unittest discover -s tests/nextai -p 'test_freecad_native_stair_tool.py' -v
-          python -c "import py_compile; py_compile.compile('scripts/accept_nextai_freecad_dogleg_stair.FCMacro', doraise=True); py_compile.compile('scripts/validate_nextai_freecad_dogleg_stair_acceptance.py', doraise=True)"
+          python -c "import py_compile; py_compile.compile('scripts/accept_nextai_freecad_dogleg_stair.FCMacro', doraise=True); py_compile.compile('scripts/validate_nextai_freecad_dogleg_stair_acceptance.py', doraise=True); py_compile.compile('adapters/freecad/NextAIWorkbench/native_action_dispatcher.py', doraise=True); py_compile.compile('adapters/freecad/NextAIWorkbench/floorplan_builder.py', doraise=True); py_compile.compile('adapters/freecad/NextAIWorkbench/mep_native_builder.py', doraise=True)"
           python -m unittest discover -s tests/nextai -p 'test_freecad_multistorey_mep_native_tool.py' -v
           python -m unittest discover -s tests/nextai -p 'test_freecad_mep_route_3d_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_nextai_multistorey_building_acceptance.py' -v
