@@ -37,6 +37,7 @@ on:
       - "tests/nextai/test_bimcraft_mep_command_contracts.py"
       - "tests/nextai/test_autocad_primitive_solid_tools.py"
       - "tests/nextai/test_revit_primitive_solid_tools.py"
+      - "tests/nextai/test_revit_solid_feature_tools.py"
       - "tests/nextai/test_autocad_solid_feature_tools.py"
       - "tests/nextai/test_freecad_primitive_solid_tools.py"
       - "tests/nextai/test_freecad_part_feature_tools.py"
@@ -85,6 +86,7 @@ on:
       - "tests/nextai/test_bimcraft_mep_command_contracts.py"
       - "tests/nextai/test_autocad_primitive_solid_tools.py"
       - "tests/nextai/test_revit_primitive_solid_tools.py"
+      - "tests/nextai/test_revit_solid_feature_tools.py"
       - "tests/nextai/test_autocad_solid_feature_tools.py"
       - "tests/nextai/test_freecad_primitive_solid_tools.py"
       - "tests/nextai/test_freecad_part_feature_tools.py"
@@ -127,6 +129,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_bimcraft_mep_command_contracts.py' -v
           python -m unittest discover -s tests/nextai -p 'test_autocad_primitive_solid_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_revit_primitive_solid_tools.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_revit_solid_feature_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_autocad_solid_feature_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_freecad_primitive_solid_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_freecad_part_feature_tools.py' -v
