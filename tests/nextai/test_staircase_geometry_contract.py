@@ -1,4 +1,8 @@
+import hashlib
+import importlib.util
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -80,6 +84,40 @@ class StaircaseGeometryContractTests(unittest.TestCase):
                         x_mm=0, y_start_mm=0, z_start_mm=0,
                         tread_depth_mm=280, riser_height_mm=175, **kwargs,
                     )
+
+    def test_dogleg_acceptance_receipt_validator_rejects_missing_reopened_geometry(self):
+        path = ROOT / "scripts" / "validate_nextai_freecad_dogleg_stair_acceptance.py"
+        spec = importlib.util.spec_from_file_location("nextai_freecad_stair_receipt_validator", path)
+        module = importlib.util.module_from_spec(spec)
+        assert spec and spec.loader
+        spec.loader.exec_module(module)
+        receipt = {
+            "status": "PASS", "host_id": "freecad", "host_version": "1.1",
+            "host_process_id": 1234, "native_application_visible": True,
+            "stair_type": "dog_leg", "native_object_ids": ["flight-a", "landing", "flight-b"],
+            "builder_receipt": {
+                "landing_geometry_continuity_verified": True, "top_elevation_matches_upper_floor": True,
+                "flight_riser_counts": [8, 8], "flight_tread_counts": [7, 7],
+                "stair_top_elevation_mm": 2800.0, "upper_floor_elevation_mm": 2800.0,
+            },
+            "native_geometry": [
+                {"name": name, "shape_valid": True, "volume_mm3": 1000.0}
+                for name in ("flight-a", "landing", "flight-b")
+            ],
+            "save": "PASS", "close_reopen": "PASS",
+            "reopened_native_geometry": [
+                {"name": name, "shape_valid": True, "stair_type": "dog_leg", "volume_mm3": 1000.0}
+                for name in ("flight-a", "landing", "flight-b")
+            ],
+            "native_object_count_before_close": 3, "native_object_count_after_reopen": 3,
+            "engineering_code_compliance": "NOT_CHECKED",
+            "acceptance_project": "", "saved_fcstd_sha256": "", "reopened_fcstd_sha256": "",
+        }
+        errors = module.validate_receipt(receipt)
+        self.assertTrue(any("acceptance_project" in error for error in errors))
+        receipt["reopened_native_geometry"] = receipt["reopened_native_geometry"][:2]
+        errors = module.validate_receipt(receipt)
+        self.assertTrue(any("reopened_native_geometry" in error for error in errors))
 
     def test_installed_freecad_dogleg_acceptance_macro_is_fail_closed_and_reopens_native_geometry(self):
         macro = (ROOT / "scripts" / "accept_nextai_freecad_dogleg_stair.FCMacro").read_text(encoding="utf-8")

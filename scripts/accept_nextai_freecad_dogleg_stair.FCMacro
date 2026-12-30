@@ -198,6 +198,7 @@ def main():
         report["close_reopen"] = "PASS"
         report["reopened_document"] = reopened.Name
         report["reopened_native_geometry"] = persisted
+        report["native_object_count_after_reopen"] = len(reopened.Objects)
         report["reopened_fcstd_sha256"] = actual_hash
         report["status"] = "PASS"
     except Exception:
