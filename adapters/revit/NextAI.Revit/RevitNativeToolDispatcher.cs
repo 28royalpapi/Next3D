@@ -87,6 +87,30 @@ internal static class RevitNativeToolDispatcher
           "additionalProperties":false
         }
         """);
+        using JsonDocument mepRouteSchema = JsonDocument.Parse("""
+        {
+          "type":"object",
+          "properties":{
+            "route_kind":{"type":"string","enum":["pipe","duct"]},
+            "system_type_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
+            "curve_type_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
+            "level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
+            "points_mm":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"minItems":2,"maxItems":50},
+            "diameter_mm":{"type":"number","minimum":6,"maximum":2000},
+            "width_mm":{"type":"number","minimum":50,"maximum":5000},
+            "height_mm":{"type":"number","minimum":50,"maximum":5000},
+            "units":{"type":"string","enum":["mm"]},
+            "coordinate_system":{"type":"string","enum":["project_internal_origin"]},
+            "label":{"type":"string","maxLength":120}
+          },
+          "required":["route_kind","system_type_id","curve_type_id","level_id","points_mm","units","coordinate_system"],
+          "allOf":[
+            {"if":{"properties":{"route_kind":{"const":"pipe"}},"required":["route_kind"]},"then":{"required":["diameter_mm"]}},
+            {"if":{"properties":{"route_kind":{"const":"duct"}},"required":["route_kind"]},"then":{"required":["width_mm","height_mm"]}}
+          ],
+          "additionalProperties":false
+        }
+        """);
         using JsonDocument undoSchema = JsonDocument.Parse(
             """{"type":"object","properties":{"target_request_id":{"type":"string","minLength":32,"maxLength":32,"pattern":"^[0-9a-f]{32}$"}},"required":["target_request_id"],"additionalProperties":false}""");
         using JsonDocument inspectSchema = JsonDocument.Parse(
@@ -142,6 +166,7 @@ internal static class RevitNativeToolDispatcher
             DescribeTool("revit.apply_solid_feature", solidFeatureSchema.RootElement, false),
             DescribeTool("revit.create_stair", stairSchema.RootElement, false),
             DescribeTool("revit.create_mep_segment", mepSegmentSchema.RootElement, false),
+            DescribeTool("revit.create_mep_route", mepRouteSchema.RootElement, false),
             DescribeTool("revit.inspect_mep_types", inspectSchema.RootElement, true),
             DescribeTool("revit.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("revit.undo_native_action", undoSchema.RootElement, false),
@@ -182,6 +207,7 @@ internal static class RevitNativeToolDispatcher
             "revit.apply_solid_feature" => ApplySolidFeature(uiapp, document, requestId, operationId, arguments),
             "revit.create_stair" => CreateStair(uiapp, document, requestId, operationId, arguments),
             "revit.create_mep_segment" => CreateMepSegment(uiapp, document, requestId, operationId, arguments),
+            "revit.create_mep_route" => CreateMepRoute(uiapp, document, requestId, operationId, arguments),
             "revit.inspect_mep_types" => InspectMepTypes(uiapp, document, requestId, operationId),
             "revit.create_mep_schematic" => CreateMepSchematic(uiapp, document, requestId, operationId, arguments),
             "revit.undo_native_action" => UndoNativeAction(uiapp, document, requestId, operationId, arguments),
@@ -758,6 +784,316 @@ internal static class RevitNativeToolDispatcher
         };
     }
 
+    private static string CreateMepRoute(UIApplication uiapp, Document document,
+        string requestId, string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "units") != "mm" ||
+            ReadString(arguments, "coordinate_system") != "project_internal_origin")
+            throw new InvalidDataException("Revit native MEP routes require millimetres from the project internal origin.");
+        string routeKind = ReadString(arguments, "route_kind");
+        if (routeKind is not ("pipe" or "duct"))
+            throw new InvalidDataException("Revit native MEP route_kind must be pipe or duct.");
+
+        static ElementId ResolveProjectElement(Document document, JsonElement args, string property)
+        {
+            string text = ReadString(args, property);
+            if (!long.TryParse(text, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out long numeric))
+                throw new InvalidDataException(property + " must be a decimal ElementId from the active project.");
+            ElementId id = CreateElementId(numeric);
+            if (document.GetElement(id) is null)
+                throw new InvalidOperationException(property + " does not resolve in the active Revit project.");
+            return id;
+        }
+
+        ElementId systemTypeId = ResolveProjectElement(document, arguments, "system_type_id");
+        ElementId curveTypeId = ResolveProjectElement(document, arguments, "curve_type_id");
+        ElementId levelId = ResolveProjectElement(document, arguments, "level_id");
+        if (document.GetElement(levelId) is not Level)
+            throw new InvalidDataException("level_id must identify a native Revit Level.");
+        if (routeKind == "pipe")
+        {
+            if (document.GetElement(systemTypeId) is not PipingSystemType)
+                throw new InvalidDataException("A pipe route requires a loaded PipingSystemType.");
+            if (document.GetElement(curveTypeId) is not PipeType)
+                throw new InvalidDataException("A pipe route requires a loaded PipeType.");
+        }
+        else
+        {
+            if (document.GetElement(systemTypeId) is not MechanicalSystemType)
+                throw new InvalidDataException("A duct route requires a loaded MechanicalSystemType.");
+            if (document.GetElement(curveTypeId) is not DuctType)
+                throw new InvalidDataException("A duct route requires a loaded DuctType.");
+        }
+
+        if (!arguments.TryGetProperty("points_mm", out JsonElement rawPoints) ||
+            rawPoints.ValueKind != JsonValueKind.Array ||
+            rawPoints.GetArrayLength() is < 2 or > 50)
+            throw new InvalidDataException("A Revit MEP route requires 2 to 50 explicit 3D points.");
+
+        var pointsMm = new List<XYZ>();
+        foreach (JsonElement point in rawPoints.EnumerateArray())
+        {
+            XYZ value = ReadPoint(point);
+            if (pointsMm.Count > 0 && pointsMm[pointsMm.Count - 1].DistanceTo(value) < 0.1)
+                throw new InvalidDataException("A Revit MEP route cannot contain duplicate or near-duplicate consecutive points.");
+            pointsMm.Add(value);
+        }
+
+        var internalPoints = pointsMm.Select(ToInternal).ToList();
+        var segmentLengthsMm = new List<double>();
+        double intendedCenterlineLengthMm = 0;
+        for (int index = 0; index < pointsMm.Count - 1; index++)
+        {
+            double lengthMm = pointsMm[index].DistanceTo(pointsMm[index + 1]);
+            if (double.IsNaN(lengthMm) || double.IsInfinity(lengthMm) ||
+                lengthMm < 2.6 || lengthMm > 1000000)
+                throw new InvalidDataException("Each Revit MEP route segment must be 2.6 to 1,000,000 mm long.");
+            segmentLengthsMm.Add(lengthMm);
+            intendedCenterlineLengthMm += lengthMm;
+        }
+
+        // The initial routed-network tool deliberately handles 90-degree turns only.
+        // Revit's loaded elbow family and its native connector logic remain authoritative.
+        for (int index = 1; index < pointsMm.Count - 1; index++)
+        {
+            XYZ incoming = pointsMm[index] - pointsMm[index - 1];
+            XYZ outgoing = pointsMm[index + 1] - pointsMm[index];
+            double cosine = incoming.Normalize().DotProduct(outgoing.Normalize());
+            if (Math.Abs(cosine) > 0.01)
+                throw new InvalidDataException(
+                    "Revit native routed MEP currently supports orthogonal 90-degree bends only. " +
+                    "Straight intermediate points and non-90-degree bends must be simplified or explicitly modelled with a separately supported fitting operation.");
+        }
+
+        double requestedDiameterMm = routeKind == "pipe"
+            ? RequiredFinite(arguments, "diameter_mm", 6, 2000) : 0;
+        double requestedWidthMm = routeKind == "duct"
+            ? RequiredFinite(arguments, "width_mm", 50, 5000) : 0;
+        double requestedHeightMm = routeKind == "duct"
+            ? RequiredFinite(arguments, "height_mm", 50, 5000) : 0;
+        string label = ReadString(arguments, "label");
+
+        var routeElementIds = new List<ElementId>();
+        var fittingElementIds = new List<ElementId>();
+        var actualSegmentLengthsMm = new List<double>();
+        int totalConnectorCount = 0;
+        int connectedConnectorCount = 0;
+
+        Connector FindEndConnector(MEPCurve curve, XYZ target)
+        {
+            Connector? connector = curve.ConnectorManager.Connectors
+                .Cast<Connector>()
+                .Where(item => item.ConnectorType == ConnectorType.End)
+                .OrderBy(item => item.Origin.DistanceTo(target))
+                .FirstOrDefault();
+            if (connector is null ||
+                connector.Origin.DistanceTo(target) >
+                    UnitUtils.ConvertToInternalUnits(2.0, UnitTypeId.Millimeters))
+                throw new InvalidOperationException("Revit could not resolve the expected MEP end connector within 2 mm.");
+            return connector;
+        }
+
+        MEPCurve CreateRouteSegment(XYZ start, XYZ end, int index)
+        {
+            MEPCurve created;
+            if (routeKind == "pipe")
+            {
+                Pipe pipe = Pipe.Create(document, systemTypeId, curveTypeId, levelId, start, end);
+                Parameter diameter = pipe.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM)
+                    ?? throw new InvalidOperationException("Revit Pipe has no diameter parameter.");
+                if (diameter.IsReadOnly)
+                    throw new InvalidOperationException("The loaded PipeType does not permit diameter changes.");
+                diameter.Set(UnitUtils.ConvertToInternalUnits(requestedDiameterMm, UnitTypeId.Millimeters));
+                created = pipe;
+            }
+            else
+            {
+                Duct duct = Duct.Create(document, systemTypeId, curveTypeId, levelId, start, end);
+                Parameter width = duct.get_Parameter(BuiltInParameter.RBS_CURVE_WIDTH_PARAM)
+                    ?? throw new InvalidOperationException("Revit Duct has no width parameter.");
+                Parameter height = duct.get_Parameter(BuiltInParameter.RBS_CURVE_HEIGHT_PARAM)
+                    ?? throw new InvalidOperationException("Revit Duct has no height parameter.");
+                if (width.IsReadOnly || height.IsReadOnly)
+                    throw new InvalidOperationException("The loaded DuctType does not permit width/height changes.");
+                width.Set(UnitUtils.ConvertToInternalUnits(requestedWidthMm, UnitTypeId.Millimeters));
+                height.Set(UnitUtils.ConvertToInternalUnits(requestedHeightMm, UnitTypeId.Millimeters));
+                created = duct;
+            }
+            if (label.Length > 0)
+            {
+                Parameter? mark = created.get_Parameter(BuiltInParameter.ALL_MODEL_MARK);
+                if (mark is not null && !mark.IsReadOnly)
+                    mark.Set(label + "-" + (index + 1).ToString(CultureInfo.InvariantCulture));
+            }
+            document.Regenerate();
+            return created;
+        }
+
+        using (Transaction transaction = new Transaction(document, "NextAI: create connected native Revit " + routeKind + " route"))
+        {
+            transaction.Start();
+            try
+            {
+                var segments = new List<MEPCurve>();
+                for (int index = 0; index < internalPoints.Count - 1; index++)
+                {
+                    MEPCurve curve = CreateRouteSegment(internalPoints[index], internalPoints[index + 1], index);
+                    segments.Add(curve);
+                    routeElementIds.Add(curve.Id);
+                }
+
+                document.Regenerate();
+                for (int index = 1; index < segments.Count; index++)
+                {
+                    XYZ junction = internalPoints[index];
+                    Connector previous = FindEndConnector(segments[index - 1], junction);
+                    Connector next = FindEndConnector(segments[index], junction);
+                    FamilyInstance fitting = document.Create.NewElbowFitting(previous, next);
+                    if (fitting is null)
+                        throw new InvalidOperationException("Revit did not create the native elbow fitting at route junction " + index + ".");
+                    fittingElementIds.Add(fitting.Id);
+                    document.Regenerate();
+                    if (!previous.IsConnected || !next.IsConnected)
+                        throw new InvalidOperationException("The native elbow fitting did not connect both route end connectors.");
+                }
+
+                document.Regenerate();
+                totalConnectorCount = 0;
+                connectedConnectorCount = 0;
+                for (int index = 0; index < segments.Count; index++)
+                {
+                    MEPCurve segment = segments[index];
+                    totalConnectorCount += segment.ConnectorManager.Connectors.Size;
+                    connectedConnectorCount += segment.ConnectorManager.Connectors
+                        .Cast<Connector>().Count(connector => connector.IsConnected);
+                    if (segment.ConnectorManager.Connectors.Size != 2)
+                        throw new InvalidOperationException("Every Revit route segment must expose exactly two native end connectors.");
+                    LocationCurve location = segment.Location as LocationCurve
+                        ?? throw new InvalidOperationException("A Revit route segment has no native LocationCurve.");
+                    double actualLength = UnitUtils.ConvertFromInternalUnits(
+                        location.Curve.Length, UnitTypeId.Millimeters);
+                    if (double.IsNaN(actualLength) || double.IsInfinity(actualLength) || actualLength <= 0)
+                        throw new InvalidOperationException("A Revit route segment has invalid native geometry.");
+                    actualSegmentLengthsMm.Add(actualLength);
+                }
+                int expectedConnected = Math.Max(0, (segments.Count - 1) * 2);
+                if (connectedConnectorCount != expectedConnected ||
+                    totalConnectorCount != segments.Count * 2)
+                    throw new InvalidOperationException(
+                        "The Revit route connector graph is incomplete. Expected " +
+                        expectedConnected.ToString(CultureInfo.InvariantCulture) + " connected internal connectors; found " +
+                        connectedConnectorCount.ToString(CultureInfo.InvariantCulture) + ".");
+
+                if (fittingElementIds.Count != segments.Count - 1)
+                    throw new InvalidOperationException("Revit route did not create exactly one elbow at every internal 90-degree junction.");
+
+                transaction.Commit();
+            }
+            catch
+            {
+                if (transaction.GetStatus() == TransactionStatus.Started)
+                    transaction.RollBack();
+                throw;
+            }
+        }
+
+        try
+        {
+            int reopenedConnectedCount = 0;
+            var persistedLengths = new List<double>();
+            foreach (ElementId id in routeElementIds)
+            {
+                if (document.GetElement(id) is not MEPCurve persisted ||
+                    persisted.Location is not LocationCurve location)
+                    throw new InvalidOperationException("A committed Revit route segment could not be read back.");
+                double length = UnitUtils.ConvertFromInternalUnits(
+                    location.Curve.Length, UnitTypeId.Millimeters);
+                if (double.IsNaN(length) || double.IsInfinity(length) || length <= 0)
+                    throw new InvalidOperationException("A committed Revit MEP route segment has invalid length.");
+                persistedLengths.Add(length);
+                reopenedConnectedCount += persisted.ConnectorManager.Connectors
+                    .Cast<Connector>().Count(connector => connector.IsConnected);
+            }
+            if (reopenedConnectedCount != connectedConnectorCount)
+                throw new InvalidOperationException("Committed Revit MEP route connector connectivity changed after transaction commit.");
+
+            foreach (ElementId id in fittingElementIds)
+            {
+                if (document.GetElement(id) is not FamilyInstance fitting ||
+                    fitting.MEPModel?.ConnectorManager.Connectors.Size != 2 ||
+                    fitting.MEPModel.ConnectorManager.Connectors
+                        .Cast<Connector>().Count(connector => connector.IsConnected) != 2)
+                    throw new InvalidOperationException("A committed Revit elbow fitting failed native two-connector read-back.");
+            }
+
+            return JsonSerializer.Serialize(new
+            {
+                request_id = requestId, operation_id = operationId, host_id = "revit",
+                host_version = uiapp.Application.VersionNumber, document_id = ActiveDocumentId(document),
+                tool_id = "revit.create_mep_route", status = "succeeded", verified = true,
+                native_operation = routeKind == "pipe"
+                    ? "Native Revit Pipe elements connected by Document.NewElbowFitting"
+                    : "Native Revit Duct elements connected by Document.NewElbowFitting",
+                native_object_ids = routeElementIds.Select(id => id.ToString())
+                    .Concat(fittingElementIds.Select(id => id.ToString())).ToArray(),
+                native_route_element_ids = routeElementIds.Select(id => id.ToString()).ToArray(),
+                native_fitting_element_ids = fittingElementIds.Select(id => id.ToString()).ToArray(),
+                geometry = new
+                {
+                    route_kind = routeKind, units = "mm",
+                    level_id = levelId.ToString(),
+                    point_count = pointsMm.Count,
+                    segment_count = routeElementIds.Count,
+                    requested_segment_lengths_mm = segmentLengthsMm,
+                    actual_segment_lengths_after_fittings_mm = persistedLengths,
+                    intended_centerline_length_mm = intendedCenterlineLengthMm,
+                    diameter_mm = routeKind == "pipe" ? requestedDiameterMm : (double?)null,
+                    width_mm = routeKind == "duct" ? requestedWidthMm : (double?)null,
+                    height_mm = routeKind == "duct" ? requestedHeightMm : (double?)null
+                },
+                connectivity = new
+                {
+                    route_connectors = totalConnectorCount,
+                    connected_route_connectors = reopenedConnectedCount,
+                    expected_internal_connected_connectors = Math.Max(0, (routeElementIds.Count - 1) * 2),
+                    native_elbow_fitting_count = fittingElementIds.Count,
+                    connected_within_submitted_route = true,
+                    connected_to_external_equipment_or_system = false,
+                    full_building_network_graph_verified = false
+                },
+                verification = new
+                {
+                    native_pipe_or_duct_segments_read_back = true,
+                    every_internal_turn_has_native_elbow = true,
+                    every_internal_connector_is_connected = true,
+                    persisted_route_connectivity_matches_transaction = true
+                },
+                limitations = new[]
+                {
+                    "This creates a connected, self-contained polyline route using native Revit Pipe/Duct elements and native 90-degree elbow fittings. It does not connect the route to equipment or a wider building network.",
+                    "Only 90-degree bends are supported in this first routed version; tees, crosses, reducers, transitions, valves, accessories, hangers and equipment connections are not created.",
+                    "Hydraulic/airflow sizing, pressure loss, electrical calculations, clash analysis and code compliance are not performed.",
+                    "The route has not been independently saved, closed and reopened by this action."
+                },
+                saved = false, save_reopen = "not_performed"
+            });
+        }
+        catch
+        {
+            try
+            {
+                using Transaction cleanup = new Transaction(document, "NextAI: remove unverified native MEP route");
+                cleanup.Start();
+                foreach (ElementId id in routeElementIds.Concat(fittingElementIds).Distinct())
+                    if (document.GetElement(id) is not null) document.Delete(id);
+                cleanup.Commit();
+            }
+            catch { }
+            throw;
+        }
+    }
+
     private static string CreateMepSegment(UIApplication uiapp, Document document,
         string requestId, string operationId, JsonElement arguments)
     {
@@ -1262,7 +1598,7 @@ internal static class RevitNativeToolDispatcher
                 restoredLocation.Curve.GetEndPoint(1).DistanceTo(end) > 1e-7)
                 throw new InvalidOperationException("Revit could not verify restoration of the original ModelCurve geometry.");
         }
-        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan" or "revit.create_mep_schematic" or "revit.create_stair" or "revit.create_primitive_solid" or "revit.apply_solid_feature" or "revit.create_mep_segment")
+        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan" or "revit.create_mep_schematic" or "revit.create_stair" or "revit.create_primitive_solid" or "revit.apply_solid_feature" or "revit.create_mep_segment" or "revit.create_mep_route")
         {
             var elementIds = new List<ElementId>();
             foreach (string value in ids)
