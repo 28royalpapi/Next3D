@@ -114,9 +114,52 @@ public static class NativeGeometryPersistenceAcceptance
         string[] addedIds = currentIds.Except(baselineIds, StringComparer.Ordinal).ToArray();
         bool geometryMatches = string.Equals(baselineHash, currentHash, StringComparison.Ordinal);
 
-        return new PersistenceComparison(
+        var comparison = new PersistenceComparison(
             host, baselineDocumentId, baselineVersion, baselineCount, currentCount,
             baselineHash, currentHash, missingIds, addedIds, geometryMatches);
+        WriteVerificationReceipt(comparison);
+        return comparison;
+    }
+
+    private static void WriteVerificationReceipt(PersistenceComparison comparison)
+    {
+        string path = Path.Combine(
+            HostHandoffStore.RootDirectory, "persistence", comparison.HostId + ".verification.json");
+        string directory = Path.GetDirectoryName(path)!;
+        Directory.CreateDirectory(directory);
+        var receipt = new
+        {
+            schema_version = "nextai.native-geometry-persistence-receipt.v1",
+            verified_at_utc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+            status = comparison.Passed ? "passed" : "failed",
+            host_id = comparison.HostId,
+            document_id = comparison.DocumentId,
+            host_version = comparison.HostVersion,
+            baseline_object_count = comparison.BaselineObjectCount,
+            reopened_object_count = comparison.ReopenedObjectCount,
+            baseline_geometry_sha256 = comparison.BaselineGeometrySha256,
+            reopened_geometry_sha256 = comparison.ReopenedGeometrySha256,
+            missing_native_object_ids = comparison.MissingNativeObjectIds,
+            added_native_object_ids = comparison.AddedNativeObjectIds,
+            geometry_matches = comparison.GeometryMatches,
+            close_reopen_user_attested = true
+        };
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(receipt));
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(true);
+            }
+            if (File.Exists(path)) File.Replace(temporary, path, null, true);
+            else File.Move(temporary, path);
+        }
+        finally
+        {
+            try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+        }
     }
 
     private static void ValidateSnapshot(string host, JsonElement snapshot)
