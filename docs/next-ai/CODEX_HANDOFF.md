@@ -197,8 +197,7 @@ This is the newest session checkpoint. Re-fetch PR #25 and exact-head checks bef
 
 - The original Windows/MCP smoke failure was traced to a fixture mismatch: the AutoCAD MEP preflight received an architecture-only building intent, so the planner correctly returned `mep.status = not_requested`. The smoke test incorrectly expected the MEP-specific no-builder status.
 - Commit `a9a3737818f5a831efaac334d8bf4d1ca3788ba2` now constructs a dedicated AutoCAD MEP smoke intent that explicitly requests architectural, electrical, mechanical and plumbing services. It asserts that `autocad.inspect_mep` remains `read_only=true`, unavailable as a builder, and produces no execution units when the exact `autocad.create_mep_schematic` capability is absent. The production planner, explicit approval path, execution receipt requirements and fail-closed checks were not relaxed.
-- The newer AutoCAD selection implementation parses the hexadecimal handle to a `long` with `NumberStyles.HexNumber` and `CultureInfo.InvariantCulture`, constructs the SDK `Handle(numericHandle)`, resolves the object ID, then reads the entity and rejects missing, invalid, null or erased objects before selecting it. Commit `a0c92b075370a233c471fae2256c91e1ca67675f` aligns the regression assertion with the implementation's `handleText.All(Uri.IsHexDigit)` validation and preserves the numeric parse and object-resolution checks.
-- The stale AutoCAD handle test was observed failing on the earlier push run [52728970831](https://github.com/28royalpapi/Next3D/actions/runs/52728970831), where the test still expected `Regex.IsMatch` after the implementation had moved to `Uri.IsHexDigit`. Do not treat that predecessor run as current-head evidence.
+- The newer AutoCAD selection implementation parses the hexadecimal handle to a `long` with `NumberStyles.HexNumber` and `CultureInfo.InvariantCulture`, constructs the SDK `Handle(numericHandle)`, resolves the object ID, then reads the entity and rejects missing, invalid, null or erased objects before selecting it. Commit `a0c92b075370a233c471fae2256c91e1ca67675f` aligns the regression assertion with the implementation's `handleText.All(Uri.IsHexDigit)` validation and preserves the numeric parse and object-resolution checks.- The stale AutoCAD handle test was observed failing on the earlier push run [52728970831](https://github.com/28royalpapi/Next3D/actions/runs/52728970831), where the test still expected `Regex.IsMatch` after the implementation had moved to `Uri.IsHexDigit`. Do not treat that predecessor run as current-head evidence.
 - On source checkpoint `a0c92b0...`, the typed host action handoff / FreeCAD contract job passed in PR run [52729153721](https://github.com/28royalpapi/Next3D/actions/runs/52729153721) (job 163193964481). The Windows job 163193964973 was queued at the last inspection. The overlapping push run [52729147627](https://github.com/28royalpapi/Next3D/actions/runs/52729147627) had the typed host/FreeCAD job 163193947821 passing while the Windows desktop/shared gateway build in job 163193948387 was still in progress. The MCP stdio smoke and pinned AutoCAD/Revit adapter compile steps had not yet completed on this checkpoint. Recheck exact-head Actions before relying on these states.
 
 ### Phase 3 dataset and Kaggle preflight
@@ -398,7 +397,6 @@ This update supersedes the prior broad-view-only West Riverside observations abo
 - No local clone/worktree was available for local git status; all inspections and writes were against the GitHub branch.
 
 ### New implementation and CI evidence
-
 The extractor now supports exact IFC STEP-ID selections under the West Riverside entry in `reference_source_registry.v1.json`. It resolves `IfcRelAssignsToGroup` members, restricts them to MEP products contained on the selected storey, and emits separate system-only and architecture-context PNG/SVG diagnostics. The report includes member class counts, port counts, `IfcRelConnectsPorts` and `IfcRelConnectsPortToElement` relationship counts, and union-find component statistics.
 
 Pinned selectors:
@@ -597,8 +595,7 @@ PR #25 remains open and draft; do not merge or mark ready. Re-query GitHub befor
 ### CI on exact implementation head 232ff9a
 - Native connector PR run https://github.com/28royalpapi/Next3D/actions/runs/52748855288: PASS, both jobs.
   - Python job 163260459758: PASS. It executed the new stair bounds test, FreeCAD MEP validation test and live-tool uniqueness test; the typed host action/FreeCAD contract suite and connector Python compilation completed.
-  - Windows job 163260460249: PASS. Standalone NextAI desktop/shared gateway, MCP server, stdio initialization/tool discovery, AutoCAD 2027 compilation and Revit 2021–2027 API/runtime matrix completed.
-- Planning-supervision run https://github.com/28royalpapi/Next3D/actions/runs/52748855411: PASS.
+  - Windows job 163260460249: PASS. Standalone NextAI desktop/shared gateway, MCP server, stdio initialization/tool discovery, AutoCAD 2027 compilation and Revit 2021–2027 API/runtime matrix completed.- Planning-supervision run https://github.com/28royalpapi/Next3D/actions/runs/52748855411: PASS.
 - Live UI capture contract https://github.com/28royalpapi/Next3D/actions/runs/52748855349: PASS.
 - BIMpedia source audit https://github.com/28royalpapi/Next3D/actions/runs/52748855380: PASS.
 - buildingSMART Duplex four-model source audit https://github.com/28royalpapi/Next3D/actions/runs/52748855447: PASS.
@@ -788,3 +785,55 @@ A source-catalogue inspection found a promising BIMCraft route in `docs/next-ai/
 This is **source-catalogue evidence, not live execution acceptance**. The MCP server must still observe the connected BIMCraft command catalogue and callable native tool schemas, verify registration as an undoable edit, map a reviewed structural candidate into exact command arguments, route them through one local approval sequence, and read back the created rebar IDs/host associations/geometry. Do not infer live capability from a checked-in catalogue alone. Revit, FreeCAD and AutoCAD also need their own explicit structural-member and rebar operation paths; generic primitive solids are not a substitute for semantic reinforcement or a rebar schedule.
 
 Current branch after this handoff update is a documentation checkpoint only; the implementation and CI evidence remain those in the preceding sections.
+
+## Addendum — 30 December 2026, 30,000-step Phase 3 candidate
+
+### Checkpoint and proposal
+- PR #25 remains OPEN and DRAFT. Do not merge or mark ready for review.
+- Branch: `nextai-phase3-action-planning-20261228`; exact source checkpoint for this addendum: `09b12b8ffb6fd09f3b6124d7f441a0ae465d81f9`. Re-query current head and CI before continuing.
+- Added `training/nextai/operator_phase3/phase3_training_30000_candidate.v1.json`: 30,000 additional optimizer updates across ten stages: tool/workspace grounding 1,500; architecture reconstruction 4,500; architectural edits 3,000; structural workflow/detailing 7,500; electrical 2,250; plumbing 2,250; HVAC/coordinated MEP 3,750; mechanical parts 3,000 (AutoCAD/FreeCAD only); edit/undo/recovery/persistence 1,250; integrated engineering tasks 1,000.
+- Candidate corpus target is 12,000 train + 1,500 validation + 1,500 held-out test records (15,000 total). These records and reference groups are not yet assembled/reviewed; quota counts are targets only.
+- User's desired GPU split is 20,000 updates during the reported 19-hour current quota window, then 10,000 after the Jan 2 quota reset. This is not a speed guarantee. First benchmark the exact T4 recipe (steps/sec, VRAM, data wait and checkpoint cost), then prove checkpoint/resume. The 19h and later 30h windows are separate; do not add them together.
+- Active `phase3_training_budget.v1.json` and the existing 6k notebook remain at 6,000 additional steps / 22,000 cumulative. The 30k candidate does not change that guard and is not a Kaggle submission instruction.
+
+### Required learning coverage
+- Architecture: rooms, walls, topology, door/window distinction from symbols/host/category/dimensions, hosted openings, floor-plan reconstruction, resizing an existing window and moving a door while preserving unaffected geometry.
+- Electrical: lights, switches, outlets, panels/distribution boards, circuits, cable/conduit routes, earthing and schedules.
+- Plumbing: hot/cold water, sanitary/waste/vent, drainage, rainwater/site drainage, fixtures, risers, valves, source-supported pipe sizes/slopes and schedules.
+- Mechanical: HVAC plant, ducts/fittings, dampers/diffusers, pipework, access/clearance, multi-storey coordinated MEP.
+- Mechanical parts: dimensioned 2D/3D part/assembly operations, sections, datums, holes, slots, radii, chamfers, fillets, solids and tolerances (AutoCAD/FreeCAD scope).
+- Structural: bungalow, multi-storey G+1 to G+5, cantilevers, foundations, columns, beams, slabs, roof system, stairs, load path, code selection, reinforcement and member-specific drawing schedules.
+
+### Structural workflow safeguards and contracts
+- Added `structural_calculation_request.v2.schema.json`: explicit `storeys_above_ground` (0–5), `storey_count` (occupied floor levels including ground) and exact source-backed `occupied_floor_level_ids`. The validator enforces `storey_count = storeys_above_ground + 1`.
+- Bungalow = one occupied ground level, zero upper storeys; ground-bearing slab where evidenced; roof slab or framed roof separately identified; no invented intermediate suspended slab; ceiling/reflected ceiling is not structure.
+- Multi-storey = occupied upper floor levels each map to a source-confirmed suspended slab or explicitly documented alternative structural system. Ground + First + Second means two upper storeys and three occupied levels. Members and load path remain level-specific.
+- Cantilever requires free edge, restraint/support/backspan, anchorage/development, externally calculated top reinforcement, bending/shear and deflection/serviceability evidence.
+- Reinforcement outputs cover slab main/distribution and applicable top/bottom X/Y bars; beam top/bottom bars plus links/stirrups; column longitudinal bars plus ties/confinement; foundation reinforcement/starters/dowels; cover, laps, anchorage/development, bar marks, diameter, spacing, sections and bar-bending schedule.
+- Local NextAI prepares source-backed member-specific requests under the exact selected standard/edition/National Annex. The user-selected external solver performs numerical calculation; transmission requires explicit user consent.
+- Added `structural_calculation_result.v1.schema.json` and `validate_structural_calculation_result.py` to check request/source/provider/code binding, every requested member/output, units, checks, reinforcement fields, drawing sheets/BBS and hash-bound independent engineer approval.
+- The result validator checks completeness/provenance only; it does not prove mathematical correctness or certify a design. External solver and NextAI cannot self-approve. A reviewed result may enable a proposed native drawing plan, not automatic native mutation.
+- Candidate structural sheet coverage includes foundation, column, beam, slab, roof framing/roof slab, reinforcement details, sections/details, BBS and general notes; non-applicable sheets require an evidence-based reason.
+
+### Current implementation boundary
+- Implemented in the active 6k planning path: structural request orchestration, v2 schema/storey validation, code profile rules, structural result schema and result completeness validator, structural request SFT metadata/consent/hash checks.
+- Still missing for the 30k candidate: candidate-specific dataset validator; full SFT builder for all eleven families; reviewed 15,000-record source corpus; structural result-to-host detailing action-plan training bridge; separate 30k notebook and checkpoint/resume receipt.
+- No real external solver run or independently checked numerical calculation was produced in this session. No actual native structural/rebar drawing was executed or accepted in AutoCAD, Revit, FreeCAD or BIMCraft.
+
+### CI / Kaggle evidence
+- On an earlier 9f7e candidate commit, planning CI failed because the candidate test used the wrong JSON key for the active 6k guard. The actual key is `current_active_phase3_additional_step_guard`; the test has been corrected. Prior planning tests recorded 19 dataset tests, 15 structural request tests and 10 external-result tests passing; the candidate test failed only on that key.
+- On an earlier completed Kaggle preflight, Kaggle account authentication passed, but the current 6k Phase 3 dataset was not found in the authenticated private dataset list. Receipt was `BLOCKED`; no download/manifest check, kernel push or GPU training occurred.
+- At last exact-head observation (`09b12b8...`), planning CI was queued and Kaggle preflight pending; other source-audit, native connector and UI jobs were queued/in progress. Re-query exact head and open the preflight artifact's receipt. A green workflow is not a green dataset authorization.
+- 6k notebook source pin at this checkpoint: `911118efe0c3f313ad5375685fc9922ba36769a7`; its CPU preflight includes structural request/result/candidate tests. It is not the 30k notebook.
+
+### Next steps
+1. Re-query PR #25 and exact-head checks; inspect the corrected candidate test and Windows/native jobs.
+2. Implement candidate-specific dataset validation and SFT for all eleven families, preserving split isolation, source rights, hashes, human review and exact live host schemas.
+3. Connect independently reviewed external structural results to a separate structural-detailing action-plan family.
+4. Collect and review the full 15,000-record corpus; do not substitute the old 2,400/298/298 package.
+5. Build a separate 30k notebook; run no-optimizer multimodal smoke, timed T4/VRAM benchmark, checkpoint/resume proof and a fresh private Kaggle dataset preflight.
+6. Only with all gates passed and explicit user authorisation submit the 30k run. Do not spend quota on an absent/incomplete corpus.
+7. Keep Windows standalone NextAI, real four-host execution and installed-host acceptance active alongside training preparation.
+
+No 30k training, GPU quota consumption, structural design approval or native structural drawing acceptance is claimed here.
+
