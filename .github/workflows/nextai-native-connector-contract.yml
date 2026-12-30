@@ -1197,6 +1197,8 @@ jobs:
                 $revitPlan.mep.native_route_profile.straight_segment_tool.tool_id -ne "revit.create_mep_segment" -or
                 $revitPlan.mep.native_route_profile.project_type_catalogue_tool.tool_id -ne "revit.inspect_mep_types" -or
                 $revitPlan.mep.native_route_profile.connector_and_elbow_readback_implemented_in_code -ne $true -or
+                $revitPlan.mep.native_route_profile.electrical_bent_routes_require_is_with_fitting -ne $true -or
+                $revitPlan.mep.native_route_profile.no_fitting_electrical_types_limited_to_straight_routes -ne $true -or
                 $revitPlan.mep.native_route_profile.cross_storey_network_graph_verified -ne $false -or
                 $revitPlan.mep.native_route_profile.connected_to_external_equipment_verified -ne $false -or
                 $revitPlan.mep.native_route_profile.engineering_sizing_verified -ne $false -or
