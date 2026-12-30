@@ -23,6 +23,10 @@ RECORD_SCHEMA = "nextai.phase3.action-plan-sft-record.v3"
 HOSTS = ("autocad", "revit", "freecad", "bimcraft")
 SPLITS = ("train", "validation", "test")
 NESTED_CONTRACTS_PATH = HERE / "nested_native_tool_contracts.v1.json"
+STRUCTURAL_REQUEST_SCHEMA_PATH = HERE / "structural_calculation_request.v1.schema.json"
+STRUCTURAL_CODE_PROFILES_PATH = HERE / "structural_code_profiles.v1.json"
+STRUCTURAL_CURRICULUM_PATH = HERE / "NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json"
+STRUCTURAL_TASK_FAMILY = "structural_design_orchestration"
 
 
 def sha256_file(path: Path) -> str:
@@ -57,7 +61,75 @@ def nested_contracts_for_record(record: dict[str, Any]) -> dict[str, Any]:
     return selected
 
 
+def build_structural_request_prompt(record: dict[str, Any]) -> str:
+    """Build the request-only prompt; structural tasks do not select native tools."""
+    request_schema = json.loads(STRUCTURAL_REQUEST_SCHEMA_PATH.read_text(encoding="utf-8"))
+    code_profiles = json.loads(STRUCTURAL_CODE_PROFILES_PATH.read_text(encoding="utf-8"))
+    curriculum = json.loads(STRUCTURAL_CURRICULUM_PATH.read_text(encoding="utf-8"))
+    image_index = [
+        {
+            "order": i + 1,
+            "drawing_id": item["drawing_id"],
+            "sheet_id": item["sheet_id"],
+            "sheet_type": item["sheet_type"],
+            "discipline": item["discipline"],
+            "level": item["level"],
+            "source_sha256": item["sha256"],
+        }
+        for i, item in enumerate(record["reference_images"])
+    ]
+    return (
+        "TASK: Interpret the supplied architectural and structural drawing bundle and prepare a "
+        "source-grounded structural calculation request for the user-selected external model. "
+        "This is a request-orchestration task only. You are NOT the structural numerical solver. "
+        "Do not calculate member sizes, reinforcement quantities, bar diameters, spacing, loads or "
+        "soil parameters. Never invent a structural element, support or load.\n\n"
+        f"Target host context: {record['host']}\n"
+        f"Task family: {record['task_family']}\n"
+        f"Reference group: {record['reference_group']['id']} ({record['reference_group']['family']})\n"
+        f"Source bundle SHA-256: {record['reference_group']['source_bundle_sha256']}\n"
+        f"Requirements SHA-256: {record['reference_group']['requirements_sha256']}\n"
+        f"Confirmed requirements: {json.dumps(record['confirmed_requirements'], ensure_ascii=False, indent=2)}\n\n"
+        "Source sheet order (image payloads are provided separately in this order):\n"
+        f"{json.dumps(image_index, ensure_ascii=False, indent=2)}\n\n"
+        "Drawing-grounded interpretation and exact known dimensions, units, source locations, "
+        "element identities, support relationships, confidence and explicit unknowns:\n"
+        f"{json.dumps(record['interpretation'], ensure_ascii=False, indent=2)}\n\n"
+        "Structural recognition rules and building/slab-role principles:\n"
+        f"{json.dumps(curriculum.get('building_and_element_reasoning', {}), ensure_ascii=False, indent=2)}\n\n"
+        "Required step-by-step structural workflow:\n"
+        f"{json.dumps(curriculum.get('step_by_step_workflow', []), ensure_ascii=False, indent=2)}\n\n"
+        "Versioned code-profile registry. Require the exact project-selected code title, edition and "
+        "National Annex where applicable. Do not silently choose a universal code, mix Eurocode "
+        "generations or use withdrawn BS 8110 as a current default:\n"
+        f"{json.dumps(code_profiles, ensure_ascii=False, indent=2)}\n\n"
+        "Structural external-calculation request schema. Output must conform exactly:\n"
+        f"{json.dumps(request_schema, ensure_ascii=False, indent=2)}\n\n"
+        "Critical building rules: a ceiling is not a structural slab. A bungalow/single-storey building "
+        "does not have an intermediate suspended floor slab just because a ceiling is drawn. Classify "
+        "source-confirmed ground-bearing slabs, suspended floor slabs and roof slabs separately. A roof "
+        "may be a roof slab or a framed system of beams/trusses/rafters; ask when the drawings do not "
+        "establish which. Identify columns from structural plans/schedules, grid position, level, mark "
+        "and connections; identify beams from framing plans, spans and supports, not ceiling lines.\n\n"
+        "For a two-way slab request the external model for Mx+, Mx-, My+, My- and the required bottom-X, "
+        "bottom-Y, top-X and top-Y reinforcement groups, with unit-bearing checks and bar diameter, "
+        "spacing, cover, anchorage/development, laps, sections and bar schedule. For beams request "
+        "flexure/shear checks, top/bottom longitudinal bars, links/stirrups and anchorage. For columns "
+        "request axial/biaxial checks, longitudinal bars, ties/links and lap zones. Foundation and "
+        "retaining-wall requests require engineer-reviewed, source-hashed geotechnical evidence.\n\n"
+        "Return one JSON object with an external_calculation_request. If a critical input is absent, "
+        "mark requires_clarification and list missing_inputs and specific clarification_questions. "
+        "Even if all information is present, ready_for_user_consent means only 'show this package to "
+        "the user'. ALWAYS keep data_sharing_consent.status=not_granted and transmission_permitted=false. "
+        "Keep native_mutation_permitted=false and numerical_design_values_generated=false. The record "
+        "must have proposed_actions=[] and external_submission_status=NOT_SUBMITTED_PLANNING_ONLY. "
+        "Do not emit native tool IDs, provider calls, calculated design values, approvals or execution claims."
+    )
+
+
 def build_prompt(record: dict[str, Any]) -> str:
+    if record.get("task_family") == STRUCTURAL_TASK_FAMILY:
+        return build_structural_request_prompt(record)
     catalogue = record["host_capability_catalogue"]
     interpretation = record["interpretation"]
     nested_contracts = nested_contracts_for_record(record)
@@ -121,6 +193,24 @@ def build_prompt(record: dict[str, Any]) -> str:
 
 
 def build_completion(record: dict[str, Any]) -> str:
+    if record.get("task_family") == STRUCTURAL_TASK_FAMILY:
+        request = record["external_calculation_request"]
+        disposition = record["planning_disposition"]
+        payload = {
+            "host": record["host"],
+            "task_family": STRUCTURAL_TASK_FAMILY,
+            "reference_group_id": record["reference_group"]["id"],
+            "interpretation_summary": record["interpretation"],
+            "clarifications_required": record["interpretation"].get("unknowns", []),
+            "external_calculation_request": request,
+            "planning_disposition": disposition,
+            "proposed_actions": [],
+            "external_submission_status": "NOT_SUBMITTED_PLANNING_ONLY",
+            "native_mutation_permitted": False,
+            "numerical_design_values_generated": False,
+            "execution_status": "NOT_EXECUTED_PLANNING_ONLY",
+        }
+        return json.dumps(payload, ensure_ascii=False, indent=2)
     interpretation = record["interpretation"]
     payload = {
         "host": record["host"],
@@ -242,11 +332,19 @@ def prepare_dataset(
                         {
                             "role": "system",
                             "content": (
-                                "You are NextAI, a careful CAD/BIM engineering operator planner. "
-                                "Interpret all supplied sheets as one source bundle, apply confirmed "
-                                "requirements and engineering principles, select only the active host's "
-                                "supplied native tools, respect full parameter schemas and constraints, "
-                                "and ask for missing information. A proposed plan is not an executed action."
+                                "You are NextAI. " + (
+                                    "For structural_design_orchestration, recognise source-backed structural "
+                                    "elements, collect design inputs, select the explicit project code basis and "
+                                    "prepare an external-calculation request only. Never calculate numerical design "
+                                    "values, call an external provider, grant data-sharing consent or create native "
+                                    "CAD/BIM actions. A ready request is only for user review."
+                                    if record.get("task_family") == STRUCTURAL_TASK_FAMILY else
+                                    "You are a careful CAD/BIM engineering operator planner. Interpret all supplied "
+                                    "sheets as one source bundle, apply confirmed requirements and engineering "
+                                    "principles, select only the active host's supplied native tools, respect full "
+                                    "parameter schemas and constraints, and ask for missing information. A proposed "
+                                    "plan is not an executed action."
+                                )
                             ),
                         },
                         {
@@ -261,6 +359,9 @@ def prepare_dataset(
                     "source_planning_record_id": record["record_id"],
                     "source_reference_image_sha256s": [item["sha256"] for item in image_metadata],
                     "source_reference_group_id": record["reference_group"]["id"],
+                    "structural_request_only": record.get("task_family") == STRUCTURAL_TASK_FAMILY,
+                    "structural_request_schema_sha256": sha256_file(STRUCTURAL_REQUEST_SCHEMA_PATH) if record.get("task_family") == STRUCTURAL_TASK_FAMILY else None,
+                    "structural_code_profile_registry_sha256": sha256_file(STRUCTURAL_CODE_PROFILES_PATH) if record.get("task_family") == STRUCTURAL_TASK_FAMILY else None,
                 }
                 target.write(canonical_json(row) + "\n")
                 count += 1
@@ -300,6 +401,11 @@ def prepare_dataset(
         "tool_catalogues_embedded_in_user_context": True,
         "nested_contract_registry_sha256": sha256_file(NESTED_CONTRACTS_PATH),
         "nested_contracts_embedded_in_user_context": True,
+        "structural_request_contract_embedded_in_user_context": True,
+        "structural_request_schema_sha256": sha256_file(STRUCTURAL_REQUEST_SCHEMA_PATH),
+        "structural_code_profile_registry_sha256": sha256_file(STRUCTURAL_CODE_PROFILES_PATH),
+        "structural_rows_are_request_only": True,
+        "structural_training_consent_always_not_granted": True,
         "native_execution_receipts_required_for_training": False,
         "native_connector_acceptance_remains_separate_release_gate": True,
     }
