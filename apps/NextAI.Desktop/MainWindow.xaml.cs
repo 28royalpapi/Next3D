@@ -1263,7 +1263,7 @@ public partial class MainWindow : Window
 
     private void NativeViewportSurface_RightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (!_nativeViewportIsometric) return;
+        if (e.ChangedButton != MouseButton.Right || !_nativeViewportIsometric) return;
         _nativeViewportOrbitDragging = true;
         _nativeViewportLastPointer = e.GetPosition(NativeViewportSurface);
         NativeViewportSurface.CaptureMouse();
@@ -1272,7 +1272,7 @@ public partial class MainWindow : Window
 
     private void NativeViewportSurface_RightButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (!_nativeViewportOrbitDragging) return;
+        if (e.ChangedButton != MouseButton.Right || !_nativeViewportOrbitDragging) return;
         _nativeViewportOrbitDragging = false;
         if (!_nativeViewportPanDragging) NativeViewportSurface.ReleaseMouseCapture();
         _lastViewportRenderKey = string.Empty;
@@ -1282,6 +1282,7 @@ public partial class MainWindow : Window
 
     private void NativeViewportSurface_MiddleButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (e.ChangedButton != MouseButton.Middle) return;
         _nativeViewportPanDragging = true;
         _nativeViewportLastPointer = e.GetPosition(NativeViewportSurface);
         NativeViewportSurface.CaptureMouse();
@@ -1290,7 +1291,7 @@ public partial class MainWindow : Window
 
     private void NativeViewportSurface_MiddleButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (!_nativeViewportPanDragging) return;
+        if (e.ChangedButton != MouseButton.Middle || !_nativeViewportPanDragging) return;
         _nativeViewportPanDragging = false;
         if (!_nativeViewportOrbitDragging) NativeViewportSurface.ReleaseMouseCapture();
         _lastViewportRenderKey = string.Empty;
