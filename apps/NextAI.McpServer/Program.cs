@@ -2387,6 +2387,11 @@ internal static class Program
                 "Geometry design is not ready for native compilation: " + inspectionStatus +
                 ". Resolve unknown dimensions, host capability gaps or stale connector state first.");
 
+        JsonElement sourceGeometry = root.GetProperty("geometry");
+        if (sourceGeometry.EnumerateArray().Any(entity =>
+            GetString(entity, "kind") is "line" or "polyline" or "circle" or "arc"))
+            return CompileCurveGeometryDesign(host, root, sourceGeometry);
+
         JsonElement coordinate = root.GetProperty("coordinate_system");
         if (GetString(coordinate, "frame") != "document_world")
             throw new InvalidDataException("The first native primitive compiler requires coordinate_system.frame=document_world.");
@@ -2581,6 +2586,201 @@ internal static class Program
                 "Constraints, dimensions and design assertions are rejected rather than silently dropped.",
                 "Primitive construction is native geometry, not a parametric feature history or semantic BIM object.",
                 "The native sequence remains non-atomic and requires one verified receipt per operation."
+            }
+        };
+    }
+
+    private static object CompileCurveGeometryDesign(string host, JsonElement root, JsonElement geometry)
+    {
+        if (geometry.GetArrayLength() is < 1 or > 256)
+            throw new InvalidDataException("Curve compilation requires 1 to 256 geometry entities.");
+        if (geometry.EnumerateArray().Any(entity =>
+            GetString(entity, "kind") is not ("line" or "polyline" or "circle" or "arc")))
+            throw new InvalidDataException(
+                "Curve and primitive solids cannot yet be mixed in one compiled design. Split the design into separately reviewed sequences; no geometry was dropped.");
+
+        JsonElement coordinate = root.GetProperty("coordinate_system");
+        if (GetString(coordinate, "frame") != "document_world")
+            throw new InvalidDataException("Curve compilation currently requires document_world coordinates.");
+        double[] origin = ReadFiniteVector3(coordinate, "origin_mm");
+        double[] xAxis = ReadFiniteVector3(coordinate, "x_axis");
+        double[] yAxis = ReadFiniteVector3(coordinate, "y_axis");
+        double[] zAxis = ReadFiniteVector3(coordinate, "z_axis");
+        if (!VectorAlmostEqual(origin, new[] { 0.0, 0.0, 0.0 }) ||
+            !VectorAlmostEqual(xAxis, new[] { 1.0, 0.0, 0.0 }) ||
+            !VectorAlmostEqual(yAxis, new[] { 0.0, 1.0, 0.0 }) ||
+            !VectorAlmostEqual(zAxis, new[] { 0.0, 0.0, 1.0 }))
+            throw new InvalidDataException("Curve compilation currently requires the identity document-world frame.");
+
+        List<NativeToolInfo> liveTools = ReadLiveNativeTools(host);
+        var actions = new List<object>();
+        var summaries = new List<string>();
+        int totalArgumentCharacters = 0;
+        int entityIndex = 0;
+
+        NativeToolInfo RequireTool(string id)
+        {
+            return liveTools.FirstOrDefault(tool =>
+                string.Equals(tool.ToolId, id, StringComparison.Ordinal) && !tool.ReadOnly)
+                ?? throw new InvalidOperationException(
+                    "The connected " + host + " host does not currently publish writable " + id + ".");
+        }
+
+        void AddAction(string toolId, Dictionary<string, object?> values, string summary)
+        {
+            NativeToolInfo tool = RequireTool(toolId);
+            using JsonDocument argsDocument = JsonDocument.Parse(JsonSerializer.Serialize(values));
+            JsonElement args = argsDocument.RootElement;
+            HostHandoffStore.ValidateNativeToolArguments(args, tool.Schema);
+            string rawArguments = args.GetRawText();
+            totalArgumentCharacters += rawArguments.Length;
+            if (totalArgumentCharacters > 256 * 1024)
+                throw new InvalidDataException("The compiled curve sequence exceeds the 256 KB typed-argument limit.");
+            actions.Add(new
+            {
+                tool_id = tool.ToolId,
+                schema_hash = tool.SchemaHash,
+                arguments = args.Clone(),
+                action_summary = summary
+            });
+            summaries.Add((++entityIndex).ToString(CultureInfo.InvariantCulture) + ". " + summary);
+        }
+
+        string coordinateSystem = host switch
+        {
+            "autocad" => "world",
+            "freecad" => "document_world",
+            "revit" => "project_internal_origin",
+            _ => throw new InvalidOperationException("Unsupported curve compiler host.")
+        };
+
+        foreach (JsonElement entity in geometry.EnumerateArray())
+        {
+            string id = GetString(entity, "id");
+            string name = GetString(entity, "name");
+            string label = string.IsNullOrWhiteSpace(name) ? id : name;
+            string kind = GetString(entity, "kind");
+            if (kind == "line")
+            {
+                double[] start = ReadFiniteVector3(entity, "start_mm");
+                double[] end = ReadFiniteVector3(entity, "end_mm");
+                if (VectorAlmostEqual(start, end))
+                    throw new InvalidDataException("Line '" + id + "' has zero length.");
+                string toolId = host switch
+                {
+                    "autocad" => "autocad.create_line",
+                    "freecad" => "freecad.create_line",
+                    "revit" => "revit.create_model_curve",
+                    _ => throw new InvalidOperationException("Unsupported line host.")
+                };
+                AddAction(toolId, new Dictionary<string, object?>
+                {
+                    ["start"] = start, ["end"] = end, ["units"] = "mm",
+                    ["coordinate_system"] = coordinateSystem, ["label"] = label
+                }, "Create native line '" + label + "'.");
+                continue;
+            }
+
+            if (kind == "polyline")
+            {
+                JsonElement pointNodes = entity.GetProperty("points_mm");
+                var points = pointNodes.EnumerateArray()
+                    .Select(point => new[] { point[0].GetDouble(), point[1].GetDouble(), point[2].GetDouble() })
+                    .ToList();
+                bool closed = entity.GetProperty("closed").GetBoolean();
+                if (host == "autocad")
+                {
+                    double elevation = points[0][2];
+                    if (points.Any(point => Math.Abs(point[2] - elevation) > 1e-6))
+                        throw new InvalidDataException("AutoCAD polyline '" + id + "' must be planar at one elevation; use native 3D line segments or a host tool that supports 3D polylines.");
+                    AddAction("autocad.create_polyline", new Dictionary<string, object?>
+                    {
+                        ["vertices"] = points.Select(point => new[] { point[0], point[1] }).ToArray(),
+                        ["closed"] = closed, ["elevation"] = elevation, ["units"] = "mm",
+                        ["coordinate_system"] = coordinateSystem, ["label"] = label
+                    }, "Create native polyline '" + label + "'.");
+                }
+                else if (host == "freecad")
+                {
+                    AddAction("freecad.create_polyline", new Dictionary<string, object?>
+                    {
+                        ["points"] = points, ["closed"] = closed, ["units"] = "mm",
+                        ["coordinate_system"] = coordinateSystem, ["label"] = label
+                    }, "Create native polyline '" + label + "'.");
+                }
+                else
+                {
+                    int segmentCount = closed ? points.Count : points.Count - 1;
+                    for (int index = 0; index < segmentCount; index++)
+                    {
+                        double[] start = points[index];
+                        double[] end = points[(index + 1) % points.Count];
+                        if (VectorAlmostEqual(start, end))
+                            throw new InvalidDataException("Polyline '" + id + "' contains a zero-length segment.");
+                        AddAction("revit.create_model_curve", new Dictionary<string, object?>
+                        {
+                            ["start"] = start, ["end"] = end, ["units"] = "mm",
+                            ["coordinate_system"] = coordinateSystem
+                        }, "Create native Revit model-curve segment " + (index + 1).ToString(CultureInfo.InvariantCulture) + " of '" + label + "'.");
+                    }
+                }
+                continue;
+            }
+
+            if (kind == "circle")
+            {
+                if (host == "revit")
+                    throw new InvalidDataException("Revit's current live model-curve tool creates line segments only; a native circle tool is not advertised. The circle was not approximated.");
+                double[] center = ReadFiniteVector3(entity, "center_mm");
+                double radius = ReadFiniteNumber(entity, "radius_mm");
+                if (radius <= 0) throw new InvalidDataException("Circle '" + id + "' radius must be positive.");
+                AddAction(host + ".create_circle", new Dictionary<string, object?>
+                {
+                    ["center"] = center, ["radius"] = radius, ["units"] = "mm",
+                    ["coordinate_system"] = coordinateSystem, ["label"] = label
+                }, "Create native circle '" + label + "'.");
+                continue;
+            }
+
+            if (kind == "arc")
+            {
+                if (host != "autocad")
+                    throw new InvalidDataException("The connected " + host + " adapter does not currently advertise a native arc-creation tool. The arc was not approximated.");
+                double[] center = ReadFiniteVector3(entity, "center_mm");
+                double radius = ReadFiniteNumber(entity, "radius_mm");
+                double startAngle = ReadFiniteNumber(entity, "start_angle_degrees");
+                double endAngle = ReadFiniteNumber(entity, "end_angle_degrees");
+                if (radius <= 0 || Math.Abs(endAngle - startAngle) < 1e-9)
+                    throw new InvalidDataException("Arc '" + id + "' requires a positive radius and distinct start/end angles.");
+                AddAction("autocad.create_arc", new Dictionary<string, object?>
+                {
+                    ["center"] = center, ["radius"] = radius,
+                    ["start_angle_degrees"] = startAngle, ["end_angle_degrees"] = endAngle,
+                    ["units"] = "mm", ["coordinate_system"] = coordinateSystem, ["label"] = label
+                }, "Create native arc '" + label + "'.");
+            }
+        }
+
+        return new
+        {
+            schema_version = "nextai.compiled-native-geometry-sequence.v1",
+            status = "ready_for_native_approval",
+            host_id = host,
+            geometry_entity_count = geometry.GetArrayLength(),
+            action_count = actions.Count,
+            actions,
+            action_summaries = summaries,
+            native_mutation_permitted = false,
+            native_execution_started = false,
+            next_step = "Submit this exact actions array and host to nextai.request_native_action_sequence. The Windows user must review and approve the complete proposal.",
+            limitations = new[]
+            {
+                "Curves are compiled to exact live host tools: AutoCAD line/polyline/circle/arc, FreeCAD line/polyline/circle, and Revit model-curve line segments.",
+                "Revit polylines are emitted as connected native model-curve segments, not as a single polyline element.",
+                "Revit circles and non-AutoCAD arcs are rejected rather than approximated.",
+                "Curve and primitive-solid entities must currently be submitted as separate reviewed sequences.",
+                "Constraints, dimensions and design assertions remain outside this compiler and are never silently omitted.",
+                "The compiled sequence is a proposal only; local approval and native receipts are still required."
             }
         };
     }
