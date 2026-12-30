@@ -287,7 +287,10 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("persistedStairs.GetStairsLandings()", dispatcher)
         self.assertIn('"run_element_ids", "landing_element_ids"', dispatcher)
         self.assertIn('or "revit.create_stair"', dispatcher)
-        self.assertIn("dog_leg_has_native_landing", dispatcher)
+        self.assertIn("dog_leg_has_automatic_native_landing", dispatcher)
+        self.assertIn("landing_parent_relationships_read_back = true", dispatcher)
+        self.assertIn("landing_geometry_read_back = true", dispatcher)
+        self.assertIn("generated stair was removed instead of returning an unverified success receipt", dispatcher)
 
     def test_revit_3d_shell_claims_only_native_slabs_openings_and_roof(self):
         mcp = read("apps/NextAI.McpServer/Program.cs")
