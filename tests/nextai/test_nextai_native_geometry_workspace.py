@@ -50,7 +50,17 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
             alternative["properties"]["type"]["const"]
             for alternative in geometry_alternatives
         }
-        self.assertTrue({"polyline", "circle", "bounds", "point"}.issubset(geometry_types))
+        self.assertTrue({"polyline", "circle", "bounds", "point", "mesh"}.issubset(geometry_types))
+
+    def test_freecad_solids_publish_bounded_meshes_and_workspace_renders_wireframe_edges(self):
+        self.assertIn("shape.tessellate(1.0)", self.freecad_panel)
+        self.assertIn('"type": "mesh"', self.freecad_panel)
+        self.assertIn('"vertices": vertices', self.freecad_panel)
+        self.assertIn('"triangles": triangles', self.freecad_panel)
+        self.assertIn('geometryType == "mesh"', self.window)
+        self.assertIn("rawTriangles", self.window)
+        self.assertIn("AddMeshEdge", self.window)
+        self.assertIn("paths.Count >= 40000", self.window)
 
     def test_snapshot_store_is_atomic_local_and_rejects_stale_snapshots(self):
         self.assertIn("HostHandoffStore.RootDirectory", self.store)
