@@ -760,7 +760,7 @@ internal static class AutoCADNativeToolDispatcher
             throw new InvalidDataException(operation + " currently requires exactly two input 3DSOLID handles.");
 
         string[] handles = rawHandles.EnumerateArray().Select(item => item.GetString() ?? "").ToArray();
-        if (handles.Any(handle => !Regex.IsMatch(handle, "^[0-9a-fA-F]+$", RegexOptions.CultureInvariant)) ||
+        if (handles.Any(handle => string.IsNullOrEmpty(handle) || !handle.All(Uri.IsHexDigit)) ||
             handles.Distinct(StringComparer.OrdinalIgnoreCase).Count() != handles.Length)
             throw new InvalidDataException("Solid feature input handles must be unique hexadecimal AutoCAD handles.");
 
@@ -1770,7 +1770,7 @@ internal static class AutoCADNativeToolDispatcher
     {
         string handleText = ReadString(arguments, "object_handle");
         if (string.IsNullOrWhiteSpace(handleText) ||
-            !Regex.IsMatch(handleText, "^[0-9A-Fa-f]+$", RegexOptions.CultureInvariant))
+            !handleText.All(Uri.IsHexDigit))
             throw new InvalidDataException("AutoCAD object selection requires an exact native hexadecimal handle.");
         if (!long.TryParse(handleText, NumberStyles.HexNumber,
                 CultureInfo.InvariantCulture, out long numericHandle))
