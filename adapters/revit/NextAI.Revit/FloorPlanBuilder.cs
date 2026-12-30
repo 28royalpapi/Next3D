@@ -342,10 +342,9 @@ public static class FloorPlanBuilder
         string designMode = designIntent.ValueKind == JsonValueKind.Object &&
             designIntent.TryGetProperty("mode", out JsonElement modeNode)
             ? modeNode.GetString() ?? "two_dimensional_drawing" : "two_dimensional_drawing";
-        bool createThreeDimensionalShell =
-            designMode is "three_dimensional_massing" or "native_parametric_model";
+        bool createThreeDimensionalShell = designMode == "three_dimensional_massing";
         bool createNativeThreeDimensionalStairs =
-            createThreeDimensionalShell &&
+            (designMode is "three_dimensional_massing" or "native_parametric_model") &&
             designIntent.TryGetProperty("objects", out JsonElement requestedThreeDimensionalObjects) &&
             requestedThreeDimensionalObjects.ValueKind == JsonValueKind.Array &&
             requestedThreeDimensionalObjects.EnumerateArray().Any(item => item.GetString() == "stairs");

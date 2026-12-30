@@ -121,7 +121,7 @@ class RevitNativeStairToolTests(unittest.TestCase):
         self.assertIn('bool runAlongX = rotationDegrees == 0', implementation)
         self.assertIn('double axisX = runAlongX ? 1.0 : 0.0', implementation)
         self.assertIn('double crossX = runAlongX ? 0.0 : 1.0', implementation)
-        self.assertIn('firstEnd.Y + axisY * internalRunLength', implementation)
+        self.assertIn('firstStart.Y + axisY * internalRunLength', implementation)
         self.assertIn('firstEnd.Y + crossY * flightOffset', implementation)
         self.assertIn('rotation_degrees = rotationDegrees', implementation)
 
