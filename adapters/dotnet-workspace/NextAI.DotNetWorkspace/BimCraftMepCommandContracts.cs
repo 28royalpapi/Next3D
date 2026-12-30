@@ -107,7 +107,7 @@ public static class BimCraftMepCommandContracts
         foreach (JsonProperty property in arguments.EnumerateObject())
             if (!Regex.IsMatch(description, @"\b" + Regex.Escape(property.Name) + @"\b", RegexOptions.IgnoreCase))
                 return false;
-        if (commandId == "wire" && !description.IndexOf("[[x,y]", StringComparison.OrdinalIgnoreCase) >= 0)
+        if (commandId == "wire" && description.IndexOf("[[x,y]", StringComparison.OrdinalIgnoreCase) < 0)
             return false;
         if (commandId is "pipe" or "duct" &&
             description.IndexOf("[[x,y,z]", StringComparison.OrdinalIgnoreCase) < 0)
@@ -151,7 +151,7 @@ public static class BimCraftMepCommandContracts
             throw new InvalidOperationException("NextAI has no source-pinned BIMCraft MEP contract for command " + commandId + ".");
         if (liveCommand.ValueKind != JsonValueKind.Object ||
             !liveCommand.TryGetProperty("registration_kind", out JsonElement registration) ||
-            registration.GetString() != "edit" ||
+            registration.ValueKind != JsonValueKind.String || registration.GetString() != "edit" ||
             !liveCommand.TryGetProperty("undoable", out JsonElement undoable) ||
             undoable.ValueKind != JsonValueKind.True)
             throw new InvalidOperationException("BIMCraft MEP command " + commandId + " is not confirmed as a live undoable edit.");
