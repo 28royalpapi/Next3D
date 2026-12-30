@@ -96,6 +96,10 @@ jobs:
             -v
           python -m unittest discover \
             -s tests/nextai \
+            -p "test_phase3_cross_discipline_drawing_curriculum.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
             -p "test_phase3_amatect_plan_extraction.py" \
             -v
           python -m unittest discover \
