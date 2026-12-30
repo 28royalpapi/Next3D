@@ -837,3 +837,15 @@ Current branch after this handoff update is a documentation checkpoint only; the
 
 No 30k training, GPU quota consumption, structural design approval or native structural drawing acceptance is claimed here.
 
+
+## Addendum — 30 December 2026, 30k candidate quota and structural regression coverage
+
+- Follow-up test commit: `5417318f1390d493880aa3d17a804908fd11ac0b`.
+- Added three regression checks to `tests/nextai/test_phase3_30000_candidate.py`:
+  - the requested 20,000 + 10,000 split totals exactly 30,000 and preserves separate quota windows plus checkpoint/resume requirements;
+  - per-host optimizer-step allocations total 30,000 (AutoCAD 10,956; Revit 9,454; FreeCAD 5,546; BIMCraft 4,044);
+  - structural curriculum explicitly covers bungalow slab rules, multi-storey level/load-path understanding, cantilever anchorage and reinforcement schedule mapping.
+- Recomputed the candidate JSON stage arithmetic directly: all 10 stages are contiguous and their host allocations equal each stage's step count; total = 30,000.
+- Exact-head planning-supervision workflow for this test commit: https://github.com/28royalpapi/Next3D/actions/runs/52827237849 — queued at this checkpoint. Do not call these tests passed until the run completes.
+- PR #25 remains open and draft. The 30k JSON remains a candidate only. Active 6k guard is unchanged. No 30k notebook, reviewed 15,000-record dataset, candidate-specific SFT builder, Kaggle PASS receipt or GPU submission exists yet. No GPU quota has been spent by this work.
+- The user's intended 19-hour current quota and separate 30-hour Jan 2 window remain a desired 20k/10k split, not a throughput promise. The actual run must first prove the exact training recipe, data pipeline, T4 throughput/VRAM and checkpoint-resume behaviour. If the source corpus or preflight remains blocked, do not launch merely to consume quota.
