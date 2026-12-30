@@ -127,7 +127,7 @@ jobs:
               "training/nextai/operator_phase3/nested_native_tool_contracts.v1.json",
               "training/nextai/operator_phase3/phase3_training_budget.v1.json",
               "training/nextai/operator_phase3/validate_structural_orchestration.py",
-              "training/nextai/operator_phase3/structural_calculation_request.v2.schema.json",
+              "training/nextai/operator_phase3/structural_calculation_request.v3.schema.json",
               "training/nextai/operator_phase3/structural_code_profiles.v1.json",
               "training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json",
               "training/nextai/operator_phase3/structural_calculation_result.v1.schema.json",
