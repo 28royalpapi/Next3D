@@ -59,6 +59,9 @@ This setup has an outbound dependency on OpenAI for the tunnel and ChatGPT reaso
 | `nextai.workspace_status` | Read recent status for the four native hosts. |
 | `nextai.list_native_tools` | Discover the exact typed tools, schemas and hashes from one connected host. |
 | `nextai.floor_plan_contract` | Read the single-storey millimetre-based floor-plan contract and geometry limits. |
+| `nextai.geometry_design_contract` | Return the host-independent general geometry intent schema for curves and 3D primitives. |
+| `nextai.inspect_geometry_design` | Validate a design, coordinate frame, uncertainty state and exact live native capability requirements without writing to a host document. |
+| `nextai.compile_geometry_design` | Compile supported geometry into exact live host tools and a typed, approval-ready native action sequence. |
 | `nextai.building_model_contract` | Read the shared multi-storey design-intent contract, including rooms, walls, openings, voids, stairs, 3D intent, MEP and uncertainty handling. |
 | `nextai.request_building_model` | Validate a shared building intent and compile it into the selected host's live native floor-plan tool for local approval, subject to that host's current capabilities. |
 | `nextai.sketch_observation_contract` | Return the required schema for vision-extracted or human-traced sketch strokes, source provenance and user-confirmed scale. |
@@ -67,7 +70,7 @@ This setup has an outbound dependency on OpenAI for the tunnel and ChatGPT reaso
 | `nextai.preview_sketch_geometry` | Calibrate and snap supplied vector strokes into millimetre geometry with topology warnings. Returns a review-only preview; it does not inspect pixels or execute native geometry. |
 | `nextai.request_floor_plan` | Submit a full floor-plan JSON to the exact live `<host>.create_floor_plan` tool for local Windows approval. |
 | `nextai.request_native_action` | Propose one exact live native tool call for local Windows approval. |
-| `nextai.request_native_action_sequence` | Propose 1–24 exact live typed native operations for one Windows approval; Desktop executes serially and stops on the first missing/failed verified receipt. The sequence is not atomic. |
+| `nextai.request_native_action_sequence` | Propose 1–256 exact live typed native operations (subject to a 256 KB total argument limit) for one Windows approval; Desktop executes serially and stops on the first missing/failed verified receipt. The sequence is not atomic. |
 | `nextai.action_status` | Check whether a single action or drawing sequence is awaiting approval, approved/ready, executing, rejected/blocked, failed or succeeded. |
 | `nextai.recent_native_receipts` | Read recent successful receipts for the active native document. |
 
@@ -101,6 +104,19 @@ Host-specific limits are deliberately enforced:
 - **MEP:** the shared architecture compiler currently rejects non-architectural service requests rather than silently omitting them. The existing MEP tools provide schematic workflows; fully connected and coordinated service modelling remains a separate gate.
 
 Unsupported geometry and unknown/assumed critical values are rejected before proposal creation. The contract does not imply that every requested object is available in every host.
+
+## General geometry design and native compilation
+
+The general geometry route is separate from the building-specific compiler. A reasoning model can describe a design using the versioned `nextai.geometry-design-intent.v1` contract, inspect it against the active host, and compile supported entities into exact live native operations. It is intended to grow beyond memorised building templates so the model can construct new shapes and parts from measurable geometry.
+
+Current curve mappings:
+- **AutoCAD:** native line, planar polyline, circle and arc tools.
+- **FreeCAD:** native Draft line, Draft wire and Draft circle tools.
+- **Revit:** native model-curve line segments; a polyline is expanded into connected native segments. Revit circle and non-AutoCAD arc creation are rejected rather than approximated.
+
+Current primitive-solid mappings remain separate: box and cylinder on all three compiled hosts; cone, sphere and torus only where the live host advertises compatible support. Curve and primitive entities must currently be compiled as separate reviewed sequences. Non-identity coordinate frames, mixed curve/solid payloads, feature graphs, constraints, dimensions and design assertions are not silently transformed or omitted. Unsupported entity types fail closed.
+
+Every compiled step is checked against the connected host's current JSON schema and schema hash. The compiler creates no geometry itself. The resulting action list must be sent to `nextai.request_native_action_sequence`, reviewed in NextAI Desktop, approved by the local user, executed serially by the native host, and checked against its native receipts. A compiled plan is not a drawing, and a receipt is not proof of save/reopen persistence.
 
 ## Approval and execution boundary
 
