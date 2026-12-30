@@ -1154,7 +1154,7 @@ internal static class RevitNativeToolDispatcher
             throw new InvalidDataException("Revit native MEP routes require millimetres from the project internal origin.");
         string routeKind = ReadString(arguments, "route_kind");
         if (routeKind is not ("pipe" or "duct" or "conduit" or "cable_tray"))
-            throw new InvalidDataException("Revit native MEP route_kind must be pipe or duct.");
+            throw new InvalidDataException("Revit native MEP route_kind must be pipe, duct, conduit, or cable_tray.");
 
         static ElementId ResolveProjectElement(Document document, JsonElement args, string property)
         {
@@ -1668,7 +1668,7 @@ internal static class RevitNativeToolDispatcher
                     native_elbow_fitting_count = fittingElementIds.Count,
                     connected_within_submitted_route = true,
                     external_endpoint_connection_count = externalEndpointConnectionCount,
-                    connected_to_external_equipment_or_system = externalEndpointConnectionCount == 2,
+                    connected_to_two_external_project_connectors = externalEndpointConnectionCount == 2,
                     external_endpoint_connections_read_back = externalEndpointConnectionCount == 2,
                     full_building_network_graph_verified = false
                 },
@@ -1690,7 +1690,7 @@ internal static class RevitNativeToolDispatcher
                 limitations = externalEndpointConnectionCount == 2
                     ? new[]
                     {
-                        "Both route ends are connected to the exact supplied, previously unconnected physical MEP connectors in the active project and passed reciprocal connector read-back.",
+                        "Both route ends are connected to the exact supplied, previously unconnected physical MEP connectors in the active project and passed reciprocal connector read-back; this does not assert that either owner is an equipment instance.",
                         "This verifies the submitted route and its two endpoint attachments only; the wider building system graph, all branches and connected equipment schedules are not verified.",
                         "Only 90-degree internal bends are supported; tees, crosses, reducers, transitions, valves, accessories and hangers are not created.",
                         "Hydraulic/airflow sizing, pressure loss, electrical calculations, clash analysis and code compliance are not performed.",
@@ -1756,7 +1756,7 @@ internal static class RevitNativeToolDispatcher
             throw new InvalidDataException("Revit native MEP segments require millimetres from the project internal origin.");
         string routeKind = ReadString(arguments, "route_kind");
         if (routeKind is not ("pipe" or "duct" or "conduit" or "cable_tray"))
-            throw new InvalidDataException("Revit native MEP segment route_kind must be pipe or duct.");
+            throw new InvalidDataException("Revit native MEP segment route_kind must be pipe, duct, conduit, or cable_tray.");
 
         static ElementId ReadNumericElementId(Document document, JsonElement args, string property)
         {

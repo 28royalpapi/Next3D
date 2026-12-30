@@ -126,7 +126,9 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         route_schema = self.dispatcher[schema_start:schema_end]
         self.assertIn('"segment_level_ids":{"type":"array"', route_schema)
         self.assertIn('"maxItems":49', route_schema)
-        self.assertIn("connected_to_external_equipment_or_system = externalEndpointConnectionCount == 2", implementation)
+        self.assertIn("connected_to_two_external_project_connectors = externalEndpointConnectionCount == 2", implementation)
+        self.assertNotIn("connected_to_external_equipment_or_system", implementation)
+        self.assertIn("route_kind must be pipe, duct, conduit, or cable_tray", implementation)
         self.assertIn("full_building_network_graph_verified = false", implementation)
         self.assertIn("start_connection", implementation)
         self.assertIn("end_connection", implementation)
