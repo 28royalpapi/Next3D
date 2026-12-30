@@ -28,8 +28,13 @@ def request_fixture() -> dict:
         "request_id": "REQ-TEST-001",
         "project_context": {"project_id": "TEST-BUILDING-01"},
         "source_model_context": {
+            "document_id": "NATIVE-DOC-TEST",
             "document_sha256": sha("source-model"),
             "drawing_bundle_sha256": sha("source-drawings"),
+            "native_host": "revit",
+            "application_version": "2027",
+            "level_ids": ["L00", "L01", "ROOF"],
+            "source_sheet_ids": ["S-STR-01", "S-ROOF-01"],
         },
         "external_provider": {
             "status": "selected",
@@ -53,7 +58,19 @@ def request_fixture() -> dict:
                 "element_type": "column",
                 "level_id": "L00",
             },
+            {
+                "element_id": "TR-01",
+                "element_type": "roof_truss",
+                "level_id": "ROOF",
+            },
         ],
+        "roof_system": {
+            "system_type": "steel_truss",
+            "roof_level_id": "ROOF",
+            "member_ids": ["TR-01"],
+            "source_sheet_types": ["structural_roof_framing_plan"],
+            "source_sheet_ids": ["S-ROOF-01"],
+        },
         "requested_calculations": [
             {
                 "calculation_id": "CALC-BM-01",
@@ -64,6 +81,17 @@ def request_fixture() -> dict:
                 "calculation_id": "CALC-COL-01",
                 "element_ids": ["COL-01"],
                 "required_outputs": ["column axial-flexural checks", "longitudinal bars", "column ties"],
+            },
+            {
+                "calculation_id": "CALC-TR-01",
+                "scope": "roof_member",
+                "element_ids": ["TR-01"],
+                "required_outputs": [
+                    "unit-bearing member resistance and stability checks",
+                    "deflection/serviceability checks",
+                    "connection/joint design and detailing",
+                    "member schedule and fabrication/erection details"
+                ],
             },
         ],
     }
@@ -134,13 +162,73 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
             "bar_schedule_ids": ["BBS-01"],
             "cantilever_detail": None,
         },
+        "connection_detailing": None,
+    }
+
+
+def framed_roof_member_result() -> dict:
+    return {
+        "calculation_id": "CALC-TR-01",
+        "element_id": "TR-01",
+        "element_type": "roof_truss",
+        "member_mark": "TR1",
+        "level_id": "ROOF",
+        "result_status": "complete",
+        "units": "kN, kNm, mm",
+        "provided_outputs": [
+            "unit-bearing member resistance and stability checks",
+            "deflection/serviceability checks",
+            "connection/joint design and detailing",
+            "member schedule and fabrication/erection details",
+        ],
+        "design_checks": [
+            {
+                "check_id": "TR-ULS-01",
+                "description": "Truss member resistance and buckling stability check",
+                "result_status": "pass",
+                "governing_combination": "ULS-01",
+                "reference_clause": "Test standard clause 7.1",
+                "demand_value": 120.0,
+                "capacity_value": 150.0,
+                "units": "kN",
+                "utilisation_ratio": 0.8,
+            },
+            {
+                "check_id": "TR-SLS-01",
+                "description": "Roof truss deflection and serviceability check",
+                "result_status": "pass",
+                "governing_combination": "SLS-01",
+                "reference_clause": "Test standard clause 7.2",
+                "demand_value": 12.0,
+                "capacity_value": 18.0,
+                "units": "mm",
+                "utilisation_ratio": 0.67,
+            },
+        ],
+        "reinforcement_detailing": None,
+        "connection_detailing": {
+            "material_specification": "Project-selected structural steel grade",
+            "section_profile": "Source-bound truss member section profile",
+            "connection_groups": [
+                {
+                    "connection_id": "TR1-J01",
+                    "connection_type": "bolted",
+                    "fastener_or_weld_specification": "As specified in the approved calculation output",
+                    "design_check_ids": ["TR-ULS-01"],
+                    "detail_id": "TR-DET-01",
+                    "fabrication_notes": "Fabricate to the reviewed member and connection schedule.",
+                }
+            ],
+            "fabrication_schedule_ids": ["TR-FAB-01"],
+            "section_detail_ids": ["TR-DET-01"],
+        },
     }
 
 
 def result_fixture(request: dict | None = None) -> dict:
     request = request or request_fixture()
     return {
-        "schema_version": "nextai.phase3.structural-calculation-result.v1",
+        "schema_version": "nextai.phase3.structural-calculation-result.v2",
         "result_id": "RESULT-TEST-001",
         "result_status": "complete_and_independently_reviewed",
         "request_binding": {
@@ -162,9 +250,11 @@ def result_fixture(request: dict | None = None) -> dict:
             "response_sha256": sha("provider-response"),
         },
         "design_basis": request["design_basis"].copy(),
+        "roof_system": request["roof_system"].copy(),
         "member_results": [
             member_result("CALC-BM-01", "BM-01", "beam", "L01"),
             member_result("CALC-COL-01", "COL-01", "column", "L00"),
+            framed_roof_member_result(),
         ],
         "drawing_package": {
             "sheet_register": [
@@ -181,6 +271,7 @@ def result_fixture(request: dict | None = None) -> dict:
                     "structural_beam_framing_plan",
                     "structural_slab_layout",
                     "structural_sections_and_details",
+                    "structural_roof_framing_plan",
                 )
             ],
             "bar_bending_schedule": [
@@ -217,7 +308,7 @@ class StructuralCalculationResultTests(unittest.TestCase):
         result = result_fixture(request)
         validated = validate_structural_calculation_result(result, request)
         self.assertEqual(validated["status"], "PASS")
-        self.assertEqual(validated["member_result_count"], 2)
+        self.assertEqual(validated["member_result_count"], 3)
         self.assertEqual(validated["independent_review"], "APPROVED_HASH_BOUND")
         self.assertTrue(validated["drawing_plan_preparation_permitted"])
         self.assertFalse(validated["native_mutation_permitted"])
