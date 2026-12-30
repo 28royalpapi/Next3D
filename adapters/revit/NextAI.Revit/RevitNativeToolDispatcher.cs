@@ -1029,11 +1029,10 @@ internal static class RevitNativeToolDispatcher
                     connectorInventoryTruncated = true;
                     break;
                 }
-                XYZ originMm = UnitUtils.ConvertFromInternalUnits(1, UnitTypeId.Millimeters) * XYZ.Zero;
-                originMm = new XYZ(
-                    UnitUtils.ConvertFromInternalUnits(connector.Origin.X, UnitTypeId.Feet) * 304.8,
-                    UnitUtils.ConvertFromInternalUnits(connector.Origin.Y, UnitTypeId.Feet) * 304.8,
-                    UnitUtils.ConvertFromInternalUnits(connector.Origin.Z, UnitTypeId.Feet) * 304.8);
+                XYZ originMm = new XYZ(
+                    UnitUtils.ConvertFromInternalUnits(connector.Origin.X, UnitTypeId.Millimeters),
+                    UnitUtils.ConvertFromInternalUnits(connector.Origin.Y, UnitTypeId.Millimeters),
+                    UnitUtils.ConvertFromInternalUnits(connector.Origin.Z, UnitTypeId.Millimeters));
                 XYZ basisZ = connector.CoordinateSystem.BasisZ.Normalize();
                 mepConnectorInventory.Add(new
                 {
@@ -1723,6 +1722,19 @@ internal static class RevitNativeToolDispatcher
                     throw new InvalidOperationException(
                         "Revit retained unverified MEP route or fitting elements after cleanup: " +
                         string.Join(", ", remainingIds.Select(id => id.ToString())));
+                // A failed post-commit receipt must not leave equipment attached
+                // to deleted route geometry. The endpoint connectors were proven
+                // unconnected before mutation, so both must be open again.
+                if (hasStartConnection)
+                {
+                    _ = ResolveMepEndpointConnector(
+                        document, startConnectionDescriptor, routeKind,
+                        internalPoints[0], internalPoints[1], requireUnconnected: true);
+                    _ = ResolveMepEndpointConnector(
+                        document, endConnectionDescriptor, routeKind,
+                        internalPoints[internalPoints.Count - 1],
+                        internalPoints[internalPoints.Count - 2], requireUnconnected: true);
+                }
             }
             catch (Exception cleanupError)
             {
