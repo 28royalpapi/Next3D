@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -936,6 +937,8 @@ public partial class MainWindow : Window
         ViewportPoint Center);
 
     private string? _selectedNativeObjectId;
+    private string? _selectedNativeHostId;
+    private string? _selectedNativeDocumentId;
 
     private void NativeViewportSurface_SizeChanged(object sender, SizeChangedEventArgs e)
         => RefreshNativeViewport();
@@ -981,6 +984,14 @@ public partial class MainWindow : Window
         string documentId = ReadSnapshotString(root, "document_id");
         string hostVersion = ReadSnapshotString(root, "host_version");
         string sessionId = ReadSnapshotString(root, "session_id");
+        if (!string.Equals(_selectedNativeHostId, hostId, StringComparison.Ordinal) ||
+            !string.Equals(_selectedNativeDocumentId, documentId, StringComparison.Ordinal))
+        {
+            _selectedNativeObjectId = null;
+            _selectedNativeHostId = null;
+            _selectedNativeDocumentId = null;
+            _assistant?.ClearNativeSelectionContext();
+        }
         double mmPerUnit = root.TryGetProperty("millimeters_per_unit", out JsonElement unitNode)
             ? unitNode.GetDouble() : 1.0;
         if (!double.IsFinite(mmPerUnit) || mmPerUnit <= 0)
@@ -1095,7 +1106,9 @@ public partial class MainWindow : Window
 
         foreach (ViewportPrimitive primitive in primitives)
         {
-            bool selected = string.Equals(_selectedNativeObjectId, primitive.NativeObjectId, StringComparison.Ordinal);
+            bool selected = string.Equals(_selectedNativeObjectId, primitive.NativeObjectId, StringComparison.Ordinal) &&
+                    string.Equals(_selectedNativeHostId, hostId, StringComparison.Ordinal) &&
+                    string.Equals(_selectedNativeDocumentId, documentId, StringComparison.Ordinal);
             Brush stroke = selected ? Brushes.White : Brushes.LightSkyBlue;
             if (primitive.GeometryType == "polyline")
             {
@@ -1179,6 +1192,8 @@ public partial class MainWindow : Window
         string documentId = ReadSnapshotString(root, "document_id");
         string sessionId = ReadSnapshotString(root, "session_id");
         string hostVersion = ReadSnapshotString(root, "host_version");
+        _selectedNativeHostId = hostId;
+        _selectedNativeDocumentId = documentId;
         string nativeType = "";
         string label = "";
         if (root.TryGetProperty("objects", out JsonElement objects) && objects.ValueKind == JsonValueKind.Array)
