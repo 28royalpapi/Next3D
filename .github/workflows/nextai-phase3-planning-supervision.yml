@@ -20,6 +20,9 @@ on:
       - "training/nextai/operator_phase3/**"
       - "training/nextai/operator_phase2/operator_step_curriculum.v1.json"
       - "tests/nextai/test_phase3_action_plan_dataset.py"
+      - "tests/nextai/test_phase3_structural_orchestration.py"
+      - "tests/nextai/test_phase3_structural_calculation_result.py"
+      - "tests/nextai/test_phase3_30000_candidate.py"
       - "tests/nextai/test_phase3_amatect_plan_extraction.py"
       - ".github/workflows/nextai-phase3-planning-supervision.yml"
   workflow_dispatch:
