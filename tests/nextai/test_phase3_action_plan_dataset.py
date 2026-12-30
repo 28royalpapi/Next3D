@@ -745,6 +745,9 @@ class ActionPlanDatasetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             self.create_valid_source_dataset(root)
+            # The shared fixture writes a placeholder PASS manifest for validator tests.
+            # Exercise the write-once builder from a clean output directory instead.
+            (root / "dataset_manifest.json").unlink()
             with self.assertRaises(ValueError):
                 build_manifest(root)
             self.assertFalse((root / "dataset_manifest.json").exists())
