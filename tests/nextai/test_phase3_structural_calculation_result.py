@@ -315,6 +315,47 @@ class StructuralCalculationResultTests(unittest.TestCase):
         self.assertFalse(validated["native_execution_authorized"])
         self.assertFalse(validated["local_structural_calculation_performed"])
 
+    def test_framed_roof_requires_external_member_stability_and_connection_outputs(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        truss = result["member_results"][2]
+        self.assertEqual(truss["element_type"], "roof_truss")
+        self.assertIsNone(truss["reinforcement_detailing"])
+        self.assertIsNotNone(truss["connection_detailing"])
+        validated = validate_structural_calculation_result(result, request)
+        self.assertEqual(validated["status"], "PASS")
+
+        result["member_results"][2]["connection_detailing"] = None
+        with self.assertRaisesRegex(ValueError, "framed roof member requires external connection"):
+            validate_structural_calculation_result(result, request)
+
+    def test_framed_roof_without_deflection_or_stability_check_is_rejected(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["member_results"][2]["design_checks"] = [
+            check for check in result["member_results"][2]["design_checks"]
+            if "deflection" not in check["description"].lower()
+        ]
+        with self.assertRaisesRegex(ValueError, "deflection/serviceability"):
+            validate_structural_calculation_result(result, request)
+
+        result = result_fixture(request)
+        result["member_results"][2]["design_checks"] = [
+            check for check in result["member_results"][2]["design_checks"]
+            if "resistance" not in check["description"].lower()
+            and "stability" not in check["description"].lower()
+            and "buckling" not in check["description"].lower()
+        ]
+        with self.assertRaisesRegex(ValueError, "resistance/stability"):
+            validate_structural_calculation_result(result, request)
+
+    def test_external_roof_classification_must_match_the_request(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["roof_system"]["system_type"] = "timber_truss"
+        with self.assertRaisesRegex(ValueError, "roof-system classification/provenance differs"):
+            validate_structural_calculation_result(result, request)
+
     def test_missing_requested_member_result_is_rejected(self):
         request = request_fixture()
         result = result_fixture(request)
