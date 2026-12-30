@@ -1357,6 +1357,16 @@ jobs:
               throw "AutoCAD MEP inspection-only preflight failed: $($autocadResponse.result.structuredContent | ConvertTo-Json -Depth 20 -Compress)"
             }
             $autocadPlan = $autocadResponse.result.structuredContent
+            Write-Host ("NEXTAI_AUTOCAD_INSPECTION_ONLY_MEP_DIAGNOSTIC=" + (@{
+              host = $autocadPlan.host
+              live_tools = @($autocadPlan.mep.live_tools)
+              available = $autocadPlan.mep.available
+              status = $autocadPlan.mep.status
+              required_native_tool_id = $autocadPlan.mep.required_native_tool_id
+              required_native_tool_available = $autocadPlan.mep.required_native_tool_available
+              execution_units = @($autocadPlan.mep.execution_units)
+              fixture_tools = @($autocadStatus.available_native_tools)
+            } | ConvertTo-Json -Depth 25 -Compress))
             if ($autocadPlan.host -ne "autocad" -or
                 $autocadPlan.mep.live_tools.Count -ne 1 -or
                 $autocadPlan.mep.live_tools[0].tool_id -ne "autocad.inspect_mep" -or
