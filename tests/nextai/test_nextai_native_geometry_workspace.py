@@ -124,14 +124,19 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("ExecuteBimCraftDesktopShow", self.bimcraft)
         self.assertIn("selected_native_object_ids = selectedIds", self.bimcraft)
         self.assertIn("bimcraft:desktop_context:project:", self.bimcraft)
-        self.assertIn("The active BIMCraft project changed while native desktop selection was being applied", self.bimcraft)
+        self.assertIn("The active BIMCraft project changed while desktop_show was navigating or selecting.", self.bimcraft)
         self.assertNotIn("GUI selection not exposed by MCP", self.window)
         self.assertIn("native desktop selection verified", self.window)
 
     def test_bimcraft_desktop_show_is_a_live_approval_gated_native_tool(self):
         self.assertIn('foreach (string name in new[] { "desktop_context", "desktop_show"', self.bimcraft)
         self.assertIn('tool_id = "bimcraft." + name', self.bimcraft)
-        self.assertIn('DescribeTool', self.bimcraft)
+        # BIMCraft's MCP tools/list response is the authoritative live schema source.
+        self.assertIn('TryGetProperty("inputSchema"', self.bimcraft)
+        self.assertIn("HostHandoffStore.ComputeSchemaHash(schema)", self.bimcraft)
+        self.assertIn("BuildLiveNativeTools()", self.bimcraft)
+        self.assertIn("read_only = readOnly.Contains(name)", self.bimcraft)
+        self.assertIn("PublishApprovedNativeAction", self.window)
         self.assertIn('user_permission = "File > Settings > Agents > Let agents move my view"', self.bimcraft)
         self.assertIn('CallTool("desktop_show", arguments.Clone())', self.bimcraft)
         self.assertIn("model_geometry_changed = false", self.bimcraft)
