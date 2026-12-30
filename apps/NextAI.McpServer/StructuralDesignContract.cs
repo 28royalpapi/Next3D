@@ -702,8 +702,20 @@ internal static class StructuralDesignContract
                     progress < 0 || progress > 100)
                     throw new InvalidOperationException(pair.Key + ": progress_percent must be between 0 and 100.");
             }
+            var progressUpdated = Text(activity, "progress_updated_at_utc");
+            if (progress > 0 && string.IsNullOrWhiteSpace(progressUpdated))
+                throw new InvalidOperationException(pair.Key + ": non-zero progress requires progress_updated_at_utc.");
+            if (!string.IsNullOrWhiteSpace(progressUpdated))
+            {
+                var explicitlyUtc = progressUpdated.EndsWith("Z", StringComparison.OrdinalIgnoreCase) ||
+                                    progressUpdated.EndsWith("+00:00", StringComparison.Ordinal);
+                if (!explicitlyUtc ||
+                    !DateTimeOffset.TryParse(progressUpdated, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedProgressTime) ||
+                    parsedProgressTime.Offset != TimeSpan.Zero)
+                    throw new InvalidOperationException(pair.Key + ": progress_updated_at_utc must be an explicit ISO 8601 UTC timestamp.");
+            }
             progressById[pair.Key] = progress;
-            progressUpdatedById[pair.Key] = Text(activity, "progress_updated_at_utc");
+            progressUpdatedById[pair.Key] = progressUpdated;
 
             var rawDuration = Math.Ceiling(quantity / (count * perPerson));
             if (!double.IsFinite(rawDuration) || rawDuration < 1 || rawDuration > 100000)

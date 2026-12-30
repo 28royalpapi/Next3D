@@ -101,6 +101,8 @@ def validate_scene_manifest(manifest: Mapping[str, Any], root: Path) -> list[str
             if status is not None and status != expected_status:
                 errors.append(f"activities[{i}].progress_status does not match progress_percent")
         progress_updated = activity.get("progress_updated_at_utc")
+        if progress > 0 and progress_updated is None:
+            errors.append(f"activities[{i}].progress_updated_at_utc is required when progress_percent is non-zero")
         if progress_updated is not None:
             if not isinstance(progress_updated, str) or not progress_updated.strip():
                 errors.append(f"activities[{i}].progress_updated_at_utc must be a UTC date-time string")

@@ -407,7 +407,7 @@ jobs:
             params = @{ name = "nextai.build_structural_sheet_register"; arguments = @{ design_brief_json = "{}" } }
           } | ConvertTo-Json -Depth 30 -Compress
           $messages += $structuralSheetsCall
-          $structuralScheduleJson = '{"resource_availability":{"crew_counts":{"PLANT-OP":2},"equipment_counts":{"excavator-1":1}},"activities":[{"activity_id":"exc","name":"Excavation","quantity":100,"production_role":"PLANT-OP","role_productivity_per_person_day":{"PLANT-OP":50},"crew_counts":{"PLANT-OP":2},"predecessors":[],"native_element_ids":["native-exc-1"],"equipment_ids":["excavator-1"],"progress_percent":100},{"activity_id":"load","name":"Load and cart away","quantity":50,"production_role":"PLANT-OP","role_productivity_per_person_day":{"PLANT-OP":50},"crew_counts":{"PLANT-OP":1},"predecessors":[],"native_element_ids":["native-load-1"],"equipment_ids":["excavator-1"],"progress_percent":35,"progress_updated_at_utc":"2026-12-30T15:00:00Z"}]}'
+          $structuralScheduleJson = '{"resource_availability":{"crew_counts":{"PLANT-OP":2},"equipment_counts":{"excavator-1":1}},"activities":[{"activity_id":"exc","name":"Excavation","quantity":100,"production_role":"PLANT-OP","role_productivity_per_person_day":{"PLANT-OP":50},"crew_counts":{"PLANT-OP":2},"predecessors":[],"native_element_ids":["native-exc-1"],"equipment_ids":["excavator-1"],"progress_percent":100,"progress_updated_at_utc":"2026-12-30T15:00:00Z"},{"activity_id":"load","name":"Load and cart away","quantity":50,"production_role":"PLANT-OP","role_productivity_per_person_day":{"PLANT-OP":50},"crew_counts":{"PLANT-OP":1},"predecessors":[],"native_element_ids":["native-load-1"],"equipment_ids":["excavator-1"],"progress_percent":35,"progress_updated_at_utc":"2026-12-30T15:00:00Z"}]}'
           $structuralScheduleCall = @{
             jsonrpc = "2.0"; id = 24; method = "tools/call"
             params = @{ name = "nextai.build_4d_construction_schedule"; arguments = @{ schedule_json = $structuralScheduleJson } }
@@ -551,10 +551,16 @@ jobs:
             params = @{ name = "nextai.prepare_structural_drawing_intent"; arguments = @{ host = "revit"; design_brief_json = $structuralBriefJson; candidate_json = $failedStructuralCandidateJson } }
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $failedStructuralDrawingCall
+          $invalidProgressSchedule = '{"activities":[{"activity_id":"bad-progress","name":"Bad progress timestamp","quantity":10,"production_role":"PLANT-OP","role_productivity_per_person_day":{"PLANT-OP":10},"crew_counts":{"PLANT-OP":1},"predecessors":[],"native_element_ids":["native-bad-progress"],"equipment_ids":[],"progress_percent":20,"progress_updated_at_utc":"2026-12-30T16:00:00+01:00"}]}'
+          $invalidProgressScheduleCall = @{
+            jsonrpc = "2.0"; id = 31; method = "tools/call"
+            params = @{ name = "nextai.build_4d_construction_schedule"; arguments = @{ schedule_json = $invalidProgressSchedule } }
+          } | ConvertTo-Json -Depth 30 -Compress
+          $messages += $invalidProgressScheduleCall
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 30) { throw "MCP stdio returned $($responses.Count) responses; expected 30 (notification has no response)." }
+          if ($responses.Count -ne 31) { throw "MCP stdio returned $($responses.Count) responses; expected 31 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -780,6 +786,10 @@ jobs:
             throw "NextAI allowed native drawing intent from a failed structural candidate."
           }
           Write-Host "NEXTAI_STRUCTURAL_FAILED_CHECK_BLOCKED=PASS"
+          if ($responses[30].id -ne 31 -or $responses[30].result.isError -ne $true) {
+            throw "NextAI accepted non-UTC construction progress timestamp."
+          }
+          Write-Host "NEXTAI_4D_PROGRESS_REQUIRES_EXPLICIT_UTC=PASS"
           Write-Host "NEXTAI_BUILDING_EXECUTION_PLAN_PREFLIGHT=PASS"
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
           Write-Host "NEXTAI_SKETCH_IMAGE_MCP_HANDOFF=PASS"

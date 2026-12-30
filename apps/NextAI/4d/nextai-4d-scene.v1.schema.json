@@ -153,7 +153,26 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "progress_percent": {
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "progress_percent"
+              ]
+            },
+            "then": {
+              "required": [
+                "progress_updated_at_utc"
+              ]
+            }
+          }
+        ]
       }
     },
     "render": {

@@ -728,3 +728,38 @@ Windows job steps:
 - The most recent inspected preflight receipt on a preceding source head was BLOCKED: dataset absent from the private Kaggle listing, no download or manifest inspection, no kernel push and no GPU training. Do not use GPU quota until a current receipt authorises submission.
 
 No structural design approval, construction issue, native rebar generation, installed-host acceptance or Kaggle GPU training is claimed by this addendum.
+
+
+---
+
+## Current product direction and implementation checkpoint — 30 December 2026
+
+**Current naming authority:** Next3D is the product and NextAI is its engineering system. Structural design and 4D construction are built into NextAI. The earlier ASTER name appears only in this historical handoff; it is not a product, separate app, model, service or top-level module. Do not reintroduce an ASTER namespace or create a second structural foundation model.
+
+Current locations:
+- Structural workflow implementation: `apps/NextAI.McpServer/StructuralDesignContract.cs`
+- MCP dispatch and tools: `apps/NextAI.McpServer/Program.cs`
+- Structural design and 4D product rules: `docs/next-ai/STRUCTURAL_DESIGN_AND_4D.md`
+- 4D Blender scene builder: `apps/NextAI/4d/build_4d_scene.py`
+- 4D schema and manifest tests: `apps/NextAI/4d/nextai-4d-scene.v1.schema.json`, `tests/nextai/test_nextai_4d_scene_contract.py`
+- Structural planning curriculum: `training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json`
+
+Current MCP tools:
+- `nextai.structural_workflow_contract`
+- `nextai.validate_structural_design_brief`
+- `nextai.validate_structural_calculation_candidate`
+- `nextai.prepare_structural_drawing_intent`
+- `nextai.build_structural_sheet_register`
+- `nextai.build_4d_construction_schedule`
+
+Structural validation is now stricter than the earlier checkpoint recorded above. Every required design check must be `reported_pass` and include an evidence reference. A `reported_fail`, `not_checked`, invalid disposition, or missing evidence blocks the candidate and native drawing intent. The external model remains unapproved and cannot certify or approve itself. The CI smoke exercises both the complete two-way slab route and a deliberate failed-flexure route, asserting that no drawing intent is permitted for the failed candidate.
+
+4D scheduling now supports optional deterministic capacity-limited earliest-feasible-start scheduling. The user must supply available crew counts and equipment capacities; NextAI does not guess resource availability. The method is a topological-order heuristic, not a globally optimized resource-constrained schedule. Activities preserve native element IDs and equipment assignments. Non-zero actual progress is user-reported, must carry an explicit UTC update timestamp, and is never inferred from planned dates. The Blender scene manifest validates progress/timestamps and the scene presents the active activity, assigned crews, plant and reported completion state.
+
+Exact implementation/CI checkpoint before the final timestamp-validation patch: `6cea3894eced786e7e71adca86ba224d73170433`.
+- NextAI native connector contract: run `52787008982`, success; both typed host/FreeCAD and Windows desktop + AutoCAD/Revit jobs succeeded. Windows smoke markers include `NEXTAI_STRUCTURAL_MCP_STRUCTURAL_AND_4D_CONTRACT=PASS` and `NEXTAI_STRUCTURAL_FAILED_CHECK_BLOCKED=PASS`.
+- Planning-supervision/trainer curriculum: run `52787008903`, success.
+- Blender 4D manifest contract: 9 tests passed, including GLB hash, duplicate binding/equipment, progress range/status and UTC timestamp validation.
+- Kaggle no-submit preflight: run `52787009021`, completed as a workflow but its receipt status was **BLOCKED**. The private Phase 3 dataset was not found in the Kaggle private dataset list and could not be verified as published/private. No dataset was downloaded, no kernel pushed and no GPU training started. Do not claim training success or spend quota until the dataset is visible and independently verified.
+
+Still not accepted: actual native structural-member and reinforcement creation in AutoCAD, Revit, FreeCAD and BIMCraft; real installed-app save/close/reopen receipts for structural drawings; installed Blender render and visual approval; independently verified numerical structural calculations; resource leveling beyond the documented heuristic. PR #25 remains open and draft.

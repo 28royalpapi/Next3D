@@ -72,6 +72,10 @@ class NextAI4DManifestTests(unittest.TestCase):
         self.manifest["activities"][0]["progress_status"] = "complete"
         self.assertTrue(any("progress_status" in error for error in scene.validate_scene_manifest(self.manifest, self.root)))
 
+    def test_nonzero_progress_requires_update_timestamp(self):
+        self.manifest["activities"][0].pop("progress_updated_at_utc")
+        self.assertTrue(any("is required when progress_percent" in error for error in scene.validate_scene_manifest(self.manifest, self.root)))
+
     def test_progress_timestamp_must_be_utc(self):
         self.manifest["activities"][0]["progress_updated_at_utc"] = "2026-12-30T15:00:00"
         self.assertTrue(any("progress_updated_at_utc" in error for error in scene.validate_scene_manifest(self.manifest, self.root)))
