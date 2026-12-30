@@ -97,8 +97,23 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         self.assertIn("MatchesNativeElementIdentity", self.bimcraft)
         self.assertIn("Let agents move my view", self.bimcraft)
         self.assertIn("native_desktop_selection", self.bimcraft)
-        self.assertNotIn("Gui.Selection", self.bimcraft)
+        self.assertIn('"desktop_context", "desktop_show", "inspect_model"', self.bimcraft)
+        self.assertIn('mcpName == "desktop_show"', self.bimcraft)
+        self.assertIn("ExecuteBimCraftDesktopShow", self.bimcraft)
+        self.assertIn("selected_native_object_ids = selectedIds", self.bimcraft)
+        self.assertIn("bimcraft:desktop_context:project:", self.bimcraft)
+        self.assertIn("The active BIMCraft project changed while native desktop selection was being applied", self.bimcraft)
+        self.assertNotIn("GUI selection not exposed by MCP", self.window)
         self.assertIn("native desktop selection verified", self.window)
+
+    def test_bimcraft_desktop_show_is_a_live_approval_gated_native_tool(self):
+        self.assertIn('foreach (string name in new[] { "desktop_context", "desktop_show"', self.bimcraft)
+        self.assertIn('tool_id = "bimcraft." + name', self.bimcraft)
+        self.assertIn('DescribeTool', self.bimcraft)
+        self.assertIn('user_permission = "File > Settings > Agents > Let agents move my view"', self.bimcraft)
+        self.assertIn('CallTool("desktop_show", arguments.Clone())', self.bimcraft)
+        self.assertIn("model_geometry_changed = false", self.bimcraft)
+        self.assertIn('permission_default = "off"', self.bimcraft)
 
     def test_workspace_renders_snapshots_in_plan_and_axonometric_projection(self):
         self.assertIn("NativeViewportSurface", self.xaml)
