@@ -18,6 +18,7 @@ REQUIRED_INPUTS = {
     "global_frame": {"grids", "storey_heights", "structural_system", "support_conditions", "load_cases", "load_combinations", "materials", "lateral_actions"},
     "slab": {"slab_role", "clear_spans_x_y", "support_edges", "continuity", "openings", "dead_loads", "live_loads", "load_combinations", "concrete_grade", "reinforcement_grade"},
     "beam": {"span_mm", "section_geometry", "support_conditions", "tributary_loads", "load_combinations", "concrete_grade", "reinforcement_grade"},
+    "roof_member": {"member_geometry", "material_specification", "support_conditions", "connection_conditions", "load_cases", "load_combinations"},
     "column": {"storey_height_mm", "unbraced_length_mm", "section_geometry", "end_restraints", "axial_loads", "moment_x", "moment_y", "load_combinations", "concrete_grade", "reinforcement_grade"},
     "foundation": {"support_reactions", "ground_model", "groundwater", "foundation_level", "foundation_type", "settlement_criteria", "geotechnical_report", "load_combinations"},
     "stair": {"rise_mm", "going_mm", "flight_width_mm", "landing_geometry", "support_conditions", "loads", "materials"},
@@ -30,6 +31,7 @@ REQUIRED_OUTPUTS = {
     "global_frame": {"analysis model and load path", "unit-bearing member actions/checks", "drift/stability checks", "member schedules and detailing"},
     "slab": {"unit-bearing flexural/shear effects and design checks", "reinforcement by required face and direction", "bar diameter/spacing/cover/anchorage/development/laps", "sections and bar schedule"},
     "beam": {"unit-bearing flexure/shear/torsion checks as applicable", "top/bottom longitudinal bars", "stirrups or shear links", "anchorage/development and beam schedule"},
+    "roof_member": {"unit-bearing member resistance and stability checks", "deflection/serviceability checks", "connection/joint design and detailing", "member schedule and fabrication/erection details"},
     "column": {"unit-bearing axial/biaxial moment checks", "longitudinal bars", "ties/links and spacing", "splice/lap zones and column schedule"},
     "foundation": {"bearing and settlement checks", "stability checks as applicable", "foundation reinforcement and sections"},
     "stair": {"flight/landing design checks", "reinforcement or member schedule", "sections and anchorage"},
@@ -48,6 +50,7 @@ SCOPE_TO_TYPES = {
     "global_frame": {"beam", "column", "structural_wall", "bracing", "ground_bearing_slab", "suspended_floor_slab", "roof_slab", "foundation"},
     "slab": SLAB_TYPES,
     "beam": {"beam"},
+    "roof_member": {"roof_truss", "rafter", "purlin", "roof_bracing"},
     "column": {"column"},
     "foundation": {"foundation"},
     "stair": {"stair"},
@@ -232,6 +235,20 @@ def validate_structural_calculation_request(
         _fail("roof system type is unsupported or unresolved: " + roof_type)
     if not expected_roof_sheets.issubset(set(roof["source_sheet_types"])):
         _fail("roof-system drawing sheets do not match the identified structural roof type")
+    for roof_member_id in roof_members:
+        member_type = elements[roof_member_id]["element_type"]
+        expected_scope = "beam" if member_type == "beam" else "roof_member"
+        matching_scopes = {
+            calculation["scope"]
+            for calculation in request["requested_calculations"]
+            if roof_member_id in calculation["element_ids"]
+        }
+        if expected_scope not in matching_scopes:
+            _fail(
+                "roof member " + roof_member_id + " must have an external calculation under scope "
+                + expected_scope
+            )
+
     if roof_type == "reinforced_concrete_roof_slab":
         if not roof_slab_ids or roof_members != roof_slab_ids or roof_element_types != {"roof_slab"}:
             _fail("reinforced concrete roof-slab system must map exactly to the explicit roof_slab_ids")
