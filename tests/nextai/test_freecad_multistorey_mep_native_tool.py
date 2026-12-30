@@ -10,8 +10,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 DISPATCHER_PATH = ROOT / "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py"
 BUILDER_PATH = ROOT / "adapters/freecad/NextAIWorkbench/mep_native_builder.py"
-if str(BUILDER_PATH.parent) not in sys.path:
-    sys.path.insert(0, str(BUILDER_PATH.parent))
+for import_root in (ROOT / "adapters" / "universal-host", BUILDER_PATH.parent):
+    if str(import_root) not in sys.path:
+        sys.path.insert(0, str(import_root))
 
 SPEC = importlib.util.spec_from_file_location("nextai_freecad_native_dispatcher", DISPATCHER_PATH)
 DISPATCHER = importlib.util.module_from_spec(SPEC)
@@ -201,7 +202,7 @@ class FreeCADMultiStoreyMepNativeToolTests(unittest.TestCase):
         self.assertIn('_add_text_property(text, "NextAILevelId"', self.builder_source)
         self.assertIn('_add_text_property(wire, "NextAILevelId"', self.builder_source)
         self.assertIn('_add_text_property(title, "NextAILevelId"', self.builder_source)
-        self.assertIn('_add_text_property(title, "NextAIDiscipline"', self.builder_source)
+        self.assertIn('title, "NextAIDiscipline", ",".join(drawing["services"])', self.builder_source)
 
     def test_mep_schematic_rejects_undeclared_discipline_and_zero_length_route(self):
         module_spec = importlib.util.spec_from_file_location("nextai_freecad_mep_native_builder_test", BUILDER_PATH)
