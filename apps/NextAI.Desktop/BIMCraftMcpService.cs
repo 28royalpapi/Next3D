@@ -2061,29 +2061,7 @@ public sealed class BIMCraftMcpService : IDisposable
                 {
                     geometry = new { type = "point", point = roomPoint, marker_kind = "room_location_point" };
                 }
-                else if (TryGeometryPath(geometrySource, out double[][] points, out bool closed))
-                {
-                    geometry = new { type = "polyline", closed, points };
-                }
-                else if (TryGeometryBounds(geometrySource, out double[] min, out double[] max))
-                {
-                    geometry = new { type = "bounds", min, max };
-                }
-                else if (GeometryText(node, "category") is "door" or "window" &&
-                    node.TryGetProperty("at", out JsonElement insertionNode) &&
-                    TryGeometryPoint(insertionNode, out double[] insertionPoint))
-                {
-                    // BIMCraft exposes a real insertion coordinate for openings, not their full wall-hosted solid.
-                    // Keep it as a point marker; never fabricate a door/window rectangle from width and height alone.
-                    geometry = new { type = "point", point = insertionPoint, marker_kind = "native_insertion_point" };
-                }
-                else if (TryGeometryBounds(node, out min, out max))
-                {
-                    geometry = new { type = "bounds", min, max };
-                }
-
-                if (geometry is null &&
-                    string.Equals(nativeCategory, "stair", StringComparison.OrdinalIgnoreCase) &&
+                else if (string.Equals(nativeCategory, "stair", StringComparison.OrdinalIgnoreCase) &&
                     TryBimCraftStairRunAxes(geometrySource, out double[][][] nativeStairRuns))
                 {
                     int runIndex = 0;
@@ -2102,6 +2080,26 @@ public sealed class BIMCraftMcpService : IDisposable
                             geometry = new { type = "polyline", closed = false, points = runAxis }
                         });
                     }
+                }
+                else if (TryGeometryPath(geometrySource, out double[][] points, out bool closed))
+                {
+                    geometry = new { type = "polyline", closed, points };
+                }
+                else if (TryGeometryBounds(geometrySource, out double[] min, out double[] max))
+                {
+                    geometry = new { type = "bounds", min, max };
+                }
+                else if ((GeometryText(node, "category") is "door" or "window") &&
+                    node.TryGetProperty("at", out JsonElement insertionNode) &&
+                    TryGeometryPoint(insertionNode, out double[] insertionPoint))
+                {
+                    // BIMCraft exposes a real insertion coordinate for openings, not their full wall-hosted solid.
+                    // Keep it as a point marker; never fabricate a door/window rectangle from width and height alone.
+                    geometry = new { type = "point", point = insertionPoint, marker_kind = "native_insertion_point" };
+                }
+                else if (TryGeometryBounds(node, out min, out max))
+                {
+                    geometry = new { type = "bounds", min, max };
                 }
 
                 if (geometry is not null)
