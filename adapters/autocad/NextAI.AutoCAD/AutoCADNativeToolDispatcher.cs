@@ -640,7 +640,6 @@ internal static class AutoCADNativeToolDispatcher
                     }
                     catch { }
                 }
-                else solid.Dispose();
                 throw;
             }
         }
