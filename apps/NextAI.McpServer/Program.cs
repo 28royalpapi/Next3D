@@ -1212,6 +1212,59 @@ internal static class Program
             ? null
             : live.FirstOrDefault(tool => string.Equals(
                 tool.ToolId, host + ".create_mep_schematic", StringComparison.Ordinal));
+        NativeToolInfo? revitMepRouteTool = host == "revit"
+            ? live.FirstOrDefault(tool => string.Equals(
+                tool.ToolId, "revit.create_mep_route", StringComparison.Ordinal))
+            : null;
+        NativeToolInfo? revitMepSegmentTool = host == "revit"
+            ? live.FirstOrDefault(tool => string.Equals(
+                tool.ToolId, "revit.create_mep_segment", StringComparison.Ordinal))
+            : null;
+        NativeToolInfo? revitMepTypeCatalogTool = host == "revit"
+            ? live.FirstOrDefault(tool => string.Equals(
+                tool.ToolId, "revit.inspect_mep_types", StringComparison.Ordinal))
+            : null;
+        object revitNativeRouteProfile = revitMepRouteTool is not null && revitMepSegmentTool is not null
+            ? (object)new
+            {
+                mode = "native_revit_mep_route_and_segment",
+                status = "native_pipe_duct_conduit_cable_tray_routes_implemented_in_code_live_acceptance_pending",
+                route_tool = DescribeLiveTool(revitMepRouteTool),
+                straight_segment_tool = DescribeLiveTool(revitMepSegmentTool),
+                project_type_catalogue_tool = revitMepTypeCatalogTool is null
+                    ? null : DescribeLiveTool(revitMepTypeCatalogTool),
+                supported_route_kinds = new
+                {
+                    plumbing = new[] { "pipe" },
+                    mechanical = new[] { "duct" },
+                    electrical = new[] { "conduit", "cable_tray" }
+                },
+                required_preflight = new[]
+                {
+                    "Inspect the active Revit project and resolve exact Level, PipeType/PipingSystemType, DuctType/MechanicalSystemType, ConduitType and CableTrayType ElementIds.",
+                    "Use confirmed route start/end/waypoints, units and floor datums; do not infer route coordinates from a schematic or screenshot.",
+                    "Choose one native route kind and one route action per approved storey/discipline.",
+                    "Require post-commit native element class, geometry, size, connector and fitting read-back before retaining a successful receipt."
+                },
+                approval_scope = "one separate user-approved route action per storey and discipline",
+                connector_and_elbow_readback_implemented_in_code = true,
+                cross_storey_network_graph_verified = false,
+                connected_to_external_equipment_verified = false,
+                engineering_sizing_verified = false,
+                clash_detection_verified = false,
+                code_compliance_verified = false,
+                installed_revit_version_acceptance = "pending"
+            }
+            : (object)new
+            {
+                mode = "unavailable",
+                status = "no_exact_live_revit_mep_route_and_segment_tool_pair",
+                route_tool_available = revitMepRouteTool is not null,
+                segment_tool_available = revitMepSegmentTool is not null,
+                project_type_catalogue_tool_available = revitMepTypeCatalogTool is not null,
+                cross_storey_network_graph_verified = false,
+                engineering_validation = "not_performed"
+            };
         NativeToolInfo? freecadMultiStoreyMepTool = host == "freecad"
             ? live.FirstOrDefault(tool => string.Equals(
                 tool.ToolId, "freecad.create_multistorey_mep_sheets", StringComparison.Ordinal))
@@ -1479,6 +1532,11 @@ internal static class Program
                         : mepSchematicTool is null ? null : DescribeLiveTool(mepSchematicTool),
                 freecad_multi_storey_tool_available = freecadMultiStoreyMepTool is not null,
                 execution_profile = mepExecutionProfile,
+                native_route_profile = host == "revit" ? revitNativeRouteProfile : null,
+                native_route_tools = host == "revit"
+                    ? new[] { revitMepRouteTool, revitMepSegmentTool }
+                        .Where(tool => tool is not null).Select(tool => DescribeLiveTool(tool!)).ToArray()
+                    : Array.Empty<object>(),
                 bimcraft_command_coverage = bimCraftMepCoverage,
                 available = requestedMep.Length > 0 && (host == "bimcraft"
                     ? bimCraftMepExecutionReady && bimCraftExecuteTool is not null
