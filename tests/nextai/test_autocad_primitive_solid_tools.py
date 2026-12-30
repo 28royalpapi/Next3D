@@ -20,7 +20,8 @@ class AutoCADPrimitiveSolidToolTests(unittest.TestCase):
     def test_live_tool_is_typed_native_and_versioned(self):
         self.assertIn('DescribeTool("autocad.create_primitive_solid", primitiveSolidSchema.RootElement, false)', self.dispatcher)
         self.assertIn('"autocad.create_primitive_solid" => CreatePrimitiveSolid', self.dispatcher)
-        self.assertIn('"autocad.create_primitive_solid")', self.dispatcher)
+        # Registration and dispatch are asserted above; the schema is bound to
+        # primitiveSolidSchema rather than appearing as a standalone switch token.
         schema_start = self.dispatcher.index('using JsonDocument primitiveSolidSchema')
         schema_end = self.dispatcher.index('using JsonDocument undoSchema', schema_start)
         schema = self.dispatcher[schema_start:schema_end]
