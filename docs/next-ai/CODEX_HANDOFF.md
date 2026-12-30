@@ -229,3 +229,94 @@ This is the newest session checkpoint. Re-fetch PR #25 and exact-head checks bef
 4. Continue source work on complete same-building architecture/electrical/mechanical/ventilation/plumbing packages. Do not infer connected MEP topology from element counts, level alignment or a rendered floor view.
 5. Preserve the separation between `planning_supervision` and `native_execution_evidence`; neither this handoff update nor a green CI run changes native-application acceptance status.
 
+## Addendum — 30 December 2026, Windows matrix and planning-preflight checkpoint
+
+This addendum supersedes the older Windows and Kaggle status snapshots above. Refresh the PR head and exact-head Actions checks before relying on these statuses.
+
+### Source of truth
+
+- PR #25 remains **open / draft**; do not merge or mark ready.
+- Branch: `nextai-phase3-action-planning-20261228`
+- Latest code head at this checkpoint: `41bab3d6abb00c76937c4e400e6ff3f780c03352`
+- No local checkout/worktree was available to this remote repository session; the inspected state is the GitHub branch, PR and Actions state. Do not infer a local `git status`.
+
+### Windows standalone / native connector CI
+
+**The full Windows native connector job passed on exact head `41bab3d...`:**
+
+- Run: https://github.com/28royalpapi/Next3D/actions/runs/52729905895
+- Windows job: 163196541163 — **success**
+- Typed host action handoff + FreeCAD adapter syntax job: 163196540552 — **success**
+- Completed Windows steps:
+  - standalone NextAI desktop and shared gateway build — success
+  - local NextAI MCP server build — success
+  - MCP stdio initialization and live tool-discovery smoke — success
+  - AutoCAD 2027 native adapter compile — success
+  - Revit 2021 / net48 — success
+  - Revit 2022 / net48 — success
+  - Revit 2023 / net48 — success
+  - Revit 2024 / net48 — success
+  - Revit 2025 / net8 — success
+  - Revit 2025 / net10 — success
+  - Revit 2026 / net8 — success
+  - Revit 2026 / net10 — success
+  - Revit 2027 / net10 — success
+
+The Revit compatibility work in commits `8d7da239...`, `aa90930b...`, `e693af42...` and the later commits corrected the .NET Framework 4.8 API surface, moved multi-storey receipt state outside the transaction-group scope, switched footprint roof slope writes/read-back to the legacy-safe accessor methods, and made the shared ordinal string search compatible with net48. The stair edit scope now uses `RollBackOnFailureStairPreprocessor`: any failure message, including a warning, returns `ProceedWithRollBack`; the code does not delete or auto-dismiss the warning. The test asserts this fail-closed behaviour.
+
+Recent supporting commits include:
+- `8d7da2399da62e4ee1a3cf4993b490fc5c9277dc` — Revit .NET Framework 4.8 compatibility.
+- `aa90930b4e04644d65dd5eca34fe002288dd7729` — multi-storey receipt scope and legacy roof API accessors.
+- `e693af42d56a6dcec9453ebc61894828dcd9462e` — Revit 2021 shared API and receipt compatibility guards.
+- `33e96d7d4ec6c920e3a5d5e06b51e11d34e43e7a` — net48-compatible ordinal matching.
+- `41bab3d6abb00c76937c4e400e6ff3f780c03352` — roll back stair edit scopes on any failure message.
+
+This is source compilation and MCP smoke evidence only. **It is not** installed Revit/AutoCAD GUI acceptance, and it does not prove native create/edit/undo/save/close/reopen acceptance in the actual applications.
+
+### CI and test status on exact head
+
+- Native connector workflow: Windows job and typed host/FreeCAD job succeeded in run 52729905895.
+- Planning-supervision and trainer curriculum validation: [run 52729913069](https://github.com/28royalpapi/Next3D/actions/runs/52729913069) — success.
+- Live UI capture contract: [run 52729912930](https://github.com/28royalpapi/Next3D/actions/runs/52729912930) — Windows and Ubuntu jobs both succeeded. This verifies the read-only UI capture contract only, not native application acceptance.
+- buildingSMART Duplex four-model source audit: [run 52729912940](https://github.com/28royalpapi/Next3D/actions/runs/52729912940) — success.
+- buildingSMART Duplex discipline-separated review views: [run 52729912992](https://github.com/28royalpapi/Next3D/actions/runs/52729912992) — success.
+- BIMpedia Clinic source audit: [run 52729913006](https://github.com/28royalpapi/Next3D/actions/runs/52729913006) — success.
+- VTT BIM4LCA archive index: [run 52729912957](https://github.com/28royalpapi/Next3D/actions/runs/52729912957) — success.
+- Pinned IFC source audit [run 52729913018](https://github.com/28royalpapi/Next3D/actions/runs/52729913018), WBDG audit [run 52729913038](https://github.com/28royalpapi/Next3D/actions/runs/52729913038), and West Riverside review [run 52729913046](https://github.com/28royalpapi/Next3D/actions/runs/52729913046) were still running at the last observation. Re-query; do not treat their output as reviewed admission.
+
+### Phase 3 planning dataset and Kaggle gate
+
+- The 6,000-step Phase 3 target is explicitly **planning_supervision**. Native execution evidence is a separate training/acceptance class; the planning corpus must not fabricate native execution receipts.
+- Kernel metadata and notebook attach both:
+  1. `habeeblateef/nextai-phase2-final-adapter-verified-20261228` (verified Phase 2 lineage)
+  2. `habeeblateef/nextai-phase3-planning-supervision-6000` (separate Phase 3 planning dataset)
+- New helper: `training/nextai/operator_phase3/phase3_kaggle_preflight.py`; tests: `tests/nextai/test_phase3_kaggle_preflight.py`; workflow: `.github/workflows/nextai-phase3-kaggle-preflight.yml`.
+- The helper distinguishes planning-supervision from native-execution evidence and checks the exact two source bindings, private/T4 metadata, planning manifest evidence class, full coverage, exact 2,400/298/298 splits, immutability, split hashes, one-manifest rule, manifest SHA sidecar and split-file SHA integrity. It runs the existing independent full manifest verifier after downloading the actual private Phase 3 dataset. Amatect rights and human-review checks are conditional on Amatect records actually being present in the corpus.
+- Preflight run: [52729913013](https://github.com/28royalpapi/Next3D/actions/runs/52729913013), artifact [18232800358](https://github.com/28royalpapi/Next3D/actions/runs/52729913013/artifacts/18232800358). Workflow completed successfully, but the receipt is **BLOCKED**:
+  - Kaggle authentication: success.
+  - Phase 3 dataset private-list verification: false.
+  - Phase 3 dataset downloaded: false.
+  - No manifest was inspected.
+  - Blockers: `PHASE3_DATASET_NOT_FOUND_IN_KAGGLE_MYPRIVATE_LIST` and `PHASE3_DATASET_NOT_VERIFIED_AS_PUBLISHED_AND_PRIVATE`.
+  - `training_submission_allowed=false`; `training_kernel_push_attempted=false`; `gpu_training_started=false`.
+  - Target remains 6,000 additional Phase 3 steps and 22,000 cumulative steps including the verified prior lineage.
+
+**Do not push the kernel or consume T4 time.** The planning corpus still needs to be assembled/reviewed to the exact manifest contract, and the Phase 3 private Kaggle dataset must exist and be attached. A successful no-submit preflight workflow is not a PASS receipt and is not a training submission.
+
+### Product acceptance and major remaining engineering work
+
+- Installed-app acceptance remains outstanding for AutoCAD, Revit, FreeCAD and BIMCraft. Each needs actual app launch, live tool/schema discovery, native geometry creation/edit/selection, undo, native read-back, save/close/reopen and a versioned evidence receipt.
+- The Revit code includes a native 3D StairEditScope path with straight/dog-leg runs, automatic landing, fail-closed rollback and post-commit ID/geometry read-back. It has compiled against the listed API packages, but no real Revit host execution/save-reopen acceptance is recorded.
+- FreeCAD has multi-storey floor/slab/opening/stair/roof build paths and native Part geometry. Actual FreeCAD desktop acceptance remains unproven.
+- MEP implementation is not yet a complete, coordinated building network across all hosts. Revit routed elements can connect internally through supported elbows, but the current contract explicitly does not claim equipment/building network integration, calculations, clash analysis or code compliance. AutoCAD's MEP path remains per-storey. Do not relabel schematic sheets or aligned IFC elements as a connected coordinated network.
+- buildingSMART Duplex and BIMpedia Clinic source audits are useful partial sources; neither has established a complete, connected same-building eight-sheet architecture/electrical/HVAC/plumbing reference package. Preserve those admission limits.
+- Do not claim any four-host acceptance, full Phase 3 corpus, immutable manifest, Kaggle publication or training completion without the separate evidence.
+
+### Next actions
+
+1. Continue from the latest PR head and refresh exact-head checks.
+2. Complete remaining pinned IFC, WBDG and West Riverside source audits and independently review their discipline views. Keep their candidate/admission states explicit.
+3. Publish/attach the separate private Phase 3 planning dataset, generate the exact immutable 2,400/298/298 manifest and SHA sidecars, and pass independent validation before any explicit submission step.
+4. Begin separately receipted GUI acceptance in AutoCAD, Revit, FreeCAD and BIMCraft; do not substitute CI compilation or UI observation tests.
+5. Continue real coordinated multi-storey MEP execution, especially across host-specific native objects, connector relationships, read-back and clash/clearance checks.
+
