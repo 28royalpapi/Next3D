@@ -571,10 +571,16 @@ internal static class Program
                     undoable = command.Undoable,
                     parameter_description = command.Parameters,
                     typed_parameter_schema_available = typedParameters,
+                    nextai_local_parameter_contract_available =
+                        BimCraftMepCommandContracts.LiveContractCompatible(
+                            command.Parameters, command.RegistrationKind, command.Undoable == true, command.CommandId),
+                    nextai_native_route_eligible = nativeEdit && undoable &&
+                        BimCraftMepCommandContracts.LiveContractCompatible(
+                            command.Parameters, command.RegistrationKind, command.Undoable == true, command.CommandId),
                     direct_typed_execution_ready = nativeEdit && undoable && typedParameters
                 };
             }).ToArray();
-            bool executable = described.Any(command => command.direct_typed_execution_ready);
+            bool executable = described.Any(command => command.nextai_native_route_eligible);
             return new
             {
                 discipline,
@@ -1021,7 +1027,9 @@ internal static class Program
         {
             mepExecutionProfile = new
             {
-                mode = "live_native_command_catalogue",
+                mode = bimCraftMepExecutionReady
+                    ? "nextai_locally_typed_bimcraft_native_mep_route_contracts"
+                    : "live_native_command_catalogue",
                 status = bimCraftMepExecutionReady
                     ? "all_requested_disciplines_have_nextai_source_pinned_parameter_contracts_and_live_undoable_commands_but_coordination_not_verified"
                     : bimCraftMepAllDisciplinesFound
@@ -1035,11 +1043,17 @@ internal static class Program
                 local_parameter_contract_version = BimCraftMepCommandContracts.ContractVersion,
                 local_parameter_contract_source_commit = BimCraftMepCommandContracts.UpstreamCommit,
                 native_server_publishes_per_command_json_schema = false,
+                local_contract_validation_before_dry_run = bimCraftMepExecutionReady,
+                                execution_scope = "one_storey_per_discipline_native_route",
                 generic_execute_tool = bimCraftExecuteTool is null ? null : DescribeLiveTool(bimCraftExecuteTool),
                 discipline_coverage = bimCraftMepCoverage,
                 coordinated_same_building_execution_verified = false,
                 connected_engineering_systems_verified = false,
-                engineering_validation = "not_performed"
+                engineering_validation = "not_performed",
+                expected_level_discipline_unit_count = BuildMepExecutionUnits(
+                    host, model, requestedMep, multiStoreyMepRequested,
+                    mepSchematicTool, freecadMultiStoreyMepTool,
+                    bimCraftExecuteTool, bimCraftCommands, bimCraftMepExecutionReady).Length
             };
         }
         else if (host == "freecad" && multiStoreyMepRequested && freecadMultiStoreyMepTool is not null)
@@ -1276,7 +1290,18 @@ internal static class Program
                                     ? "bimcraft_execute_tool_unavailable"
                                     : "no_exact_live_host_mep_tool"
             },
-            sequence = host == "bimcraft" && requestedMep.Length > 0 && !bimCraftMepExecutionReady
+            sequence = host == "bimcraft" && requestedMep.Length > 0 && bimCraftMepExecutionReady
+                ? new[]
+                {
+                    "Resolve critical design inputs and confirm the exact service level, route points, system name, existing BIMCraft type and nominal size.",
+                    "Use the NextAI-local wire/duct/pipe parameter schemas pinned to the BIMCraft source revision; the BIMCraft server itself does not publish per-command JSON Schema.",
+                    "Prepare one route per requested discipline and storey, preserving the approved architectural level identity and millimetre coordinate system.",
+                    "Validate every command against the local schema and current live edit/undoable command description.",
+                    "Run the complete batch through BIMCraft's dry-run and atomic script validation before any model mutation.",
+                    "Execute only after local Windows approval; verify every native element ID and before/after model snapshot.",
+                    "Run BIMCraft network inspection after routes are created, but do not claim cross-level connected-system or engineering compliance without separate verification."
+                }
+                : host == "bimcraft" && requestedMep.Length > 0 && !bimCraftMepExecutionReady
                 ? new[]
                 {
                     "Resolve every unknown or assumed critical input.",
