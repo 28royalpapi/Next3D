@@ -66,8 +66,8 @@ def build_stair_flight_profile_points(
         raise StaircaseDesignError("A stair flight must have exactly one more riser than treads.")
     if tread_depth_mm <= 0 or riser_height_mm <= 0:
         raise StaircaseDesignError("Tread depth and riser height must be positive.")
-    if direction not in (-1, 1):
-        raise StaircaseDesignError("Stair flight direction must be -1 or 1.")
+    if isinstance(direction, bool) or not isinstance(direction, int) or direction not in (-1, 1):
+        raise StaircaseDesignError("Stair flight direction must be the integer -1 or 1.")
 
     points: list[tuple[float, float, float]] = [(float(x_mm), float(y_start_mm), float(z_start_mm))]
     for index in range(1, tread_count + 1):

@@ -71,6 +71,7 @@ class StaircaseGeometryContractTests(unittest.TestCase):
             dict(riser_count=8, tread_count=8),
             dict(riser_count=8, tread_count=6),
             dict(riser_count=8, tread_count=7, direction=0),
+            dict(riser_count=8, tread_count=7, direction=True),
         ):
             with self.subTest(kwargs=kwargs):
                 with self.assertRaises(StaircaseDesignError):
@@ -86,6 +87,8 @@ class StaircaseGeometryContractTests(unittest.TestCase):
         self.assertIn("riser_count=first_risers, tread_count=first_treads", source)
         self.assertIn("riser_count=second_risers, tread_count=second_treads", source)
         self.assertIn("landing_level_z - landing_thickness", source)
+        self.assertIn("sum(riser_counts) != int(option[\"riser_count\"])", source)
+        self.assertIn("sum(tread_counts) != expected_flight_treads", source)
         self.assertIn("stair_top_z - upper_floor_z", source)
         self.assertIn("first_flight_top_z - intermediate_floor_z", source)
 

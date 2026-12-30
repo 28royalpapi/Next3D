@@ -536,6 +536,11 @@ def _create_native_staircase(App, Part, doc, *, stair_spec: Mapping[str, Any],
         raise NativeBuildingError("The stair option must provide matching per-flight riser and tread counts.")
     if any(risers != treads + 1 for risers, treads in zip(riser_counts, tread_counts)):
         raise NativeBuildingError("Every native stair flight must have exactly one more riser than treads.")
+    if sum(riser_counts) != int(option["riser_count"]):
+        raise NativeBuildingError("Per-flight riser counts do not add up to the requested floor-to-floor rise.")
+    expected_flight_treads = int(option["going_count"]) - (len(riser_counts) - 1)
+    if sum(tread_counts) != expected_flight_treads:
+        raise NativeBuildingError("Per-flight tread counts do not reconcile with total goings and intermediate landings.")
 
     if stair_type == "straight":
         if len(riser_counts) != 1:
