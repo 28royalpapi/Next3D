@@ -1,0 +1,143 @@
+{
+  "schema_version": "nextai.bimcraft-mep-command-contracts.v1",
+  "contract_version": "1.0.0",
+  "evidence_class": "NEXTAI_LOCAL_TYPED_PARAMETER_CONTRACTS",
+  "upstream": {
+    "repository": "https://github.com/IPedrax/BIMCraft",
+    "commit": "e589172ce701d087185d8e83b665591dda675a1f",
+    "source_path": "crates/core/src/commands.rs",
+    "source_blob_sha": "37447828bb3406d58cce44bca7d2a7ed1172f559",
+    "semantics": "BIMCraft command parameters are documented as prose in list_commands. This registry is a version-pinned NextAI validation contract derived from the upstream command implementations; it is not claimed to be an upstream-published JSON Schema."
+  },
+  "safety": {
+    "required_live_registration_kind": "edit",
+    "required_live_undoable": true,
+    "required_live_command_id": true,
+    "required_generic_mcp_tool": "bimcraft.execute",
+    "required_generic_tool_schema_validation": true,
+    "dry_run_before_write": true,
+    "atomic_script_batch": true,
+    "before_after_model_inspection": true,
+    "native_object_ids_required_for_verified_receipt": true,
+    "engineering_sizing_or_code_compliance_claimed": false,
+    "cross_level_network_coordination_claimed": false
+  },
+  "coordinates": {
+    "units": "mm",
+    "two_dimensional": "points [[x,y], ...] require an explicit native level name.",
+    "three_dimensional": "points [[x,y,z], ...] use absolute model height and must not also specify level, offset, end_offset or slope.",
+    "mixed_point_dimensions_allowed": false,
+    "minimum_points": 2,
+    "maximum_points": 10000
+  },
+  "commands": {
+    "wire": {
+      "discipline": "electrical",
+      "upstream_parameters": "points, closed?, type?, level?, offset?, end_offset?, justify?, system?",
+      "required": ["points"],
+      "properties": {
+        "points": "array of 2D points only; [x,y] in mm",
+        "closed": "boolean",
+        "type": "optional existing BIMCraft wire type name",
+        "level": "required by NextAI for 2D routes",
+        "offset": "optional finite mm offset",
+        "end_offset": "optional finite endpoint elevation/offset; only with exactly two 2D points",
+        "justify": "top | centre | bottom",
+        "system": "optional electrical system name"
+      },
+      "parameter_schema": {
+        "type": "object",
+        "required": ["points"],
+        "properties": {
+          "points": {"type": "array", "minItems": 2, "maxItems": 10000, "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}},
+          "closed": {"type": "boolean"},
+          "type": {"type": "string", "minLength": 1, "maxLength": 200},
+          "level": {"type": "string", "minLength": 1, "maxLength": 200},
+          "offset": {"type": "number"},
+          "end_offset": {"type": "number"},
+          "justify": {"type": "string", "enum": ["top", "centre", "bottom"]},
+          "system": {"type": "string", "maxLength": 200}
+        },
+        "additionalProperties": false
+      }
+    },
+    "duct": {
+      "discipline": "mechanical",
+      "upstream_parameters": "points, closed?, type?, level?, offset?, end_offset?, justify?, system?, size?, roll?",
+      "required": ["points"],
+      "properties": {
+        "points": "array of 2D or 3D points in mm",
+        "closed": "boolean",
+        "type": "optional existing BIMCraft duct type name",
+        "level": "required by NextAI for 2D routes",
+        "offset": "optional finite mm offset",
+        "end_offset": "optional finite endpoint offset; only with exactly two 2D points",
+        "justify": "top | centre | bottom",
+        "system": "optional HVAC system name",
+        "size": "optional nominal-size text that BIMCraft can resolve against its live type",
+        "roll": "optional 0, 90, 180 or 270 degree orientation"
+      },
+      "parameter_schema": {
+        "type": "object",
+        "required": ["points"],
+        "properties": {
+          "points": {"type": "array", "minItems": 2, "maxItems": 10000, "items": {"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "number"}}},
+          "closed": {"type": "boolean"},
+          "type": {"type": "string", "minLength": 1, "maxLength": 200},
+          "level": {"type": "string", "minLength": 1, "maxLength": 200},
+          "offset": {"type": "number"},
+          "end_offset": {"type": "number"},
+          "justify": {"type": "string", "enum": ["top", "centre", "bottom"]},
+          "system": {"type": "string", "maxLength": 200},
+          "size": {"type": "string", "minLength": 1, "maxLength": 80},
+          "roll": {"type": "number", "enum": [0, 90, 180, 270]}
+        },
+        "additionalProperties": false
+      }
+    },
+    "pipe": {
+      "discipline": "plumbing",
+      "upstream_parameters": "points, closed?, type?, level?, offset?, end_offset?, slope?, justify?, system?, size?, slope_arrow?, follow?",
+      "required": ["points"],
+      "properties": {
+        "points": "array of 2D or 3D points in mm",
+        "closed": "boolean",
+        "type": "optional existing BIMCraft pipe type name",
+        "level": "required by NextAI for 2D routes",
+        "offset": "optional finite mm offset",
+        "end_offset": "optional finite end offset; only with one 2D segment",
+        "slope": "optional percentage from -100 to 100; only one 2D pipe segment and mutually exclusive with end_offset",
+        "justify": "top | centre | bottom",
+        "system": "optional plumbing system name",
+        "size": "optional nominal-size text resolved by BIMCraft",
+        "slope_arrow": "optional boolean",
+        "follow": "not enabled in this first typed NextAI contract; requires a separate host-geometry reference contract"
+      },
+      "parameter_schema": {
+        "type": "object",
+        "required": ["points"],
+        "properties": {
+          "points": {"type": "array", "minItems": 2, "maxItems": 10000, "items": {"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "number"}}},
+          "closed": {"type": "boolean"},
+          "type": {"type": "string", "minLength": 1, "maxLength": 200},
+          "level": {"type": "string", "minLength": 1, "maxLength": 200},
+          "offset": {"type": "number"},
+          "end_offset": {"type": "number"},
+          "slope": {"type": "number", "minimum": -100, "maximum": 100},
+          "justify": {"type": "string", "enum": ["top", "centre", "bottom"]},
+          "system": {"type": "string", "maxLength": 200},
+          "size": {"type": "string", "minLength": 1, "maxLength": 80},
+          "slope_arrow": {"type": "boolean"}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "limitations": [
+    "The schemas are authored and versioned by NextAI from the pinned BIMCraft implementation; they are not schemas returned by the BIMCraft MCP server.",
+    "Each route is an editable native run element, not proof of a connected or calculated electrical/HVAC/plumbing network.",
+    "The command contract does not size cables, ducts or pipes, choose protective devices, calculate loads, verify gradients beyond BIMCraft's command rules, perform clash detection or certify code compliance.",
+    "A multi-storey package still requires a separate explicit route per level and discipline, with building-space coordination reviewed before approval.",
+    "Only wire, duct and pipe geometry commands are covered in this first contract. Panels, circuits, equipment, cable sizing and network topology remain outside this route."
+  ]
+}
