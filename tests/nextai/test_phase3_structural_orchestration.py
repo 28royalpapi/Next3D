@@ -53,7 +53,7 @@ def base_request() -> dict:
         {
             "element_id": "BM-01",
             "element_type": "beam",
-            "level_id": "L00",
+            "level_id": "ROOF",
             "identification_status": "confirmed_from_source",
             "source_evidence": {
                 "drawing_id": "D-03",
@@ -83,9 +83,10 @@ def base_request() -> dict:
         "concrete_grade",
         "reinforcement_grade",
         "confirmed load schedule and combinations",
+        "span_mm", "section_geometry", "support_conditions", "tributary_loads",
     }
     return {
-        "schema_version": "nextai.phase3.structural-calculation-request.v2",
+        "schema_version": "nextai.phase3.structural-calculation-request.v3",
         "request_id": "REQ-BUNGALOW-001",
         "request_status": "requires_clarification",
         "project_context": {
@@ -151,6 +152,7 @@ def base_request() -> dict:
                 "missing_input_ids": [
                     "slab_role", "clear_spans_x_y", "support_edges", "continuity", "openings",
                     "dead_loads", "live_loads", "load_combinations", "concrete_grade", "reinforcement_grade",
+                    "span_mm", "section_geometry", "support_conditions", "tributary_loads",
                 ],
                 "required_outputs": [
                     "unit-bearing flexural/shear effects and design checks",
@@ -162,8 +164,35 @@ def base_request() -> dict:
                     "Confirm the slab support and ground preparation details.",
                     "Provide the project-selected structural code and load basis.",
                 ],
+            },
+            {
+                "calculation_id": "BEAM-BM-01",
+                "scope": "beam",
+                "element_ids": ["BM-01"],
+                "confirmed_inputs": [],
+                "request_inputs": [],
+                "missing_input_ids": [
+                    "span_mm", "section_geometry", "support_conditions", "tributary_loads",
+                    "load_combinations", "concrete_grade", "reinforcement_grade"
+                ],
+                "required_outputs": [
+                    "unit-bearing flexure/shear/torsion checks as applicable",
+                    "top/bottom longitudinal reinforcement and links/stirrups",
+                    "anchorage/development and beam schedule",
+                    "sections and bar schedule"
+                ],
+                "clarification_questions": ["Confirm source-backed roof beam span, supports, section and load take-down."]
             }
         ],
+        "roof_system": {
+            "system_type": "reinforced_concrete_beam_roof",
+            "roof_level_id": "ROOF",
+            "member_ids": ["BM-01"],
+            "source_sheet_types": ["structural_roof_framing_plan"],
+            "source_sheet_ids": ["S-S-02"],
+            "identification_status": "confirmed_from_source",
+            "notes": "Test fixture only: source drawing identifies a reinforced-concrete beam roof framing system."
+        },
         "external_provider": {"status": "not_selected", "provider_id": None, "model_id": None},
         "data_sharing_consent": {"status": "not_granted", "transmission_permitted": False},
         "missing_inputs": sorted(missing_inputs | {"complete source-backed load cases and combinations"}),
@@ -255,7 +284,7 @@ class StructuralOrchestrationContractTests(unittest.TestCase):
     def test_candidate_limit_is_five_storeys_above_ground(self):
         from jsonschema import Draft202012Validator
         schema = json.loads(
-            (PHASE3 / "structural_calculation_request.v2.schema.json").read_text(encoding="utf-8")
+            (PHASE3 / "structural_calculation_request.v3.schema.json").read_text(encoding="utf-8")
         )
         request = base_request()
         request["project_context"]["storeys_above_ground"] = 6
