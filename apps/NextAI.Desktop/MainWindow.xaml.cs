@@ -68,29 +68,30 @@ public partial class MainWindow : Window
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        // Create the conversation surface once. Provider changes never replace it.
+        BuildAssistant();
         if (_externalReasoningMode)
         {
-            // External reasoning mode deliberately does not start, load or require
-            // the bundled local model. Native connectors, MCP proposals and the
-            // local approval boundary remain active in this desktop process.
             _ready = false;
-            ModelState.Text = "External reasoning · local model idle";
-            ModelState.ToolTip = "No local model process is started in this mode. Use a connected MCP reasoning client; native execution and approval remain local.";
-            AssistantSurface.Content = ExternalReasoningCard();
+            _assistant?.SetReasoningProvider(new OpenAiCompatibleReasoningProvider());
+            ModelState.Text = "External provider · local model idle";
+            ModelState.ToolTip =
+                "The chat panel stays active. For an in-app external model, configure NEXTAI_REASONING_ENDPOINT and NEXTAI_REASONING_MODEL. " +
+                "ChatGPT can also remain a separate MCP client through the local secure tunnel; a ChatGPT subscription is not an API key.";
         }
         else
         {
             ModelState.Text = "Verifying local model…";
             _ready = await _runtime.EnsureReadyAsync();
+            _assistant?.SetReasoningProvider(new LocalNextAIReasoningProvider());
             ModelState.Text = _ready ? "Local reasoner ready" : "Local model unavailable";
             ModelState.ToolTip = _runtime.Message;
-            if (_ready) BuildAssistant();
-            else AssistantSurface.Content = StatusCard(_runtime.Message);
         }
 
         _reasoningModeInitialized = true;
         _ = EnsureSelectedHostConnectedAsync();
         RefreshHost();
+        RefreshNativeViewport();
     }
 
     private async void ReasoningModeSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -100,33 +101,33 @@ public partial class MainWindow : Window
         if (external == _externalReasoningMode) return;
 
         _externalReasoningMode = external;
-        // Dispose the previous runtime before constructing the next mode's service.
-        // External reasoning never starts the bundled local model.
         _runtime.Dispose();
         _runtime = new NextAIRuntimeService();
+        BuildAssistant();
         if (external)
         {
             _ready = false;
-            ModelState.Text = "External reasoning · local model idle";
-            ModelState.ToolTip = "Connect ChatGPT or another MCP reasoning client to NextAI's local stdio server. No local model process is started in this mode.";
-            AssistantSurface.Content = ExternalReasoningCard();
+            _assistant?.SetReasoningProvider(new OpenAiCompatibleReasoningProvider());
+            ModelState.Text = "External provider · local model idle";
+            ModelState.ToolTip =
+                "The same NextAI conversation remains open. Configure NEXTAI_REASONING_ENDPOINT and NEXTAI_REASONING_MODEL for an in-app external provider, " +
+                "or connect ChatGPT separately to the local MCP server. No cloud API is required for local reasoning.";
             HostState.Text = "External reasoning · native execution remains local";
             return;
         }
 
         ModelState.Text = "Verifying local model…";
         _ready = await _runtime.EnsureReadyAsync();
+        _assistant?.SetReasoningProvider(new LocalNextAIReasoningProvider());
         ModelState.Text = _ready ? "Local reasoner ready" : "Local model unavailable";
         ModelState.ToolTip = _runtime.Message;
-        if (_ready) BuildAssistant();
-        else AssistantSurface.Content = StatusCard(_runtime.Message);
         RefreshHost();
     }
 
     private void HostSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_changingHostProgrammatically) _userSelectedHost = true;
-        if (_ready) BuildAssistant();
+        if (_assistant is not null) BuildAssistant();
         _ = EnsureSelectedHostConnectedAsync();
         RefreshHost();
     }
@@ -266,16 +267,28 @@ public partial class MainWindow : Window
     private void BuildAssistant()
     {
         if (HostSelector.SelectedItem is not HostOption host) return;
+        string ProjectContext() =>
+            "Selected host: " + host.Name + ". Its active document remains the source of truth.";
+        string QuestionContext(string question) =>
+            BuildLiveHostQuestionContext(host.Id, host.Name, question);
+
+        if (_assistant is not null)
+        {
+            _assistant.SwitchHost(host.Id, "detected by native connector", ProjectContext, QuestionContext);
+            return;
+        }
+
         var control = new NextAIDesignerControl(
             host.Id,
             "detected by native connector",
-            () => "Selected host: " + host.Name + ". Its active document remains the source of truth.",
-            question => BuildLiveHostQuestionContext(host.Id, host.Name, question));
+            ProjectContext,
+            QuestionContext);
         control.PlanApproved += (_, args) =>
         {
+            HostOption activeHost = HostSelector.SelectedItem as HostOption ?? host;
             try
             {
-                using JsonDocument? liveStatus = HostHandoffStore.ReadConnectorStatus(host.Id, maxAgeSeconds: 30);
+                using JsonDocument? liveStatus = HostHandoffStore.ReadConnectorStatus(activeHost.Id, maxAgeSeconds: 30);
                 if (liveStatus is null)
                     throw new InvalidOperationException("The selected native host is not connected or its heartbeat is stale.");
                 JsonElement status = liveStatus.RootElement;
@@ -286,7 +299,7 @@ public partial class MainWindow : Window
                 if (!status.TryGetProperty("available_native_tools", out JsonElement tools) ||
                     tools.ValueKind != JsonValueKind.Array)
                     throw new InvalidOperationException("The connected host did not publish its live executable tool registry.");
-                string toolId = host.Id + ".create_floor_plan";
+                string toolId = activeHost.Id + ".create_floor_plan";
                 JsonElement selectedTool = default;
                 foreach (JsonElement tool in tools.EnumerateArray())
                     if (ReadString(tool, "tool_id", "") == toolId)
@@ -296,16 +309,16 @@ public partial class MainWindow : Window
                     }
                 if (selectedTool.ValueKind != JsonValueKind.Object)
                     throw new InvalidOperationException(
-                        host.Name + " has not advertised the typed floor-plan builder in its live capabilities. " +
+                        activeHost.Name + " has not advertised the typed floor-plan builder in its live capabilities. " +
                         "The plan was not sent through an untyped fallback queue.");
                 string schemaHash = ReadString(selectedTool, "schema_sha256", "");
                 string argumentsJson = JsonSerializer.Serialize(new { floor_plan_json = args.FloorPlanJson });
                 string id = HostHandoffStore.PublishApprovedNativeAction(
-                    host.Id, version, documentId, toolId, schemaHash, argumentsJson, args.IdempotencyKey);
-                control.ReportProgress("Approved native floor plan queued for " + host.Name +
+                    activeHost.Id, version, documentId, toolId, schemaHash, argumentsJson, args.IdempotencyKey);
+                control.ReportProgress("Approved native floor plan queued for " + activeHost.Name +
                     " (request " + id[..8] + "). Waiting for its native object receipt and verification.");
                 HostState.Text = "Queued · native floor plan";
-                _ = MonitorNativeActionReceiptAsync(id, control, host.Name);
+                _ = MonitorNativeActionReceiptAsync(id, control, activeHost.Name);
             }
             catch (Exception ex)
             {
@@ -315,9 +328,10 @@ public partial class MainWindow : Window
         };
         control.NativeActionApproved += (_, args) =>
         {
+            HostOption activeHost = HostSelector.SelectedItem as HostOption ?? host;
             try
             {
-                using JsonDocument? liveStatus = HostHandoffStore.ReadConnectorStatus(host.Id, maxAgeSeconds: 30);
+                using JsonDocument? liveStatus = HostHandoffStore.ReadConnectorStatus(activeHost.Id, maxAgeSeconds: 30);
                 if (liveStatus is null)
                     throw new InvalidOperationException("The native host is not connected or its heartbeat is stale. Reconnect before approval.");
                 JsonElement status = liveStatus.RootElement;
@@ -326,11 +340,11 @@ public partial class MainWindow : Window
                 if (string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(documentId))
                     throw new InvalidOperationException("The active native document/version is not available. Open a project and refresh the host context.");
                 string id = HostHandoffStore.PublishApprovedNativeAction(
-                    host.Id, version, documentId, args.ToolId, args.SchemaHash, args.ArgumentsJson, args.IdempotencyKey);
-                control.ReportProgress("Approved native operation queued for " + host.Name +
+                    activeHost.Id, version, documentId, args.ToolId, args.SchemaHash, args.ArgumentsJson, args.IdempotencyKey);
+                control.ReportProgress("Approved native operation queued for " + activeHost.Name +
                     " (request " + id[..8] + "). Waiting for the application's execution and verification receipt.");
                 HostState.Text = "Queued · native operation";
-                _ = MonitorNativeActionReceiptAsync(id, control, host.Name);
+                _ = MonitorNativeActionReceiptAsync(id, control, activeHost.Name);
             }
             catch (Exception ex)
             {
@@ -340,6 +354,10 @@ public partial class MainWindow : Window
         };
         _assistant = control;
         AssistantSurface.Content = control;
+        if (_externalReasoningMode)
+            control.SetReasoningProvider(new OpenAiCompatibleReasoningProvider());
+        else
+            control.SetReasoningProvider(new LocalNextAIReasoningProvider());
         if (!string.IsNullOrWhiteSpace(_pendingPalettePrompt))
         {
             control.SetPromptText(_pendingPalettePrompt);
