@@ -50,7 +50,7 @@ Structural design and construction planning are built into the NextAI engineerin
 - [NextAI 4D scene builder](apps/NextAI/4d/README.md)
 - [NextAI structural planning curriculum](training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json)
 
-The current workflow checks reinforced-concrete briefs, external calculation candidates, reinforcement paths, drawing-sheet registers and crew/equipment-linked CPM schedules. It does not yet create or accept native structural/rebar objects across all four installed hosts, independently verify a structural calculation, or issue construction drawings. The Blender output is a separate hash-verified 4D presentation, not a replacement for the native project.
+The current workflow checks reinforced-concrete briefs, external calculation candidates, reinforcement paths, drawing-sheet registers and crew/equipment-linked schedules, with optional capacity-based resource levelling and explicit user-reported progress. It does not yet create or accept native structural/rebar objects across all four installed hosts, independently verify a structural calculation, or issue construction drawings. The Blender output is a separate hash-verified 4D presentation, not a replacement for the native project.
 
 ## Selector
 
