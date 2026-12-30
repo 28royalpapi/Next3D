@@ -151,7 +151,7 @@ The NextAI MCP server exposes the structural-design and 4D workflow:
 
 The toolset does not call a remote provider or pretend a consent flag is a live UI consent record. The external model/provider is selected by the client; actual data disclosure must be shown and confirmed by that client before it sends project context. No silent provider fallback is supported. A structurally complete external response is still `draft_unverified`; these checks do not reproduce the engineering calculation, certify code compliance or authorise construction. Native drawing actions still use live host tool discovery and `nextai.request_native_action_sequence` for local approval and verified receipts.
 
-The initial reinforced-concrete workflow covers slab, beam, column, foundation, stair, retaining wall, connection and global-frame patterns. Other structural systems must be blocked until their own calculation and detailing patterns are implemented. The 4D scheduler currently performs CPM without resource levelling; the Blender scene builder is in `apps/NextAI/4d` and still needs an installed-Blender render/visual acceptance.
+The initial reinforced-concrete workflow covers slab, beam, column, foundation, stair, retaining wall, connection and global-frame patterns. Other structural systems must be blocked until their own calculation and detailing patterns are implemented. The 4D scheduler can optionally capacity-level activities against explicit crew/equipment availability and carries user-reported progress with UTC update timestamps. It never infers actual progress from planned dates. The Blender scene builder is in `apps/NextAI/4d`; installed-Blender rendering and visual acceptance remain outstanding.
 
 ## Current limitations
 
