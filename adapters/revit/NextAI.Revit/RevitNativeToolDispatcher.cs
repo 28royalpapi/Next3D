@@ -746,9 +746,10 @@ internal static class RevitNativeToolDispatcher
                 double topElevationMm = UnitUtils.ConvertFromInternalUnits(
                     run.TopElevation, UnitTypeId.Millimeters);
                 if (run.ActualRisersNumber <= 0 || run.ActualTreadsNumber <= 0 ||
-                    !double.IsFinite(actualWidthMm) ||
+                    double.IsNaN(actualWidthMm) || double.IsInfinity(actualWidthMm) ||
                     Math.Abs(actualWidthMm - runWidthMm) > 1.0 ||
-                    !double.IsFinite(baseElevationMm) || !double.IsFinite(topElevationMm) ||
+                    double.IsNaN(baseElevationMm) || double.IsInfinity(baseElevationMm) ||
+                    double.IsNaN(topElevationMm) || double.IsInfinity(topElevationMm) ||
                     topElevationMm <= baseElevationMm)
                     throw new InvalidOperationException(
                         "Revit stair run " + value + " failed post-commit width/riser/tread/elevation read-back.");
