@@ -34,6 +34,7 @@ public sealed class BIMCraftMcpService : IDisposable
     private string _protocol = "";
     private readonly string _sessionId = Guid.NewGuid().ToString("N");
     private string _activeDocumentId = "";
+    private DateTime _lastGeometrySnapshotUtc = DateTime.MinValue;
     private Dictionary<string, JsonElement> _mcpTools = new(StringComparer.Ordinal);
     private JsonElement _nativeCommandCatalog;
     private volatile bool _disposed;
@@ -1843,6 +1844,223 @@ public sealed class BIMCraftMcpService : IDisposable
         };
     }
 
+
+    private static bool TryGeometryPoint(JsonElement node, out double[] point)
+    {
+        point = Array.Empty<double>();
+        if (node.ValueKind != JsonValueKind.Array || node.GetArrayLength() is < 2 or > 3)
+            return false;
+        var values = node.EnumerateArray().Select(value =>
+            value.ValueKind == JsonValueKind.Number ? value.GetDouble() : double.NaN).ToArray();
+        if (values.Any(value => !double.IsFinite(value))) return false;
+        if (values.Length == 2) values = new[] { values[0], values[1], 0.0 };
+        point = values;
+        return true;
+    }
+
+    private static bool TryGeometryBounds(JsonElement element, out double[] min, out double[] max)
+    {
+        min = max = Array.Empty<double>();
+        foreach (string key in new[] { "bounds", "bounds_mm", "bounding_box", "bbox", "extent", "extents" })
+        {
+            if (!element.TryGetProperty(key, out JsonElement bounds)) continue;
+            if (bounds.ValueKind == JsonValueKind.Array && bounds.GetArrayLength() == 2 &&
+                TryGeometryPoint(bounds[0], out double[] arrayMin) &&
+                TryGeometryPoint(bounds[1], out double[] arrayMax))
+            {
+                min = arrayMin; max = arrayMax; return true;
+            }
+            if (bounds.ValueKind == JsonValueKind.Object)
+            {
+                bool hasMin = (bounds.TryGetProperty("min", out JsonElement minNode) ||
+                               bounds.TryGetProperty("min_mm", out minNode)) &&
+                              TryGeometryPoint(minNode, out double[] objectMin);
+                bool hasMax = (bounds.TryGetProperty("max", out JsonElement maxNode) ||
+                               bounds.TryGetProperty("max_mm", out maxNode)) &&
+                              TryGeometryPoint(maxNode, out double[] objectMax);
+                if (hasMin && hasMax)
+                {
+                    min = objectMin; max = objectMax; return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static bool TryGeometryPath(JsonElement element, out double[][] points, out bool closed)
+    {
+        points = Array.Empty<double[]>();
+        closed = false;
+        foreach (string key in new[] { "points", "vertices", "coordinates", "path", "polyline", "outline" })
+        {
+            if (!element.TryGetProperty(key, out JsonElement value) || value.ValueKind != JsonValueKind.Array)
+                continue;
+            var candidate = new List<double[]>();
+            foreach (JsonElement node in value.EnumerateArray())
+                if (TryGeometryPoint(node, out double[] point)) candidate.Add(point);
+            if (candidate.Count >= 2)
+            {
+                points = candidate.ToArray();
+                closed = element.TryGetProperty("closed", out JsonElement closedNode) &&
+                    closedNode.ValueKind == JsonValueKind.True;
+                return true;
+            }
+        }
+
+        bool hasStart = (element.TryGetProperty("start", out JsonElement startNode) ||
+                         element.TryGetProperty("start_mm", out startNode) ||
+                         element.TryGetProperty("from", out startNode)) &&
+                        TryGeometryPoint(startNode, out double[] start);
+        bool hasEnd = (element.TryGetProperty("end", out JsonElement endNode) ||
+                       element.TryGetProperty("end_mm", out endNode) ||
+                       element.TryGetProperty("to", out endNode)) &&
+                      TryGeometryPoint(endNode, out double[] end);
+        if (hasStart && hasEnd)
+        {
+            points = new[] { start, end };
+            return true;
+        }
+        return false;
+    }
+
+    private static string GeometryIdentity(JsonElement element)
+    {
+        foreach (string key in new[] { "native_object_id", "element_id", "object_id", "global_id", "guid", "id" })
+        {
+            if (!element.TryGetProperty(key, out JsonElement value)) continue;
+            if (value.ValueKind == JsonValueKind.String)
+            {
+                string text = value.GetString() ?? "";
+                if (!string.IsNullOrWhiteSpace(text)) return text;
+            }
+            if (value.ValueKind == JsonValueKind.Number)
+                return value.GetRawText();
+        }
+        return "";
+    }
+
+    private static string GeometryText(JsonElement element, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            if (!element.TryGetProperty(name, out JsonElement value)) continue;
+            if (value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString()))
+                return value.GetString()!;
+            if (value.ValueKind == JsonValueKind.Number || value.ValueKind == JsonValueKind.True ||
+                value.ValueKind == JsonValueKind.False)
+                return value.GetRawText();
+        }
+        return "";
+    }
+
+    private static void CollectBimCraftGeometry(
+        JsonElement node,
+        List<object> records,
+        List<double[]> boundsMin,
+        List<double[]> boundsMax,
+        int depth = 0)
+    {
+        if (depth > 24 || records.Count >= 250000) return;
+        if (node.ValueKind == JsonValueKind.Object)
+        {
+            string nativeId = GeometryIdentity(node);
+            if (!string.IsNullOrWhiteSpace(nativeId) &&
+                (node.TryGetProperty("category", out _) || node.TryGetProperty("kind", out _) ||
+                 node.TryGetProperty("type", out _) || node.TryGetProperty("bounds", out _) ||
+                 node.TryGetProperty("bounds_mm", out _) || node.TryGetProperty("geometry", out _)))
+            {
+                JsonElement geometrySource = node.TryGetProperty("geometry", out JsonElement nestedGeometry) &&
+                    nestedGeometry.ValueKind == JsonValueKind.Object ? nestedGeometry : node;
+                object? geometry = null;
+                if (TryGeometryPath(geometrySource, out double[][] points, out bool closed))
+                {
+                    geometry = new { type = "polyline", closed, points };
+                }
+                else if (TryGeometryBounds(geometrySource, out double[] min, out double[] max))
+                {
+                    geometry = new { type = "bounds", min, max };
+                }
+                else if (TryGeometryBounds(node, out min, out max))
+                {
+                    geometry = new { type = "bounds", min, max };
+                }
+
+                if (geometry is not null)
+                {
+                    object? objectBounds = TryGeometryBounds(node, out double[] objMin, out double[] objMax)
+                        ? new { min = objMin, max = objMax } : null;
+                    if (objectBounds is not null)
+                    {
+                        boundsMin.Add(objMin);
+                        boundsMax.Add(objMax);
+                    }
+                    records.Add(new
+                    {
+                        native_object_id = nativeId,
+                        native_type = GeometryText(node, "native_type", "type", "kind", "category"),
+                        label = GeometryText(node, "label", "name", "mark", "tag"),
+                        category = GeometryText(node, "category", "kind", "type"),
+                        layer_or_level = GeometryText(node, "level", "level_name", "storey", "storey_name"),
+                        visible = !node.TryGetProperty("visible", out JsonElement visibleNode) ||
+                            visibleNode.ValueKind != JsonValueKind.False,
+                        bounds = objectBounds,
+                        geometry
+                    });
+                }
+            }
+            foreach (JsonProperty property in node.EnumerateObject())
+            {
+                if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                    CollectBimCraftGeometry(property.Value, records, boundsMin, boundsMax, depth + 1);
+            }
+        }
+        else if (node.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement child in node.EnumerateArray())
+                CollectBimCraftGeometry(child, records, boundsMin, boundsMax, depth + 1);
+        }
+    }
+
+    private void CaptureBimCraftGeometrySnapshot()
+    {
+        if (!IsConnected || !string.Equals(ResolveActiveDocumentId(), _activeDocumentId, StringComparison.Ordinal))
+        {
+            NativeGeometrySnapshotStore.Clear("bimcraft");
+            return;
+        }
+        if (DateTime.UtcNow - _lastGeometrySnapshotUtc < TimeSpan.FromSeconds(3))
+            return;
+        _lastGeometrySnapshotUtc = DateTime.UtcNow;
+
+        JsonElement query = CallTool("query_elements", new { });
+        var records = new List<object>();
+        var boundsMin = new List<double[]>();
+        var boundsMax = new List<double[]>();
+        CollectBimCraftGeometry(query, records, boundsMin, boundsMax);
+
+        object? bounds = null;
+        if (boundsMin.Count > 0)
+        {
+            double[] min = new[]
+            {
+                boundsMin.Min(point => point[0]),
+                boundsMin.Min(point => point[1]),
+                boundsMin.Min(point => point[2])
+            };
+            double[] max = new[]
+            {
+                boundsMax.Max(point => point[0]),
+                boundsMax.Max(point => point[1]),
+                boundsMax.Max(point => point[2])
+            };
+            bounds = new { min, max };
+        }
+
+        NativeGeometrySnapshotStore.Write(
+            "bimcraft", _serverVersion, _sessionId, _activeDocumentId,
+            1.0, "project_internal", records.ToArray(), bounds);
+    }
+
     private void WriteHeartbeat(bool connected)
     {
         if (connected && IsConnected)
@@ -1853,6 +2071,16 @@ public sealed class BIMCraftMcpService : IDisposable
             availableNativeTools: connected ? BuildLiveNativeTools() : null,
             documentId: connected ? _activeDocumentId : string.Empty,
             sessionId: connected ? _sessionId : null);
+        if (connected)
+        {
+            try { CaptureBimCraftGeometrySnapshot(); }
+            catch { /* BIMCraft query failure only makes the snapshot age out; never synthesize geometry. */ }
+        }
+        else
+        {
+            NativeGeometrySnapshotStore.Clear("bimcraft");
+            _lastGeometrySnapshotUtc = DateTime.MinValue;
+        }
     }
 
     public void Dispose()
