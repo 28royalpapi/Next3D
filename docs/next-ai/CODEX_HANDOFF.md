@@ -671,3 +671,60 @@ The typed FreeCAD stair action now requires exactly one native level anchor and 
 6. Continue standalone Windows product work beyond CI compilation: real host discovery, embedded viewport and selection, persistent workspace state, packaging and installed-host acceptance.
 
 No installed-host acceptance, full MEP coordination, Phase 3 corpus completion, Kaggle submission or GPU training is claimed here. No local Git clone/worktree was mounted in this execution environment; source changes and branch operations were performed through GitHub.
+
+
+## Addendum — 30 December 2026, ASTER structural workflow and 4D foundation
+
+### Source and PR state
+- PR #25 remains open and draft; no merge or ready-for-review action was taken.
+- ASTER implementation code head: `d7848ec7074dbbe95767466f09ea4f3fe1b567bd`; branch: `nextai-phase3-action-planning-20261228`.
+- This execution used the GitHub repository APIs because no local clone/worktree is mounted. No local Git status or installed-host execution is claimed.
+
+### Product decision implemented
+- ASTER is a structural workflow and construction-planning layer within the existing NextAI workspace, not a second large structural foundation model.
+- NextAI supplies the active building/document context. The user-selected external reasoning provider performs the structural calculation. ASTER enforces the design brief, result completeness, reinforcement representation, source provenance, native drawing intent and 4D construction programme.
+- Supported workflow v1 covers reinforced-concrete frame/wall patterns for global framing, slab, beam, column, foundation, stair, retaining wall and connection. Building types include bungalow, two-storey/multi-storey residential, mansion/large residence, commercial and industrial. Building labels never select member sizes.
+- Exact code edition, national annex/legacy justification, loads/combinations, materials, supports and measured native levels/spans are required. Foundation/retaining scopes require engineer-reviewed, source-hash-bound soil parameters.
+- Two-way slab candidates require Mx+, Mx-, My+, My- with units and bottom-X, bottom-Y, top-X, top-Y reinforcement groups. Bar groups carry IDs, dia/cover/layout, distribution axis, 3D centreline geometry in mm and anchorage fields.
+- External output remains `draft_unverified`; an external model cannot self-approve, certify or mark issue-for-construction. Structural completeness validation is not independent numerical verification.
+
+### New code
+- `apps/NextAI.McpServer/AsterContract.cs`: design brief and soil gates; code/provider/document binding; member pattern and reinforcement candidate validation; non-mutating native drawing-intent packing; structural sheet register; role/productivity-based CPM scheduler.
+- `apps/NextAI.McpServer/Program.cs`: six MCP tools: `nextai.aster_structural_contract`, `nextai.aster_validate_design_brief`, `nextai.aster_validate_calculation_candidate`, `nextai.aster_prepare_native_drawing_intent`, `nextai.aster_build_structural_sheet_register`, `nextai.aster_build_4d_schedule`.
+- `apps/ASTER/4d/build_4d_scene.py` and `aster-4d-scene.v1.schema.json`: hash-pinned host GLB import, native-element binding, schedule-driven geometry reveal, crew/equipment task cards, camera animation, optional MP4.
+- `docs/aster/ASTER_PRODUCT_AND_STRUCTURAL_RULES.md`, `apps/ASTER/README.md`, `apps/ASTER/4d/README.md`, and `training/nextai/operator_phase3/ASTER_STRUCTURAL_PLANNING_CURRICULUM.v1.json`.
+- `tests/nextai/test_aster_4d_scene_contract.py`; the Windows MCP stdio contract smoke now checks the negative brief, positive two-way slab candidate, four returned 3D bar paths, two-level drawing register and a role/equipment/native-element-linked schedule.
+- `AGENTS.md` and root/MCP READMEs were updated to preserve ASTER scope and the no-second-large-model direction.
+
+### Exact-head CI evidence
+- Native connector workflow: https://github.com/28royalpapi/Next3D/actions/runs/52779192220 — `success`.
+- Windows job `163363428244`: `success`.
+- Typed host/FreeCAD job `163363427535`: `success`.\n
+- Planning-supervision workflow: https://github.com/28royalpapi/Next3D/actions/runs/52779192083 — `success`.\n
+- Kaggle no-submit preflight workflow: https://github.com/28royalpapi/Next3D/actions/runs/52779193494 — `success`. The receipt itself must still be read; workflow success is not an authorising receipt.\n
+Windows job steps:
+- Set up job: success
+- Run actions/checkout@v4: success
+- Run actions/setup-dotnet@v4: success
+- Build standalone NextAI desktop and shared gateway: success
+- Build local NextAI MCP server: success
+- Smoke-test MCP stdio initialization and tool discovery: success
+- Compile AutoCAD 2027 native adapter against pinned API package: success
+- Compile Revit 2021–2027 native adapters against pinned API packages: success
+- Post Run actions/setup-dotnet@v4: success
+- Post Run actions/checkout@v4: success
+- Complete job: success
+
+### Remaining limits — do not call these complete
+- ASTER's current drawing-intent tool is **non-mutating**. Actual native structural members, reinforcement solids/bar sets, tags, sections and schedules have not yet been implemented/accepted across all four hosts.
+- No installed AutoCAD/Revit/FreeCAD/BIMCraft GUI acceptance, undo/read-back/save-close-reopen receipt is claimed.
+- Blender manifest/contract tests are implementation evidence; an installed Blender scene render and reviewable MP4 have not yet been captured.
+- Provider selection/consent must be presented by the client UI before transmitting context. This MCP layer does not call a vendor API or treat a stored boolean as proof of user consent.
+- The CPM tool is not yet resource-levelled and the 4D output is a presentation scene, not a construction method statement or approved programme.
+
+### Phase 3 / Kaggle and GPU
+- Existing Phase 3 guard remains 6,000 additional planning-supervision steps (22,000 cumulative with the verified lineage), with the 2,400/298/298 split contract. It has not been widened to 30,000/35,000/40,000.
+- Candidate larger budgets are unapproved until the full reviewed immutable corpus, Kaggle private-dataset listing/download, SHA-256 manifest/sidecars, independent PASS preflight and exact-recipe throughput/memory benchmark exist, followed by explicit user authorisation.
+- The most recent inspected preflight receipt on a preceding source head was BLOCKED: dataset absent from the private Kaggle listing, no download or manifest inspection, no kernel push and no GPU training. Do not use GPU quota until a current receipt authorises submission.
+
+No structural design approval, construction issue, native rebar generation, installed-host acceptance or Kaggle GPU training is claimed by this addendum.
