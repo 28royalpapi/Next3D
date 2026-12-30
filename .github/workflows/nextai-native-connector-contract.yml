@@ -1173,6 +1173,12 @@ jobs:
               throw "Revit building preflight failed: $($revitResponse.result.structuredContent | ConvertTo-Json -Depth 20 -Compress)"
             }
             $revitPlan = $revitResponse.result.structuredContent
+            Write-Host ("NEXTAI_REVIT_ARCHITECTURE_PROFILE=" + ($revitPlan.architecture.execution_profile | ConvertTo-Json -Depth 20 -Compress))
+            Write-Host ("NEXTAI_REVIT_ARCHITECTURE_UNTRANSLATED=" + (@($revitPlan.architecture.untranslated_intent_sections) | ConvertTo-Json -Compress))
+            Write-Host ("NEXTAI_REVIT_STAIR_TOOL=" + ($revitPlan.architecture.execution_profile.native_3d_stair_tool | ConvertTo-Json -Depth 20 -Compress))
+            Write-Host ("NEXTAI_REVIT_MEP_PROFILE=" + ($revitPlan.mep.execution_profile | ConvertTo-Json -Depth 20 -Compress))
+            Write-Host ("NEXTAI_REVIT_MEP_ROUTE_PROFILE=" + ($revitPlan.mep.native_route_profile | ConvertTo-Json -Depth 20 -Compress))
+            Write-Host ("NEXTAI_REVIT_MEP_ROUTE_TOOL_COUNT=" + [string]@($revitPlan.mep.native_route_tools).Count)
             if ($revitPlan.host -ne "revit" -or
                 $revitPlan.architecture.required_native_tool_id -ne "revit.create_floor_plan" -or
                 $revitPlan.architecture.required_native_create_tool_available -ne $true -or
