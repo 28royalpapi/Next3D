@@ -732,6 +732,15 @@ class ActionPlanDatasetTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_dataset(root)
 
+    def test_kaggle_preflight_requires_independent_manifest_sidecar_verification(self):
+        workflow = (TEST_ROOT / ".github/workflows/nextai-phase3-kaggle-preflight.yml").read_text(encoding="utf-8")
+        self.assertIn('manifest.get("immutable") is not True', workflow)
+        self.assertIn('dataset_manifest.sha256', workflow)
+        self.assertIn('PHASE3_DATASET_MANIFEST_SHA256_MISMATCH', workflow)
+        self.assertIn('from build_action_plan_dataset_manifest import verify_manifest', workflow)
+        self.assertIn('verification = verify_manifest(path.parent)', workflow)
+        self.assertIn('PHASE3_DATASET_INDEPENDENT_VALIDATION_FAILED', workflow)
+
     def test_manifest_builder_fails_closed_without_leaving_a_published_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
