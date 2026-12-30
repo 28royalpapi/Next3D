@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
@@ -1769,9 +1770,12 @@ internal static class AutoCADNativeToolDispatcher
     {
         string handleText = ReadString(arguments, "object_handle");
         if (string.IsNullOrWhiteSpace(handleText) ||
-            !System.Text.RegularExpressions.Regex.IsMatch(handleText, "^[0-9A-Fa-f]+$"))
+            !Regex.IsMatch(handleText, "^[0-9A-Fa-f]+$", RegexOptions.CultureInvariant))
             throw new InvalidDataException("AutoCAD object selection requires an exact native hexadecimal handle.");
-        ObjectId objectId = document.Database.GetObjectId(false, new Handle(handleText), 0);
+        if (!long.TryParse(handleText, NumberStyles.HexNumber,
+                CultureInfo.InvariantCulture, out long numericHandle))
+            throw new InvalidDataException("AutoCAD object handle is outside the supported native handle range.");
+        ObjectId objectId = document.Database.GetObjectId(false, new Handle(numericHandle), 0);
         using (Transaction transaction = document.Database.TransactionManager.StartTransaction())
         {
             if (!objectId.IsValid || objectId.IsNull ||
