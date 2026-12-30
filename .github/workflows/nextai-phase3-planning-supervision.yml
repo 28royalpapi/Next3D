@@ -55,6 +55,7 @@ jobs:
             training/nextai/operator_phase3/validate_structural_orchestration.py \
             training/nextai/operator_phase3/validate_structural_calculation_result.py \
             training/nextai/operator_phase3/validate_engineering_discipline_code_basis.py \
+            training/nextai/operator_phase3/validate_structural_native_drawing_plan.py \
             training/nextai/operator_phase3/extract_amatect_plans.py
       - name: Recompute byte-level hashes of approved reference PNGs
         run: |
@@ -82,6 +83,10 @@ jobs:
           python -m unittest discover \
             -s tests/nextai \
             -p "test_engineering_discipline_code_basis.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_structural_native_drawing_plan.py" \
             -v
           python -m unittest discover \
             -s tests/nextai \
