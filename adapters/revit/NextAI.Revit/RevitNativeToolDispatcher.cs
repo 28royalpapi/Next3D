@@ -525,6 +525,97 @@ internal static class RevitNativeToolDispatcher
         });
     }
 
+    internal static void PublishGeometrySnapshot(Document document, string hostVersion)
+    {
+        var objects = new List<object>();
+        XYZ? overallMin = null;
+        XYZ? overallMax = null;
+        var elements = new FilteredElementCollector(document)
+            .WhereElementIsNotElementType()
+            .WhereElementIsViewIndependent()
+            .ToElements();
+
+        foreach (Element element in elements.Take(100000))
+        {
+            BoundingBoxXYZ? box = null;
+            try { box = element.get_BoundingBox(null); } catch { }
+            if (box is not null)
+            {
+                XYZ min = box.Min, max = box.Max;
+                overallMin = overallMin is null ? min : new XYZ(
+                    Math.Min(overallMin.X, min.X), Math.Min(overallMin.Y, min.Y), Math.Min(overallMin.Z, min.Z));
+                overallMax = overallMax is null ? max : new XYZ(
+                    Math.Max(overallMax.X, max.X), Math.Max(overallMax.Y, max.Y), Math.Max(overallMax.Z, max.Z));
+            }
+
+            object geometry;
+            if (element.Location is LocationCurve locationCurve)
+            {
+                IList<XYZ> tessellated = locationCurve.Curve.Tessellate();
+                var points = tessellated.Select(point => new[] { point.X, point.Y, point.Z }).ToArray();
+                if (points.Length >= 2)
+                    geometry = new { type = "polyline", closed = false, points };
+                else if (box is not null)
+                    geometry = new { type = "bounds", min = new[] { box.Min.X, box.Min.Y, box.Min.Z }, max = new[] { box.Max.X, box.Max.Y, box.Max.Z } };
+                else
+                    continue;
+            }
+            else if (box is not null)
+            {
+                geometry = new
+                {
+                    type = "bounds",
+                    min = new[] { box.Min.X, box.Min.Y, box.Min.Z },
+                    max = new[] { box.Max.X, box.Max.Y, box.Max.Z }
+                };
+            }
+            else
+            {
+                continue;
+            }
+
+            string id;
+#if NET8_0_OR_GREATER
+            id = element.Id.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+#else
+            id = element.Id.IntegerValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
+#endif
+            string levelName = "";
+            try
+            {
+                ElementId levelId = element.LevelId;
+                if (levelId != ElementId.InvalidElementId)
+                    levelName = document.GetElement(levelId)?.Name ?? "";
+            }
+            catch { }
+
+            objects.Add(new
+            {
+                native_object_id = id,
+                native_type = element.GetType().Name,
+                label = element.Name,
+                category = element.Category?.Name ?? "Uncategorized",
+                layer_or_level = levelName,
+                visible = true,
+                bounds = box is null ? null : new
+                {
+                    min = new[] { box.Min.X, box.Min.Y, box.Min.Z },
+                    max = new[] { box.Max.X, box.Max.Y, box.Max.Z }
+                },
+                geometry
+            });
+        }
+
+        object? bounds = overallMin is null || overallMax is null ? null : new
+        {
+            min = new[] { overallMin.X, overallMin.Y, overallMin.Z },
+            max = new[] { overallMax.X, overallMax.Y, overallMax.Z }
+        };
+        NativeGeometrySnapshotStore.Write(
+            "revit", hostVersion, SessionId, ActiveDocumentId(document),
+            304.8, "project_internal", objects.ToArray(), bounds);
+    }
+
     private static string InspectProject(UIApplication uiapp, Document document, string requestId, string operationId)
     {
         int elements = new FilteredElementCollector(document)
