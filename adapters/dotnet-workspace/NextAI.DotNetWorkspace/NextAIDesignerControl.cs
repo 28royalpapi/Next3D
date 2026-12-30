@@ -1545,6 +1545,11 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (root.TryGetProperty("native_action", out JsonElement nativeAction) &&
             nativeAction.ValueKind == JsonValueKind.Object)
         {
+            if ((root.TryGetProperty("floor_plan", out JsonElement singleActionFloorPlan) &&
+                    singleActionFloorPlan.ValueKind == JsonValueKind.Object) ||
+                (root.TryGetProperty("building_spec", out JsonElement singleActionBuildingSpec) &&
+                    singleActionBuildingSpec.ValueKind == JsonValueKind.Object))
+                throw new InvalidOperationException("A native operation must be a separate mutation response. Submit the building/floor-plan proposal first, wait for its verified native receipt, refresh HOST_CONTEXT, then propose the native operation.");
             ValidateNativeActionAgainstLiveTools(nativeAction, projectContext);
             string nativeSummary = nativeAction.TryGetProperty("summary", out JsonElement summaryNode)
                 ? summaryNode.GetString() ?? "Native operation ready for approval."
