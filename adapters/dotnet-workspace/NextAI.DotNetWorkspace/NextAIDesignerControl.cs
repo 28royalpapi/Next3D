@@ -1513,7 +1513,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     throw new InvalidOperationException("Every native drawing sequence step must be an object.");
                 ValidateNativeActionAgainstLiveTools(action, projectContext);
                 string toolId = ReadJsonString(action, "tool_id");
-                string summary = action.TryGetProperty("summary", out JsonElement summaryNode)
+                string stepSummary = action.TryGetProperty("summary", out JsonElement summaryNode)
                     ? summaryNode.GetString() ?? "Native drawing operation."
                     : "Native drawing operation.";
                 preparedActions.Add(new
@@ -1521,10 +1521,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     tool_id = toolId,
                     schema_hash = ReadJsonString(action, "schema_hash"),
                     arguments = action.GetProperty("arguments"),
-                    summary,
+                    summary = stepSummary,
                     idempotency_key = Guid.NewGuid().ToString("N")
                 });
-                summaryLines.Add($"{++sequenceIndex}. {toolId} — {summary}");
+                summaryLines.Add($"{++sequenceIndex}. {toolId} — {stepSummary}");
             }
             string sequenceSummary = "Ordered native drawing sequence (" + sequenceIndex + " steps):" +
                 Environment.NewLine + string.Join(Environment.NewLine, summaryLines);
