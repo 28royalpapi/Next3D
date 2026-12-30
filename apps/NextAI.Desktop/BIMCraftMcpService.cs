@@ -1827,6 +1827,9 @@ public sealed class BIMCraftMcpService : IDisposable
             throw new ArgumentException("A BIMCraft native element ID is required.", nameof(nativeObjectId));
         if (!DiscoveredCommands.Contains("select_by_id", StringComparer.Ordinal))
             throw new InvalidOperationException("The live BIMCraft command catalogue does not advertise select_by_id.");
+        if (!_mcpTools.ContainsKey("desktop_show") || !_mcpTools.ContainsKey("desktop_context"))
+            throw new InvalidOperationException(
+                "This BIMCraft desktop MCP version does not expose desktop_show/desktop_context. Update BIMCraft to a desktop-connected MCP build before using native viewport selection.");
 
         using JsonDocument? snapshot = NativeGeometrySnapshotStore.Read("bimcraft", maxAgeSeconds: 12);
         if (snapshot is null)
@@ -1849,15 +1852,16 @@ public sealed class BIMCraftMcpService : IDisposable
         if (!presentInSnapshot)
             throw new InvalidOperationException("The BIMCraft native element ID is no longer present in the current geometry snapshot.");
 
-        // BIMCraft documents select_by_id as an identity resolver: it returns ids,
-        // missing, plan and extent. It deliberately does NOT mutate the GUI selection.
-        JsonElement result = CallTool("execute", new
+        // First verify the exact native identity against the active BIMCraft model.
+        // select_by_id resolves identity only; desktop_show is the official connected
+        // desktop operation that moves the view and changes the real UI selection.
+        JsonElement resolvedResult = CallTool("execute", new
         {
             command = "select_by_id",
             @params = new { text = nativeObjectId }
         });
-        if (IndicatesFailure(result) ||
-            !result.TryGetProperty("ids", out JsonElement resolvedIds) ||
+        if (IndicatesFailure(resolvedResult) ||
+            !resolvedResult.TryGetProperty("ids", out JsonElement resolvedIds) ||
             resolvedIds.ValueKind != JsonValueKind.Array)
             throw new InvalidOperationException("BIMCraft did not resolve the requested native element ID.");
 
@@ -1869,7 +1873,45 @@ public sealed class BIMCraftMcpService : IDisposable
         if (!resolved)
             throw new InvalidOperationException("BIMCraft select_by_id did not return the exact native element ID from the current snapshot.");
 
+        // This is a desktop-only selection/navigation operation; it changes no model
+        // geometry and creates no undo step. BIMCraft itself enforces the user's
+        // "Let agents move my view" permission and refuses while the user is drawing.
+        JsonElement desktopContext = CallTool("desktop_show", new
+        {
+            ids = new[] { nativeObjectId },
+            select = true,
+            margin = 250.0
+        });
+        if (IndicatesFailure(desktopContext) ||
+            !desktopContext.TryGetProperty("selection", out JsonElement selection) ||
+            selection.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException(
+                "BIMCraft did not return the desktop selection after desktop_show. Enable File > Settings > Agents > Let agents move my view, then try again.");
+
+        bool selectedInDesktop = selection.EnumerateArray().Any(item =>
+            MatchesNativeElementIdentity(item, "id", nativeObjectId) ||
+            MatchesNativeElementIdentity(item, "guid", nativeObjectId));
+        if (!selectedInDesktop)
+            throw new InvalidOperationException(
+                "BIMCraft resolved the element but did not report it in the live desktop selection. Check File > Settings > Agents > Let agents move my view and confirm the connected project is visible.");
+        if (!desktopContext.TryGetProperty("active_view", out JsonElement activeView) ||
+            activeView.ValueKind != JsonValueKind.Object)
+            throw new InvalidOperationException(
+                "BIMCraft reports the element as selected but did not return an active native view; UI-selection verification is incomplete.");
+
         WriteHeartbeat(true);
+    }
+
+    private static bool MatchesNativeElementIdentity(JsonElement element, string propertyName, string expected)
+    {
+        if (element.ValueKind != JsonValueKind.Object ||
+            !element.TryGetProperty(propertyName, out JsonElement value))
+            return false;
+        if (value.ValueKind == JsonValueKind.String)
+            return string.Equals(value.GetString(), expected, StringComparison.OrdinalIgnoreCase);
+        if (value.ValueKind == JsonValueKind.Number)
+            return string.Equals(value.GetRawText(), expected, StringComparison.Ordinal);
+        return false;
     }
 
     public object CaptureNativeUiCatalog()
@@ -1893,6 +1935,14 @@ public sealed class BIMCraftMcpService : IDisposable
                 actions_invoked = false
             },
             mcp_tools = _mcpTools.Values.Select(item => item.Clone()).ToArray(),
+            native_desktop_selection = new
+            {
+                available = _mcpTools.ContainsKey("desktop_show") && _mcpTools.ContainsKey("desktop_context"),
+                operation = "desktop_show",
+                verification = "desktop_context.selection plus active_view read-back",
+                user_permission = "File > Settings > Agents > Let agents move my view",
+                permission_default = "off"
+            },
             available_native_tools = BuildLiveNativeTools(),
             document_id = _activeDocumentId,
             session_id = _sessionId,
