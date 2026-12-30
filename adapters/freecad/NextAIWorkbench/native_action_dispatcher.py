@@ -176,6 +176,34 @@ def build_live_tools() -> list[dict[str, Any]]:
         "required": ["operation", "input_object_names", "units", "coordinate_system"],
         "additionalProperties": False
     }
+    mep_route_3d_schema = {
+        "type": "object",
+        "properties": {
+            "route_kind": {"type": "string", "enum": ["pipe", "duct"]},
+            "points_mm": {
+                "type": "array", "items": {
+                    "type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3
+                }, "minItems": 2, "maxItems": 500
+            },
+            "outer_diameter_mm": {"type": "number", "minimum": 10, "maximum": 2000},
+            "duct_width_mm": {"type": "number", "minimum": 50, "maximum": 4000},
+            "duct_height_mm": {"type": "number", "minimum": 50, "maximum": 4000},
+            "wall_thickness_mm": {"type": "number", "minimum": 0.5, "maximum": 100},
+            "units": {"type": "string", "enum": ["mm"]},
+            "coordinate_system": {"type": "string", "enum": ["document_world"]},
+            "level_id": {"type": "string", "maxLength": 120},
+            "system_ref": {"type": "string", "maxLength": 160},
+            "label": {"type": "string", "minLength": 1, "maxLength": 120}
+        },
+        "required": ["route_kind", "points_mm", "wall_thickness_mm", "units", "coordinate_system", "label"],
+        "allOf": [
+            {"if": {"properties": {"route_kind": {"const": "pipe"}}, "required": ["route_kind"]},
+             "then": {"required": ["outer_diameter_mm"]}},
+            {"if": {"properties": {"route_kind": {"const": "duct"}}, "required": ["route_kind"]},
+             "then": {"required": ["duct_width_mm", "duct_height_mm"]}}
+        ],
+        "additionalProperties": False
+    }
     primitive_solid_schema = {
         "type": "object",
         "properties": {
@@ -219,6 +247,7 @@ def build_live_tools() -> list[dict[str, Any]]:
         _tool("freecad.create_mep_schematic", mep_schema, read_only=False),
         _tool("freecad.create_multistorey_mep_sheets", multi_storey_mep_schema, read_only=False),
         _tool("freecad.create_mechanical_part", mechanical_part_schema, read_only=False),
+        _tool("freecad.create_mep_route_3d", mep_route_3d_schema, read_only=False),
         _tool("freecad.create_primitive_solid", primitive_solid_schema, read_only=False),
         _tool("freecad.apply_part_feature", part_feature_schema, read_only=False),
         _tool("freecad.undo_native_action", undo_schema, read_only=False),
@@ -746,6 +775,188 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                 "native_object_read_back": True, "shape_valid": True,
                 "positive_volume": True, "positive_extents": True
             },
+            "saved": False, "save_reopen": "not_performed",
+        }
+
+    if tool_id == "freecad.create_mep_route_3d":
+        import Part
+        if arguments.get("units") != "mm" or arguments.get("coordinate_system") != "document_world":
+            raise ValueError("FreeCAD 3D MEP routes require millimetres in document-world coordinates.")
+        route_kind = str(arguments.get("route_kind") or "").casefold()
+        if route_kind not in {"pipe", "duct"}:
+            raise ValueError("The native 3D route tool supports pipe or duct only.")
+        raw_points = arguments.get("points_mm")
+        if not isinstance(raw_points, list) or len(raw_points) < 2 or len(raw_points) > 500:
+            raise ValueError("A native 3D MEP route requires 2 to 500 explicit 3D points.")
+        points = []
+        for index, raw_point in enumerate(raw_points):
+            if not isinstance(raw_point, (list, tuple)) or len(raw_point) != 3:
+                raise ValueError("MEP route point %s must contain exactly X, Y and Z millimetres." % index)
+            if any(isinstance(value, bool) for value in raw_point):
+                raise ValueError("MEP route coordinates cannot be booleans.")
+            point = App.Vector(*(float(value) for value in raw_point))
+            if not all(math.isfinite(float(value)) for value in (point.x, point.y, point.z)):
+                raise ValueError("MEP route coordinates must be finite.")
+            points.append(point)
+        wall_thickness = float(arguments.get("wall_thickness_mm"))
+        if not math.isfinite(wall_thickness) or wall_thickness <= 0 or wall_thickness > 100:
+            raise ValueError("MEP route wall_thickness_mm must be finite and between 0 and 100 mm.")
+        level_id = str(arguments.get("level_id") or "")[:120]
+        system_ref = str(arguments.get("system_ref") or "")[:160]
+        label = str(arguments.get("label") or ("NextAI " + route_kind.title() + " route"))[:120]
+
+        if route_kind == "pipe":
+            outer_diameter = float(arguments.get("outer_diameter_mm"))
+            if not math.isfinite(outer_diameter) or outer_diameter < 10 or outer_diameter > 2000:
+                raise ValueError("Pipe outer diameter must be between 10 and 2000 mm.")
+            outer_radius = outer_diameter / 2.0
+            inner_radius = outer_radius - wall_thickness
+            if inner_radius <= 0:
+                raise ValueError("Pipe wall thickness must be smaller than its outer radius.")
+            expected_section_area = math.pi * (outer_radius ** 2 - inner_radius ** 2)
+        else:
+            duct_width = float(arguments.get("duct_width_mm"))
+            duct_height = float(arguments.get("duct_height_mm"))
+            if (not math.isfinite(duct_width) or not math.isfinite(duct_height)
+                    or duct_width < 50 or duct_width > 4000 or duct_height < 50 or duct_height > 4000):
+                raise ValueError("Duct width and height must each be between 50 and 4000 mm.")
+            inner_width = duct_width - 2 * wall_thickness
+            inner_height = duct_height - 2 * wall_thickness
+            if inner_width <= 0 or inner_height <= 0:
+                raise ValueError("Duct wall thickness leaves no positive internal opening.")
+            expected_section_area = duct_width * duct_height - inner_width * inner_height
+
+        segment_shapes = []
+        expected_segment_volumes = []
+        segment_lengths = []
+        total_length = 0.0
+        for index in range(len(points) - 1):
+            start_point = points[index]
+            end_point = points[index + 1]
+            vector = end_point.sub(start_point)
+            length = float(vector.Length)
+            if not math.isfinite(length) or length <= 0.1:
+                raise ValueError("MEP route segment %s is zero-length or shorter than 0.1 mm." % index)
+            direction = vector / length
+            if route_kind == "pipe":
+                outer_edge = Part.makeCircle(outer_radius, start_point, direction)
+                inner_edge = Part.makeCircle(inner_radius, start_point, direction)
+                profile = Part.Face([Part.Wire([outer_edge]), Part.Wire([inner_edge])])
+            else:
+                reference = App.Vector(0, 0, 1) if abs(direction.dot(App.Vector(0, 0, 1))) < 0.95 else App.Vector(1, 0, 0)
+                x_axis = direction.cross(reference)
+                if x_axis.Length <= 1e-9:
+                    raise ValueError("Unable to construct the local duct section frame at segment %s." % index)
+                x_axis.normalize()
+                y_axis = direction.cross(x_axis)
+                y_axis.normalize()
+
+                def rectangle_wire(width, height):
+                    half_w, half_h = width / 2.0, height / 2.0
+                    corners = [
+                        start_point.add(x_axis.multiply(-half_w)).add(y_axis.multiply(-half_h)),
+                        start_point.add(x_axis.multiply(half_w)).add(y_axis.multiply(-half_h)),
+                        start_point.add(x_axis.multiply(half_w)).add(y_axis.multiply(half_h)),
+                        start_point.add(x_axis.multiply(-half_w)).add(y_axis.multiply(half_h)),
+                    ]
+                    return Part.makePolygon(corners + [corners[0]])
+
+                outer_wire = rectangle_wire(duct_width, duct_height)
+                inner_wire = rectangle_wire(inner_width, inner_height)
+                profile = Part.Face([outer_wire, inner_wire])
+
+            if profile.isNull() or not profile.isValid() or float(profile.Area) <= 0:
+                raise RuntimeError("FreeCAD could not construct a valid hollow MEP profile for segment %s." % index)
+            segment = profile.extrude(vector)
+            if segment.isNull() or not segment.isValid() or len(segment.Solids) != 1 or float(segment.Volume) <= 0:
+                raise RuntimeError("FreeCAD did not create exactly one valid hollow MEP segment at index %s." % index)
+            expected_volume = expected_section_area * length
+            measured_volume = float(segment.Volume)
+            if abs(measured_volume - expected_volume) > max(0.01, expected_volume * 1e-5):
+                raise RuntimeError("FreeCAD MEP segment failed its analytic hollow-section volume check.")
+            segment_shapes.append(segment)
+            expected_segment_volumes.append(expected_volume)
+            segment_lengths.append(length)
+            total_length += length
+
+        compound = Part.makeCompound(segment_shapes)
+        if compound.isNull() or not compound.isValid() or len(compound.Solids) != len(segment_shapes):
+            raise RuntimeError("FreeCAD MEP route compound failed native solid-count or shape-validity checks.")
+        expected_total_volume = sum(expected_segment_volumes)
+        if abs(float(compound.Volume) - expected_total_volume) > max(0.01, expected_total_volume * 1e-5):
+            raise RuntimeError("FreeCAD MEP compound volume differs from the sum of its validated route segments.")
+        bound = compound.BoundBox
+        bounds_mm = (float(bound.XLength), float(bound.YLength), float(bound.ZLength))
+        if any(not math.isfinite(value) or value <= 0 for value in bounds_mm):
+            raise RuntimeError("FreeCAD MEP route returned invalid bounding extents.")
+
+        doc.openTransaction("NextAI: create 3D native MEP route segments")
+        try:
+            route_object = doc.addObject("Part::Feature", "NextAI_MEPRoute")
+            route_object.Label = label
+            route_object.Shape = compound
+            route_object.addProperty("App::PropertyString", "NextAIRouteKind", "NextAI")
+            route_object.NextAIRouteKind = route_kind
+            route_object.addProperty("App::PropertyString", "NextAILevelId", "NextAI")
+            route_object.NextAILevelId = level_id
+            route_object.addProperty("App::PropertyString", "NextAISystemRef", "NextAI")
+            route_object.NextAISystemRef = system_ref
+            route_object.addProperty("App::PropertyString", "NextAIUnits", "NextAI")
+            route_object.NextAIUnits = "mm"
+            route_object.addProperty("App::PropertyString", "NextAIRoutePointsJSON", "NextAI")
+            route_object.NextAIRoutePointsJSON = json.dumps(
+                [[float(point.x), float(point.y), float(point.z)] for point in points],
+                ensure_ascii=False, separators=(",", ":")
+            )
+            route_object.addProperty("App::PropertyString", "NextAIWallThicknessMm", "NextAI")
+            route_object.NextAIWallThicknessMm = str(wall_thickness)
+            doc.recompute()
+            persisted = doc.getObject(route_object.Name)
+            if (persisted is None or persisted.Shape.isNull() or not persisted.Shape.isValid()
+                    or len(persisted.Shape.Solids) != len(segment_shapes)):
+                raise RuntimeError("FreeCAD could not read back the complete native MEP route compound.")
+            actual_volume = float(persisted.Shape.Volume)
+            if not math.isfinite(actual_volume) or abs(actual_volume - expected_total_volume) > max(0.01, expected_total_volume * 1e-5):
+                raise RuntimeError("Persisted FreeCAD MEP route volume differs from its analytic segment volumes.")
+            persisted_bound = persisted.Shape.BoundBox
+            persisted_bounds = (
+                float(persisted_bound.XLength), float(persisted_bound.YLength), float(persisted_bound.ZLength)
+            )
+            if any(not math.isfinite(value) or value <= 0 for value in persisted_bounds):
+                raise RuntimeError("Persisted FreeCAD MEP route has invalid extents.")
+            doc.commitTransaction()
+        except Exception:
+            doc.abortTransaction()
+            doc.recompute()
+            raise
+
+        return {
+            "request_id": request_id, "operation_id": operation_id, "host_id": "freecad",
+            "host_version": ".".join(str(part) for part in App.Version()),
+            "document_id": doc.Name, "tool_id": tool_id, "status": "succeeded", "verified": True,
+            "native_operation": "FreeCAD Part hollow pipe/duct cross-sections extruded along explicit 3D route segments",
+            "native_object_ids": [persisted.Name],
+            "native_objects": [{"name": persisted.Name, "label": persisted.Label, "type_id": persisted.TypeId}],
+            "geometry": {
+                "route_kind": route_kind, "units": "mm", "level_id": level_id,
+                "segment_count": len(segment_shapes), "segment_lengths_mm": segment_lengths,
+                "total_centerline_length_mm": total_length,
+                "outer_diameter_mm": outer_diameter if route_kind == "pipe" else None,
+                "duct_width_mm": duct_width if route_kind == "duct" else None,
+                "duct_height_mm": duct_height if route_kind == "duct" else None,
+                "wall_thickness_mm": wall_thickness, "volume_mm3": actual_volume,
+                "bounding_box_mm": {"x": persisted_bounds[0], "y": persisted_bounds[1], "z": persisted_bounds[2]}
+            },
+            "verification": {
+                "native_object_read_back": True, "valid_hollow_segments": True,
+                "segment_count_matches": len(persisted.Shape.Solids) == len(segment_shapes),
+                "analytic_section_volume_match": True, "persisted_positive_extents": True
+            },
+            "limitations": [
+                "Each straight segment is a separate solid inside one Part compound; elbows, reducers, tees, valves, hangers and equipment are not generated.",
+                "The route has no verified network connectivity, hydraulic/airflow/electrical sizing, clash analysis or code compliance.",
+                "This is geometric 3D pipe/duct representation, not a native FreeCAD Arch/BIM MEP system object."
+            ],
             "saved": False, "save_reopen": "not_performed",
         }
 
