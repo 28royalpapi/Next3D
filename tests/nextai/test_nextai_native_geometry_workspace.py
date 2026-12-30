@@ -165,7 +165,12 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
 
     def test_revit_exposes_native_straight_and_dog_leg_3d_stairs(self):
         dispatcher = read("adapters/revit/NextAI.Revit/RevitNativeToolDispatcher.cs")
+        workflow = read(".github/workflows/nextai-native-connector-contract.yml")
         self.assertIn('DescribeTool("revit.create_stair", stairSchema.RootElement, false)', dispatcher)
+        self.assertIn('New-NextAiCiNativeTool "revit" "revit.create_stair"', workflow)
+        self.assertIn('native_3d_stairs -ne $true', workflow)
+        for target in ('2021', '2022', '2023', '2024', '2025', '2026', '2027'):
+            self.assertIn('Year = "' + target + '"', workflow)
         self.assertIn('"coordinate_system":{"type":"string","enum":["project_internal_origin"]}', dispatcher)
         self.assertIn('ReadString(arguments, "coordinate_system") != "project_internal_origin"', dispatcher)
         self.assertIn('"revit.create_stair" => CreateStair', dispatcher)
