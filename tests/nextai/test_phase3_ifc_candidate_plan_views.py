@@ -211,6 +211,108 @@ class IfcCandidateViewGeometryTests(unittest.TestCase):
         self.assertEqual(result["port_connection_relationship_count"], 0)
 
 
+    def test_exact_distribution_system_selection_builds_relationship_graph(self):
+        class FakeEntity:
+            def __init__(self, entity_id, name, ifc_type, parents=()):
+                self._id = entity_id
+                self.Name = name
+                self.ObjectType = None
+                self._ifc_type = ifc_type
+                self.parents = set(parents) | {ifc_type}
+
+            def id(self):
+                return self._id
+
+            def is_a(self, type_name=None):
+                return self._ifc_type if type_name is None else type_name in self.parents
+
+        class FakeModel:
+            def __init__(self):
+                self.system = FakeEntity(100, "Sanitary Riser", "IfcDistributionSystem")
+                self.other_system = FakeEntity(101, "Unrelated", "IfcDistributionSystem")
+                self.pipe = FakeEntity(200, "Pipe", "IfcPipeSegment", ["IfcDistributionElement"])
+                self.fitting = FakeEntity(201, "Elbow", "IfcPipeFitting", ["IfcDistributionElement"])
+                self.port_a = FakeEntity(300, "Port A", "IfcDistributionPort")
+                self.port_b = FakeEntity(301, "Port B", "IfcDistributionPort")
+                self.unrelated_pipe = FakeEntity(202, "Other pipe", "IfcPipeSegment", ["IfcDistributionElement"])
+                self.group = type("RelAssignsToGroup", (), {
+                    "RelatingGroup": self.system,
+                    "RelatedObjects": [self.pipe, self.fitting, self.port_a, self.port_b],
+                })()
+                self.other_group = type("RelAssignsToGroup", (), {
+                    "RelatingGroup": self.other_system,
+                    "RelatedObjects": [self.unrelated_pipe],
+                })()
+                self.port_link = type("RelConnectsPorts", (), {
+                    "RelatingPort": self.port_a, "RelatedPort": self.port_b,
+                })()
+                self.pipe_link = type("RelConnectsPortToElement", (), {
+                    "RelatingPort": self.port_a, "RelatedElement": self.pipe,
+                })()
+                self.fitting_link = type("RelConnectsPortToElement", (), {
+                    "RelatingPort": self.port_b, "RelatedElement": self.fitting,
+                })()
+
+            def by_type(self, name):
+                return {
+                    "IfcDistributionSystem": [self.system, self.other_system],
+                    "IfcRelAssignsToGroup": [self.group, self.other_group],
+                    "IfcRelConnectsPorts": [self.port_link],
+                    "IfcRelConnectsPortToElement": [self.pipe_link, self.fitting_link],
+                }.get(name, [])
+
+        model = FakeModel()
+        selected = VIEWS._distribution_system_members(model, 100)
+        self.assertEqual(selected["system"].Name, "Sanitary Riser")
+        self.assertEqual(selected["member_ids"], {200, 201, 300, 301})
+        self.assertEqual(
+            selected["member_entity_type_counts"],
+            {"IfcDistributionPort": 2, "IfcPipeFitting": 1, "IfcPipeSegment": 1},
+        )
+        self.assertEqual(selected["system_port_count"], 2)
+        self.assertEqual(selected["connected_port_pair_count"], 1)
+        self.assertEqual(selected["port_to_element_relation_count"], 2)
+        self.assertEqual(selected["connectivity_graph_node_count"], 4)
+        self.assertEqual(selected["connectivity_graph_edge_count"], 3)
+        self.assertEqual(selected["connectivity_graph_component_count"], 1)
+        self.assertEqual(selected["connectivity_graph_largest_component_node_count"], 4)
+        self.assertIn("not a certification", selected["connectivity_scope"])
+
+    def test_exact_distribution_system_selection_fails_closed_for_unknown_id(self):
+        class FakeModel:
+            def by_type(self, name):
+                return {"IfcDistributionSystem": [], "IfcSystem": []}.get(name, [])
+
+        with self.assertRaisesRegex(ValueError, "exposes no IfcDistributionSystem"):
+            VIEWS._distribution_system_members(FakeModel(), 12345)
+
+    def test_system_storey_filter_keeps_only_member_mep_products(self):
+        class FakeProduct:
+            def __init__(self, entity_id, ifc_type, parents=()):
+                self._id = entity_id
+                self._ifc_type = ifc_type
+                self.parents = set(parents) | {ifc_type}
+
+            def id(self):
+                return self._id
+
+            def is_a(self, type_name=None):
+                return self._ifc_type if type_name is None else type_name in self.parents
+
+        system_pipe = FakeProduct(11, "IfcPipeSegment", ["IfcDistributionElement"])
+        other_system_pipe = FakeProduct(12, "IfcPipeSegment", ["IfcDistributionElement"])
+        system_port = FakeProduct(13, "IfcDistributionPort")
+        storey_wall = FakeProduct(14, "IfcWall", ["IfcBuildingElement"])
+        selected = VIEWS._system_mep_products(
+            [system_pipe, other_system_pipe, system_port, storey_wall],
+            {11, 13},
+        )
+        self.assertEqual([item.id() for item in selected], [11])
+
+    def test_system_slug_is_filename_safe_and_deterministic(self):
+        self.assertEqual(VIEWS._system_slug("Domestic Cold Water / Riser #3", 681143), "domestic-cold-water-riser-3")
+        self.assertEqual(VIEWS._system_slug(None, 681143), "system-681143")
+
     def test_mep_filter_accepts_specialised_ifc4_distribution_elements(self):
         class FakeProduct:
             def __init__(self, exact, parents):
