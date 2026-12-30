@@ -1089,7 +1089,7 @@ internal static class RevitNativeToolDispatcher
             MEPCurve created;
             if (routeKind == "pipe")
             {
-                Pipe pipe = Pipe.Create(document, systemTypeId, curveTypeId, levelId, start, end);
+                Pipe pipe = Pipe.Create(document, systemTypeId!, curveTypeId, levelId, start, end);
                 Parameter diameter = pipe.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM)
                     ?? throw new InvalidOperationException("Revit Pipe has no diameter parameter.");
                 if (diameter.IsReadOnly)
@@ -1461,7 +1461,7 @@ internal static class RevitNativeToolDispatcher
             MEPCurve created;
             if (routeKind == "pipe")
             {
-                Pipe pipe = Pipe.Create(document, systemTypeId, curveTypeId, levelId, start, end);
+                Pipe pipe = Pipe.Create(document, systemTypeId!, curveTypeId, levelId, start, end);
                 Parameter diameter = pipe.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM)
                     ?? throw new InvalidOperationException("Revit Pipe has no writable diameter parameter.");
                 if (diameter.IsReadOnly)
@@ -1486,7 +1486,7 @@ internal static class RevitNativeToolDispatcher
             {
                 Conduit conduit = Conduit.Create(document, curveTypeId, start, end, levelId);
                 Parameter diameter = conduit.get_Parameter(BuiltInParameter.RBS_CONDUIT_DIAMETER_PARAM)
-                    ?? throw new InvalidOperationException("Revit Conduit has no diameter parameter.");
+                    ?? throw new InvalidOperationException("Revit Conduit has no writable diameter parameter.");
                 if (diameter.IsReadOnly)
                     throw new InvalidOperationException("The loaded Revit ConduitType does not permit diameter changes.");
                 diameter.Set(UnitUtils.ConvertToInternalUnits(requestedDiameterMm, UnitTypeId.Millimeters));
@@ -1525,25 +1525,38 @@ internal static class RevitNativeToolDispatcher
                 location.Curve.Length, UnitTypeId.Millimeters);
             if (Math.Abs(actualLengthMm - lengthMm) > 1.0)
                 throw new InvalidOperationException("Revit native MEP segment length does not match the requested geometry.");
-            if (routeKind == "pipe")
+            if (routeKind is "pipe" or "conduit")
             {
+                BuiltInParameter diameterParameter = routeKind == "pipe"
+                    ? BuiltInParameter.RBS_PIPE_DIAMETER_PARAM
+                    : BuiltInParameter.RBS_CONDUIT_DIAMETER_PARAM;
+                Parameter? diameter = created.get_Parameter(diameterParameter);
+                if (diameter is null)
+                    throw new InvalidOperationException("Created Revit " + routeKind + " has no diameter parameter.");
                 actualDiameterMm = UnitUtils.ConvertFromInternalUnits(
-                    created.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM)!.AsDouble(),
-                    UnitTypeId.Millimeters);
+                    diameter.AsDouble(), UnitTypeId.Millimeters);
                 if (Math.Abs(actualDiameterMm - requestedDiameterMm) > 0.1)
-                    throw new InvalidOperationException("Persisted Revit pipe diameter differs from the requested diameter.");
+                    throw new InvalidOperationException("Created Revit " + routeKind + " diameter differs from the request.");
             }
             else
             {
+                BuiltInParameter widthParameter = routeKind == "duct"
+                    ? BuiltInParameter.RBS_CURVE_WIDTH_PARAM
+                    : BuiltInParameter.RBS_CABLETRAY_WIDTH_PARAM;
+                BuiltInParameter heightParameter = routeKind == "duct"
+                    ? BuiltInParameter.RBS_CURVE_HEIGHT_PARAM
+                    : BuiltInParameter.RBS_CABLETRAY_HEIGHT_PARAM;
+                Parameter? width = created.get_Parameter(widthParameter);
+                Parameter? height = created.get_Parameter(heightParameter);
+                if (width is null || height is null)
+                    throw new InvalidOperationException("Created Revit " + routeKind + " has no width/height parameters.");
                 actualWidthMm = UnitUtils.ConvertFromInternalUnits(
-                    created.get_Parameter(BuiltInParameter.RBS_CURVE_WIDTH_PARAM)!.AsDouble(),
-                    UnitTypeId.Millimeters);
+                    width.AsDouble(), UnitTypeId.Millimeters);
                 actualHeightMm = UnitUtils.ConvertFromInternalUnits(
-                    created.get_Parameter(BuiltInParameter.RBS_CURVE_HEIGHT_PARAM)!.AsDouble(),
-                    UnitTypeId.Millimeters);
+                    height.AsDouble(), UnitTypeId.Millimeters);
                 if (Math.Abs(actualWidthMm - requestedWidthMm) > 0.1 ||
                     Math.Abs(actualHeightMm - requestedHeightMm) > 0.1)
-                    throw new InvalidOperationException("Persisted Revit duct size differs from the requested width/height.");
+                    throw new InvalidOperationException("Created Revit " + routeKind + " size differs from the requested width/height.");
             }
 
             connectorCount = created.ConnectorManager.Connectors.Size;
