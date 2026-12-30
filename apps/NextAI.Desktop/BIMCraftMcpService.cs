@@ -1898,7 +1898,7 @@ public sealed class BIMCraftMcpService : IDisposable
     }
 
 
-    private static bool TryGeometryPoint(JsonElement node, out double[] point)
+    private static bool TryGeometryPoint(JsonElement node, out double[] point, double planarElevationMm = 0.0)
     {
         point = Array.Empty<double>();
         if (node.ValueKind != JsonValueKind.Array || node.GetArrayLength() is < 2 or > 3)
@@ -1906,20 +1906,20 @@ public sealed class BIMCraftMcpService : IDisposable
         var values = node.EnumerateArray().Select(value =>
             value.ValueKind == JsonValueKind.Number ? value.GetDouble() : double.NaN).ToArray();
         if (values.Any(value => !double.IsFinite(value))) return false;
-        if (values.Length == 2) values = new[] { values[0], values[1], 0.0 };
+        if (values.Length == 2) values = new[] { values[0], values[1], planarElevationMm };
         point = values;
         return true;
     }
 
-    private static bool TryGeometryBounds(JsonElement element, out double[] min, out double[] max)
+    private static bool TryGeometryBounds(JsonElement element, out double[] min, out double[] max, double planarElevationMm = 0.0)
     {
         min = max = Array.Empty<double>();
         foreach (string key in new[] { "bounds", "bounds_mm", "bounding_box", "bbox", "extent", "extents" })
         {
             if (!element.TryGetProperty(key, out JsonElement bounds)) continue;
             if (bounds.ValueKind == JsonValueKind.Array && bounds.GetArrayLength() == 2 &&
-                TryGeometryPoint(bounds[0], out double[] arrayMin) &&
-                TryGeometryPoint(bounds[1], out double[] arrayMax))
+                TryGeometryPoint(bounds[0], out double[] arrayMin, planarElevationMm) &&
+                TryGeometryPoint(bounds[1], out double[] arrayMax, planarElevationMm))
             {
                 min = arrayMin; max = arrayMax; return true;
             }
@@ -1931,8 +1931,8 @@ public sealed class BIMCraftMcpService : IDisposable
                                   bounds.TryGetProperty("min_mm", out minNode);
                 bool hasMaxNode = bounds.TryGetProperty("max", out maxNode) ||
                                   bounds.TryGetProperty("max_mm", out maxNode);
-                bool hasMin = hasMinNode && TryGeometryPoint(minNode, out objectMin);
-                bool hasMax = hasMaxNode && TryGeometryPoint(maxNode, out objectMax);
+                bool hasMin = hasMinNode && TryGeometryPoint(minNode, out objectMin, planarElevationMm);
+                bool hasMax = hasMaxNode && TryGeometryPoint(maxNode, out objectMax, planarElevationMm);
                 if (hasMin && hasMax)
                 {
                     min = objectMin; max = objectMax; return true;
@@ -1942,7 +1942,7 @@ public sealed class BIMCraftMcpService : IDisposable
         return false;
     }
 
-    private static bool TryGeometryPath(JsonElement element, out double[][] points, out bool closed)
+    private static bool TryGeometryPath(JsonElement element, out double[][] points, out bool closed, double planarElevationMm = 0.0)
     {
         points = Array.Empty<double[]>();
         closed = false;
@@ -1952,7 +1952,7 @@ public sealed class BIMCraftMcpService : IDisposable
                 continue;
             var candidate = new List<double[]>();
             foreach (JsonElement node in value.EnumerateArray())
-                if (TryGeometryPoint(node, out double[] point)) candidate.Add(point);
+                if (TryGeometryPoint(node, out double[] point, planarElevationMm)) candidate.Add(point);
             if (candidate.Count >= 2)
             {
                 points = candidate.ToArray();
@@ -1970,8 +1970,8 @@ public sealed class BIMCraftMcpService : IDisposable
         bool hasEndNode = element.TryGetProperty("end", out endNode) ||
                           element.TryGetProperty("end_mm", out endNode) ||
                           element.TryGetProperty("to", out endNode);
-        bool hasStart = hasStartNode && TryGeometryPoint(startNode, out start);
-        bool hasEnd = hasEndNode && TryGeometryPoint(endNode, out end);
+        bool hasStart = hasStartNode && TryGeometryPoint(startNode, out start, planarElevationMm);
+        bool hasEnd = hasEndNode && TryGeometryPoint(endNode, out end, planarElevationMm);
         if (hasStart && hasEnd)
         {
             points = new[] { start, end };
@@ -1980,7 +1980,7 @@ public sealed class BIMCraftMcpService : IDisposable
         return false;
     }
 
-    private static bool TryBimCraftStairRunAxes(JsonElement element, out double[][][] runs)
+    private static bool TryBimCraftStairRunAxes(JsonElement element, out double[][][] runs, double planarElevationMm = 0.0)
     {
         runs = Array.Empty<double[][]>();
         if (!element.TryGetProperty("runs", out JsonElement rawRuns) || rawRuns.ValueKind != JsonValueKind.Array)
@@ -1990,8 +1990,8 @@ public sealed class BIMCraftMcpService : IDisposable
         foreach (JsonElement run in rawRuns.EnumerateArray())
         {
             if (run.ValueKind != JsonValueKind.Array || run.GetArrayLength() != 2 ||
-                !TryGeometryPoint(run[0], out double[] start) ||
-                !TryGeometryPoint(run[1], out double[] end))
+                !TryGeometryPoint(run[0], out double[] start, planarElevationMm) ||
+                !TryGeometryPoint(run[1], out double[] end, planarElevationMm))
                 continue;
             if (Math.Abs(start[0] - end[0]) + Math.Abs(start[1] - end[1]) < 1.0)
                 continue;
@@ -2032,17 +2032,92 @@ public sealed class BIMCraftMcpService : IDisposable
         return "";
     }
 
+    private static bool TryGeometryNumber(JsonElement element, string key, out double value)
+    {
+        value = 0;
+        if (!element.TryGetProperty(key, out JsonElement node) || node.ValueKind != JsonValueKind.Number)
+            return false;
+        value = node.GetDouble();
+        return double.IsFinite(value);
+    }
+
+    private static void CollectBimCraftLevelData(
+        JsonElement node,
+        Dictionary<string, double> elevationsByGuid,
+        Dictionary<string, string> namesByGuid,
+        int depth = 0)
+    {
+        if (depth > 24) return;
+        if (node.ValueKind == JsonValueKind.Object)
+        {
+            if (string.Equals(GeometryText(node, "category"), "level", StringComparison.OrdinalIgnoreCase))
+            {
+                string guid = GeometryText(node, "guid");
+                string name = GeometryText(node, "name");
+                if (!string.IsNullOrWhiteSpace(guid) && TryGeometryNumber(node, "elevation", out double elevation))
+                {
+                    elevationsByGuid[guid] = elevation;
+                    if (!string.IsNullOrWhiteSpace(name))
+                        namesByGuid[guid] = name;
+                }
+                string nativeId = GeometryIdentity(node);
+                if (!string.IsNullOrWhiteSpace(nativeId) && TryGeometryNumber(node, "elevation", out double byIdElevation))
+                {
+                    elevationsByGuid[nativeId] = byIdElevation;
+                    if (!string.IsNullOrWhiteSpace(name))
+                        namesByGuid[nativeId] = name;
+                }
+            }
+            foreach (JsonProperty property in node.EnumerateObject())
+                if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                    CollectBimCraftLevelData(property.Value, elevationsByGuid, namesByGuid, depth + 1);
+        }
+        else if (node.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement child in node.EnumerateArray())
+                CollectBimCraftLevelData(child, elevationsByGuid, namesByGuid, depth + 1);
+        }
+    }
+
+    private static double ResolveBimCraftElementElevation(
+        JsonElement element,
+        IReadOnlyDictionary<string, double> elevationsByGuid)
+    {
+        string levelRef = GeometryText(element, "level", "level_id");
+        double elevation = !string.IsNullOrWhiteSpace(levelRef) &&
+            elevationsByGuid.TryGetValue(levelRef, out double mapped) ? mapped : 0.0;
+        string category = GeometryText(element, "category");
+        string offsetField = category == "wall" ? "base_offset" :
+            category is "door" or "window" ? "sill" : "offset";
+        if (TryGeometryNumber(element, offsetField, out double offset))
+            elevation += offset;
+        return elevation;
+    }
+
+    private static string ResolveBimCraftLevelName(
+        JsonElement element,
+        IReadOnlyDictionary<string, string> namesByGuid)
+    {
+        string levelRef = GeometryText(element, "level", "level_id");
+        return !string.IsNullOrWhiteSpace(levelRef) && namesByGuid.TryGetValue(levelRef, out string? name)
+            ? name : levelRef;
+    }
+
     private static void CollectBimCraftGeometry(
         JsonElement node,
         List<object> records,
         List<double[]> boundsMin,
         List<double[]> boundsMax,
+        IReadOnlyDictionary<string, double> elevationsByGuid,
+        IReadOnlyDictionary<string, string> namesByGuid,
         int depth = 0)
     {
         if (depth > 24 || records.Count >= 250000) return;
         if (node.ValueKind == JsonValueKind.Object)
         {
             string nativeId = GeometryIdentity(node);
+            double planarElevationMm = ResolveBimCraftElementElevation(node, elevationsByGuid);
+            string levelName = ResolveBimCraftLevelName(node, namesByGuid);
             if (!string.IsNullOrWhiteSpace(nativeId) &&
                 (node.TryGetProperty("category", out _) || node.TryGetProperty("kind", out _) ||
                  node.TryGetProperty("type", out _) || node.TryGetProperty("start", out _) ||
@@ -2057,12 +2132,12 @@ public sealed class BIMCraftMcpService : IDisposable
                 string nativeCategory = GeometryText(node, "category");
                 if (string.Equals(nativeCategory, "room", StringComparison.OrdinalIgnoreCase) &&
                     node.TryGetProperty("point", out JsonElement roomPointNode) &&
-                    TryGeometryPoint(roomPointNode, out double[] roomPoint))
+                    TryGeometryPoint(roomPointNode, out double[] roomPoint, planarElevationMm))
                 {
                     geometry = new { type = "point", point = roomPoint, marker_kind = "room_location_point" };
                 }
                 else if (string.Equals(nativeCategory, "stair", StringComparison.OrdinalIgnoreCase) &&
-                    TryBimCraftStairRunAxes(geometrySource, out double[][][] nativeStairRuns))
+                    TryBimCraftStairRunAxes(geometrySource, out double[][][] nativeStairRuns, planarElevationMm))
                 {
                     int runIndex = 0;
                     foreach (double[][] runAxis in nativeStairRuns)
@@ -2073,7 +2148,7 @@ public sealed class BIMCraftMcpService : IDisposable
                             native_type = "stair_run_axis",
                             label = GeometryText(node, "name", "mark") + " run " + (++runIndex).ToString(CultureInfo.InvariantCulture),
                             category = "stair_run_axis",
-                            layer_or_level = GeometryText(node, "level", "level_name", "storey", "storey_name"),
+                            layer_or_level = levelName,
                             visible = true,
                             bounds = (object?)null,
                             fragment_index = runIndex,
@@ -2081,23 +2156,23 @@ public sealed class BIMCraftMcpService : IDisposable
                         });
                     }
                 }
-                else if (TryGeometryPath(geometrySource, out double[][] points, out bool closed))
+                else if (TryGeometryPath(geometrySource, out double[][] points, out bool closed, planarElevationMm))
                 {
                     geometry = new { type = "polyline", closed, points };
                 }
-                else if (TryGeometryBounds(geometrySource, out double[] min, out double[] max))
+                else if (TryGeometryBounds(geometrySource, out double[] min, out double[] max, planarElevationMm))
                 {
                     geometry = new { type = "bounds", min, max };
                 }
                 else if ((GeometryText(node, "category") is "door" or "window") &&
                     node.TryGetProperty("at", out JsonElement insertionNode) &&
-                    TryGeometryPoint(insertionNode, out double[] insertionPoint))
+                    TryGeometryPoint(insertionNode, out double[] insertionPoint, planarElevationMm))
                 {
                     // BIMCraft exposes a real insertion coordinate for openings, not their full wall-hosted solid.
                     // Keep it as a point marker; never fabricate a door/window rectangle from width and height alone.
                     geometry = new { type = "point", point = insertionPoint, marker_kind = "native_insertion_point" };
                 }
-                else if (TryGeometryBounds(node, out min, out max))
+                else if (TryGeometryBounds(node, out min, out max, planarElevationMm))
                 {
                     geometry = new { type = "bounds", min, max };
                 }
@@ -2137,7 +2212,7 @@ public sealed class BIMCraftMcpService : IDisposable
                             if (ring.ValueKind == JsonValueKind.Array)
                             {
                                 foreach (JsonElement rawPoint in ring.EnumerateArray())
-                                    if (TryGeometryPoint(rawPoint, out double[] ringPoint))
+                                    if (TryGeometryPoint(rawPoint, out double[] ringPoint, planarElevationMm))
                                         ringPoints.Add(ringPoint);
                             }
                             if (ringPoints.Count >= 3)
@@ -2162,13 +2237,13 @@ public sealed class BIMCraftMcpService : IDisposable
             foreach (JsonProperty property in node.EnumerateObject())
             {
                 if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
-                    CollectBimCraftGeometry(property.Value, records, boundsMin, boundsMax, depth + 1);
+                    CollectBimCraftGeometry(property.Value, records, boundsMin, boundsMax, elevationsByGuid, namesByGuid, depth + 1);
             }
         }
         else if (node.ValueKind == JsonValueKind.Array)
         {
             foreach (JsonElement child in node.EnumerateArray())
-                CollectBimCraftGeometry(child, records, boundsMin, boundsMax, depth + 1);
+                CollectBimCraftGeometry(child, records, boundsMin, boundsMax, elevationsByGuid, namesByGuid, depth + 1);
         }
     }
 
@@ -2184,10 +2259,13 @@ public sealed class BIMCraftMcpService : IDisposable
         _lastGeometrySnapshotUtc = DateTime.UtcNow;
 
         JsonElement query = CallTool("query_elements", new { });
+        var elevationsByGuid = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var namesByGuid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        CollectBimCraftLevelData(query, elevationsByGuid, namesByGuid);
         var records = new List<object>();
         var boundsMin = new List<double[]>();
         var boundsMax = new List<double[]>();
-        CollectBimCraftGeometry(query, records, boundsMin, boundsMax);
+        CollectBimCraftGeometry(query, records, boundsMin, boundsMax, elevationsByGuid, namesByGuid);
 
         object? bounds = null;
         if (boundsMin.Count > 0)
