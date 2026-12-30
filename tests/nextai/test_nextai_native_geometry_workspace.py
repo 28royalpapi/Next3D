@@ -171,7 +171,7 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
     def test_local_reasoner_can_propose_ordered_live_native_drawing_sequences(self):
         designer = read("adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs")
         self.assertIn("native_action_sequence", designer)
-        self.assertIn("maxItems = 24", designer)
+        self.assertIn("maxItems = 256", designer)
         self.assertIn("BuildNativeActionResponseSchema(projectContext, _hostId)", designer)
         self.assertIn("NativeActionSequenceApproved", designer)
         self.assertIn("ValidateNativeActionAgainstLiveTools(action, projectContext)", designer)
@@ -190,7 +190,7 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
         program = read("apps/NextAI.McpServer/Program.cs")
         bridge = read("adapters/dotnet-workspace/NextAI.DotNetWorkspace/McpApprovalBridge.cs")
         self.assertIn("nextai.request_native_action_sequence", program)
-        self.assertIn("maxItems = 24", program)
+        self.assertIn("maxItems = 256", program)
         self.assertIn("RequestNativeActionSequence(arguments)", program)
         self.assertIn("ValidateNativeToolArguments(arguments, schema)", program)
         self.assertIn("nextai.mcp-action-sequence-proposal.v1", program)
