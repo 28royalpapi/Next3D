@@ -660,7 +660,7 @@ internal static class Program
                 inputSchema = new
                 {
                     type = "object",
-                    properties =
+                    properties = new
                     {
                         host = new { type = "string", @enum = Hosts },
                         design_brief_json = new { type = "string", minLength = 2, maxLength = 65536 },
