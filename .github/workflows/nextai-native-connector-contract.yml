@@ -116,6 +116,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   python-contract:
     name: Typed host action handoff + FreeCAD adapter syntax
