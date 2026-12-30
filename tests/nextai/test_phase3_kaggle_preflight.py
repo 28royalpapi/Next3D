@@ -117,7 +117,7 @@ class Phase3KagglePreflightTests(unittest.TestCase):
             split_bytes = {}
             split_hashes = {}
             for split in EXPECTED_SPLITS:
-                payload = json.dumps({"record_id": split}, sort_keys=True).encode("utf-8") + b"\\n"
+                payload = json.dumps({"record_id": split}, sort_keys=True).encode("utf-8") + b"\n"
                 split_bytes[split] = payload
                 (root / f"{split}.jsonl").write_bytes(payload)
                 split_hashes[split] = hashlib.sha256(payload).hexdigest()
@@ -125,17 +125,17 @@ class Phase3KagglePreflightTests(unittest.TestCase):
             manifest_path = root / "dataset_manifest.json"
             manifest_bytes = json.dumps(
                 {"source_split_sha256": split_hashes}, sort_keys=True
-            ).encode("utf-8") + b"\\n"
+            ).encode("utf-8") + b"\n"
             manifest_path.write_bytes(manifest_bytes)
             sidecar_path = root / "dataset_manifest.sha256"
             sidecar_path.write_text(
-                hashlib.sha256(manifest_bytes).hexdigest() + "\\n",
+                hashlib.sha256(manifest_bytes).hexdigest() + "\n",
                 encoding="ascii",
             )
             self.assertEqual(validate_manifest_sidecars(manifest_path), [])
 
             (root / "train.jsonl").write_bytes(
-                split_bytes["train"] + b'{"tampered":true}\\n'
+                split_bytes["train"] + b'{"tampered":true}\n'
             )
             self.assertIn(
                 "PHASE3_SPLIT_SHA256_MISMATCH_TRAIN",
@@ -153,7 +153,7 @@ class Phase3KagglePreflightTests(unittest.TestCase):
             altered_manifest = json.dumps(
                 {"source_split_sha256": split_hashes, "tampered": True},
                 sort_keys=True,
-            ).encode("utf-8") + b"\\n"
+            ).encode("utf-8") + b"\n"
             manifest_path.write_bytes(altered_manifest)
             self.assertIn(
                 "PHASE3_DATASET_MANIFEST_SHA256_MISMATCH",
