@@ -124,7 +124,8 @@ class StaircaseGeometryContractTests(unittest.TestCase):
             receipt["reopened_native_geometry"] = receipt["reopened_native_geometry"][:2]
             errors = module.validate_receipt(receipt)
             self.assertTrue(any("reopened_native_geometry" in error for error in errors))
-        errors = module.validate_receipt({})
+        self.assertTrue(module.validate_receipt({}))
+
     def test_installed_freecad_dogleg_acceptance_macro_is_fail_closed_and_reopens_native_geometry(self):
         macro = (ROOT / "scripts" / "accept_nextai_freecad_dogleg_stair.FCMacro").read_text(encoding="utf-8")
         self.assertIn("_create_native_staircase(", macro)
