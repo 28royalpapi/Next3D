@@ -67,6 +67,15 @@ class BimCraftMepCommandContractTests(unittest.TestCase):
         self.assertIn("parameter_description = command.Parameters", self.mcp)
         self.assertIn("BimCraftMepCommandContracts.LiveContractCompatible(", self.mcp)
 
+    def test_live_command_prose_and_provider_json_schema_are_separate_evidence(self):
+        self.assertIn("string Parameters", self.mcp)
+        self.assertIn("string ParameterSchema", self.mcp)
+        self.assertIn('TryGetProperty("parameter_schema"', self.mcp)
+        self.assertIn("HasJsonObjectParameterSchema(command.ParameterSchema)", self.mcp)
+        self.assertIn("parameter_description = command.Parameters", self.mcp)
+        self.assertIn("parameter_schema_available = typedParameters", self.mcp)
+        self.assertIn("native_server_publishes_per_command_json_schema = bimCraftNativeMepSchemasPublished", self.mcp)
+
     def test_desktop_revalidates_live_command_before_direct_and_atomic_script_writes(self):
         self.assertIn("BimCraftMepCommandContracts.Validate(commandId, parameters, records[commandId])", self.service)
         self.assertIn("BimCraftMepCommandContracts.Validate(commandId, parameters.RootElement, record)", self.service)
