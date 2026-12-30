@@ -61,12 +61,7 @@ public sealed class NativeActionApprovedEventArgs : EventArgs
 /// </summary>
 public sealed class NextAIDesignerControl : UserControl
 {
-    private const string Endpoint = "http://127.0.0.1:8001/v1/chat/completions";
-    private const string Model = "next3d-nextai";
-    private static readonly HttpClient Http = new(new HttpClientHandler { UseProxy = false })
-    {
-        Timeout = TimeSpan.FromSeconds(900)
-    };
+    private IReasoningProvider _reasoningProvider;
 
     private const string SystemPrompt = @"You are NextAI, a local engineering design operator running inside a native Windows CAD/BIM application.
 Work as a careful architectural and engineering design assistant. The application named in HOST_CONTEXT is the active authoring tool.
@@ -109,10 +104,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         };
     }
 
-    private readonly string _hostId;
-    private readonly string _hostVersion;
-    private readonly Func<string>? _projectContext;
-    private readonly Func<string, string>? _questionContext;
+    private string _hostId;
+    private string _hostVersion;
+    private Func<string>? _projectContext;
+    private Func<string, string>? _questionContext;
     private readonly List<(string Role, string Content)> _history = new();
     private readonly Dictionary<string, JsonElement> _brief = new(StringComparer.Ordinal);
     private readonly TextBox _transcript;
@@ -141,12 +136,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         string hostId,
         string hostVersion,
         Func<string>? projectContext = null,
-        Func<string, string>? questionContext = null)
+        Func<string, string>? questionContext = null,
+        IReasoningProvider? reasoningProvider = null)
     {
         _hostId = hostId ?? throw new ArgumentNullException(nameof(hostId));
         _hostVersion = hostVersion ?? "unknown";
         _projectContext = projectContext;
         _questionContext = questionContext;
+        _reasoningProvider = reasoningProvider ?? new LocalNextAIReasoningProvider();
 
         var root = new Grid
         {
@@ -402,6 +399,27 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _send.Content = busy ? "Working…" : "Send";
     }
 
+    public void SetReasoningProvider(IReasoningProvider provider)
+    {
+        _reasoningProvider = provider ?? throw new ArgumentNullException(nameof(provider));
+        ReportProgress("Reasoning provider: " + provider.StatusMessage);
+    }
+
+    public void SwitchHost(
+        string hostId,
+        string hostVersion,
+        Func<string>? projectContext = null,
+        Func<string, string>? questionContext = null)
+    {
+        _hostId = hostId ?? throw new ArgumentNullException(nameof(hostId));
+        _hostVersion = hostVersion ?? "unknown";
+        _projectContext = projectContext;
+        _questionContext = questionContext;
+        _toolPalette = null;
+        ClearNativeSelectionContext();
+        ReportProgress("Active native engine changed to " + _hostId + ". Conversation history and confirmed brief retained.");
+    }
+
     public void SetNativeSelectionContext(
         string hostId, string hostVersion, string documentId, string sessionId,
         string nativeObjectId, string nativeType, string label)
@@ -533,12 +551,16 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _preview.Children.Clear();
         Append("You", question);
         ReportProgress("Reading active " + _hostId + " document context…");
-        ReportProgress("Sending request to the local NextAI model…");
+        ReportProgress("Sending request to " + _reasoningProvider.ProviderId + "…");
         try
         {
-            ReportProgress("Starting the local NextAI model if needed…");
-            await NextAIRuntimeBootstrap.EnsureReadyAsync();
-            ReportProgress("Sending request to the local NextAI model…");
+            if (_reasoningProvider.RequiresLocalRuntime)
+            {
+                ReportProgress("Starting the local NextAI model if needed…");
+                await NextAIRuntimeBootstrap.EnsureReadyAsync();
+            }
+            if (!_reasoningProvider.IsConfigured)
+                throw new InvalidOperationException(_reasoningProvider.StatusMessage);
             AgentTurn turn = await AskLocalModelAsync(question);
             Append("NextAI", turn.Message);
             if (turn.NativeActionJson != null)
@@ -1377,7 +1399,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         };
         var payload = JsonSerializer.Serialize(new
         {
-            model = Model,
+            model = _reasoningProvider.Model,
             messages,
             temperature = 0.1,
             max_tokens = storeyCount > 1 ? 8192 : 2600,
@@ -1387,11 +1409,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             response_format = new { type = "json_schema", json_schema = new { name = "nextai_floor_plan", strict = true, schema = floorPlanSchema } },
             stream = false
         });
-        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
-        request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
-        using HttpResponseMessage response = await Http.SendAsync(request);
-        string body = await response.Content.ReadAsStringAsync();
-        response.EnsureSuccessStatusCode();
+        string body = await _reasoningProvider.CompleteAsync(payload);
 
         using JsonDocument responseDocument = JsonDocument.Parse(body);
         JsonElement choice = responseDocument.RootElement.GetProperty("choices")[0];
