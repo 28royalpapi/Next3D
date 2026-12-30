@@ -1254,6 +1254,11 @@ jobs:
               throw "FreeCAD building preflight failed: $($freecadResponse.result.structuredContent | ConvertTo-Json -Depth 20 -Compress)"
             }
             $freecadPlan = $freecadResponse.result.structuredContent
+            Write-Host ("NEXTAI_FREECAD_ARCHITECTURE_PROFILE=" + ($freecadPlan.architecture.execution_profile | ConvertTo-Json -Depth 20 -Compress))
+            Write-Host ("NEXTAI_FREECAD_ARCHITECTURE_UNTRANSLATED=" + (@($freecadPlan.architecture.untranslated_intent_sections) | ConvertTo-Json -Compress))
+            Write-Host ("NEXTAI_FREECAD_MEP_PROFILE=" + ($freecadPlan.mep.execution_profile | ConvertTo-Json -Depth 20 -Compress))
+            Write-Host ("NEXTAI_FREECAD_MEP_UNITS=" + (@($freecadPlan.mep.execution_units) | ConvertTo-Json -Depth 20 -Compress))
+            Write-Host ("NEXTAI_FREECAD_SEQUENCE=" + (@($freecadPlan.sequence) | ConvertTo-Json -Compress))
             if ($freecadPlan.host -ne "freecad" -or
                 "Submit the multi-storey MEP sheet package through the separately approval-gated freecad.create_multistorey_mep_sheets tool." -notin $freecadPlan.sequence -or
                 "Verify every storey/discipline sheet and native object receipt; then save, close and reopen the document." -notin $freecadPlan.sequence -or
