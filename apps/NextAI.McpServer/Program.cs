@@ -689,7 +689,7 @@ internal static class Program
             {
                 name = "nextai.build_4d_construction_schedule",
                 title = "Build the 4D construction schedule",
-                description = "Create a dependency-checked CPM schedule with native element links, equipment IDs, worker-role counts and one explicit production role per activity. Productivity is calculated from the chosen production crew only; support trades are not incorrectly added as interchangeable output. Increasing that crew count recalculates the duration. This is a draft schedule and does not perform resource levelling or animate/render the building.",
+                description = "Create a dependency-checked construction schedule with native element links, equipment IDs, crew counts and one explicit production role per activity. Optional declared crew/equipment capacities enable deterministic earliest-feasible-start resource levelling. User-reported progress_percent and progress_updated_at_utc are carried through; planned dates never infer actual progress. Returns a draft schedule, not a rendered animation or approved programme.",
                 inputSchema = new
                 {
                     type = "object",

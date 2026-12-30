@@ -407,7 +407,7 @@ jobs:
             params = @{ name = "nextai.build_structural_sheet_register"; arguments = @{ design_brief_json = "{}" } }
           } | ConvertTo-Json -Depth 30 -Compress
           $messages += $structuralSheetsCall
-          $structuralScheduleJson = '{"activities":[{"activity_id":"exc","name":"Excavation","quantity":100,"production_role":"PLANT-OP","role_productivity_per_person_day":{"PLANT-OP":50},"crew_counts":{"PLANT-OP":2},"predecessors":[],"native_element_ids":["native-exc-1"],"equipment_ids":["excavator-1"]}]}'
+          $structuralScheduleJson = '{"resource_availability":{"crew_counts":{"PLANT-OP":2},"equipment_counts":{"excavator-1":1}},"activities":[{"activity_id":"exc","name":"Excavation","quantity":100,"production_role":"PLANT-OP","role_productivity_per_person_day":{"PLANT-OP":50},"crew_counts":{"PLANT-OP":2},"predecessors":[],"native_element_ids":["native-exc-1"],"equipment_ids":["excavator-1"],"progress_percent":100},{"activity_id":"load","name":"Load and cart away","quantity":50,"production_role":"PLANT-OP","role_productivity_per_person_day":{"PLANT-OP":50},"crew_counts":{"PLANT-OP":1},"predecessors":[],"native_element_ids":["native-load-1"],"equipment_ids":["excavator-1"],"progress_percent":35,"progress_updated_at_utc":"2026-12-30T15:00:00Z"}]}'
           $structuralScheduleCall = @{
             jsonrpc = "2.0"; id = 24; method = "tools/call"
             params = @{ name = "nextai.build_4d_construction_schedule"; arguments = @{ schedule_json = $structuralScheduleJson } }
@@ -706,7 +706,7 @@ jobs:
           if ("electrical" -notin $executionPlan.mep.requested_disciplines -or $executionPlan.mep.available -ne $false) { throw "Building execution-plan preflight did not keep MEP as a separate, unavailable live-host action in CI." }
           # NEXTAI_STRUCTURAL structural workflow smoke: tool discovery, fail-closed brief/candidate gates,
           # host-neutral drawing intent and role/productivity-driven CPM scheduling.
-          if ($responses[18].id -ne 19 -or $responses[18].result.structuredContent.schema_version -ne "structural.structural-workflow.v1") {
+          if ($responses[18].id -ne 19 -or $responses[18].result.structuredContent.schema_version -ne "nextai.structural-workflow.v1") {
             throw "NEXTAI_STRUCTURAL structural workflow contract was not returned."
           }
           if ($responses[19].id -ne 20 -or $responses[19].result.structuredContent.status -ne "blocked_missing_or_invalid_inputs" -or $responses[19].result.structuredContent.native_mutation_permitted -ne $false) {
@@ -723,12 +723,19 @@ jobs:
           }
           $structuralSchedule = $responses[23].result.structuredContent
           if ($responses[23].id -ne 24 -or $structuralSchedule.status -ne "draft_cpm_schedule_created" -or
-              $structuralSchedule.project_finish_workday_exclusive -ne 1 -or
+              $structuralSchedule.project_finish_workday_exclusive -ne 2 -or
+              $structuralSchedule.resource_leveling -ne "capacity_limited_earliest_feasible_start" -or
+              $structuralSchedule.activities.Count -ne 2 -or
               $structuralSchedule.activities[0].duration_workdays -ne 1 -or
               $structuralSchedule.activities[0].native_element_ids[0] -ne "native-exc-1" -or
               $structuralSchedule.activities[0].equipment_ids[0] -ne "excavator-1" -or
+              $structuralSchedule.activities[1].start_workday -ne 1 -or
+              $structuralSchedule.activities[0].progress_status -ne "complete" -or
+              $structuralSchedule.activities[1].progress_percent -ne 35 -or
+              $structuralSchedule.activities[1].progress_status -ne "in_progress" -or
+              $structuralSchedule.activities[1].progress_updated_at_utc -ne "2026-12-30T15:00:00Z" -or
               $structuralSchedule.issue_for_construction -ne $false) {
-            throw "NEXTAI_STRUCTURAL CPM schedule did not preserve crew productivity, equipment/element links or draft status."
+            throw "NextAI did not capacity-level shared equipment or preserve reported progress and native links."
           }
           if ($responses[24].id -ne 25 -or $responses[24].result.structuredContent.status -ne "ready_for_external_reasoning") {
             throw "NEXTAI_STRUCTURAL did not accept a complete, explicit structural design brief."

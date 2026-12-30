@@ -575,7 +575,8 @@ internal static class StructuralDesignContract
     public static object Build4DSchedule(string scheduleJson)
     {
         using var doc = JsonDocument.Parse(scheduleJson);
-        var activities = Child(doc.RootElement, "activities");
+        var root = doc.RootElement;
+        var activities = Child(root, "activities");
         if (activities.ValueKind != JsonValueKind.Array || activities.GetArrayLength() == 0)
             throw new InvalidOperationException("activities must be a non-empty array.");
 
@@ -588,19 +589,29 @@ internal static class StructuralDesignContract
         }
 
         var successors = byId.Keys.ToDictionary(x => x, _ => new List<string>(), StringComparer.Ordinal);
+        var predecessorsById = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var indegree = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var pair in byId)
         {
             var predecessors = Child(pair.Value, "predecessors");
-            if (predecessors.ValueKind != JsonValueKind.Array) throw new InvalidOperationException(pair.Key + ": predecessors must be an array.");
-            indegree[pair.Key] = predecessors.GetArrayLength();
+            if (predecessors.ValueKind != JsonValueKind.Array)
+                throw new InvalidOperationException(pair.Key + ": predecessors must be an array.");
+            var seenPredecessors = new HashSet<string>(StringComparer.Ordinal);
+            var parentIds = new List<string>();
             foreach (var predecessor in predecessors.EnumerateArray())
             {
-                if (predecessor.ValueKind != JsonValueKind.String) throw new InvalidOperationException(pair.Key + ": predecessor IDs must be strings.");
+                if (predecessor.ValueKind != JsonValueKind.String)
+                    throw new InvalidOperationException(pair.Key + ": predecessor IDs must be strings.");
                 var parent = predecessor.GetString() ?? "";
-                if (!byId.ContainsKey(parent)) throw new InvalidOperationException("Unknown predecessor " + parent);
+                if (!byId.ContainsKey(parent))
+                    throw new InvalidOperationException("Unknown predecessor " + parent);
+                if (parent == pair.Key || !seenPredecessors.Add(parent))
+                    throw new InvalidOperationException(pair.Key + ": predecessor IDs must be unique and must not reference the activity itself.");
+                parentIds.Add(parent);
                 successors[parent].Add(pair.Key);
             }
+            predecessorsById[pair.Key] = parentIds;
+            indegree[pair.Key] = parentIds.Count;
         }
 
         var queue = new Queue<string>(indegree.Where(x => x.Value == 0).Select(x => x.Key));
@@ -609,67 +620,255 @@ internal static class StructuralDesignContract
         {
             var current = queue.Dequeue();
             order.Add(current);
-            foreach (var child in successors[current]) if (--indegree[child] == 0) queue.Enqueue(child);
+            foreach (var child in successors[current])
+                if (--indegree[child] == 0) queue.Enqueue(child);
         }
-        if (order.Count != byId.Count) throw new InvalidOperationException("Construction dependencies contain a cycle.");
+        if (order.Count != byId.Count)
+            throw new InvalidOperationException("Construction dependencies contain a cycle.");
 
         var durations = new Dictionary<string, int>(StringComparer.Ordinal);
+        var crewCountsById = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
+        var equipmentIdsById = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var nativeElementIdsById = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var progressById = new Dictionary<string, double>(StringComparer.Ordinal);
+        var progressUpdatedById = new Dictionary<string, string>(StringComparer.Ordinal);
+
         foreach (var pair in byId)
         {
-            if (!Number(pair.Value, "quantity", out var quantity) || quantity <= 0)
+            var activity = pair.Value;
+            if (!Number(activity, "quantity", out var quantity) || quantity <= 0)
                 throw new InvalidOperationException(pair.Key + ": quantity must be positive.");
-            var productionRole = Text(pair.Value, "production_role");
-            if (!CrewRoles.Contains(productionRole)) throw new InvalidOperationException(pair.Key + ": production_role must be a known crew role.");
-            var crew = Child(pair.Value, "crew_counts");
-            var productivity = Child(pair.Value, "role_productivity_per_person_day");
+            var productionRole = Text(activity, "production_role");
+            if (!CrewRoles.Contains(productionRole))
+                throw new InvalidOperationException(pair.Key + ": production_role must be a known crew role.");
+
+            var crew = Child(activity, "crew_counts");
+            if (crew.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException(pair.Key + ": crew_counts must be an object.");
+            var productivity = Child(activity, "role_productivity_per_person_day");
             var productionCrew = Child(crew, productionRole);
             var rate = Child(productivity, productionRole);
-            if (productionCrew.ValueKind != JsonValueKind.Number || !productionCrew.TryGetInt32(out var count) || count < 1)
+            if (productionCrew.ValueKind != JsonValueKind.Number ||
+                !productionCrew.TryGetInt32(out var count) || count < 1)
                 throw new InvalidOperationException(pair.Key + ": selected production crew count must be positive.");
-            if (rate.ValueKind != JsonValueKind.Number || !rate.TryGetDouble(out var perPerson) || !double.IsFinite(perPerson) || perPerson <= 0)
+            if (rate.ValueKind != JsonValueKind.Number ||
+                !rate.TryGetDouble(out var perPerson) || !double.IsFinite(perPerson) || perPerson <= 0)
                 throw new InvalidOperationException(pair.Key + ": per-person productivity for production_role is required.");
 
+            var crewCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var worker in crew.EnumerateObject())
+            {
                 if (!CrewRoles.Contains(worker.Name) || worker.Value.ValueKind != JsonValueKind.Number ||
-                    !worker.Value.TryGetInt32(out var n) || n < 0)
+                    !worker.Value.TryGetInt32(out var workerCount) || workerCount < 0)
                     throw new InvalidOperationException(pair.Key + ": invalid support worker role/count.");
-            durations[pair.Key] = Math.Max(1, (int)Math.Ceiling(quantity / (count * perPerson)));
+                crewCounts[worker.Name] = workerCount;
+            }
+            crewCountsById[pair.Key] = crewCounts;
+
+            var equipmentNode = Child(activity, "equipment_ids");
+            if (equipmentNode.ValueKind != JsonValueKind.Array)
+                throw new InvalidOperationException(pair.Key + ": equipment_ids must be an array.");
+            var equipmentIds = new List<string>();
+            var seenEquipment = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in equipmentNode.EnumerateArray())
+            {
+                var equipmentId = item.ValueKind == JsonValueKind.String ? item.GetString() ?? "" : "";
+                if (string.IsNullOrWhiteSpace(equipmentId) || !seenEquipment.Add(equipmentId))
+                    throw new InvalidOperationException(pair.Key + ": equipment IDs must be unique, non-empty strings.");
+                equipmentIds.Add(equipmentId);
+            }
+            equipmentIdsById[pair.Key] = equipmentIds;
+
+            var nativeNode = Child(activity, "native_element_ids");
+            if (nativeNode.ValueKind != JsonValueKind.Array || nativeNode.GetArrayLength() == 0)
+                throw new InvalidOperationException(pair.Key + ": at least one native_element_id is required for 4D binding.");
+            var nativeIds = new List<string>();
+            var seenNative = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in nativeNode.EnumerateArray())
+            {
+                var nativeId = item.ValueKind == JsonValueKind.String ? item.GetString() ?? "" : "";
+                if (string.IsNullOrWhiteSpace(nativeId) || !seenNative.Add(nativeId))
+                    throw new InvalidOperationException(pair.Key + ": native_element_ids must be unique, non-empty strings.");
+                nativeIds.Add(nativeId);
+            }
+            nativeElementIdsById[pair.Key] = nativeIds;
+
+            var progressNode = Child(activity, "progress_percent");
+            var progress = 0.0;
+            if (progressNode.ValueKind is not JsonValueKind.Undefined and not JsonValueKind.Null)
+            {
+                if (progressNode.ValueKind != JsonValueKind.Number ||
+                    !progressNode.TryGetDouble(out progress) || !double.IsFinite(progress) ||
+                    progress < 0 || progress > 100)
+                    throw new InvalidOperationException(pair.Key + ": progress_percent must be between 0 and 100.");
+            }
+            progressById[pair.Key] = progress;
+            progressUpdatedById[pair.Key] = Text(activity, "progress_updated_at_utc");
+
+            var rawDuration = Math.Ceiling(quantity / (count * perPerson));
+            if (!double.IsFinite(rawDuration) || rawDuration < 1 || rawDuration > 100000)
+                throw new InvalidOperationException(pair.Key + ": calculated duration must be between 1 and 100000 workdays.");
+            durations[pair.Key] = (int)rawDuration;
         }
 
         var earlyStart = new Dictionary<string, int>(StringComparer.Ordinal);
         var earlyFinish = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var id in order)
         {
-            var predecessors = Child(byId[id], "predecessors");
-            var start = predecessors.GetArrayLength() == 0
-                ? 0
-                : predecessors.EnumerateArray().Max(x => earlyFinish[x.GetString() ?? ""]);
-            earlyStart[id] = start;
-            earlyFinish[id] = start + durations[id];
+            var parents = predecessorsById[id];
+            var startDay = parents.Count == 0 ? 0 : parents.Max(parent => earlyFinish[parent]);
+            earlyStart[id] = startDay;
+            earlyFinish[id] = checked(startDay + durations[id]);
         }
 
-        var projectFinish = earlyFinish.Values.Max();
+        var cpmProjectFinish = earlyFinish.Values.Max();
         var lateStart = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var id in order.AsEnumerable().Reverse())
         {
-            var latestFinish = successors[id].Count == 0 ? projectFinish : successors[id].Min(x => lateStart[x]);
+            var latestFinish = successors[id].Count == 0
+                ? cpmProjectFinish
+                : successors[id].Min(child => lateStart[child]);
             lateStart[id] = latestFinish - durations[id];
         }
 
+        // Resource levelling is opt-in: no crew or plant availability is guessed.
+        var availability = Child(root, "resource_availability");
+        var resourceLevelingRequested = availability.ValueKind != JsonValueKind.Undefined &&
+                                        availability.ValueKind != JsonValueKind.Null;
+        var crewCapacities = new Dictionary<string, int>(StringComparer.Ordinal);
+        var equipmentCapacities = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (resourceLevelingRequested)
+        {
+            if (availability.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("resource_availability must be an object.");
+            var crewCapacityNode = Child(availability, "crew_counts");
+            var equipmentCapacityNode = Child(availability, "equipment_counts");
+            if (crewCapacityNode.ValueKind != JsonValueKind.Object || equipmentCapacityNode.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("resource_availability requires crew_counts and equipment_counts objects.");
+            foreach (var cap in crewCapacityNode.EnumerateObject())
+            {
+                if (!CrewRoles.Contains(cap.Name) || cap.Value.ValueKind != JsonValueKind.Number ||
+                    !cap.Value.TryGetInt32(out var capacity) || capacity < 0)
+                    throw new InvalidOperationException("Invalid available crew capacity for " + cap.Name);
+                crewCapacities[cap.Name] = capacity;
+            }
+            foreach (var cap in equipmentCapacityNode.EnumerateObject())
+            {
+                if (string.IsNullOrWhiteSpace(cap.Name) || cap.Value.ValueKind != JsonValueKind.Number ||
+                    !cap.Value.TryGetInt32(out var capacity) || capacity < 0)
+                    throw new InvalidOperationException("Invalid available equipment capacity for " + cap.Name);
+                equipmentCapacities[cap.Name] = capacity;
+            }
+
+            foreach (var id in order)
+            {
+                foreach (var requirement in crewCountsById[id].Where(item => item.Value > 0))
+                {
+                    if (!crewCapacities.TryGetValue(requirement.Key, out var capacity))
+                        throw new InvalidOperationException(id + ": no available crew capacity declared for " + requirement.Key);
+                    if (requirement.Value > capacity)
+                        throw new InvalidOperationException(id + ": requested " + requirement.Value + " " + requirement.Key +
+                            " workers, but only " + capacity + " are available.");
+                }
+                foreach (var equipmentId in equipmentIdsById[id])
+                {
+                    if (!equipmentCapacities.TryGetValue(equipmentId, out var capacity) || capacity < 1)
+                        throw new InvalidOperationException(id + ": equipment " + equipmentId + " has no available capacity.");
+                }
+            }
+        }
+
+        var scheduledStart = new Dictionary<string, int>(StringComparer.Ordinal);
+        var scheduledFinish = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (!resourceLevelingRequested)
+        {
+            foreach (var id in order)
+            {
+                scheduledStart[id] = earlyStart[id];
+                scheduledFinish[id] = earlyFinish[id];
+            }
+        }
+        else
+        {
+            var workerUse = new Dictionary<(string Role, int Day), int>();
+            var equipmentUse = new Dictionary<(string Id, int Day), int>();
+
+            bool FitsResources(string activityId, int startDay)
+            {
+                var finishDay = checked(startDay + durations[activityId]);
+                for (var day = startDay; day < finishDay; day++)
+                {
+                    foreach (var requirement in crewCountsById[activityId])
+                    {
+                        if (requirement.Value == 0) continue;
+                        workerUse.TryGetValue((requirement.Key, day), out var usedCrew);
+                        if (usedCrew + requirement.Value > crewCapacities[requirement.Key]) return false;
+                    }
+                    foreach (var equipmentId in equipmentIdsById[activityId])
+                    {
+                        equipmentUse.TryGetValue((equipmentId, day), out var usedEquipment);
+                        if (usedEquipment + 1 > equipmentCapacities[equipmentId]) return false;
+                    }
+                }
+                return true;
+            }
+
+            void ReserveResources(string activityId, int startDay)
+            {
+                var finishDay = checked(startDay + durations[activityId]);
+                for (var day = startDay; day < finishDay; day++)
+                {
+                    foreach (var requirement in crewCountsById[activityId])
+                    {
+                        if (requirement.Value == 0) continue;
+                        var key = (requirement.Key, day);
+                        workerUse.TryGetValue(key, out var usedCrew);
+                        workerUse[key] = usedCrew + requirement.Value;
+                    }
+                    foreach (var equipmentId in equipmentIdsById[activityId])
+                    {
+                        var key = (equipmentId, day);
+                        equipmentUse.TryGetValue(key, out var usedEquipment);
+                        equipmentUse[key] = usedEquipment + 1;
+                    }
+                }
+            }
+
+            foreach (var id in order)
+            {
+                var parents = predecessorsById[id];
+                var earliest = parents.Count == 0 ? 0 : parents.Max(parent => scheduledFinish[parent]);
+                var startDay = earliest;
+                var searchDays = 0;
+                while (!FitsResources(id, startDay))
+                {
+                    startDay = checked(startDay + 1);
+                    if (++searchDays > 100000)
+                        throw new InvalidOperationException(id + ": resource levelling could not find a feasible start within 100000 workdays.");
+                }
+                scheduledStart[id] = startDay;
+                scheduledFinish[id] = checked(startDay + durations[id]);
+                ReserveResources(id, startDay);
+            }
+        }
+
+        var projectFinish = scheduledFinish.Values.Max();
         var output = order.Select(id => new
         {
             activity_id = id,
             name = Text(byId[id], "name"),
-            start_workday = earlyStart[id],
-            finish_workday_exclusive = earlyFinish[id],
+            start_workday = scheduledStart[id],
+            finish_workday_exclusive = scheduledFinish[id],
             duration_workdays = durations[id],
             critical = earlyStart[id] == lateStart[id],
+            resource_delay_workdays = scheduledStart[id] - earlyStart[id],
             production_role = Text(byId[id], "production_role"),
             crew_counts = Child(byId[id], "crew_counts").Clone(),
-            equipment_ids = Child(byId[id], "equipment_ids").ValueKind == JsonValueKind.Array
-                ? Child(byId[id], "equipment_ids").Clone() : JsonDocument.Parse("[]").RootElement.Clone(),
-            native_element_ids = Child(byId[id], "native_element_ids").ValueKind == JsonValueKind.Array
-                ? Child(byId[id], "native_element_ids").Clone() : JsonDocument.Parse("[]").RootElement.Clone()
+            equipment_ids = equipmentIdsById[id],
+            native_element_ids = nativeElementIdsById[id],
+            progress_percent = progressById[id],
+            progress_status = progressById[id] >= 100 ? "complete" : progressById[id] > 0 ? "in_progress" : "not_started",
+            progress_updated_at_utc = string.IsNullOrWhiteSpace(progressUpdatedById[id]) ? null : progressUpdatedById[id]
         }).ToArray();
 
         return new
@@ -677,8 +876,12 @@ internal static class StructuralDesignContract
             status = "draft_cpm_schedule_created",
             workday_zero_based = true,
             project_finish_workday_exclusive = projectFinish,
-            resource_leveling = "not_performed",
+            cpm_baseline_finish_workday_exclusive = cpmProjectFinish,
+            resource_leveling = resourceLevelingRequested ? "capacity_limited_earliest_feasible_start" : "not_requested",
+            resource_leveling_method = resourceLevelingRequested ? "topological_order_with_declared_daily_capacities" : "none",
             crew_change_recalculates_schedule = true,
+            progress_source = "user_reported_activity_input",
+            progress_is_not_inferred_from_planned_dates = true,
             activities = output,
             issue_for_construction = false
         };
