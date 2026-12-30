@@ -769,8 +769,7 @@ public static class FloorPlanBuilder
         FloorType source = new FilteredElementCollector(doc).OfClass(typeof(FloorType))
             .Cast<FloorType>()
             .Where(item => item.GetCompoundStructure() != null)
-            .OrderBy(item => Math.Abs(UnitUtils.ConvertFromInternalUnits(
-                item.GetCompoundStructure().GetWidth(), UnitTypeId.Millimeters) - requestedThicknessMm))
+            .OrderBy(item => Math.Abs(item.GetCompoundStructure().GetWidth() - ToInternal(requestedThicknessMm)))
             .FirstOrDefault()
             ?? throw new InvalidOperationException("The Revit project has no floor type with an editable compound structure.");
 
