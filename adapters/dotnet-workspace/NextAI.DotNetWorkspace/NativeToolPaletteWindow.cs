@@ -631,7 +631,7 @@ public sealed class NativeToolPaletteWindow : Window
     private static bool ContainsAny(string value, params string[] tokens)
     {
         foreach (string token in tokens)
-            if (value.Contains(token, StringComparison.Ordinal))
+            if (value.IndexOf(token, StringComparison.Ordinal) >= 0)
                 return true;
         return false;
     }
