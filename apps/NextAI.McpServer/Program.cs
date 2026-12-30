@@ -316,7 +316,7 @@ internal static class Program
                 description =
                     "Accept a complete nextai.building-model-intent.v1 design, validate its levels, floor plans, dimensions, uncertainty register, stair coordination and host limitations, " +
                     "translate it into the selected native host's multi-storey payload, then submit one approval-gated native create_floor_plan action. " +
-                    "Host modes: AutoCAD editable 2D storey-plan sets; Revit native levels/walls/Rooms/hosted openings with 2D stair details; FreeCAD native 3D multi-storey walls/slabs/voids/stairs/roof; BIMCraft native command script for levels/walls/floors/rooms/openings/stairs/slab holes/flat or gable roofs (confirmed stair run_path required). " +
+                    "Host modes: AutoCAD editable 2D storey-plan sets and 2D stair details; Revit native multi-storey levels/walls/Rooms/hosted openings plus optional floor slabs, slab voids/stair wells and flat/gable footprint roofs in three_dimensional_massing mode, with 2D stair details only; FreeCAD native 3D multi-storey walls/slabs/voids/stairs/roof; BIMCraft native command script for levels/walls/floors/rooms/openings/stairs/slab holes/flat or gable roofs (confirmed stair run_path required). " +
                     "MEP is proposed separately and is not yet verified as coordinated or engineering-solved. Unknown or assumed critical values must be clarified first. It never bypasses local Windows approval.",
                 inputSchema = new
                 {
