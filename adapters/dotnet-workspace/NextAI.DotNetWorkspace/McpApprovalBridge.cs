@@ -59,10 +59,17 @@ public static class McpApprovalBridge
 
             using JsonDocument request = JsonDocument.Parse(File.ReadAllText(processingPath, Encoding.UTF8));
             JsonElement root = request.RootElement;
-            if (RequiredString(root, "schema_version") != "nextai.mcp-action-proposal.v1" ||
-                !string.Equals(RequiredString(root, "request_id"), requestId, StringComparison.Ordinal) ||
+            string proposalSchema = RequiredString(root, "schema_version");
+            if (!string.Equals(RequiredString(root, "request_id"), requestId, StringComparison.Ordinal) ||
                 RequiredString(root, "state") != "awaiting_local_approval")
                 throw new InvalidDataException("The MCP approval proposal schema, ID or state is invalid.");
+            if (proposalSchema == "nextai.mcp-action-sequence-proposal.v1")
+            {
+                ProcessSequenceProposal(root, requestId, owner);
+                return true;
+            }
+            if (proposalSchema != "nextai.mcp-action-proposal.v1")
+                throw new InvalidDataException("The MCP approval proposal schema version is unsupported.");
             string host = RequiredString(root, "host_id").ToLowerInvariant();
             if (!Hosts.Contains(host, StringComparer.Ordinal))
                 throw new InvalidDataException("The MCP request targets an unsupported native host.");
@@ -191,6 +198,203 @@ public static class McpApprovalBridge
         {
             try { File.Delete(processingPath); } catch { }
         }
+    }
+
+    private static void ProcessSequenceProposal(JsonElement root, string requestId, Window? owner)
+    {
+        string host = RequiredString(root, "host_id").ToLowerInvariant();
+        if (!Hosts.Contains(host, StringComparer.Ordinal))
+            throw new InvalidDataException("The MCP drawing sequence targets an unsupported native host.");
+        string applicationVersion = RequiredString(root, "application_version");
+        string documentId = RequiredString(root, "document_id");
+        string proposedSession = RequiredString(root, "session_id");
+        if (!root.TryGetProperty("actions", out JsonElement actions) ||
+            actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 24)
+            throw new InvalidDataException("The MCP drawing sequence must contain between 1 and 24 operations.");
+
+        using JsonDocument status = HostHandoffStore.ReadConnectorStatus(host, maxAgeSeconds: 30)
+            ?? throw new InvalidOperationException("The target native host is disconnected or its heartbeat is stale.");
+        JsonElement statusRoot = status.RootElement;
+        if (RequiredString(statusRoot, "application_version") != applicationVersion ||
+            OptionalString(statusRoot, "document_id") != documentId ||
+            OptionalString(statusRoot, "session_id") != proposedSession)
+            throw new InvalidOperationException("The native host version, document or session changed after the MCP sequence was prepared.");
+        if (!statusRoot.TryGetProperty("available_native_tools", out JsonElement liveTools) ||
+            liveTools.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("The selected host has not published its exact live native tool catalogue.");
+
+        var approvedActions = new System.Collections.Generic.List<object>();
+        var reviewLines = new System.Collections.Generic.List<string>();
+        int index = 0;
+        foreach (JsonElement action in actions.EnumerateArray())
+        {
+            if (action.ValueKind != JsonValueKind.Object ||
+                !action.TryGetProperty("arguments", out JsonElement arguments) ||
+                arguments.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Every MCP drawing sequence step requires typed object arguments.");
+            string toolId = RequiredString(action, "tool_id");
+            string schemaHash = RequiredString(action, "schema_hash");
+            string summary = RequiredString(action, "summary");
+            if (summary.Length > 800 ||
+                !toolId.StartsWith(host + ".", StringComparison.Ordinal) ||
+                !Regex.IsMatch(schemaHash, "^[0-9a-fA-F]{64}$", RegexOptions.CultureInvariant))
+                throw new InvalidDataException("A drawing step has an invalid host tool ID, summary or schema hash.");
+
+            JsonElement selectedTool = default;
+            foreach (JsonElement tool in liveTools.EnumerateArray())
+            {
+                if (OptionalString(tool, "tool_id") == toolId)
+                {
+                    selectedTool = tool;
+                    break;
+                }
+            }
+            if (selectedTool.ValueKind != JsonValueKind.Object ||
+                OptionalString(selectedTool, "host") != host)
+                throw new InvalidOperationException("The proposed native tool is no longer available: " + toolId);
+            string liveHash = RequiredString(selectedTool, "schema_sha256");
+            if (!string.Equals(liveHash, schemaHash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The live schema hash changed for " + toolId + ". Refresh capabilities and prepare the sequence again.");
+            if (!selectedTool.TryGetProperty("schema", out JsonElement schema) ||
+                schema.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("The live native tool has no typed input schema: " + toolId);
+            HostHandoffStore.ValidateNativeToolArguments(arguments, schema);
+
+            string idempotencyKey = Guid.NewGuid().ToString("N");
+            approvedActions.Add(new
+            {
+                tool_id = toolId,
+                schema_hash = liveHash,
+                arguments = arguments.Clone(),
+                idempotency_key = idempotencyKey,
+                summary
+            });
+            reviewLines.Add(
+                (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + ". " +
+                toolId + " — " + summary + Environment.NewLine + arguments.GetRawText());
+            index++;
+        }
+
+        string message =
+            "An external model has proposed a complete native CAD/BIM drawing sequence. Nothing has been changed yet.\n\n" +
+            "HOST: " + host.ToUpperInvariant() + " " + applicationVersion + "\n" +
+            "DOCUMENT: " + documentId + "\n" +
+            "OPERATIONS: " + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n\n" +
+            string.Join(Environment.NewLine + Environment.NewLine, reviewLines) +
+            "\n\nApprove the complete sequence? NextAI will execute each operation serially, revalidate the live host and schema, and wait for a successful verified receipt after every operation. The sequence is not atomic; completed earlier steps remain if a later step fails.";
+
+        MessageBoxResult decision = MessageBox.Show(
+            owner, message, "NextAI — approve external native drawing sequence",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (decision != MessageBoxResult.Yes)
+        {
+            WriteResult(requestId, new
+            {
+                request_id = requestId,
+                status = "rejected_by_local_user",
+                host_id = host,
+                action_count = index,
+                message = "The Windows user rejected the complete external drawing sequence. No native operation was queued."
+            });
+            return;
+        }
+
+        string approvedDirectory = Path.Combine(McpRoot, "approved-sequences");
+        Directory.CreateDirectory(approvedDirectory);
+        var approved = new
+        {
+            schema_version = "nextai.mcp-approved-action-sequence.v1",
+            request_id = requestId,
+            host_id = host,
+            application_version = applicationVersion,
+            document_id = documentId,
+            session_id = proposedSession,
+            actions = approvedActions,
+            approved_by_user = true,
+            state = "approved"
+        };
+        string approvedPath = Path.Combine(approvedDirectory, requestId + ".json");
+        string temporary = approvedPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        File.WriteAllText(temporary, JsonSerializer.Serialize(approved,
+            new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
+        File.Move(temporary, approvedPath);
+        WriteResult(requestId, new
+        {
+            request_id = requestId,
+            status = "approved_sequence_ready",
+            host_id = host,
+            action_count = index,
+            message = "The Windows user approved the sequence. It is ready for serial execution; no native operation is yet verified."
+        });
+    }
+
+    public static bool TryClaimNextApprovedSequence(
+        string hostId, out string requestId, out string actionsJson)
+    {
+        requestId = string.Empty;
+        actionsJson = string.Empty;
+        string host = hostId.ToLowerInvariant();
+        if (!Hosts.Contains(host, StringComparer.Ordinal))
+            throw new ArgumentOutOfRangeException(nameof(hostId), "Unsupported native host.");
+
+        string approvedDirectory = Path.Combine(McpRoot, "approved-sequences");
+        string processingDirectory = Path.Combine(McpRoot, "processing-sequences");
+        if (!Directory.Exists(approvedDirectory)) return false;
+        Directory.CreateDirectory(processingDirectory);
+        foreach (string path in Directory.GetFiles(approvedDirectory, "*.json")
+                     .OrderBy(item => item, StringComparer.Ordinal))
+        {
+            string processingPath = Path.Combine(processingDirectory, Path.GetFileName(path));
+            try { File.Move(path, processingPath); }
+            catch (IOException) { continue; }
+
+            try
+            {
+                using JsonDocument document = JsonDocument.Parse(File.ReadAllText(processingPath, Encoding.UTF8));
+                JsonElement root = document.RootElement;
+                string claimedHost = RequiredString(root, "host_id");
+                if (claimedHost != host)
+                {
+                    File.Move(processingPath, path);
+                    continue;
+                }
+                if (RequiredString(root, "schema_version") != "nextai.mcp-approved-action-sequence.v1" ||
+                    RequiredString(root, "state") != "approved" ||
+                    root.GetProperty("approved_by_user").ValueKind != JsonValueKind.True)
+                    throw new InvalidDataException("The approved MCP sequence failed its local approval contract.");
+                JsonElement actions = root.GetProperty("actions");
+                if (actions.ValueKind != JsonValueKind.Array || actions.GetArrayLength() is < 1 or > 24)
+                    throw new InvalidDataException("The approved MCP sequence contains an invalid number of operations.");
+                requestId = RequiredString(root, "request_id");
+                actionsJson = actions.GetRawText();
+                return true;
+            }
+            catch
+            {
+                try { File.Delete(processingPath); } catch { }
+                throw;
+            }
+        }
+        return false;
+    }
+
+    public static void CompleteApprovedSequence(
+        string requestId, string status, string message, int completedActions)
+    {
+        if (!Regex.IsMatch(requestId, "^[0-9a-f]{32}$", RegexOptions.CultureInvariant))
+            throw new InvalidDataException("Approved MCP sequence ID is invalid.");
+        if (status is not ("succeeded" or "failed" or "blocked"))
+            throw new ArgumentOutOfRangeException(nameof(status));
+        WriteResult(requestId, new
+        {
+            request_id = requestId,
+            status,
+            completed_actions = completedActions,
+            message
+        });
+        string processingPath = Path.Combine(
+            McpRoot, "processing-sequences", requestId + ".json");
+        try { File.Delete(processingPath); } catch { }
     }
 
     private static void WriteResult(string requestId, object value)
