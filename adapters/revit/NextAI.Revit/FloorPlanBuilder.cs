@@ -273,7 +273,9 @@ public static class FloorPlanBuilder
         };
     }
 
-    public static IReadOnlyDictionary<string, object> BuildMultiStorey(UIApplication uiapp, string json, bool userApproved)
+    public static IReadOnlyDictionary<string, object> BuildMultiStorey(
+        UIApplication uiapp, string json, bool userApproved,
+        string parentRequestId = "", string parentOperationId = "")
     {
         if (!userApproved)
             throw new InvalidOperationException("The complete multi-storey proposal must be approved before Revit changes.");
@@ -340,7 +342,56 @@ public static class FloorPlanBuilder
         string designMode = designIntent.ValueKind == JsonValueKind.Object &&
             designIntent.TryGetProperty("mode", out JsonElement modeNode)
             ? modeNode.GetString() ?? "two_dimensional_drawing" : "two_dimensional_drawing";
-        bool createThreeDimensionalShell = designMode == "three_dimensional_massing";
+        bool createThreeDimensionalShell =
+            designMode is "three_dimensional_massing" or "native_parametric_model";
+        bool createNativeThreeDimensionalStairs =
+            createThreeDimensionalShell &&
+            designIntent.TryGetProperty("objects", out JsonElement requestedThreeDimensionalObjects) &&
+            requestedThreeDimensionalObjects.ValueKind == JsonValueKind.Array &&
+            requestedThreeDimensionalObjects.EnumerateArray().Any(item => item.GetString() == "stairs");
+        JsonElement staircases = root.GetProperty("staircases");
+        if (staircases.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("Revit multi-storey staircases must be an array.");
+        if (createNativeThreeDimensionalStairs)
+        {
+            if (staircases.GetArrayLength() == 0)
+                throw new InvalidOperationException("Native 3D stair intent requires at least one explicit staircase route.");
+            foreach (JsonElement stair in staircases.EnumerateArray())
+            {
+                if (!stair.TryGetProperty("riser_count", out JsonElement riserCountNode) ||
+                    riserCountNode.ValueKind != JsonValueKind.Number ||
+                    !riserCountNode.TryGetInt32(out int requestedRiserCount) ||
+                    requestedRiserCount < 2 || requestedRiserCount > 80)
+                    throw new InvalidOperationException(
+                        "Native 3D Revit stairs require an explicitly reviewed integer riser_count (2–80); no riser count is guessed.");
+                string stairType = stair.TryGetProperty("type", out JsonElement typeNode) ? typeNode.GetString() ?? "" : "";
+                if (stairType is not ("straight" or "dog_leg" or "half_turn"))
+                    throw new InvalidOperationException(
+                        "Native 3D Revit stairs currently support straight, dog_leg or half_turn; unsupported stair shapes must be clarified rather than approximated.");
+                if (stairType is "dog_leg" or "half_turn")
+                {
+                    if (requestedRiserCount < 4 || requestedRiserCount % 2 != 0)
+                        throw new InvalidOperationException(
+                            "A native Revit half-turn/dog-leg stair requires an explicitly reviewed even riser_count of at least four.");
+                    if (!stair.TryGetProperty("landing_gap_mm", out JsonElement gapNode) ||
+                        gapNode.ValueKind != JsonValueKind.Number)
+                        throw new InvalidOperationException(
+                            "Native Revit dog-leg/half-turn stairs require an explicit landing_gap_mm; no gap is assumed.");
+                }
+                if (!stair.TryGetProperty("stairwell_rect", out JsonElement footprintNode) ||
+                    footprintNode.ValueKind != JsonValueKind.Object ||
+                    !stair.TryGetProperty("clear_width_mm", out JsonElement clearWidthNode) ||
+                    clearWidthNode.ValueKind != JsonValueKind.Number ||
+                    !stair.TryGetProperty("tread_depth_mm", out JsonElement treadDepthNode) ||
+                    treadDepthNode.ValueKind != JsonValueKind.Number)
+                    throw new InvalidOperationException(
+                        "Native 3D Revit stairs require explicit stairwell_rect, clear_width_mm and tread_depth_mm dimensions.");
+                if (!stair.TryGetProperty("source_level_id", out _) ||
+                    !stair.TryGetProperty("upper_level_id", out _))
+                    throw new InvalidOperationException(
+                        "Native 3D Revit stairs require exact source_level_id and upper_level_id references.");
+            }
+        }
         using TransactionGroup group = new(doc, "NextAI: create coordinated multi-storey building plans");
         group.Start();
         try
@@ -451,52 +502,120 @@ public static class FloorPlanBuilder
                 }
             }
 
-            JsonElement staircases = root.GetProperty("staircases");
-            using (Transaction stairTransaction = new(doc, "NextAI: create native stair plan details"))
+            foreach (JsonElement stair in staircases.EnumerateArray())
             {
-                stairTransaction.Start();
-                try
+                string sourceId = stair.GetProperty("source_level_id").GetString() ?? "";
+                string upperId = stair.GetProperty("upper_level_id").GetString() ?? "";
+                JsonElement sourceLevelData = levels.EnumerateArray().First(item =>
+                    string.Equals(item.GetProperty("level_id").GetString(), sourceId, StringComparison.OrdinalIgnoreCase));
+                JsonElement upperLevelData = levels.EnumerateArray().First(item =>
+                    string.Equals(item.GetProperty("level_id").GetString(), upperId, StringComparison.OrdinalIgnoreCase));
+                double riseMm = sourceLevelData.GetProperty("floor_to_floor_height_mm").GetDouble();
+                string sourceLevelName = sourceLevelData.GetProperty("level_name").GetString() ?? "";
+                string upperLevelName = upperLevelData.GetProperty("level_name").GetString() ?? "";
+                Level sourceLevel = ResolveLevel(doc, sourceLevelName);
+                Level upperLevel = ResolveLevel(doc, upperLevelName);
+                if (upperLevel.Elevation <= sourceLevel.Elevation + 1e-6)
+                    throw new InvalidOperationException("A Revit staircase upper level must be above its source level.");
+
+                JsonElement nativeStairReceipt = default;
+                string nativeStairElementId = "";
+                string nativeStairUniqueId = "";
+                if (createNativeThreeDimensionalStairs)
                 {
-                    foreach (JsonElement stair in staircases.EnumerateArray())
+                    JsonElement rect = stair.GetProperty("stairwell_rect");
+                    double width = rect.GetProperty("width_mm").GetDouble();
+                    double depth = rect.GetProperty("depth_mm").GetDouble();
+                    int rotationDegrees = width >= depth ? 0 : 90;
+                    string requestedType = stair.GetProperty("type").GetString() ?? "";
+                    string nativeShape = requestedType == "half_turn" ? "dog_leg" : requestedType;
+                    double landingGap = stair.TryGetProperty("landing_gap_mm", out JsonElement gapNode)
+                        ? gapNode.GetDouble() : 0;
+                    string argumentsJson = JsonSerializer.Serialize(new
                     {
-                        string sourceId = stair.GetProperty("source_level_id").GetString() ?? "";
-                        string upperId = stair.GetProperty("upper_level_id").GetString() ?? "";
-                        JsonElement sourceLevelData = levels.EnumerateArray().First(item =>
-                            string.Equals(item.GetProperty("level_id").GetString(), sourceId, StringComparison.OrdinalIgnoreCase));
-                        JsonElement upperLevelData = levels.EnumerateArray().First(item =>
-                            string.Equals(item.GetProperty("level_id").GetString(), upperId, StringComparison.OrdinalIgnoreCase));
-                        double riseMm = sourceLevelData.GetProperty("floor_to_floor_height_mm").GetDouble();
-                        var idsByLevel = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                        base_level_id = sourceLevel.Id.ToString(),
+                        top_level_id = upperLevel.Id.ToString(),
+                        shape = nativeShape,
+                        footprint_mm = new
+                        {
+                            x_mm = rect.GetProperty("x_mm").GetDouble(),
+                            y_mm = rect.GetProperty("y_mm").GetDouble(),
+                            width_mm = width,
+                            depth_mm = depth
+                        },
+                        run_width_mm = stair.GetProperty("clear_width_mm").GetDouble(),
+                        tread_depth_mm = stair.GetProperty("tread_depth_mm").GetDouble(),
+                        riser_count = stair.GetProperty("riser_count").GetInt32(),
+                        landing_gap_mm = landingGap,
+                        rotation_degrees = rotationDegrees,
+                        coordinate_system = "project_internal_origin"
+                    });
+                    using JsonDocument nativeArguments = JsonDocument.Parse(argumentsJson);
+                    string nativeRequestId = Guid.NewGuid().ToString("N");
+                    string nativeOperationId = Guid.NewGuid().ToString("N");
+                    string nativeReceiptJson = RevitNativeToolDispatcher.CreateApprovedMultiStoreyStair(
+                        uiapp, doc, nativeRequestId, nativeOperationId, nativeArguments.RootElement);
+                    using JsonDocument parsedNativeReceipt = JsonDocument.Parse(nativeReceiptJson);
+                    JsonElement nativeRoot = parsedNativeReceipt.RootElement;
+                    if (!nativeRoot.TryGetProperty("status", out JsonElement nativeStatus) ||
+                        nativeStatus.GetString() != "succeeded" ||
+                        !nativeRoot.TryGetProperty("verified", out JsonElement nativeVerified) ||
+                        nativeVerified.ValueKind != JsonValueKind.True ||
+                        !nativeRoot.TryGetProperty("native_object_ids", out JsonElement nativeIds) ||
+                        nativeIds.ValueKind != JsonValueKind.Array || nativeIds.GetArrayLength() != 1 ||
+                        !nativeRoot.TryGetProperty("native_unique_ids", out JsonElement nativeUniqueIds) ||
+                        nativeUniqueIds.ValueKind != JsonValueKind.Array || nativeUniqueIds.GetArrayLength() != 1)
+                        throw new InvalidOperationException(
+                            "The native Revit stair builder did not return one verified parent stair and stable identity; the whole multi-storey group will roll back.");
+                    nativeStairElementId = nativeIds[0].GetString() ?? "";
+                    nativeStairUniqueId = nativeUniqueIds[0].GetString() ?? "";
+                    nativeStairReceipt = nativeRoot.Clone();
+                }
+
+                var idsByLevel = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                using (Transaction stairDetailTransaction = new(doc, "NextAI: create coordinated stair plan details"))
+                {
+                    stairDetailTransaction.Start();
+                    try
+                    {
                         foreach (bool upper in new[] { false, true })
                         {
-                            string levelName = upper
-                                ? upperLevelData.GetProperty("level_name").GetString() ?? ""
-                                : sourceLevelData.GetProperty("level_name").GetString() ?? "";
-                            Level level = ResolveLevel(doc, levelName);
+                            Level level = upper ? upperLevel : sourceLevel;
                             ViewPlan view = ResolvePlanView(doc, level);
                             List<string> ids = CreateStairPlanDetails(doc, view, level, stair, riseMm, upper);
                             idsByLevel[level.Name] = ids;
                         }
-                        stairReceipts.Add(new Dictionary<string, object>
-                        {
-                            ["source_level_id"] = sourceId,
-                            ["upper_level_id"] = upperId,
-                            ["type"] = stair.GetProperty("type").GetString() ?? "",
-                            ["detail_element_ids_by_level"] = idsByLevel,
-                            ["detail_element_count"] = idsByLevel.Values.Sum(items => items.Count),
-                            ["representation"] = "native_revit_2d_detail_curves_on_both_connected_floor_plans",
-                            ["three_dimensional_stair_element"] = false
-                        });
+                        doc.Regenerate();
+                        stairDetailTransaction.Commit();
                     }
-                    doc.Regenerate();
-                    stairTransaction.Commit();
+                    catch
+                    {
+                        if (stairDetailTransaction.GetStatus() == TransactionStatus.Started)
+                            stairDetailTransaction.RollBack();
+                        throw;
+                    }
                 }
-                catch
+
+                stairReceipts.Add(new Dictionary<string, object>
                 {
-                    stairTransaction.RollBack();
-                    throw;
-                }
+                    ["source_level_id"] = sourceId,
+                    ["upper_level_id"] = upperId,
+                    ["type"] = stair.GetProperty("type").GetString() ?? "",
+                    ["detail_element_ids_by_level"] = idsByLevel,
+                    ["detail_element_count"] = idsByLevel.Values.Sum(items => items.Count),
+                    ["representation"] = createNativeThreeDimensionalStairs
+                        ? "native_revit_parametric_stairs_runs_landings_plus_2d_plan_details"
+                        : "native_revit_2d_detail_curves_on_both_connected_floor_plans",
+                    ["three_dimensional_stair_element"] = createNativeThreeDimensionalStairs,
+                    ["native_stair_element_id"] = nativeStairElementId,
+                    ["native_stair_unique_id"] = nativeStairUniqueId,
+                    ["native_stair_parent_request_id"] = parentRequestId,
+                    ["native_stair_parent_operation_id"] = parentOperationId,
+                    ["native_stair_receipt"] = nativeStairReceipt.ValueKind == JsonValueKind.Object
+                        ? (object)nativeStairReceipt : null
+                });
             }
+            doc.Regenerate();
             group.Assimilate();
         }
         catch
@@ -517,17 +636,25 @@ public static class FloorPlanBuilder
             ["staircase_count"] = stairReceipts.Count,
             ["stair_detail_element_count"] = stairReceipts.Sum(item => Convert.ToInt32(item["detail_element_count"])),
             ["staircases"] = stairReceipts,
-            ["stair_status"] = "native_2d_plan_detail_only_not_a_3d_revit_stair_element",
+            ["stair_status"] = createNativeThreeDimensionalStairs
+                ? "native_revit_parametric_stairs_runs_landings_and_2d_plan_details_created_and_read_back"
+                : "native_2d_plan_detail_only_not_a_3d_revit_stair_element",
             ["slab_status"] = createThreeDimensionalShell ? "native_floor_slabs_created_and_read_back" : "not_requested_in_two_dimensional_drawing_mode",
             ["slabs"] = slabReceipts,
             ["roof_status"] = roofReceipt.Count > 0 ? "native_footprint_roof_created_and_read_back" : "not_requested_or_not_present",
             ["roof"] = roofReceipt,
             ["elevation_status"] = "not_generated_by_current_revit_multi_storey_builder",
             ["building_package_status"] = createThreeDimensionalShell
-                ? "native_levels_walls_rooms_openings_floor_slabs_slab_voids_roof_and_2d_stair_details"
+                ? (createNativeThreeDimensionalStairs
+                    ? "native_levels_walls_rooms_openings_floor_slabs_slab_voids_roof_parametric_revit_stairs_and_2d_stair_details"
+                    : "native_levels_walls_rooms_openings_floor_slabs_slab_voids_roof_and_2d_stair_details")
                 : "native_levels_walls_rooms_openings_and_2d_stair_details_only",
-            ["layout"] = "native Revit levels, walls, bounded rooms, hosted door/window family instances, floor plates, slab openings, footprint roof and coordinated 2D stair plan details",
-            ["limitations"] = new[] { "Stairs are native 2D detail curves on both connected floor plans, not a 3D Revit Stair element.", "Combined front/rear/left/right elevation sheets are not generated by this builder." },
+            ["layout"] = createNativeThreeDimensionalStairs
+                ? "native Revit levels, walls, bounded rooms, hosted door/window family instances, floor plates, slab openings, footprint roof, parametric stair runs/landings and coordinated 2D stair plan details"
+                : "native Revit levels, walls, bounded rooms, hosted door/window family instances, floor plates, slab openings, footprint roof and coordinated 2D stair plan details",
+            ["limitations"] = createNativeThreeDimensionalStairs
+                ? new[] { "Revit creates native parametric Stairs, StairsRun and StairsLanding elements; riser count and dog-leg landing gap are explicitly supplied, while Revit-generated landing geometry remains subject to the returned read-back.", "Building-code stair compliance is not certified by geometry creation.", "Combined front/rear/left/right elevation sheets are not generated by this builder." }
+                : new[] { "Stairs are native 2D detail curves on both connected floor plans, not a 3D Revit Stair element.", "Combined front/rear/left/right elevation sheets are not generated by this builder." },
             ["save_reopen"] = "not_performed"
         };
     }

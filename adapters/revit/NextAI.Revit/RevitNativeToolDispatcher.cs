@@ -176,7 +176,7 @@ internal static class RevitNativeToolDispatcher
         }
         """);
         using JsonDocument stairSchema = JsonDocument.Parse(
-            """{"type":"object","properties":{"base_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"top_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"shape":{"type":"string","enum":["straight","dog_leg"]},"footprint_mm":{"type":"object","properties":{"x_mm":{"type":"number"},"y_mm":{"type":"number"},"width_mm":{"type":"number","minimum":1000,"maximum":30000},"depth_mm":{"type":"number","minimum":700,"maximum":30000}},"required":["x_mm","y_mm","width_mm","depth_mm"],"additionalProperties":false},"run_width_mm":{"type":"number","minimum":600,"maximum":3000},"tread_depth_mm":{"type":"number","minimum":220,"maximum":450},"riser_count":{"type":"integer","minimum":2,"maximum":80},"landing_gap_mm":{"type":"number","minimum":0,"maximum":1000},"coordinate_system":{"type":"string","enum":["project_internal_origin"]}},"required":["base_level_id","top_level_id","shape","footprint_mm","run_width_mm","tread_depth_mm","riser_count","coordinate_system"],"additionalProperties":false}""");
+            """{"type":"object","properties":{"base_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"top_level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"shape":{"type":"string","enum":["straight","dog_leg"]},"footprint_mm":{"type":"object","properties":{"x_mm":{"type":"number"},"y_mm":{"type":"number"},"width_mm":{"type":"number","minimum":1000,"maximum":30000},"depth_mm":{"type":"number","minimum":700,"maximum":30000}},"required":["x_mm","y_mm","width_mm","depth_mm"],"additionalProperties":false},"run_width_mm":{"type":"number","minimum":600,"maximum":3000},"tread_depth_mm":{"type":"number","minimum":220,"maximum":450},"riser_count":{"type":"integer","minimum":2,"maximum":80},"landing_gap_mm":{"type":"number","minimum":0,"maximum":1000},"rotation_degrees":{"type":"integer","enum":[0,90]},"coordinate_system":{"type":"string","enum":["project_internal_origin"]}},"required":["base_level_id","top_level_id","shape","footprint_mm","run_width_mm","tread_depth_mm","riser_count","coordinate_system"],"additionalProperties":false}""");
         return new object[]
         {
             DescribeTool("revit.create_model_curve", curveSchema.RootElement, false),
@@ -247,7 +247,8 @@ internal static class RevitNativeToolDispatcher
         IReadOnlyDictionary<string, object> receipt;
         if (parsed.RootElement.TryGetProperty("levels", out JsonElement levels) &&
             levels.ValueKind == JsonValueKind.Array && levels.GetArrayLength() > 1)
-            receipt = FloorPlanBuilder.BuildMultiStorey(uiapp, json, userApproved: true);
+            receipt = FloorPlanBuilder.BuildMultiStorey(
+                uiapp, json, userApproved: true, parentRequestId: requestId, parentOperationId: operationId);
         else
             receipt = FloorPlanBuilder.Build(uiapp, FloorPlanBuilder.FromContractJson(json), userApproved: true);
         string[] nativeIds = CollectElementIds(JsonSerializer.Serialize(receipt));
@@ -543,6 +544,10 @@ internal static class RevitNativeToolDispatcher
         });
     }
 
+    internal static string CreateApprovedMultiStoreyStair(
+        UIApplication uiapp, Document document, string requestId, string operationId, JsonElement arguments)
+        => CreateStair(uiapp, document, requestId, operationId, arguments);
+
     private static string CreateStair(UIApplication uiapp, Document document,
         string requestId, string operationId, JsonElement arguments)
     {
@@ -595,12 +600,21 @@ internal static class RevitNativeToolDispatcher
 
         int risersPerRun = shape == "dog_leg" ? riserCount / 2 : riserCount;
         double runLengthMm = Math.Max(0, risersPerRun - 1) * treadDepthMm;
-        double requiredWidthMm = runLengthMm + runWidthMm;
-        double requiredDepthMm = shape == "dog_leg" ? 2 * runWidthMm + landingGapMm : runWidthMm;
+        int rotationDegrees = arguments.TryGetProperty("rotation_degrees", out JsonElement rotationNode)
+            ? rotationNode.GetInt32() : 0;
+        if (rotationDegrees is not (0 or 90))
+            throw new InvalidDataException("Revit native stair rotation_degrees must be 0 or 90.");
+        bool runAlongX = rotationDegrees == 0;
+        double requiredWidthMm = runAlongX
+            ? runLengthMm + runWidthMm
+            : (shape == "dog_leg" ? 2 * runWidthMm + landingGapMm : runWidthMm);
+        double requiredDepthMm = runAlongX
+            ? (shape == "dog_leg" ? 2 * runWidthMm + landingGapMm : runWidthMm)
+            : runLengthMm + runWidthMm;
         if (footprintWidthMm + 1e-6 < requiredWidthMm ||
             footprintDepthMm + 1e-6 < requiredDepthMm)
             throw new InvalidDataException(
-                $"The stairwell footprint is too small for the requested native {shape} stair. Required minimum: {requiredWidthMm:F0} × {requiredDepthMm:F0} mm; supplied: {footprintWidthMm:F0} × {footprintDepthMm:F0} mm.");
+                $"The stairwell footprint is too small for the requested native {shape} stair at {rotationDegrees} degrees. Required minimum: {requiredWidthMm:F0} × {requiredDepthMm:F0} mm; supplied: {footprintWidthMm:F0} × {footprintDepthMm:F0} mm.");
 
         double internalRunWidth = UnitUtils.ConvertToInternalUnits(runWidthMm, UnitTypeId.Millimeters);
         double internalTreadDepth = UnitUtils.ConvertToInternalUnits(treadDepthMm, UnitTypeId.Millimeters);
@@ -631,8 +645,18 @@ internal static class RevitNativeToolDispatcher
                     {
                         stairs.DesiredRisersNumber = riserCount;
                         stairs.ActualTreadDepth = internalTreadDepth;
-                        XYZ firstStart = new(internalX + internalRunWidth / 2, internalY + internalRunWidth / 2, baseLevel.Elevation);
-                        XYZ firstEnd = new(firstStart.X + internalRunLength, firstStart.Y, baseLevel.Elevation);
+                        double axisX = runAlongX ? 1.0 : 0.0;
+                        double axisY = runAlongX ? 0.0 : 1.0;
+                        double crossX = runAlongX ? 0.0 : 1.0;
+                        double crossY = runAlongX ? 1.0 : 0.0;
+                        XYZ firstStart = new(
+                            internalX + crossX * internalRunWidth / 2,
+                            internalY + crossY * internalRunWidth / 2,
+                            baseLevel.Elevation);
+                        XYZ firstEnd = new(
+                            firstStart.X + axisX * internalRunLength,
+                            firstStart.Y + axisY * internalRunLength,
+                            baseLevel.Elevation);
                         StairsRun firstRun = StairsRun.CreateStraightRun(
                             document, stairsId, Autodesk.Revit.DB.Line.CreateBound(firstStart, firstEnd),
                             StairsRunJustification.Center);
@@ -643,10 +667,16 @@ internal static class RevitNativeToolDispatcher
                         var landingElements = new List<ElementId>();
                         if (shape == "dog_leg")
                         {
-                            double secondY = internalY + internalRunWidth * 1.5 +
+                            double flightOffset = internalRunWidth +
                                 UnitUtils.ConvertToInternalUnits(landingGapMm, UnitTypeId.Millimeters);
-                            XYZ secondStart = new(firstEnd.X, secondY, firstRun.TopElevation);
-                            XYZ secondEnd = new(firstStart.X, secondY, firstRun.TopElevation);
+                            XYZ secondStart = new(
+                                firstEnd.X + crossX * flightOffset,
+                                firstEnd.Y + crossY * flightOffset,
+                                firstRun.TopElevation);
+                            XYZ secondEnd = new(
+                                firstStart.X + crossX * flightOffset,
+                                firstStart.Y + crossY * flightOffset,
+                                firstRun.TopElevation);
                             StairsRun secondRun = StairsRun.CreateStraightRun(
                                 document, stairsId, Autodesk.Revit.DB.Line.CreateBound(secondStart, secondEnd),
                                 StairsRunJustification.Center);
@@ -884,6 +914,7 @@ internal static class RevitNativeToolDispatcher
             geometry = new
             {
                 footprint_mm = new { x_mm = xMm, y_mm = yMm, width_mm = footprintWidthMm, depth_mm = footprintDepthMm },
+                rotation_degrees = rotationDegrees,
                 run_width_mm = UnitUtils.ConvertFromInternalUnits(internalRunWidth, UnitTypeId.Millimeters),
                 tread_depth_mm = UnitUtils.ConvertFromInternalUnits(actualTreadDepth, UnitTypeId.Millimeters),
                 riser_count = actualRisers,

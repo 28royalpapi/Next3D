@@ -113,6 +113,42 @@ class RevitNativeStairToolTests(unittest.TestCase):
         self.assertNotIn("roof.DefinesSlope[modelCurve]", self.floorplan_builder)
         self.assertNotIn("roof.SlopeAngle[modelCurve]", self.floorplan_builder)
 
+    def test_revit_stair_tool_supports_transposed_footprints_without_axis_guessing(self):
+        start = self.dispatcher.index("private static string CreateStair")
+        end = self.dispatcher.index("private static double RequiredFinite", start)
+        implementation = self.dispatcher[start:end]
+        self.assertIn('"rotation_degrees":{"type":"integer","enum":[0,90]}', self.dispatcher)
+        self.assertIn('bool runAlongX = rotationDegrees == 0', implementation)
+        self.assertIn('double axisX = runAlongX ? 1.0 : 0.0', implementation)
+        self.assertIn('double crossX = runAlongX ? 0.0 : 1.0', implementation)
+        self.assertIn('firstEnd.Y + axisY * internalRunLength', implementation)
+        self.assertIn('firstEnd.Y + crossY * flightOffset', implementation)
+        self.assertIn('rotation_degrees = rotationDegrees', implementation)
+
+    def test_multistorey_3d_intent_executes_verified_parametric_stairs_or_fails_closed(self):
+        start = self.floorplan_builder.index("public static IReadOnlyDictionary<string, object> BuildMultiStorey")
+        end = self.floorplan_builder.index("private static void Validate(", start)
+        implementation = self.floorplan_builder[start:end]
+        self.assertIn('designMode is "three_dimensional_massing" or "native_parametric_model"', implementation)
+        self.assertIn("createNativeThreeDimensionalStairs", implementation)
+        self.assertIn('riser_count (2–80); no riser count is guessed', implementation)
+        self.assertIn('landing_gap_mm; no gap is assumed', implementation)
+        self.assertIn("RevitNativeToolDispatcher.CreateApprovedMultiStoreyStair(", implementation)
+        self.assertIn("nativeVerified.ValueKind != JsonValueKind.True", implementation)
+        self.assertIn("native_stair_receipt", implementation)
+        self.assertIn("three_dimensional_stair_element\"] = createNativeThreeDimensionalStairs", implementation)
+        self.assertIn("native_revit_parametric_stairs_runs_landings_plus_2d_plan_details", implementation)
+        self.assertIn("stairDetailTransaction", implementation)
+
+    def test_two_dimensional_mode_remains_2d_and_does_not_call_native_stair_bridge(self):
+        start = self.floorplan_builder.index("public static IReadOnlyDictionary<string, object> BuildMultiStorey")
+        end = self.floorplan_builder.index("private static void Validate(", start)
+        implementation = self.floorplan_builder[start:end]
+        gate = implementation.index("if (createNativeThreeDimensionalStairs)")
+        bridge = implementation.index("RevitNativeToolDispatcher.CreateApprovedMultiStoreyStair(")
+        self.assertLess(gate, bridge)
+        self.assertIn('native_2d_plan_detail_only_not_a_3d_revit_stair_element', implementation)
+
     def test_receipt_does_not_claim_save_reopen_acceptance(self):
         start = self.dispatcher.index("private static string CreateStair")
         end = self.dispatcher.index("private static double RequiredFinite", start)
