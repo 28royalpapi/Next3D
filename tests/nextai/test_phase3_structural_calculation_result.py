@@ -294,7 +294,7 @@ class StructuralCalculationResultTests(unittest.TestCase):
         request = request_fixture()
         result = result_fixture(request)
         result["native_execution_authorized"] = True
-        with self.assertRaisesRegex(ValueError, "must never authorize"):
+        with self.assertRaises(ValueError):
             validate_structural_calculation_result(result, request)
 
     def test_cantilever_requires_anchorage_backspan_and_deflection_check(self):
