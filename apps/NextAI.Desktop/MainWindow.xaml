@@ -110,8 +110,18 @@
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="438"/></Grid.ColumnDefinitions>
    <Border Grid.Column="0" Background="#030609" BorderBrush="#1B2B38" BorderThickness="1"
            CornerRadius="10" Margin="0,0,12,0">
-    <Canvas x:Name="NativeViewportSurface" Background="#030609" ClipToBounds="True"
-            SizeChanged="NativeViewportSurface_SizeChanged"/>
+    <Grid>
+     <Canvas x:Name="NativeViewportSurface" Background="#030609" ClipToBounds="True"
+             SizeChanged="NativeViewportSurface_SizeChanged"/>
+     <ToggleButton x:Name="NativeViewportModeToggle" Content="3D VIEW"
+                   HorizontalAlignment="Right" VerticalAlignment="Top"
+                   Margin="0,10,10,0" Padding="10,5"
+                   Background="#142231" Foreground="#D7E4EF"
+                   BorderBrush="#35516A" BorderThickness="1"
+                   Checked="NativeViewportModeToggle_Checked"
+                   Unchecked="NativeViewportModeToggle_Unchecked"
+                   ToolTip="Switch between plan projection and an axonometric projection of the same native geometry."/>
+    </Grid>
    </Border>
    <Border Grid.Column="1" Background="#111B25" BorderBrush="#263746" BorderThickness="1"
            CornerRadius="10" Padding="8">
