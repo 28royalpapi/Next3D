@@ -45,6 +45,7 @@ on:
       - "tests/nextai/test_revit_primitive_solid_tools.py"
       - "tests/nextai/test_revit_stair_tools.py"
       - "tests/nextai/test_staircase_geometry_contract.py"
+      - "tests/nextai/test_freecad_native_stair_tool.py"
       - "tests/nextai/test_freecad_multistorey_mep_native_tool.py"
       - "tests/nextai/test_revit_solid_feature_tools.py"
       - "tests/nextai/test_revit_native_mep_segment_tools.py"
@@ -105,6 +106,7 @@ on:
       - "tests/nextai/test_revit_primitive_solid_tools.py"
       - "tests/nextai/test_revit_stair_tools.py"
       - "tests/nextai/test_staircase_geometry_contract.py"
+      - "tests/nextai/test_freecad_native_stair_tool.py"
       - "tests/nextai/test_freecad_multistorey_mep_native_tool.py"
       - "tests/nextai/test_revit_solid_feature_tools.py"
       - "tests/nextai/test_revit_native_mep_segment_tools.py"
@@ -166,6 +168,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_freecad_primitive_solid_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_freecad_part_feature_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_staircase_geometry_contract.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_freecad_native_stair_tool.py' -v
           python -c "import py_compile; py_compile.compile('scripts/accept_nextai_freecad_dogleg_stair.FCMacro', doraise=True); py_compile.compile('scripts/validate_nextai_freecad_dogleg_stair_acceptance.py', doraise=True)"
           python -m unittest discover -s tests/nextai -p 'test_freecad_multistorey_mep_native_tool.py' -v
           python -m unittest discover -s tests/nextai -p 'test_freecad_mep_route_3d_tools.py' -v
