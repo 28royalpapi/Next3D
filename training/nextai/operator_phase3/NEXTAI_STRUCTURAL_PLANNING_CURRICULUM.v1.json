@@ -1,21 +1,26 @@
 {
   "schema_version": "nextai.structural-planning-curriculum.v1",
-  "training_role": "teach the compact local NextAI model the NextAI structural design structural workflow and native drawing protocol; do not train it to replace an external structural calculation model",
+  "training_role": "Teach local NextAI to recognise structural context, follow the structural-design workflow and prepare complete requests to a user-selected external calculation model. Do not train it to calculate, certify or replace an external solver.",
   "local_model_responsibilities": [
-    "inspect native building context and identify confirmed and missing geometry inputs",
-    "route bungalow, multi-storey residence, mansion, commercial and industrial requests by measured geometry, use and structural system",
-    "ask for exact design code edition, national annex, load cases, combinations, materials and support assumptions",
-    "require source-hashed and engineer-reviewed soil parameters for foundation and retaining work",
-    "prepare consent-scoped context for the user-selected external reasoning provider",
-    "validate returned member coverage, units, effects, reported checks and reinforcement layout completeness",
-    "require Mx+, Mx-, My+, My- and top/bottom X/Y steel groups for two-way slab candidates",
-    "compile host-specific native drawing intent only from exact live tool schemas and preserve approval and receipt gates",
-    "prepare structural sheets, schedules and element-linked construction activities with worker/plant assignments"
+    "inspect the active architectural model and approved source drawings; retain document, drawing and element provenance",
+    "distinguish ground-bearing floor slabs, suspended intermediate slabs, roof slabs and non-structural ceilings",
+    "recognise beams, columns, structural walls, bracing, foundations, stairs and retaining walls from source marks, grids, levels, tags and connections; ask when uncertain",
+    "understand bungalow/single-storey versus multi-storey vertical structure without assuming a slab per ceiling or per storey",
+    "trace the load path from roof/floor systems through beams, walls and columns to foundations and ground; identify missing supports and transfer conditions",
+    "collect spans, support edges, continuity, openings, grids, levels, materials, structural system and confirmed geometry",
+    "collect evidenced dead, live, roof, wind, seismic, impact, concentrated, special and construction actions plus load combinations; request missing facts rather than inventing them",
+    "require explicit jurisdiction, authority/project specification, code title, exact edition and applicable National Annex; never silently select a universal default",
+    "require engineer-reviewed, source-hashed geotechnical report data before foundation or retaining-wall requests can be ready",
+    "create element-specific external calculation requests for slabs, beams, columns, foundations, stairs, retaining walls, structural walls and global frames",
+    "require user selection of the external provider/model and explicit consent before transmitting project data",
+    "validate returned member coverage, units, effects, check dispositions and reinforcement completeness; reject failed, unchecked, incomplete or contradictory results",
+    "prepare native structural drawing intent only after validation, independent engineering review, exact live host schemas, local approval and verified receipts",
+    "prepare structural sheet registers and construction activity links without claiming design approval or construction issue"
   ],
   "external_model_responsibilities": [
-    "perform the requested structural analysis/calculation using the selected method, code edition, inputs and load combinations",
-    "return unit-bearing member effects, design checks, reinforcement layouts, anchorage and calculation provenance",
-    "never self-approve, certify or mark the work issue-for-construction"
+    "perform requested structural analysis/calculation using the user-selected method, exact code edition/National Annex and confirmed inputs",
+    "return unit-bearing member effects/checks and member-specific reinforcement/detailing with calculation provenance",
+    "never self-approve, certify or mark the design issue-for-construction"
   ],
   "never_train_as_ground_truth_without_independent_review": [
     "unverified LLM calculations",
@@ -24,16 +29,23 @@
     "candidate drawing intents without native execution receipts"
   ],
   "task_families": [
+    "structural_element_recognition_and_classification",
+    "building_storey_and_slab_role_reasoning",
+    "structural_load_path_and_support_relationships",
     "structural_brief_and_clarification",
     "code_and_load_basis_selection",
     "geotechnical_source_provenance",
-    "slab_beam_column_foundation_stair_patterns",
-    "reinforcement_geometry_and_schedule_validation",
-    "external_provider_handoff_and_candidate_review",
-    "four_host_native_drawing_plan",
+    "member_specific_external_calculation_request",
+    "reinforcement_output_completeness_requirements",
+    "external_provider_consent_and_candidate_review",
+    "four_host_native_structural_drawing_plan",
     "construction_wbs_crew_equipment_and_4d_schedule"
   ],
-  "candidate_step_budgets": [30000, 35000, 40000],
+  "candidate_step_budgets": [
+    30000,
+    35000,
+    40000
+  ],
   "candidate_budget_status": "PROPOSED_ONLY_NOT_AUTHORIZED",
   "existing_phase3_step_guard": 6000,
   "do_not_change_existing_guard_until": [
@@ -44,5 +56,321 @@
     "user explicitly authorizes any change to the training budget"
   ],
   "native_execution_evidence_is_separate": true,
-  "structural_calculation_ground_truth_requires_independent_solver_or_engineer_review": true
+  "structural_calculation_ground_truth_requires_independent_solver_or_engineer_review": true,
+  "building_and_element_reasoning": {
+    "slab_roles": [
+      "A bungalow or single-storey building has one occupied storey. Its ground-bearing slab, if present, is supported by soil/subgrade; it does not gain an intermediate suspended floor slab merely because a ceiling is shown.",
+      "A ceiling finish or reflected ceiling surface is not a structural slab and must never be counted as one.",
+      "A two-storey building may have a ground-bearing slab, an intermediate suspended floor slab and a separate roof system. Identify each from explicit source/model evidence and support relationships.",
+      "A roof may be a roof slab or a framed roof using beams, trusses or rafters. Do not infer which when the source evidence is absent.",
+      "Ground-bearing slab, suspended floor slab and roof slab are separate roles. One physical panel cannot be counted in multiple roles."
+    ],
+    "element_recognition": [
+      {
+        "element": "column",
+        "recognition": "Structural column plan/schedule, grid position, level, mark and connected members; a door jamb, wall edge or rectangular symbol alone is insufficient.",
+        "required_inputs": [
+          "section geometry",
+          "storey height/unbraced length",
+          "end restraints",
+          "axial action",
+          "biaxial moments",
+          "load combinations",
+          "material grades"
+        ],
+        "requested_outputs": [
+          "axial-flexural checks",
+          "longitudinal bar arrangement",
+          "ties/links and spacing",
+          "splice/lap and anchorage details",
+          "column schedule"
+        ]
+      },
+      {
+        "element": "beam",
+        "recognition": "Framing plan/schedule, beam mark, span and supports; do not infer beams from reflected ceiling lines.",
+        "required_inputs": [
+          "span",
+          "section geometry",
+          "support and continuity",
+          "tributary loads",
+          "load combinations",
+          "material grades"
+        ],
+        "requested_outputs": [
+          "flexure/shear/torsion checks as applicable",
+          "top and bottom longitudinal bars",
+          "stirrups/shear links",
+          "anchorage/development",
+          "beam schedule and sections"
+        ]
+      },
+      {
+        "element": "ground_bearing_slab",
+        "recognition": "Floor slab supported by ground/subgrade, distinct from elevated suspended floors.",
+        "required_inputs": [
+          "panel dimensions",
+          "ground/subgrade support",
+          "joints",
+          "loads",
+          "thickness/system",
+          "materials"
+        ],
+        "requested_outputs": [
+          "applicable ground-bearing design checks",
+          "reinforcement/joint details where specified",
+          "sections and schedule"
+        ]
+      },
+      {
+        "element": "suspended_floor_slab",
+        "recognition": "Elevated slab spanning to beams, walls or columns at a named level.",
+        "required_inputs": [
+          "clear spans X/Y",
+          "support edges",
+          "continuity",
+          "openings",
+          "loads/combinations",
+          "materials",
+          "exposure/cover"
+        ],
+        "requested_outputs": [
+          "Mx+, Mx-, My+, My- where two-way action applies",
+          "bottom-X, bottom-Y, top-X, top-Y groups where required",
+          "bar diameter/spacing/cover/anchorage/laps",
+          "sections and bar schedule"
+        ]
+      },
+      {
+        "element": "roof_slab",
+        "recognition": "Structural slab at roof level, not a ceiling finish and not a framed roof.",
+        "required_inputs": [
+          "roof geometry",
+          "support conditions",
+          "exposure",
+          "roof/maintenance/wind actions",
+          "openings",
+          "materials"
+        ],
+        "requested_outputs": [
+          "design checks",
+          "reinforcement by face/direction where applicable",
+          "roof sections and schedule"
+        ]
+      },
+      {
+        "element": "foundation",
+        "recognition": "Footing, raft, pile cap or other substructure element beneath a verified support; do not infer soil parameters or foundation type.",
+        "required_inputs": [
+          "support reactions",
+          "ground model",
+          "groundwater",
+          "settlement criteria",
+          "foundation level/type",
+          "engineer-reviewed geotechnical report"
+        ],
+        "requested_outputs": [
+          "bearing/settlement checks",
+          "stability checks as applicable",
+          "foundation geometry/reinforcement",
+          "sections and schedules"
+        ]
+      },
+      {
+        "element": "stair",
+        "recognition": "Structural flight, waist slab/stringer, landing, support system and stair opening aligned across levels.",
+        "required_inputs": [
+          "rise/going",
+          "flight width",
+          "landing geometry",
+          "support conditions",
+          "loads",
+          "materials"
+        ],
+        "requested_outputs": [
+          "flight/landing checks",
+          "reinforcement/member schedule",
+          "sections and anchorage"
+        ]
+      },
+      {
+        "element": "retaining_wall",
+        "recognition": "Wall retaining a ground-level difference; distinguish from ordinary partition or façade wall.",
+        "required_inputs": [
+          "retained height",
+          "soil layers/parameters",
+          "groundwater",
+          "surcharge",
+          "drainage",
+          "support/base geometry"
+        ],
+        "requested_outputs": [
+          "earth/water/surcharge basis",
+          "sliding/overturning/bearing checks",
+          "stem/base reinforcement",
+          "drainage and sections"
+        ]
+      },
+      {
+        "element": "global_frame",
+        "recognition": "Connected beams, columns, structural walls, diaphragms and lateral-stability system.",
+        "required_inputs": [
+          "grids",
+          "storeys",
+          "structural system",
+          "supports",
+          "load cases/combinations",
+          "lateral actions",
+          "materials"
+        ],
+        "requested_outputs": [
+          "analysis model/load path",
+          "unit-bearing member actions/checks",
+          "drift/stability checks",
+          "member schedules/detailing"
+        ]
+      }
+    ],
+    "inference_policy": "Every classification must cite a source sheet/location or verified native-model property. If identity, support, level or span is uncertain, ask; never guess."
+  },
+  "step_by_step_workflow": [
+    {
+      "step": 1,
+      "name": "identify_project_and_sources",
+      "action": "Identify project/use, jurisdiction, model/document hash, drawing sheets, units, grids and storey levels.",
+      "stop_if": [
+        "source identity missing",
+        "units/levels ambiguous"
+      ]
+    },
+    {
+      "step": 2,
+      "name": "classify_storeys_and_slab_roles",
+      "action": "Separate occupied storeys, ground-bearing slab, intermediate suspended slabs, roof system and ceiling surfaces. Count slabs only from evidence.",
+      "stop_if": [
+        "storey count unclear",
+        "ceiling mistaken for slab",
+        "roof system unknown"
+      ]
+    },
+    {
+      "step": 3,
+      "name": "recognise_structural_elements",
+      "action": "Map columns, beams, structural walls, bracing, slabs, foundations, stairs and retaining walls to unique element IDs/marks, levels, grids and source locations.",
+      "stop_if": [
+        "member identity/location ambiguous",
+        "no source evidence"
+      ]
+    },
+    {
+      "step": 4,
+      "name": "establish_load_path",
+      "action": "Trace roof/floor actions to beams, walls, columns and foundations; identify supports, continuity, restraints, openings and missing links.",
+      "stop_if": [
+        "support/load path unresolved"
+      ]
+    },
+    {
+      "step": 5,
+      "name": "select_code_profile",
+      "action": "Capture jurisdiction, authority/project specification, exact code title/edition, National Annex and legacy justification.",
+      "stop_if": [
+        "no selected project code",
+        "applicable annex missing",
+        "withdrawn code without justification"
+      ]
+    },
+    {
+      "step": 6,
+      "name": "collect_actions_and_materials",
+      "action": "Collect evidenced actions/load cases/combinations, occupancy, material grades, exposure and durability requirements.",
+      "stop_if": [
+        "required loads/combinations/materials missing"
+      ]
+    },
+    {
+      "step": 7,
+      "name": "verify_geotechnical_inputs",
+      "action": "For foundation/retaining scopes, bind engineer-reviewed soil report SHA-256, page, units, test method, groundwater and parameters.",
+      "stop_if": [
+        "soil report absent/unreviewed/provenance incomplete"
+      ]
+    },
+    {
+      "step": 8,
+      "name": "build_member_specific_requests",
+      "action": "Prepare separate requests for confirmed slab/beam/column/foundation/stair/retaining/global-frame scopes, listing supplied and missing inputs and expected outputs.",
+      "stop_if": [
+        "requested element not inventoried",
+        "critical input missing"
+      ]
+    },
+    {
+      "step": 9,
+      "name": "provider_selection_and_consent",
+      "action": "Record selected provider/model and show data to be transmitted. Training targets keep consent not_granted.",
+      "stop_if": [
+        "provider/model unselected",
+        "explicit consent absent"
+      ]
+    },
+    {
+      "step": 10,
+      "name": "validate_external_draft",
+      "action": "Check source/code/provider hashes, member coverage, units, effects, checks and reinforcement face/direction/diameter/spacing/cover/anchorage/laps/ties/schedules.",
+      "stop_if": [
+        "failed/unchecked check",
+        "incomplete coverage",
+        "unit/provenance conflict"
+      ]
+    },
+    {
+      "step": 11,
+      "name": "engineer_review_and_native_plan",
+      "action": "Require independent solver/engineer review before approval. Only then prepare native drawings from exact live host schemas and local approval.",
+      "stop_if": [
+        "independent review absent",
+        "native capability/schema/approval absent"
+      ]
+    },
+    {
+      "step": 12,
+      "name": "drawings_and_construction_link",
+      "action": "Register structural sheets/schedules and link verified elements to WBS, crew/equipment and user-reported 4D progress.",
+      "stop_if": [
+        "no verified native IDs",
+        "progress not user-reported"
+      ]
+    }
+  ],
+  "external_model_request_contract": {
+    "schema": "training/nextai/operator_phase3/structural_calculation_request.v1.schema.json",
+    "code_profiles": "training/nextai/operator_phase3/structural_code_profiles.v1.json",
+    "purpose": "Source-backed request orchestration only; not a local calculation or approval.",
+    "rules": [
+      "ready_for_user_consent means only the package can be shown to the user; it does not permit transmission",
+      "consent remains not_granted and transmission_permitted=false in training targets",
+      "native_mutation_permitted=false and numerical_design_values_generated=false",
+      "every element/input retains source sheet/location/hash or confirmed user/native/geotechnical provenance",
+      "external model calculates and returns unit-bearing checks/detailing; NextAI validates completeness but does not certify numbers"
+    ],
+    "two_way_slab_outputs": [
+      "Mx+",
+      "Mx-",
+      "My+",
+      "My-",
+      "bottom-X",
+      "bottom-Y",
+      "top-X",
+      "top-Y",
+      "bar diameter",
+      "spacing/layout",
+      "cover",
+      "anchorage/development",
+      "laps",
+      "bar marks",
+      "sections and bar schedule"
+    ]
+  },
+  "note": "Structural orchestration is a 600-step sub-stage within the existing 6,000-step Phase 3 plan. Candidate 30,000/35,000/40,000 budgets remain unapproved until corpus completeness, Kaggle private-dataset availability, throughput/memory benchmarks and explicit authorization."
 }
