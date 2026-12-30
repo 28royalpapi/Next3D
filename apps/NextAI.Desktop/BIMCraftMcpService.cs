@@ -1070,7 +1070,7 @@ public sealed class BIMCraftMcpService : IDisposable
         {
             "desktop_context", "inspect_model", "list_commands", "query_elements"
         }, StringComparer.Ordinal);
-        foreach (string name in new[] { "desktop_context", "inspect_model", "list_commands", "query_elements", "script", "execute" })
+        foreach (string name in new[] { "desktop_context", "desktop_show", "inspect_model", "list_commands", "query_elements", "script", "execute" })
         {
             if (!_mcpTools.TryGetValue(name, out JsonElement liveTool) ||
                 !liveTool.TryGetProperty("inputSchema", out JsonElement schema) ||
@@ -1266,6 +1266,68 @@ public sealed class BIMCraftMcpService : IDisposable
         return string.Empty;
     }
 
+    private string ExecuteBimCraftDesktopShow(
+        string requestId, string operationId, string activeDocument, JsonElement arguments)
+    {
+        JsonElement context = CallTool("desktop_show", arguments.Clone());
+        if (IndicatesFailure(context) ||
+            !context.TryGetProperty("selection", out JsonElement selection) ||
+            selection.ValueKind != JsonValueKind.Array ||
+            !context.TryGetProperty("active_view", out JsonElement activeView))
+            throw new InvalidOperationException("BIMCraft desktop_show did not return a complete native desktop context.");
+
+        var requestedIds = new List<string>();
+        bool select = !arguments.TryGetProperty("select", out JsonElement selectNode) ||
+            selectNode.ValueKind != JsonValueKind.False;
+        if (select && arguments.TryGetProperty("ids", out JsonElement ids))
+        {
+            if (ids.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("BIMCraft desktop_show ids must be an array.");
+            requestedIds.AddRange(ids.EnumerateArray().Select(item => item.ToString()));
+            foreach (string requestedId in requestedIds)
+            {
+                if (!selection.EnumerateArray().Any(item =>
+                    MatchesNativeElementIdentity(item, "id", requestedId) ||
+                    MatchesNativeElementIdentity(item, "guid", requestedId)))
+                    throw new InvalidOperationException(
+                        "BIMCraft desktop_show did not read back requested native selection " + requestedId + ".");
+            }
+        }
+        if (activeView.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null))
+            throw new InvalidDataException("BIMCraft desktop_show returned an invalid active_view value.");
+        if (activeView.ValueKind == JsonValueKind.Null &&
+            (arguments.TryGetProperty("view", out _) ||
+             arguments.TryGetProperty("ids", out JsonElement requestedElements) &&
+             requestedElements.ValueKind == JsonValueKind.Array &&
+             requestedElements.GetArrayLength() > 0))
+            throw new InvalidOperationException("BIMCraft desktop_show did not return an active view for the requested elements.");
+
+        string[] selectedIds = selection.EnumerateArray()
+            .Select(item => ReadJsonString(item, "id"))
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        return JsonSerializer.Serialize(new
+        {
+            request_id = requestId,
+            operation_id = operationId,
+            host_id = "bimcraft",
+            host_version = _serverVersion,
+            document_id = activeDocument,
+            tool_id = "bimcraft.desktop_show",
+            status = "succeeded",
+            verified = true,
+            native_operation = "BIMCraft connected desktop_show with desktop_context selection/read-back",
+            native_object_ids = selectedIds,
+            selected_native_object_ids = selectedIds,
+            active_view = activeView.Clone(),
+            user_permission = "File > Settings > Agents > Let agents move my view",
+            model_geometry_changed = false,
+            saved = false,
+            save_reopen = "not_performed"
+        });
+    }
+
     private string ExecuteTypedNativeAction(JsonElement action)
     {
         string requestId = action.GetProperty("request_id").GetString() ?? "";
@@ -1285,6 +1347,8 @@ public sealed class BIMCraftMcpService : IDisposable
             return ExecuteNativeBimCraftUndo(requestId, operationId, activeDocument, arguments);
         if (mcpName == "execute")
             return ExecuteLiveBimCraftCommand(requestId, operationId, activeDocument, arguments);
+        if (mcpName == "desktop_show")
+            return ExecuteBimCraftDesktopShow(requestId, operationId, activeDocument, arguments);
         if (!_mcpTools.ContainsKey(mcpName))
             throw new InvalidOperationException("BIMCraft no longer advertises MCP tool " + mcpName + ".");
 
@@ -1293,8 +1357,10 @@ public sealed class BIMCraftMcpService : IDisposable
         // tool, which is dry-run first and constrained to live undoable edit commands.
         if (mcpName is not ("script" or "execute"))
         {
-            if (mcpName is not ("desktop_context" or "inspect_model" or "list_commands" or "query_elements"))
+            if (mcpName is not ("desktop_context" or "desktop_show" or "inspect_model" or "list_commands" or "query_elements"))
                 throw new InvalidOperationException("This BIMCraft MCP tool is not enabled by the NextAI native action policy.");
+            if (mcpName == "desktop_show")
+                return ExecuteBimCraftDesktopShow(requestId, operationId, activeDocument, arguments);
             JsonElement observation = CallTool(mcpName, arguments.Clone());
             return JsonSerializer.Serialize(new
             {
