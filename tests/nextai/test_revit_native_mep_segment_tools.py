@@ -79,8 +79,8 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
             "RBS_CABLETRAY_HEIGHT_PARAM",
             "native electrical conduit element",
             "native electrical cable tray element",
-            'route_kind is "pipe" or "conduit"',
-            'route_kind is "duct" or "cable_tray"',
+            'routeKind is "pipe" or "conduit"',
+            'routeKind is "duct" or "cable_tray"',
             "system_type_id = systemTypeId?.ToString()",
         ):
             self.assertIn(evidence, implementation)
@@ -106,7 +106,7 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
             "actual_segment_heights_mm",
             "exact_requested_element_class_read_back = true",
             "persisted_segment_sizes_match_request = true",
-            '"segment_level_ids":{"type":"array"',
+            'arguments.TryGetProperty("segment_level_ids", out JsonElement rawSegmentLevelIds)',
             "segmentLevelIds.Add(segmentLevelId)",
             "segmentLevelIds.Add(levelId)",
             "segmentLevelIds[index]",
@@ -118,6 +118,11 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         ):
             self.assertIn(evidence, implementation)
         self.assertIn('routeKind is not ("pipe" or "duct" or "conduit" or "cable_tray")', implementation)
+        schema_start = self.dispatcher.index("using JsonDocument mepRouteSchema")
+        schema_end = self.dispatcher.index("using JsonDocument undoSchema", schema_start)
+        route_schema = self.dispatcher[schema_start:schema_end]
+        self.assertIn('"segment_level_ids":{"type":"array"', route_schema)
+        self.assertIn('"maxItems":49', route_schema)
         self.assertIn("connected_to_external_equipment_or_system = false", implementation)
         self.assertIn("full_building_network_graph_verified = false", implementation)
 
