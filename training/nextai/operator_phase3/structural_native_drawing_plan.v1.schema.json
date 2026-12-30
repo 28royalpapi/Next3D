@@ -1,0 +1,428 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://next3d.local/schemas/structural_native_drawing_plan.v1.schema.json",
+  "title": "NextAI reviewed structural result to host-native drawing plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "plan_id",
+    "status",
+    "source_binding",
+    "target_host",
+    "live_host_tool_catalogue",
+    "reviewed_host_operation_mapping",
+    "actions",
+    "coverage_summary",
+    "execution_boundary"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.phase3.structural-native-drawing-plan.v1"
+    },
+    "plan_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "const": "ready_for_user_approval"
+    },
+    "source_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "request_sha256",
+        "document_sha256",
+        "drawing_bundle_sha256",
+        "result_id",
+        "result_sha256",
+        "independent_review_status",
+        "independent_review_artifact_sha256"
+      ],
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "document_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "drawing_bundle_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "result_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "result_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "independent_review_status": {
+          "const": "approved"
+        },
+        "independent_review_artifact_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "target_host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "host",
+        "application_version",
+        "native_document_id",
+        "document_sha256",
+        "units"
+      ],
+      "properties": {
+        "host": {
+          "enum": [
+            "autocad",
+            "revit",
+            "freecad",
+            "bimcraft"
+          ]
+        },
+        "application_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "native_document_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "document_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "units": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "live_host_tool_catalogue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "captured_at",
+        "host",
+        "application_version",
+        "snapshot_sha256",
+        "tools"
+      ],
+      "properties": {
+        "source": {
+          "const": "live_native_tool_registry"
+        },
+        "captured_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "host": {
+          "enum": [
+            "autocad",
+            "revit",
+            "freecad",
+            "bimcraft"
+          ]
+        },
+        "application_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "snapshot_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "tools": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool_id",
+              "description",
+              "input_schema",
+              "input_schema_sha256"
+            ],
+            "properties": {
+              "tool_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "input_schema": {
+                "type": "object"
+              },
+              "input_schema_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "reviewed_host_operation_mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mapping_id",
+        "status",
+        "reviewer_name",
+        "reviewer_qualification",
+        "reviewed_at",
+        "mapping_artifact_sha256",
+        "entries"
+      ],
+      "properties": {
+        "mapping_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "const": "approved"
+        },
+        "reviewer_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewer_qualification": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "mapping_artifact_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "semantic_action",
+              "tool_id",
+              "input_schema_sha256",
+              "allowed"
+            ],
+            "properties": {
+              "semantic_action": {
+                "enum": [
+                  "create_structural_sheet",
+                  "create_member_detail",
+                  "create_reinforcement_detail",
+                  "create_bar_bending_schedule",
+                  "create_section_detail",
+                  "annotate_structural_member"
+                ]
+              },
+              "tool_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "input_schema_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "allowed": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action_id",
+          "semantic_action",
+          "element_ids",
+          "bar_marks",
+          "sheet_type",
+          "target_view",
+          "tool_id",
+          "input_schema_sha256",
+          "arguments",
+          "preconditions",
+          "postconditions",
+          "verification_query"
+        ],
+        "properties": {
+          "action_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "semantic_action": {
+            "enum": [
+              "create_structural_sheet",
+              "create_member_detail",
+              "create_reinforcement_detail",
+              "create_bar_bending_schedule",
+              "create_section_detail",
+              "annotate_structural_member"
+            ]
+          },
+          "element_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "bar_marks": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "sheet_type": {
+            "enum": [
+              "structural_foundation_plan",
+              "structural_column_layout",
+              "structural_beam_framing_plan",
+              "structural_slab_layout",
+              "structural_roof_slab_plan",
+              "structural_roof_framing_plan",
+              "structural_reinforcement_details",
+              "structural_sections_and_details",
+              "structural_bar_bending_schedule",
+              "structural_general_notes",
+              "structural_stair_details",
+              "structural_cantilever_details"
+            ]
+          },
+          "target_view": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input_schema_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "arguments": {
+            "type": "object"
+          },
+          "preconditions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "postconditions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "verification_query": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "coverage_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "covered_element_ids",
+        "covered_bar_marks",
+        "covered_sheet_types"
+      ],
+      "properties": {
+        "covered_element_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "covered_bar_marks": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "covered_sheet_types": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "execution_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "user_approval_status",
+        "native_mutation_permitted",
+        "native_execution_authorized",
+        "execution_status",
+        "execution_receipts"
+      ],
+      "properties": {
+        "user_approval_status": {
+          "const": "not_granted"
+        },
+        "native_mutation_permitted": {
+          "const": false
+        },
+        "native_execution_authorized": {
+          "const": false
+        },
+        "execution_status": {
+          "const": "NOT_EXECUTED_PLANNING_ONLY"
+        },
+        "execution_receipts": {
+          "type": "array",
+          "maxItems": 0
+        }
+      }
+    }
+  }
+}
