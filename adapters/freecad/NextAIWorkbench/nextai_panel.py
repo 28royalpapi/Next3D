@@ -1,6 +1,8 @@
 """Dockable standalone FreeCAD workspace with a user-approved native handoff queue."""
 from __future__ import annotations
 
+import json
+import os
 from pathlib import Path
 import sys
 
