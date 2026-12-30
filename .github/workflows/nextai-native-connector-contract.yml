@@ -1214,6 +1214,153 @@ jobs:
                 $revitPlan.mep.native_route_profile.installed_revit_version_acceptance -ne "pending" -or
                 $revitPlan.mep.native_route_tools.Count -ne 2 -or
                 @($revitPlan.mep.native_route_profile.route_tool.schema.properties.route_kind.enum).Count -ne 4 -or
+                $revitPlan.mep.native_route_profile.route_tool.schema.properties.segment_level_ids.items.pattern -ne '^[0-9]+
+                $revitPlan.mep.multi_storey_sheet_package_available -ne $false) {
+              throw "Revit host-specific architectural or per-storey MEP execution limits were not reported accurately."
+            }
+            $revitPayload = $revitPlan.architecture.compiled_payload_json | ConvertFrom-Json
+            if ($revitPayload.levels.Count -ne 2 -or
+                $revitPayload.staircases.Count -ne 1 -or
+                $revitPayload.roof.type -ne "gable" -or
+                $revitPayload.roof.ridge_direction -ne "y" -or
+                $revitPayload.three_dimensional_intent.mode -ne "three_dimensional_massing") {
+              throw "Revit multi-storey compiler did not preserve levels, stair transition, gable roof and 3D shell intent."
+            }
+            Write-Host "NEXTAI_REVIT_NATIVE_MULTI_STOREY_AND_MEP_PROFILES=PASS"
+
+            $freecadResponse = $bimCraftResponses[3]
+            if ($freecadResponse.result.isError -eq $true) {
+              throw "FreeCAD building preflight failed: $($freecadResponse.result.structuredContent | ConvertTo-Json -Depth 20 -Compress)"
+            }
+            $freecadPlan = $freecadResponse.result.structuredContent
+            if ($freecadPlan.host -ne "freecad" -or
+                "Submit the multi-storey MEP sheet package through the separately approval-gated freecad.create_multistorey_mep_sheets tool." -notin $freecadPlan.sequence -or
+                "Verify every storey/discipline sheet and native object receipt; then save, close and reopen the document." -notin $freecadPlan.sequence -or
+                $freecadPlan.architecture.required_native_tool_id -ne "freecad.create_floor_plan" -or
+                $freecadPlan.architecture.required_native_create_tool_available -ne $true -or
+                $freecadPlan.architecture.required_native_create_tool.tool_id -ne "freecad.create_floor_plan" -or
+                $freecadPlan.architecture.execution_profile.mode -ne "native_3d_arch_part_multistorey_building" -or
+                "freecad.create_floor_plan" -notin $freecadPlan.architecture.execution_profile.live_tool_ids -or
+                $freecadPlan.architecture.execution_profile.native_floor_slabs -ne $true -or
+                $freecadPlan.architecture.execution_profile.slab_open_to_below_voids -ne $true -or
+                $freecadPlan.architecture.execution_profile.native_stair_solids -ne $true -or
+                $freecadPlan.architecture.execution_profile.native_roof_solid -ne $true -or
+                $freecadPlan.mep.execution_profile.mode -ne "native_multi_storey_mep_sheet_package" -or
+                $freecadPlan.mep.execution_profile.status -ne "multi_storey_native_sheet_tool_available_engineering_coordination_not_verified" -or
+                $freecadPlan.mep.execution_profile.tool.tool_id -ne "freecad.create_multistorey_mep_sheets" -or
+                $freecadPlan.mep.execution_profile.single_storey_tool.tool_id -ne "freecad.create_mep_schematic" -or
+                $freecadPlan.mep.required_native_tool_id -ne "freecad.create_multistorey_mep_sheets" -or
+                $freecadPlan.mep.required_native_tool_available -ne $true -or
+                $freecadPlan.mep.freecad_multi_storey_tool_available -ne $true -or
+                $freecadPlan.mep.multi_storey_sheet_package_available -ne $true -or
+                $freecadPlan.mep.execution_units.Count -ne 1 -or
+                $freecadPlan.mep.execution_units[0].scope -ne "whole_building_multi_storey_sheet_package" -or
+                $freecadPlan.mep.execution_units[0].host_tool_id -ne "freecad.create_multistorey_mep_sheets" -or
+                $freecadPlan.mep.execution_units[0].level_count -ne 2 -or
+                $freecadPlan.mep.execution_profile.cross_level_service_network_coordination_verified -ne $false) {
+              throw "FreeCAD host-specific 3D multi-storey architecture or separately approved MEP sheet-package tool was not reported accurately."
+            }
+            $freecadPayload = $freecadPlan.architecture.compiled_payload_json | ConvertFrom-Json
+            if ($freecadPayload.levels.Count -ne 2 -or
+                $freecadPayload.staircases.Count -ne 1 -or
+                $freecadPayload.voids.Count -ne 1 -or
+                $freecadPayload.roof.type -ne "gable") {
+              throw "FreeCAD 3D compiler did not preserve floors, stair transition, slab void and gable roof intent."
+            }
+            Write-Host "NEXTAI_FREECAD_NATIVE_3D_MULTI_STOREY_COMPILER=PASS"
+            Write-Host "NEXTAI_FREECAD_MULTI_STOREY_MEP_SHEET_TOOL_DISCOVERY=PASS"
+            Write-Host "NEXTAI_FREECAD_MEP_COORDINATION_LIMITS_EXPLICIT=PASS"
+
+            $autocadResponse = $bimCraftResponses[4]
+            if ($autocadResponse.result.isError -eq $true) {
+              throw "AutoCAD MEP inspection-only preflight failed: $($autocadResponse.result.structuredContent | ConvertTo-Json -Depth 20 -Compress)"
+            }
+            $autocadPlan = $autocadResponse.result.structuredContent
+            if ($autocadPlan.host -ne "autocad" -or
+                $autocadPlan.mep.live_tools.Count -ne 1 -or
+                $autocadPlan.mep.live_tools[0].tool_id -ne "autocad.inspect_mep" -or
+                $autocadPlan.mep.available -ne $false -or
+                $autocadPlan.mep.status -ne "no_exact_live_host_mep_tool" -or
+                $autocadPlan.mep.required_native_tool_id -ne "autocad.create_mep_schematic" -or
+                $autocadPlan.mep.required_native_tool_available -ne $false -or
+                $autocadPlan.mep.execution_units.Count -ne 0) {
+              throw "A read-only MEP inspection tool was incorrectly accepted as an executable MEP builder."
+            }
+            Write-Host "NEXTAI_MEP_READ_ONLY_TOOL_NOT_EXECUTION_READY=PASS"
+
+            # AutoCAD does advertise a live editable MEP schematic tool. Prove
+            # it is selected over the read-only inspector, but remains one
+            # approved drawing per storey rather than a coordinated package.
+            $autocadMepSchemaJson = '{"type":"object","properties":{"mep_drawing_json":{"type":"string","minLength":10,"maxLength":1000000}},"required":["mep_drawing_json"],"additionalProperties":false}'
+            $autocadMepCreateTool = New-NextAiCiNativeTool "autocad" "autocad.create_mep_schematic" "Create an approved editable AutoCAD MEP schematic overlay in the active DWG." $autocadMepSchemaJson
+            $autocadStatus.available_native_tools = @($autocadInspectMepTool,$autocadMepCreateTool)
+            $autocadStatus | ConvertTo-Json -Depth 30 | Set-Content -Path $autocadConnectorFixture -Encoding utf8
+            $autocadMepMessages = @(
+              '{"jsonrpc":"2.0","id":30,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"nextai-autocad-mep-capability-smoke","version":"1.0"}}}',
+              '{"jsonrpc":"2.0","method":"notifications/initialized"}',
+              (@{
+                jsonrpc = "2.0"
+                id = 31
+                method = "tools/call"
+                params = @{
+                  name = "nextai.inspect_building_execution_plan"
+                  arguments = @{ host = "autocad"; building_model_json = $buildingModelJson }
+                }
+              } | ConvertTo-Json -Depth 60 -Compress)
+            )
+            $autocadMepOutput = $autocadMepMessages | dotnet $server
+            if ($LASTEXITCODE -ne 0) { throw "AutoCAD MEP tool discovery smoke exited with code $LASTEXITCODE." }
+            $autocadMepResponses = @($autocadMepOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+            if ($autocadMepResponses.Count -ne 2 -or $autocadMepResponses[1].id -ne 31 -or
+                $autocadMepResponses[1].result.isError -eq $true) {
+              throw "AutoCAD live MEP tool discovery did not return its expected read-only preflight."
+            }
+            $autocadLivePlan = $autocadMepResponses[1].result.structuredContent
+            if ($autocadLivePlan.mep.available -ne $true -or
+                $autocadLivePlan.mep.status -ne "per_storey_actions_only" -or
+                $autocadLivePlan.mep.required_native_tool_id -ne "autocad.create_mep_schematic" -or
+                $autocadLivePlan.mep.required_native_tool_available -ne $true -or
+                $autocadLivePlan.mep.required_native_tool.tool_id -ne "autocad.create_mep_schematic" -or
+                $autocadLivePlan.mep.execution_profile.execution_scope -ne "one_storey_per_native_action" -or
+                $autocadLivePlan.mep.execution_units.Count -ne 2 -or
+                $autocadLivePlan.mep.execution_units[0].level_id -ne "ground" -or
+                $autocadLivePlan.mep.execution_units[1].level_id -ne "first" -or
+                $autocadLivePlan.mep.execution_units[1].host_tool_id -ne "autocad.create_mep_schematic" -or
+                $autocadLivePlan.mep.multi_storey_sheet_package_available -ne $false) {
+              throw "AutoCAD live MEP schematic tool was not distinguished from multi-storey coordinated MEP execution."
+            }
+            Write-Host "NEXTAI_AUTOCAD_MEP_LIVE_TOOL_DISCOVERED_PER_STOREY_LIMIT_EXPLICIT=PASS"
+          }
+          finally {
+            $bimCraftExecuteSchemaDocument.Dispose()
+            $bimCraftFloorSchemaDocument.Dispose()
+            foreach ($fixturePath in @($bimCraftConnectorFixture,$revitConnectorFixture,$freecadConnectorFixture,$autocadConnectorFixture)) {
+              if ($fixturePath -and (Test-Path $fixturePath)) { Remove-Item $fixturePath -Force }
+            }
+          }
+      - name: Compile AutoCAD 2027 native adapter against pinned API package
+        run: dotnet build adapters/autocad/NextAI.AutoCAD/NextAI.AutoCAD.csproj -c Release -p:AutoCADYear=2027 -p:AutoCADRuntime=net10 -p:AutoCADUseNuGetSdk=true
+      - name: Compile Revit 2021–2027 native adapters against pinned API packages
+        shell: pwsh
+        run: |
+          $targets = @(
+            @{ Year = "2021"; Runtime = "net48" },
+            @{ Year = "2022"; Runtime = "net48" },
+            @{ Year = "2023"; Runtime = "net48" },
+            @{ Year = "2024"; Runtime = "net48" },
+            @{ Year = "2025"; Runtime = "net8" },
+            @{ Year = "2025"; Runtime = "net10" },
+            @{ Year = "2026"; Runtime = "net8" },
+            @{ Year = "2026"; Runtime = "net10" },
+            @{ Year = "2027"; Runtime = "net10" }
+          )
+          foreach ($target in $targets) {
+            Write-Host ("Building Revit " + $target.Year + " / " + $target.Runtime)
+            dotnet build adapters/revit/NextAI.Revit/NextAI.Revit.csproj -c Release -p:RevitYear=$($target.Year) -p:RevitRuntime=$($target.Runtime) -p:RevitUseNuGetSdk=true
+            if ($LASTEXITCODE -ne 0) { throw ("Revit " + $target.Year + " / " + $target.Runtime + " build failed.") }
+          }
+ -or
+                $revitPlan.mep.native_route_profile.route_tool.schema.required -contains "segment_level_ids" -or
                 $revitPlan.mep.available -ne $true -or
                 $revitPlan.mep.multi_storey_sheet_package_available -ne $false) {
               throw "Revit host-specific architectural or per-storey MEP execution limits were not reported accurately."
