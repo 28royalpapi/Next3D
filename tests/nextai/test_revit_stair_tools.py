@@ -149,6 +149,16 @@ class RevitNativeStairToolTests(unittest.TestCase):
         self.assertLess(gate, bridge)
         self.assertIn('native_2d_plan_detail_only_not_a_3d_revit_stair_element', implementation)
 
+    def test_native_parametric_receipt_does_not_claim_unbuilt_floor_slabs_or_roof(self):
+        start = self.floorplan_builder.index("public static IReadOnlyDictionary<string, object> BuildMultiStorey")
+        end = self.floorplan_builder.index("private static void Validate(", start)
+        implementation = self.floorplan_builder[start:end]
+        self.assertIn('designMode == "two_dimensional_drawing"', implementation)
+        self.assertIn('"not_generated_in_native_parametric_mode"', implementation)
+        self.assertIn('"native_levels_walls_rooms_openings_parametric_revit_stairs_without_floor_slab_roof_shell"', implementation)
+        self.assertIn('no 3D floor-slab or roof shell is generated in native_parametric_model mode', implementation)
+        self.assertIn('does not generate floor slabs, slab openings or roof shell geometry', implementation)
+
     def test_receipt_does_not_claim_save_reopen_acceptance(self):
         start = self.dispatcher.index("private static string CreateStair")
         end = self.dispatcher.index("private static double RequiredFinite", start)
