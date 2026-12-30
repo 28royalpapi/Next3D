@@ -97,7 +97,7 @@ public sealed class OpenAiCompatibleReasoningProvider : IReasoningProvider
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
         request.Content = new StringContent(requestJson, Encoding.UTF8, "application/json");
         using HttpResponseMessage response = await Client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         return body;
     }
