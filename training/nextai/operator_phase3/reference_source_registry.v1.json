@@ -1759,6 +1759,26 @@
           "Level 2"
         ]
       },
+      "system_view_ids_by_file": {
+        "mech_ifc4.ifc": [
+          2042895,
+          2073318
+        ],
+        "plumb_ifc4.ifc": [
+          689533,
+          681143
+        ],
+        "elec_ifc4.ifc": [
+          130026
+        ]
+      },
+      "system_view_selection_notes": [
+        "IFC STEP IDs are exact selections from the pinned IFC4 source models and are not inferred from system names alone.",
+        "Mechanical 2042895 is SA / DUCT - SUPPLY AIR; 2073318 is RA 52 / DUCT - RETURN AIR.",
+        "Plumbing 689533 is Sanitary 26; 681143 is Domestic Cold Water 3.",
+        "Electrical 130026 is IFC system 32 with light-fixture membership only; it is not a cable, conduit or verified electrical circuit route.",
+        "These extra views are diagnostics from IfcRelAssignsToGroup membership, per-storey containment and IFC port relationships; they remain review-only and are never training-eligible by extraction."
+      ],
       "common_storey_audit": {
         "status": "SOURCE_NAMES_AND_ELEVATIONS_MATCH",
         "selected_storeys": [
