@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://next3d.dev/schemas/aster-4d-scene.v1.schema.json",
+  "title": "ASTER 4D Scene Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "native_source", "render_model", "element_bindings", "activities", "render"],
+  "properties": {
+    "schema_version": { "const": "aster.4d-scene.v1" },
+    "native_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host_id", "application_version", "document_id", "document_sha256"],
+      "properties": {
+        "host_id": { "enum": ["autocad", "revit", "freecad", "bimcraft"] },
+        "application_version": { "type": "string", "minLength": 1 },
+        "document_id": { "type": "string", "minLength": 1 },
+        "document_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "render_model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "element_bindings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["native_element_id", "glb_object_name"],
+        "properties": {
+          "native_element_id": { "type": "string", "minLength": 1 },
+          "glb_object_name": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "activities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["activity_id", "start_workday", "finish_workday_exclusive", "native_element_ids", "crew_counts", "equipment_ids"],
+        "properties": {
+          "activity_id": { "type": "string", "minLength": 1 },
+          "start_workday": { "type": "integer", "minimum": 0 },
+          "finish_workday_exclusive": { "type": "integer", "minimum": 1 },
+          "native_element_ids": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+          "crew_counts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+          "equipment_ids": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+        }
+      }
+    },
+    "render": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fps": { "type": "integer", "minimum": 12, "maximum": 60, "default": 24 },
+        "seconds_per_workday": { "type": "number", "exclusiveMinimum": 0.25, "maximum": 30, "default": 2.0 },
+        "resolution_x": { "type": "integer", "minimum": 640, "maximum": 7680, "default": 1920 },
+        "resolution_y": { "type": "integer", "minimum": 360, "maximum": 4320, "default": 1080 },
+        "output_video": { "type": "string", "default": "aster-4d.mp4" },
+        "render_video": { "type": "boolean", "default": false },
+        "camera_target_xyz": { "$ref": "#/$defs/vec3", "default": [0, 0, 0] },
+        "overlay_camera_xyz": { "$ref": "#/$defs/vec3", "default": [-5.2, 3.2, -10.0] },
+        "overlay_text_size": { "type": "number", "exclusiveMinimum": 0, "default": 0.28 }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "vec3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "number" }
+    }
+  }
+}

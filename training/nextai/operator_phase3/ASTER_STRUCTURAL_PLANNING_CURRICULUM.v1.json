@@ -1,0 +1,48 @@
+{
+  "schema_version": "nextai.aster-structural-planning-curriculum.v1",
+  "training_role": "teach the compact local NextAI model the ASTER structural workflow and native drawing protocol; do not train it to replace an external structural calculation model",
+  "local_model_responsibilities": [
+    "inspect native building context and identify confirmed and missing geometry inputs",
+    "route bungalow, multi-storey residence, mansion, commercial and industrial requests by measured geometry, use and structural system",
+    "ask for exact design code edition, national annex, load cases, combinations, materials and support assumptions",
+    "require source-hashed and engineer-reviewed soil parameters for foundation and retaining work",
+    "prepare consent-scoped context for the user-selected external reasoning provider",
+    "validate returned member coverage, units, effects, reported checks and reinforcement layout completeness",
+    "require Mx+, Mx-, My+, My- and top/bottom X/Y steel groups for two-way slab candidates",
+    "compile host-specific native drawing intent only from exact live tool schemas and preserve approval and receipt gates",
+    "prepare structural sheets, schedules and element-linked construction activities with worker/plant assignments"
+  ],
+  "external_model_responsibilities": [
+    "perform the requested structural analysis/calculation using the selected method, code edition, inputs and load combinations",
+    "return unit-bearing member effects, design checks, reinforcement layouts, anchorage and calculation provenance",
+    "never self-approve, certify or mark the work issue-for-construction"
+  ],
+  "never_train_as_ground_truth_without_independent_review": [
+    "unverified LLM calculations",
+    "guessed soil parameters or dimensions",
+    "bar arrangements with no solver/check evidence",
+    "candidate drawing intents without native execution receipts"
+  ],
+  "task_families": [
+    "structural_brief_and_clarification",
+    "code_and_load_basis_selection",
+    "geotechnical_source_provenance",
+    "slab_beam_column_foundation_stair_patterns",
+    "reinforcement_geometry_and_schedule_validation",
+    "external_provider_handoff_and_candidate_review",
+    "four_host_native_drawing_plan",
+    "construction_wbs_crew_equipment_and_4d_schedule"
+  ],
+  "candidate_step_budgets": [30000, 35000, 40000],
+  "candidate_budget_status": "PROPOSED_ONLY_NOT_AUTHORIZED",
+  "existing_phase3_step_guard": 6000,
+  "do_not_change_existing_guard_until": [
+    "full immutable reviewed dataset and SHA-256 manifest exist",
+    "Kaggle private dataset listing and download are verified",
+    "independent preflight returns PASS and explicitly permits submission",
+    "exact-recipe throughput and GPU memory benchmark prove the chosen step budget fits available quota",
+    "user explicitly authorizes any change to the training budget"
+  ],
+  "native_execution_evidence_is_separate": true,
+  "structural_calculation_ground_truth_requires_independent_solver_or_engineer_review": true
+}

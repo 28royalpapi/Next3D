@@ -138,6 +138,21 @@ NextAI Desktop polls this directory and displays the host, document, tool, actio
 
 The MCP proposal result is not a native execution receipt. The caller must use `nextai.action_status` and wait for a host-produced receipt with `verified=true` before describing an operation as completed.
 
+## ASTER structural workflow tools
+
+The MCP server exposes a first ASTER workflow slice:
+
+- `nextai.aster_structural_contract` — returns the structural scope patterns and mandatory inputs/outputs.
+- `nextai.aster_validate_design_brief` — blocks missing/invalid host context, measured geometry, design basis, loads, code profile, provider declaration or reviewed geotechnical inputs.
+- `nextai.aster_validate_calculation_candidate` — checks the external model's draft against the exact brief/document hash, selected provider/model, requested members, unit-bearing effects, reported checks, two-way slab moment regions and reinforcement groups/3D centrelines.
+- `nextai.aster_prepare_native_drawing_intent` — emits host-neutral structural member and reinforcement path intent; it never mutates the project.
+- `nextai.aster_build_structural_sheet_register` — prepares the draft drawing/schedule register from scopes and native levels.
+- `nextai.aster_build_4d_schedule` — builds a dependency-checked CPM schedule using the chosen production crew's productivity, with native element IDs and equipment IDs preserved.
+
+The toolset does not call a remote provider or pretend a consent flag is a live UI consent record. The external model/provider is selected by the client; actual data disclosure must be shown and confirmed by that client before it sends project context. No silent provider fallback is supported. A structurally complete external response is still `draft_unverified`; these checks do not reproduce the engineering calculation, certify code compliance or authorise construction. Native drawing actions still use live host tool discovery and `nextai.request_native_action_sequence` for local approval and verified receipts.
+
+The initial reinforced-concrete workflow covers slab, beam, column, foundation, stair, retaining wall, connection and global-frame patterns. Other structural systems must be blocked until their own calculation and detailing patterns are implemented. The 4D scheduler currently does CPM only; resource levelling and cinematic rendering are separate steps, with the Blender renderer in `apps/ASTER/4d`.
+
 ## Current limitations
 
 - This is a stdio server for local MCP clients and OpenAI Secure MCP Tunnel; it is not a public HTTP server.

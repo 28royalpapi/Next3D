@@ -1,0 +1,667 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace NextAI.McpServer;
+
+/// <summary>
+/// ASTER workflow gate for external structural reasoning and native drawing intent.
+/// This validates completeness and provenance; it is not a structural solver.
+/// </summary>
+internal static class AsterContract
+{
+    private static readonly HashSet<string> Hosts = new(StringComparer.Ordinal)
+        { "autocad", "revit", "freecad", "bimcraft" };
+    private static readonly HashSet<string> BuildingTypes = new(StringComparer.Ordinal)
+        { "bungalow", "multi_storey_residential", "mansion_or_large_residence", "commercial", "industrial", "mixed_use", "other" };
+    private static readonly HashSet<string> Scopes = new(StringComparer.Ordinal)
+        { "global_frame", "foundation", "column", "beam", "slab", "stair", "retaining_wall", "connection" };
+    private static readonly HashSet<string> CrewRoles = new(StringComparer.Ordinal)
+        { "SURV", "ENG-STR", "ENG-SITE", "FOREMAN", "MASON", "CARP", "STEEL-FIX", "CONC", "PLANT-OP", "QA-QC", "HSE", "ELECT", "PLUMB" };
+
+    private sealed record Pattern(
+        string[] Inputs, string[] Effects, (string Face, string Direction)[] Bars,
+        string[] Checks, string[] Sheets);
+
+    private static readonly Dictionary<string, Pattern> Patterns = new(StringComparer.Ordinal)
+    {
+        ["global_frame"] = new(
+            new[] { "building_grid", "level_stack", "lateral_resisting_system", "load_cases", "diaphragm", "support_conditions", "load_path" },
+            new[] { "global_stability", "storey_drift", "base_shear", "torsional_response" },
+            Array.Empty<(string, string)>(),
+            new[] { "global_stability", "load_path_continuity", "storey_drift", "robustness" },
+            new[] { "global_analysis_report", "structural_framing_plans" }),
+        ["slab"] = new(
+            new[] { "panel_id", "clear_spans_x_y", "support_edges", "continuity", "slab_system", "thickness", "loads", "materials", "openings" },
+            new[] { "mx_positive", "mx_negative", "my_positive", "my_negative", "shear_x", "shear_y", "deflection" },
+            new[] { ("bottom", "x"), ("bottom", "y"), ("top", "x"), ("top", "y") },
+            new[] { "flexure_x", "flexure_y", "shear", "deflection", "crack_control" },
+            new[] { "slab_reinforcement_plan", "slab_sections", "slab_bar_schedule" }),
+        ["beam"] = new(
+            new[] { "member_id", "grid_start_end", "clear_span", "support_conditions", "section", "loads", "materials", "continuity" },
+            new[] { "n_ed", "my_ed", "mz_ed", "vy_ed", "vz_ed", "torsion_ed", "deflection" },
+            new[] { ("top", "longitudinal"), ("bottom", "longitudinal"), ("links", "closed_link") },
+            new[] { "flexure", "shear", "torsion", "anchorage", "deflection", "crack_control" },
+            new[] { "beam_layout", "beam_schedule", "beam_reinforcement_details" }),
+        ["column"] = new(
+            new[] { "member_id", "level_stack", "grid_location", "section", "effective_lengths", "restraints", "loads", "materials" },
+            new[] { "n_ed", "mx_ed", "my_ed", "slenderness_x", "slenderness_y", "second_order_effects" },
+            new[] { ("longitudinal", "longitudinal"), ("ties", "closed_link") },
+            new[] { "axial_bending_interaction", "slenderness", "second_order", "shear", "confinement", "lap_and_anchorage" },
+            new[] { "column_layout_by_level", "column_schedule", "column_reinforcement_details" }),
+        ["foundation"] = new(
+            new[] { "support_reactions", "ground_model", "groundwater", "foundation_level", "foundation_type", "settlement_criteria", "loads", "materials" },
+            new[] { "bearing_pressure", "settlement", "sliding", "overturning", "uplift", "punching_shear" },
+            new[] { ("bottom", "x"), ("bottom", "y"), ("top", "x"), ("top", "y") },
+            new[] { "bearing", "total_settlement", "differential_settlement", "sliding", "overturning", "punching_shear", "flexure", "shear" },
+            new[] { "foundation_layout", "foundation_sections", "foundation_schedule", "foundation_reinforcement_details" }),
+        ["stair"] = new(
+            new[] { "flight_geometry", "landing_geometry", "levels", "support_conditions", "loads", "materials", "clearances" },
+            new[] { "flight_moment", "landing_moment", "shear", "deflection" },
+            new[] { ("bottom", "longitudinal"), ("top", "longitudinal"), ("distribution", "transverse") },
+            new[] { "flexure", "shear", "anchorage", "deflection", "geometry_and_headroom" },
+            new[] { "stair_plan", "stair_sections", "stair_reinforcement_details" }),
+        ["retaining_wall"] = new(
+            new[] { "wall_geometry", "retained_levels", "ground_model", "groundwater", "surcharge", "drainage", "loads", "materials" },
+            new[] { "earth_pressure", "base_pressure", "sliding", "overturning", "global_stability" },
+            new[] { ("vertical", "longitudinal"), ("horizontal", "transverse"), ("base", "x") },
+            new[] { "sliding", "overturning", "bearing", "global_stability", "stem_flexure", "stem_shear", "base_flexure" },
+            new[] { "retaining_wall_layout", "retaining_wall_sections", "retaining_wall_details" }),
+        ["connection"] = new(
+            new[] { "connected_member_refs", "connection_forces", "connection_type", "material_grades", "bolt_or_weld_specification" },
+            new[] { "connection_resistance", "bolt_or_weld_check", "block_shear", "serviceability" },
+            Array.Empty<(string, string)>(),
+            new[] { "connection_resistance", "bolt_or_weld_check", "block_shear", "serviceability" },
+            new[] { "connection_details", "connection_schedule" })
+    };
+
+    private static JsonElement Child(JsonElement node, string name) =>
+        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(name, out var value) ? value : default;
+
+    private static string Text(JsonElement node, string name)
+    {
+        var value = Child(node, name);
+        return value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+    }
+
+    private static bool Number(JsonElement node, string name, out double value)
+    {
+        value = 0;
+        var item = Child(node, name);
+        return item.ValueKind == JsonValueKind.Number && item.TryGetDouble(out value) && double.IsFinite(value);
+    }
+
+    private static string Hash(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
+
+    private static bool IsHash(string value) =>
+        value.Length == 64 && value.All(Uri.IsHexDigit) && value == value.ToLowerInvariant();
+
+    public static object WorkflowContract() => new
+    {
+        schema_version = "aster.structural-workflow.v1",
+        objective = "The external model calculates; ASTER enforces the structural workflow and prepares native drawing intent.",
+        supported_hosts = new[] { "autocad", "revit", "freecad", "bimcraft" },
+        building_types = BuildingTypes.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
+        supported_structural_systems_v1 = new[] { "reinforced_concrete_frame", "reinforced_concrete_wall" },
+        rule = "A bungalow, mansion or commercial label never selects member sizes. Use measured spans, grids, levels, supports, loads, structural system and the user-selected design basis.",
+        patterns = Patterns.Select(p => new
+        {
+            member_type = p.Key,
+            required_inputs = p.Value.Inputs,
+            required_analysis_effects = p.Value.Effects,
+            required_reinforcement_groups = p.Value.Bars.Select(x => new { face = x.Face, direction = x.Direction }).ToArray(),
+            required_reported_checks = p.Value.Checks,
+            drawing_outputs = p.Value.Sheets
+        }).ToArray(),
+        two_way_slab_rule = "A two-way slab must report Mx+, Mx-, My+, My- and top/bottom reinforcement in X and Y. Supports, continuity, openings, loads and selected code determine values; ASTER does not prescribe bar size or spacing.",
+        code_profiles = new[]
+        {
+            new { id = "eurocode2-2023", title = "BS EN 1992-1-1:2023 / Eurocode 2", status = "listed_edition_profile", national_annex_required = true },
+            new { id = "bs8110-legacy", title = "BS 8110-1:1997", status = "withdrawn_legacy_only", legacy_justification_required = true }
+        },
+        geotechnical_rule = "Foundation and retaining-wall scopes require an engineer-reviewed soil report. Each extracted value retains report SHA-256, page, unit and test method.",
+        crew_roles = CrewRoles.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
+        native_drawing_rule = "Discover exact live tool IDs and schemas. Unsupported native structural/rebar capabilities block drawing; never fall back to decorative generic linework.",
+        status = "workflow_contract_only_no_structural_solver_or_native_rebar_generator"
+    };
+
+    private static List<string> ValidateBrief(JsonElement root)
+    {
+        var errors = new List<string>();
+        foreach (var key in new[] { "request_id", "project_id" })
+            if (string.IsNullOrWhiteSpace(Text(root, key))) errors.Add(key + " is required.");
+
+        var project = Child(root, "project");
+        if (!BuildingTypes.Contains(Text(project, "building_type")))
+            errors.Add("project.building_type must be explicitly selected.");
+        if (!new[] { "reinforced_concrete_frame", "reinforced_concrete_wall" }.Contains(Text(project, "structural_system"), StringComparer.Ordinal))
+            errors.Add("ASTER v1 supports reinforced-concrete frame/wall workflows only; other systems are blocked, not approximated.");
+        if (string.IsNullOrWhiteSpace(Text(project, "intended_use")))
+            errors.Add("project.intended_use/occupancy is required.");
+
+        int storeyCount = 0;
+        var storeyNode = Child(project, "storey_count");
+        if (storeyNode.ValueKind != JsonValueKind.Number || !storeyNode.TryGetInt32(out storeyCount) || storeyCount < 1)
+            errors.Add("project.storey_count must be a positive integer.");
+
+        var native = Child(project, "native_model");
+        if (!Hosts.Contains(Text(native, "host_id"))) errors.Add("native_model.host_id must be one of the four supported hosts.");
+        foreach (var key in new[] { "host_version", "document_id" })
+            if (string.IsNullOrWhiteSpace(Text(native, key))) errors.Add("native_model." + key + " is required.");
+        if (!IsHash(Text(native, "document_sha256"))) errors.Add("native_model.document_sha256 must be a lowercase SHA-256.");
+
+        var nativeLevels = Child(native, "levels");
+        if (nativeLevels.ValueKind != JsonValueKind.Array || nativeLevels.GetArrayLength() != storeyCount)
+            errors.Add("native_model.levels must contain one actual native level entry per storey.");
+        else
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var level in nativeLevels.EnumerateArray())
+            {
+                var id = Text(level, "level_id");
+                if (string.IsNullOrWhiteSpace(id) || !ids.Add(id)) errors.Add("Native level IDs must be present and unique.");
+                if (!Number(level, "elevation_mm", out _)) errors.Add("Every native level requires a finite measured elevation_mm.");
+            }
+        }
+
+        var geometry = Child(project, "geometry_metrics");
+        foreach (var key in new[] { "footprint_area_m2", "maximum_clear_span_m" })
+            if (!Number(geometry, key, out var v) || v <= 0) errors.Add("project.geometry_metrics." + key + " must be measured and positive.");
+        if (!Number(geometry, "grid_regularity_score", out var score) || score < 0 || score > 1)
+            errors.Add("project.geometry_metrics.grid_regularity_score must be measured between 0 and 1.");
+
+        var scopes = Child(root, "requested_scopes");
+        if (scopes.ValueKind != JsonValueKind.Array || scopes.GetArrayLength() == 0)
+            errors.Add("requested_scopes must list structural components.");
+        else
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in scopes.EnumerateArray())
+            {
+                var scope = item.ValueKind == JsonValueKind.String ? item.GetString() ?? "" : "";
+                if (!Scopes.Contains(scope) || !seen.Add(scope)) errors.Add("Unsupported or duplicate structural scope: " + scope);
+            }
+        }
+
+        var basis = Child(root, "design_basis");
+        var code = Text(basis, "concrete_code_profile");
+        if (code != "eurocode2-2023" && code != "bs8110-legacy") errors.Add("Select a supported concrete code profile.");
+        if (Child(basis, "profile_selected_by_user").ValueKind != JsonValueKind.True) errors.Add("Governing code must be explicitly selected.");
+        if (code == "eurocode2-2023" && string.IsNullOrWhiteSpace(Text(basis, "national_annex_id")))
+            errors.Add("Eurocode requires a selected National Annex or recorded no-NA decision.");
+        if (code == "bs8110-legacy" && string.IsNullOrWhiteSpace(Text(basis, "legacy_use_justification")))
+            errors.Add("Withdrawn BS 8110 is legacy-only and requires explicit justification.");
+        foreach (var key in new[] { "jurisdiction", "edition", "load_standard_id", "load_combination_basis", "unit_system" })
+            if (string.IsNullOrWhiteSpace(Text(basis, key))) errors.Add("design_basis." + key + " is required.");
+
+        var loads = Child(Child(root, "load_basis"), "load_cases");
+        if (loads.ValueKind != JsonValueKind.Array || loads.GetArrayLength() == 0)
+            errors.Add("load_basis.load_cases are required.");
+        else foreach (var load in loads.EnumerateArray())
+            foreach (var key in new[] { "id", "type", "source", "unit" })
+                if (string.IsNullOrWhiteSpace(Text(load, key))) errors.Add("Every load case needs " + key + ".");
+
+        var materials = Child(root, "materials");
+        if (materials.ValueKind != JsonValueKind.Object || !materials.EnumerateObject().Any())
+            errors.Add("Materials and grades must be explicit.");
+
+        var external = Child(root, "external_reasoning");
+        foreach (var key in new[] { "provider_id", "model_id", "consent_id" })
+            if (string.IsNullOrWhiteSpace(Text(external, key))) errors.Add("external_reasoning." + key + " is required.");
+        if (Child(external, "user_confirmed_data_sharing").ValueKind != JsonValueKind.True)
+            errors.Add("External provider context sharing requires explicit user confirmation.");
+        var categories = Child(external, "data_categories");
+        var allowed = new HashSet<string>(new[]
+            { "native_model_geometry", "dimensions_and_levels", "design_basis", "load_cases", "geotechnical_report", "materials" }, StringComparer.Ordinal);
+        if (categories.ValueKind != JsonValueKind.Array || categories.GetArrayLength() == 0)
+            errors.Add("External reasoning data_categories must be explicitly scoped.");
+        else
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in categories.EnumerateArray())
+            {
+                var category = item.ValueKind == JsonValueKind.String ? item.GetString() ?? "" : "";
+                if (!allowed.Contains(category) || !seen.Add(category))
+                    errors.Add("Unsupported or duplicate data-sharing category: " + category);
+            }
+        }
+
+        bool needsSoil = scopes.ValueKind == JsonValueKind.Array &&
+            scopes.EnumerateArray().Any(x => x.ValueKind == JsonValueKind.String &&
+                (x.GetString() == "foundation" || x.GetString() == "retaining_wall"));
+        if (needsSoil)
+        {
+            var soil = Child(root, "geotechnical_report");
+            var digest = Text(soil, "source_sha256");
+            if (Text(soil, "review_status") != "engineer_reviewed") errors.Add("Foundation/retaining work requires engineer-reviewed geotechnical inputs.");
+            if (!IsHash(digest)) errors.Add("geotechnical_report.source_sha256 must be valid.");
+            var extracted = Child(soil, "extracted_parameters");
+            if (extracted.ValueKind != JsonValueKind.Array || extracted.GetArrayLength() == 0)
+                errors.Add("Source-linked soil parameters are required.");
+            else foreach (var parameter in extracted.EnumerateArray())
+            {
+                if (!Number(parameter, "value", out _)) errors.Add("Every soil parameter needs a finite value.");
+                if (Text(parameter, "source_sha256") != digest) errors.Add("Soil parameter must bind to exact report bytes.");
+                var page = Child(parameter, "page");
+                if (page.ValueKind != JsonValueKind.Number || !page.TryGetInt32(out var pageNumber) || pageNumber < 1)
+                    errors.Add("Soil parameter needs a 1-based source page.");
+                foreach (var key in new[] { "name", "unit", "test_method" })
+                    if (string.IsNullOrWhiteSpace(Text(parameter, key))) errors.Add("Soil parameter " + key + " is required.");
+            }
+        }
+        return errors;
+    }
+
+    public static object ValidateDesignBrief(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var errors = ValidateBrief(doc.RootElement);
+        return new
+        {
+            status = errors.Count == 0 ? "ready_for_external_reasoning" : "blocked_missing_or_invalid_inputs",
+            errors,
+            brief_sha256 = Hash(doc.RootElement.GetRawText()),
+            design_basis_sha256 = Hash(Child(doc.RootElement, "design_basis").GetRawText()),
+            external_provider = Text(Child(doc.RootElement, "external_reasoning"), "provider_id"),
+            external_model = Text(Child(doc.RootElement, "external_reasoning"), "model_id"),
+            design_is_not_approved = true,
+            native_mutation_permitted = false
+        };
+    }
+
+    private static List<string> ValidateRebar(JsonElement member, Pattern pattern)
+    {
+        var errors = new List<string>();
+        var groups = Child(Child(member, "reinforcement"), "bar_groups");
+        if (groups.ValueKind != JsonValueKind.Array) return new List<string> { "reinforcement.bar_groups is required" };
+        var pairs = new HashSet<string>(StringComparer.Ordinal);
+        var marks = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var group in groups.EnumerateArray())
+        {
+            var face = Text(group, "face");
+            var direction = Text(group, "direction");
+            var mark = Text(group, "bar_mark");
+            var pair = face + "|" + direction;
+            pairs.Add(pair);
+            if (string.IsNullOrWhiteSpace(mark) || !marks.Add(mark)) errors.Add("Bar marks must be non-empty and unique.");
+            if (!Number(group, "diameter_mm", out var diameter) || diameter <= 0) errors.Add(mark + ": diameter_mm must be positive.");
+            if (!Number(group, "cover_mm", out var cover) || cover <= 0) errors.Add(mark + ": cover_mm must be positive.");
+            if (!Number(group, "distribution_length_mm", out var length) || length <= 0) errors.Add(mark + ": distribution_length_mm must be positive.");
+            if (!pattern.Bars.Contains((face, direction))) errors.Add(mark + ": unexpected face/direction group " + pair);
+
+            var axis = Child(group, "array_axis_unit_vector");
+            if (axis.ValueKind != JsonValueKind.Array || axis.GetArrayLength() != 3 ||
+                axis.EnumerateArray().Any(v => v.ValueKind != JsonValueKind.Number || !v.TryGetDouble(out var n) || !double.IsFinite(n)))
+                errors.Add(mark + ": array_axis_unit_vector needs three finite values.");
+            else
+            {
+                var norm = Math.Sqrt(axis.EnumerateArray().Sum(v => Math.Pow(v.GetDouble(), 2)));
+                if (Math.Abs(norm - 1.0) > 0.001) errors.Add(mark + ": array axis must be normalized.");
+            }
+
+            var mode = Text(group, "layout_mode");
+            if (mode == "spacing")
+            {
+                if (!Number(group, "spacing_mm", out var spacing) || spacing <= diameter || spacing > length)
+                    errors.Add(mark + ": spacing must exceed bar diameter and fit the distribution length.");
+            }
+            else if (mode == "count")
+            {
+                var quantity = Child(group, "quantity");
+                if (quantity.ValueKind != JsonValueKind.Number || !quantity.TryGetInt32(out var count) || count < 1)
+                    errors.Add(mark + ": quantity must be positive.");
+            }
+            else errors.Add(mark + ": layout_mode must be spacing or count.");
+
+            var shape = Child(group, "shape");
+            var vertices = Child(shape, "vertices");
+            if (Text(shape, "representation") != "3d_centerline_mm" ||
+                vertices.ValueKind != JsonValueKind.Array || vertices.GetArrayLength() < 2 ||
+                vertices.EnumerateArray().Any(v => v.ValueKind != JsonValueKind.Array || v.GetArrayLength() != 3 ||
+                    v.EnumerateArray().Any(n => n.ValueKind != JsonValueKind.Number || !n.TryGetDouble(out var d) || !double.IsFinite(d))))
+                errors.Add(mark + ": a finite 3D millimetre bar centreline is required.");
+            if (Child(group, "anchorage_detail").ValueKind != JsonValueKind.Object)
+                errors.Add(mark + ": anchorage detail is required.");
+        }
+        foreach (var required in pattern.Bars)
+            if (!pairs.Contains(required.Face + "|" + required.Direction))
+                errors.Add("Missing reinforcement group " + required.Face + "/" + required.Direction + ".");
+        return errors;
+    }
+
+    public static object ValidateCalculationCandidate(string briefJson, string candidateJson)
+    {
+        using var briefDoc = JsonDocument.Parse(briefJson);
+        using var candidateDoc = JsonDocument.Parse(candidateJson);
+        var brief = briefDoc.RootElement;
+        var candidate = candidateDoc.RootElement;
+        var errors = ValidateBrief(brief);
+        var native = Child(Child(brief, "project"), "native_model");
+        var external = Child(brief, "external_reasoning");
+
+        if (Text(candidate, "candidate_status") != "draft_unverified") errors.Add("External model output must remain draft_unverified.");
+        if (Text(candidate, "request_id") != Text(brief, "request_id")) errors.Add("Candidate request ID mismatch.");
+        if (Text(candidate, "document_sha256") != Text(native, "document_sha256")) errors.Add("Candidate is bound to a different native model snapshot.");
+        if (Text(candidate, "brief_sha256") != Hash(brief.GetRawText())) errors.Add("Candidate is not bound to the exact brief/context.");
+        if (Text(candidate, "design_basis_sha256") != Hash(Child(brief, "design_basis").GetRawText())) errors.Add("Candidate design basis hash mismatch.");
+        if (Text(candidate, "provider_id") != Text(external, "provider_id") ||
+            Text(candidate, "provider_model_id") != Text(external, "model_id"))
+            errors.Add("Candidate provider/model does not match the user-selected provider.");
+        if (Child(candidate, "approved_for_construction").ValueKind == JsonValueKind.True ||
+            Child(candidate, "professional_certification").ValueKind == JsonValueKind.True)
+            errors.Add("An external model cannot self-approve or certify a design.");
+
+        var analysis = Child(candidate, "analysis");
+        foreach (var key in new[] { "method", "solver_or_calculation_engine", "version", "model_sha256" })
+            if (string.IsNullOrWhiteSpace(Text(analysis, key))) errors.Add("analysis." + key + " is required.");
+        var combinations = Child(analysis, "load_combination_ids");
+        if (combinations.ValueKind != JsonValueKind.Array || combinations.GetArrayLength() == 0)
+            errors.Add("analysis.load_combination_ids are required.");
+
+        var members = Child(candidate, "members");
+        if (members.ValueKind != JsonValueKind.Array || members.GetArrayLength() == 0)
+            errors.Add("candidate.members must not be empty.");
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (members.ValueKind == JsonValueKind.Array)
+        foreach (var member in members.EnumerateArray())
+        {
+            var id = Text(member, "member_id");
+            var type = Text(member, "member_type");
+            if (string.IsNullOrWhiteSpace(id) || !seen.Add(id))
+            {
+                errors.Add("Member IDs must be unique and non-empty.");
+                continue;
+            }
+            if (!Patterns.TryGetValue(type, out var pattern))
+            {
+                errors.Add(id + ": unsupported member type " + type);
+                continue;
+            }
+            var inputs = Child(member, "member_design_inputs");
+            foreach (var input in pattern.Inputs)
+                if (Child(inputs, input).ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+                    errors.Add(id + ": missing required member input " + input);
+
+            var effects = Child(member, "analysis_effects");
+            foreach (var effect in pattern.Effects)
+            {
+                var item = Child(effects, effect);
+                if (!Number(item, "value", out _) || string.IsNullOrWhiteSpace(Text(item, "unit")))
+                    errors.Add(id + ": missing unit-bearing analysis effect " + effect);
+            }
+            var checks = Child(member, "reported_checks");
+            foreach (var check in pattern.Checks)
+            {
+                var item = Child(checks, check);
+                var status = Text(item, "status");
+                if (status != "reported_pass" && status != "reported_fail" && status != "not_checked")
+                    errors.Add(id + ": missing check disposition " + check);
+                if (status == "reported_pass" && string.IsNullOrWhiteSpace(Text(item, "evidence_ref")))
+                    errors.Add(id + ": reported PASS requires calculation evidence_ref for " + check);
+            }
+
+            if (type == "slab")
+            {
+                var moments = Child(member, "slab_moments");
+                foreach (var moment in new[] { "mx_positive", "mx_negative", "my_positive", "my_negative" })
+                {
+                    var item = Child(moments, moment);
+                    if (!Number(item, "value", out _) || string.IsNullOrWhiteSpace(Text(item, "unit")))
+                        errors.Add(id + ": two-way slab requires Mx+, Mx-, My+, My- with units.");
+                }
+            }
+            if (pattern.Bars.Length > 0)
+                errors.AddRange(ValidateRebar(member, pattern).Select(e => id + ": " + e));
+        }
+
+        var requestedIds = Child(candidate, "requested_member_ids");
+        if (requestedIds.ValueKind != JsonValueKind.Array || requestedIds.GetArrayLength() == 0)
+            errors.Add("candidate.requested_member_ids must enumerate every member in this calculation.");
+        else
+        {
+            var requested = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in requestedIds.EnumerateArray())
+            {
+                var id = item.ValueKind == JsonValueKind.String ? item.GetString() ?? "" : "";
+                if (string.IsNullOrWhiteSpace(id) || !requested.Add(id)) errors.Add("Requested member IDs must be unique and non-empty.");
+                else if (!seen.Contains(id)) errors.Add("Candidate omitted requested member " + id);
+            }
+            foreach (var id in seen) if (!requested.Contains(id)) errors.Add("Candidate returned unrequested member " + id);
+        }
+
+        var requestedScopes = Child(brief, "requested_scopes");
+        if (requestedScopes.ValueKind == JsonValueKind.Array && members.ValueKind == JsonValueKind.Array)
+        foreach (var scopeNode in requestedScopes.EnumerateArray())
+        {
+            var scope = scopeNode.ValueKind == JsonValueKind.String ? scopeNode.GetString() ?? "" : "";
+            if (!members.EnumerateArray().Any(m => Text(m, "member_type") == scope))
+                errors.Add("Candidate has no member result for requested scope " + scope);
+        }
+
+        return new
+        {
+            status = errors.Count == 0 ? "candidate_structure_valid" : "candidate_blocked",
+            errors,
+            validation_level = "STRUCTURE_ONLY_NOT_ENGINEERING_VERIFICATION",
+            draft_drawing_plan_allowed = errors.Count == 0,
+            issue_for_construction = false,
+            engineering_design_approved = false,
+            local_native_approval_still_required = true,
+            required_disclaimer = "DRAFT — NOT FOR CONSTRUCTION. External-model checks are not independent engineering verification."
+        };
+    }
+
+    public static object PrepareNativeDrawingIntent(string briefJson, string candidateJson, string host)
+    {
+        if (!Hosts.Contains(host)) throw new InvalidOperationException("host must be AutoCAD, Revit, FreeCAD or BIMCraft.");
+        using var briefDoc = JsonDocument.Parse(briefJson);
+        using var candidateDoc = JsonDocument.Parse(candidateJson);
+        var validation = JsonSerializer.SerializeToElement(ValidateCalculationCandidate(briefJson, candidateJson));
+        if (Text(validation, "status") != "candidate_structure_valid")
+            return new { status = "blocked", validation, native_mutation_permitted = false };
+
+        var members = new List<object>();
+        var bars = new List<object>();
+        foreach (var member in Child(candidateDoc.RootElement, "members").EnumerateArray())
+        {
+            var memberId = Text(member, "member_id");
+            members.Add(new
+            {
+                member_id = memberId,
+                member_type = Text(member, "member_type"),
+                level_id = Text(member, "level_id"),
+                native_element_id = Text(member, "native_element_id"),
+                member_design_inputs = Child(member, "member_design_inputs").Clone(),
+                analysis_effects = Child(member, "analysis_effects").Clone(),
+                reported_checks = Child(member, "reported_checks").Clone()
+            });
+            foreach (var group in Child(Child(member, "reinforcement"), "bar_groups").EnumerateArray())
+                bars.Add(new
+                {
+                    bar_id = memberId + "/" + Text(group, "bar_mark"),
+                    member_id = memberId,
+                    face = Text(group, "face"),
+                    direction = Text(group, "direction"),
+                    bar_mark = Text(group, "bar_mark"),
+                    diameter_mm = Child(group, "diameter_mm"),
+                    cover_mm = Child(group, "cover_mm"),
+                    layout_mode = Text(group, "layout_mode"),
+                    spacing_mm = Child(group, "spacing_mm"),
+                    quantity = Child(group, "quantity"),
+                    distribution_length_mm = Child(group, "distribution_length_mm"),
+                    array_axis_unit_vector = Child(group, "array_axis_unit_vector").Clone(),
+                    shape = Child(group, "shape").Clone(),
+                    anchorage_detail = Child(group, "anchorage_detail").Clone()
+                });
+        }
+
+        return new
+        {
+            status = "native_structural_drawing_intent_prepared",
+            schema_version = "aster.native-structural-drawing-intent.v1",
+            target_host = host,
+            source_candidate_sha256 = Hash(candidateJson),
+            native_model_document_sha256 = Text(Child(Child(briefDoc.RootElement, "project"), "native_model"), "document_sha256"),
+            structural_members = members,
+            reinforcement_bar_paths = bars,
+            required_native_capabilities = new[]
+            {
+                "create_or_update_structural_member", "create_3d_reinforcement_bar_or_swept_solid",
+                "create_structural_tags_and_dimensions", "create_sections_and_rebar_schedules"
+            },
+            live_native_tool_discovery_required = true,
+            unsupported_capabilities_must_block_instead_of_fallback = true,
+            next_step = "Discover exact live native tool IDs/schemas, then request local approval through nextai.request_native_action_sequence. Do not report drawing complete without verified host receipts.",
+            native_mutation_permitted = false,
+            engineering_design_approved = false,
+            issue_for_construction = false
+        };
+    }
+
+    public static object BuildSheetRegister(string briefJson)
+    {
+        using var doc = JsonDocument.Parse(briefJson);
+        var brief = doc.RootElement;
+        var errors = ValidateBrief(brief);
+        if (errors.Count > 0) return new { status = "blocked", errors, sheets = Array.Empty<object>() };
+
+        var levels = Child(Child(Child(brief, "project"), "native_model"), "levels");
+        var levelIds = levels.EnumerateArray().Select(x => Text(x, "level_id")).ToArray();
+        var sheets = new List<object>
+        {
+            new { sheet_id = "S-001", sheet_type = "design_basis_and_general_notes", level_id = "" },
+            new { sheet_id = "S-002", sheet_type = "structural_grids_and_setting_out", level_id = "" },
+            new { sheet_id = "S-003", sheet_type = "global_analysis_and_load_path", level_id = "" }
+        };
+        var number = 4;
+        foreach (var scopeNode in Child(brief, "requested_scopes").EnumerateArray())
+        {
+            var scope = scopeNode.GetString() ?? "";
+            if (!Patterns.TryGetValue(scope, out var pattern)) continue;
+            foreach (var sheet in pattern.Sheets)
+            {
+                bool perLevel = scope is "column" or "beam" or "slab";
+                foreach (var level in perLevel ? levelIds : new[] { "" })
+                    sheets.Add(new { sheet_id = "S-" + (number++).ToString("000", CultureInfo.InvariantCulture), sheet_type = sheet, level_id = level });
+            }
+        }
+        return new { status = "draft_sheet_register_created", generation_status = "not_generated", issue_for_construction = false, sheets };
+    }
+
+    public static object Build4DSchedule(string scheduleJson)
+    {
+        using var doc = JsonDocument.Parse(scheduleJson);
+        var activities = Child(doc.RootElement, "activities");
+        if (activities.ValueKind != JsonValueKind.Array || activities.GetArrayLength() == 0)
+            throw new InvalidOperationException("activities must be a non-empty array.");
+
+        var byId = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var activity in activities.EnumerateArray())
+        {
+            var id = Text(activity, "activity_id");
+            if (string.IsNullOrWhiteSpace(id) || !byId.TryAdd(id, activity))
+                throw new InvalidOperationException("Activity IDs must be unique and non-empty.");
+        }
+
+        var successors = byId.Keys.ToDictionary(x => x, _ => new List<string>(), StringComparer.Ordinal);
+        var indegree = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var pair in byId)
+        {
+            var predecessors = Child(pair.Value, "predecessors");
+            if (predecessors.ValueKind != JsonValueKind.Array) throw new InvalidOperationException(pair.Key + ": predecessors must be an array.");
+            indegree[pair.Key] = predecessors.GetArrayLength();
+            foreach (var predecessor in predecessors.EnumerateArray())
+            {
+                if (predecessor.ValueKind != JsonValueKind.String) throw new InvalidOperationException(pair.Key + ": predecessor IDs must be strings.");
+                var parent = predecessor.GetString() ?? "";
+                if (!byId.ContainsKey(parent)) throw new InvalidOperationException("Unknown predecessor " + parent);
+                successors[parent].Add(pair.Key);
+            }
+        }
+
+        var queue = new Queue<string>(indegree.Where(x => x.Value == 0).Select(x => x.Key));
+        var order = new List<string>();
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            order.Add(current);
+            foreach (var child in successors[current]) if (--indegree[child] == 0) queue.Enqueue(child);
+        }
+        if (order.Count != byId.Count) throw new InvalidOperationException("Construction dependencies contain a cycle.");
+
+        var durations = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var pair in byId)
+        {
+            if (!Number(pair.Value, "quantity", out var quantity) || quantity <= 0)
+                throw new InvalidOperationException(pair.Key + ": quantity must be positive.");
+            var productionRole = Text(pair.Value, "production_role");
+            if (!CrewRoles.Contains(productionRole)) throw new InvalidOperationException(pair.Key + ": production_role must be a known crew role.");
+            var crew = Child(pair.Value, "crew_counts");
+            var productivity = Child(pair.Value, "role_productivity_per_person_day");
+            var productionCrew = Child(crew, productionRole);
+            var rate = Child(productivity, productionRole);
+            if (productionCrew.ValueKind != JsonValueKind.Number || !productionCrew.TryGetInt32(out var count) || count < 1)
+                throw new InvalidOperationException(pair.Key + ": selected production crew count must be positive.");
+            if (rate.ValueKind != JsonValueKind.Number || !rate.TryGetDouble(out var perPerson) || !double.IsFinite(perPerson) || perPerson <= 0)
+                throw new InvalidOperationException(pair.Key + ": per-person productivity for production_role is required.");
+
+            foreach (var worker in crew.EnumerateObject())
+                if (!CrewRoles.Contains(worker.Name) || worker.Value.ValueKind != JsonValueKind.Number ||
+                    !worker.Value.TryGetInt32(out var n) || n < 0)
+                    throw new InvalidOperationException(pair.Key + ": invalid support worker role/count.");
+            durations[pair.Key] = Math.Max(1, (int)Math.Ceiling(quantity / (count * perPerson)));
+        }
+
+        var earlyStart = new Dictionary<string, int>(StringComparer.Ordinal);
+        var earlyFinish = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var id in order)
+        {
+            var predecessors = Child(byId[id], "predecessors");
+            var start = predecessors.GetArrayLength() == 0
+                ? 0
+                : predecessors.EnumerateArray().Max(x => earlyFinish[x.GetString() ?? ""]);
+            earlyStart[id] = start;
+            earlyFinish[id] = start + durations[id];
+        }
+
+        var projectFinish = earlyFinish.Values.Max();
+        var lateStart = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var id in order.AsEnumerable().Reverse())
+        {
+            var latestFinish = successors[id].Count == 0 ? projectFinish : successors[id].Min(x => lateStart[x]);
+            lateStart[id] = latestFinish - durations[id];
+        }
+
+        var output = order.Select(id => new
+        {
+            activity_id = id,
+            name = Text(byId[id], "name"),
+            start_workday = earlyStart[id],
+            finish_workday_exclusive = earlyFinish[id],
+            duration_workdays = durations[id],
+            critical = earlyStart[id] == lateStart[id],
+            production_role = Text(byId[id], "production_role"),
+            crew_counts = Child(byId[id], "crew_counts").Clone(),
+            equipment_ids = Child(byId[id], "equipment_ids").ValueKind == JsonValueKind.Array
+                ? Child(byId[id], "equipment_ids").Clone() : JsonDocument.Parse("[]").RootElement.Clone(),
+            native_element_ids = Child(byId[id], "native_element_ids").ValueKind == JsonValueKind.Array
+                ? Child(byId[id], "native_element_ids").Clone() : JsonDocument.Parse("[]").RootElement.Clone()
+        }).ToArray();
+
+        return new
+        {
+            status = "draft_cpm_schedule_created",
+            workday_zero_based = true,
+            project_finish_workday_exclusive = projectFinish,
+            resource_leveling = "not_performed",
+            crew_change_recalculates_schedule = true,
+            activities = output,
+            issue_for_construction = false
+        };
+    }
+}
