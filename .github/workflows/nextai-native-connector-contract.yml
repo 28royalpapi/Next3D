@@ -1254,37 +1254,41 @@ jobs:
               throw "FreeCAD building preflight failed: $($freecadResponse.result.structuredContent | ConvertTo-Json -Depth 20 -Compress)"
             }
             $freecadPlan = $freecadResponse.result.structuredContent
-            Write-Host ("NEXTAI_FREECAD_ARCHITECTURE_PROFILE=" + ($freecadPlan.architecture.execution_profile | ConvertTo-Json -Depth 20 -Compress))
-            Write-Host ("NEXTAI_FREECAD_ARCHITECTURE_UNTRANSLATED=" + (@($freecadPlan.architecture.untranslated_intent_sections) | ConvertTo-Json -Compress))
-            Write-Host ("NEXTAI_FREECAD_MEP_PROFILE=" + ($freecadPlan.mep.execution_profile | ConvertTo-Json -Depth 20 -Compress))
-            Write-Host ("NEXTAI_FREECAD_MEP_UNITS=" + (@($freecadPlan.mep.execution_units) | ConvertTo-Json -Depth 20 -Compress))
-            Write-Host ("NEXTAI_FREECAD_SEQUENCE=" + (@($freecadPlan.sequence) | ConvertTo-Json -Compress))
-            if ($freecadPlan.host -ne "freecad" -or
-                "Submit the package through the separately approval-gated freecad.create_multistorey_mep_sheets tool." -notin $freecadPlan.sequence -or
-                "Verify every storey/discipline sheet and native object receipt; then save, close and reopen the document." -notin $freecadPlan.sequence -or
-                $freecadPlan.architecture.required_native_tool_id -ne "freecad.create_floor_plan" -or
-                $freecadPlan.architecture.required_native_create_tool_available -ne $true -or
-                $freecadPlan.architecture.required_native_create_tool.tool_id -ne "freecad.create_floor_plan" -or
-                $freecadPlan.architecture.execution_profile.mode -ne "native_3d_arch_part_multistorey_building" -or
-                "freecad.create_floor_plan" -notin $freecadPlan.architecture.execution_profile.live_tool_ids -or
-                $freecadPlan.architecture.execution_profile.native_floor_slabs -ne $true -or
-                $freecadPlan.architecture.execution_profile.slab_open_to_below_voids -ne $true -or
-                $freecadPlan.architecture.execution_profile.native_stair_solids -ne $true -or
-                $freecadPlan.architecture.execution_profile.native_roof_solid -ne $true -or
-                $freecadPlan.mep.execution_profile.mode -ne "native_multi_storey_mep_sheet_package" -or
-                $freecadPlan.mep.execution_profile.status -ne "multi_storey_native_sheet_tool_available_engineering_coordination_not_verified" -or
-                $freecadPlan.mep.execution_profile.tool.tool_id -ne "freecad.create_multistorey_mep_sheets" -or
-                $freecadPlan.mep.execution_profile.single_storey_tool.tool_id -ne "freecad.create_mep_schematic" -or
-                $freecadPlan.mep.required_native_tool_id -ne "freecad.create_multistorey_mep_sheets" -or
-                $freecadPlan.mep.required_native_tool_available -ne $true -or
-                $freecadPlan.mep.freecad_multi_storey_tool_available -ne $true -or
-                $freecadPlan.mep.multi_storey_sheet_package_available -ne $true -or
-                $freecadPlan.mep.execution_units.Count -ne 1 -or
-                $freecadPlan.mep.execution_units[0].scope -ne "whole_building_multi_storey_sheet_package" -or
-                $freecadPlan.mep.execution_units[0].host_tool_id -ne "freecad.create_multistorey_mep_sheets" -or
-                $freecadPlan.mep.execution_units[0].level_count -ne 2 -or
-                $freecadPlan.mep.execution_profile.cross_level_service_network_coordination_verified -ne $false) {
-              throw "FreeCAD host-specific 3D multi-storey architecture or separately approved MEP sheet-package tool was not reported accurately."
+            $freecadMepExecutionUnits = @($freecadPlan.mep.execution_units)
+            $freecadChecks = [ordered]@{
+              host_is_freecad = ($freecadPlan.host -eq "freecad")
+              mep_submit_sequence = ("Submit the package through the separately approval-gated freecad.create_multistorey_mep_sheets tool." -in $freecadPlan.sequence)
+              save_reopen_sequence = ("Verify every storey/discipline sheet and native object receipt; then save, close and reopen the document." -in $freecadPlan.sequence)
+              architecture_tool_id = ($freecadPlan.architecture.required_native_tool_id -eq "freecad.create_floor_plan")
+              architecture_create_tool_available = ($freecadPlan.architecture.required_native_create_tool_available -eq $true)
+              architecture_live_tool_id = ($freecadPlan.architecture.required_native_create_tool.tool_id -eq "freecad.create_floor_plan")
+              architecture_profile_mode = ($freecadPlan.architecture.execution_profile.mode -eq "native_3d_arch_part_multistorey_building")
+              architecture_live_tool_list = ("freecad.create_floor_plan" -in $freecadPlan.architecture.execution_profile.live_tool_ids)
+              native_floor_slabs = ($freecadPlan.architecture.execution_profile.native_floor_slabs -eq $true)
+              slab_open_to_below_voids = ($freecadPlan.architecture.execution_profile.slab_open_to_below_voids -eq $true)
+              native_stair_solids = ($freecadPlan.architecture.execution_profile.native_stair_solids -eq $true)
+              native_roof_solid = ($freecadPlan.architecture.execution_profile.native_roof_solid -eq $true)
+              mep_profile_mode = ($freecadPlan.mep.execution_profile.mode -eq "native_multi_storey_mep_sheet_package")
+              mep_profile_status = ($freecadPlan.mep.execution_profile.status -eq "multi_storey_native_sheet_tool_available_engineering_coordination_not_verified")
+              mep_package_tool_id = ($freecadPlan.mep.execution_profile.tool.tool_id -eq "freecad.create_multistorey_mep_sheets")
+              mep_single_storey_tool_id = ($freecadPlan.mep.execution_profile.single_storey_tool.tool_id -eq "freecad.create_mep_schematic")
+              mep_required_tool_id = ($freecadPlan.mep.required_native_tool_id -eq "freecad.create_multistorey_mep_sheets")
+              mep_required_tool_available = ($freecadPlan.mep.required_native_tool_available -eq $true)
+              freecad_multistorey_tool_available = ($freecadPlan.mep.freecad_multi_storey_tool_available -eq $true)
+              mep_sheet_package_available = ($freecadPlan.mep.multi_storey_sheet_package_available -eq $true)
+              mep_execution_unit_count = ($freecadMepExecutionUnits.Count -eq 1)
+              mep_execution_scope = ($freecadMepExecutionUnits.Count -eq 1 -and $freecadMepExecutionUnits[0].scope -eq "whole_building_multi_storey_sheet_package")
+              mep_execution_tool = ($freecadMepExecutionUnits.Count -eq 1 -and $freecadMepExecutionUnits[0].host_tool_id -eq "freecad.create_multistorey_mep_sheets")
+              mep_execution_level_count = ($freecadMepExecutionUnits.Count -eq 1 -and $freecadMepExecutionUnits[0].level_count -eq 2)
+              cross_level_coordination_not_claimed = ($freecadPlan.mep.execution_profile.cross_level_service_network_coordination_verified -eq $false)
+            }
+            $freecadFailedChecks = @(
+              $freecadChecks.GetEnumerator() |
+                Where-Object { $_.Value -ne $true } |
+                ForEach-Object { $_.Key }
+            )
+            if ($freecadFailedChecks.Count -gt 0) {
+              throw ("FreeCAD host-specific multi-storey architecture/MEP contract failed: " + ($freecadFailedChecks -join ", "))
             }
             $freecadPayload = $freecadPlan.architecture.compiled_payload_json | ConvertFrom-Json
             if ($freecadPayload.levels.Count -ne 2 -or
