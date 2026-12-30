@@ -535,3 +535,44 @@ Phase 3 Kaggle preflight [52731632943] ran successfully as a workflow but its re
 5. Prepare the full reviewed host-specific `planning_supervision` records, immutable manifest and sidecars; publish the private Phase 3 dataset, rerun preflight and only then consider a separately explicit kernel submission.
 6. Continue MEP branch/tee/transition work and cross-host orchestration only after live connector/type, same-building and engineering-review evidence exists.
 
+
+
+## Addendum — 30 December 2026, FreeCAD MEP validation and executable stair-continuity contract
+
+This addendum supersedes earlier checkpoint heads and status observations above. Re-fetch PR #25 and exact-head Actions before resuming.
+
+### Current branch and evidence boundary
+
+- PR #25 remains open and draft; not merged or marked ready.
+- Branch: `nextai-phase3-action-planning-20261228`.
+- Current implementation head before this handoff update: `8555b0edd3cfd865969d0e201ed50867f5e93be0`.
+- No local Git clone/worktree is mounted in this execution environment. The branch and source files were inspected and changed through GitHub; no local `git status` or local build is claimed.
+
+### Changes in this continuation
+
+- `f367f574f05de8864ee24ecb99c3bd9b2a97c02a` — hardened FreeCAD schematic MEP validation: every device/route must use a discipline explicitly declared by the sheet; route points must be finite and within the architectural envelope; consecutive duplicate points are rejected; malformed service/element/route collections fail before host writes. The MEP sheet title now records the complete declared discipline list instead of accidentally inheriting the last loop variable.
+- `12cadb0c283bd39102bcc82a20d2d81e234754af` — fixed the regression test's import path for the FreeCAD builder module.
+- `36b82367708db6b1e92aba78e67d010ead360a9f` — added the FreeCAD multi-storey MEP regression test to native CI path filters and test commands, and added the MEP builder to Python compilation. This corrects a real coverage gap: the earlier green native workflow did not execute that test file.
+- `8555b0edd3cfd865969d0e201ed50867f5e93be0` — extracted stair flight/landing bounding-box continuity into the pure `verify_stair_landing_bounds` contract. The FreeCAD builder now checks both landing interfaces, full clear-width overlap, intermediate elevation and upper-floor elevation through that shared function. Added positive and negative geometric tests for disconnected/misaligned flights and insufficient overlap.
+
+### CI observations
+
+- On preceding PR head `12cadb0c283bd39102bcc82a20d2d81e234754af`, the native connector workflow run [52747946572](https://github.com/28royalpapi/Next3D/actions/runs/52747946572) had its Python contract job complete **success**; the Windows job was cancelled by subsequent branch activity. That Python run preceded the CI wiring commit, so it is not evidence that the new MEP regression file was executed.
+- The MEP test is now explicitly present in both push and pull-request path filters, and its unittest command is present once in the Python job. The MEP builder is also included in `py_compile`.
+- The new pure stair-boundary tests and FreeCAD builder integration are committed on `8555b0e`; exact-head CI for this revision must be checked before reporting them as passed.
+- The previous exact-head Windows run [52745608253](https://github.com/28royalpapi/Next3D/actions/runs/52745608253) passed both jobs on `ffa7715`: standalone desktop/shared gateway, MCP server and stdio discovery, AutoCAD 2027, Revit 2021–2027, typed host handoff, FreeCAD syntax and the previously configured stair geometry suite. It does not prove live host acceptance.
+
+### Kaggle state
+
+- The exact preflight artifact from run [52745615938](https://github.com/28royalpapi/Next3D/actions/runs/52745615938), artifact `18237768215`, was downloaded and inspected.
+- Receipt status: **BLOCKED**; `training_submission_allowed=false`; Kaggle authentication succeeded, but the Phase 3 dataset was not present in the private list, no dataset was downloaded, no manifest was inspected, no kernel push was attempted and GPU training did not start.
+- Required splits remain 2,400 / 298 / 298, with 6,000 additional Phase 3 planning-supervision steps and 22,000 cumulative optimizer steps. No training submission is authorised.
+
+### Remaining priorities
+
+1. Inspect exact-head native CI on `8555b0e` and confirm the MEP and stair tests actually ran; fix any real failures.
+2. Keep the Windows standalone build and MCP/AutoCAD/Revit matrix green on the latest head.
+3. Run installed-host acceptance separately for AutoCAD, Revit, FreeCAD and BIMCraft: native create/edit/select/undo/save/close/reopen, object identity, geometry read-back and versioned receipts. No such four-host acceptance is complete.
+4. Continue from schematic MEP toward genuinely connected native systems, including cross-storey networks, branches/fittings, endpoint binding, read-back, clash/clearance and engineering review. Do not call the present FreeCAD/AutoCAD schematic writers connected MEP.
+5. Continue actual 3D stair host acceptance and broaden geometry cases only with verified native read-back. The new pure bounds contract is not a GUI acceptance receipt.
+6. Complete source rights/provenance and human review for the missing same-building MEP sheets and the full 2,400/298/298 reviewed planning corpus; publish the immutable manifest and sidecar; rerun Kaggle preflight. No Phase 3 training has started.
