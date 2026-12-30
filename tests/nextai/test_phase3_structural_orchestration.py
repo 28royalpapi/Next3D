@@ -82,6 +82,7 @@ def base_request() -> dict:
         "load_combinations",
         "concrete_grade",
         "reinforcement_grade",
+        "confirmed load schedule and combinations",
     }
     return {
         "schema_version": "nextai.phase3.structural-calculation-request.v1",
