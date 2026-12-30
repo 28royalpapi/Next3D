@@ -221,21 +221,39 @@ public static class NativeGeometryPersistenceAcceptance
     }
 }
 
-public sealed record PersistenceComparison(
-    string HostId,
-    string DocumentId,
-    string HostVersion,
-    int BaselineObjectCount,
-    int ReopenedObjectCount,
-    string BaselineGeometrySha256,
-    string ReopenedGeometrySha256,
-    string[] MissingNativeObjectIds,
-    string[] AddedNativeObjectIds,
-    bool GeometryMatches)
+public sealed class PersistenceComparison
 {
+    public string HostId { get; }
+    public string DocumentId { get; }
+    public string HostVersion { get; }
+    public int BaselineObjectCount { get; }
+    public int ReopenedObjectCount { get; }
+    public string BaselineGeometrySha256 { get; }
+    public string ReopenedGeometrySha256 { get; }
+    public string[] MissingNativeObjectIds { get; }
+    public string[] AddedNativeObjectIds { get; }
+    public bool GeometryMatches { get; }
+
     public bool Passed =>
         GeometryMatches &&
         BaselineObjectCount == ReopenedObjectCount &&
         MissingNativeObjectIds.Length == 0 &&
         AddedNativeObjectIds.Length == 0;
+
+    public PersistenceComparison(string hostId, string documentId, string hostVersion,
+        int baselineObjectCount, int reopenedObjectCount, string baselineGeometrySha256,
+        string reopenedGeometrySha256, string[] missingNativeObjectIds,
+        string[] addedNativeObjectIds, bool geometryMatches)
+    {
+        HostId = hostId;
+        DocumentId = documentId;
+        HostVersion = hostVersion;
+        BaselineObjectCount = baselineObjectCount;
+        ReopenedObjectCount = reopenedObjectCount;
+        BaselineGeometrySha256 = baselineGeometrySha256;
+        ReopenedGeometrySha256 = reopenedGeometrySha256;
+        MissingNativeObjectIds = missingNativeObjectIds;
+        AddedNativeObjectIds = addedNativeObjectIds;
+        GeometryMatches = geometryMatches;
+    }
 }
