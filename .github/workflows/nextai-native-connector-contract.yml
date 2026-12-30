@@ -1179,6 +1179,11 @@ jobs:
             Write-Host ("NEXTAI_REVIT_MEP_PROFILE=" + ($revitPlan.mep.execution_profile | ConvertTo-Json -Depth 20 -Compress))
             Write-Host ("NEXTAI_REVIT_MEP_ROUTE_PROFILE=" + ($revitPlan.mep.native_route_profile | ConvertTo-Json -Depth 20 -Compress))
             Write-Host ("NEXTAI_REVIT_MEP_ROUTE_TOOL_COUNT=" + [string]@($revitPlan.mep.native_route_tools).Count)
+            $revitStairCoordinateEnum = @($revitPlan.architecture.execution_profile.native_3d_stair_tool.input_schema.properties.coordinate_system.enum)
+            if ($revitStairCoordinateEnum.Count -ne 1) {
+              Write-Host ("NEXTAI_REVIT_STAIR_SCHEMA_DIAGNOSTIC=" + ($revitPlan.architecture.execution_profile.native_3d_stair_tool.input_schema | ConvertTo-Json -Depth 20 -Compress))
+              throw "Revit live stair tool must publish exactly one project coordinate-system enum value."
+            }
             if ($revitPlan.host -ne "revit" -or
                 $revitPlan.architecture.required_native_tool_id -ne "revit.create_floor_plan" -or
                 $revitPlan.architecture.required_native_create_tool_available -ne $true -or
@@ -1193,7 +1198,7 @@ jobs:
                 $revitPlan.architecture.execution_profile.native_3d_stairs -ne $true -or
                 "revit.create_stair" -notin $revitPlan.architecture.execution_profile.live_tool_ids -or
                 $revitPlan.architecture.execution_profile.native_3d_stair_tool.tool_id -ne "revit.create_stair" -or
-                $revitPlan.architecture.execution_profile.native_3d_stair_tool.input_schema.properties.coordinate_system.enum[0] -ne "project_internal_origin" -or
+                $revitStairCoordinateEnum[0] -ne "project_internal_origin" -or
                 "roof_geometry" -in $revitPlan.architecture.untranslated_intent_sections -or
                 "levels[].slab_thickness_mm/native_floor_slabs" -in $revitPlan.architecture.untranslated_intent_sections -or
                 "levels[].voids/slab_openings" -in $revitPlan.architecture.untranslated_intent_sections -or
