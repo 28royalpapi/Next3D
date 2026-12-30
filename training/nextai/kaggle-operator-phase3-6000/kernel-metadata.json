@@ -9,6 +9,7 @@
   "enable_internet": true,
   "machine_shape": "NvidiaTeslaT4",
   "dataset_sources": [
-    "habeeblateef/nextai-phase2-final-adapter-verified-20261228"
+    "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
+    "habeeblateef/nextai-phase3-planning-supervision-6000"
   ]
 }
