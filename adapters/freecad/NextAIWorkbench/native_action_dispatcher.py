@@ -1307,7 +1307,7 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
             candidates = []
             for obj in doc.Objects:
                 properties = set(getattr(obj, "PropertiesList", []))
-                if not {"NextAILevelId", "NextAIFinishedFloorElevationMM", "NextAIOpeningsJSON", "NextAIObjectKind"}.issubset(properties):
+                if not {"NextAILevelId", "NextAIFinishedFloorElevationMM", "NextAIOpeningsJSON", "NextAIOpeningCount", "NextAIObjectKind"}.issubset(properties):
                     continue
                 if str(getattr(obj, "NextAILevelId", "")).strip() != level["level_id"]:
                     continue
@@ -1332,8 +1332,8 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                 openings = json.loads(str(slab.NextAIOpeningsJSON))
             except (TypeError, ValueError) as exc:
                 raise ValueError("Native floor slab opening schedule is not valid JSON.") from exc
-            if not isinstance(openings, list):
-                raise ValueError("Native floor slab opening schedule must be a list.")
+            if not isinstance(openings, list) or int(slab.NextAIOpeningCount) != len(openings):
+                raise ValueError("Native floor slab opening schedule/count metadata is inconsistent.")
             return slab, openings
 
         _source_slab, _source_openings = verified_level_slab(source_level)
@@ -1349,6 +1349,28 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                 return False
         if not any(same_rect(requested_opening, opening) for opening in upper_openings if isinstance(opening, Mapping)):
             raise ValueError("The approved stair opening does not match an actual native upper-slab void.")
+        upper_bounds = _upper_slab.Shape.BoundBox
+        opening_x = float(requested_opening["x_mm"])
+        opening_y = float(requested_opening["y_mm"])
+        opening_width = float(requested_opening["width_mm"])
+        opening_depth = float(requested_opening["depth_mm"])
+        margin = min(opening_width, opening_depth) * 0.1
+        sample_xy = (
+            (opening_x + margin, opening_y + margin),
+            (opening_x + opening_width - margin, opening_y + margin),
+            (opening_x + margin, opening_y + opening_depth - margin),
+            (opening_x + opening_width - margin, opening_y + opening_depth - margin),
+            (opening_x + opening_width / 2.0, opening_y + opening_depth / 2.0),
+        )
+        sample_z = (
+            float(upper_bounds.ZMin) + float(upper_bounds.ZLength) * 0.25,
+            float(upper_bounds.ZMin) + float(upper_bounds.ZLength) * 0.50,
+            float(upper_bounds.ZMin) + float(upper_bounds.ZLength) * 0.75,
+        )
+        for sample_x, sample_y in sample_xy:
+            for sample_elevation in sample_z:
+                if _upper_slab.Shape.isInside(App.Vector(sample_x, sample_y, sample_elevation), 1e-6, True):
+                    raise ValueError("The requested stair opening is not a through-void in the native upper slab.")
 
         from floorplan_builder import _create_native_staircase, NativeBuildingError
         before = {obj.Name for obj in doc.Objects}
@@ -1373,6 +1395,9 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                 })
             if stair_receipt.get("top_elevation_matches_upper_floor") is not True:
                 raise RuntimeError("Native stair did not verify its upper-floor elevation.")
+            expected_stair_objects = 3 if stair_spec.get("type") in {"dog_leg", "half_turn"} else 1
+            if len(native_objects) != expected_stair_objects:
+                raise RuntimeError("Native stair object count does not match the requested stair arrangement.")
             if stair_spec.get("type") in {"dog_leg", "half_turn"} and stair_receipt.get("landing_geometry_continuity_verified") is not True:
                 raise RuntimeError("Native half-turn stair did not verify both physical landing interfaces.")
             doc.commitTransaction()

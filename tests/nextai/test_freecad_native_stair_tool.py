@@ -60,6 +60,10 @@ class FreeCADNativeStairToolTests(unittest.TestCase):
         self.assertIn('obj.NextAIObjectKind = "floor_slab"', self.builder)
         self.assertIn('getattr(obj, "NextAIObjectKind", "") != "floor_slab"', implementation)
         self.assertIn("if not any(same_rect(requested_opening, opening)", implementation)
+        self.assertIn("_upper_slab.Shape.isInside(App.Vector(", implementation)
+        self.assertIn("requested stair opening is not a through-void", implementation)
+        self.assertIn("NextAIOpeningCount", implementation)
+        self.assertIn("expected_stair_objects = 3", implementation)
         self.assertIn("actual native upper-slab void", implementation)
 
     def test_multi_storey_builder_persists_native_level_order_and_floor_plate_datums(self):
