@@ -98,6 +98,7 @@ internal static class RevitNativeToolDispatcher
             "system_type_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
             "curve_type_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
             "level_id":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},
+            "segment_level_ids":{"type":"array","items":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"minItems":1,"maxItems":49},
             "points_mm":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"minItems":2,"maxItems":50},
             "diameter_mm":{"type":"number","minimum":6,"maximum":2000},
             "width_mm":{"type":"number","minimum":50,"maximum":5000},
@@ -1047,6 +1048,33 @@ internal static class RevitNativeToolDispatcher
             pointsMm.Add(value);
         }
 
+        int segmentCount = pointsMm.Count - 1;
+        var segmentLevelIds = new List<ElementId>(segmentCount);
+        if (arguments.TryGetProperty("segment_level_ids", out JsonElement rawSegmentLevelIds))
+        {
+            if (rawSegmentLevelIds.ValueKind != JsonValueKind.Array ||
+                rawSegmentLevelIds.GetArrayLength() != segmentCount)
+                throw new InvalidDataException(
+                    "segment_level_ids must contain exactly one active-project Level ElementId for every route segment.");
+            foreach (JsonElement rawLevelId in rawSegmentLevelIds.EnumerateArray())
+            {
+                if (rawLevelId.ValueKind != JsonValueKind.String ||
+                    !long.TryParse(rawLevelId.GetString(), System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture, out long numericLevelId))
+                    throw new InvalidDataException("Every segment_level_ids entry must be a decimal Revit ElementId string.");
+                ElementId segmentLevelId = CreateElementId(numericLevelId);
+                if (document.GetElement(segmentLevelId) is not Level)
+                    throw new InvalidDataException(
+                        "segment_level_ids contains an ID that does not resolve to a native Level in the active Revit project.");
+                segmentLevelIds.Add(segmentLevelId);
+            }
+        }
+        else
+        {
+            for (int index = 0; index < segmentCount; index++)
+                segmentLevelIds.Add(levelId);
+        }
+
         if (pointsMm.Count > 2 &&
             (routeKind is "conduit" or "cable_tray") &&
             !electricalRouteTypeSupportsFittings)
@@ -1111,9 +1139,10 @@ internal static class RevitNativeToolDispatcher
         MEPCurve CreateRouteSegment(XYZ start, XYZ end, int index)
         {
             MEPCurve created;
+            ElementId segmentLevelId = segmentLevelIds[index];
             if (routeKind == "pipe")
             {
-                Pipe pipe = Pipe.Create(document, systemTypeId!, curveTypeId, levelId, start, end);
+                Pipe pipe = Pipe.Create(document, systemTypeId!, curveTypeId, segmentLevelId, start, end);
                 Parameter diameter = pipe.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM)
                     ?? throw new InvalidOperationException("Revit Pipe has no diameter parameter.");
                 if (diameter.IsReadOnly)
@@ -1123,7 +1152,7 @@ internal static class RevitNativeToolDispatcher
             }
             else if (routeKind == "duct")
             {
-                Duct duct = Duct.Create(document, systemTypeId!, curveTypeId, levelId, start, end);
+                Duct duct = Duct.Create(document, systemTypeId!, curveTypeId, segmentLevelId, start, end);
                 Parameter width = duct.get_Parameter(BuiltInParameter.RBS_CURVE_WIDTH_PARAM)
                     ?? throw new InvalidOperationException("Revit Duct has no width parameter.");
                 Parameter height = duct.get_Parameter(BuiltInParameter.RBS_CURVE_HEIGHT_PARAM)
@@ -1136,7 +1165,7 @@ internal static class RevitNativeToolDispatcher
             }
             else if (routeKind == "conduit")
             {
-                Conduit conduit = Conduit.Create(document, curveTypeId, start, end, levelId);
+                Conduit conduit = Conduit.Create(document, curveTypeId, start, end, segmentLevelId);
                 Parameter diameter = conduit.get_Parameter(BuiltInParameter.RBS_CONDUIT_DIAMETER_PARAM)
                     ?? throw new InvalidOperationException("Revit Conduit has no diameter parameter.");
                 if (diameter.IsReadOnly)
@@ -1146,7 +1175,7 @@ internal static class RevitNativeToolDispatcher
             }
             else
             {
-                CableTray tray = CableTray.Create(document, curveTypeId, start, end, levelId);
+                CableTray tray = CableTray.Create(document, curveTypeId, start, end, segmentLevelId);
                 Parameter width = tray.get_Parameter(BuiltInParameter.RBS_CABLETRAY_WIDTH_PARAM)
                     ?? throw new InvalidOperationException("Revit CableTray has no width parameter.");
                 Parameter height = tray.get_Parameter(BuiltInParameter.RBS_CABLETRAY_HEIGHT_PARAM)
@@ -1164,6 +1193,11 @@ internal static class RevitNativeToolDispatcher
                     mark.Set(label + "-" + (index + 1).ToString(CultureInfo.InvariantCulture));
             }
             document.Regenerate();
+            if (created.ReferenceLevel is not Level createdReferenceLevel ||
+                !createdReferenceLevel.Id.Equals(segmentLevelId))
+                throw new InvalidOperationException(
+                    "Revit created route segment " + index.ToString(CultureInfo.InvariantCulture) +
+                    " on an unexpected reference level.");
             return created;
         }
 
@@ -1242,11 +1276,16 @@ internal static class RevitNativeToolDispatcher
             var persistedDiametersMm = new List<double>();
             var persistedWidthsMm = new List<double>();
             var persistedHeightsMm = new List<double>();
-            foreach (ElementId id in routeElementIds)
+            for (int segmentIndex = 0; segmentIndex < routeElementIds.Count; segmentIndex++)
             {
+                ElementId id = routeElementIds[segmentIndex];
                 if (document.GetElement(id) is not MEPCurve persisted ||
                     persisted.Location is not LocationCurve location)
                     throw new InvalidOperationException("A committed Revit route segment could not be read back.");
+                if (persisted.ReferenceLevel is not Level persistedReferenceLevel ||
+                    !persistedReferenceLevel.Id.Equals(segmentLevelIds[segmentIndex]))
+                    throw new InvalidOperationException(
+                        "A committed Revit route segment was not retained on its requested reference Level.");
                 if (routeKind == "pipe" && persisted is not Pipe ||
                     routeKind == "duct" && persisted is not Duct ||
                     routeKind == "conduit" && persisted is not Conduit ||
@@ -1334,7 +1373,11 @@ internal static class RevitNativeToolDispatcher
                     route_kind = routeKind, units = "mm",
                     system_type_id = systemTypeId?.ToString(),
                     curve_type_id = curveTypeId.ToString(),
-                    level_id = levelId.ToString(),
+                    level_id = segmentLevelIds.Distinct().Count() == 1
+                        ? segmentLevelIds[0].ToString() : (string?)null,
+                    segment_level_ids = segmentLevelIds.Select(id => id.ToString()).ToArray(),
+                    unique_segment_level_count = segmentLevelIds.Distinct().Count(),
+                    cross_level_segments = segmentLevelIds.Distinct().Count() > 1,
                     point_count = pointsMm.Count,
                     segment_count = routeElementIds.Count,
                     requested_segment_lengths_mm = segmentLengthsMm,
