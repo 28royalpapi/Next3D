@@ -125,7 +125,8 @@
              MouseDown="NativeViewportSurface_MiddleButtonDown"
              MouseUp="NativeViewportSurface_MiddleButtonUp"
              MouseMove="NativeViewportSurface_MouseMove"
-             MouseWheel="NativeViewportSurface_MouseWheel"/>
+             MouseWheel="NativeViewportSurface_MouseWheel"
+             LostMouseCapture="NativeViewportSurface_LostMouseCapture"/>
      <Button x:Name="NativeViewportFitButton" Content="FIT / RESET"
              HorizontalAlignment="Right" VerticalAlignment="Top"
              Margin="0,10,100,0" Padding="10,5"
