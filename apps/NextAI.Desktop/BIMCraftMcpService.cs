@@ -2192,7 +2192,7 @@ public sealed class BIMCraftMcpService : IDisposable
                         native_type = GeometryText(node, "native_type", "category", "type", "kind"),
                         label = GeometryText(node, "label", "name", "mark", "tag"),
                         category = GeometryText(node, "category", "kind", "type"),
-                        layer_or_level = GeometryText(node, "level", "level_name", "storey", "storey_name"),
+                        layer_or_level = levelName,
                         visible = !node.TryGetProperty("visible", out JsonElement visibleNode) ||
                             visibleNode.ValueKind != JsonValueKind.False,
                         bounds = objectBounds,
@@ -2223,7 +2223,7 @@ public sealed class BIMCraftMcpService : IDisposable
                                     native_type = "floor_opening",
                                     label = GeometryText(node, "name", "mark") + " opening",
                                     category = "floor_opening",
-                                    layer_or_level = GeometryText(node, "level", "level_name", "storey", "storey_name"),
+                                    layer_or_level = levelName,
                                     visible = true,
                                     bounds = (object?)null,
                                     fragment_index = ++openingIndex,
