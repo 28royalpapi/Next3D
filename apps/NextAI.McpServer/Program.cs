@@ -1357,10 +1357,18 @@ internal static class Program
         var levels = new List<(string LevelId, string LevelName)>();
         foreach (JsonElement level in model.GetProperty("levels").EnumerateArray())
         {
-            string levelId = level.TryGetProperty("level_id", out JsonElement idNode) &&
-                idNode.ValueKind == JsonValueKind.String ? idNode.GetString() ?? "" : "";
-            string levelName = level.TryGetProperty("level_name", out JsonElement nameNode) &&
-                nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString() ?? levelId : levelId;
+            // The building-model-intent.v1 source contract names these fields
+            // "id" and "name". The compiled host payload uses "level_id" and
+            // "level_name". This planner receives the source intent, so accept
+            // its canonical names first while retaining compiled-payload support.
+            string levelId = level.TryGetProperty("id", out JsonElement idNode) &&
+                idNode.ValueKind == JsonValueKind.String ? idNode.GetString() ?? "" :
+                level.TryGetProperty("level_id", out JsonElement compiledIdNode) &&
+                compiledIdNode.ValueKind == JsonValueKind.String ? compiledIdNode.GetString() ?? "" : "";
+            string levelName = level.TryGetProperty("name", out JsonElement nameNode) &&
+                nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString() ?? levelId :
+                level.TryGetProperty("level_name", out JsonElement compiledNameNode) &&
+                compiledNameNode.ValueKind == JsonValueKind.String ? compiledNameNode.GetString() ?? levelId : levelId;
             if (string.IsNullOrWhiteSpace(levelId))
                 return Array.Empty<object>();
             levels.Add((levelId, string.IsNullOrWhiteSpace(levelName) ? levelId : levelName));
