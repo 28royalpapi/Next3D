@@ -56,7 +56,7 @@ class FreeCADNativeStairToolTests(unittest.TestCase):
         self.assertIn("bounds.XLength", implementation)
         self.assertIn("bounds.ZMax", implementation)
         self.assertIn("NextAIOpeningsJSON", implementation)
-        self.assertIn('NextAIObjectKind", "App::PropertyString"', self.builder)
+        self.assertIn('obj.addProperty("App::PropertyString", "NextAIObjectKind"', self.builder)
         self.assertIn('obj.NextAIObjectKind = "floor_slab"', self.builder)
         self.assertIn('getattr(obj, "NextAIObjectKind", "") != "floor_slab"', implementation)
         self.assertIn("if not any(same_rect(requested_opening, opening)", implementation)
