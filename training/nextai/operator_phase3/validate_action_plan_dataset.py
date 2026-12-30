@@ -15,6 +15,8 @@ from typing import Any
 
 from PIL import Image
 
+from validate_structural_orchestration import validate_structural_calculation_request
+
 HOSTS = {"autocad", "revit", "freecad", "bimcraft"}
 SPLITS = {"train", "validation", "test"}
 SCHEMA = "nextai.phase3.drawing-to-native-action-plan.v2"
@@ -168,6 +170,85 @@ def _validate_catalogue(record: dict[str, Any], host: str) -> dict[str, Any]:
     return tool_index
 
 
+def _validate_structural_record(
+    record: dict[str, Any],
+    root: Path,
+    *,
+    rid: str,
+    host: str,
+    group: dict[str, Any],
+    images: list[dict[str, Any]],
+    hashes: list[str],
+    budget: dict[str, Any],
+    req_hash: str,
+    calculated_bundle_sha: str,
+    expected_hosts: set[str],
+) -> dict[str, Any]:
+    """Structural task family prepares an external request, never native actions."""
+    sheet_types = {str(image["sheet_type"]) for image in images}
+    required_structural = set(budget["image_bundle_rules"]["required_structural_sheet_types"])
+    require(required_structural.issubset(sheet_types),
+            f"{rid}: structural source group lacks required structural sheets {sorted(required_structural - sheet_types)}")
+    require("ground_floor_architectural_plan" in sheet_types,
+            f"{rid}: structural source group must include the matching ground-floor architectural plan")
+    request = record.get("external_calculation_request")
+    require(isinstance(request, dict),
+            f"{rid}: external_calculation_request object is required")
+    summary = validate_structural_calculation_request(request, record=record, root=root)
+
+    actions = record.get("proposed_actions")
+    require(isinstance(actions, list) and actions == [],
+            f"{rid}: structural-design orchestration records must not contain native CAD/BIM actions")
+    disposition = record.get("planning_disposition") or {}
+    status = disposition.get("status")
+    mutation = disposition.get("mutation_permitted")
+    questions = disposition.get("clarification_questions")
+    require(status in {"external_request_ready", "requires_clarification"},
+            f"{rid}: structural planning disposition must be external_request_ready or requires_clarification")
+    require(mutation is False,
+            f"{rid}: external calculation request planning must keep native mutation disabled")
+    require(isinstance(questions, list) and all(isinstance(q, str) and q.strip() for q in questions),
+            f"{rid}: structural clarification_questions must be an array of non-empty strings")
+    expected_status = "external_request_ready" if request["request_status"] == "ready_for_user_consent" else "requires_clarification"
+    require(status == expected_status,
+            f"{rid}: planning_disposition status does not match external_calculation_request.request_status")
+    require(record.get("external_submission_status") == "NOT_SUBMITTED_PLANNING_ONLY",
+            f"{rid}: structural training record must explicitly state that no provider request was submitted")
+    require(record.get("native_execution_claim") is False,
+            f"{rid}: structural request supervision cannot claim native execution")
+
+    review = record.get("review") or {}
+    require(review.get("status") == "approved" and review.get("reviewer") and review.get("reviewed_at"),
+            f"{rid}: structural record lacks attributable human approval")
+    try:
+        from datetime import datetime
+        reviewed_at = datetime.fromisoformat(str(review["reviewed_at"]).replace("Z", "+00:00"))
+        require(reviewed_at.tzinfo is not None, f"{rid}: review timestamp must include a timezone")
+    except (TypeError, ValueError):
+        raise ValueError(f"{rid}: review timestamp is not a valid ISO-8601 timestamp")
+
+    return {
+        "record_id": rid,
+        "host": host,
+        "split": record["split"],
+        "task_family": str(record["task_family"]),
+        "group_id": str(group["id"]),
+        "group_family": str(group["family"]),
+        "expected_hosts": sorted(expected_hosts),
+        "requirements_sha256": req_hash,
+        "source_bundle_sha256": calculated_bundle_sha,
+        "image_sha256s": hashes,
+        "curriculum_stage": budget["task_family_to_stage"]["structural_design_orchestration"],
+        "actions": 0,
+        "planning_disposition": {
+            "status": status,
+            "mutation_permitted": False,
+            "clarification_questions": [q.strip() for q in questions],
+        },
+        "structural_request": summary,
+    }
+
+
 def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
     rid = str(record.get("record_id") or "<missing>")
     require(record.get("schema_version") == SCHEMA, f"{rid}: wrong schema_version")
@@ -241,6 +322,13 @@ def validate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
     principles = record.get("principles_applied")
     require(isinstance(principles, list) and principles,
             f"{rid}: no Phase 3 principles linked")
+
+    if task_family == "structural_design_orchestration":
+        return _validate_structural_record(
+            record, root, rid=rid, host=host, group=group, images=images, hashes=hashes,
+            budget=budget, req_hash=req_hash, calculated_bundle_sha=calculated_bundle_sha,
+            expected_hosts=expected_hosts,
+        )
 
     tool_index = _validate_catalogue(record, host)
     actions = record.get("proposed_actions")
