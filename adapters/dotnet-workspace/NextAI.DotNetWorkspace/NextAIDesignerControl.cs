@@ -561,7 +561,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             }
             if (!_reasoningProvider.IsConfigured)
                 throw new InvalidOperationException(_reasoningProvider.StatusMessage);
-            AgentTurn turn = await AskLocalModelAsync(question);
+            AgentTurn turn = await AskReasoningProviderAsync(question);
             Append("NextAI", turn.Message);
             if (turn.NativeActionJson != null)
             {
@@ -588,8 +588,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         }
         catch (Exception ex)
         {
-            ReportProgress("Local model request failed. No model changes were made.");
-            Append("NextAI error", ex.Message);
+            ReportProgress("Reasoning provider request failed. No model changes were made.");
+            Append("Reasoning provider error", ex.Message);
         }
         finally
         {
@@ -900,7 +900,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             ?? throw new InvalidOperationException("The strict NextAI brief-updates schema is invalid.");
     }
 
-    private async Task<AgentTurn> AskLocalModelAsync(string question)
+    private async Task<AgentTurn> AskReasoningProviderAsync(string question)
     {
         string context = _questionContext?.Invoke(question)
             ?? _projectContext?.Invoke()
