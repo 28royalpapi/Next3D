@@ -1946,7 +1946,7 @@ public sealed class BIMCraftMcpService : IDisposable
     {
         points = Array.Empty<double[]>();
         closed = false;
-        foreach (string key in new[] { "points", "vertices", "coordinates", "path", "polyline", "outline" })
+        foreach (string key in new[] { "points", "vertices", "coordinates", "path", "polyline", "outline", "boundary", "axis", "centreline" })
         {
             if (!element.TryGetProperty(key, out JsonElement value) || value.ValueKind != JsonValueKind.Array)
                 continue;
@@ -1982,7 +1982,7 @@ public sealed class BIMCraftMcpService : IDisposable
 
     private static string GeometryIdentity(JsonElement element)
     {
-        foreach (string key in new[] { "native_object_id", "element_id", "object_id", "global_id", "guid", "id" })
+        foreach (string key in new[] { "native_object_id", "element_id", "object_id", "id", "guid", "global_id" })
         {
             if (!element.TryGetProperty(key, out JsonElement value)) continue;
             if (value.ValueKind == JsonValueKind.String)
@@ -2023,8 +2023,11 @@ public sealed class BIMCraftMcpService : IDisposable
             string nativeId = GeometryIdentity(node);
             if (!string.IsNullOrWhiteSpace(nativeId) &&
                 (node.TryGetProperty("category", out _) || node.TryGetProperty("kind", out _) ||
-                 node.TryGetProperty("type", out _) || node.TryGetProperty("bounds", out _) ||
-                 node.TryGetProperty("bounds_mm", out _) || node.TryGetProperty("geometry", out _)))
+                 node.TryGetProperty("type", out _) || node.TryGetProperty("start", out _) ||
+                 node.TryGetProperty("boundary", out _) || node.TryGetProperty("axis", out _) ||
+                 node.TryGetProperty("outline", out _) || node.TryGetProperty("at", out _) ||
+                 node.TryGetProperty("bounds", out _) || node.TryGetProperty("bounds_mm", out _) ||
+                 node.TryGetProperty("geometry", out _)))
             {
                 JsonElement geometrySource = node.TryGetProperty("geometry", out JsonElement nestedGeometry) &&
                     nestedGeometry.ValueKind == JsonValueKind.Object ? nestedGeometry : node;
@@ -2054,7 +2057,7 @@ public sealed class BIMCraftMcpService : IDisposable
                     records.Add(new
                     {
                         native_object_id = nativeId,
-                        native_type = GeometryText(node, "native_type", "type", "kind", "category"),
+                        native_type = GeometryText(node, "native_type", "category", "type", "kind"),
                         label = GeometryText(node, "label", "name", "mark", "tag"),
                         category = GeometryText(node, "category", "kind", "type"),
                         layer_or_level = GeometryText(node, "level", "level_name", "storey", "storey_name"),
