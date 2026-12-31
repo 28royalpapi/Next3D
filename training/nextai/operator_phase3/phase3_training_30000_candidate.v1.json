@@ -385,7 +385,9 @@
       "timber_rafter_system",
       "hybrid_roof",
       "other_source_defined"
-    ]
+    ],
+    "transmission_receipt_schema": "training/nextai/operator_phase3/structural_calculation_transmission_receipt.v1.schema.json",
+    "transmission_receipt_validator": "training/nextai/operator_phase3/validate_structural_calculation_transmission.py"
   },
   "electrical_coverage": [
     "lighting points and fixtures",
