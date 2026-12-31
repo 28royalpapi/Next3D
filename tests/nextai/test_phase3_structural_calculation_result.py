@@ -138,11 +138,12 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
         [
             "flexural_resistance", "shear_resistance", "torsional_resistance",
             "deflection_serviceability", "crack_control", "longitudinal_steel",
-            "shear_link_spacing", "bar_clear_spacing", "cover_anchorage_laps",
+            "shear_link_diameter", "shear_link_spacing", "bar_clear_spacing", "cover_anchorage_laps",
         ] if is_beam else [
             "axial_resistance", "bending_interaction", "slenderness_x", "slenderness_y",
             "second_order_effects", "minimum_eccentricity", "longitudinal_steel",
-            "transverse_reinforcement", "bar_clear_spacing", "cover_anchorage_laps",
+            "transverse_reinforcement", "transverse_bar_diameter", "tie_spacing_confinement",
+            "bar_clear_spacing", "cover_anchorage_laps",
         ]
     )
     not_applicable = {"torsional_resistance"} if is_beam else {"second_order_effects"}
