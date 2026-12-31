@@ -20,5 +20,13 @@
                       LogicalName="NextAI.McpServer.geometry-design-intent.schema.v1.json" />
     <EmbeddedResource Include="../../adapters/universal-host/sketch-observation.schema.v1.json"
                       LogicalName="NextAI.McpServer.sketch-observation.schema.v1.json" />
+    <EmbeddedResource Include="../../training/nextai/operator_phase3/NEXTAI_CROSS_DISCIPLINE_DRAWING_CURRICULUM.v1.json"
+                      LogicalName="NextAI.McpServer.NEXTAI_CROSS_DISCIPLINE_DRAWING_CURRICULUM.v1.json" />
+    <EmbeddedResource Include="../../training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json"
+                      LogicalName="NextAI.McpServer.NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json" />
+    <EmbeddedResource Include="../../training/nextai/operator_phase3/engineering_discipline_code_profiles.v1.json"
+                      LogicalName="NextAI.McpServer.engineering_discipline_code_profiles.v1.json" />
+    <EmbeddedResource Include="../../training/nextai/operator_phase3/nested_native_tool_contracts.v1.json"
+                      LogicalName="NextAI.McpServer.nested_native_tool_contracts.v1.json" />
   </ItemGroup>
 </Project>
