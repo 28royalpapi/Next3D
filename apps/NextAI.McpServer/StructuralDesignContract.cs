@@ -27,6 +27,18 @@ internal static class StructuralDesignContract
         string[] Inputs, string[] Effects, (string Face, string Direction)[] Bars,
         string[] Checks, string[] Sheets);
 
+    private sealed record SlabPanelClassification(
+        string Status,
+        string Behaviour,
+        string? MainSpanDirection,
+        double? LongToShortSpanRatio,
+        string[] RequiredMomentComponents,
+        (string Face, string Direction)[] RequiredReinforcementGroups,
+        string[] RequiredChecks,
+        string[] Errors,
+        string MethodId,
+        string ClassificationSha256);
+
     private static readonly Dictionary<string, Pattern> Patterns = new(StringComparer.Ordinal)
     {
         ["global_frame"] = new(
@@ -36,10 +48,10 @@ internal static class StructuralDesignContract
             new[] { "global_stability", "load_path_continuity", "storey_drift", "robustness" },
             new[] { "global_analysis_report", "structural_framing_plans" }),
         ["slab"] = new(
-            new[] { "panel_id", "clear_spans_x_y", "support_edges", "continuity", "slab_system", "thickness", "loads", "materials", "openings" },
-            new[] { "mx_positive", "mx_negative", "my_positive", "my_negative", "shear_x", "shear_y", "deflection" },
-            new[] { ("bottom", "x"), ("bottom", "y"), ("top", "x"), ("top", "y") },
-            new[] { "flexure_x", "flexure_y", "shear", "deflection", "crack_control" },
+            new[] { "panel_id", "clear_spans_x_y", "support_edges", "continuity", "slab_system", "thickness", "loads", "materials", "openings", "slab_panel" },
+            new[] { "shear_x", "shear_y", "deflection" },
+            Array.Empty<(string, string)>(),
+            new[] { "shear", "deflection", "crack_control" },
             new[] { "slab_reinforcement_plan", "slab_sections", "slab_bar_schedule" }),
         ["beam"] = new(
             new[] { "member_id", "grid_start_end", "clear_span", "support_conditions", "section", "loads", "materials", "continuity" },
@@ -107,6 +119,219 @@ internal static class StructuralDesignContract
     private static bool IsHash(string value) =>
         value.Length == 64 && value.All(Uri.IsHexDigit) && value == value.ToLowerInvariant();
 
+    private static SlabPanelClassification ClassifySlabPanel(JsonElement panel)
+    {
+        var errors = new List<string>();
+        string status = "classified";
+        string behaviour = "unknown";
+        string? mainDirection = null;
+        double? ratio = null;
+        string methodId = "";
+        var moments = Array.Empty<string>();
+        var bars = Array.Empty<(string Face, string Direction)>();
+        var checks = Array.Empty<string>();
+
+        if (string.IsNullOrWhiteSpace(Text(panel, "panel_id")))
+            errors.Add("slab_panel.panel_id is required.");
+        if (Text(panel, "panel_shape") != "regular_rectangular")
+            errors.Add("Only a source-confirmed regular rectangular slab panel is covered by this classifier; refer irregular panels for engineer-led analysis.");
+
+        bool hasX = Number(panel, "clear_span_x_mm", out double spanX) && spanX > 0;
+        bool hasY = Number(panel, "clear_span_y_mm", out double spanY) && spanY > 0;
+        if (!hasX || !hasY)
+            errors.Add("Both measured, positive clear_span_x_mm and clear_span_y_mm are required.");
+
+        var source = Child(panel, "source_evidence");
+        if (!IsHash(Text(source, "drawing_sha256")))
+            errors.Add("slab_panel.source_evidence.drawing_sha256 must be a source-file SHA-256.");
+        foreach (var key in new[] { "sheet_id", "location" })
+            if (string.IsNullOrWhiteSpace(Text(source, key)))
+                errors.Add("slab_panel.source_evidence." + key + " is required.");
+
+        var basis = Child(panel, "code_basis");
+        if (Child(basis, "selected_for_project").ValueKind != JsonValueKind.True)
+            errors.Add("The slab code basis must be explicitly selected for this project.");
+        foreach (var key in new[] { "code_profile_id", "standard_title", "edition", "national_annex_or_local_adoption" })
+            if (string.IsNullOrWhiteSpace(Text(basis, key)))
+                errors.Add("slab_panel.code_basis." + key + " is required.");
+        var method = Child(basis, "classification_method");
+        methodId = Text(method, "method_id");
+        foreach (var key in new[] { "method_id", "clause_reference", "source_reference" })
+            if (string.IsNullOrWhiteSpace(Text(method, key)))
+                errors.Add("slab_panel.code_basis.classification_method." + key + " is required.");
+        if (!IsHash(Text(method, "source_sha256")))
+            errors.Add("The slab classification method must bind to a source SHA-256.");
+        if (Text(method, "review_status") != "engineer_reviewed")
+            errors.Add("The slab classification method must have engineer_reviewed source status.");
+
+        var edgeNames = new[] { "north", "east", "south", "west" };
+        var edgeConditions = new Dictionary<string, string>(StringComparer.Ordinal);
+        var edgeNodes = Child(panel, "support_edges");
+        bool unresolvedEdge = false;
+        if (edgeNodes.ValueKind != JsonValueKind.Object)
+            errors.Add("slab_panel.support_edges must define all four panel edges.");
+        else
+        {
+            foreach (var edgeName in edgeNames)
+            {
+                var edge = Child(edgeNodes, edgeName);
+                var condition = Text(edge, "condition");
+                if (condition is not ("free" or "simply_supported" or "continuous" or "fixed" or "unknown"))
+                {
+                    errors.Add("support_edges." + edgeName + ".condition must be free, simply_supported, continuous, fixed or unknown.");
+                    continue;
+                }
+                edgeConditions[edgeName] = condition;
+                if (string.IsNullOrWhiteSpace(Text(edge, "source_reference")))
+                    errors.Add("support_edges." + edgeName + ".source_reference is required.");
+                if (condition == "unknown")
+                {
+                    unresolvedEdge = true;
+                    continue;
+                }
+                if (condition == "free")
+                {
+                    if (!string.IsNullOrWhiteSpace(Text(edge, "support_member_id")))
+                        errors.Add("A free edge cannot name a supporting member.");
+                }
+                else
+                {
+                    if (string.IsNullOrWhiteSpace(Text(edge, "support_member_id")))
+                        errors.Add("Every supported edge must identify its actual supporting member.");
+                }
+            }
+        }
+
+        var openings = Child(panel, "openings");
+        if (openings.ValueKind != JsonValueKind.Array)
+            errors.Add("slab_panel.openings must be an explicit array, including an empty array when no openings exist.");
+        else if (openings.GetArrayLength() > 0)
+        {
+            status = "unsupported_topology";
+            errors.Add("Slab panels with openings are blocked from this regular-panel classifier until opening trimming and local plate effects are represented.");
+        }
+
+        if (errors.Count > 0)
+        {
+            if (status != "unsupported_topology")
+                status = unresolvedEdge ? "requires_clarification" : "blocked_missing_or_invalid_inputs";
+            return new(status, behaviour, mainDirection, ratio, moments, bars, checks, errors.ToArray(), methodId, Hash(RawJson(panel)));
+        }
+
+        int supportedCount = edgeConditions.Count(pair => pair.Value != "free");
+        if (supportedCount == 1 &&
+            edgeConditions.Count(pair => pair.Value == "fixed") == 1 &&
+            edgeConditions.Count(pair => pair.Value == "free") == 3)
+        {
+            var root = edgeConditions.Single(pair => pair.Value == "fixed").Key;
+            var cantilever = Child(panel, "cantilever_data");
+            if (!Number(cantilever, "projection_length_mm", out double projection) || projection <= 0 ||
+                !Number(cantilever, "backspan_length_mm", out double backspan) || backspan <= 0 ||
+                string.IsNullOrWhiteSpace(Text(cantilever, "source_reference")))
+            {
+                status = "requires_clarification";
+                errors.Add("A cantilever requires source-confirmed positive projection and backspan lengths plus a source reference.");
+            }
+            else
+            {
+                behaviour = "cantilever";
+                mainDirection = root is "north" or "south" ? "y" : "x";
+                moments = new[] { "m_cantilever_root_negative" };
+                bars = new[] { ("top", "main"), ("bottom", "distribution") };
+                checks = new[] { "flexure_cantilever", "anchorage" };
+            }
+        }
+        else if (supportedCount == 2 &&
+                 ((edgeConditions["north"] != "free" && edgeConditions["south"] != "free" &&
+                   edgeConditions["east"] == "free" && edgeConditions["west"] == "free") ||
+                  (edgeConditions["east"] != "free" && edgeConditions["west"] != "free" &&
+                   edgeConditions["north"] == "free" && edgeConditions["south"] == "free")))
+        {
+            bool northSouth = edgeConditions["north"] != "free";
+            mainDirection = northSouth ? "y" : "x";
+            bool continuous = edgeConditions.Values.Any(value => value is "continuous" or "fixed");
+            behaviour = "one_way";
+            moments = continuous
+                ? new[] { "m_main_positive", "m_main_negative" }
+                : new[] { "m_main_positive" };
+            bars = continuous
+                ? new[] { ("bottom", "main"), ("bottom", "distribution"), ("top", "main") }
+                : new[] { ("bottom", "main"), ("bottom", "distribution") };
+            checks = new[] { "flexure_main" };
+        }
+        else if (supportedCount == 4)
+        {
+            if (!Number(method, "two_way_span_ratio_limit", out double ratioLimit) || ratioLimit <= 1.0)
+            {
+                status = "blocked_missing_or_invalid_inputs";
+                errors.Add("Four-edge-supported panels require a source-reviewed, code-specific two_way_span_ratio_limit; no universal ratio is assumed.");
+            }
+            else
+            {
+                ratio = Math.Max(spanX, spanY) / Math.Min(spanX, spanY);
+                if (ratio <= ratioLimit)
+                {
+                    behaviour = "two_way";
+                    moments = new[] { "mx_positive", "mx_negative", "my_positive", "my_negative" };
+                    bars = new[] { ("bottom", "x"), ("bottom", "y"), ("top", "x"), ("top", "y") };
+                    checks = new[] { "flexure_x", "flexure_y" };
+                }
+                else
+                {
+                    behaviour = "one_way";
+                    mainDirection = spanX <= spanY ? "x" : "y";
+                    bool continuous = edgeConditions.Values.Any(value => value is "continuous" or "fixed");
+                    moments = continuous
+                        ? new[] { "m_main_positive", "m_main_negative" }
+                        : new[] { "m_main_positive" };
+                    bars = continuous
+                        ? new[] { ("bottom", "main"), ("bottom", "distribution"), ("top", "main") }
+                        : new[] { ("bottom", "main"), ("bottom", "distribution") };
+                    checks = new[] { "flexure_main" };
+                }
+            }
+        }
+        else
+        {
+            status = "unsupported_topology";
+            errors.Add("This support arrangement is not covered by the v1 regular-panel rules (supported edges=" + supportedCount + "). Escalate for a method-specific plate analysis; do not guess one-way/two-way behaviour.");
+        }
+
+        if (errors.Count > 0 && status == "classified")
+            status = "blocked_missing_or_invalid_inputs";
+        if (behaviour == "unknown" && status == "classified")
+            status = "unsupported_topology";
+
+        return new(status, behaviour, mainDirection, ratio, moments, bars, checks, errors.ToArray(), methodId, Hash(RawJson(panel)));
+    }
+
+    public static object ClassifySlabPanelBehaviour(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var panel = doc.RootElement;
+        var result = ClassifySlabPanel(panel);
+        return new
+        {
+            schema_version = "nextai.slab-panel-classification.v1",
+            panel_id = Text(panel, "panel_id"),
+            classification_status = result.Status,
+            behaviour = result.Behaviour,
+            main_span_direction = result.MainSpanDirection,
+            distribution_span_direction = result.MainSpanDirection == "x" ? "y" : result.MainSpanDirection == "y" ? "x" : null,
+            long_to_short_span_ratio = result.LongToShortSpanRatio,
+            required_moment_components = result.RequiredMomentComponents,
+            required_reinforcement_groups = result.RequiredReinforcementGroups.Select(group => new { face = group.Face, direction = group.Direction }).ToArray(),
+            required_checks = result.RequiredChecks,
+            method_id = result.MethodId,
+            classification_sha256 = result.ClassificationSha256,
+            errors = result.Errors,
+            numerical_design_values_generated = false,
+            code_compliance_certified = false,
+            engineer_approval = "required",
+            native_mutation_permitted = false
+        };
+    }
+
     public static object WorkflowContract() => new
     {
         schema_version = "nextai.structural-workflow.v1",
@@ -124,7 +349,8 @@ internal static class StructuralDesignContract
             required_reported_checks = p.Value.Checks,
             drawing_outputs = p.Value.Sheets
         }).ToArray(),
-        two_way_slab_rule = "A two-way slab must report Mx+, Mx-, My+, My- and top/bottom reinforcement in X and Y. Supports, continuity, openings, loads and selected code determine values; NextAI structural design does not prescribe bar size or spacing.",
+        slab_behaviour_rule = "Classify every source-confirmed regular slab panel through nextai.classify_slab_panel_behaviour before numerical design. Two opposite supported edges may establish one-way action; four-edge panels require an engineer-reviewed, source-bound project-code ratio criterion; a cantilever requires a fixed root, projection and backspan evidence. Unknown or unsupported topologies are blocked, and panels with openings are escalated until local opening effects are modelled. The classifier returns required moment components and reinforcement groups but calculates no design values.",
+        two_way_slab_rule = "A classified two-way slab must report Mx+, Mx-, My+, My- and top/bottom reinforcement in X and Y. One-way and cantilever panels receive different required moment regions; do not demand four two-way moments from every slab.",
         code_profiles = new[]
         {
             new { id = "eurocode2-2023", title = "BS EN 1992-1-1:2023 / Eurocode 2", status = "listed_edition_profile", national_annex_required = true, legacy_justification_required = false },
@@ -393,6 +619,22 @@ internal static class StructuralDesignContract
                 if (Child(inputs, input).ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
                     errors.Add(id + ": missing required member input " + input);
 
+            var memberPattern = pattern;
+            var requiredChecks = pattern.Checks.ToList();
+            SlabPanelClassification? slabClassification = null;
+            if (type == "slab")
+            {
+                slabClassification = ClassifySlabPanel(Child(inputs, "slab_panel"));
+                if (slabClassification.Status != "classified")
+                    errors.Add(id + ": slab panel classification is " + slabClassification.Status + "; " +
+                        string.Join(" ", slabClassification.Errors));
+                else
+                {
+                    requiredChecks.AddRange(slabClassification.RequiredChecks);
+                    memberPattern = pattern with { Bars = slabClassification.RequiredReinforcementGroups };
+                }
+            }
+
             var effects = Child(member, "analysis_effects");
             foreach (var effect in pattern.Effects)
             {
@@ -401,7 +643,7 @@ internal static class StructuralDesignContract
                     errors.Add(id + ": missing unit-bearing analysis effect " + effect);
             }
             var checks = Child(member, "reported_checks");
-            foreach (var check in pattern.Checks)
+            foreach (var check in requiredChecks.Distinct(StringComparer.Ordinal))
             {
                 var item = Child(checks, check);
                 var status = Text(item, "status");
@@ -424,17 +666,19 @@ internal static class StructuralDesignContract
                 }
             }
 
-            if (type == "slab")
+            if (type == "slab" && slabClassification?.Status == "classified")
             {
                 var moments = Child(member, "slab_moments");
-                foreach (var moment in new[] { "mx_positive", "mx_negative", "my_positive", "my_negative" })
+                foreach (var moment in slabClassification.RequiredMomentComponents)
                 {
                     var item = Child(moments, moment);
                     if (!Number(item, "value", out _) || string.IsNullOrWhiteSpace(Text(item, "unit")))
-                        errors.Add(id + ": two-way slab requires Mx+, Mx-, My+, My- with units.");
+                        errors.Add(id + ": classified " + slabClassification.Behaviour +
+                            " slab requires unit-bearing moment component " + moment + ".");
                 }
+                errors.AddRange(ValidateRebar(member, memberPattern).Select(e => id + ": " + e));
             }
-            if (pattern.Bars.Length > 0)
+            else if (type != "slab" && pattern.Bars.Length > 0)
                 errors.AddRange(ValidateRebar(member, pattern).Select(e => id + ": " + e));
         }
 
