@@ -417,6 +417,7 @@ def _validate_system_graph(record: dict[str, Any], allowed_types: set[str], fiel
         _fail(record["record_id"] + ": system_connections must be an explicit list, including empty when isolated equipment is evidenced")
     ids: set[str] = set()
     covered: set[str] = set()
+    component_by_id: dict[str, dict[str, Any]] = {}
     for item in inventory:
         item_id = str(item.get("component_id") or "")
         item_type = str(item.get("component_type") or "")
@@ -428,18 +429,48 @@ def _validate_system_graph(record: dict[str, Any], allowed_types: set[str], fiel
             if not item.get(key):
                 _fail(record["record_id"] + ": system component is missing " + key)
         ids.add(item_id)
+        component_by_id[item_id] = item
         covered.add(item_type)
         _validate_design_parameters(record, item, field)
     connection_ids: set[str] = set()
+    adjacency: dict[str, set[str]] = {item_id: set() for item_id in ids}
     for edge in connections:
         edge_id = str(edge.get("connection_id") or "")
         if not edge_id or edge_id in connection_ids:
             _fail(record["record_id"] + ": connection IDs must be present and unique")
-        if edge.get("from_component_id") not in ids or edge.get("to_component_id") not in ids:
+        source_id = edge.get("from_component_id")
+        target_id = edge.get("to_component_id")
+        if source_id not in ids or target_id not in ids:
             _fail(record["record_id"] + ": system connection endpoints must reference inventoried components")
+        if source_id == target_id:
+            _fail(record["record_id"] + ": system connection cannot loop a component to itself")
+        source_system = component_by_id[source_id]["system_id"]
+        target_system = component_by_id[target_id]["system_id"]
         if not edge.get("relationship") or not edge.get("system_id"):
             _fail(record["record_id"] + ": system connection needs relationship and system_id")
+        if edge["system_id"] != source_system or edge["system_id"] != target_system:
+            _fail(record["record_id"] + ": system connection endpoints must belong to the same declared system_id")
+        adjacency[source_id].add(target_id)
+        adjacency[target_id].add(source_id)
         connection_ids.add(edge_id)
+
+    components_by_system: dict[str, set[str]] = defaultdict(set)
+    for item_id, item in component_by_id.items():
+        components_by_system[item["system_id"]].add(item_id)
+    for system_id, component_ids in components_by_system.items():
+        if len(component_ids) <= 1:
+            continue
+        start_id = next(iter(component_ids))
+        reached = {start_id}
+        pending = [start_id]
+        while pending:
+            current = pending.pop()
+            for neighbour in adjacency[current] - reached:
+                reached.add(neighbour)
+                pending.append(neighbour)
+        if reached != component_ids:
+            disconnected = component_ids - reached
+            _fail(record["record_id"] + ": declared " + field + " system " + system_id + " is disconnected; unconnected components: " + ", ".join(sorted(disconnected)))
     declared = payload.get("covered_system_types")
     if not isinstance(declared, list) or not set(declared).issubset(covered):
         _fail(record["record_id"] + ": covered_system_types must be backed by the actual system inventory")
