@@ -132,6 +132,8 @@ jobs:
               "training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json",
               "training/nextai/operator_phase3/structural_calculation_result.v2.schema.json",
               "training/nextai/operator_phase3/validate_structural_calculation_result.py",
+              "training/nextai/operator_phase3/structural_calculation_transmission_receipt.v1.schema.json",
+              "training/nextai/operator_phase3/validate_structural_calculation_transmission.py",
               "training/nextai/operator_phase3/structural_native_drawing_plan.v1.schema.json",
               "training/nextai/operator_phase3/validate_structural_native_drawing_plan.py",
               "training/nextai/operator_phase3/engineering_discipline_code_basis.v1.schema.json",
@@ -140,6 +142,7 @@ jobs:
               "training/nextai/operator_phase3/NEXTAI_MULTIDISCIPLINE_CODE_BASIS_CURRICULUM.v1.json",
               "training/nextai/operator_phase3/NEXTAI_CROSS_DISCIPLINE_DRAWING_CURRICULUM.v1.json",
               "training/nextai/operator_phase3/phase3_training_30000_candidate.v1.json",
+              "training/nextai/operator_phase3/validate_phase3_30000_candidate_contract.py",
           ):
               pinned = subprocess.check_output(["git", "show", f"{source_commit}:{path}"])
               current = Path(path).read_bytes()
