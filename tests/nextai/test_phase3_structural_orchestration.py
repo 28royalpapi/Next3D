@@ -314,7 +314,7 @@ class StructuralOrchestrationContractTests(unittest.TestCase):
     def test_framed_roof_type_must_match_source_identified_member_types(self):
         request = base_request()
         request["roof_system"]["system_type"] = "steel_truss"
-        with self.assertRaisesRegex(ValueError, "trussed roof must map"):
+        with self.assertRaisesRegex(ValueError, "trussed roof requires at least one source-confirmed truss member"):
             validate_structural_calculation_request(request)
 
     def test_reinforced_concrete_roof_beam_requires_roof_framing_sheet(self):
