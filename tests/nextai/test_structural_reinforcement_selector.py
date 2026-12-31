@@ -406,7 +406,7 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
         with self.assertRaisesRegex(ReinforcementSelectionError, "below the verified minimum"):
             select_transverse_reinforcement(
                 member_family="beam",
-                required_transverse_area_mm2_per_m=8000,
+                required_transverse_area_mm2_per_m=10000,
                 selected_bar_diameter_mm=16,
                 transverse_leg_count=2,
                 cross_tie_count=0,
@@ -419,7 +419,7 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
                 section_width_mm=300,
                 section_depth_mm=600,
                 nominal_cover_mm=25,
-                method_evidence=method_evidence("beam", maximum_transverse_steel_area_mm2_per_m=10000),
+                method_evidence=method_evidence("beam", maximum_transverse_steel_area_mm2_per_m=12000),
             )
 
     def test_method_pack_must_be_present_in_verified_nextai_registry(self):
