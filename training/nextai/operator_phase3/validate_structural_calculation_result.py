@@ -99,15 +99,37 @@ def _validate_rc_design_check_coverage(
     element_type: str,
     element_id: str,
     checks: list[dict[str, Any]],
+    slab_system_type: str | None = None,
 ) -> None:
     """Require every family-specific check to be explicitly passed or justified N/A.
 
     This is a completeness/consistency gate. It does not calculate the underlying
     resistance, infer code formulae, or replace an independent calculation engine.
     """
-    required = REQUIRED_RC_CHECKS.get(element_type)
-    if required is None:
+    required = set(REQUIRED_RC_CHECKS.get(element_type, set()))
+    if not required:
         return
+    non_optional = set(NON_OPTIONAL_RC_CHECKS.get(element_type, set()))
+    if element_type in {"ground_bearing_slab", "suspended_floor_slab", "roof_slab"}:
+        if slab_system_type not in {"solid", "flat", "waffle", "ribbed"}:
+            _fail("source-bound slab_system_type must be solid, flat, waffle or ribbed for " + element_id)
+        if slab_system_type == "flat":
+            required.add("slab_column_integrity")
+            non_optional.update({
+                "punching_shear", "slab_column_integrity",
+            })
+        elif slab_system_type == "waffle":
+            required.update({
+                "topping_flexure", "rib_flexure_x", "rib_flexure_y",
+                "rib_shear_x", "rib_shear_y", "rib_topping_interface",
+            })
+            non_optional.update({
+                "topping_flexure", "rib_flexure_x", "rib_flexure_y",
+                "rib_shear_x", "rib_shear_y", "rib_topping_interface",
+            })
+        elif slab_system_type == "ribbed":
+            required.update({"topping_flexure", "rib_flexure_x", "rib_shear_x"})
+            non_optional.update({"topping_flexure", "rib_flexure_x", "rib_shear_x"})
     by_category: dict[str, list[dict[str, Any]]] = {}
     check_ids: set[str] = set()
     for check in checks:
@@ -121,7 +143,7 @@ def _validate_rc_design_check_coverage(
         status = check.get("result_status")
         if applicability == "not_applicable":
             reason = str(check.get("not_applicable_reason") or "").strip()
-            if category in NON_OPTIONAL_RC_CHECKS.get(element_type, set()):
+            if category in non_optional:
                 _fail("mandatory design check cannot be marked not applicable for " + element_id + ": " + category)
             if status != "not_evaluated" or not reason:
                 _fail(
@@ -267,7 +289,12 @@ def validate_structural_calculation_result(
         if not checks:
             _fail("structural member has no design-check evidence: " + member["element_id"])
         if element_type in REQUIRED_RC_CHECKS:
-            _validate_rc_design_check_coverage(element_type, member["element_id"], checks)
+            _validate_rc_design_check_coverage(
+                element_type,
+                member["element_id"],
+                checks,
+                source_element.get("slab_system_type"),
+            )
         elif any(check["result_status"] != "pass" for check in checks):
             _fail("failed or unchecked design check blocks drawing translation for " + member["element_id"])
 
