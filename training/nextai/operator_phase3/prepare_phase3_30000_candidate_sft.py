@@ -498,6 +498,8 @@ def prepare_candidate_sft(source_root: Path, output_root: Path) -> dict[str, Any
         "source_candidate_manifest_sha256": source_manifest_sha,
         "candidate_contract_sha256": sha256_file(CANDIDATE_PATH),
         "candidate_record_schema_sha256": sha256_file(SOURCE_RECORD_SCHEMA),
+        "source_candidate_manifest_schema_sha256": sha256_file(SOURCE_MANIFEST_SCHEMA),
+        "sft_manifest_schema_sha256": sha256_file(OUTPUT_MANIFEST_SCHEMA),
         "nested_contract_registry_sha256": sha256_file(NESTED_CONTRACTS_PATH),
         "engineering_code_profile_registry_sha256": sha256_file(CODE_PROFILE_REGISTRY_PATH),
         "sft_builder_sha256": sha256_file(Path(__file__)),
