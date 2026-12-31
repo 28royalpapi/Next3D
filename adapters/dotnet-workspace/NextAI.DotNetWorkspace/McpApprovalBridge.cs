@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -134,15 +136,32 @@ public static class McpApprovalBridge
                 : summary.Trim();
             if (displaySummary.Length > 800) displaySummary = displaySummary[..800];
 
-            string message =
-                "NextAI has received an MCP action proposal. Nothing has been changed yet.\n\n" +
-                "HOST: " + host.ToUpperInvariant() + " " + applicationVersion + "\n" +
-                "DOCUMENT: " + documentId + "\n" +
-                "TOOL: " + toolId + "\n\n" +
-                "REQUEST:\n" + displaySummary + "\n\n" +
-                "ARGUMENTS (validated against the current live tool schema):\n" +
-                argumentsJson + "\n\n" +
-                "Approve sending this operation to the native application?";
+            FloorPlanEditApprovalContext? floorPlanEdit = null;
+            string message;
+            if (toolId == "autocad.apply_floor_plan_edit")
+            {
+                floorPlanEdit = ValidateFloorPlanEditProposal(arguments, host, documentId);
+                message =
+                    "NEXTAI FLOOR-PLAN EDIT PREVIEW — NOTHING HAS BEEN CHANGED\n\n" +
+                    "HOST: AUTOCAD " + applicationVersion + "\n" +
+                    "DOCUMENT: " + documentId + "\n" +
+                    "REQUEST: " + displaySummary + "\n\n" +
+                    floorPlanEdit.ReviewText + "\n\n" +
+                    "APPROVAL EFFECT: one AutoCAD DWG transaction will replace only the old floor-plan objects belonging to the selected verified NextAI receipt. AutoCAD checks the live drawing revision and verifies the new objects and revision before commit. Undo restores the old objects only while no later drawing edits have been made. The drawing is not saved automatically.\n\n" +
+                    "Approve this floor-plan edit?";
+            }
+            else
+            {
+                message =
+                    "NextAI has received an MCP action proposal. Nothing has been changed yet.\n\n" +
+                    "HOST: " + host.ToUpperInvariant() + " " + applicationVersion + "\n" +
+                    "DOCUMENT: " + documentId + "\n" +
+                    "TOOL: " + toolId + "\n\n" +
+                    "REQUEST:\n" + displaySummary + "\n\n" +
+                    "ARGUMENTS (validated against the current live tool schema):\n" +
+                    argumentsJson + "\n\n" +
+                    "Approve sending this operation to the native application?";
+            }
 
             MessageBoxResult decision = MessageBox.Show(
                 owner,
@@ -163,6 +182,13 @@ public static class McpApprovalBridge
                     message = "The Windows user rejected the MCP proposal. No native operation was queued."
                 });
                 return true;
+            }
+
+            if (floorPlanEdit is not null)
+            {
+                argumentsJson = FinalizeFloorPlanEditArguments(floorPlanEdit);
+                using JsonDocument finalizedArguments = JsonDocument.Parse(argumentsJson);
+                HostHandoffStore.ValidateNativeToolArguments(finalizedArguments.RootElement, schema);
             }
 
             string nativeRequestId = HostHandoffStore.PublishApprovedNativeAction(
@@ -199,6 +225,173 @@ public static class McpApprovalBridge
         {
             try { File.Delete(processingPath); } catch { }
         }
+    }
+
+    private sealed class FloorPlanEditApprovalContext
+    {
+        public string TargetRequestId { get; init; } = string.Empty;
+        public Dictionary<string, object?> PermitPayload { get; init; } = new(StringComparer.Ordinal);
+        public string ReviewText { get; init; } = string.Empty;
+    }
+
+    private static FloorPlanEditApprovalContext ValidateFloorPlanEditProposal(
+        JsonElement arguments, string host, string activeDocumentId)
+    {
+        if (host != "autocad")
+            throw new InvalidDataException("The first floor-plan edit approval route is AutoCAD-only.");
+        string targetRequestId = RequiredString(arguments, "target_request_id").ToLowerInvariant();
+        string permitJson = RequiredString(arguments, "permit_json");
+        if (permitJson.Length > 60_000)
+            throw new InvalidDataException("The floor-plan edit permit exceeds the native action argument ceiling.");
+
+        using JsonDocument permitDocument = JsonDocument.Parse(permitJson);
+        JsonElement permit = permitDocument.RootElement;
+        string permitHash = RequiredString(permit, "permit_sha256").ToLowerInvariant();
+        string previewId = RequiredString(permit, "preview_id").ToLowerInvariant();
+        string documentId = RequiredString(permit, "document_id");
+        string baseRevision = RequiredString(permit, "base_revision_sha256").ToLowerInvariant();
+        string beforePlanHash = RequiredString(permit, "before_plan_sha256").ToLowerInvariant();
+        string afterPlanHash = RequiredString(permit, "after_plan_sha256").ToLowerInvariant();
+        string compressedAfterPlan = RequiredString(permit, "after_plan_deflate_base64");
+        if (RequiredString(permit, "host_id") != "autocad" ||
+            !string.Equals(documentId, activeDocumentId, StringComparison.Ordinal))
+            throw new InvalidOperationException("The floor-plan edit permit belongs to a different host or active DWG.");
+        if (permit.GetProperty("explicit_user_approval").ValueKind != JsonValueKind.False ||
+            permit.GetProperty("native_apply_permitted").ValueKind != JsonValueKind.False ||
+            permit.GetProperty("single_use").ValueKind != JsonValueKind.True ||
+            permit.GetProperty("transaction_required").ValueKind != JsonValueKind.True)
+            throw new InvalidDataException("The MCP proposal must contain an unapproved, transaction-bound, single-use edit permit.");
+        foreach (string hash in new[] { permitHash, previewId, baseRevision, beforePlanHash, afterPlanHash })
+            if (!Regex.IsMatch(hash, "^[0-9a-f]{64}$", RegexOptions.CultureInvariant))
+                throw new InvalidDataException("The floor-plan edit permit contains an invalid SHA-256 value.");
+        if (compressedAfterPlan.Length is < 8 or > 58_000)
+            throw new InvalidDataException("The compressed replacement plan exceeds the permitted size.");
+
+        var permitPayload = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["preview_id"] = previewId,
+            ["host_id"] = "autocad",
+            ["document_id"] = documentId,
+            ["base_revision_sha256"] = baseRevision,
+            ["before_plan_sha256"] = beforePlanHash,
+            ["after_plan_sha256"] = afterPlanHash,
+            ["after_plan_deflate_base64"] = compressedAfterPlan,
+            ["explicit_user_approval"] = false
+        };
+        using JsonDocument payloadDocument = JsonDocument.Parse(JsonSerializer.Serialize(permitPayload));
+        if (!string.Equals(HostHandoffStore.CanonicalJsonSha256(payloadDocument.RootElement), permitHash, StringComparison.Ordinal))
+            throw new InvalidDataException("The unapproved floor-plan permit hash does not match its payload.");
+
+        using JsonDocument targetReceipt = HostHandoffStore.ReadNativeActionResult(targetRequestId)
+            ?? throw new InvalidOperationException("The source floor-plan receipt no longer exists.");
+        JsonElement targetRoot = targetReceipt.RootElement;
+        JsonElement targetRequest = targetRoot.GetProperty("request");
+        JsonElement targetResult = targetRoot.GetProperty("result");
+        string targetTool = RequiredString(targetResult, "tool_id");
+        if (RequiredString(targetRequest, "host_id") != "autocad" ||
+            RequiredString(targetResult, "host_id") != "autocad" ||
+            RequiredString(targetRequest, "document_id") != documentId ||
+            RequiredString(targetResult, "document_id") != documentId ||
+            RequiredString(targetResult, "status") != "succeeded" ||
+            targetResult.GetProperty("verified").ValueKind != JsonValueKind.True ||
+            targetTool is not ("autocad.create_floor_plan" or "autocad.apply_floor_plan_edit"))
+            throw new InvalidOperationException("The source receipt is not a verified prior NextAI floor-plan operation in this DWG.");
+        string sourcePlanJson = targetTool == "autocad.create_floor_plan"
+            ? RequiredString(targetRequest.GetProperty("arguments"), "floor_plan_json")
+            : RequiredString(targetResult, "floor_plan_canonical_json");
+        using JsonDocument sourcePlan = JsonDocument.Parse(sourcePlanJson);
+        if (!string.Equals(HostHandoffStore.CanonicalJsonSha256(sourcePlan.RootElement), beforePlanHash, StringComparison.Ordinal))
+            throw new InvalidOperationException("The permit's before-plan hash does not match the selected native receipt.");
+        if (!string.Equals(RequiredString(targetResult, "document_revision_sha256"), baseRevision, StringComparison.Ordinal))
+            throw new InvalidOperationException("The source receipt's drawing revision does not match this edit preview.");
+        if (!targetResult.TryGetProperty("native_object_ids", out JsonElement oldIds) ||
+            oldIds.ValueKind != JsonValueKind.Array || oldIds.GetArrayLength() is < 1 or > 5000)
+            throw new InvalidDataException("The source receipt contains no bounded set of prior native floor-plan objects.");
+
+        byte[] compressedBytes;
+        try { compressedBytes = Convert.FromBase64String(compressedAfterPlan); }
+        catch (FormatException exception)
+        {
+            throw new InvalidDataException("The compressed replacement plan is not valid Base64.", exception);
+        }
+        byte[] afterPlanBytes = DecompressDeflate(compressedBytes, 4_000_000);
+        string afterPlanJson = new UTF8Encoding(false, true).GetString(afterPlanBytes);
+        string afterPlanSha = Sha256Hex(afterPlanBytes);
+        if (!string.Equals(afterPlanSha, afterPlanHash, StringComparison.Ordinal))
+            throw new InvalidDataException("The compressed replacement plan does not match its approved SHA-256.");
+        using JsonDocument afterPlan = JsonDocument.Parse(afterPlanJson);
+        if (!string.Equals(HostHandoffStore.CanonicalJson(afterPlan.RootElement), afterPlanJson, StringComparison.Ordinal))
+            throw new InvalidDataException("The replacement plan is not in the canonical JSON form required by the native verifier.");
+        if (!string.Equals(HostHandoffStore.CanonicalJsonSha256(afterPlan.RootElement), afterPlanHash, StringComparison.Ordinal))
+            throw new InvalidDataException("The replacement plan's canonical hash does not match the permit.");
+
+        JsonElement envelope = afterPlan.RootElement.GetProperty("envelope");
+        double width = envelope.GetProperty("width_mm").GetDouble();
+        double depth = envelope.GetProperty("depth_mm").GetDouble();
+        int rooms = afterPlan.RootElement.GetProperty("rooms").GetArrayLength();
+        int openings = afterPlan.RootElement.TryGetProperty("openings", out JsonElement openingList) &&
+            openingList.ValueKind == JsonValueKind.Array ? openingList.GetArrayLength() : 0;
+        string reviewText =
+            "SOURCE RECEIPT: " + targetRequestId + "\n" +
+            "PREVIEW ID: " + previewId + "\n" +
+            "FLOOR PLATE: " + width.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
+            " × " + depth.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " mm\n" +
+            "ROOMS: " + rooms.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" +
+            "OPENINGS: " + openings.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" +
+            "BEFORE PLAN SHA-256: " + beforePlanHash + "\n" +
+            "AFTER PLAN SHA-256: " + afterPlanHash;
+
+        return new FloorPlanEditApprovalContext
+        {
+            TargetRequestId = targetRequestId,
+            PermitPayload = permitPayload,
+            ReviewText = reviewText
+        };
+    }
+
+    private static string FinalizeFloorPlanEditArguments(FloorPlanEditApprovalContext context)
+    {
+        var approvedPayload = new Dictionary<string, object?>(context.PermitPayload, StringComparer.Ordinal)
+        {
+            ["explicit_user_approval"] = true
+        };
+        using JsonDocument payloadDocument = JsonDocument.Parse(JsonSerializer.Serialize(approvedPayload));
+        string permitHash = HostHandoffStore.CanonicalJsonSha256(payloadDocument.RootElement);
+        var finalizedPermit = new Dictionary<string, object?>(approvedPayload, StringComparer.Ordinal)
+        {
+            ["permit_sha256"] = permitHash,
+            ["native_apply_permitted"] = true,
+            ["single_use"] = true,
+            ["transaction_required"] = true
+        };
+        string permitJson = JsonSerializer.Serialize(finalizedPermit);
+        return JsonSerializer.Serialize(new
+        {
+            target_request_id = context.TargetRequestId,
+            permit_json = permitJson
+        });
+    }
+
+    private static byte[] DecompressDeflate(byte[] compressed, int maximumOutputBytes)
+    {
+        using var input = new MemoryStream(compressed, writable: false);
+        using var deflate = new DeflateStream(input, CompressionMode.Decompress, leaveOpen: false);
+        using var output = new MemoryStream();
+        byte[] buffer = new byte[81920];
+        int read;
+        while ((read = deflate.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (output.Length + read > maximumOutputBytes)
+                throw new InvalidDataException("The decompressed floor plan exceeds the 4 MB safety limit.");
+            output.Write(buffer, 0, read);
+        }
+        return output.ToArray();
+    }
+
+    private static string Sha256Hex(byte[] bytes)
+    {
+        using SHA256 sha = SHA256.Create();
+        return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", string.Empty).ToLowerInvariant();
     }
 
     private static void ProcessSequenceProposal(JsonElement root, string requestId, Window? owner)
