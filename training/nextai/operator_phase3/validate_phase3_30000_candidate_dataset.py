@@ -355,6 +355,58 @@ def _validate_edit_recovery(record: dict[str, Any]) -> None:
         _fail(record["record_id"] + ": planning data must not claim that edit or undo was executed")
 
 
+def _validate_structural_case(record: dict[str, Any], request: dict[str, Any]) -> set[str]:
+    rid = record["record_id"]
+    project = request["project_context"]
+    above = int(project["storeys_above_ground"])
+    if project["storey_count"] != above + 1:
+        _fail(rid + ": structural occupied level count must equal upper storeys plus ground floor")
+    if above == 0:
+        archetype = "bungalow"
+        if project["building_type"] not in {"bungalow", "single_storey"}:
+            _fail(rid + ": zero upper storeys must be classified as bungalow/single-storey")
+        if request["slab_schedule"]["suspended_floor_slab_ids"]:
+            _fail(rid + ": bungalow case must not include an intermediate suspended floor slab")
+    else:
+        archetype = "multi_storey"
+        if project["building_type"] in {"bungalow", "single_storey"}:
+            _fail(rid + ": multi-storey occupied levels cannot be labelled bungalow/single-storey")
+
+    elements = {item["element_id"]: item for item in request["element_inventory"]}
+    cantilevers = record["family_payload"].get("cantilever_member_ids")
+    if not isinstance(cantilevers, list) or len(cantilevers) != len(set(cantilevers)):
+        _fail(rid + ": cantilever_member_ids must be an explicit unique list, empty when none are source-identified")
+    if not set(cantilevers).issubset(elements):
+        _fail(rid + ": cantilever member IDs must exist in the source structural element inventory")
+    for member_id in cantilevers:
+        member = elements[member_id]
+        if member["element_type"] not in {"beam", "suspended_floor_slab", "roof_slab"}:
+            _fail(rid + ": cantilever source member must be a beam or structural slab: " + member_id)
+        supports = member.get("support_element_ids") or []
+        if not supports or not set(supports).issubset(elements):
+            _fail(rid + ": cantilever requires source-identified support/backspan members: " + member_id)
+
+    roof = request["roof_system"]
+    if roof["identification_status"] != "confirmed_from_source" or roof["system_type"] == "unknown":
+        _fail(rid + ": structural record must identify the actual roof system from its source sheets")
+    if not set(roof["member_ids"]).issubset(elements):
+        _fail(rid + ": roof system member IDs must reference source-inventoried members")
+
+    if record["task_family"] == "structural_detailing_building":
+        result = record.get("external_calculation_result") or {}
+        result_cantilevers = {
+            member["element_id"] for member in result.get("member_results", [])
+            if "cantilever" in str(member.get("structural_role") or "").lower()
+        }
+        if result_cantilevers != set(cantilevers):
+            _fail(rid + ": external calculation result cantilever members differ from the source-tagged cantilever case")
+    return {
+        "structural_archetype:" + archetype,
+        "cantilever_present" if cantilevers else "cantilever_absent",
+        "roof_system:" + roof["system_type"],
+    }
+
+
 def _validate_family_payload(record: dict[str, Any]) -> set[str]:
     family = record["task_family"]
     payload = record["family_payload"]
@@ -403,6 +455,11 @@ def _validate_family_payload(record: dict[str, Any]) -> set[str]:
             _fail(record["record_id"] + ": mechanical seed spec fails the controlled nested schema: " + "; ".join(error.message for error in errors[:6]))
     elif family == "edit_recovery_planning":
         _validate_edit_recovery(record)
+    elif family in {"structural_calculation_request_building", "structural_detailing_building"}:
+        request = record.get("external_calculation_request")
+        if not isinstance(request, dict):
+            _fail(record["record_id"] + ": structural case needs source-bound external calculation request")
+        coverage = _validate_structural_case(record, request)
     elif family == "integrated_operator_planning":
         required = {"architecture", "structural", "electrical", "plumbing", "hvac", "mechanical_building_services"}
         declared = set(payload.get("integrated_disciplines") or [])
