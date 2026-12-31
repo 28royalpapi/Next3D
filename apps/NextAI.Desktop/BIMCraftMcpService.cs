@@ -1500,22 +1500,26 @@ public sealed class BIMCraftMcpService : IDisposable
         if (!liveCommands.TryGetValue("steel_list", out JsonElement steelListCommand))
             throw new InvalidOperationException("BIMCraft live list_commands does not advertise steel_list for reinforcement read-back.");
         BimCraftStructuralCommandContracts.ValidateSteelListReadbackCommand(steelListCommand);
-        string[] hosts = ReadStructuralHostIds(parameters);
-        if (hosts.Length == 0)
-            throw new InvalidDataException("The reinforcement detail action has no resolved native member IDs.");
+        string[] requestedHostIds = ReadStructuralHostIds(parameters);
+        if (requestedHostIds.Length == 0)
+            throw new InvalidDataException("The reinforcement detail action has no requested native member IDs.");
 
         JsonElement views = FindJsonArrayProperty(execution, "views")
             ?? throw new InvalidOperationException("BIMCraft rebar_detail returned no native views array.");
-        if (views.GetArrayLength() != hosts.Length)
+        if (views.GetArrayLength() != requestedHostIds.Length)
             throw new InvalidOperationException("BIMCraft rebar_detail returned a different number of member views than requested.");
 
+        // BIMCraft accepts an element ID or GUID as input, but returns its resolved
+        // internal element ID in both rebar_detail.views[].host and steel_list.rows[].host.
+        // Compare those canonical output IDs; a GUID input is not text-equal to its ID.
+        var nativeHostIds = new HashSet<string>(StringComparer.Ordinal);
         var expected = new Dictionary<string, (double Diameter, int Count, HashSet<string> BarIds)>(StringComparer.Ordinal);
         var viewIds = new List<string>();
         foreach (JsonElement view in views.EnumerateArray())
         {
             string host = JsonScalarString(view, "host");
-            if (string.IsNullOrWhiteSpace(host) || !hosts.Contains(host, StringComparer.Ordinal))
-                throw new InvalidOperationException("A BIMCraft detail view is not bound to one of the requested native members.");
+            if (string.IsNullOrWhiteSpace(host) || !nativeHostIds.Add(host))
+                throw new InvalidOperationException("BIMCraft rebar_detail returned a missing or duplicate canonical native member ID.");
             string viewId = JsonScalarString(view, "id");
             if (string.IsNullOrWhiteSpace(viewId))
                 throw new InvalidOperationException("A BIMCraft detail view has no native object ID.");
@@ -1558,7 +1562,7 @@ public sealed class BIMCraftMcpService : IDisposable
         }
 
         // This is a read-only native command. It is not exposed as a user-requested write.
-        JsonElement steelList = CallTool("execute", new { command = "steel_list", @params = new { ids = hosts } });
+        JsonElement steelList = CallTool("execute", new { command = "steel_list", @params = new { ids = requestedHostIds } });
         if (IndicatesFailure(steelList))
             throw new InvalidOperationException("BIMCraft steel_list read-back failed: " + steelList.GetRawText());
         JsonElement rows = FindJsonArrayProperty(steelList, "rows")
@@ -1609,7 +1613,7 @@ public sealed class BIMCraftMcpService : IDisposable
             detail_view_native_object_ids = viewIds.ToArray(),
             steel_list_readback = steelList.Clone(),
             detail_view_sets_match_steel_list = true,
-            verified_member_count = hosts.Length,
+            verified_member_count = nativeHostIds.Count,
             verified_bar_group_count = expected.Count,
             verified_bar_count = expected.Values.Sum(value => value.Count),
             structural_calculation_performed = false,

@@ -63,6 +63,10 @@ class BimCraftStructuralCommandContractTests(unittest.TestCase):
         self.assertIn('command = "steel_list"', self.service)
         self.assertIn("detail_view_sets_match_steel_list", self.service)
         self.assertIn("BarIds.SetEquals(actual.BarIds)", self.service)
+        self.assertIn("nativeHostIds.Add(host)", self.service)
+        self.assertIn("views.GetArrayLength() != requestedHostIds.Length", self.service)
+        self.assertIn("ids = requestedHostIds", self.service)
+        self.assertIn("BIMCraft accepts an element ID or GUID as input", self.service)
         self.assertIn("BimCraftStructuralCommandContracts.ValidateSteelListReadbackCommand", self.service)
 
     def test_detail_views_are_native_objects_but_save_reopen_is_not_claimed(self):
