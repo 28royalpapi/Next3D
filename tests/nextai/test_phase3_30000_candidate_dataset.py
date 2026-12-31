@@ -142,7 +142,7 @@ def make_candidate_record(root: Path, host: str, *, group_id: str = "shared-tool
         "host_capability_catalogue": catalogue,
         "planning_disposition": {
             "status": "actions_proposed",
-            "mutation_permitted": True,
+            "mutation_permitted": False,
             "clarification_questions": [],
         },
         "proposed_actions": [{
@@ -365,7 +365,7 @@ class Phase3ThirtyThousandCandidateDatasetTests(unittest.TestCase):
             "reference_images": [{"sha256": "a" * 64}],
             "planning_disposition": {
                 "status": "actions_proposed",
-                "mutation_permitted": True,
+                "mutation_permitted": False,
                 "clarification_questions": [],
             },
             "proposed_actions": [{"action_id": "A1"}],
@@ -568,7 +568,7 @@ class Phase3ThirtyThousandCandidateDatasetTests(unittest.TestCase):
                 "system_connections": [],
                 "covered_system_types": ["distribution_board", "lighting_fixture"],
             },
-            "planning_disposition": {"status": "actions_proposed", "mutation_permitted": True, "clarification_questions": []},
+            "planning_disposition": {"status": "actions_proposed", "mutation_permitted": False, "clarification_questions": []},
             "proposed_actions": [{"action_id": "A1"}],
         }
         with self.assertRaisesRegex(ValueError, "is disconnected"):
