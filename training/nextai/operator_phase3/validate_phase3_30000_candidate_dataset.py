@@ -1,0 +1,655 @@
+#!/usr/bin/env python3
+"""Fail-closed validator and immutable manifest builder for the 30k Phase 3 corpus.
+
+This is deliberately separate from the active 6,000-step dataset path. It validates
+15,000 source-backed, human-reviewed planning records and 3,915 paired reference
+groups. A PASS manifest is necessary but does not itself authorize a Kaggle run.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from collections import Counter, defaultdict
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator
+from PIL import Image
+
+from validate_action_plan_dataset import (
+    _validate_catalogue,
+    _validate_visual_inputs,
+    reference_bundle_sha256,
+    requirements_sha256,
+    sha256_file,
+    tool_catalogue_sha256,
+)
+from validate_engineering_discipline_code_basis import validate_engineering_discipline_code_basis
+from validate_structural_orchestration import validate_structural_calculation_request
+from validate_structural_calculation_result import validate_structural_calculation_result
+from validate_structural_native_drawing_plan import validate_structural_native_drawing_plan
+
+HERE = Path(__file__).resolve().parent
+CANDIDATE_PATH = HERE / "phase3_training_30000_candidate.v1.json"
+RECORD_SCHEMA_PATH = HERE / "phase3_training_30000_candidate_record.v1.schema.json"
+FAMILY_HOSTS = {
+    "tool_capability_grounding": {"autocad", "revit", "freecad", "bimcraft"},
+    "architectural_building": {"autocad", "revit", "freecad", "bimcraft"},
+    "architectural_edit_building": {"autocad", "revit", "freecad", "bimcraft"},
+    "structural_calculation_request_building": {"autocad", "revit", "freecad", "bimcraft"},
+    "structural_detailing_building": {"autocad", "revit", "freecad", "bimcraft"},
+    "electrical_building": {"autocad", "revit", "freecad", "bimcraft"},
+    "plumbing_building": {"autocad", "revit", "freecad", "bimcraft"},
+    "coordinated_mep_building": {"autocad", "revit", "freecad", "bimcraft"},
+    "mechanical_component_assembly": {"autocad", "freecad"},
+    "edit_recovery_planning": {"autocad", "revit", "freecad", "bimcraft"},
+    "integrated_operator_planning": {"autocad", "revit", "freecad", "bimcraft"},
+}
+SPLITS = ("train", "validation", "test")
+REQUIRED_SHEET_TYPES = {
+    "tool_capability_grounding": {"host_tool_inventory_ui_capture"},
+    "architectural_building": {"ground_floor_architectural_plan", "upper_floor_architectural_plan"},
+    "architectural_edit_building": {"ground_floor_architectural_plan", "native_application_state_snapshot"},
+    "structural_calculation_request_building": {
+        "ground_floor_architectural_plan", "structural_foundation_plan",
+        "structural_column_layout", "structural_beam_framing_plan",
+        "structural_slab_layout", "structural_sections_and_details",
+    },
+    "structural_detailing_building": {
+        "ground_floor_architectural_plan", "structural_foundation_plan",
+        "structural_column_layout", "structural_beam_framing_plan",
+        "structural_slab_layout", "structural_sections_and_details",
+        "structural_reinforcement_details", "structural_bar_bending_schedule",
+    },
+    "electrical_building": {"ground_floor_electrical_plan", "upper_floor_electrical_plan"},
+    "plumbing_building": {"ground_floor_plumbing_plan", "upper_floor_plumbing_plan"},
+    "coordinated_mep_building": {
+        "ground_floor_architectural_plan", "upper_floor_architectural_plan",
+        "ground_floor_electrical_plan", "upper_floor_electrical_plan",
+        "ground_floor_hvac_mechanical_services_plan", "upper_floor_hvac_mechanical_services_plan",
+        "ground_floor_plumbing_plan", "upper_floor_plumbing_plan",
+    },
+    "mechanical_component_assembly": {"dimensioned_orthographic"},
+    "edit_recovery_planning": {"native_application_state_snapshot"},
+    "integrated_operator_planning": {
+        "ground_floor_architectural_plan", "upper_floor_architectural_plan",
+        "ground_floor_electrical_plan", "upper_floor_electrical_plan",
+        "ground_floor_hvac_mechanical_services_plan", "upper_floor_hvac_mechanical_services_plan",
+        "ground_floor_plumbing_plan", "upper_floor_plumbing_plan",
+        "structural_foundation_plan", "structural_column_layout",
+        "structural_beam_framing_plan", "structural_slab_layout",
+    },
+}
+REQUIRED_CODE_DISCIPLINES = {
+    "architectural_building": {"architecture"},
+    "architectural_edit_building": {"architecture"},
+    "structural_calculation_request_building": {"structural"},
+    "structural_detailing_building": {"structural"},
+    "electrical_building": {"electrical"},
+    "plumbing_building": {"plumbing"},
+    "coordinated_mep_building": {"electrical", "plumbing", "hvac", "mechanical_building_services"},
+    "mechanical_component_assembly": {"mechanical_component"},
+    "integrated_operator_planning": {
+        "architecture", "structural", "electrical", "plumbing", "hvac",
+        "mechanical_building_services", "mechanical_component",
+    },
+}
+ELECTRICAL_COVERAGE = {
+    "lighting_fixture", "switch", "power_outlet", "distribution_board",
+    "circuit", "cable_or_conduit_route", "earthing",
+}
+PLUMBING_COVERAGE = {
+    "cold_hot_water_supply", "soil_waste_vent", "sanitary_drainage",
+    "rainwater_site_drainage", "fixture_valve_cleanout", "riser_connection",
+}
+HVAC_COVERAGE = {
+    "plant_equipment", "duct_fitting", "damper_diffuser", "mechanical_pipework",
+    "service_access_clearance", "multi_level_route",
+}
+BBS_TYPES = {"top", "bottom", "main", "distribution", "stirrup", "link", "tie", "other"}
+
+
+def _fail(message: str) -> None:
+    raise ValueError(message)
+
+
+def canonical_json(value: Any) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+
+def canonical_sha(value: Any) -> str:
+    return hashlib.sha256(canonical_json(value)).hexdigest()
+
+
+def _read_json(path: Path) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        _fail(f"cannot read JSON file {path}: {exc}")
+    if not isinstance(value, dict):
+        _fail(f"JSON file must contain an object: {path}")
+    return value
+
+
+def _timestamp(value: str, label: str) -> None:
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        _fail(label + " must be a valid ISO-8601 timestamp")
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        _fail(label + " must include a timezone")
+
+
+def _validate_action_targets(record: dict[str, Any], tool_index: dict[str, dict[str, Any]]) -> None:
+    rid = record["record_id"]
+    actions = record["proposed_actions"]
+    disposition = record["planning_disposition"]
+    if actions:
+        if disposition["status"] != "actions_proposed" or disposition["mutation_permitted"] is not True:
+            _fail(f"{rid}: non-empty proposed_actions require actions_proposed and mutation_permitted=true")
+    else:
+        if disposition["status"] != "requires_clarification" or disposition["mutation_permitted"] is not False:
+            _fail(f"{rid}: empty proposed_actions require requires_clarification and mutation_permitted=false")
+        if not record["interpretation"]["unknowns"] or not disposition["clarification_questions"]:
+            _fail(f"{rid}: clarification-only record must state unknowns and specific questions")
+        return
+    seen: set[str] = set()
+    for action in actions:
+        action_id = action["action_id"]
+        if action_id in seen:
+            _fail(f"{rid}: duplicate action_id {action_id}")
+        for dependency in action["depends_on"]:
+            if dependency not in seen:
+                _fail(f"{rid}: action {action_id} dependency {dependency} must refer to an earlier action")
+        tool = tool_index.get(action["tool_id"])
+        if tool is None:
+            _fail(f"{rid}: proposed action references unknown native tool {action['tool_id']}")
+        errors = list(Draft202012Validator(tool["input_schema"]).iter_errors(action["arguments"]))
+        if errors:
+            _fail(f"{rid}: action {action_id} arguments fail the exact host schema: " + "; ".join(error.message for error in errors[:5]))
+        seen.add(action_id)
+
+
+def _validate_opening_inventory(record: dict[str, Any]) -> None:
+    openings = record["family_payload"].get("openings")
+    if not isinstance(openings, list) or not openings:
+        _fail(record["record_id"] + ": architectural records need a source-backed opening inventory")
+    ids: set[str] = set()
+    for opening in openings:
+        element_id = str(opening.get("element_id") or "")
+        if not element_id or element_id in ids:
+            _fail(record["record_id"] + ": opening element IDs must be present and unique")
+        ids.add(element_id)
+        if opening.get("opening_type") not in {"door", "window"}:
+            _fail(record["record_id"] + ": every opening must be classified as door or window, never an ambiguous generic opening")
+        for field in ("wall_host_id", "source_sheet_id", "source_location", "recognition_evidence"):
+            if not opening.get(field):
+                _fail(record["record_id"] + ": opening is missing " + field)
+        evidence = opening["recognition_evidence"]
+        if not any(evidence.get(key) for key in ("symbol", "annotation", "native_category", "opening_geometry")):
+            _fail(record["record_id"] + ": door/window classification needs symbol, annotation, native category or opening geometry evidence")
+
+
+def _validate_architectural_edits(record: dict[str, Any]) -> None:
+    tasks = record["family_payload"].get("edit_intents")
+    if not isinstance(tasks, list) or not tasks:
+        _fail(record["record_id"] + ": architectural edit record needs edit_intents")
+    ids: set[str] = set()
+    for task in tasks:
+        target = str(task.get("target_element_id") or "")
+        if not target or target in ids:
+            _fail(record["record_id"] + ": each edit target must have a unique existing native element ID")
+        ids.add(target)
+        kind = task.get("operation")
+        if kind not in {"resize_existing_window", "move_existing_door", "resize_existing_door", "move_existing_window"}:
+            _fail(record["record_id"] + ": unsupported or ambiguous architectural edit operation")
+        if kind.endswith("window") and task.get("target_category") != "window":
+            _fail(record["record_id"] + ": window edit target must be a native window")
+        if kind.endswith("door") and task.get("target_category") != "door":
+            _fail(record["record_id"] + ": door edit target must be a native door")
+        if not task.get("before_state_sha256") or not task.get("source_location"):
+            _fail(record["record_id"] + ": architectural edit must bind existing before-state and source location")
+        preserved = task.get("preserve_element_ids")
+        if not isinstance(preserved, list) or not preserved or target in preserved or len(preserved) != len(set(preserved)):
+            _fail(record["record_id"] + ": edit must name unaffected elements that must remain unchanged")
+
+
+def _validate_system_graph(record: dict[str, Any], allowed_types: set[str], field: str) -> set[str]:
+    payload = record["family_payload"]
+    inventory = payload.get("system_inventory")
+    connections = payload.get("system_connections")
+    if not isinstance(inventory, list) or not inventory:
+        _fail(record["record_id"] + ": system_inventory must be a non-empty list")
+    if not isinstance(connections, list):
+        _fail(record["record_id"] + ": system_connections must be an explicit list, including empty when isolated equipment is evidenced")
+    ids: set[str] = set()
+    covered: set[str] = set()
+    for item in inventory:
+        item_id = str(item.get("component_id") or "")
+        item_type = str(item.get("component_type") or "")
+        if not item_id or item_id in ids:
+            _fail(record["record_id"] + ": system component IDs must be present and unique")
+        if item_type not in allowed_types:
+            _fail(record["record_id"] + ": unsupported " + field + " component type " + item_type)
+        for key in ("level_id", "source_sheet_id", "source_location", "system_id"):
+            if not item.get(key):
+                _fail(record["record_id"] + ": system component is missing " + key)
+        ids.add(item_id)
+        covered.add(item_type)
+    connection_ids: set[str] = set()
+    for edge in connections:
+        edge_id = str(edge.get("connection_id") or "")
+        if not edge_id or edge_id in connection_ids:
+            _fail(record["record_id"] + ": connection IDs must be present and unique")
+        if edge.get("from_component_id") not in ids or edge.get("to_component_id") not in ids:
+            _fail(record["record_id"] + ": system connection endpoints must reference inventoried components")
+        if not edge.get("relationship") or not edge.get("system_id"):
+            _fail(record["record_id"] + ": system connection needs relationship and system_id")
+        connection_ids.add(edge_id)
+    declared = payload.get("covered_system_types")
+    if not isinstance(declared, list) or not set(declared).issubset(covered):
+        _fail(record["record_id"] + ": covered_system_types must be backed by the actual system inventory")
+    return covered
+
+
+def _validate_edit_recovery(record: dict[str, Any]) -> None:
+    contract = record["family_payload"].get("edit_recovery")
+    if not isinstance(contract, dict):
+        _fail(record["record_id"] + ": edit_recovery contract is required")
+    if not contract.get("target_element_id") or not contract.get("observed_host_state_sha256"):
+        _fail(record["record_id"] + ": recovery plan must bind target element to observed host state")
+    if contract.get("operation") not in {"modify", "move", "resize", "delete", "restore"}:
+        _fail(record["record_id"] + ": edit recovery operation is unsupported")
+    for key in ("precondition_checks", "rollback_steps", "postcondition_checks"):
+        values = contract.get(key)
+        if not isinstance(values, list) or not values or not all(isinstance(v, str) and v.strip() for v in values):
+            _fail(record["record_id"] + ": edit recovery requires explicit " + key)
+    if contract.get("execution_claimed") is not False:
+        _fail(record["record_id"] + ": planning data must not claim that edit or undo was executed")
+
+
+def _validate_family_payload(record: dict[str, Any]) -> set[str]:
+    family = record["task_family"]
+    payload = record["family_payload"]
+    coverage: set[str] = set()
+    if family == "architectural_building":
+        _validate_opening_inventory(record)
+    elif family == "architectural_edit_building":
+        _validate_opening_inventory(record)
+        _validate_architectural_edits(record)
+    elif family == "electrical_building":
+        coverage = _validate_system_graph(record, ELECTRICAL_COVERAGE, "electrical")
+    elif family == "plumbing_building":
+        coverage = _validate_system_graph(record, PLUMBING_COVERAGE, "plumbing")
+    elif family == "coordinated_mep_building":
+        for field, allowed in (
+            ("electrical", ELECTRICAL_COVERAGE),
+            ("plumbing", PLUMBING_COVERAGE),
+            ("hvac", HVAC_COVERAGE),
+        ):
+            sub = dict(record)
+            sub["family_payload"] = payload.get(field) or {}
+            coverage.update(_validate_system_graph(sub, allowed, field))
+        coordination = payload.get("coordination")
+        if not isinstance(coordination, dict):
+            _fail(record["record_id"] + ": coordinated MEP requires coordination checks")
+        for key in ("shaft_ids", "penetration_ids", "clearance_checks", "clash_check_status"):
+            if key not in coordination:
+                _fail(record["record_id"] + ": coordinated MEP coordination is missing " + key)
+        if coordination["clash_check_status"] not in {"checked_no_unresolved_clashes", "clashes_listed_for_resolution"}:
+            _fail(record["record_id"] + ": coordinated MEP must declare clash-check status")
+        if coordination["clash_check_status"] == "clashes_listed_for_resolution" and not coordination.get("open_clash_ids"):
+            _fail(record["record_id"] + ": unresolved clashes must be explicitly listed")
+    elif family == "mechanical_component_assembly":
+        if record["host"] not in {"autocad", "freecad"}:
+            _fail(record["record_id"] + ": mechanical part/assembly modelling is limited to AutoCAD and FreeCAD")
+        raw = payload.get("part_spec_json")
+        if not isinstance(raw, str) or not raw:
+            _fail(record["record_id"] + ": dimensioned mechanical part_spec_json is required")
+        try:
+            spec = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            _fail(record["record_id"] + ": part_spec_json is invalid JSON: " + str(exc))
+        registry = _read_json(HERE / "nested_native_tool_contracts.v1.json")
+        nested = registry["contracts"]["controlled_mechanical_part_seed"]["spec_json_schema"]
+        errors = list(Draft202012Validator(nested).iter_errors(spec))
+        if errors:
+            _fail(record["record_id"] + ": mechanical seed spec fails the controlled nested schema: " + "; ".join(error.message for error in errors[:6]))
+    elif family == "edit_recovery_planning":
+        _validate_edit_recovery(record)
+    elif family == "integrated_operator_planning":
+        required = {"architecture", "structural", "electrical", "plumbing", "hvac", "mechanical_building_services"}
+        declared = set(payload.get("integrated_disciplines") or [])
+        if not required.issubset(declared):
+            _fail(record["record_id"] + ": integrated task omits one or more core disciplines")
+        if not payload.get("cross_discipline_dependency_map"):
+            _fail(record["record_id"] + ": integrated task needs a cross-discipline dependency map")
+    return coverage
+
+
+def validate_candidate_record(record: dict[str, Any], root: Path) -> dict[str, Any]:
+    schema = _read_json(RECORD_SCHEMA_PATH)
+    Draft202012Validator.check_schema(schema)
+    errors = sorted(Draft202012Validator(schema).iter_errors(record), key=lambda error: list(error.path))
+    rid = str(record.get("record_id") or "<missing>")
+    if errors:
+        _fail(rid + ": candidate record schema failed: " + "; ".join(error.message for error in errors[:10]))
+    family = record["task_family"]
+    if record["reference_group"]["family"] != family:
+        _fail(rid + ": reference-group family must exactly match candidate task family")
+    if record["host"] not in FAMILY_HOSTS[family]:
+        _fail(rid + ": host is not permitted for this candidate task family")
+    catalogue = record["host_capability_catalogue"]
+    if catalogue["host"] != record["host"]:
+        _fail(rid + ": capability catalogue host differs from record host")
+    if catalogue["catalogue_source"] != "live_host_runtime_capture":
+        _fail(rid + ": candidate positive records require live captured host/tool catalogue, not documentation-only catalogue")
+    _timestamp(catalogue["captured_at"], rid + ": catalogue captured_at")
+    requirements_sha = requirements_sha256(record["confirmed_requirements"])
+    if record["reference_group"]["requirements_sha256"] != requirements_sha:
+        _fail(rid + ": confirmed requirements hash mismatch")
+    images, image_hashes = _validate_visual_inputs(record, root)
+    bundle_sha = reference_bundle_sha256(images)
+    if record["reference_group"]["source_bundle_sha256"] != bundle_sha:
+        _fail(rid + ": reference source bundle hash mismatch")
+    sheet_types = {image["sheet_type"] for image in images}
+    required_sheets = REQUIRED_SHEET_TYPES[family]
+    if not required_sheets.issubset(sheet_types):
+        _fail(rid + ": source group lacks required sheet types " + ", ".join(sorted(required_sheets - sheet_types)))
+    if family in {"architectural_building", "architectural_edit_building", "coordinated_mep_building", "structural_calculation_request_building", "structural_detailing_building", "integrated_operator_planning"}:
+        if len({image["drawing_id"] for image in images}) != 1:
+            _fail(rid + ": same-building source bundle must use one drawing_id/project identity")
+    tool_index = _validate_catalogue(record, record["host"])
+    if record["task_family"] not in catalogue["coverage_scope"]:
+        _fail(rid + ": live tool catalogue does not declare candidate task-family coverage")
+    if record["principles_applied"] == []:
+        _fail(rid + ": at least one design/operator principle must be identified")
+    review = record["review"]
+    _timestamp(review["reviewed_at"], rid + ": review timestamp")
+    if family != "structural_detailing_building":
+        _validate_action_targets(record, tool_index)
+    else:
+        if record["proposed_actions"]:
+            _fail(rid + ": structural detailing uses structural_native_drawing_plan, not a second generic proposed_actions list")
+        if record["planning_disposition"]["status"] != "structural_drawing_plan_ready" or record["planning_disposition"]["mutation_permitted"] is not False:
+            _fail(rid + ": structural detailing plan must remain proposal-only and non-mutating")
+
+    if family in REQUIRED_CODE_DISCIPLINES:
+        basis = record.get("discipline_code_basis")
+        if not isinstance(basis, dict):
+            _fail(rid + ": project-selected discipline_code_basis is required")
+        basis_receipt = validate_engineering_discipline_code_basis(basis)
+        missing = REQUIRED_CODE_DISCIPLINES[family] - set(basis_receipt["selected_disciplines"])
+        if missing:
+            _fail(rid + ": exact selected code profile missing for " + ", ".join(sorted(missing)))
+
+    coverage = _validate_family_payload(record)
+    if family == "structural_calculation_request_building":
+        request = record.get("external_calculation_request")
+        if not isinstance(request, dict):
+            _fail(rid + ": source-grounded external_calculation_request is required")
+        request_receipt = validate_structural_calculation_request(request, record=record)
+        if record.get("external_submission_status") != "NOT_SUBMITTED_PLANNING_ONLY":
+            _fail(rid + ": structural request training must remain not submitted")
+        if record["proposed_actions"]:
+            _fail(rid + ": structural request records must not propose native actions")
+        if any(record.get(key) is not None for key in ("external_calculation_result", "transmission_receipt", "structural_native_drawing_plan")):
+            _fail(rid + ": request-only record must not contain an external result, transmission receipt or drawing plan")
+        if request_receipt.get("request_status") not in {"ready_for_user_consent", "requires_clarification"}:
+            _fail(rid + ": structural request did not pass its request schema gate")
+    elif family == "structural_detailing_building":
+        request = record.get("external_calculation_request")
+        result = record.get("external_calculation_result")
+        receipt = record.get("transmission_receipt")
+        plan = record.get("structural_native_drawing_plan")
+        if not all(isinstance(value, dict) for value in (request, result, receipt, plan)):
+            _fail(rid + ": structural detailing requires request, transmission receipt, external result and native drawing plan")
+        result_gate = validate_structural_calculation_result(result, request, receipt)
+        plan_gate = validate_structural_native_drawing_plan(plan, request, result, receipt)
+        if plan["target_host"]["host"] != record["host"]:
+            _fail(rid + ": structural drawing plan host differs from the paired reference record host")
+        if result_gate["native_mutation_permitted"] or plan_gate["native_execution_authorized"]:
+            _fail(rid + ": reviewed structural detailing may create a proposal only, never execute native actions")
+
+    if family == "tool_capability_grounding":
+        if not any(image["source_type"] == "host_tool_inventory_ui_capture" for image in images):
+            _fail(rid + ": tool capability grounding requires an actual toolbar/workbench/MCP UI capture")
+    if family == "edit_recovery_planning":
+        if not any(image["source_type"] == "native_application_state_snapshot" for image in images):
+            _fail(rid + ": edit recovery requires an observed native application state snapshot")
+
+    return {
+        "record_id": rid,
+        "split": record["split"],
+        "task_family": family,
+        "group_id": record["reference_group"]["id"],
+        "group_family": record["reference_group"]["family"],
+        "host": record["host"],
+        "expected_hosts": sorted(FAMILY_HOSTS[family]),
+        "requirements_sha256": requirements_sha,
+        "source_bundle_sha256": bundle_sha,
+        "image_sha256s": image_hashes,
+        "covered_system_types": sorted(coverage),
+    }
+
+
+def _validate_full_coverage(split_records: dict[str, int], split_groups: dict[str, int], family_counts: dict[str, Counter], candidate: dict[str, Any]) -> None:
+    targets = candidate["data_coverage"]
+    for split in SPLITS:
+        if split_records[split] != targets["split_record_targets"][split]:
+            _fail(f"{split}: candidate corpus has {split_records[split]} records; expected {targets['split_record_targets'][split]}")
+        if split_groups[split] != targets["split_reference_group_targets"][split]:
+            _fail(f"{split}: candidate corpus has {split_groups[split]} groups; expected {targets['split_reference_group_targets'][split]}")
+        expected = targets["family_group_targets"][split]
+        actual = {family: int(family_counts[split].get(family, 0)) for family in FAMILY_HOSTS}
+        if actual != expected:
+            _fail(f"{split}: family group quotas differ from 30k candidate plan")
+
+
+def _read_records(root: Path) -> dict[str, list[dict[str, Any]]]:
+    data: dict[str, list[dict[str, Any]]] = {}
+    for split in SPLITS:
+        path = root / f"{split}.jsonl"
+        if not path.is_file():
+            _fail("candidate dataset is missing " + path.name)
+        records: list[dict[str, Any]] = []
+        with path.open("r", encoding="utf-8") as stream:
+            for line_number, line in enumerate(stream, 1):
+                if not line.strip():
+                    continue
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    _fail(f"{path.name}:{line_number}: invalid JSON: {exc}")
+                records.append(record)
+        data[split] = records
+    return data
+
+
+def _validate_corpus(root: Path, *, require_full_coverage: bool) -> dict[str, Any]:
+    candidate = _read_json(CANDIDATE_PATH)
+    records_by_split = _read_records(root)
+    record_ids: set[str] = set()
+    group_splits: dict[str, str] = {}
+    image_splits: dict[str, str] = {}
+    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    split_records = {split: 0 for split in SPLITS}
+    split_family_counts = {split: Counter() for split in SPLITS}
+    group_bundle: dict[str, tuple[str, str, str]] = {}
+    system_coverage: dict[str, set[str]] = defaultdict(set)
+    for split in SPLITS:
+        for record in records_by_split[split]:
+            result = validate_candidate_record(record, root)
+            if result["split"] != split:
+                _fail(result["record_id"] + ": record split differs from JSONL file")
+            if result["record_id"] in record_ids:
+                _fail("duplicate record_id across candidate corpus: " + result["record_id"])
+            record_ids.add(result["record_id"])
+            group_id = result["group_id"]
+            prior_split = group_splits.setdefault(group_id, split)
+            if prior_split != split:
+                _fail("reference group leakage across train/validation/test: " + group_id)
+            for image_hash in result["image_sha256s"]:
+                prior = image_splits.setdefault(image_hash, split)
+                if prior != split:
+                    _fail("reference image bytes leak across dataset splits: " + image_hash)
+            identity = (
+                result["group_family"],
+                result["requirements_sha256"],
+                result["source_bundle_sha256"],
+            )
+            prior_identity = group_bundle.setdefault(group_id, identity)
+            if prior_identity != identity:
+                _fail("paired host records do not share exact group family, requirements and source bundle")
+            groups[group_id].append(result)
+            split_records[split] += 1
+            split_family_counts[split][result["group_family"]] += 0  # family quotas are group counts below
+            for system_type in result["covered_system_types"]:
+                system_coverage[result["group_family"]].add(system_type)
+
+    group_counts = {split: 0 for split in SPLITS}
+    for group_id, members in groups.items():
+        hosts = [member["host"] for member in members]
+        if len(hosts) != len(set(hosts)):
+            _fail("reference group contains duplicate host record: " + group_id)
+        expected_hosts = set(members[0]["expected_hosts"])
+        if set(hosts) != expected_hosts:
+            _fail("reference group is missing or adds host records: " + group_id)
+        family = members[0]["group_family"]
+        if any(member["group_family"] != family for member in members):
+            _fail("reference group combines different families: " + group_id)
+        group_counts[members[0]["split"]] += 1
+        split_family_counts[members[0]["split"]][family] += 1
+
+    if require_full_coverage:
+        _validate_full_coverage(split_records, group_counts, split_family_counts, candidate)
+        for family, required in (
+            ("electrical_building", ELECTRICAL_COVERAGE),
+            ("plumbing_building", PLUMBING_COVERAGE),
+            ("coordinated_mep_building", ELECTRICAL_COVERAGE | PLUMBING_COVERAGE | HVAC_COVERAGE),
+        ):
+            if not required.issubset(system_coverage[family]):
+                _fail(f"candidate {family} corpus-wide system coverage is incomplete: " + ", ".join(sorted(required - system_coverage[family])))
+    return {
+        "record_counts": split_records,
+        "group_counts": group_counts,
+        "family_group_counts": {
+            split: {family: int(split_family_counts[split].get(family, 0)) for family in FAMILY_HOSTS}
+            for split in SPLITS
+        },
+        "record_total": len(record_ids),
+        "reference_group_total": len(groups),
+        "corpus_coverage": {family: sorted(values) for family, values in system_coverage.items()},
+    }
+
+
+def build_candidate_manifest(data_dir: Path) -> dict[str, Any]:
+    root = data_dir.resolve()
+    if not root.is_dir():
+        _fail("candidate dataset directory does not exist")
+    manifest_path = root / "candidate_dataset_manifest.json"
+    sidecar_path = root / "candidate_dataset_manifest.sha256"
+    if manifest_path.exists() or sidecar_path.exists():
+        _fail("candidate manifests are write-once; use a new versioned dataset directory")
+    summary = _validate_corpus(root, require_full_coverage=True)
+    split_hashes = {split: sha256_file(root / f"{split}.jsonl") for split in SPLITS}
+    payload = {
+        "schema_version": "nextai.phase3.30000-candidate-dataset-manifest.v1",
+        "status": "PASS",
+        "immutable": True,
+        "evidence_class": "planning_supervision",
+        "native_execution_claimed": False,
+        "full_candidate_coverage": True,
+        "candidate_contract_sha256": sha256_file(CANDIDATE_PATH),
+        "record_schema_sha256": sha256_file(RECORD_SCHEMA_PATH),
+        "source_split_sha256": split_hashes,
+        "split_counts": summary["record_counts"],
+        "group_counts": summary["group_counts"],
+        "family_group_counts": summary["family_group_counts"],
+        "record_total": summary["record_total"],
+        "reference_group_total": summary["reference_group_total"],
+        "created_at": datetime.now().astimezone().isoformat(),
+        "validation_summary": summary,
+    }
+    encoded = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    descriptor = os.open(manifest_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except Exception:
+        manifest_path.unlink(missing_ok=True)
+        raise
+    digest = hashlib.sha256(encoded).hexdigest()
+    sidecar_path.write_text(digest + "\n", encoding="ascii")
+    return payload
+
+
+def verify_candidate_manifest(data_dir: Path) -> dict[str, Any]:
+    root = data_dir.resolve()
+    manifest_path = root / "candidate_dataset_manifest.json"
+    sidecar_path = root / "candidate_dataset_manifest.sha256"
+    if not manifest_path.is_file() or not sidecar_path.is_file():
+        _fail("candidate manifest and SHA-256 sidecar are both required")
+    digest = sidecar_path.read_text(encoding="ascii").strip().lower()
+    actual = sha256_file(manifest_path)
+    if digest != actual:
+        _fail("candidate manifest sidecar hash mismatch")
+    manifest = _read_json(manifest_path)
+    if manifest.get("schema_version") != "nextai.phase3.30000-candidate-dataset-manifest.v1":
+        _fail("candidate manifest schema version mismatch")
+    if manifest.get("status") != "PASS" or manifest.get("immutable") is not True or manifest.get("full_candidate_coverage") is not True:
+        _fail("candidate manifest is not a full immutable PASS manifest")
+    candidate = _read_json(CANDIDATE_PATH)
+    if manifest.get("candidate_contract_sha256") != sha256_file(CANDIDATE_PATH):
+        _fail("candidate contract changed after manifest creation")
+    if manifest.get("record_schema_sha256") != sha256_file(RECORD_SCHEMA_PATH):
+        _fail("candidate record schema changed after manifest creation")
+    for split in SPLITS:
+        if manifest.get("source_split_sha256", {}).get(split) != sha256_file(root / f"{split}.jsonl"):
+            _fail(split + ".jsonl differs from immutable candidate manifest")
+    summary = _validate_corpus(root, require_full_coverage=True)
+    if summary != manifest.get("validation_summary"):
+        _fail("revalidated candidate dataset summary differs from immutable manifest")
+    return {
+        "status": "PASS",
+        "manifest_sha256": actual,
+        "record_total": summary["record_total"],
+        "reference_group_total": summary["reference_group_total"],
+        "split_counts": summary["record_counts"],
+        "family_group_counts": summary["family_group_counts"],
+        "training_submission_allowed": False,
+        "note": "Dataset integrity PASS is necessary but separate GPU benchmark and explicit launch approval are still required.",
+    }
+
+
+def validate_candidate_dataset(data_dir: Path, *, require_full_coverage: bool = True) -> dict[str, Any]:
+    root = data_dir.resolve()
+    summary = _validate_corpus(root, require_full_coverage=require_full_coverage)
+    manifest = None
+    manifest_path = root / "candidate_dataset_manifest.json"
+    if manifest_path.exists():
+        manifest = verify_candidate_manifest(root)
+    elif require_full_coverage:
+        _fail("full candidate coverage requires a write-once verified candidate manifest")
+    return {"status": "PASS" if require_full_coverage else "PARTIAL_TEST_PASS", "summary": summary, "manifest": manifest}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, required=True)
+    parser.add_argument("--build-manifest", action="store_true")
+    args = parser.parse_args()
+    if args.build_manifest:
+        receipt = build_candidate_manifest(args.data_dir)
+    else:
+        receipt = validate_candidate_dataset(args.data_dir, require_full_coverage=True)
+    print(json.dumps(receipt, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
