@@ -36,12 +36,13 @@ REQUIRED_RC_CHECKS: dict[str, set[str]] = {
     "column": {
         "axial_resistance", "bending_interaction", "slenderness_x", "slenderness_y",
         "second_order_effects", "minimum_eccentricity", "longitudinal_steel",
-        "transverse_reinforcement", "bar_clear_spacing", "cover_anchorage_laps",
+        "transverse_reinforcement", "transverse_bar_diameter", "tie_spacing_confinement",
+        "bar_clear_spacing", "cover_anchorage_laps",
     },
     "beam": {
         "flexural_resistance", "shear_resistance", "torsional_resistance",
         "deflection_serviceability", "crack_control", "longitudinal_steel",
-        "shear_link_spacing", "bar_clear_spacing", "cover_anchorage_laps",
+        "shear_link_diameter", "shear_link_spacing", "bar_clear_spacing", "cover_anchorage_laps",
     },
     "ground_bearing_slab": {
         "flexural_resistance_x", "flexural_resistance_y", "shear_resistance",
