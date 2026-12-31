@@ -289,7 +289,8 @@
       "no model-generated drawing or unverified numerical output may become positive training ground truth"
     ],
     "candidate_record_schema": "training/nextai/operator_phase3/phase3_training_30000_candidate_record.v1.schema.json",
-    "candidate_dataset_validator": "training/nextai/operator_phase3/validate_phase3_30000_candidate_dataset.py"
+    "candidate_dataset_validator": "training/nextai/operator_phase3/validate_phase3_30000_candidate_dataset.py",
+    "candidate_manifest_schema": "training/nextai/operator_phase3/phase3_training_30000_candidate_dataset_manifest.v1.schema.json"
   },
   "architecture_coverage": {
     "required_cases": [
