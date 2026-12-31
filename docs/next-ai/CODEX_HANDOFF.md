@@ -1344,3 +1344,37 @@ Checkpoint before this handoff-only commit: `140bc210f5cd734ac983f7b2b06c9e021de
 6. No Phase 3 training submission occurred. Keep the exact 6,000-step planning guard and Phase 2 lineage. The Kaggle dataset availability and submission gate must be rechecked independently.
 
 Next task: inspect the exact-head planning and native connector results after the current test-fixture correction, then implement the first host-specific transactional floor-plan edit adapter against exact live host schemas, without inventing action IDs or bypassing approval/receipt gates.
+
+
+## 31 December 2026 — floor-plan regression correction and exact-head closeout
+
+Current implementation checkpoint before this handoff update: `9b0d517e44420a44b97b84d4b0cdef7dff8240c8`.
+
+### Correction to the preceding fixture notes
+
+- The earlier `7abbe2e` test-only correction did **not** finish aligning both test inputs. Exact-head planning run [52986869188](https://github.com/28royalpapi/Next3D/actions/runs/52986869188) failed because the null-destination case had an 80 m² room on a 100 m² plate, while the existing-user-window case still requested 100 m² on an 80 m² plate.
+- Corrected both fixtures in commit `9b0d517e44420a44b97b84d4b0cdef7dff8240c8`:
+  - Null destination: 100 m² room on a 10,000 × 10,000 mm (100 m²) floor plate.
+  - Existing user window: 80 m² room on a 10,000 × 8,000 mm (80 m²) floor plate.
+- No solver behaviour, area limit, geometric constraint, or over-allocation guard was changed in this correction. The two inputs now exercise the intended full-floor-plate case.
+
+### Exact-head verification on `9b0d517`
+
+- Planning-supervision and trainer-curriculum workflow [52990374404](https://github.com/28royalpapi/Next3D/actions/runs/52990374404): **PASS**. The two corrected floor-plan tests pass. The workflow log shows 362 test executions across the planning, structural, architecture, reinforcement, notebook and trainer contract suites, plus the successful compile and image-hash audit steps.
+- Native connector workflow [52990374458](https://github.com/28royalpapi/Next3D/actions/runs/52990374458): **PASS**, both jobs. Windows standalone NextAI desktop/shared gateway, MCP server and stdio tool discovery built/passed; AutoCAD 2027 and Revit 2021–2027 adapters compiled. Typed host handoff, FreeCAD/Python adapter tests, Phase 2 lineage and Python connector compilation passed.
+- Kaggle preflight [52990374378](https://github.com/28royalpapi/Next3D/actions/runs/52990374378): workflow **PASS**, but the actual receipt is **BLOCKED**. Kaggle authentication passed; `habeeblateef/nextai-phase3-planning-supervision-6000` was not found in the authenticated `myPrivate` dataset list. The Phase 3 dataset was not downloaded and no manifests were inspected. `training_submission_allowed=false`, `training_kernel_push_attempted=false`, and `gpu_training_started=false`. The unchanged target is 6,000 additional steps, 22,000 cumulative, with 2,400/298/298 splits.
+- Live UI capture contract [52990374505](https://github.com/28royalpapi/Next3D/actions/runs/52990374505): **PASS** (contract/workflow evidence only; not a four-host GUI acceptance receipt).
+- BIMpedia Clinic source audit [52990374367](https://github.com/28royalpapi/Next3D/actions/runs/52990374367): **PASS**.
+- buildingSMART Duplex four-model source audit [52990374397](https://github.com/28royalpapi/Next3D/actions/runs/52990374397): **PASS**.
+- VTT BIM4LCA source archive index [52990374414](https://github.com/28royalpapi/Next3D/actions/runs/52990374414): **PASS**.
+- Pinned IFC audit [52990374373], buildingSMART Duplex review views [52990374447], WBDG MEP audit/views [52990374472] and West Riverside review views [52990374523] were still running at closeout; recheck their final outcomes before relying on them.
+
+### Remaining evidence boundaries
+
+- Successful builds and automated contracts do not establish installed AutoCAD/Revit/FreeCAD/BIMCraft GUI execution, interactive selection/editing, actual rebar acceptance, or save/close/reopen persistence.
+- The structural normative method registry still contains zero admitted verified BS 8110 or Eurocode method packs. Structural validators/classifiers/selectors do not constitute numerical code design.
+- The host-neutral floor-plan edit permit/receipt contract is hash-bound, but no end-to-end native transactional room/wall/opening edit implementation has been accepted in all four hosts.
+- Neither the 6k planning corpus nor the separate 30k candidate source/SFT corpus is published and validated for training. The 30k CPU preflight and GPU notebook are separate code paths, not evidence of a prepared dataset or training run.
+- No Phase 3 Kaggle kernel push, GPU training or new adapter checkpoint occurred.
+
+Next work: extend host-native transactional editing and native acceptance, continue structural method/source admission and drawing integration, and resolve Phase 3 dataset publication without weakening the existing 6k guard or the separate 30k checkpoint rules.
