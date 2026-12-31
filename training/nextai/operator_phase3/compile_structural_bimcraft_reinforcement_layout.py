@@ -236,7 +236,7 @@ def _compile_beam_member(
         if group["direction"] != "longitudinal" or not _full_member_zone(group["zone"]):
             _fail(face + " main bars are zoned or not longitudinal; split support/span patterns are not supported")
     if link["link_type"] not in {"stirrup", "shear_link"} or not _full_member_zone(link["zone"]):
-        _fail("only one full-member beam stirrup/shear-link group is supported; arbitrary support/span zones are not supported")
+        _fail("only one full-member beam stirrup/shear-link group is supported; zoned support/span link patterns are not supported")
     if any("cantilever" in str(result_member.get("structural_role", "")).lower() for _ in (0,)):
         _fail("cantilever beam reinforcement is blocked")
 
@@ -381,6 +381,13 @@ def _compile_beam_member(
             "exact_spacing_mm": float(result_group["spacing_mm"]) if layer != "stirrup" else None,
             "expected_cut_length_mm": float(bbs["cut_length_mm"]),
             "expected_shape_reference": bbs["shape_reference"],
+            **({
+                "expected_station_positions_mm": [round(value, 6) for value in native_station_positions],
+                "expected_symmetric_end_zones": ({
+                    "length_mm": float(native_ends["length"]),
+                    "maximum_spacing_mm": float(native_ends["spacing"]),
+                } if native_ends is not None else None),
+            } if layer == "stirrup" else {}),
         })
 
     return {

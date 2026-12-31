@@ -1193,3 +1193,10 @@ Latest implementation commits include:
 ## 31 December 2026 — Revit area-note fallback text correction
 
 - Changed the no-Room-Tag fallback to a single-line `Room name — AREA: xx.xx m²` note. This avoids rendering a literal backslash sequence and keeps the room identifier visible when no Room Tag family is loaded.
+
+
+## 31 December 2026 — BIMCraft beam stirrup station read-back contract repair
+
+- The beam reinforcement compiler already reproduced BIMCraft's pinned station-generation algorithm and checked the BBS quantity and maximum pitch. Its proposal omitted the resulting exact `expected_station_positions_mm` array and the reviewed symmetric end-zone limits from `expected_readback_groups`.
+- Added those fields to the stirrup read-back expectation. The native post-action gate can now compare actual `station_positions_mm` against an exact planned list, with the symmetric end-zone length and maximum pitch retained as evidence.
+- Clarified the rejection message for a non-full-member zoned link group. The compiler still supports only the reviewed symmetric BIMCraft `stirrup.ends` pattern and still blocks arbitrary support/span zones; this does not imply arbitrary beam detailing is supported.
