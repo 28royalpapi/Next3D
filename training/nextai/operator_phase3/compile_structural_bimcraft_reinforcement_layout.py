@@ -102,6 +102,70 @@ def _native_beam_stirrup_stations(
     return first + inner + last
 
 
+def _native_rebar_detail_runs(station_positions: list[float]) -> list[dict[str, Any]]:
+    """Mirror BIMCraft rebar_detail::runs() for a single mark/shape/diameter group."""
+    if not station_positions:
+        return []
+    steps = [station_positions[index + 1] - station_positions[index]
+             for index in range(len(station_positions) - 1)]
+    found: list[tuple[int, int, float]] = []
+    index = 0
+    while index < len(steps):
+        step = steps[index]
+        end = index
+        while end + 1 < len(steps) and abs(steps[end + 1] - step) <= 0.5:
+            end += 1
+        found.append((index, end, step))
+        index = end + 1
+
+    owners: list[int | None] = [None] * len(station_positions)
+    for run_index, (start, end, step) in enumerate(found):
+        for bar_index in range(start, end + 2):
+            held = owners[bar_index]
+            if held is None or step < found[held][2]:
+                owners[bar_index] = run_index
+
+    output: list[dict[str, Any]] = []
+    for run_index, (_start, _end, step) in enumerate(found):
+        indexes = [i for i, owner in enumerate(owners) if owner == run_index]
+        if not indexes:
+            continue
+        start_position = station_positions[indexes[0]]
+        end_position = station_positions[indexes[-1]]
+        output.append({
+            "expected_quantity": len(indexes),
+            "expected_spacing_mm": round(step, 6) if len(indexes) > 1 else None,
+            "expected_first_station_mm": round(start_position, 6),
+            "expected_last_station_mm": round(end_position, 6),
+            "expected_detail_cut_station_mm": round((start_position + end_position) / 2.0, 1),
+        })
+
+    # A bar not part of a repeated run is a singleton set, just as BIMCraft's
+    # rebar_detail::runs() returns it.
+    for index, owner in enumerate(owners):
+        if owner is None:
+            position = station_positions[index]
+            output.append({
+                "expected_quantity": 1,
+                "expected_spacing_mm": None,
+                "expected_first_station_mm": round(position, 6),
+                "expected_last_station_mm": round(position, 6),
+                "expected_detail_cut_station_mm": round(position, 1),
+            })
+    output.sort(key=lambda item: item["expected_first_station_mm"])
+    return output
+
+
+def _native_rebar_detail_cut_stations(expected_sets: list[dict[str, Any]]) -> list[float]:
+    """Mirror BIMCraft default_stations() put(): round to 0.1 mm and de-duplicate within 1 mm."""
+    stations: list[float] = []
+    for item in expected_sets:
+        station = round(item["expected_detail_cut_station_mm"] * 10.0) / 10.0
+        if not any(abs(existing - station) < 1.0 for existing in stations):
+            stations.append(station)
+    return sorted(stations)
+
+
 def _source_binding(
     layout: dict[str, Any],
     request: dict[str, Any],
@@ -383,10 +447,17 @@ def _compile_beam_member(
             "expected_shape_reference": bbs["shape_reference"],
             **({
                 "expected_station_positions_mm": [round(value, 6) for value in native_station_positions],
+                "expected_native_rebar_detail_sets": _native_rebar_detail_runs(native_station_positions),
+                "expected_detail_cut_stations_mm": _native_rebar_detail_cut_stations(
+                    _native_rebar_detail_runs(native_station_positions)
+                ),
                 "expected_symmetric_end_zones": ({
                     "length_mm": float(native_ends["length"]),
                     "maximum_spacing_mm": float(native_ends["spacing"]),
                 } if native_ends is not None else None),
+                "station_position_readback_basis": (
+                    "positions are predicted from the pinned native stations() algorithm; rebar_detail returns set IDs, set counts, spacing, length and default section stations, not every individual station coordinate"
+                ),
             } if layer == "stirrup" else {}),
         })
 
@@ -405,10 +476,13 @@ def _compile_beam_member(
             "must_match": [
                 "native_member_id", "bar_mark", "native_layer", "diameter_mm",
                 "quantity", "spacing_mm", "cut_length_mm", "native_bar_ids",
-                "station_positions_mm",
+                "rebar_detail.views[].stations",
+                "rebar_detail.views[].sets[].mark/layer/diameter/count/spacing/length/ids",
             ],
-            "stirrup_spacing_rule": "each actual native pitch must not exceed its reviewed zone maximum; exact station positions must match",
-            "symmetric_end_zone_rule": "BIMCraft's pinned ends option places the same tighter spacing across the first and last specified lengths; it does not provide arbitrary interior support zones",
+            "stirrup_spacing_rule": "compare each native rebar_detail set's count and actual spacing against expected_native_rebar_detail_sets; the sum of set counts must equal the BBS quantity",
+            "symmetric_end_zone_rule": "BIMCraft's pinned ends option creates symmetric closer runs at both ends and a middle run; compare the exact ordered set counts/spacings and default rebar_detail section stations. This is not arbitrary interior-zone support",
+            "individual_bar_coordinate_readback_pending": True,
+            "individual_bar_coordinate_readback_note": "rebar_detail returns each set's native bar IDs but not each bar's station coordinate; a separate per-ID geometry query is needed before claiming exact coordinate readback.",
             "rollback_required_on_any_mismatch": True,
             "confirm_original_model_snapshot_restored_on_rollback": True,
             "structural_calculation_performed_by_nextai": False,

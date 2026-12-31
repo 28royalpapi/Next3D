@@ -257,10 +257,22 @@ class StructuralBimCraftReinforcementLayoutTests(unittest.TestCase):
                               1271.0, 1371.0, 1471.0, 1571.0, 1671.0]
         self.assertEqual(stirrup["expected_quantity"], 15)
         self.assertEqual(stirrup["expected_station_positions_mm"], [round(value, 6) for value in expected_positions])
+        self.assertEqual(
+            [item["expected_quantity"] for item in stirrup["expected_native_rebar_detail_sets"]],
+            [5, 5, 5],
+        )
+        self.assertEqual(
+            [item["expected_spacing_mm"] for item in stirrup["expected_native_rebar_detail_sets"]],
+            [100.0, 140.333333, 100.0],
+        )
+        self.assertEqual(stirrup["expected_detail_cut_stations_mm"], [229.0, 850.0, 1471.0])
         self.assertEqual(stirrup["expected_symmetric_end_zones"], {
             "length_mm": 400.0, "maximum_spacing_mm": 100.0,
         })
-        self.assertIn("station_positions_mm", native["post_action_verification"]["must_match"])
+        self.assertIn("rebar_detail.views[].sets[].mark/layer/diameter/count/spacing/length/ids",
+                      native["post_action_verification"]["must_match"])
+        self.assertIn("rebar_detail.views[].stations", native["post_action_verification"]["must_match"])
+        self.assertTrue(native["post_action_verification"]["individual_bar_coordinate_readback_pending"])
 
     def test_bimcraft_end_zone_spacing_must_match_the_reviewed_structural_result(self):
         request, result, receipt, layout, manifest = beam_case()
