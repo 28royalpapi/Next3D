@@ -87,6 +87,90 @@ internal static class EngineeringPlaybookCatalog
         };
     }
 
+    public static List<string> ValidateStructuralCodeBasis(JsonElement basis)
+    {
+        var errors = new List<string>();
+        string profileId = ReadString(basis, "concrete_code_profile");
+        string edition = ReadString(basis, "edition");
+        string standardTitle = ReadString(basis, "standard_title");
+        string jurisdiction = ReadString(basis, "jurisdiction");
+
+        using JsonDocument registry = Load(StructuralCodeProfilesResource);
+        JsonElement profiles = registry.RootElement.GetProperty("profiles");
+        JsonElement selected = default;
+        if (profiles.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var candidate in profiles.EnumerateArray())
+                if (ReadString(candidate, "id") == profileId)
+                {
+                    selected = candidate;
+                    break;
+                }
+        }
+
+        if (selected.ValueKind != JsonValueKind.Object)
+            errors.Add("design_basis.concrete_code_profile is not present in the installed Next3D structural code-profile registry.");
+        else
+        {
+            string expectedEdition = ReadString(selected, "edition");
+            if (!string.IsNullOrWhiteSpace(expectedEdition) &&
+                !expectedEdition.Contains("exact ", StringComparison.OrdinalIgnoreCase) &&
+                edition != expectedEdition)
+                errors.Add("design_basis.edition does not match the exact edition registered for " + profileId + ".");
+            if (string.IsNullOrWhiteSpace(edition) ||
+                edition.Contains("exact ", StringComparison.OrdinalIgnoreCase))
+                errors.Add("design_basis.edition must be a concrete, exact edition, not a registry placeholder.");
+
+            string expectedTitle = ReadString(selected, "standard_title");
+            if (!string.IsNullOrWhiteSpace(expectedTitle) &&
+                !expectedTitle.Contains("Project-selected", StringComparison.OrdinalIgnoreCase) &&
+                !expectedTitle.Contains("National implementation", StringComparison.OrdinalIgnoreCase) &&
+                standardTitle != expectedTitle)
+                errors.Add("design_basis.standard_title must match the selected Next3D code profile.");
+            if (string.IsNullOrWhiteSpace(standardTitle))
+                errors.Add("design_basis.standard_title is required.");
+
+            var jurisdictions = Child(selected, "jurisdiction");
+            if (jurisdictions.ValueKind == JsonValueKind.Array &&
+                !jurisdictions.EnumerateArray().Any(x => x.ValueKind == JsonValueKind.String &&
+                    (x.GetString() == "Any" || x.GetString() == jurisdiction ||
+                     x.GetString() == "Project jurisdiction in a Eurocode-adopting country")))
+                errors.Add("design_basis.jurisdiction is outside the selected code profile's registered jurisdiction.");
+
+            if (Child(selected, "national_annex_required").ValueKind == JsonValueKind.True)
+            {
+                if (string.IsNullOrWhiteSpace(ReadString(basis, "national_annex_id")))
+                    errors.Add("The selected structural code profile requires a project-selected National Annex/local adoption ID.");
+                if (string.IsNullOrWhiteSpace(ReadString(basis, "national_annex_edition")))
+                    errors.Add("The selected structural code profile requires the exact National Annex/local adoption edition.");
+                string registeredAnnexEdition = ReadString(selected, "national_annex_edition");
+                if (!string.IsNullOrWhiteSpace(registeredAnnexEdition) &&
+                    ReadString(basis, "national_annex_edition") != registeredAnnexEdition)
+                    errors.Add("design_basis.national_annex_edition does not match the registered selected code profile.");
+            }
+
+            if (Child(selected, "legacy_only").ValueKind == JsonValueKind.True &&
+                string.IsNullOrWhiteSpace(ReadString(basis, "legacy_use_justification")))
+                errors.Add("Withdrawn legacy structural code profiles require a recorded project justification.");
+            if (Child(selected, "required_project_authority_reference").ValueKind == JsonValueKind.True &&
+                string.IsNullOrWhiteSpace(ReadString(basis, "project_authority_reference")))
+                errors.Add("The selected code profile requires a named project authority/reference.");
+        }
+
+        if (string.IsNullOrWhiteSpace(ReadString(basis, "code_source_reference")))
+            errors.Add("design_basis.code_source_reference is required.");
+        string sourceHash = ReadString(basis, "code_source_sha256");
+        if (sourceHash.Length != 64 || sourceHash.Any(c => !Uri.IsHexDigit(c)) || sourceHash != sourceHash.ToLowerInvariant())
+            errors.Add("design_basis.code_source_sha256 must be a lowercase SHA-256.");
+        return errors;
+    }
+
+    private static string ReadString(JsonElement parent, string property)
+    {
+        var value = Child(parent, property);
+        return value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+    }
+
     private static JsonDocument Load(string resourceName)
     {
         using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName)
