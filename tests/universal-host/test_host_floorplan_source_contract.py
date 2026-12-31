@@ -221,6 +221,34 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         self.assertIn('"maxLength":60000', dispatcher)
         self.assertIn('permitJson.Length > 60_000', dispatcher)
 
+    def test_autocad_floorplan_edit_mcp_proposal_is_finalized_only_after_local_approval(self):
+        program = (ROOT / "apps/NextAI.McpServer/Program.cs").read_text(encoding="utf-8")
+        bridge = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/McpApprovalBridge.cs").read_text(encoding="utf-8")
+        handoff = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs").read_text(encoding="utf-8")
+        self.assertIn('name = "nextai.propose_floor_plan_edit"', program)
+        self.assertIn('"nextai.propose_floor_plan_edit" => ProposeFloorPlanEdit(arguments)', program)
+        self.assertIn('HostHandoffStore.ReadNativeActionResult(targetRequestId)', program)
+        self.assertIn('sourceRequest, "session_id"', program)
+        self.assertIn('RejectMultiStoreyFloorPlan(afterPlan.RootElement)', program)
+        self.assertIn('["explicit_user_approval"] = false', program)
+        self.assertIn('["native_apply_permitted"] = false', program)
+        self.assertIn('native_mutation_performed = false', program)
+        self.assertIn('return RequestNativeAction(actionRequest.RootElement)', program)
+        self.assertIn('toolId == "autocad.apply_floor_plan_edit"', bridge)
+        self.assertIn('ValidateFloorPlanEditProposal(arguments, host, applicationVersion, liveSession, documentId)', bridge)
+        self.assertIn('permit.GetProperty("explicit_user_approval").ValueKind != JsonValueKind.False', bridge)
+        self.assertIn('permit.GetProperty("native_apply_permitted").ValueKind != JsonValueKind.False', bridge)
+        self.assertIn('private static string FinalizeFloorPlanEditArguments(', bridge)
+        self.assertIn('["explicit_user_approval"] = true', bridge)
+        self.assertIn('["native_apply_permitted"] = true', bridge)
+        approval_at = bridge.index('MessageBoxResult decision = MessageBox.Show(')
+        finalize_at = bridge.index('argumentsJson = FinalizeFloorPlanEditArguments(floorPlanEdit)')
+        publish_at = bridge.index('HostHandoffStore.PublishApprovedNativeAction(')
+        self.assertLess(approval_at, finalize_at)
+        self.assertLess(finalize_at, publish_at)
+        self.assertIn('public static string CanonicalJson(JsonElement value)', handoff)
+        self.assertIn('public static string CanonicalJsonSha256(JsonElement value)', handoff)
+
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
         plan = {
             "schema_version": "1.0.0", "units": "mm",

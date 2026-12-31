@@ -140,7 +140,7 @@ public static class McpApprovalBridge
             string message;
             if (toolId == "autocad.apply_floor_plan_edit")
             {
-                floorPlanEdit = ValidateFloorPlanEditProposal(arguments, host, documentId);
+                floorPlanEdit = ValidateFloorPlanEditProposal(arguments, host, applicationVersion, liveSession, documentId);
                 message =
                     "NEXTAI FLOOR-PLAN EDIT PREVIEW — NOTHING HAS BEEN CHANGED\n\n" +
                     "HOST: AUTOCAD " + applicationVersion + "\n" +
@@ -235,7 +235,7 @@ public static class McpApprovalBridge
     }
 
     private static FloorPlanEditApprovalContext ValidateFloorPlanEditProposal(
-        JsonElement arguments, string host, string activeDocumentId)
+        JsonElement arguments, string host, string applicationVersion, string activeSessionId, string activeDocumentId)
     {
         if (host != "autocad")
             throw new InvalidDataException("The first floor-plan edit approval route is AutoCAD-only.");
@@ -288,7 +288,11 @@ public static class McpApprovalBridge
         JsonElement targetRequest = targetRoot.GetProperty("request");
         JsonElement targetResult = targetRoot.GetProperty("result");
         string targetTool = RequiredString(targetResult, "tool_id");
-        if (RequiredString(targetRequest, "host_id") != "autocad" ||
+        if (RequiredString(targetRequest, "request_id") != targetRequestId ||
+            RequiredString(targetResult, "request_id") != targetRequestId ||
+            RequiredString(targetRequest, "host_version") != applicationVersion ||
+            RequiredString(targetRequest, "session_id") != activeSessionId ||
+            RequiredString(targetRequest, "host_id") != "autocad" ||
             RequiredString(targetResult, "host_id") != "autocad" ||
             RequiredString(targetRequest, "document_id") != documentId ||
             RequiredString(targetResult, "document_id") != documentId ||

@@ -3786,7 +3786,9 @@ internal static class Program
         string sourceToolId = GetString(sourceResult, "tool_id");
         string sourceHost = GetString(sourceRequest, "host_id");
         string sourceDocumentId = GetString(sourceResult, "document_id");
-        if (sourceHost != "autocad" ||
+        if (GetString(sourceRequest, "request_id") != targetRequestId ||
+            GetString(sourceResult, "request_id") != targetRequestId ||
+            sourceHost != "autocad" ||
             GetString(sourceResult, "host_id") != "autocad" ||
             sourceToolId is not ("autocad.create_floor_plan" or "autocad.apply_floor_plan_edit") ||
             GetString(sourceResult, "status") != "succeeded" ||
@@ -3820,6 +3822,10 @@ internal static class Program
         JsonElement statusRoot = status.RootElement;
         string applicationVersion = GetString(statusRoot, "application_version");
         string liveDocumentId = GetString(statusRoot, "document_id");
+        string liveSessionId = GetString(statusRoot, "session_id");
+        if (GetString(sourceRequest, "host_version") != applicationVersion ||
+            GetString(sourceRequest, "session_id") != liveSessionId)
+            throw new InvalidOperationException("The source receipt belongs to another AutoCAD version or application session.");
         if (!string.Equals(liveDocumentId, sourceDocumentId, StringComparison.Ordinal))
             throw new InvalidOperationException("The active AutoCAD drawing is not the document that owns the selected source receipt.");
 
