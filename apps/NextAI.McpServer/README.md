@@ -142,6 +142,7 @@ The MCP proposal result is not a native execution receipt. The caller must use `
 
 The NextAI MCP server exposes the structural-design and 4D workflow:
 
+- `nextai.get_structural_member_design_route` — retrieves the Next3D-owned design route for columns, beams, and solid/flat/waffle/ribbed slabs, including source inputs, classifications, calculation effects, checks, reinforcement groups, diagrams and native drawing outputs.
 - `nextai.classify_slab_panel_behaviour` — classifies source-backed regular rectangular panels as one-way, two-way or cantilever and returns behaviour-specific moment regions, reinforcement groups and checks; it performs no numerical design or approval.
 - `nextai.structural_workflow_contract` — returns the structural scope patterns and mandatory inputs/outputs.
 - `nextai.validate_structural_design_brief` — blocks missing/invalid host context, measured geometry, design basis, loads, code profile, provider declaration or reviewed geotechnical inputs.
@@ -151,6 +152,8 @@ The NextAI MCP server exposes the structural-design and 4D workflow:
 - `nextai.build_4d_construction_schedule` — builds a dependency-checked construction schedule, optionally levels activities against explicitly supplied crew/equipment capacities, preserves native element IDs and equipment IDs, and requires a UTC update timestamp for non-zero user-reported progress.
 
 The MCP engineering playbook also includes the structural code-profile registry alongside the cross-discipline jurisdiction/edition selection rules. These registries identify supported project-selection profiles and provenance requirements; they are not the normative BS/EN standards, National Annex texts or a complete clause/formula library. An unresolved code edition, authority requirement or source clause must block the affected calculation path.
+
+The member-route registry separates column short/slender and braced/unbraced classification, axial-only/uniaxial/biaxial loading, beam sagging/hogging/shear/torsion envelopes, solid slabs, flat-slab column/middle strips and punching, waffle toppings/ribs in both directions/void formers/support zones, and ribbed-slab routes. It requires the exact selected code edition and project load combinations; Next3D never supplies default load factors. The registry describes requested workflows and outputs; it is not a normative equation library or solver.
 
 The v1 slab-panel classifier is limited to regular rectangular panels with no openings. It requires measured spans, all four physical edge conditions, drawing provenance and the selected code/method basis. Unknown supports, irregular panels, openings and unsupported topologies are blocked instead of guessed. Four-edge panels require an explicit project-selected classification method; Next3D does not silently assume a universal code threshold. The tool returns a calculation request contract only—it does not calculate moments, size reinforcement, certify compliance or approve a design.
 

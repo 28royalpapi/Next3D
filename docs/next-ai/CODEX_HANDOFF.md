@@ -1117,3 +1117,13 @@ Latest implementation commits include:
 - `occupied_floor_level_ids` alone determines the occupied floor count and remains ordered ground-up; additional reference levels do not create extra occupied storeys.
 - A `roof_slab` must reference an explicit `project.roof_level_id` that exists in the native model, is not one of the occupied floor IDs, and has an elevation above the top occupied floor.
 - Added an MCP acceptance fixture proving a bungalow can contain a source-backed roof slab on a separate roof level while still having zero upper occupied storeys and no intermediate suspended floor slab.
+
+## 2026-12-31 — Structural member route registry
+
+- Added the versioned Next3D-owned resource `training/nextai/operator_phase3/structural_member_design_routes.v1.json`, embedded in the MCP server and returned in the shared model-independent engineering playbook.
+- Added read-only MCP tool `nextai.get_structural_member_design_route`. It returns a selected column, beam, solid-slab, flat-slab, waffle-slab or ribbed-slab workflow with required source facts, classifications, effects, code checks, reinforcement groups, diagrams and drawing outputs.
+- Column requirements distinguish short/slender about each principal axis, braced/unbraced frame stability and axial-only/uniaxial/biaxial actions. The output contract requests N-M interaction evidence and moments over the column height.
+- Beam requirements distinguish simply supported/continuous/frame-continuous/cantilever behaviour and request sagging span moments, hogging support moments, shear, torsion where applicable and serviceability diagrams.
+- Flat-slab route explicitly requires column/middle strips and punching-shear checks. Waffle route explicitly requires topping, ribs in both directions, void formers and solid support zones.
+- Load factors must come from source-reviewed combinations for the exact project-selected code edition. The rule registry never assumes `1.4Gk + 1.6Qk` or another default.
+- This is a design workflow/output registry, not verified normative formulas, a clause database, numerical solver or reinforcement verifier. Its route completeness does not establish code compliance. Result validation, trusted clause/method packs and independent engineer review remain outstanding.
