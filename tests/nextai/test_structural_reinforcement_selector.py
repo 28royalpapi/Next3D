@@ -16,6 +16,7 @@ from structural_reinforcement_selector import (
     bar_area_mm2,
     select_column_perimeter_reinforcement,
     select_distributed_reinforcement,
+    select_transverse_reinforcement,
 )
 
 
@@ -45,6 +46,11 @@ def method_evidence(member_family="column", **overrides):
         "minimum_longitudinal_bar_diameter_mm": (10, "mm"),
         "maximum_longitudinal_bar_diameter_mm": (32, "mm"),
         "minimum_nominal_cover_mm": (25, "mm"),
+        "minimum_transverse_bar_diameter_mm": (6, "mm"),
+        "maximum_transverse_bar_diameter_mm": (20, "mm"),
+        "minimum_link_spacing_mm": (50, "mm"),
+        "maximum_link_spacing_mm": (200, "mm"),
+        "maximum_transverse_steel_area_mm2_per_m": (3000, "mm2/m"),
     }
     for key, value in overrides.items():
         if key not in limits:
@@ -336,6 +342,84 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
                 nominal_cover_mm=25,
                 link_diameter_mm=8,
                 method_evidence=method_evidence("beam"),
+            )
+
+    def test_beam_shear_link_diameter_recalculates_spacing_and_quantity(self):
+        common = {
+            "member_family": "beam",
+            "required_transverse_area_mm2_per_m": 1500,
+            "transverse_leg_count": 2,
+            "cross_tie_count": 0,
+            "bar_mark": "BL1",
+            "zone_id": "B1-SHEAR-END-1",
+            "zone_type": "support_shear_zone",
+            "zone_start_mm": 0,
+            "zone_end_mm": 4000,
+            "member_length_mm": 5000,
+            "section_width_mm": 300,
+            "section_depth_mm": 600,
+            "nominal_cover_mm": 25,
+            "method_evidence": method_evidence("beam"),
+        }
+        links_16 = select_transverse_reinforcement(
+            selected_bar_diameter_mm=16, **common
+        )
+        links_12 = select_transverse_reinforcement(
+            selected_bar_diameter_mm=12, **common
+        )
+        self.assertEqual(links_16["result_link_group"]["link_type"], "shear_link")
+        self.assertEqual(links_12["result_link_group"]["link_type"], "shear_link")
+        self.assertEqual(links_16["result_link_group"]["tie_shape"], "rectangular_closed")
+        self.assertGreater(links_12["result_link_group"]["quantity"], links_16["result_link_group"]["quantity"])
+        self.assertLess(links_12["spacing_mm"], links_16["spacing_mm"])
+        self.assertGreaterEqual(links_12["provided_transverse_area_mm2_per_m"], 1500)
+        self.assertEqual(len(links_12["tie_centerline_path_mm"]), 5)
+        self.assertEqual(len(links_12["station_positions_mm"]), links_12["result_link_group"]["quantity"])
+        self.assertFalse(links_12["native_mutation_permitted"])
+
+    def test_column_tie_selector_preserves_cross_tie_and_zone_geometry(self):
+        result = select_transverse_reinforcement(
+            member_family="column",
+            required_transverse_area_mm2_per_m=1500,
+            selected_bar_diameter_mm=12,
+            transverse_leg_count=4,
+            cross_tie_count=2,
+            bar_mark="CT1",
+            zone_id="C1-END-1",
+            zone_type="end_confinement",
+            zone_start_mm=0,
+            zone_end_mm=600,
+            member_length_mm=3000,
+            section_width_mm=300,
+            section_depth_mm=450,
+            nominal_cover_mm=25,
+            method_evidence=method_evidence("column"),
+        )
+        group = result["result_link_group"]
+        self.assertEqual(group["link_type"], "column_tie")
+        self.assertEqual(group["cross_tie_count"], 2)
+        self.assertEqual(group["transverse_leg_count"], 4)
+        self.assertEqual(group["zone"], "C1-END-1")
+        self.assertGreaterEqual(result["provided_transverse_area_mm2_per_m"], 1500)
+
+    def test_transverse_selector_rejects_spacing_outside_verified_method_limits(self):
+        with self.assertRaisesRegex(ReinforcementSelectionError, "below the verified minimum"):
+            select_transverse_reinforcement(
+                member_family="beam",
+                required_transverse_area_mm2_per_m=8000,
+                selected_bar_diameter_mm=16,
+                transverse_leg_count=2,
+                cross_tie_count=0,
+                bar_mark="BL1",
+                zone_id="B1-SHEAR-END-1",
+                zone_type="support_shear_zone",
+                zone_start_mm=0,
+                zone_end_mm=4000,
+                member_length_mm=5000,
+                section_width_mm=300,
+                section_depth_mm=600,
+                nominal_cover_mm=25,
+                method_evidence=method_evidence("beam", maximum_transverse_steel_area_mm2_per_m=10000),
             )
 
     def test_method_pack_must_be_present_in_verified_nextai_registry(self):
