@@ -3565,6 +3565,9 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
         bool HasConfirmedWindowException(string roomId, string roomName)
         {
+            bool multiStoreyExceptionScope =
+                _brief.TryGetValue("level_room_programs", out JsonElement configuredLevels) &&
+                configuredLevels.ValueKind == JsonValueKind.Array;
             if (_brief.TryGetValue("window_exceptions", out JsonElement approvedExceptions) &&
                 approvedExceptions.ValueKind == JsonValueKind.Array)
             {
@@ -3584,9 +3587,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                         reasonNode.ValueKind == JsonValueKind.String ? reasonNode.GetString()?.Trim() ?? "" : "";
                     string basis = exception.TryGetProperty("ventilation_or_daylight_basis_reference", out JsonElement basisNode) &&
                         basisNode.ValueKind == JsonValueKind.String ? basisNode.GetString()?.Trim() ?? "" : "";
-                    bool multiStorey = _brief.TryGetValue("level_room_programs", out JsonElement levelPrograms) &&
-                        levelPrograms.ValueKind == JsonValueKind.Array;
-                    if ((matchesId || (!multiStorey && matchesName)) && approved &&
+                    if ((matchesId || (!multiStoreyExceptionScope && matchesName)) && approved &&
                         reason.Length >= 8 && basis.Length >= 3)
                         return true;
                 }
@@ -3594,7 +3595,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
             if (_brief.TryGetValue("room_program", out JsonElement program) &&
                 program.ValueKind == JsonValueKind.Array &&
-                program.EnumerateArray().Any(item => IsConfirmedExceptionFor(item, roomId, roomName, requireStableRoomId: false)))
+                program.EnumerateArray().Any(item => IsConfirmedExceptionFor(item, roomId, roomName, requireStableRoomId: multiStoreyExceptionScope)))
                 return true;
 
             if (_brief.TryGetValue("level_room_programs", out JsonElement levels) &&
