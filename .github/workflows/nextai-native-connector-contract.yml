@@ -807,10 +807,12 @@ jobs:
               $slabClassifierResponses[4].result.structuredContent.native_mutation_permitted -ne $false) {
             throw "Slab panel with an opening was not blocked by the v1 classifier."
           }
+          $unknownSupportResult = $slabClassifierResponses[5].result.structuredContent
           if ($slabClassifierResponses[5].id -ne 55 -or
-              $slabClassifierResponses[5].result.structuredContent.classification_status -ne "requires_clarification" -or
-              $slabClassifierResponses[5].result.structuredContent.native_mutation_permitted -ne $false) {
-            throw "Slab panel with an unknown support edge did not request clarification."
+              $unknownSupportResult.classification_status -ne "requires_clarification" -or
+              $unknownSupportResult.native_mutation_permitted -ne $false) {
+            throw ("Slab panel with an unknown support edge did not request clarification. " +
+              ($unknownSupportResult | ConvertTo-Json -Depth 20 -Compress))
           }
           if ($twoWayResult.numerical_design_values_generated -ne $false -or
               $twoWayResult.code_compliance_certified -ne $false -or
