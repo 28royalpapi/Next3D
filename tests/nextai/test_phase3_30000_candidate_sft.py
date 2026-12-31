@@ -183,7 +183,10 @@ class Phase3ThirtyThousandCandidateSftTests(unittest.TestCase):
         self.assertIn("specific clarification question", prompt)
 
     def test_mechanical_part_prompt_limits_part_modelling_to_autocad_and_freecad(self):
-        prompt = build_candidate_prompt(record_fixture("mechanical_component_assembly"))
+        record = record_fixture("mechanical_component_assembly")
+        record["host"] = "freecad"
+        record["host_capability_catalogue"]["application"] = "FreeCAD"
+        prompt = build_candidate_prompt(record)
         self.assertIn("Mechanical part/assembly machining geometry is in AutoCAD and FreeCAD only", prompt)
         self.assertIn("controlled_mechanical_part_seed", prompt)
 
