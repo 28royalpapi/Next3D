@@ -242,6 +242,7 @@ public static class FloorPlanBuilder
         Database db = document.Database;
         var created = new List<ObjectId>();
         var replaced = new List<ObjectId>();
+        string documentRevisionSha256 = string.Empty;
         List<string> replacementHandles = replaceObjectHandles?.ToList() ?? new List<string>();
         if (replacementHandles.Count > 5000)
             throw new ArgumentException("A floor-plan replacement cannot erase more than 5,000 receipt-bound objects.");
@@ -376,6 +377,33 @@ public static class FloorPlanBuilder
                         entity.TransformBy(placement);
                     }
                 }
+                if (created.Count == 0)
+                    throw new InvalidOperationException("AutoCAD generated no native floor-plan entities; the transaction will be aborted.");
+                if (replaced.Count != replacementHandles.Count)
+                    throw new InvalidOperationException("AutoCAD did not replace the complete receipt-bound floor-plan entity set.");
+                string[] expectedReplacedHandles = replacementHandles
+                    .OrderBy(handle => handle, StringComparer.OrdinalIgnoreCase).ToArray();
+                string[] actualReplacedHandles = replaced.Select(id => id.Handle.ToString())
+                    .OrderBy(handle => handle, StringComparer.OrdinalIgnoreCase).ToArray();
+                if (!expectedReplacedHandles.SequenceEqual(actualReplacedHandles, StringComparer.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("The AutoCAD transaction did not erase the exact approved prior entity set.");
+
+                foreach (ObjectId id in created)
+                {
+                    if (id.IsNull || id.IsErased ||
+                        tr.GetObject(id, OpenMode.ForRead, false) is not Entity createdEntity ||
+                        createdEntity.OwnerId != modelSpace.ObjectId)
+                        throw new InvalidOperationException("A newly created floor-plan object failed same-transaction ModelSpace read-back.");
+                }
+                foreach (ObjectId id in replaced)
+                {
+                    if (!id.IsErased)
+                        throw new InvalidOperationException("A prior receipt-bound floor-plan entity remained unerased before commit.");
+                }
+
+                documentRevisionSha256 = AutoCADNativeToolDispatcher.ComputeModelSpaceRevisionSha256(document, tr);
+                if (documentRevisionSha256.Length != 64)
+                    throw new InvalidOperationException("AutoCAD failed to compute the same-transaction ModelSpace revision hash.");
                 tr.Commit();
             }
             catch
@@ -396,6 +424,8 @@ public static class FloorPlanBuilder
             ["created_object_count"] = created.Count,
             ["created_object_ids"] = created.Select(id => id.Handle.ToString()).ToArray(),
             ["replaced_object_ids"] = replaced.Select(id => id.Handle.ToString()).ToArray(),
+            ["document_revision_sha256"] = documentRevisionSha256,
+            ["document_revision_scope"] = "active_model_space_entity_inventory_and_supported_geometry",
             ["room_count"] = spec.Rooms.Count,
             ["room_areas_m2"] = nativeRoomAreas,
             ["native_net_room_areas_m2"] = nativeRoomAreas,

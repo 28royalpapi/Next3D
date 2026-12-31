@@ -26,7 +26,7 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
     def test_freecad_builder_uses_native_arch_wall_space_and_building_part(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
         for token in ("Arch.makeWall", "Arch.makeSpace", "Arch.makeBuildingPart", "Draft.make_text", "Draft.make_dimension",
-                      "Layout area:", "NextAIAllocatedAreaM2", "rectangular_space_allocation_area_not_native_net_area"):
+                      "Layout area (allocated):", "Native clear-face area:", "NextAIAllocatedAreaM2", "rectangular_space_allocation_area_not_native_net_area"):
             self.assertIn(token, source)
         for token in ("doc.openTransaction", "doc.commitTransaction", "doc.abortTransaction"):
             self.assertIn(token, source)
@@ -209,6 +209,12 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         self.assertIn('oldEntity.Erase()', builder)
         self.assertIn('replaced_object_ids', builder)
         self.assertIn('tr.Abort()', builder)
+        self.assertIn('expectedReplacedHandles.SequenceEqual(actualReplacedHandles', builder)
+        self.assertIn('same-transaction ModelSpace read-back', builder)
+        self.assertIn('AutoCADNativeToolDispatcher.ComputeModelSpaceRevisionSha256(document, tr)', builder)
+        self.assertIn('document_revision_sha256', builder)
+        self.assertIn('ComputeModelSpaceRevisionSha256(Document document, Transaction transaction)', dispatcher)
+        self.assertIn('ReadString(builderDocument.RootElement, "document_revision_sha256")', dispatcher)
         self.assertIn('DescribeTool("autocad.apply_floor_plan_edit"', dispatcher)
 
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):

@@ -1717,11 +1717,7 @@ internal static class AutoCADNativeToolDispatcher
                 .EnumerateArray().Select(item => item.ToString()).ToArray();
             string[] replacedIds = builderDocument.RootElement.GetProperty("replaced_object_ids")
                 .EnumerateArray().Select(item => item.ToString()).ToArray();
-            if (newIds.Length == 0 || !oldIds.OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
-                .SequenceEqual(replacedIds.OrderBy(value => value, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase))
-                throw new InvalidOperationException("The AutoCAD replacement receipt does not match the exact prior and newly created object sets.");
-            document.Editor.Regen();
-            string afterRevision = ComputeModelSpaceRevisionSha256(document);
+            string afterRevision = ReadString(builderDocument.RootElement, "document_revision_sha256");
             string transactionId = operationId.Length > 0 ? operationId : Guid.NewGuid().ToString("N");
             return JsonSerializer.Serialize(new
             {
@@ -1862,19 +1858,25 @@ internal static class AutoCADNativeToolDispatcher
 
     private static string ComputeModelSpaceRevisionSha256(Document document)
     {
+        using Transaction transaction = document.Database.TransactionManager.StartTransaction();
+        string revision = ComputeModelSpaceRevisionSha256(document, transaction);
+        transaction.Commit();
+        return revision;
+    }
+
+    internal static string ComputeModelSpaceRevisionSha256(Document document, Transaction transaction)
+    {
         Database database = document.Database;
         var records = new List<(string Handle, Dictionary<string, object?> Record)>();
-        using (Transaction transaction = database.TransactionManager.StartTransaction())
-        {
-            BlockTable blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
-            BlockTableRecord modelSpace = (BlockTableRecord)transaction.GetObject(
-                blockTable[BlockTableRecord.ModelSpace], OpenMode.ForRead);
-            foreach (ObjectId id in modelSpace)
+        BlockTable blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
+        BlockTableRecord modelSpace = (BlockTableRecord)transaction.GetObject(
+            blockTable[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+        foreach (ObjectId id in modelSpace)
             {
-                if (transaction.GetObject(id, OpenMode.ForRead, false) is not Entity entity || entity.IsErased)
+            if (transaction.GetObject(id, OpenMode.ForRead, false) is not Entity entity || entity.IsErased)
                     continue;
-                Extents3d extents = entity.GeometricExtents;
-                var record = new Dictionary<string, object?>
+            Extents3d extents = entity.GeometricExtents;
+            var record = new Dictionary<string, object?>
                 {
                     ["handle"] = entity.Handle.ToString(),
                     ["dxf_name"] = entity.GetRXClass()?.DxfName ?? entity.GetType().FullName ?? "unknown",
@@ -1885,7 +1887,7 @@ internal static class AutoCADNativeToolDispatcher
                         Math.Round(extents.MaxPoint.X, 9), Math.Round(extents.MaxPoint.Y, 9), Math.Round(extents.MaxPoint.Z, 9)
                     }
                 };
-                switch (entity)
+            switch (entity)
                 {
                     case Line line:
                         record["geometry"] = new[]
@@ -1947,9 +1949,7 @@ internal static class AutoCADNativeToolDispatcher
                         };
                         break;
                 }
-                records.Add((entity.Handle.ToString(), record));
-            }
-            transaction.Commit();
+            records.Add((entity.Handle.ToString(), record));
         }
 
         var snapshot = new
