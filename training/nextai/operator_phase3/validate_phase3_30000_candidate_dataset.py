@@ -250,6 +250,12 @@ def _validate_architectural_edits(record: dict[str, Any]) -> set[str]:
         operations.add(kind)
         if not task.get("before_state_sha256") or not task.get("source_location"):
             _fail(record["record_id"] + ": architectural edit must bind existing before-state and source location")
+        if len(str(task["before_state_sha256"])) != 64:
+            _fail(record["record_id"] + ": architectural edit before-state SHA-256 must contain 64 hex characters")
+        try:
+            int(task["before_state_sha256"], 16)
+        except ValueError:
+            _fail(record["record_id"] + ": architectural edit before-state SHA-256 is not hexadecimal")
         preserved = task.get("preserve_element_ids")
         if not isinstance(preserved, list) or not preserved or target in preserved or len(preserved) != len(set(preserved)):
             _fail(record["record_id"] + ": edit must name unaffected elements that must remain unchanged")
@@ -271,6 +277,10 @@ def _validate_design_parameters(record: dict[str, Any], item: dict[str, Any], fi
         if status == "source_confirmed":
             if parameter.get("value") is None or not parameter.get("units"):
                 _fail(record["record_id"] + ": source-confirmed design parameter needs an exact value and units")
+            if name in {"diameter", "slope"}:
+                value = parameter["value"]
+                if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
+                    _fail(record["record_id"] + ": pipe diameter/slope must be a positive source-confirmed numeric value")
             for key in ("source_sheet_id", "source_location", "source_reference", "source_sha256"):
                 if not parameter.get(key):
                     _fail(record["record_id"] + ": numeric/design parameter is missing source evidence " + key)
@@ -280,6 +290,9 @@ def _validate_design_parameters(record: dict[str, Any], item: dict[str, Any], fi
                 int(parameter["source_sha256"], 16)
             except ValueError:
                 _fail(record["record_id"] + ": design parameter source SHA-256 is not hexadecimal")
+            known_source_hashes = {image["sha256"] for image in record["reference_images"]}
+            if parameter["source_sha256"] not in known_source_hashes:
+                _fail(record["record_id"] + ": design parameter evidence hash is not present in the reviewed source image bundle")
         elif status == "requires_clarification":
             unresolved = True
             if parameter.get("value") is not None or not parameter.get("clarification_question"):
@@ -346,6 +359,12 @@ def _validate_edit_recovery(record: dict[str, Any]) -> None:
         _fail(record["record_id"] + ": edit_recovery contract is required")
     if not contract.get("target_element_id") or not contract.get("observed_host_state_sha256"):
         _fail(record["record_id"] + ": recovery plan must bind target element to observed host state")
+    if len(str(contract["observed_host_state_sha256"])) != 64:
+        _fail(record["record_id"] + ": observed host state SHA-256 must contain 64 hex characters")
+    try:
+        int(contract["observed_host_state_sha256"], 16)
+    except ValueError:
+        _fail(record["record_id"] + ": observed host state SHA-256 is not hexadecimal")
     if contract.get("operation") not in {"modify", "move", "resize", "delete", "restore"}:
         _fail(record["record_id"] + ": edit recovery operation is unsupported")
     for key in ("precondition_checks", "rollback_steps", "postcondition_checks"):
