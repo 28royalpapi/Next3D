@@ -125,6 +125,7 @@ internal static class EngineeringPlaybookCatalog
             if (!string.IsNullOrWhiteSpace(expectedTitle) &&
                 !expectedTitle.Contains("Project-selected", StringComparison.OrdinalIgnoreCase) &&
                 !expectedTitle.Contains("National implementation", StringComparison.OrdinalIgnoreCase) &&
+                !expectedTitle.Contains("Project/authority-selected", StringComparison.OrdinalIgnoreCase) &&
                 standardTitle != expectedTitle)
                 errors.Add("design_basis.standard_title must match the selected Next3D code profile.");
             if (string.IsNullOrWhiteSpace(standardTitle))
