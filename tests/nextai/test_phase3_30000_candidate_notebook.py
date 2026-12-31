@@ -97,8 +97,8 @@ class Phase3ThirtyThousandCandidateNotebookTests(unittest.TestCase):
         self.assertFalse(metadata["enable_gpu"])
         self.assertTrue(metadata["is_private"])
         self.assertEqual(preflight["metadata"]["kernelspec"]["name"], "python3")
-        self.assertIn("14bab8fcfe775535fdb7735ccf10757134e21564", sources[3])
         sources = [source(cell) for cell in preflight["cells"]]
+        self.assertIn("14bab8fcfe775535fdb7735ccf10757134e21564", sources[3])
         all_cells = "\\n".join(sources)
         self.assertIn("training_submission_allowed': False", all_cells)
         self.assertIn("'gpu_training_started': False", all_cells)
