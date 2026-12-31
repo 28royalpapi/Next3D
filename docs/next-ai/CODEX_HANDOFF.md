@@ -1188,3 +1188,8 @@ Latest implementation commits include:
 - Revit continues to derive room area from bounded native Room.Area and now places an explicit view-specific TextNote containing that measured m² value for each room, independently of whether the loaded Room Tag family includes an Area field. The operation returns the annotation element IDs and identifies native bounded-room area as the basis.
 - Updated source-contract checks cover all three native host implementations. Windows compile and adapter syntax workflows must pass before this is considered integrated; no GUI save-close-reopen acceptance is claimed.
 - Also aligned the method-pack negative-test diagnostic assertion with the validator's actual stable phrase; no calculation admission rule was weakened.
+
+
+## 31 December 2026 — Revit area-note fallback text correction
+
+- Changed the no-Room-Tag fallback to a single-line `Room name — AREA: xx.xx m²` note. This avoids rendering a literal backslash sequence and keeps the room identifier visible when no Room Tag family is loaded.

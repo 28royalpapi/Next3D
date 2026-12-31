@@ -254,7 +254,7 @@ public static class FloorPlanBuilder
                     string areaText = areaM2.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
                     string noteText = hasRoomTagType
                         ? $"AREA: {areaText} m²"
-                        : $"{roomSpec.Name}\\nAREA: {areaText} m²";
+                        : $"{roomSpec.Name} — AREA: {areaText} m²";
                     double cx = ToInternal(spec.OffsetXMm + roomSpec.XMm + roomSpec.WidthMm / 2.0);
                     double cy = ToInternal(spec.OffsetYMm + roomSpec.YMm + roomSpec.DepthMm / 2.0);
                     double offsetMm = Math.Min(250.0, Math.Max(100.0, roomSpec.DepthMm * 0.12));
