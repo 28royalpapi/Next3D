@@ -86,6 +86,21 @@ def validate_structural_calculation_result(
             expected[key] = calculation
 
     observed: dict[tuple[str, str], dict[str, Any]] = {}
+    expected_bar_specs: dict[str, dict[str, Any]] = {}
+
+    def register_expected_bar(element_id: str, group: dict[str, Any], allowed_types: set[str]) -> None:
+        mark = str(group.get("bar_mark") or "")
+        if not mark:
+            _fail("reinforcement group is missing its bar mark for " + element_id)
+        if mark in expected_bar_specs:
+            _fail("duplicate reinforcement bar mark across member groups: " + mark)
+        expected_bar_specs[mark] = {
+            "element_id": element_id,
+            "diameter_mm": float(group["bar_diameter_mm"]),
+            "quantity": int(group["quantity"]),
+            "allowed_bbs_types": sorted(allowed_types),
+        }
+
     for member in result["member_results"]:
         key = (member["calculation_id"], member["element_id"])
         if key not in expected:
@@ -152,6 +167,24 @@ def validate_structural_calculation_result(
             main_bars = detail["main_bar_groups"]
             distribution_bars = detail["distribution_bar_groups"]
             links = detail["shear_link_tie_groups"]
+            for group in main_bars:
+                face = str(group["face"])
+                register_expected_bar(
+                    member["element_id"], group,
+                    {"top", "main"} if face == "top" else
+                    {"bottom", "main"} if face == "bottom" else
+                    {"main", "other"},
+                )
+            for group in distribution_bars:
+                register_expected_bar(member["element_id"], group, {"distribution"})
+            for group in links:
+                link_type = str(group["link_type"])
+                register_expected_bar(
+                    member["element_id"], group,
+                    {"stirrup", "link"} if link_type in {"stirrup", "shear_link"} else
+                    {"tie", "link"} if link_type in {"column_tie", "confinement_link"} else
+                    {"link", "other"},
+                )
             if element_type in {"beam", "column"} and not main_bars:
                 _fail("main reinforcement bars are missing for " + member["element_id"])
             if element_type == "beam":
@@ -178,6 +211,7 @@ def validate_structural_calculation_result(
         _fail("external result omits requested structural members: " + ", ".join(f"{a}/{b}" for a, b in sorted(missing)))
 
     bar_marks: set[str] = set()
+    observed_bbs: dict[str, dict[str, Any]] = {}
     known_elements = set(elements)
     for bar in result["drawing_package"]["bar_bending_schedule"]:
         if bar["element_id"] not in known_elements:
@@ -185,13 +219,35 @@ def validate_structural_calculation_result(
         if bar["bar_mark"] in bar_marks:
             _fail("bar-bending schedule contains duplicate bar marks")
         bar_marks.add(bar["bar_mark"])
+        observed_bbs[bar["bar_mark"]] = bar
+
+    expected_marks = set(expected_bar_specs)
+    missing_bbs_marks = expected_marks - set(observed_bbs)
+    if missing_bbs_marks:
+        _fail("bar-bending schedule omits reinforcement bar marks: " + ", ".join(sorted(missing_bbs_marks)))
+    unreferenced_bbs_marks = set(observed_bbs) - expected_marks
+    if unreferenced_bbs_marks:
+        _fail("bar-bending schedule contains marks absent from member reinforcement groups: " + ", ".join(sorted(unreferenced_bbs_marks)))
+    for mark, spec in expected_bar_specs.items():
+        bar = observed_bbs[mark]
+        if bar["element_id"] != spec["element_id"]:
+            _fail("bar-bending schedule element binding differs from reinforcement group for " + mark)
+        if abs(float(bar["diameter_mm"]) - spec["diameter_mm"]) > 1e-6:
+            _fail("bar-bending schedule diameter differs from reinforcement group for " + mark)
+        if int(bar["quantity"]) != spec["quantity"]:
+            _fail("bar-bending schedule quantity differs from reinforcement group for " + mark)
+        if bar["bar_type"] not in spec["allowed_bbs_types"]:
+            _fail("bar-bending schedule bar_type conflicts with reinforcement group for " + mark)
 
     required_sheets = {
         "structural_foundation_plan",
         "structural_column_layout",
         "structural_beam_framing_plan",
         "structural_slab_layout",
+        "structural_reinforcement_details",
         "structural_sections_and_details",
+        "structural_bar_bending_schedule",
+        "structural_general_notes",
     }
     sheet_register = result["drawing_package"]["sheet_register"]
     sheet_status = {item["sheet_type"]: item for item in sheet_register}
