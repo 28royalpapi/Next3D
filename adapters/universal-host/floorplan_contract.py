@@ -571,7 +571,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             or (wall == "west" and abs(edge_coordinate) <= 1e-6)
             or (wall == "east" and abs(edge_coordinate - width) <= 1e-6)
         )
-        requested_destination = str(opening.get("destination_room_id", "")).strip()
+        requested_destination = str(opening.get("destination_room_id") or "").strip()
         placement_context = str(opening.get("placement_context", "")).strip().casefold()
 
         if at_exterior_envelope:

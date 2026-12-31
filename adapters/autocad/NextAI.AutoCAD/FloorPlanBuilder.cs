@@ -239,6 +239,8 @@ public static class FloorPlanBuilder
 
         Database db = document.Database;
         var created = new List<ObjectId>();
+        var nativeRoomAreas = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var roomAreaMeasurements = new List<Dictionary<string, object>>();
         using (document.LockDocument())
         using (Transaction tr = db.TransactionManager.StartTransaction())
         {
@@ -254,9 +256,6 @@ public static class FloorPlanBuilder
                 LayerTableRecord areaLayerRecord = (LayerTableRecord)tr.GetObject(
                     roomAreaBoundaryLayer, OpenMode.ForWrite);
                 areaLayerRecord.IsPlottable = false;
-
-                var nativeRoomAreas = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-                var roomAreaMeasurements = new List<Dictionary<string, object>>();
 
                 BlockTable blockTable = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                 BlockTableRecord modelSpace = (BlockTableRecord)tr.GetObject(

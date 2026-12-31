@@ -99,6 +99,22 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
 
 
 
+    def test_null_destination_room_id_is_treated_as_no_destination_for_exterior_window(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
+            "entry_room_id": "living",
+            "entry_side": "south",
+            "room_program": [{"id": "living", "name": "Living Room", "target_area_m2": 100}],
+            "openings": [],
+        })
+        self.assertIn(result["status"], {"PASS", "CONCEPT_LAYOUT_REQUIRES_REVIEW"})
+        windows = [
+            opening for opening in result["native_floor_plan_contract"]["openings"]
+            if opening["kind"] == "window"
+        ]
+        self.assertEqual(len(windows), 1)
+        self.assertIsNone(windows[0]["destination_room_id"])
+
     def test_automatic_windows_are_placed_only_on_measured_exterior_walls(self):
         result = solve_floorplan({
             "floor_plate": {"width_mm": 10000, "depth_mm": 10000},

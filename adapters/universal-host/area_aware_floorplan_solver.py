@@ -105,6 +105,13 @@ def _reserve_aspect(name: str) -> float | None:
 def _make_dimensions(area_m2: float, aspect: float, max_width: float, max_depth: float,
                      minimum_width: float = 0.0, minimum_depth: float = 0.0) -> tuple[float, float]:
     area_mm2 = area_m2 * 1_000_000.0
+    # A room whose measured target is the entire gross floor plate has no
+    # competing room/reserve geometry. Preserve the envelope dimensions rather
+    # than rejecting it because a preferred aspect ratio cannot fit.
+    floorplate_area_mm2 = max_width * max_depth
+    if abs(area_mm2 - floorplate_area_mm2) <= max(1.0, floorplate_area_mm2 * 1e-9):
+        if max_width + EPSILON_MM >= minimum_width and max_depth + EPSILON_MM >= minimum_depth:
+            return max_width, max_depth
     width = math.sqrt(area_mm2 * aspect)
     depth = area_mm2 / width
     options = [(width, depth), (depth, width)]
