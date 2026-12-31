@@ -679,6 +679,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                   "width_mm": { "type": "number", "minimum": 300, "maximum": 4000 },
                   "height_mm": { "type": "number", "minimum": 300, "maximum": 10000 },
                   "sill_height_mm": { "type": "number", "minimum": 0, "maximum": 10000 },
+                  "privacy_strategy": { "enum": ["high_sill", "obscure_glazing", "high_sill_and_obscure_glazing", "external_privacy_screen"] },
                   "dimension_status": { "enum": ["proposed", "confirmed"] }
                 },
                 "required": ["id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm"],
@@ -696,6 +697,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                       "id": { "type": "string", "minLength": 1, "maxLength": 100 },
                       "name": { "type": "string", "minLength": 1, "maxLength": 100 },
                       "space_type": { "type": "string", "minLength": 1, "maxLength": 40 },
+                      "window_exception": { "anyOf": [windowExceptionSchema, { "type": "null" }] },
                       "is_entry": { "type": "boolean" },
                       "adjacent_to": { "type": "array", "uniqueItems": true, "maxItems": 500, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
                       "target_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
@@ -1127,6 +1129,18 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             required = new[] { "x_axes", "y_axes" },
             additionalProperties = false
         };
+        var windowExceptionSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                explicit_user_approval = new { type = "boolean", @enum = new[] { true } },
+                reason = new { type = "string", minLength = 8, maxLength = 1000 },
+                ventilation_or_daylight_basis_reference = new { type = "string", minLength = 3, maxLength = 200 }
+            },
+            required = new[] { "explicit_user_approval", "reason", "ventilation_or_daylight_basis_reference" },
+            additionalProperties = false
+        };
         var roomSchema = new
         {
             type = "object",
@@ -1138,6 +1152,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 grid_ref = nullableGridRefSchema,
                 dimension_status = new { type = "string", @enum = new[] { "proposed" } },
                 space_type = new { type = "string", maxLength = 40 },
+                window_exception = new { anyOf = new object[] { windowExceptionSchema, new { type = "null" } } },
                 adjacent_to = new { type = "array", uniqueItems = true, items = new { type = "string", minLength = 1, maxLength = 100 } },
                 is_entry = new { type = "boolean" },
                 target_area_m2 = new { type = "number", exclusiveMinimum = 0 },
@@ -1197,6 +1212,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                             width_mm = new { type = "number", minimum = 300, maximum = 4000 },
                             height_mm = new { type = "number", minimum = 300, maximum = 10000 },
                             sill_height_mm = new { type = "number", minimum = 0, maximum = 10000 },
+                            privacy_strategy = new { @enum = new[] { "high_sill", "obscure_glazing", "high_sill_and_obscure_glazing", "external_privacy_screen" } },
                             dimension_status = new { @enum = new[] { "proposed", "confirmed" } }
                         },
                         required = new[] { "id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm" },
@@ -1252,6 +1268,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                             width_mm = new { type = "number", minimum = 300, maximum = 4000 },
                             height_mm = new { type = "number", minimum = 300, maximum = 10000 },
                             sill_height_mm = new { type = "number", minimum = 0, maximum = 10000 },
+                            privacy_strategy = new { @enum = new[] { "high_sill", "obscure_glazing", "high_sill_and_obscure_glazing", "external_privacy_screen" } },
                             dimension_status = new { @enum = new[] { "proposed", "confirmed" } }
                         },
                         required = new[] { "id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm" },
