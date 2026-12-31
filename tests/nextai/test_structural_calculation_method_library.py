@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import unittest
 from pathlib import Path
@@ -18,6 +19,39 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
         self.schema = json.loads(
             (PHASE3 / "structural_calculation_method_pack.v1.schema.json").read_text(encoding="utf-8")
         )
+
+    def _synthetic_evidence(self, pack):
+        source_bytes = {"SRC-TEST": b"TEST FIXTURE ONLY: not a published engineering standard"}
+        engine_bytes = b"TEST FIXTURE ONLY: synthetic result generator, not a design engine"
+        result_bytes = json.dumps({
+            "example_id": "EXAMPLE-TEST-ONLY",
+            "engine": "synthetic-test-harness-not-engineering-software",
+            "engine_version": "test-only",
+            "result_values": {"y_test": 1.0},
+            "units": {"y_test": "1"},
+        }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        verification_bytes = b"TEST FIXTURE ONLY: no independent engineering verification performed"
+        review_bytes = b"TEST FIXTURE ONLY: no engineer reviewed or approved any method"
+        pack["source_documents"][0]["source_sha256"] = hashlib.sha256(source_bytes["SRC-TEST"]).hexdigest()
+        example = pack["verification_examples"][0]
+        example["engine_sha256"] = hashlib.sha256(engine_bytes).hexdigest()
+        example["independent_result_sha256"] = hashlib.sha256(result_bytes).hexdigest()
+        example["verification_artifact_sha256"] = hashlib.sha256(verification_bytes).hexdigest()
+        pack["independent_review"]["review_artifact_sha256"] = hashlib.sha256(review_bytes).hexdigest()
+        evidence_bytes = {
+            "independent_engine:EXAMPLE-TEST-ONLY": engine_bytes,
+            "independent_result:EXAMPLE-TEST-ONLY": result_bytes,
+            "verification:EXAMPLE-TEST-ONLY": verification_bytes,
+            "independent_review": review_bytes,
+        }
+        return source_bytes, evidence_bytes
+
+    def _validate_synthetic(self, pack):
+        import sys
+        sys.path.insert(0, str(PHASE3))
+        from validate_structural_method_pack import validate_structural_method_pack
+        source_bytes, evidence_bytes = self._synthetic_evidence(pack)
+        return validate_structural_method_pack(pack, source_bytes, evidence_bytes)
 
     def test_method_pack_schema_is_valid_draft_2020_12(self):
         Draft202012Validator.check_schema(self.schema)
@@ -191,10 +225,7 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
         return pack
 
     def test_synthetic_fixture_passes_cross_reference_and_provenance_gate(self):
-        import sys
-        sys.path.insert(0, str(PHASE3))
-        from validate_structural_method_pack import validate_structural_method_pack
-        receipt = validate_structural_method_pack(self._synthetic_test_pack())
+        receipt = self._validate_synthetic(self._synthetic_test_pack())
         self.assertEqual(receipt["status"], "VERIFIED_METHOD_PACK")
         self.assertEqual(receipt["member_family"], "column")
         self.assertFalse(receipt["native_mutation_permitted"])
@@ -206,71 +237,80 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
         pack = self._synthetic_test_pack()
         pack["code_basis"]["edition"] = "BS EN 1992-1-1:2023"
         with self.assertRaisesRegex(ValueError, "edition"):
-            validate_structural_method_pack(pack)
+            self._validate_synthetic(pack)
 
     def test_unknown_equation_reference_is_rejected(self):
-        import sys
-        sys.path.insert(0, str(PHASE3))
-        from validate_structural_method_pack import validate_structural_method_pack
         pack = self._synthetic_test_pack()
         pack["calculation_steps"][0]["equation_id"] = "MODEL-INVENTED-EQUATION"
         with self.assertRaisesRegex(ValueError, "unknown equation"):
-            validate_structural_method_pack(pack)
+            self._validate_synthetic(pack)
 
     def test_unlinked_table_or_clause_reference_is_rejected(self):
-        import sys
-        sys.path.insert(0, str(PHASE3))
-        from validate_structural_method_pack import validate_structural_method_pack
         pack = self._synthetic_test_pack()
         pack["tables"][0]["method_reference_id"] = "UNKNOWN-CLAUSE"
         with self.assertRaisesRegex(ValueError, "unknown method reference"):
-            validate_structural_method_pack(pack)
+            self._validate_synthetic(pack)
 
     def test_input_range_must_be_bounded_or_explicitly_enumerated(self):
-        import sys
-        sys.path.insert(0, str(PHASE3))
-        from validate_structural_method_pack import validate_structural_method_pack
         pack = self._synthetic_test_pack()
         pack["inputs"][0]["minimum"] = None
         pack["inputs"][0]["maximum"] = None
         with self.assertRaisesRegex(ValueError, "permitted range"):
-            validate_structural_method_pack(pack)
+            self._validate_synthetic(pack)
 
     def test_load_combination_may_not_change_code_edition(self):
-        import sys
-        sys.path.insert(0, str(PHASE3))
-        from validate_structural_method_pack import validate_structural_method_pack
         pack = self._synthetic_test_pack()
         pack["load_combinations"][0]["edition"] = "BS EN 1992-1-1:2023"
         with self.assertRaisesRegex(ValueError, "code basis differs"):
-            validate_structural_method_pack(pack)
+            self._validate_synthetic(pack)
 
     def test_calculation_steps_must_be_ordered_and_contiguous(self):
-        import sys
-        sys.path.insert(0, str(PHASE3))
-        from validate_structural_method_pack import validate_structural_method_pack
         pack = self._synthetic_test_pack()
         pack["calculation_steps"][0]["sequence"] = 2
         with self.assertRaisesRegex(ValueError, "contiguous"):
-            validate_structural_method_pack(pack)
+            self._validate_synthetic(pack)
 
     def test_independent_review_must_be_approved_and_hash_bound(self):
-        import sys
-        sys.path.insert(0, str(PHASE3))
-        from validate_structural_method_pack import validate_structural_method_pack
         pack = self._synthetic_test_pack()
         pack["independent_review"]["approval_status"] = "pending"
         with self.assertRaisesRegex(ValueError, "schema failed"):
-            validate_structural_method_pack(pack)
+            self._validate_synthetic(pack)
 
     def test_reinforcement_contract_must_include_anchorage_laps_and_bar_geometry(self):
+        pack = self._synthetic_test_pack()
+        pack["reinforcement_outputs"]["required_group_fields"].remove("anchorage_requirements")
+        with self.assertRaisesRegex(ValueError, "reinforcement output contract omits"):
+            self._validate_synthetic(pack)
+
+
+    def test_source_hash_is_checked_against_actual_source_file_bytes(self):
         import sys
         sys.path.insert(0, str(PHASE3))
         from validate_structural_method_pack import validate_structural_method_pack
         pack = self._synthetic_test_pack()
-        pack["reinforcement_outputs"]["required_group_fields"].remove("anchorage_requirements")
-        with self.assertRaisesRegex(ValueError, "reinforcement output contract omits"):
-            validate_structural_method_pack(pack)
+        source_bytes, evidence_bytes = self._synthetic_evidence(pack)
+        source_bytes["SRC-TEST"] = b"tampered source"
+        with self.assertRaisesRegex(ValueError, "source document bytes SHA-256 mismatch"):
+            validate_structural_method_pack(pack, source_bytes, evidence_bytes)
+
+    def test_independent_result_value_and_units_are_reconciled_after_hash_check(self):
+        import sys
+        sys.path.insert(0, str(PHASE3))
+        from validate_structural_method_pack import validate_structural_method_pack
+        pack = self._synthetic_test_pack()
+        source_bytes, evidence_bytes = self._synthetic_evidence(pack)
+        changed = {
+            "example_id": "EXAMPLE-TEST-ONLY",
+            "engine": "synthetic-test-harness-not-engineering-software",
+            "engine_version": "test-only",
+            "result_values": {"y_test": 2.0},
+            "units": {"y_test": "kN"},
+        }
+        changed_bytes = json.dumps(changed, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        evidence_bytes["independent_result:EXAMPLE-TEST-ONLY"] = changed_bytes
+        pack["verification_examples"][0]["independent_result_sha256"] = hashlib.sha256(changed_bytes).hexdigest()
+        with self.assertRaisesRegex(ValueError, "does not match expected result"):
+            validate_structural_method_pack(pack, source_bytes, evidence_bytes)
 
 
 if __name__ == "__main__":

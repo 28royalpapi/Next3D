@@ -6,6 +6,7 @@ independent numerical verification and qualified engineer approval.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -30,9 +31,17 @@ def _is_hash(value: Any) -> bool:
 
 def validate_structural_method_pack(
     pack: dict[str, Any],
+    source_document_bytes: dict[str, bytes],
+    evidence_artifact_bytes: dict[str, bytes],
     code_profiles: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Validate a candidate pack and return an admission receipt or raise ValueError."""
+    """Validate pack metadata against the actual source and evidence bytes supplied.
+
+    evidence_artifact_bytes must contain independent_engine:<example_id>,
+    independent_result:<example_id>, verification:<example_id>, and
+    independent_review. Independent results are UTF-8 JSON containing example_id,
+    engine, engine_version, result_values and units.
+    """
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
     errors = sorted(
@@ -69,7 +78,13 @@ def validate_structural_method_pack(
     ) and basis["standard_title"] != expected_title:
         raise ValueError("method pack standard_title conflicts with the selected code profile.")
     jurisdiction_values = profile.get("jurisdiction", [])
-    if jurisdiction_values and "Any" not in jurisdiction_values and basis["jurisdiction"] not in jurisdiction_values:
+    generic_eurocode_jurisdiction = "Project jurisdiction in a Eurocode-adopting country"
+    if (
+        jurisdiction_values
+        and "Any" not in jurisdiction_values
+        and generic_eurocode_jurisdiction not in jurisdiction_values
+        and basis["jurisdiction"] not in jurisdiction_values
+    ):
         raise ValueError("method pack jurisdiction is outside the registered profile.")
     if profile.get("national_annex_required") is True:
         if not _text(basis.get("national_annex_id")) or not _text(basis.get("national_annex_edition")):
@@ -91,6 +106,11 @@ def validate_structural_method_pack(
             raise ValueError("source_document_id values must be unique.")
         if not _is_hash(doc["source_sha256"]):
             raise ValueError("source document SHA-256 must be lowercase hexadecimal.")
+        actual_source_bytes = source_document_bytes.get(doc_id)
+        if not isinstance(actual_source_bytes, bytes) or not actual_source_bytes:
+            raise ValueError("actual source document bytes are required for " + doc_id + ".")
+        if hashlib.sha256(actual_source_bytes).hexdigest() != doc["source_sha256"]:
+            raise ValueError("source document bytes SHA-256 mismatch for " + doc_id + ".")
         docs_by_id[doc_id] = doc
     primary_docs = [d for d in source_docs if d["document_role"] == "primary_standard"]
     if not primary_docs:
@@ -205,6 +225,47 @@ def validate_structural_method_pack(
         if any(item["result_variable"] not in variables for item in example["expected_results"]):
             raise ValueError("verification example expects an undefined result variable.")
 
+        example_id = example["example_id"]
+        engine_bytes = evidence_artifact_bytes.get("independent_engine:" + example_id)
+        result_bytes = evidence_artifact_bytes.get("independent_result:" + example_id)
+        verification_bytes = evidence_artifact_bytes.get("verification:" + example_id)
+        if not isinstance(engine_bytes, bytes) or not engine_bytes:
+            raise ValueError("independent calculation engine bytes/evidence are required for " + example_id + ".")
+        if hashlib.sha256(engine_bytes).hexdigest() != example["engine_sha256"]:
+            raise ValueError("independent calculation engine SHA-256 mismatch for " + example_id + ".")
+        if not isinstance(result_bytes, bytes) or not result_bytes:
+            raise ValueError("actual independent calculation result bytes are required for " + example_id + ".")
+        if hashlib.sha256(result_bytes).hexdigest() != example["independent_result_sha256"]:
+            raise ValueError("independent calculation result SHA-256 mismatch for " + example_id + ".")
+        if not isinstance(verification_bytes, bytes) or not verification_bytes:
+            raise ValueError("independent verification artifact bytes are required for " + example_id + ".")
+        if hashlib.sha256(verification_bytes).hexdigest() != example["verification_artifact_sha256"]:
+            raise ValueError("independent verification artifact SHA-256 mismatch for " + example_id + ".")
+        try:
+            independent_result = json.loads(result_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ValueError("independent result must be UTF-8 JSON for " + example_id + ".") from error
+        if independent_result.get("example_id") != example_id:
+            raise ValueError("independent result example ID mismatch for " + example_id + ".")
+        if (
+            independent_result.get("engine") != example["independent_engine"]
+            or independent_result.get("engine_version") != example["engine_version"]
+        ):
+            raise ValueError("independent result engine identity/version mismatch for " + example_id + ".")
+        result_values = independent_result.get("result_values")
+        result_units = independent_result.get("units")
+        if not isinstance(result_values, dict) or not isinstance(result_units, dict):
+            raise ValueError("independent result must provide result_values and units maps for " + example_id + ".")
+        for expected in example["expected_results"]:
+            variable = expected["result_variable"]
+            actual = result_values.get(variable)
+            if not isinstance(actual, (int, float)) or not math.isfinite(float(actual)):
+                raise ValueError("independent result value is missing/non-finite for " + example_id + "/" + variable + ".")
+            if result_units.get(variable) != expected["unit"]:
+                raise ValueError("independent result unit mismatch for " + example_id + "/" + variable + ".")
+            if abs(float(actual) - float(expected["expected_value"])) > float(expected["acceptance_tolerance"]):
+                raise ValueError("independent result does not match expected result within tolerance for " + example_id + "/" + variable + ".")
+
     required_group_fields = set(pack["reinforcement_outputs"]["required_group_fields"])
     mandatory_fields = {
         "bar_diameter_mm", "face", "direction", "zone", "cover_mm",
@@ -222,6 +283,11 @@ def validate_structural_method_pack(
     review = pack["independent_review"]
     if review["approval_status"] != "approved" or not _is_hash(review["review_artifact_sha256"]):
         raise ValueError("qualified independent engineer review must be approved and hash-bound.")
+    review_bytes = evidence_artifact_bytes.get("independent_review")
+    if not isinstance(review_bytes, bytes) or not review_bytes:
+        raise ValueError("actual independent engineer review artifact bytes are required.")
+    if hashlib.sha256(review_bytes).hexdigest() != review["review_artifact_sha256"]:
+        raise ValueError("independent engineer review artifact SHA-256 mismatch.")
 
     return {
         "status": "VERIFIED_METHOD_PACK",
