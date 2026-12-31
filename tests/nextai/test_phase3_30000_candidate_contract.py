@@ -56,12 +56,13 @@ class Phase3ThirtyThousandCandidateContractTests(unittest.TestCase):
         self.assertTrue((ROOT / candidate_data["candidate_record_schema"]).is_file())
         self.assertTrue((ROOT / candidate_data["candidate_dataset_validator"]).is_file())
         self.assertTrue((ROOT / candidate_data["candidate_manifest_schema"]).is_file())
+        self.assertTrue((ROOT / candidate_data["candidate_sft_manifest_schema"]).is_file())
+        self.assertTrue((ROOT / candidate_data["candidate_sft_builder"]).is_file())
         self.assertTrue((ROOT / structural["transmission_receipt_schema"]).is_file())
         self.assertTrue((ROOT / structural["transmission_receipt_validator"]).is_file())
         self.assertEqual(
             set(receipt["not_yet_implemented_workstreams"]),
             {
-                "candidate_specific_sft_builder_for_all_11_task_families",
                 "candidate_kaggle_notebook_and_resume_receipt",
                 "reviewed_source_records_and_images",
             },
