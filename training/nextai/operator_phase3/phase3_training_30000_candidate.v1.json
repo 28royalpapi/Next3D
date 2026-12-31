@@ -363,11 +363,12 @@
     ],
     "external_calculation_workflow": [
       "NextAI identifies members and collects source-backed spans, supports, loads, materials, levels, code and National Annex.",
-      "NextAI presents a member-specific calculation request to the user; no external transmission until explicit user consent.",
-      "The selected external model performs numerical analysis and returns unit-bearing member actions, checks and reinforcement details.",
-      "NextAI checks response provenance, exact code/edition, provider/model, member coverage, units, requested outputs, check statuses, reinforcement completeness and sheet schedule.",
+      "NextAI presents the exact member-specific request and source data to the user; the request itself permanently keeps data_sharing_consent.not_granted and transmission_permitted=false. No external transmission occurs during training.",
+      "Only after explicit user authorization does the application create a separate authorization/transmission receipt bound to the canonical request hash, source document/sheet hashes, provider/model, authorization artifact hash and authorization timestamp; sent_at must not precede authorized_at.",
+      "The external model performs numerical analysis and returns unit-bearing member actions, checks and reinforcement details; the receipt records the payload hash, provider response hash and normalized-result hash, with received_at after sent_at.",
+      "NextAI rejects any receipt/result mismatch, incomplete member/check/output set, wrong units/code/edition/provider, missing bar quantity, missing reinforcement group or BBS mark mismatch.",
       "An independent qualified engineer must review and approve the exact hashed result package; the model cannot self-approve and NextAI cannot self-approve.",
-      "Only then may NextAI translate reviewed data to proposed AutoCAD/Revit/FreeCAD/BIMCraft native drawing actions; actual execution still needs local approval and host receipts."
+      "Only then may NextAI translate reviewed data to proposed AutoCAD/Revit/FreeCAD/BIMCraft native drawing actions; actual execution still needs local approval, exact live host schemas and host receipts."
     ],
     "local_solver_prohibited": true,
     "local_engineering_certification_prohibited": true,
