@@ -25,6 +25,10 @@ def canonical_sha(value: dict) -> str:
 
 def request_fixture() -> dict:
     return {
+        "request_status": "ready_for_user_consent",
+        "data_sharing_consent": {"status": "not_granted", "transmission_permitted": False},
+        "native_mutation_permitted": False,
+        "numerical_design_values_generated": False,
         "request_id": "REQ-TEST-001",
         "project_context": {"project_id": "TEST-BUILDING-01"},
         "source_model_context": {
@@ -94,6 +98,36 @@ def request_fixture() -> dict:
                 ],
             },
         ],
+    }
+
+
+
+def transmission_receipt_fixture(request: dict, result: dict) -> dict:
+    return {
+        "schema_version": "nextai.phase3.structural-calculation-transmission-receipt.v1",
+        "receipt_id": "TX-RECEIPT-001",
+        "request_id": request["request_id"],
+        "request_sha256": canonical_sha(request),
+        "document_sha256": request["source_model_context"]["document_sha256"],
+        "drawing_bundle_sha256": request["source_model_context"]["drawing_bundle_sha256"],
+        "provider_id": request["external_provider"]["provider_id"],
+        "model_id": request["external_provider"]["model_id"],
+        "user_authorization": {
+            "status": "granted",
+            "scope": "external_structural_calculation",
+            "authorized_at": "2026-12-30T10:00:00Z",
+            "actor_reference": "authenticated-user-session:test",
+            "authorization_artifact_sha256": sha("user-approved-exact-request"),
+        },
+        "transmission": {
+            "status": "response_received",
+            "payload_sha256": canonical_sha(request),
+            "sent_at": "2026-12-30T10:01:00Z",
+            "received_at": "2026-12-30T10:05:00Z",
+            "provider_response_sha256": result["provider_run"]["response_sha256"],
+        },
+        "native_mutation_permitted": False,
+        "local_numerical_design_performed": False,
     }
 
 
@@ -330,7 +364,7 @@ class StructuralCalculationResultTests(unittest.TestCase):
     def test_complete_request_bound_result_and_review_passes_for_drawing_plan_preparation_only(self):
         request = request_fixture()
         result = result_fixture(request)
-        validated = validate_structural_calculation_result(result, request)
+        validated = validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
         self.assertEqual(validated["status"], "PASS")
         self.assertEqual(validated["member_result_count"], 3)
         self.assertEqual(validated["independent_review"], "APPROVED_HASH_BOUND")
@@ -346,12 +380,12 @@ class StructuralCalculationResultTests(unittest.TestCase):
         self.assertEqual(truss["element_type"], "roof_truss")
         self.assertIsNone(truss["reinforcement_detailing"])
         self.assertIsNotNone(truss["connection_detailing"])
-        validated = validate_structural_calculation_result(result, request)
+        validated = validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
         self.assertEqual(validated["status"], "PASS")
 
         result["member_results"][2]["connection_detailing"] = None
         with self.assertRaisesRegex(ValueError, "framed roof member requires external connection"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_framed_roof_without_deflection_or_stability_check_is_rejected(self):
         request = request_fixture()
@@ -361,7 +395,7 @@ class StructuralCalculationResultTests(unittest.TestCase):
             if "deflection" not in check["description"].lower()
         ]
         with self.assertRaisesRegex(ValueError, "deflection/serviceability"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
         result = result_fixture(request)
         result["member_results"][2]["design_checks"] = [
@@ -375,87 +409,87 @@ class StructuralCalculationResultTests(unittest.TestCase):
         # a dangling reference to the deliberately removed check.
         result["member_results"][2]["connection_detailing"]["connection_groups"][0]["design_check_ids"] = ["TR-SLS-01"]
         with self.assertRaisesRegex(ValueError, "resistance/stability"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_external_roof_classification_must_match_the_request(self):
         request = request_fixture()
         result = result_fixture(request)
         result["roof_system"]["system_type"] = "timber_truss"
         with self.assertRaisesRegex(ValueError, "roof-system classification/provenance differs"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_missing_requested_member_result_is_rejected(self):
         request = request_fixture()
         result = result_fixture(request)
         result["member_results"].pop()
         with self.assertRaisesRegex(ValueError, "omits requested structural members"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_provider_model_or_code_edition_mismatch_is_rejected(self):
         request = request_fixture()
         result = result_fixture(request)
         result["provider_run"]["model_id"] = "different-model"
         with self.assertRaisesRegex(ValueError, "provider/model"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
         result = result_fixture(request)
         result["design_basis"]["edition"] = "different edition"
         with self.assertRaisesRegex(ValueError, "code basis"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_missing_external_calculation_output_is_rejected(self):
         request = request_fixture()
         result = result_fixture(request)
         result["member_results"][0]["provided_outputs"].remove("shear links")
         with self.assertRaisesRegex(ValueError, "omits requested outputs"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_beam_top_bottom_and_shear_link_details_are_required(self):
         request = request_fixture()
         result = result_fixture(request)
         result["member_results"][0]["reinforcement_detailing"]["shear_link_tie_groups"] = []
         with self.assertRaisesRegex(ValueError, "beam top/bottom bars and shear links"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
         result = result_fixture(request)
         result["member_results"][0]["reinforcement_detailing"]["main_bar_groups"] = [
             result["member_results"][0]["reinforcement_detailing"]["main_bar_groups"][0]
         ]
         with self.assertRaisesRegex(ValueError, "beam top/bottom bars"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_column_ties_and_main_bars_are_required(self):
         request = request_fixture()
         result = result_fixture(request)
         result["member_results"][1]["reinforcement_detailing"]["shear_link_tie_groups"] = []
         with self.assertRaisesRegex(ValueError, "column main bars and ties"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_failed_or_unchecked_design_check_blocks_drawing_translation(self):
         request = request_fixture()
         result = result_fixture(request)
         result["member_results"][0]["design_checks"][0]["result_status"] = "not_evaluated"
         with self.assertRaisesRegex(ValueError, "failed or unchecked design check"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_independent_engineer_approval_and_hash_are_mandatory(self):
         request = request_fixture()
         result = result_fixture(request)
         result["independent_review"]["status"] = "pending"
         with self.assertRaisesRegex(ValueError, "not approved"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
         result = result_fixture(request)
         result["independent_review"]["review_artifact_sha256"] = ""
         with self.assertRaises(ValueError):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_native_mutation_is_never_authorized_by_a_calculation_result(self):
         request = request_fixture()
         result = result_fixture(request)
         result["native_execution_authorized"] = True
         with self.assertRaises(ValueError):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_cantilever_requires_anchorage_backspan_and_deflection_check(self):
         request = request_fixture()
@@ -487,12 +521,12 @@ class StructuralCalculationResultTests(unittest.TestCase):
             "shape_reference": "Straight cantilever distribution bar",
         })
         slab["design_checks"][0]["description"] = "Cantilever deflection/serviceability check"
-        validated = validate_structural_calculation_result(result, request)
+        validated = validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
         self.assertEqual(validated["status"], "PASS")
 
         result["member_results"][0]["reinforcement_detailing"]["cantilever_detail"] = None
         with self.assertRaisesRegex(ValueError, "cantilever support, backspan"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
 
 
@@ -504,22 +538,22 @@ class StructuralCalculationResultTests(unittest.TestCase):
             if bar["bar_mark"] != "B1-L"
         ]
         with self.assertRaisesRegex(ValueError, "omits reinforcement bar marks.*B1-L"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
         result = result_fixture(request)
         result["drawing_package"]["bar_bending_schedule"][0]["diameter_mm"] = 20
         with self.assertRaisesRegex(ValueError, "diameter differs from reinforcement group"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
         result = result_fixture(request)
         result["drawing_package"]["bar_bending_schedule"][0]["element_id"] = "COL-01"
         with self.assertRaisesRegex(ValueError, "element binding differs"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
         result = result_fixture(request)
         result["drawing_package"]["bar_bending_schedule"][0]["quantity"] = 8
         with self.assertRaisesRegex(ValueError, "quantity differs from reinforcement group"):
-            validate_structural_calculation_result(result, request)
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_structural_reinforcement_bbs_and_general_notes_sheets_are_mandatory(self):
         request = request_fixture()
@@ -535,7 +569,58 @@ class StructuralCalculationResultTests(unittest.TestCase):
             ]
             with self.subTest(missing_sheet=missing_sheet):
                 with self.assertRaisesRegex(ValueError, "lacks sheet-register entry"):
-                    validate_structural_calculation_result(result, request)
+                    validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
+
+
+    def test_external_result_requires_a_separate_user_authorization_and_transmission_receipt(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        receipt = transmission_receipt_fixture(request, result)
+        validated = validate_structural_calculation_result(result, request, receipt)
+        self.assertEqual(validated["transmission_receipt_id"], receipt["receipt_id"])
+        self.assertEqual(validated["transmission_receipt_sha256"], canonical_sha(receipt))
+
+        with self.assertRaisesRegex(ValueError, "transmission receipt schema failed"):
+            validate_structural_calculation_result(result, request, {})
+
+    def test_transmission_receipt_rejects_request_provider_and_response_mismatch(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        receipt = transmission_receipt_fixture(request, result)
+        receipt["request_sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "request_sha256 does not match"):
+            validate_structural_calculation_result(result, request, receipt)
+
+        receipt = transmission_receipt_fixture(request, result)
+        receipt["provider_id"] = "different-provider"
+        with self.assertRaisesRegex(ValueError, "provider_id does not match"):
+            validate_structural_calculation_result(result, request, receipt)
+
+        receipt = transmission_receipt_fixture(request, result)
+        receipt["transmission"]["provider_response_sha256"] = sha("different-response")
+        with self.assertRaisesRegex(ValueError, "response hash does not match"):
+            validate_structural_calculation_result(result, request, receipt)
+
+    def test_transmission_receipt_requires_authorization_before_send_and_response_after_send(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        receipt = transmission_receipt_fixture(request, result)
+        receipt["user_authorization"]["authorized_at"] = "2026-12-30T10:02:00Z"
+        with self.assertRaisesRegex(ValueError, "cannot precede explicit user authorization"):
+            validate_structural_calculation_result(result, request, receipt)
+
+        receipt = transmission_receipt_fixture(request, result)
+        receipt["transmission"]["received_at"] = "2026-12-30T10:00:00Z"
+        with self.assertRaisesRegex(ValueError, "cannot precede transmission"):
+            validate_structural_calculation_result(result, request, receipt)
+
+    def test_incomplete_request_cannot_be_sent_even_with_a_consent_receipt(self):
+        request = request_fixture()
+        request["request_status"] = "requires_clarification"
+        result = result_fixture(request)
+        receipt = transmission_receipt_fixture(request, result)
+        with self.assertRaisesRegex(ValueError, "only a complete structural request"):
+            validate_structural_calculation_result(result, request, receipt)
 
 if __name__ == "__main__":
     unittest.main()
