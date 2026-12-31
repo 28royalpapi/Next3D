@@ -1731,6 +1731,7 @@ def main() -> int:
     candidate_resume_checkpoint_validation = None
     candidate_checkpoint_receipts = []
     candidate_final_checkpoint_receipt = None
+    candidate_adapter_fingerprint = None
     native_connector_acceptance_gate = None
     native_connector_acceptance_gate_sha256 = None
     multistorey_building_acceptance_gate = None
@@ -2477,6 +2478,16 @@ def main() -> int:
             "adapter_weights_file": candidate_adapter_weights.name,
             "base_model_name_or_path": args.base_model,
         }
+
+    if args.phase3_30000_candidate:
+        run_config["phase3_candidate_resume_checkpoint_receipt"] = candidate_resume_checkpoint_validation
+        run_config["phase3_candidate_checkpoint_receipts"] = candidate_checkpoint_receipts
+        run_config["phase3_candidate_final_checkpoint_receipt"] = candidate_final_checkpoint_receipt
+        run_config["phase3_candidate_final_adapter_fingerprint"] = candidate_adapter_fingerprint
+        (output / "training_config.json").write_text(
+            json.dumps(run_config, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
 
     result = {
         "base_model": args.base_model,
