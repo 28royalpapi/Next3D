@@ -143,6 +143,41 @@ def _timestamp(value: str, label: str) -> None:
         _fail(label + " must include a timezone")
 
 
+def _asset_path(root: Path, relative: str, label: str) -> Path:
+    path = (root / relative).resolve()
+    try:
+        path.relative_to(root.resolve())
+    except ValueError:
+        _fail(label + " path escapes the candidate dataset directory")
+    if not path.is_file():
+        _fail(label + " file does not exist")
+    return path
+
+
+def _validate_rights_and_review(record: dict[str, Any], root: Path, image_hashes: list[str]) -> None:
+    rid = record["record_id"]
+    rights = record["source_rights"]
+    if rights["training_use_authorized"] is not True:
+        _fail(rid + ": source rights do not authorize training use")
+    _timestamp(rights["reviewed_at"], rid + ": source-rights review timestamp")
+    rights_evidence = _asset_path(root, rights["authorization_evidence_path"], rid + ": source-rights evidence")
+    if sha256_file(rights_evidence) != rights["authorization_evidence_sha256"]:
+        _fail(rid + ": source-use authorization evidence SHA-256 mismatch")
+    expected_assets = set(image_hashes)
+    observation = record.get("host_ui_observation")
+    if observation:
+        expected_assets.add(observation["sha256"])
+    if set(rights["covered_asset_sha256s"]) != expected_assets:
+        _fail(rid + ": source-rights authorization does not cover the exact reference/UI image assets")
+    review = record["review"]
+    _timestamp(review["reviewed_at"], rid + ": reviewer timestamp")
+    review_evidence = _asset_path(root, review["review_artifact_path"], rid + ": human-review evidence")
+    if sha256_file(review_evidence) != review["review_artifact_sha256"]:
+        _fail(rid + ": human review artifact SHA-256 mismatch")
+    if review["reviewer"] != rights["reviewed_by"]:
+        _fail(rid + ": source-rights reviewer and training record reviewer must be attributable")
+
+
 def _validate_action_targets(record: dict[str, Any], tool_index: dict[str, dict[str, Any]]) -> None:
     rid = record["record_id"]
     actions = record["proposed_actions"]
@@ -352,6 +387,7 @@ def validate_candidate_record(record: dict[str, Any], root: Path) -> dict[str, A
     if record["reference_group"]["requirements_sha256"] != requirements_sha:
         _fail(rid + ": confirmed requirements hash mismatch")
     images, image_hashes = _validate_visual_inputs(record, root)
+    _validate_rights_and_review(record, root, image_hashes)
     bundle_sha = reference_bundle_sha256(images)
     if record["reference_group"]["source_bundle_sha256"] != bundle_sha:
         _fail(rid + ": reference source bundle hash mismatch")
@@ -367,8 +403,6 @@ def validate_candidate_record(record: dict[str, Any], root: Path) -> dict[str, A
         _fail(rid + ": live tool catalogue does not declare candidate task-family coverage")
     if record["principles_applied"] == []:
         _fail(rid + ": at least one design/operator principle must be identified")
-    review = record["review"]
-    _timestamp(review["reviewed_at"], rid + ": review timestamp")
     if family != "structural_detailing_building":
         _validate_action_targets(record, tool_index)
     else:
