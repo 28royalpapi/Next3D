@@ -659,5 +659,21 @@ class StructuralCalculationResultTests(unittest.TestCase):
                 result, request, transmission_receipt_fixture(request, result)
             )
 
+
+    def test_external_transmission_gate_rejects_unsafe_request_draft_flags(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        request["native_mutation_permitted"] = True
+        receipt = transmission_receipt_fixture(request, result)
+        with self.assertRaisesRegex(ValueError, "must never permit native mutation"):
+            validate_structural_calculation_result(result, request, receipt)
+
+        request = request_fixture()
+        result = result_fixture(request)
+        request["numerical_design_values_generated"] = True
+        receipt = transmission_receipt_fixture(request, result)
+        with self.assertRaisesRegex(ValueError, "must not generate local numerical"):
+            validate_structural_calculation_result(result, request, receipt)
+
 if __name__ == "__main__":
     unittest.main()
