@@ -440,9 +440,10 @@ def build_floor_plan(
             allocated_area = round(float(room.get("area_m2", rect["width_mm"] * rect["depth_mm"] / 1_000_000.0)), 3)
             native_net_room_areas_m2[room["id"]] = native_area
             room_area_measurements.append({
+                "host_id": "freecad",
                 "room_id": room["id"],
-                "native_space_object": space.Name,
-                "native_boundary_object": area_boundary.Name,
+                "native_element_id": space.Name,
+                "native_boundary_references": [area_boundary.Name, *boundary_meta["boundary_wall_object_names"]],
                 "allocated_rectangle_area_m2": allocated_area,
                 "native_net_area_m2": native_area,
                 "native_net_area_status": "boundary_derived_from_native_geometry",
@@ -573,6 +574,7 @@ def build_floor_plan(
         "room_areas_m2": native_net_room_areas_m2,
         "room_area_measurement_basis": "freecad_planar_face_from_measured_arch_wall_clear_faces",
         "room_area_measurement_status": "boundary_derived_from_native_geometry",
+        "host_id": "freecad",
         "room_labels": [obj.Name for obj in created_labels],
         "dimension_objects": [obj.Name for obj in created_dimensions],
         "opening_objects": [obj.Name for obj in created_openings],

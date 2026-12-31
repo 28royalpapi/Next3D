@@ -288,8 +288,10 @@ public static class FloorPlanBuilder
                     nativeRoomAreas[room.Id] = Math.Round(nativeNetAreaM2, 3);
                     roomAreaMeasurements.Add(new Dictionary<string, object>
                     {
+                        ["host_id"] = "autocad",
                         ["room_id"] = room.Id,
-                        ["native_boundary_handle"] = areaBoundary.Handle.ToString(),
+                        ["native_element_id"] = areaBoundary.Handle.ToString(),
+                        ["native_boundary_references"] = new[] { areaBoundary.Handle.ToString() },
                         ["allocated_rectangle_area_m2"] = Math.Round(room.AreaM2, 3),
                         ["native_net_area_m2"] = Math.Round(nativeNetAreaM2, 3),
                         ["native_net_area_status"] = "boundary_derived_from_native_geometry",
@@ -372,6 +374,7 @@ public static class FloorPlanBuilder
             ["room_area_measurements"] = roomAreaMeasurements,
             ["room_area_measurement_basis"] = "AutoCAD closed native Polyline area at measured wall clear-face offsets",
             ["room_area_measurement_status"] = "boundary_derived_from_native_geometry",
+            ["host_id"] = "autocad",
             ["door_count"] = spec.Openings.Count(opening => opening.Kind == "door"),
             ["window_count"] = spec.Openings.Count(opening => opening.Kind == "window"),
             ["units"] = "mm",

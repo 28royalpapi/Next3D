@@ -205,8 +205,10 @@ public static class FloorPlanBuilder
                     roomAreasById[roomSpec.Id] = Math.Round(nativeAreaM2, 3);
                     roomAreaMeasurements.Add(new Dictionary<string, object>
                     {
+                        ["host_id"] = "revit",
                         ["room_id"] = roomSpec.Id,
-                        ["room_element_id"] = roomElementId,
+                        ["native_element_id"] = roomElementId,
+                        ["native_boundary_references"] = boundaryElementIds,
                         ["allocated_rectangle_area_m2"] = Math.Round(allocatedAreaM2, 3),
                         ["native_net_area_m2"] = Math.Round(nativeAreaM2, 3),
                         ["native_net_area_status"] = "verified_from_native_host",
@@ -337,6 +339,7 @@ public static class FloorPlanBuilder
             ["room_area_measurements"] = roomAreaMeasurements,
             ["room_area_measurement_basis"] = "native_revit_room_area_from_closed_room_boundaries",
             ["room_area_measurement_status"] = "verified_from_native_host",
+            ["host_id"] = "revit",
             ["room_count"] = roomIds.Count,
             ["warnings"] = warnings,
             ["wall_type"] = wallType.Name,

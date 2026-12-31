@@ -334,3 +334,12 @@ class NativeGeometryWorkspaceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_bimcraft_room_area_readback_requires_explicit_square_units(self):
+        self.assertIn("CollectBimCraftRoomAreaMeasurements", self.bimcraft)
+        self.assertIn("TryReadBimCraftNativeRoomAreaM2", self.bimcraft)
+        self.assertIn('"area_m2"', self.bimcraft)
+        self.assertIn('"area_units"', self.bimcraft)
+        self.assertIn('"pending_host_geometry_readback"', self.bimcraft)
+        self.assertIn('CallTool("query_elements", new { })', self.bimcraft)

@@ -1983,6 +1983,11 @@ public sealed class BIMCraftMcpService : IDisposable
         List<string> ids = CollectAffectedNativeObjectIds(before, after, execution);
         if (ids.Count == 0)
             throw new InvalidOperationException("BIMCraft floor-plan execution and post-inspection exposed no new native object identifiers; the floor plan cannot be marked verified.");
+        if (!string.Equals(ResolveActiveDocumentId(), activeDocument, StringComparison.Ordinal))
+            throw new InvalidOperationException("The active BIMCraft project changed before room-area readback completed.");
+        JsonElement roomAreaReadback = CallTool("query_elements", new { });
+        Dictionary<string, object?> roomAreaMeasurement =
+            CollectBimCraftRoomAreaMeasurements(roomAreaReadback, parsed.RootElement);
 
         return JsonSerializer.Serialize(new
         {
@@ -1998,6 +2003,8 @@ public sealed class BIMCraftMcpService : IDisposable
                 .Select(line => line.Split(' ')[0]).ToArray(),
             pre_execution_inspection = before, dry_run = preview, execution, post_execution_inspection = after,
             verification = new { model_snapshot_changed = true, native_object_ids_observed = ids.Count },
+            room_area_readback = roomAreaReadback,
+            room_area_measurement = roomAreaMeasurement,
             saved = false, save_reopen = "not_performed",
             limitations = new[] { "Only the evidenced Simple door and Fixed window presets are currently supported; other opening families/types require explicit matching live-family selection. Revit now has a native 2D DetailCurve/TextNote MEP schematic overlay, but connected Revit Pipe/Duct/CableTray/Conduit systems are not implemented. BIMCraft exposes live native pipe, duct, wire and network commands through its generic execute tool; cross-host coordinated MEP orchestration and engineering validation are not yet integrated." }
         });
@@ -2427,6 +2434,134 @@ public sealed class BIMCraftMcpService : IDisposable
         string levelRef = GeometryText(element, "level", "level_id");
         return !string.IsNullOrWhiteSpace(levelRef) && namesByGuid.TryGetValue(levelRef, out string? name)
             ? name : levelRef;
+    }
+
+
+
+    private static bool TryReadBimCraftNativeRoomAreaM2(
+        JsonElement room, out double areaM2, out string measurementField)
+    {
+        areaM2 = 0;
+        measurementField = string.Empty;
+        foreach (string key in new[] { "native_net_area_m2", "net_area_m2", "area_m2" })
+        {
+            if (TryGeometryNumber(room, key, out double explicitM2) && explicitM2 > 0)
+            {
+                areaM2 = explicitM2;
+                measurementField = key;
+                return true;
+            }
+        }
+        if (!TryGeometryNumber(room, "area", out double area) || area <= 0)
+            return false;
+        string units = GeometryText(room, "area_units", "area_unit", "units")
+            .Trim().Replace("²", "2").Replace(" ", "").ToLowerInvariant();
+        if (units is "m2" or "sqm" or "squaremetres" or "squaremeters")
+        {
+            areaM2 = area;
+            measurementField = "area[" + units + "]";
+            return true;
+        }
+        if (units is "mm2" or "squaremillimetres" or "squaremillimeters")
+        {
+            areaM2 = area / 1_000_000.0;
+            measurementField = "area[" + units + "]";
+            return true;
+        }
+        return false;
+    }
+
+    private static Dictionary<string, object?> CollectBimCraftRoomAreaMeasurements(
+        JsonElement queryResult, JsonElement plan)
+    {
+        var expected = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement room in plan.GetProperty("rooms").EnumerateArray())
+        {
+            string id = room.GetProperty("id").GetString() ?? "";
+            JsonElement rect = room.GetProperty("rect");
+            double allocated = rect.GetProperty("width_mm").GetDouble()
+                * rect.GetProperty("depth_mm").GetDouble() / 1_000_000.0;
+            if (string.IsNullOrWhiteSpace(id) || allocated <= 0 || !expected.TryAdd(id, allocated))
+                throw new InvalidDataException("BIMCraft floor plan contains duplicate room IDs or invalid allocated room areas.");
+        }
+        var nativeByRoom = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+        void Visit(JsonElement node, int depth)
+        {
+            if (depth > 24) return;
+            if (node.ValueKind == JsonValueKind.Object)
+            {
+                string category = GeometryText(node, "category", "kind", "type");
+                if (string.Equals(category, "room", StringComparison.OrdinalIgnoreCase))
+                {
+                    string number = GeometryText(node, "number", "room_number", "mark");
+                    if (!string.IsNullOrWhiteSpace(number) && expected.ContainsKey(number))
+                    {
+                        if (!nativeByRoom.TryAdd(number, node.Clone()))
+                            throw new InvalidDataException("BIMCraft query_elements returned duplicate room number '" + number + "'.");
+                    }
+                }
+                foreach (JsonProperty property in node.EnumerateObject())
+                    if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                        Visit(property.Value, depth + 1);
+            }
+            else if (node.ValueKind == JsonValueKind.Array)
+                foreach (JsonElement child in node.EnumerateArray()) Visit(child, depth + 1);
+        }
+        Visit(queryResult, 0);
+
+        var receipts = new List<object>();
+        var nativeAreas = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var allocatedAreas = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in expected)
+        {
+            string roomId = item.Key;
+            allocatedAreas[roomId] = Math.Round(item.Value, 4);
+            if (!nativeByRoom.TryGetValue(roomId, out JsonElement nativeRoom))
+            {
+                receipts.Add(new {
+                    host_id="bimcraft", room_id=roomId, native_element_id=(string?)null,
+                    native_boundary_references=Array.Empty<string>(),
+                    allocated_rectangle_area_m2=Math.Round(item.Value, 4),
+                    native_net_area_m2=(double?)null, native_net_area_status="pending_host_geometry_readback",
+                    measurement_basis="BIMCraft query_elements native room number/area readback",
+                    measurement_limitation="No matching native room element was returned by query_elements."
+                });
+                continue;
+            }
+            string nativeId = GeometryIdentity(nativeRoom);
+            if (TryReadBimCraftNativeRoomAreaM2(nativeRoom, out double nativeArea, out string field))
+            {
+                nativeAreas[roomId] = Math.Round(nativeArea, 4);
+                receipts.Add(new {
+                    host_id="bimcraft", room_id=roomId, native_element_id=nativeId,
+                    native_boundary_references=new[] { nativeId },
+                    allocated_rectangle_area_m2=Math.Round(item.Value, 4),
+                    native_net_area_m2=Math.Round(nativeArea, 4), native_net_area_status="verified_from_native_host",
+                    measurement_basis="BIMCraft query_elements explicit square-unit native room area",
+                    measurement_field=field
+                });
+            }
+            else
+            {
+                receipts.Add(new {
+                    host_id="bimcraft", room_id=roomId,
+                    native_element_id=string.IsNullOrWhiteSpace(nativeId) ? null : nativeId,
+                    native_boundary_references=Array.Empty<string>(),
+                    allocated_rectangle_area_m2=Math.Round(item.Value, 4),
+                    native_net_area_m2=(double?)null, native_net_area_status="pending_host_geometry_readback",
+                    measurement_basis="BIMCraft query_elements native room readback",
+                    measurement_limitation="The live room record exposes no area value with recognized explicit square units."
+                });
+            }
+        }
+        int measured = nativeAreas.Count;
+        return new Dictionary<string, object?> {
+            ["host_id"]="bimcraft", ["expected_room_count"]=expected.Count,
+            ["measured_room_count"]=measured, ["pending_room_count"]=expected.Count-measured,
+            ["status"]=measured==expected.Count ? "complete" : "pending_native_room_area_readback",
+            ["allocated_room_areas_m2"]=allocatedAreas, ["native_net_room_areas_m2"]=nativeAreas,
+            ["room_area_measurements"]=receipts
+        };
     }
 
     private static void CollectBimCraftGeometry(
