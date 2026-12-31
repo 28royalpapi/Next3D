@@ -12,17 +12,21 @@ from floorplan_contract import validate_floor_plan, plan_metrics, wall_segments
 class HostFloorPlanSourceContractTests(unittest.TestCase):
     def test_autocad_builder_creates_native_dw_geometry_and_dimensions_in_transaction(self):
         source = (ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs").read_text(encoding="utf-8")
-        for token in ("TransactionManager.StartTransaction", "Polyline", "MText", "AlignedDimension"):
+        for token in ("TransactionManager.StartTransaction", "Polyline", "MText", "AlignedDimension",
+                      "Layout area:", "room.AreaM2", '"room_area_measurement_basis"'):
             self.assertIn(token, source)
 
     def test_revit_builder_creates_native_walls_and_bounded_rooms_through_transaction(self):
         source = (ROOT / "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs").read_text(encoding="utf-8")
-        for token in ("Wall.Create", "NewRoom", "room.Area", "NewRoomTag", "transaction.RollBack", "transaction.Commit"):
+        for token in ("Wall.Create", "NewRoom", "room.Area", "NewRoomTag", "TextNote.Create",
+                      "room_area_annotation_element_ids", "native_revit_room_area_from_closed_room_boundaries",
+                      "transaction.RollBack", "transaction.Commit"):
             self.assertIn(token, source)
 
     def test_freecad_builder_uses_native_arch_wall_space_and_building_part(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
-        for token in ("Arch.makeWall", "Arch.makeSpace", "Arch.makeBuildingPart", "Draft.make_text", "Draft.make_dimension"):
+        for token in ("Arch.makeWall", "Arch.makeSpace", "Arch.makeBuildingPart", "Draft.make_text", "Draft.make_dimension",
+                      "Layout area:", "NextAIAllocatedAreaM2", "rectangular_space_allocation_area_not_native_net_area"):
             self.assertIn(token, source)
         for token in ("doc.openTransaction", "doc.commitTransaction", "doc.abortTransaction"):
             self.assertIn(token, source)

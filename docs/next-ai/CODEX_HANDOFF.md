@@ -1179,3 +1179,12 @@ Latest implementation commits include:
 
 - The first exact-head run of the new method-pack trace tests correctly rejected an independently supplied intermediate value that differed from the expected trace. The test itself expected a different word ordering in the diagnostic and therefore failed despite the validator rejecting the bad value.
 - Updated the test assertion to match the emitted diagnostic. No validator condition, numeric tolerance or admission rule was weakened.
+
+
+## 31 December 2026 — explicit native room-area annotations
+
+- AutoCAD's native MText room label now includes the rectangular room-layout allocation area in m², and the operation returns an area map keyed by stable room ID. The returned basis is explicitly not native net room area.
+- FreeCAD's native Draft text label now includes layout allocation area in m² and stores the numeric value and measurement-basis description as object properties. This is not represented as certified net room area.
+- Revit continues to derive room area from bounded native Room.Area and now places an explicit view-specific TextNote containing that measured m² value for each room, independently of whether the loaded Room Tag family includes an Area field. The operation returns the annotation element IDs and identifies native bounded-room area as the basis.
+- Updated source-contract checks cover all three native host implementations. Windows compile and adapter syntax workflows must pass before this is considered integrated; no GUI save-close-reopen acceptance is claimed.
+- Also aligned the method-pack negative-test diagnostic assertion with the validator's actual stable phrase; no calculation admission rule was weakened.

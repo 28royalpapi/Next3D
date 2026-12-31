@@ -56,6 +56,7 @@ public static class FloorPlanBuilder
         public double YMm { get; set; }
         public double WidthMm { get; set; }
         public double DepthMm { get; set; }
+        public double AreaM2 => WidthMm * DepthMm / 1_000_000.0;
     }
 
     private sealed class Segment
@@ -273,7 +274,7 @@ public static class FloorPlanBuilder
                     double cy = room.YMm + room.DepthMm / 2.0;
                     MText label = new()
                     {
-                        Contents = $"{room.Name}\\P{room.WidthMm / 1000.0:0.00} m × {room.DepthMm / 1000.0:0.00} m",
+                        Contents = $"{room.Name}\\P{room.WidthMm / 1000.0:0.00} m × {room.DepthMm / 1000.0:0.00} m\\PLayout area: {room.AreaM2:0.00} m²",
                         Location = new Point3d(cx, cy, 0),
                         TextHeight = spec.TextHeightMm,
                         Attachment = AttachmentPoint.MiddleCenter,
@@ -333,6 +334,8 @@ public static class FloorPlanBuilder
             ["created_object_count"] = created.Count,
             ["created_object_ids"] = created.Select(id => id.Handle.ToString()).ToArray(),
             ["room_count"] = spec.Rooms.Count,
+            ["room_areas_m2"] = spec.Rooms.ToDictionary(room => room.Id, room => Math.Round(room.AreaM2, 3)),
+            ["room_area_measurement_basis"] = "rectangular_room_layout_allocation_area_not_native_net_area",
             ["door_count"] = spec.Openings.Count(opening => opening.Kind == "door"),
             ["window_count"] = spec.Openings.Count(opening => opening.Kind == "window"),
             ["units"] = "mm",

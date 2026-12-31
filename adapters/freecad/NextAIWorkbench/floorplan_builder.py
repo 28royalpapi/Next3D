@@ -250,12 +250,28 @@ def build_floor_plan(
                 offset_y + rect["y_mm"] + rect["depth_mm"] / 2.0,
                 elevation + plan["wall_height_mm"] + 100.0,
             )
+            allocated_area_m2 = float(
+                room.get("area_m2", rect["width_mm"] * rect["depth_mm"] / 1_000_000.0)
+            )
             label = Draft.make_text(
-                [f"{room['name']} — {rect['width_mm'] / 1000:.2f} × {rect['depth_mm'] / 1000:.2f} m"],
+                [
+                    f"{room['name']} — {rect['width_mm'] / 1000:.2f} × {rect['depth_mm'] / 1000:.2f} m",
+                    f"Layout area: {allocated_area_m2:.2f} m²",
+                ],
                 placement=App.Placement(centre, App.Rotation()),
                 height=200.0,
             )
             label.Label = f"Room label — {room['name']}"
+            label.addProperty(
+                "App::PropertyFloat", "NextAIAllocatedAreaM2", "NextAI",
+                "Rectangular room-space allocation area; not native net room area"
+            )
+            label.NextAIAllocatedAreaM2 = allocated_area_m2
+            label.addProperty(
+                "App::PropertyString", "NextAIAreaMeasurementBasis", "NextAI",
+                "Basis used for the displayed area"
+            )
+            label.NextAIAreaMeasurementBasis = "rectangular_space_allocation_area_not_native_net_area"
             created_labels.append(label)
             step += 1
             if progress:

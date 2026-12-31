@@ -143,6 +143,7 @@ public static class FloorPlanBuilder
         var createdRooms = new List<KeyValuePair<RoomSpec, Room>>();
         var roomAreas = new Dictionary<string, double>(StringComparer.Ordinal);
         var roomTagIds = new List<string>();
+        var roomAreaAnnotationIds = new List<string>();
         var warnings = new List<string>();
         using (Transaction transaction = new(doc, "NextAI: generate residential floor plan"))
         {
@@ -236,6 +237,33 @@ public static class FloorPlanBuilder
                     }
                 }
 
+                // Room Tag families are project-configurable and may omit an Area label.
+                // Create an explicit view-specific note from the bounded native Room.Area
+                // so every room visibly reports its measured square metres.
+                TextNoteType areaNoteType = new FilteredElementCollector(doc)
+                    .OfClass(typeof(TextNoteType))
+                    .Cast<TextNoteType>()
+                    .FirstOrDefault();
+                if (areaNoteType == null)
+                    throw new InvalidOperationException("Revit has no TextNoteType available for explicit room-area labels.");
+                foreach (KeyValuePair<RoomSpec, Room> createdRoom in createdRooms)
+                {
+                    RoomSpec roomSpec = createdRoom.Key;
+                    Room room = createdRoom.Value;
+                    double areaM2 = UnitUtils.ConvertFromInternalUnits(room.Area, UnitTypeId.SquareMeters);
+                    string areaText = areaM2.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+                    string noteText = hasRoomTagType
+                        ? $"AREA: {areaText} m²"
+                        : $"{roomSpec.Name}\\nAREA: {areaText} m²";
+                    double cx = ToInternal(spec.OffsetXMm + roomSpec.XMm + roomSpec.WidthMm / 2.0);
+                    double cy = ToInternal(spec.OffsetYMm + roomSpec.YMm + roomSpec.DepthMm / 2.0);
+                    double offsetMm = Math.Min(250.0, Math.Max(100.0, roomSpec.DepthMm * 0.12));
+                    XYZ annotationPosition = new(cx, cy - ToInternal(offsetMm), level.Elevation);
+                    TextNote areaNote = TextNote.Create(doc, planView.Id, annotationPosition, noteText, areaNoteType.Id);
+                    areaNote.Width = ToInternal(Math.Max(450.0, Math.Min(1200.0, roomSpec.WidthMm - 100.0)));
+                    roomAreaAnnotationIds.Add(areaNote.Id.ToString());
+                }
+
                 doc.Regenerate();
                 transaction.Commit();
             }
@@ -258,7 +286,9 @@ public static class FloorPlanBuilder
             ["window_count"] = spec.Openings.Count(item => string.Equals(item.Kind, "window", StringComparison.OrdinalIgnoreCase)),
             ["room_element_ids"] = roomIds,
             ["room_tag_element_ids"] = roomTagIds,
+            ["room_area_annotation_element_ids"] = roomAreaAnnotationIds,
             ["room_areas_m2"] = roomAreas,
+            ["room_area_measurement_basis"] = "native_revit_room_area_from_closed_room_boundaries",
             ["room_count"] = roomIds.Count,
             ["warnings"] = warnings,
             ["wall_type"] = wallType.Name,
