@@ -264,7 +264,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         raise FloorPlanError("openings must be a list of at most 120 items.")
     cleaned_openings = []
     opening_ids = set()
-    opening_intervals: dict[tuple[str, str, float], list[tuple[float, float, str]]] = {}
+    opening_intervals: dict[tuple[str, float], list[tuple[float, float, str]]] = {}
     room_by_id = {room["id"]: room for room in cleaned}
     for index, opening in enumerate(openings):
         if not isinstance(opening, Mapping):
@@ -324,12 +324,18 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             raise FloorPlanError(
                 f"Opening '{opening_id}' extends beyond the {wall} wall of room '{room['name']}'."
             )
-        interval_key = (room_id, axis, round(edge_coordinate, 3))
-        interval = (offset_mm, offset_mm + width_mm, opening_id)
+        # Openings belong to physical wall geometry, not to a room-side label.
+        # Two adjacent rooms can describe opposite faces of the same wall; keying
+        # by room_id would allow a door on one face to overlap a window on the other.
+        wall_origin = rect["x_mm"] if axis == "horizontal" else rect["y_mm"]
+        global_start = wall_origin + offset_mm
+        interval_key = (axis, round(edge_coordinate, 3))
+        interval = (global_start, global_start + width_mm, opening_id)
         for existing_start, existing_end, existing_id in opening_intervals.get(interval_key, []):
             if min(interval[1], existing_end) - max(interval[0], existing_start) > 1e-6:
                 raise FloorPlanError(
-                    f"Openings '{opening_id}' and '{existing_id}' overlap on the same room wall."
+                    f"Openings '{opening_id}' and '{existing_id}' overlap on the same physical wall; "
+                    "door and window openings cannot occupy the same wall interval."
                 )
         opening_intervals.setdefault(interval_key, []).append(interval)
         cleaned_openings.append({
