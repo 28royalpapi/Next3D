@@ -1305,3 +1305,42 @@ Current source checkpoint: PR #25 branch `nextai-phase3-action-planning-20261228
 - Exact-head planning-supervision workflow [52967496566](https://github.com/28royalpapi/Next3D/actions/runs/52967496566) and native connector workflow [52967496574](https://github.com/28royalpapi/Next3D/actions/runs/52967496574) were still running when this note was written. Their final results must be checked before calling the change green.
 - Kaggle preflight [52967496581](https://github.com/28royalpapi/Next3D/actions/runs/52967496581) is a no-training gate only. No training submission is authorised by this code change.
 - This closes a test-fixture/receipt ambiguity only. The verified normative method registry still contains zero admitted BS 8110 or Eurocode packs. No structural design values are now enabled by this change.
+
+
+## 31 December 2026 — structural/architectural enforcement and floor-plan edit receipt hardening
+
+Checkpoint before this handoff-only commit: `140bc210f5cd734ac983f7b2b06c9e021de2d70d`.
+
+### Implemented in this session
+
+- AutoCAD floor-plan native area readback declarations were moved to the enclosing Build scope so the returned receipt can expose the native room-area measurements created inside the transaction. The measurement remains distinct from the allocated rectangle area.
+- The area-aware solver now preserves a full-floor-plate room at the measured envelope dimensions when its target area exactly equals the gross floor-plate area; it does not resize over-allocated rooms. Exterior opening destination parsing now treats explicit JSON null as no destination rather than the string `"None"`.
+- Corrected the existing-user-window regression fixture from 100 m² to 80 m² on a 10,000 × 8,000 mm floor plate. The separate over-allocation test remains unchanged and must continue to reject impossible room programmes.
+- The Kaggle Phase 3 notebook immutable source pin and its exact test expectation were advanced to source snapshot commit `9383cd3ab51373d6643e056cdd9a40aba6fbf68a`, which contains the updated validator and host-source files. The preflight still compares the pinned files; no integrity check was weakened.
+- The two-way slab result validator already requires X-positive, X-negative, Y-positive and Y-negative components. It binds each component to its governing source load combination, a passed direction-matched flexural check, span/support region, bottom/top tension face and matching reinforcement bar marks. Its existing tests cover missing components and incorrect face/direction mapping.
+- Column result validation already binds column mark, plan/section/bracing sheet references, grid, storey elevations, section geometry, bracing evidence, X/Y slenderness results, action state, axial and interaction checks, provided steel area and tie geometry. Beam validation already binds support IDs, measured support-face stations, clear spans, source references, support-zone extents, bar faces and shear-link zones.
+- Strengthened `floorplan_edit_contract.py`: an approval permit now carries both the before-plan and approved after-plan hashes; a native receipt must reproduce both exact hashes as well as the base document revision and a new post-commit revision. Added regression coverage for mismatched before/after hashes and all-or-nothing preview behaviour when a later operation in a batch fails.
+- Commits in this work sequence: `9383cd3ab51373d6643e056cdd9a40aba6fbf68a`, `84230961152c0ac925766406ae6d088a850679da`, `4fd93963b619e4452055c408fa83edbc249bfb99`, `c10361455fffe59ee696d012b69338420dd958e8`, `524d77cd0552428a5751e011d033dcb8cd4515f5`, and `140bc210f5cd734ac983f7b2b06c9e021de2d70d`.
+
+### Verification at checkpoint
+
+- Planning-supervision run `52986450191` exposed only the existing-window test fixture's impossible 100 m² target on an 80 m² plate. The test was corrected to 80 m² without changing the solver's over-allocation guard. That run is not a passing verification.
+- On the preceding planning run `52986197522`, the structural calculation result suite passed 48 tests, the structural orchestration suite passed 24, and the structural method-pack suite passed 28. The area-aware solver suite exposed the over-allocated existing-window fixture described above.
+- Kaggle preflight on checkpoint `140bc210f5cd734ac983f7b2b06c9e021de2d70d`: `52986644543`, **PASS**. This is preflight only; no Kaggle training submission occurred.
+- Live UI capture contract: `52986644466`, **PASS**.
+- BIMpedia Clinic source audit: `52986644544`, **PASS**.
+- buildingSMART Duplex four-model source audit: `52986644490`, **PASS**.
+- Planning-supervision: `52986644485`, running at handoff time.
+- Native connector: `52986644514`, running at handoff time; FreeCAD/typed handoff job passed, Windows AutoCAD/Revit compilation was still running.
+- Other source-review workflows were still running/queued. Recheck all exact-head Actions after this handoff-only commit; do not carry forward these statuses as proof for the new head.
+
+### Still outstanding — do not overclaim
+
+1. The verified normative structural method registry still has zero admitted BS 8110 or Eurocode packs. Column and beam source/result validators are not numerical code solvers. Short/slender, braced/unbraced resistance, biaxial interaction, beam flexure/shear/torsion/deflection and slab numerical moments/reinforcement sizing remain blocked until authorized exact-edition sources, clause-linked methods, independently reproduced traces and qualified review are admitted.
+2. The two-way slab four-component moment/face validation is implemented, but numerical moments and bar quantities are not independently calculated by Next3D.
+3. AutoCAD, Revit and FreeCAD now expose native-derived room area paths in their builders; allocated rectangle area must remain separate. BIMCraft native net room-area readback remains unverified and must be implemented against its live query schema rather than guessed.
+4. The floor-plan edit preview/approval/receipt contract is host-neutral and now hash-bound. It is not yet connected end-to-end to native room/wall/opening edit transactions in AutoCAD, Revit, FreeCAD and BIMCraft. Do not claim interactive native edit acceptance.
+5. No four-host GUI create/edit/undo/save/close/reopen acceptance receipts were produced in this session.
+6. No Phase 3 training submission occurred. Keep the exact 6,000-step planning guard and Phase 2 lineage. The Kaggle dataset availability and submission gate must be rechecked independently.
+
+Next task: inspect the exact-head planning and native connector results after the current test-fixture correction, then implement the first host-specific transactional floor-plan edit adapter against exact live host schemas, without inventing action IDs or bypassing approval/receipt gates.
