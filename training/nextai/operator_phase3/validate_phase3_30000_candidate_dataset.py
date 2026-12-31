@@ -601,6 +601,8 @@ def validate_candidate_record(record: dict[str, Any], root: Path) -> dict[str, A
         plan = record.get("structural_native_drawing_plan")
         if not all(isinstance(value, dict) for value in (request, result, receipt, plan)):
             _fail(rid + ": structural detailing requires request, transmission receipt, external result and native drawing plan")
+        if record.get("external_submission_status") != "PROVIDER_RESPONSE_RECEIVED_USER_AUTHORIZED":
+            _fail(rid + ": structural detailing must bind a received provider response to separate user authorization")
         result_gate = validate_structural_calculation_result(result, request, receipt)
         plan_gate = validate_structural_native_drawing_plan(plan, request, result, receipt)
         if plan["target_host"]["host"] != record["host"]:
