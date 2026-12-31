@@ -1294,3 +1294,14 @@ Current source checkpoint: PR #25 branch `nextai-phase3-action-planning-20261228
 3. The deterministic reinforcement selectors are proposal helpers and test-covered, but they are not yet an end-to-end user-facing diameter selector wired through the full desktop/MCP approval/execution/receipt flow.
 4. Native reinforcement creation/read-back, per-host drawings/BBS, and interactive AutoCAD/Revit/FreeCAD/BIMCraft save-close-reopen acceptance remain outstanding. CI compilation is not desktop acceptance.
 5. Four-host acceptance and the complete reviewed Phase 3 planning corpus remain separate release gates. The private Phase 3 dataset is still missing; preserve the 6,000-additional-step guard and Phase 2 adapter lineage. Do not submit training until independent preflight explicitly permits it.
+
+
+## 31 December 2026 — synthetic structural method packs cannot claim verification
+
+- Closed a method-admission status ambiguity in \`training/nextai/operator_phase3/validate_structural_method_pack.py\`: the validator previously returned \`VERIFIED_METHOD_PACK\` for the repository's explicitly synthetic \`TEST ONLY\` fixture after it passed structural/provenance consistency checks.
+- The validator now detects test-only markers in \`limit_states\`, \`method_title\`, source publisher and rights-record metadata. Such fixtures return \`TEST_ONLY_VALIDATION\` and \`admission_eligible=false\`; genuine candidate packs retain \`VERIFIED_METHOD_PACK\` only after all existing source-byte, hash, trace, independent-engine, result and engineer-review checks.
+- Updated \`tests/nextai/test_structural_calculation_method_library.py\` to assert that the synthetic fixture is test-only and admission-ineligible. No formula, code factor, test tolerance or engineering acceptance criterion was weakened.
+- Commits: validator \`8e04e286fe6fd630c5e50cc8bef649bb2cd8feca\`; regression test \`973819ac68228e8e747ea313e3040f97c6b001cd\`.
+- Exact-head planning-supervision workflow [52967496566](https://github.com/28royalpapi/Next3D/actions/runs/52967496566) and native connector workflow [52967496574](https://github.com/28royalpapi/Next3D/actions/runs/52967496574) were still running when this note was written. Their final results must be checked before calling the change green.
+- Kaggle preflight [52967496581](https://github.com/28royalpapi/Next3D/actions/runs/52967496581) is a no-training gate only. No training submission is authorised by this code change.
+- This closes a test-fixture/receipt ambiguity only. The verified normative method registry still contains zero admitted BS 8110 or Eurocode packs. No structural design values are now enabled by this change.
