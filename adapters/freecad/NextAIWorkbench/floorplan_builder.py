@@ -37,6 +37,167 @@ def _vec(App, point, offset_x_mm=0.0, offset_y_mm=0.0, elevation_mm=0.0):
     )
 
 
+
+
+def _room_edge_clear_face_coordinate(
+    room_rect: Mapping[str, float],
+    side: str,
+    segment_walls: list[tuple[Mapping[str, Any], Any]],
+    wall_thickness_mm: float,
+    offset_x_mm: float = 0.0,
+    offset_y_mm: float = 0.0,
+    tolerance_mm: float = 1.0,
+) -> tuple[float, list[str]]:
+    """Read the room-side face coordinates from validated native Arch wall shapes."""
+    horizontal = side in {"south", "north"}
+    if side == "south":
+        axis_local = float(room_rect["y_mm"])
+        interval_start = float(room_rect["x_mm"])
+        interval_end = interval_start + float(room_rect["width_mm"])
+    elif side == "north":
+        axis_local = float(room_rect["y_mm"]) + float(room_rect["depth_mm"])
+        interval_start = float(room_rect["x_mm"])
+        interval_end = interval_start + float(room_rect["width_mm"])
+    elif side == "west":
+        axis_local = float(room_rect["x_mm"])
+        interval_start = float(room_rect["y_mm"])
+        interval_end = interval_start + float(room_rect["depth_mm"])
+    elif side == "east":
+        axis_local = float(room_rect["x_mm"]) + float(room_rect["width_mm"])
+        interval_start = float(room_rect["y_mm"])
+        interval_end = interval_start + float(room_rect["depth_mm"])
+    else:
+        raise FloorPlanError(f"Unsupported room boundary side '{side}'.")
+
+    axis_world = axis_local + (offset_y_mm if horizontal else offset_x_mm)
+    coverage: list[tuple[float, float]] = []
+    faces: list[float] = []
+    boundary_wall_ids: list[str] = []
+
+    for segment, wall in segment_walls:
+        start = segment["start_mm"]
+        end = segment["end_mm"]
+        x1, y1 = float(start[0]), float(start[1])
+        x2, y2 = float(end[0]), float(end[1])
+        segment_horizontal = abs(y1 - y2) <= tolerance_mm
+        segment_vertical = abs(x1 - x2) <= tolerance_mm
+        if horizontal:
+            if not segment_horizontal or abs(y1 - axis_local) > tolerance_mm:
+                continue
+            seg_start, seg_end = min(x1, x2), max(x1, x2)
+        else:
+            if not segment_vertical or abs(x1 - axis_local) > tolerance_mm:
+                continue
+            seg_start, seg_end = min(y1, y2), max(y1, y2)
+
+        clipped_start = max(interval_start, seg_start)
+        clipped_end = min(interval_end, seg_end)
+        if clipped_end <= clipped_start + tolerance_mm:
+            continue
+
+        shape = getattr(wall, "Shape", None)
+        if (
+            shape is None or shape.isNull() or not shape.isValid()
+            or float(shape.Volume) <= 0
+        ):
+            raise FloorPlanError(
+                f"Room boundary wall '{getattr(wall, 'Name', 'unknown')}' has no valid native solid."
+            )
+        bounds = shape.BoundBox
+        cross_extent = float(bounds.YLength if horizontal else bounds.XLength)
+        if abs(cross_extent - wall_thickness_mm) > max(tolerance_mm, wall_thickness_mm * 0.15):
+            raise FloorPlanError(
+                f"Room boundary wall '{getattr(wall, 'Name', 'unknown')}' does not reconcile to the selected wall thickness."
+            )
+        low = float(bounds.YMin if horizontal else bounds.XMin)
+        high = float(bounds.YMax if horizontal else bounds.XMax)
+        if axis_world < low - tolerance_mm or axis_world > high + tolerance_mm:
+            raise FloorPlanError(
+                f"Room boundary wall '{getattr(wall, 'Name', 'unknown')}' does not cross its measured wall axis."
+            )
+
+        if horizontal:
+            face_world = high if side == "south" else low
+            face_local = face_world - offset_y_mm
+        else:
+            face_world = high if side == "west" else low
+            face_local = face_world - offset_x_mm
+        coverage.append((clipped_start, clipped_end))
+        faces.append(face_local)
+        boundary_wall_ids.append(str(getattr(wall, "Name", "")))
+
+    if not coverage:
+        raise FloorPlanError(
+            f"Room has no measured native Arch wall shape along its {side} boundary."
+        )
+    cursor = interval_start
+    for start, end in sorted(coverage):
+        if start > cursor + tolerance_mm:
+            raise FloorPlanError(
+                f"Room {side} boundary has a gap in native wall geometry; net area is not measurable."
+            )
+        cursor = max(cursor, end)
+        if cursor >= interval_end - tolerance_mm:
+            break
+    if cursor < interval_end - tolerance_mm:
+        raise FloorPlanError(
+            f"Room {side} boundary is not fully covered by native Arch wall geometry."
+        )
+    if max(faces) - min(faces) > tolerance_mm:
+        raise FloorPlanError(
+            f"Room {side} wall clear-face coordinates are inconsistent across native wall segments."
+        )
+    return sum(faces) / len(faces), sorted(set(boundary_wall_ids))
+
+
+def _build_native_room_clear_face(
+    App,
+    Part,
+    doc,
+    room: Mapping[str, Any],
+    segment_walls: list[tuple[Mapping[str, Any], Any]],
+    wall_thickness_mm: float,
+    offset_x_mm: float,
+    offset_y_mm: float,
+    elevation_mm: float,
+):
+    """Build a closed native planar face from actual Arch wall clear faces."""
+    rect = room["rect"]
+    left, left_walls = _room_edge_clear_face_coordinate(
+        rect, "west", segment_walls, wall_thickness_mm, offset_x_mm, offset_y_mm
+    )
+    right, right_walls = _room_edge_clear_face_coordinate(
+        rect, "east", segment_walls, wall_thickness_mm, offset_x_mm, offset_y_mm
+    )
+    bottom, bottom_walls = _room_edge_clear_face_coordinate(
+        rect, "south", segment_walls, wall_thickness_mm, offset_x_mm, offset_y_mm
+    )
+    top, top_walls = _room_edge_clear_face_coordinate(
+        rect, "north", segment_walls, wall_thickness_mm, offset_x_mm, offset_y_mm
+    )
+    if right <= left or top <= bottom:
+        raise FloorPlanError(
+            f"Room '{room['name']}' has non-positive clear-face dimensions after native wall readback."
+        )
+
+    points = [
+        App.Vector(offset_x_mm + left, offset_y_mm + bottom, elevation_mm),
+        App.Vector(offset_x_mm + right, offset_y_mm + bottom, elevation_mm),
+        App.Vector(offset_x_mm + right, offset_y_mm + top, elevation_mm),
+        App.Vector(offset_x_mm + left, offset_y_mm + top, elevation_mm),
+    ]
+    wire = Part.makePolygon(points + [points[0]])
+    if wire is None or wire.isNull() or not wire.isValid() or not wire.isClosed():
+        raise FloorPlanError(f"Room '{room['name']}' native clear-face boundary is not a valid closed wire.")
+    face = Part.Face(wire)
+    if face is None or face.isNull() or not face.isValid() or float(face.Area) <= 0:
+        raise FloorPlanError(f"Room '{room['name']}' native clear-face boundary has no measurable area.")
+    return face, {
+        "clear_face_width_mm": right - left,
+        "clear_face_depth_mm": top - bottom,
+        "boundary_wall_object_names": sorted(set(left_walls + right_walls + bottom_walls + top_walls)),
+    }
+
 def build_floor_plan(
     spec: Mapping[str, Any],
     user_approved: bool,
@@ -66,9 +227,12 @@ def build_floor_plan(
 
     created_walls = []
     created_spaces = []
+    created_area_boundaries = []
     created_labels = []
     created_dimensions = []
     created_openings = []
+    room_area_measurements = []
+    native_net_room_areas_m2 = {}
     site_position = world_offset_mm if world_offset_mm is not None else plan.get("floor_plate", {})
     offset_x = float((site_position or {}).get("x_mm", 0.0))
     offset_y = float((site_position or {}).get("y_mm", 0.0))
@@ -82,7 +246,7 @@ def build_floor_plan(
     try:
         segments = wall_segments(plan)
         segment_walls = []
-        total_steps = len(segments) + len(plan["rooms"]) * 3 + len(plan.get("openings", []))
+        total_steps = len(segments) + len(plan["rooms"]) * 4 + len(plan.get("openings", []))
         step = 0
 
         for index, segment in enumerate(segments, start=1):
@@ -223,6 +387,7 @@ def build_floor_plan(
             if progress:
                 progress(step, total_steps, "create_arch_opening")
 
+        doc.recompute()
         for room in plan["rooms"]:
             rect = room["rect"]
             volume = doc.addObject("Part::Box", "NextAIRoomVolume")
@@ -245,6 +410,49 @@ def build_floor_plan(
             if progress:
                 progress(step, total_steps, "create_arch_space")
 
+            native_face, boundary_meta = _build_native_room_clear_face(
+                App, Part, doc, room, segment_walls, float(plan["wall_thickness_mm"]),
+                offset_x, offset_y, elevation
+            )
+            area_boundary = doc.addObject("Part::Feature", "NextAIRoomAreaBoundary")
+            area_boundary.Label = f"Native room clear-face boundary — {room['name']}"
+            area_boundary.Shape = native_face
+            area_boundary.Visibility = False
+            area_boundary.addProperty("App::PropertyString", "NextAIRoomId", "NextAI", "Stable room identifier")
+            area_boundary.NextAIRoomId = room["id"]
+            area_boundary.addProperty("App::PropertyFloat", "NextAINativeNetAreaM2", "NextAI", "Area measured from native clear-face boundary geometry")
+            area_boundary.NextAINativeNetAreaM2 = float(native_face.Area) / 1_000_000.0
+            area_boundary.addProperty("App::PropertyString", "NextAIAreaMeasurementStatus", "NextAI", "Native host geometry measurement status")
+            area_boundary.NextAIAreaMeasurementStatus = "boundary_derived_from_native_geometry"
+            area_boundary.addProperty("App::PropertyString", "NextAIAreaMeasurementBasis", "NextAI", "Native room boundary area basis")
+            area_boundary.NextAIAreaMeasurementBasis = "freecad_planar_face_from_measured_arch_wall_clear_faces"
+            if "NextAINativeAreaBoundary" not in space.PropertiesList:
+                space.addProperty("App::PropertyLink", "NextAINativeAreaBoundary", "NextAI", "Native clear-face area boundary used for net area measurement")
+            space.NextAINativeAreaBoundary = area_boundary
+            if "NextAINativeNetAreaM2" not in space.PropertiesList:
+                space.addProperty("App::PropertyFloat", "NextAINativeNetAreaM2", "NextAI", "Net area measured from native wall clear-face geometry")
+            space.NextAINativeNetAreaM2 = area_boundary.NextAINativeNetAreaM2
+            if "NextAINativeAreaMeasurementStatus" not in space.PropertiesList:
+                space.addProperty("App::PropertyString", "NextAINativeAreaMeasurementStatus", "NextAI", "Native area measurement status")
+            space.NextAINativeAreaMeasurementStatus = "boundary_derived_from_native_geometry"
+            created_area_boundaries.append(area_boundary)
+            native_area = round(float(native_face.Area) / 1_000_000.0, 3)
+            allocated_area = round(float(room.get("area_m2", rect["width_mm"] * rect["depth_mm"] / 1_000_000.0)), 3)
+            native_net_room_areas_m2[room["id"]] = native_area
+            room_area_measurements.append({
+                "room_id": room["id"],
+                "native_space_object": space.Name,
+                "native_boundary_object": area_boundary.Name,
+                "allocated_rectangle_area_m2": allocated_area,
+                "native_net_area_m2": native_area,
+                "native_net_area_status": "boundary_derived_from_native_geometry",
+                "measurement_basis": "freecad_planar_face_from_measured_arch_wall_clear_faces",
+                **boundary_meta,
+            })
+            step += 1
+            if progress:
+                progress(step, total_steps, "measure_native_arch_room_area")
+
             centre = App.Vector(
                 offset_x + rect["x_mm"] + rect["width_mm"] / 2.0,
                 offset_y + rect["y_mm"] + rect["depth_mm"] / 2.0,
@@ -256,7 +464,8 @@ def build_floor_plan(
             label = Draft.make_text(
                 [
                     f"{room['name']} — {rect['width_mm'] / 1000:.2f} × {rect['depth_mm'] / 1000:.2f} m",
-                    f"Layout area: {allocated_area_m2:.2f} m²",
+                    f"Layout area (allocated): {allocated_area_m2:.2f} m²",
+                    f"Native clear-face area: {native_net_room_areas_m2[room['id']]:.2f} m²",
                 ],
                 placement=App.Placement(centre, App.Rotation()),
                 height=200.0,
@@ -288,7 +497,7 @@ def build_floor_plan(
                 progress(step, total_steps, "create_room_dimension")
 
         doc.recompute()
-        building_part = Arch.makeBuildingPart(objectslist=created_walls + created_spaces + created_labels + created_dimensions + created_openings,
+        building_part = Arch.makeBuildingPart(objectslist=created_walls + created_spaces + created_area_boundaries + created_labels + created_dimensions + created_openings,
                                               name=plan["storey_name"])
         if building_part is None:
             raise RuntimeError("FreeCAD could not create the native BuildingPart container.")
@@ -317,7 +526,7 @@ def build_floor_plan(
         level_id = str(spec.get("storey_id", "ground"))
         level_name = plan["storey_name"]
         _add_level_property(building_part, level_id, level_name)
-        for native_object in created_walls + created_openings + created_roofs:
+        for native_object in created_walls + created_openings + created_roofs + created_area_boundaries:
             _add_level_property(native_object, level_id, level_name)
         doc.recompute()
 
@@ -357,6 +566,13 @@ def build_floor_plan(
         "building_part": building_part.Name,
         "wall_objects": [obj.Name for obj in created_walls],
         "space_objects": [obj.Name for obj in created_spaces],
+        "room_area_boundary_objects": [obj.Name for obj in created_area_boundaries],
+        "room_area_measurements": room_area_measurements,
+        "allocated_room_areas_m2": metrics["room_areas_m2"],
+        "native_net_room_areas_m2": native_net_room_areas_m2,
+        "room_areas_m2": native_net_room_areas_m2,
+        "room_area_measurement_basis": "freecad_planar_face_from_measured_arch_wall_clear_faces",
+        "room_area_measurement_status": "boundary_derived_from_native_geometry",
         "room_labels": [obj.Name for obj in created_labels],
         "dimension_objects": [obj.Name for obj in created_dimensions],
         "opening_objects": [obj.Name for obj in created_openings],
