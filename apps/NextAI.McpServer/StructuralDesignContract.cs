@@ -432,12 +432,9 @@ internal static class StructuralDesignContract
 
         var basis = Child(root, "design_basis");
         var code = Text(basis, "concrete_code_profile");
-        if (code != "eurocode2-2023" && code != "bs8110-legacy") errors.Add("Select a supported concrete code profile.");
-        if (Child(basis, "profile_selected_by_user").ValueKind != JsonValueKind.True) errors.Add("Governing code must be explicitly selected.");
-        if (code == "eurocode2-2023" && string.IsNullOrWhiteSpace(Text(basis, "national_annex_id")))
-            errors.Add("Eurocode requires a selected National Annex or recorded no-NA decision.");
-        if (code == "bs8110-legacy" && string.IsNullOrWhiteSpace(Text(basis, "legacy_use_justification")))
-            errors.Add("Withdrawn BS 8110 is legacy-only and requires explicit justification.");
+        errors.AddRange(EngineeringPlaybookCatalog.ValidateStructuralCodeBasis(basis));
+        if (Child(basis, "profile_selected_by_user").ValueKind != JsonValueKind.True)
+            errors.Add("Governing structural code profile must be explicitly selected by the project user/authority.");
         foreach (var key in new[] { "jurisdiction", "edition", "load_standard_id", "load_combination_basis", "unit_system" })
             if (string.IsNullOrWhiteSpace(Text(basis, key))) errors.Add("design_basis." + key + " is required.");
         bool needsSlab = scopes.ValueKind == JsonValueKind.Array &&
