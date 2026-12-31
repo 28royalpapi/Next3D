@@ -471,6 +471,40 @@ jobs:
               }
             }
           }
+
+          $sourceColumn = @{
+            member_id = "C-GF-01"; member_type = "column"; native_element_id = "column-native-01"
+            level_id = "level-ground"; identification_status = "confirmed_from_source"
+            source_evidence = @{ drawing_sha256 = ("c" * 64); sheet_id = "S-201-CI-FIXTURE"; location = "Grid A/1 Ground Floor" }
+            design_inputs = @{
+              member_id = "C-GF-01"
+              level_stack = @("level-ground","level-first")
+              grid_location = @{ grid_x = "A"; grid_y = "1" }
+              section = @{ shape = "rectangular"; width_mm = 300; depth_mm = 450 }
+              effective_lengths = @{ x_mm = 3000; y_mm = 3000 }
+              restraints = @{
+                x_top = "restrained"; x_bottom = "restrained"
+                y_top = "restrained"; y_bottom = "restrained"
+              }
+              loads = @(@{ case_id = "DL"; value = 100; unit = "kN"; source_reference = "CI column actions" })
+              materials = @{ concrete = "C30/37"; reinforcement_steel = "B500B" }
+            }
+          }
+          $sourceBeam = @{
+            member_id = "B-L1-01"; member_type = "beam"; native_element_id = "beam-native-01"
+            level_id = "level-first"; identification_status = "confirmed_from_source"
+            source_evidence = @{ drawing_sha256 = ("c" * 64); sheet_id = "S-201-CI-FIXTURE"; location = "Grid A-B/1 First Floor" }
+            design_inputs = @{
+              member_id = "B-L1-01"
+              grid_start_end = @{ start_grid = "A/1"; end_grid = "B/1" }
+              clear_span = @{ value_mm = 5000; source_reference = "CI beam dimension" }
+              support_conditions = @{ left_support_id = "C-GF-01"; right_support_id = "C-GF-02"; classification = "continuous" }
+              section = @{ shape = "rectangular"; width_mm = 250; depth_mm = 450 }
+              loads = @(@{ case_id = "DL"; value = 12; unit = "kN/m"; source_reference = "CI beam load" })
+              materials = @{ concrete = "C30/37"; reinforcement_steel = "B500B" }
+              continuity = "continuous"
+            }
+          }
           $structuralBrief = [ordered]@{
             request_id = "structural-ci-brief-1"
             project_id = "structural-ci-project"
@@ -482,6 +516,7 @@ jobs:
               storeys_above_ground = 1
               occupied_floor_level_ids = @("level-ground", "level-first")
               slab_panels = @($structuralPanel)
+              structural_members = @($sourceColumn,$sourceBeam)
               native_model = @{
                 host_id = "revit"
                 host_version = "2027"
@@ -702,10 +737,46 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $bungalowRoofCall
 
+          # Prove that external calculation candidates cannot invent or alter
+          # source-confirmed column geometry/identity.
+          $columnScopeBrief = $structuralBrief | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $columnScopeBrief["requested_scopes"] = @("column")
+          $columnScopeBriefJson = ConvertTo-Json -InputObject $columnScopeBrief -Depth 40 -Compress
+          $columnBriefHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($columnScopeBriefJson))).ToLowerInvariant()
+
+          $alteredColumnCandidate = $structuralCandidate | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $alteredColumnCandidate["brief_sha256"] = $columnBriefHash
+          $alteredColumnCandidate["requested_member_ids"] = @("C-GF-01")
+          $alteredColumnCandidate["members"] = @(@{
+            member_id = "C-GF-01"; member_type = "column"; level_id = "level-ground"; native_element_id = "column-native-01"
+            member_design_inputs = $sourceColumn.design_inputs
+            analysis_effects = @{}; reported_checks = @{}
+          })
+          $alteredColumnCandidate["members"][0]["member_design_inputs"]["section"]["width_mm"] = 350
+          $alteredColumnJson = ConvertTo-Json -InputObject $alteredColumnCandidate -Depth 40 -Compress
+          $alteredColumnCall = @{
+            jsonrpc = "2.0"; id = 38; method = "tools/call"
+            params = @{ name = "nextai.validate_structural_calculation_candidate"; arguments = @{ design_brief_json = $columnScopeBriefJson; candidate_json = $alteredColumnJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $alteredColumnCall
+
+          $inventedColumnCandidate = $alteredColumnCandidate | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $inventedColumnCandidate["members"][0]["member_id"] = "C-MODEL-INVENTED"
+          $inventedColumnCandidate["members"][0]["native_element_id"] = "column-invented-native"
+          $inventedColumnCandidate["members"][0]["member_design_inputs"]["member_id"] = "C-MODEL-INVENTED"
+          $inventedColumnCandidate["requested_member_ids"] = @("C-MODEL-INVENTED")
+          $inventedColumnJson = ConvertTo-Json -InputObject $inventedColumnCandidate -Depth 40 -Compress
+          $inventedColumnCall = @{
+            jsonrpc = "2.0"; id = 39; method = "tools/call"
+            params = @{ name = "nextai.validate_structural_calculation_candidate"; arguments = @{ design_brief_json = $columnScopeBriefJson; candidate_json = $inventedColumnJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $inventedColumnCall
+
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 37) { throw "MCP stdio returned $($responses.Count) responses; expected 37 (notification has no response)." }
+          if ($responses.Count -ne 39) { throw "MCP stdio returned $($responses.Count) responses; expected 39 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1203,6 +1274,17 @@ jobs:
               ($responses[36].result.structuredContent | ConvertTo-Json -Depth 20 -Compress))
           }
           Write-Host "NEXTAI_BUNGALOW_ROOF_SLAB_SEPARATE_FROM_OCCUPIED_STOREYS=PASS"
+          if ($responses[37].id -ne 38 -or
+              $responses[37].result.structuredContent.status -ne "candidate_blocked" -or
+              -not (($responses[37].result.structuredContent.errors -join " ") -match "member_design_inputs.section differs from the source-confirmed")) {
+            throw "Column candidate was allowed to change source-confirmed section geometry."
+          }
+          if ($responses[38].id -ne 39 -or
+              $responses[38].result.structuredContent.status -ne "candidate_blocked" -or
+              -not (($responses[38].result.structuredContent.errors -join " ") -match "source-confirmed member in project.structural_members")) {
+            throw "Model-invented column was not rejected by the source member inventory."
+          }
+          Write-Host "NEXTAI_STRUCTURAL_COLUMN_SOURCE_INVENTION_AND_GEOMETRY_TAMPER_BLOCKED=PASS"
           Write-Host "NEXTAI_4D_PROGRESS_REQUIRES_EXPLICIT_UTC=PASS"
           Write-Host "NEXTAI_BUILDING_EXECUTION_PLAN_PREFLIGHT=PASS"
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
