@@ -11,7 +11,7 @@ PHASE3 = ROOT / "training" / "nextai" / "operator_phase3"
 if str(PHASE3) not in sys.path:
     sys.path.insert(0, str(PHASE3))
 
-from validate_structural_calculation_result import validate_structural_calculation_result
+from validate_structural_calculation_result import validate_structural_calculation_result, _validate_rc_design_check_coverage
 
 
 def sha(text: str) -> str:
@@ -573,6 +573,72 @@ class StructuralCalculationResultTests(unittest.TestCase):
         result["member_results"][0]["design_checks"][0]["result_status"] = "not_evaluated"
         with self.assertRaisesRegex(ValueError, "failed or unchecked design check"):
             validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
+
+    def test_column_requires_each_family_specific_design_check(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        checks = result["member_results"][1]["design_checks"]
+        result["member_results"][1]["design_checks"] = [
+            item for item in checks if item["check_category"] != "slenderness_y"
+        ]
+        with self.assertRaisesRegex(ValueError, "column design check coverage incomplete.*slenderness_y"):
+            validate_structural_calculation_result(
+                result, request, transmission_receipt_fixture(request, result)
+            )
+
+    def test_not_applicable_check_requires_explicit_reason(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        torsion = next(
+            item for item in result["member_results"][0]["design_checks"]
+            if item["check_category"] == "torsional_resistance"
+        )
+        torsion.pop("not_applicable_reason")
+        with self.assertRaisesRegex(ValueError, "not-applicable check requires"):
+            validate_structural_calculation_result(
+                result, request, transmission_receipt_fixture(request, result)
+            )
+
+    def test_design_check_utilisation_must_match_demand_over_capacity(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        check = result["member_results"][0]["design_checks"][0]
+        check["capacity_value"] = 100.0
+        with self.assertRaisesRegex(ValueError, "does not reconcile to demand/capacity"):
+            validate_structural_calculation_result(
+                result, request, transmission_receipt_fixture(request, result)
+            )
+
+    def test_slab_check_matrix_requires_both_directions_and_explicit_punching_disposition(self):
+        categories = [
+            "flexural_resistance_x", "flexural_resistance_y", "shear_resistance",
+            "punching_shear", "deflection_serviceability", "crack_control",
+            "main_reinforcement", "distribution_reinforcement", "bar_clear_spacing",
+            "cover_anchorage_laps",
+        ]
+        checks = []
+        for category in categories:
+            not_applicable = category == "punching_shear"
+            row = {
+                "check_id": category + "-01",
+                "check_category": category,
+                "applicability": "not_applicable" if not_applicable else "applicable",
+                "description": category,
+                "result_status": "not_evaluated" if not_applicable else "pass",
+                "governing_combination": "ULS-01",
+                "reference_clause": "Selected code method reference",
+                "demand_value": 0.0 if not_applicable else 120.0,
+                "capacity_value": 0.0 if not_applicable else 150.0,
+                "units": "kN, kNm, mm",
+                "utilisation_ratio": None if not_applicable else 0.8,
+            }
+            if not_applicable:
+                row["not_applicable_reason"] = "No column support perimeter exists in this source-confirmed panel."
+            checks.append(row)
+        _validate_rc_design_check_coverage("suspended_floor_slab", "SLAB-01", checks)
+        incomplete = [row for row in checks if row["check_category"] != "flexural_resistance_y"]
+        with self.assertRaisesRegex(ValueError, "slab design check coverage incomplete.*flexural_resistance_y"):
+            _validate_rc_design_check_coverage("suspended_floor_slab", "SLAB-01", incomplete)
 
     def test_independent_engineer_approval_and_hash_are_mandatory(self):
         request = request_fixture()
