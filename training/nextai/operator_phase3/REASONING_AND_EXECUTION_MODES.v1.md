@@ -96,3 +96,24 @@ The local Desktop reasoner also supports an ordered native-action sequence of up
 For general drawing, the model must translate intent into geometry using the actual host's available primitive/semantic commands. AutoCAD, FreeCAD and Revit expose different native primitive types; BIMCraft is governed by its live semantic command catalogue and is not represented as a general-purpose CAD primitive API. Native application verification and save/close/reopen acceptance remain separate.
 
 The live viewport, full sketch vision pipeline, complete four-host drawing capability, all desktop acceptance receipts and the Phase 3 dataset/training gates are not yet complete. This document defines the intended common architecture; it does not assert that those gates have passed.
+
+## 9. Shared engineering playbooks are system resources, not model weights
+
+The architectural, structural, electrical, plumbing, HVAC/MEP and mechanical drawing principles are delivered by the installed Next3D operator system through the read-only MCP tool `nextai.get_engineering_playbook`. The tool accepts a discipline name and returns the relevant versioned curriculum, common workflow rules, code-profile registry, nested native-tool contracts and verification boundaries.
+
+This is deliberately separate from the Qwen3.5 NextAI student adapter:
+
+- A user who selects **External Reasoning** does not need to download or load the NextAI model weights to receive these rules. The connected MCP reasoning client calls `nextai.get_engineering_playbook` for `architecture`, `structural`, `electrical`, `plumbing`, `hvac_mep` or `mechanical` before drafting.
+- The same MCP tool and resources are available in **Local Reasoning**. The local model may additionally learn these patterns from training, but learned weights are not the sole storage or delivery mechanism for the product's engineering rules.
+- Next3D's deterministic host adapters, live schema checks, review gates, approval bridge and native read-back remain responsible for safe execution. A playbook response is guidance only; it cannot approve an external calculation, transmit a drawing, or mutate a CAD/BIM document.
+- The external structural model receives the structural request assembled by Next3D, performs numerical analysis/design, and returns a traceable result. Next3D checks completeness and provenance; an independent qualified engineer reviews the result. The external model cannot self-approve, and NextAI does not become a structural solver.
+- These resources are small application assets. They are not model tensors, are not blended into external model weights, and do not require the user to install our local student model.
+
+Example external-reasoning sequence:
+
+1. Call `nextai.get_engineering_playbook` with `discipline="architecture"` before interpreting or editing an architectural drawing.
+2. Call it with `discipline="structural"` for structural recognition, request completeness, provider/consent rules and calculation-result review requirements.
+3. Inspect the live native capability catalogue for the active host/version, then prepare a typed proposal using only the returned schema.
+4. Obtain local user approval and verify the native receipt and read-back.
+
+This lets customers bring a supported external reasoning model while still using Next3D's own drawing principles and controlled execution system.
