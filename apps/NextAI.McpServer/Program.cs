@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -518,6 +519,26 @@ internal static class Program
             },
             new
             {
+                name = "nextai.propose_floor_plan_edit",
+                title = "Propose an approval-bound AutoCAD floor-plan edit",
+                description =
+                    "Prepare a complete single-storey replacement for a previously verified NextAI AutoCAD floor-plan receipt. The source receipt, active DWG, native object IDs and ModelSpace revision are bound into a compressed one-use permit. This tool only creates a pending local approval request: it does not edit the DWG. NextAI Desktop shows the replacement summary; only after the Windows user approves does the local approval bridge finalize the permit and queue autocad.apply_floor_plan_edit. The AutoCAD adapter rechecks the active document/revision, replaces only receipt-owned objects in one DWG transaction, verifies new objects and the resulting revision before commit, and supports guarded undo. Revit, FreeCAD and BIMCraft are not handled by this first edit route.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        target_request_id = new { type = "string", pattern = "^[0-9a-fA-F]{32}$" },
+                        after_floor_plan_json = new { type = "string", minLength = 2, maxLength = 500000 },
+                        action_summary = new { type = "string", minLength = 1, maxLength = 800 }
+                    },
+                    required = new[] { "target_request_id", "after_floor_plan_json", "action_summary" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.request_native_action",
                 title = "Request a native action for local approval",
                 description =
@@ -840,6 +861,7 @@ internal static class Program
             "nextai.native_capability_catalog" => NativeCapabilityCatalog(arguments),
             "nextai.inspect_building_execution_plan" => InspectBuildingExecutionPlan(arguments),
             "nextai.request_floor_plan" => RequestFloorPlan(arguments),
+            "nextai.propose_floor_plan_edit" => ProposeFloorPlanEdit(arguments),
 
             "nextai.request_native_action" => RequestNativeAction(arguments),
             "nextai.request_native_action_sequence" => RequestNativeActionSequence(arguments),
@@ -3740,6 +3762,168 @@ internal static class Program
             result < minimum || result > maximum)
             throw new InvalidDataException($"{property} must be a finite number between {minimum:g} and {maximum:g} mm.");
         return result;
+    }
+
+    private static object ProposeFloorPlanEdit(JsonElement request)
+    {
+        string targetRequestId = GetRequiredString(request, "target_request_id").ToLowerInvariant();
+        if (!Regex.IsMatch(targetRequestId, "^[0-9a-f]{32}$", RegexOptions.CultureInvariant))
+            throw new InvalidDataException("target_request_id must be a 32-character native receipt ID.");
+        string afterFloorPlanJson = GetRequiredString(request, "after_floor_plan_json");
+        string summary = GetRequiredString(request, "action_summary");
+        if (afterFloorPlanJson.Length > 500_000)
+            throw new InvalidDataException("The proposed replacement floor plan exceeds the 500 KB planning input limit.");
+        if (summary.Length > 800)
+            throw new InvalidDataException("action_summary exceeds 800 characters.");
+
+        using JsonDocument receipt = HostHandoffStore.ReadNativeActionResult(targetRequestId)
+            ?? throw new InvalidOperationException("The selected source floor-plan receipt does not exist.");
+        JsonElement receiptRoot = receipt.RootElement;
+        if (!receiptRoot.TryGetProperty("request", out JsonElement sourceRequest) ||
+            !receiptRoot.TryGetProperty("result", out JsonElement sourceResult))
+            throw new InvalidDataException("The selected source receipt has no request/result envelope.");
+
+        string sourceToolId = GetString(sourceResult, "tool_id");
+        string sourceHost = GetString(sourceRequest, "host_id");
+        string sourceDocumentId = GetString(sourceResult, "document_id");
+        if (sourceHost != "autocad" ||
+            GetString(sourceResult, "host_id") != "autocad" ||
+            sourceToolId is not ("autocad.create_floor_plan" or "autocad.apply_floor_plan_edit") ||
+            GetString(sourceResult, "status") != "succeeded" ||
+            !sourceResult.TryGetProperty("verified", out JsonElement verified) ||
+            verified.ValueKind != JsonValueKind.True ||
+            string.IsNullOrWhiteSpace(sourceDocumentId) ||
+            GetString(sourceRequest, "document_id") != sourceDocumentId)
+            throw new InvalidOperationException("The source must be a verified prior NextAI single-storey floor-plan creation/edit in one AutoCAD document.");
+
+        string sourcePlanJson = sourceToolId == "autocad.create_floor_plan"
+            ? GetString(sourceRequest.GetProperty("arguments"), "floor_plan_json")
+            : GetString(sourceResult, "floor_plan_canonical_json");
+        if (string.IsNullOrWhiteSpace(sourcePlanJson))
+            throw new InvalidDataException("The source receipt does not retain its original floor-plan JSON.");
+        using JsonDocument beforePlan = JsonDocument.Parse(sourcePlanJson);
+        using JsonDocument afterPlan = JsonDocument.Parse(afterFloorPlanJson);
+        ValidateFloorPlanProposal(beforePlan.RootElement);
+        ValidateFloorPlanProposal(afterPlan.RootElement);
+        RejectMultiStoreyFloorPlan(beforePlan.RootElement);
+        RejectMultiStoreyFloorPlan(afterPlan.RootElement);
+
+        if (!sourceResult.TryGetProperty("native_object_ids", out JsonElement nativeIds) ||
+            nativeIds.ValueKind != JsonValueKind.Array || nativeIds.GetArrayLength() is < 1 or > 5000)
+            throw new InvalidDataException("The source receipt has no bounded list of native floor-plan objects to replace.");
+        string baseRevision = GetString(sourceResult, "document_revision_sha256").ToLowerInvariant();
+        if (!Regex.IsMatch(baseRevision, "^[0-9a-f]{64}$", RegexOptions.CultureInvariant))
+            throw new InvalidDataException("The source receipt does not contain a valid ModelSpace revision SHA-256.");
+
+        using JsonDocument status = HostHandoffStore.ReadConnectorStatus("autocad", maxAgeSeconds: 30)
+            ?? throw new InvalidOperationException("AutoCAD is not connected or its heartbeat is stale.");
+        JsonElement statusRoot = status.RootElement;
+        string applicationVersion = GetString(statusRoot, "application_version");
+        string liveDocumentId = GetString(statusRoot, "document_id");
+        if (!string.Equals(liveDocumentId, sourceDocumentId, StringComparison.Ordinal))
+            throw new InvalidOperationException("The active AutoCAD drawing is not the document that owns the selected source receipt.");
+
+        if (!statusRoot.TryGetProperty("available_native_tools", out JsonElement liveTools) ||
+            liveTools.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("AutoCAD has not published its current native tool catalogue.");
+        JsonElement editTool = default;
+        foreach (JsonElement item in liveTools.EnumerateArray())
+        {
+            if (GetString(item, "tool_id") == "autocad.apply_floor_plan_edit")
+            {
+                editTool = item;
+                break;
+            }
+        }
+        if (editTool.ValueKind != JsonValueKind.Object ||
+            !editTool.TryGetProperty("schema", out JsonElement editSchema) ||
+            editSchema.ValueKind != JsonValueKind.Object)
+            throw new InvalidOperationException("The active AutoCAD adapter does not advertise autocad.apply_floor_plan_edit.");
+        string editSchemaHash = GetString(editTool, "schema_sha256");
+        if (!Regex.IsMatch(editSchemaHash, "^[0-9a-fA-F]{64}$", RegexOptions.CultureInvariant) ||
+            !string.Equals(HostHandoffStore.ComputeSchemaHash(editSchema), editSchemaHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The active AutoCAD floor-plan edit schema/hash pair is invalid.");
+
+        string beforePlanHash = HostHandoffStore.CanonicalJsonSha256(beforePlan.RootElement);
+        string afterPlanCanonicalJson = HostHandoffStore.CanonicalJson(afterPlan.RootElement);
+        string afterPlanHash = HostHandoffStore.CanonicalJsonSha256(afterPlan.RootElement);
+        byte[] afterPlanBytes = Encoding.UTF8.GetBytes(afterPlanCanonicalJson);
+        byte[] compressedBytes;
+        using (var compressed = new MemoryStream())
+        {
+            using (var deflate = new DeflateStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
+                deflate.Write(afterPlanBytes, 0, afterPlanBytes.Length);
+            compressedBytes = compressed.ToArray();
+        }
+        string compressedAfterPlan = Convert.ToBase64String(compressedBytes);
+        if (compressedAfterPlan.Length > 58_000)
+            throw new InvalidDataException("The compressed replacement plan exceeds the 58 KB native-permit limit. Simplify the plan or split the work.");
+
+        using JsonDocument previewIdentity = JsonDocument.Parse(JsonSerializer.Serialize(new
+        {
+            target_request_id = targetRequestId,
+            host_id = "autocad",
+            document_id = sourceDocumentId,
+            base_revision_sha256 = baseRevision,
+            before_plan_sha256 = beforePlanHash,
+            after_plan_sha256 = afterPlanHash
+        }));
+        string previewId = HostHandoffStore.CanonicalJsonSha256(previewIdentity.RootElement);
+        var permitPayload = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["preview_id"] = previewId,
+            ["host_id"] = "autocad",
+            ["document_id"] = sourceDocumentId,
+            ["base_revision_sha256"] = baseRevision,
+            ["before_plan_sha256"] = beforePlanHash,
+            ["after_plan_sha256"] = afterPlanHash,
+            ["after_plan_deflate_base64"] = compressedAfterPlan,
+            ["explicit_user_approval"] = false
+        };
+        using JsonDocument permitPayloadDocument = JsonDocument.Parse(JsonSerializer.Serialize(permitPayload));
+        string permitHash = HostHandoffStore.CanonicalJsonSha256(permitPayloadDocument.RootElement);
+        var unapprovedPermit = new Dictionary<string, object?>(permitPayload, StringComparer.Ordinal)
+        {
+            ["permit_sha256"] = permitHash,
+            ["native_apply_permitted"] = false,
+            ["single_use"] = true,
+            ["transaction_required"] = true
+        };
+        string permitJson = JsonSerializer.Serialize(unapprovedPermit);
+        using JsonDocument nativeArguments = JsonDocument.Parse(JsonSerializer.Serialize(new
+        {
+            target_request_id = targetRequestId,
+            permit_json = permitJson
+        }));
+        using JsonDocument actionRequest = JsonDocument.Parse(JsonSerializer.Serialize(new
+        {
+            host = "autocad",
+            tool_id = "autocad.apply_floor_plan_edit",
+            schema_hash = editSchemaHash,
+            arguments = nativeArguments.RootElement,
+            action_summary = summary
+        }));
+        object pendingApproval = RequestNativeAction(actionRequest.RootElement);
+        return new
+        {
+            preview_id = previewId,
+            source_request_id = targetRequestId,
+            host_id = "autocad",
+            document_id = sourceDocumentId,
+            source_plan_sha256 = beforePlanHash,
+            replacement_plan_sha256 = afterPlanHash,
+            replacement_room_count = afterPlan.RootElement.GetProperty("rooms").GetArrayLength(),
+            permit_state = "awaiting_explicit_windows_user_approval",
+            native_mutation_performed = false,
+            local_approval_request = pendingApproval
+        };
+    }
+
+    private static void RejectMultiStoreyFloorPlan(JsonElement plan)
+    {
+        if (plan.TryGetProperty("levels", out JsonElement levels) &&
+            levels.ValueKind == JsonValueKind.Array && levels.GetArrayLength() > 1)
+            throw new InvalidDataException("The first AutoCAD floor-plan edit route supports one storey at a time.");
     }
 
     private static object RequestNativeAction(JsonElement request)
