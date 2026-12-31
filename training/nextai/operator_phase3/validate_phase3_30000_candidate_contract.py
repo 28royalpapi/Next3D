@@ -170,8 +170,6 @@ def validate_candidate_contract(
     readiness = candidate.get("implementation_readiness") or {}
     candidate_readiness = readiness.get("30000_candidate_only") or {}
     required_unfinished = {
-        "candidate_specific_dataset_validator",
-        "candidate_specific_sft_builder_for_all_11_task_families",
         "candidate_kaggle_notebook_and_resume_receipt",
         "reviewed_source_records_and_images",
     }
@@ -190,6 +188,8 @@ def validate_candidate_contract(
         "candidate_record_schema",
         "candidate_dataset_validator",
         "candidate_manifest_schema",
+        "candidate_sft_manifest_schema",
+        "candidate_sft_builder",
     )
     for key in candidate_data_paths:
         relative = coverage.get(key)
