@@ -688,6 +688,23 @@ internal static class Program
             },
             new
             {
+                name = "nextai.classify_column_stability",
+                title = "Classify source-reviewed column bracing and code-bound slenderness",
+                description = "Uses an engineer-reviewed global frame stability report to classify bracing independently about X and Y, then applies the exact selected code edition's verified column effective-length factor and short-column slenderness limit from Next3D's admitted method library. It never infers bracing from architectural appearance. If required analysis or verified method-pack evidence is absent, it returns a blocked/clarification state and no short/slender label.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        column_stability_json = new { type = "string", minLength = 2, maxLength = 65536 }
+                    },
+                    required = new[] { "column_stability_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.classify_column_action_state",
                 title = "Classify source-bound axial and biaxial column actions",
                 description = "Reads numerical NEd/MxEd/MyEd action results by exact load combination, section and station, with source-bound axis conventions and tolerances. It distinguishes concurrent biaxial actions from separate X/Y uniaxial states at different combinations or stations. It does not infer numerical moments from an image, solve the column or size reinforcement.",
@@ -840,6 +857,7 @@ internal static class Program
                 GetString(arguments, "national_annex_id"),
                 GetString(arguments, "national_annex_edition"),
                 GetString(arguments, "member_family")),
+            "nextai.classify_column_stability" => StructuralDesignContract.ClassifyColumnStability(GetRequiredString(arguments, "column_stability_json")),
             "nextai.classify_column_action_state" => StructuralDesignContract.ClassifyColumnActionState(GetRequiredString(arguments, "column_actions_json")),
             "nextai.classify_beam_action_envelope" => StructuralDesignContract.ClassifyBeamActionEnvelope(GetRequiredString(arguments, "beam_actions_json")),
             "nextai.classify_slab_panel_behaviour" => StructuralDesignContract.ClassifySlabPanelBehaviour(GetRequiredString(arguments, "panel_json")),
