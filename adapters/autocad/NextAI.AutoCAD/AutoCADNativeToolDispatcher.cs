@@ -1827,7 +1827,21 @@ internal static class AutoCADNativeToolDispatcher
                 writer.WriteStringValue(value.GetString());
                 break;
             case JsonValueKind.Number:
-                writer.WriteRawValue(value.GetRawText(), skipInputValidation: false);
+                string rawNumber = value.GetRawText();
+                if (rawNumber.IndexOfAny(new[] { '.', 'e', 'E' }) >= 0)
+                {
+                    double numericValue = value.GetDouble();
+                    if (double.IsNaN(numericValue) || double.IsInfinity(numericValue))
+                        throw new InvalidDataException("The canonical floor-plan JSON contains a non-finite number.");
+                    string canonicalNumber = numericValue.ToString("R", CultureInfo.InvariantCulture).ToLowerInvariant();
+                    if (canonicalNumber.IndexOfAny(new[] { '.', 'e' }) < 0)
+                        canonicalNumber += ".0";
+                    writer.WriteRawValue(canonicalNumber, skipInputValidation: false);
+                }
+                else
+                {
+                    writer.WriteRawValue(rawNumber, skipInputValidation: false);
+                }
                 break;
             case JsonValueKind.True:
                 writer.WriteBooleanValue(true);

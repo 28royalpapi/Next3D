@@ -215,8 +215,10 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         self.assertIn('document_revision_sha256', builder)
         self.assertIn('ComputeModelSpaceRevisionSha256(Document document, Transaction transaction)', dispatcher)
         self.assertIn('ReadString(builderDocument.RootElement, "document_revision_sha256")', dispatcher)
+        self.assertIn('DecompressDeflateBase64(string encoded, int maximumOutputBytes)', dispatcher)
+        self.assertIn('ToString("R", CultureInfo.InvariantCulture).ToLowerInvariant()', dispatcher)
         self.assertIn('DescribeTool("autocad.apply_floor_plan_edit"', dispatcher)
-        self.assertIn('maxLength\\":60000', dispatcher)
+        self.assertIn('"maxLength":60000', dispatcher)
         self.assertIn('permitJson.Length > 60_000', dispatcher)
 
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
