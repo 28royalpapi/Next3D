@@ -128,7 +128,10 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
                 selected_bar_diameter_mm=16,
                 zone_width_mm=4000,
                 edge_offset_mm=100,
-                method_evidence=method_evidence("solid_slab"),
+                method_evidence=method_evidence(
+                    "solid_slab",
+                    maximum_steel_area_mm2_per_m=10000,
+                ),
             )
 
     def test_distributed_selection_requires_verified_method_pack(self):
