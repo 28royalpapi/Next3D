@@ -12,7 +12,7 @@ if str(PHASE3) not in sys.path:
     sys.path.insert(0, str(PHASE3))
 
 from validate_structural_native_drawing_plan import validate_structural_native_drawing_plan
-from test_phase3_structural_calculation_result import request_fixture, result_fixture
+from test_phase3_structural_calculation_result import request_fixture, result_fixture, transmission_receipt_fixture
 
 
 def canonical_sha(value: object) -> str:
@@ -116,6 +116,7 @@ def plan_fixture(request: dict | None = None, result: dict | None = None) -> dic
             "drawing_bundle_sha256": request["source_model_context"]["drawing_bundle_sha256"],
             "result_id": result["result_id"],
             "result_sha256": canonical_sha(result),
+            "transmission_receipt_sha256": canonical_sha(transmission_receipt_fixture(request, result)),
             "independent_review_status": "approved",
             "independent_review_artifact_sha256": result["independent_review"]["review_artifact_sha256"],
         },
@@ -171,7 +172,7 @@ class StructuralNativeDrawingPlanTests(unittest.TestCase):
         self.plan = plan_fixture(self.request, self.result)
 
     def test_complete_reviewed_result_maps_to_exact_live_host_schemas_as_proposal_only(self):
-        response = validate_structural_native_drawing_plan(self.plan, self.request, self.result)
+        response = validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
         self.assertEqual(response["status"], "PASS")
         self.assertEqual(response["covered_member_count"], 3)
         self.assertEqual(response["covered_bar_mark_count"], 1)
@@ -184,7 +185,7 @@ class StructuralNativeDrawingPlanTests(unittest.TestCase):
         self.plan["actions"] = [a for a in self.plan["actions"] if "COL-01" not in a["element_ids"]]
         self.plan["coverage_summary"]["covered_element_ids"] = ["BM-01"]
         with self.assertRaisesRegex(ValueError, "omits approved structural members"):
-            validate_structural_native_drawing_plan(self.plan, self.request, self.result)
+            validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
 
     def test_missing_bar_bending_schedule_mark_is_rejected(self):
         action = next(a for a in self.plan["actions"] if a["semantic_action"] == "create_bar_bending_schedule")
@@ -192,57 +193,66 @@ class StructuralNativeDrawingPlanTests(unittest.TestCase):
         action["arguments"]["bar_marks"] = []
         self.plan["coverage_summary"]["covered_bar_marks"] = []
         with self.assertRaisesRegex(ValueError, "omits reviewed bar marks"):
-            validate_structural_native_drawing_plan(self.plan, self.request, self.result)
+            validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
 
     def test_missing_required_drawing_sheet_is_rejected(self):
         self.plan["actions"] = [a for a in self.plan["actions"] if a["sheet_type"] != "structural_column_layout"]
         self.plan["coverage_summary"]["covered_sheet_types"] = sorted({a["sheet_type"] for a in self.plan["actions"]})
         with self.assertRaisesRegex(ValueError, "omits present structural drawing sheets"):
-            validate_structural_native_drawing_plan(self.plan, self.request, self.result)
+            validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
 
     def test_host_or_application_version_mismatch_is_rejected(self):
         self.plan["target_host"]["host"] = "freecad"
         with self.assertRaisesRegex(ValueError, "host differs"):
-            validate_structural_native_drawing_plan(self.plan, self.request, self.result)
+            validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
 
         self.plan = plan_fixture(self.request, self.result)
         self.plan["live_host_tool_catalogue"]["application_version"] = "2026"
         with self.assertRaisesRegex(ValueError, "host version differs"):
-            validate_structural_native_drawing_plan(self.plan, self.request, self.result)
+            validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
 
     def test_live_schema_hash_or_arguments_mismatch_is_rejected(self):
         self.plan["live_host_tool_catalogue"]["tools"][0]["input_schema_sha256"] = "0" * 64
         self.plan["live_host_tool_catalogue"]["snapshot_sha256"] = canonical_sha(self.plan["live_host_tool_catalogue"]["tools"])
         with self.assertRaisesRegex(ValueError, "schema hash mismatch"):
-            validate_structural_native_drawing_plan(self.plan, self.request, self.result)
+            validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
 
         self.plan = plan_fixture(self.request, self.result)
         self.plan["actions"][0]["arguments"]["unexpected"] = True
         with self.assertRaisesRegex(ValueError, "arguments fail the exact live input schema"):
-            validate_structural_native_drawing_plan(self.plan, self.request, self.result)
+            validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
 
     def test_only_reviewed_semantic_to_tool_mapping_is_accepted(self):
         self.plan["reviewed_host_operation_mapping"]["status"] = "pending"
         with self.assertRaises(ValueError):
-            validate_structural_native_drawing_plan(self.plan, self.request, self.result)
+            validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
 
         self.plan = plan_fixture(self.request, self.result)
         self.plan["reviewed_host_operation_mapping"]["entries"][0]["tool_id"] = "other.tool"
         with self.assertRaisesRegex(ValueError, "absent from the live catalogue"):
-            validate_structural_native_drawing_plan(self.plan, self.request, self.result)
+            validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
 
     def test_unapproved_result_cannot_be_used_for_a_drawing_plan(self):
         self.result["independent_review"]["status"] = "pending"
         self.plan["source_binding"]["result_sha256"] = canonical_sha(self.result)
         self.plan["source_binding"]["independent_review_status"] = "pending"
         with self.assertRaises(ValueError):
-            validate_structural_native_drawing_plan(self.plan, self.request, self.result)
+            validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
 
     def test_drawing_plan_never_authorizes_execution(self):
         self.plan["execution_boundary"]["native_execution_authorized"] = True
         with self.assertRaises(ValueError):
-            validate_structural_native_drawing_plan(self.plan, self.request, self.result)
+            validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
 
+
+
+    def test_drawing_plan_is_bound_to_the_exact_transmission_authorization_receipt(self):
+        receipt = transmission_receipt_fixture(self.request, self.result)
+        receipt["receipt_id"] = "TX-OTHER"
+        with self.assertRaisesRegex(ValueError, "does not bind to the exact user authorization/transmission receipt"):
+            validate_structural_native_drawing_plan(
+                self.plan, self.request, self.result, receipt
+            )
 
 if __name__ == "__main__":
     unittest.main()
