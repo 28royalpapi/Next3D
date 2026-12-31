@@ -2,14 +2,16 @@
 
 This module performs provenance, geometry and parameter-mapping validation only.
 It does not calculate structural resistance, design reinforcement, execute host tools,
-or authorize native mutation. The first supported subset is a rectangular beam with
-one full-span top group, one full-span bottom group and uniform closed stirrups.
+or authorize native mutation. The supported subset is a rectangular beam with one full-span top group, one full-span
+bottom group and one full-member closed stirrup group. BIMCraft's pinned symmetric
+`stirrup.ends` option is supported; arbitrary intermediate support zones remain blocked.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -64,6 +66,40 @@ def _full_member_zone(value: Any) -> bool:
     return str(value or "").strip().lower() in {
         "full_member", "full member", "full span", "full-span",
     }
+
+
+def _spread_native_positions(lo: float, hi: float, step: float) -> list[float]:
+    """Mirror BIMCraft e589172's spread() station calculation exactly."""
+    span = hi - lo
+    if span <= TOLERANCE_MM:
+        return [(lo + hi) / 2.0]
+    gaps = max(1, int(math.ceil(span / step)))
+    return [lo + span * index / gaps for index in range(gaps + 1)]
+
+
+def _native_beam_stirrup_stations(
+    length_mm: float,
+    side_cover_mm: float,
+    stirrup_diameter_mm: float,
+    spacing_mm: float,
+    ends: dict[str, Any] | None,
+) -> list[float]:
+    """Mirror BIMCraft e589172's stations(lo, hi, spacing, ends) function."""
+    lo = side_cover_mm + stirrup_diameter_mm / 2.0
+    hi = length_mm - side_cover_mm - stirrup_diameter_mm / 2.0
+    span = hi - lo
+    if span <= 0 or spacing_mm <= 0:
+        _fail("BIMCraft beam length/stirrup spacing cannot produce a valid stirrup station range")
+    if not ends or 2.0 * float(ends["length"]) >= span - TOLERANCE_MM:
+        effective_spacing = spacing_mm if not ends else min(spacing_mm, float(ends["spacing"]))
+        return _spread_native_positions(lo, hi, effective_spacing)
+    end_length = float(ends["length"])
+    end_spacing = float(ends["spacing"])
+    first = _spread_native_positions(lo, lo + end_length, end_spacing)
+    last = _spread_native_positions(hi - end_length, hi, end_spacing)
+    middle = _spread_native_positions(lo + end_length, hi - end_length, spacing_mm)
+    inner = middle[1:-1]
+    return first + inner + last
 
 
 def _source_binding(
@@ -200,7 +236,7 @@ def _compile_beam_member(
         if group["direction"] != "longitudinal" or not _full_member_zone(group["zone"]):
             _fail(face + " main bars are zoned or not longitudinal; split support/span patterns are not supported")
     if link["link_type"] not in {"stirrup", "shear_link"} or not _full_member_zone(link["zone"]):
-        _fail("only one full-member uniform beam stirrup/shear-link group is supported")
+        _fail("only one full-member beam stirrup/shear-link group is supported; arbitrary support/span zones are not supported")
     if any("cantilever" in str(result_member.get("structural_role", "")).lower() for _ in (0,)):
         _fail("cantilever beam reinforcement is blocked")
 
@@ -223,6 +259,15 @@ def _compile_beam_member(
     _close(stirrup_diameter, parameters["stirrup"]["diameter"], "BIMCraft stirrup diameter")
     _close(link["spacing_mm"], parameters["stirrup"]["spacing"], "BIMCraft maximum stirrup pitch")
     _close(parameters["stirrup"]["spacing"], parameters["stirrup"]["spacing"], "BIMCraft stirrup spacing")
+    reviewed_end_zones = link.get("end_zones")
+    native_ends = parameters["stirrup"].get("ends")
+    if reviewed_end_zones is None and native_ends is not None:
+        _fail("BIMCraft stirrup.ends cannot be introduced unless the validated calculation result contains symmetric end_zones")
+    if reviewed_end_zones is not None:
+        if native_ends is None:
+            _fail("reviewed symmetric stirrup end_zones are missing from BIMCraft stirrup.ends parameters")
+        _close(native_ends.get("length"), reviewed_end_zones["length_mm"], "BIMCraft symmetric stirrup end-zone length")
+        _close(native_ends.get("spacing"), reviewed_end_zones["spacing_mm"], "BIMCraft symmetric stirrup end-zone spacing")
 
     # BIMCraft's beam row positions are calculated from half_w = width/2 - side cover - stirrup diameter,
     # then row(half_w - main_diameter/2, count, main_diameter, clearance).
@@ -244,23 +289,33 @@ def _compile_beam_member(
         else:
             _close(group["spacing_mm"], 0.0, "single-bar group spacing")
 
-    # Match BIMCraft's exact native beam station construction: evenly spread from side-cover + link-radius
-    # to beam-length - that value, with no spacing greater than the requested pitch.
-    station_end = length - cover_sides - stirrup_diameter / 2.0
+    # Reproduce the exact pinned BIMCraft stations() algorithm, including its
+    # symmetric first/last closer zones, so BBS count and expected readback positions
+    # refer to the same native geometry rather than an approximate uniform count.
     station_start = cover_sides + stirrup_diameter / 2.0
-    station_span = station_end - station_start
     requested_pitch = float(parameters["stirrup"]["spacing"])
-    if station_span <= 0 or requested_pitch <= 0:
-        _fail("BIMCraft beam length/stirrup spacing cannot produce a valid stirrup station range")
-    expected_stirrup_count = int(__import__("math").ceil(station_span / requested_pitch)) + 1
+    native_station_positions = _native_beam_stirrup_stations(
+        length, cover_sides, stirrup_diameter, requested_pitch, native_ends
+    )
+    expected_stirrup_count = len(native_station_positions)
     bbs_link = bbs_by_mark.get(link["bar_mark"])
     if bbs_link is None or bbs_link["element_id"] != element_id:
         _fail("BIMCraft stirrup mark has no exact member-bound BBS row")
     if int(bbs_link["quantity"]) != expected_stirrup_count:
         _fail("BIMCraft native stirrup station count differs from the reviewed BBS quantity")
-    actual_stirrup_pitch = station_span / (expected_stirrup_count - 1) if expected_stirrup_count > 1 else 0.0
-    if actual_stirrup_pitch > requested_pitch + TOLERANCE_MM:
-        _fail("BIMCraft native stirrup stations exceed the externally reviewed maximum pitch")
+    station_intervals = [
+        (native_station_positions[index + 1] - native_station_positions[index],
+         (native_station_positions[index + 1] + native_station_positions[index]) / 2.0)
+        for index in range(len(native_station_positions) - 1)
+    ]
+    for actual_pitch, midpoint in station_intervals:
+        in_end_zone = native_ends is not None and (
+            midpoint <= station_start + float(native_ends["length"]) + TOLERANCE_MM
+            or midpoint >= length - station_start - float(native_ends["length"]) - TOLERANCE_MM
+        )
+        permitted_pitch = float(native_ends["spacing"]) if in_end_zone else requested_pitch
+        if actual_pitch > permitted_pitch + TOLERANCE_MM:
+            _fail("BIMCraft native stirrup interval exceeds its source-reviewed zone maximum pitch")
 
     # BIMCraft's no-hook rectangular stirrup centreline perimeter is determined by the
     # native beam width/depth, three cover faces and the stirrup diameter.
@@ -343,8 +398,10 @@ def _compile_beam_member(
             "must_match": [
                 "native_member_id", "bar_mark", "native_layer", "diameter_mm",
                 "quantity", "spacing_mm", "cut_length_mm", "native_bar_ids",
+                "station_positions_mm",
             ],
-            "stirrup_spacing_rule": "actual native pitch must not exceed the reviewed maximum pitch",
+            "stirrup_spacing_rule": "each actual native pitch must not exceed its reviewed zone maximum; exact station positions must match",
+            "symmetric_end_zone_rule": "BIMCraft's pinned ends option places the same tighter spacing across the first and last specified lengths; it does not provide arbitrary interior support zones",
             "rollback_required_on_any_mismatch": True,
             "confirm_original_model_snapshot_restored_on_rollback": True,
             "structural_calculation_performed_by_nextai": False,

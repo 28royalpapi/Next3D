@@ -185,6 +185,8 @@ def validate_structural_calculation_result(
             for group in distribution_bars:
                 register_expected_bar(member["element_id"], group, {"distribution"})
             for group in links:
+                if "end_zones" in group and element_type != "beam":
+                    _fail("BIMCraft-symmetric beam end stirrup zones are only valid for beam shear links")
                 link_type = str(group["link_type"])
                 register_expected_bar(
                     member["element_id"], group,

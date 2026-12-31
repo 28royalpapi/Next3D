@@ -235,6 +235,22 @@
         },
         "spacing": {
           "$ref": "#/$defs/positive"
+        },
+        "ends": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "length",
+            "spacing"
+          ],
+          "properties": {
+            "length": {
+              "$ref": "#/$defs/positive"
+            },
+            "spacing": {
+              "$ref": "#/$defs/positive"
+            }
+          }
         }
       }
     },

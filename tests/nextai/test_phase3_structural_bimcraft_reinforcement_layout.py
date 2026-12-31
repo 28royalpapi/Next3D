@@ -32,6 +32,16 @@ def sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _refresh_reviewed_layout(request, result, receipt, layout):
+    receipt = transmission_receipt_fixture(request, result)
+    layout["source_binding"]["result_sha256"] = canonical_sha256(result)
+    layout["source_binding"]["transmission_receipt_sha256"] = canonical_sha256(receipt)
+    layout["independent_review"]["reviewed_layout_sha256"] = canonical_sha256({
+        key: value for key, value in layout.items() if key != "independent_review"
+    })
+    return receipt
+
+
 def beam_case():
     request = request_fixture()
     result = result_fixture(request)
@@ -225,6 +235,62 @@ class StructuralBimCraftReinforcementLayoutTests(unittest.TestCase):
             })
             with self.subTest(mutate=mutate), self.assertRaisesRegex(ValueError, "zoned|uniform"):
                 compile_structural_bimcraft_reinforcement_layout(request, result, receipt, layout, manifest)
+
+    def test_pinned_bimcraft_symmetric_end_stirrup_zones_match_native_station_positions_and_bbs(self):
+        request, result, receipt, layout, manifest = beam_case()
+        link = result["member_results"][0]["reinforcement_detailing"]["shear_link_tie_groups"][0]
+        link["end_zones"] = {"length_mm": 400, "spacing_mm": 100}
+        link["quantity"] = 15
+        bbs = next(row for row in result["drawing_package"]["bar_bending_schedule"] if row["bar_mark"] == "B1-L")
+        bbs["quantity"] = 15
+        layout["member_layouts"][0]["parameters"]["stirrup"]["ends"] = {"length": 400, "spacing": 100}
+        binding = next(item for item in layout["member_layouts"][0]["bar_group_bindings"] if item["bar_mark"] == "B1-L")
+        binding["expected_quantity"] = 15
+        receipt = _refresh_reviewed_layout(request, result, receipt, layout)
+
+        proposal = compile_structural_bimcraft_reinforcement_layout(request, result, receipt, layout, manifest)
+        native = proposal["native_command_proposals"][0]
+        self.assertEqual(native["parameters"]["stirrup"]["ends"], {"length": 400, "spacing": 100})
+        stirrup = next(item for item in native["expected_readback_groups"] if item["native_layer"] == "stirrup")
+        expected_positions = [29.0, 129.0, 229.0, 329.0, 429.0,
+                              569.333333, 709.666667, 850.0, 990.333333, 1130.666667,
+                              1271.0, 1371.0, 1471.0, 1571.0, 1671.0]
+        self.assertEqual(stirrup["expected_quantity"], 15)
+        self.assertEqual(stirrup["expected_station_positions_mm"], [round(value, 6) for value in expected_positions])
+        self.assertEqual(stirrup["expected_symmetric_end_zones"], {
+            "length_mm": 400.0, "maximum_spacing_mm": 100.0,
+        })
+        self.assertIn("station_positions_mm", native["post_action_verification"]["must_match"])
+
+    def test_bimcraft_end_zone_spacing_must_match_the_reviewed_structural_result(self):
+        request, result, receipt, layout, manifest = beam_case()
+        link = result["member_results"][0]["reinforcement_detailing"]["shear_link_tie_groups"][0]
+        link["end_zones"] = {"length_mm": 400, "spacing_mm": 100}
+        link["quantity"] = 15
+        bbs = next(row for row in result["drawing_package"]["bar_bending_schedule"] if row["bar_mark"] == "B1-L")
+        bbs["quantity"] = 15
+        layout["member_layouts"][0]["parameters"]["stirrup"]["ends"] = {"length": 400, "spacing": 125}
+        binding = next(item for item in layout["member_layouts"][0]["bar_group_bindings"] if item["bar_mark"] == "B1-L")
+        binding["expected_quantity"] = 15
+        receipt = _refresh_reviewed_layout(request, result, receipt, layout)
+        with self.assertRaisesRegex(ValueError, "end-zone spacing"):
+            compile_structural_bimcraft_reinforcement_layout(request, result, receipt, layout, manifest)
+
+    def test_bimcraft_end_zones_cover_entire_span_use_tighter_spacing_over_whole_member(self):
+        request, result, receipt, layout, manifest = beam_case()
+        link = result["member_results"][0]["reinforcement_detailing"]["shear_link_tie_groups"][0]
+        link["end_zones"] = {"length_mm": 900, "spacing_mm": 100}
+        link["quantity"] = 18
+        bbs = next(row for row in result["drawing_package"]["bar_bending_schedule"] if row["bar_mark"] == "B1-L")
+        bbs["quantity"] = 18
+        layout["member_layouts"][0]["parameters"]["stirrup"]["ends"] = {"length": 900, "spacing": 100}
+        binding = next(item for item in layout["member_layouts"][0]["bar_group_bindings"] if item["bar_mark"] == "B1-L")
+        binding["expected_quantity"] = 18
+        receipt = _refresh_reviewed_layout(request, result, receipt, layout)
+        proposal = compile_structural_bimcraft_reinforcement_layout(request, result, receipt, layout, manifest)
+        stirrup = next(item for item in proposal["native_command_proposals"][0]["expected_readback_groups"] if item["native_layer"] == "stirrup")
+        self.assertEqual(stirrup["expected_quantity"], 18)
+        self.assertEqual(len(stirrup["expected_station_positions_mm"]), 18)
 
     def test_column_slab_or_footing_result_cannot_be_routed_through_beam_compiler(self):
         request, result, receipt, layout, manifest = beam_case()

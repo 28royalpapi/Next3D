@@ -977,6 +977,24 @@
               }
             }
           }
+        },
+        "end_zones": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "length_mm",
+            "spacing_mm"
+          ],
+          "properties": {
+            "length_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "spacing_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
         }
       },
       "allOf": [
@@ -1003,6 +1021,28 @@
               "zone_end_mm",
               "tie_centerline_path_mm"
             ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "end_zones": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "end_zones"
+            ]
+          },
+          "then": {
+            "properties": {
+              "link_type": {
+                "enum": [
+                  "stirrup",
+                  "shear_link"
+                ]
+              }
+            }
           }
         }
       ]
