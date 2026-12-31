@@ -503,6 +503,48 @@ class FloorPlanContractTests(unittest.TestCase):
         self.assertTrue(any(s["kind"] == "exterior" for s in segments))
         self.assertTrue(any(s["kind"] == "partition" for s in segments))
 
+
+    def _plan_with_ensuite(self, include_door):
+        plan = self.sample()
+        plan["rooms"][2]["space_type"] = "bedroom"
+        plan["rooms"].append({
+            "id": "ensuite-bed1",
+            "name": "Bedroom 1 Ensuite",
+            "space_type": "ensuite",
+            "ensuite_for_room_id": "bed1",
+            "rect": {"x_mm": 0, "y_mm": 9000, "width_mm": 4000, "depth_mm": 3000},
+        })
+        if include_door:
+            plan["openings"] = [{
+                "id": "bed1-ensuite-door",
+                "kind": "door",
+                "room_id": "ensuite-bed1",
+                "wall": "south",
+                "offset_mm": 1000,
+                "width_mm": 900,
+                "height_mm": 2100,
+                "sill_height_mm": 0,
+                "destination_room_id": "bed1",
+            }]
+        return plan
+
+    def test_ensuite_requires_real_door_to_its_linked_bedroom(self):
+        with self.assertRaisesRegex(FloorPlanError, "requires a real internal door"):
+            validate_floor_plan(self._plan_with_ensuite(False))
+        plan = validate_floor_plan(self._plan_with_ensuite(True))
+        ensuite = next(room for room in plan["rooms"] if room["id"] == "ensuite-bed1")
+        self.assertEqual(ensuite["ensuite_for_room_id"], "bed1")
+        self.assertEqual(plan["openings"][0]["destination_room_id"], "bed1")
+        self.assertEqual(plan["openings"][0]["wall_boundary_context"], "shared_room_boundary")
+
+    def test_ensuite_must_share_a_physical_wall_with_its_bedroom(self):
+        plan = self._plan_with_ensuite(True)
+        plan["rooms"][-1]["rect"]["x_mm"] = 5000
+        plan["openings"][0]["wall"] = "west"
+        plan["openings"][0]["destination_room_id"] = "kitchen"
+        with self.assertRaisesRegex(FloorPlanError, "must share a physical wall"):
+            validate_floor_plan(plan)
+
     def test_rejects_overlapping_rooms(self):
         plan = self.sample()
         plan["rooms"][1]["rect"]["x_mm"] = 5000

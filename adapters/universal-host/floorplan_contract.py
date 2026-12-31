@@ -348,6 +348,20 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             raise FloorPlanError(
                 f"En-suite '{room['name']}' must reference a bedroom, not '{served_bedroom['name']}'."
             )
+        er, br = room["rect"], served_bedroom["rect"]
+        overlap_x = min(er["x_mm"] + er["width_mm"], br["x_mm"] + br["width_mm"]) - max(er["x_mm"], br["x_mm"])
+        overlap_y = min(er["y_mm"] + er["depth_mm"], br["y_mm"] + br["depth_mm"]) - max(er["y_mm"], br["y_mm"])
+        shares_wall = (
+            (abs(er["x_mm"] + er["width_mm"] - br["x_mm"]) <= 1.0
+             or abs(br["x_mm"] + br["width_mm"] - er["x_mm"]) <= 1.0) and overlap_y > 1.0
+        ) or (
+            (abs(er["y_mm"] + er["depth_mm"] - br["y_mm"]) <= 1.0
+             or abs(br["y_mm"] + br["depth_mm"] - er["y_mm"]) <= 1.0) and overlap_x > 1.0
+        )
+        if not shares_wall:
+            raise FloorPlanError(
+                f"En-suite '{room['name']}' must share a physical wall with its served bedroom."
+            )
 
     for i, a in enumerate(cleaned):
         ra = a["rect"]
@@ -625,6 +639,22 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "privacy_strategy": privacy_strategy,
         })
 
+    # An en-suite is an actual access relationship, not a room label.
+    for ensuite in cleaned:
+        bedroom_id = ensuite.get("ensuite_for_room_id")
+        if bedroom_id is None:
+            continue
+        has_door = any(
+            opening["kind"] == "door" and (
+                (opening["room_id"] == ensuite["id"] and opening["destination_room_id"] == bedroom_id)
+                or (opening["room_id"] == bedroom_id and opening["destination_room_id"] == ensuite["id"])
+            )
+            for opening in cleaned_openings
+        )
+        if not has_door:
+            raise FloorPlanError(
+                f"En-suite '{ensuite['name']}' requires a real internal door opening to its served bedroom."
+            )
 
     roof = spec.get("roof")
     cleaned_roof = None
