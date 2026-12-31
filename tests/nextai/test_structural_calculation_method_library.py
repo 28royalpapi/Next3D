@@ -385,7 +385,7 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
         changed_bytes = json.dumps(changed, sort_keys=True, separators=(",", ":")).encode("utf-8")
         evidence_bytes["independent_result:EXAMPLE-TEST-ONLY"] = changed_bytes
         pack["verification_examples"][0]["independent_result_sha256"] = hashlib.sha256(changed_bytes).hexdigest()
-        with self.assertRaisesRegex(ValueError, "intermediate calculation output does not match independent result"):
+        with self.assertRaisesRegex(ValueError, "independent result intermediate calculation output does not match"):
             validate_structural_method_pack(pack, source_bytes, evidence_bytes)
 
     def test_independent_result_value_and_units_are_reconciled_after_hash_check(self):

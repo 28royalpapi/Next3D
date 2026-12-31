@@ -1173,3 +1173,9 @@ Latest implementation commits include:
 - Admission validation now checks that each step's inputs and outputs match its referenced equation, output units match the variable catalogue, trace inputs reconcile to the example inputs or previous step outputs, and all numeric values remain inside the declared ranges.
 - The hash-bound independent engine result must now reproduce every intermediate step and unit, not only the final answer. Final expected values are still compared with their explicit tolerance. Missing, reordered, wrong-equation, out-of-range or non-reproduced steps block admission.
 - This is an auditability and evidence gate, not a formula engine and not a source of invented code equations. The production method registry still has zero verified normative packs; all synthetic cases in unit tests are explicitly test-only.
+
+
+## 31 December 2026 — trace-admission assertion wording repair
+
+- The first exact-head run of the new method-pack trace tests correctly rejected an independently supplied intermediate value that differed from the expected trace. The test itself expected a different word ordering in the diagnostic and therefore failed despite the validator rejecting the bad value.
+- Updated the test assertion to match the emitted diagnostic. No validator condition, numeric tolerance or admission rule was weakened.
