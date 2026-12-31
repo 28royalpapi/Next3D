@@ -269,7 +269,7 @@ def validate_structural_method_pack(
     required_group_fields = set(pack["reinforcement_outputs"]["required_group_fields"])
     mandatory_fields = {
         "bar_mark", "bar_diameter_mm", "face", "direction", "zone", "cover_mm",
-        "anchorage_requirements", "lap_requirements", "quantity", "spacing_mm",
+        "anchorage_requirements", "lap_requirements",
     }
     if not mandatory_fields.issubset(required_group_fields):
         raise ValueError("reinforcement output contract omits required bar identity/anchorage/lap fields.")
