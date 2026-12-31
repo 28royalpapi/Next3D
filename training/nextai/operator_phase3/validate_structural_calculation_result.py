@@ -188,6 +188,137 @@ def _validate_rc_design_check_coverage(
 
 
 
+
+
+def _validate_slab_moment_results(
+    source_element: dict[str, Any],
+    member: dict[str, Any],
+    request: dict[str, Any],
+) -> None:
+    """Validate signed slab moments, their physical regions and matching bar groups.
+
+    This verifies completeness and provenance bindings for externally calculated
+    results. It does not calculate moments or independently certify capacities.
+    """
+    slab_types = {"ground_bearing_slab", "suspended_floor_slab", "roof_slab"}
+    if member["element_type"] not in slab_types:
+        if member.get("slab_moment_results") is not None:
+            _fail("slab moment components are only valid for slab members: " + member["element_id"])
+        return
+
+    behaviour = source_element.get("slab_behaviour")
+    if behaviour not in {"one_way", "two_way", "cantilever"}:
+        _fail("slab requires a source-bound one_way, two_way or cantilever behaviour classification: " + member["element_id"])
+    main_direction = source_element.get("main_span_direction")
+    if behaviour in {"one_way", "cantilever"} and main_direction not in {"X", "Y"}:
+        _fail("one-way/cantilever slab requires a source-bound X/Y main_span_direction: " + member["element_id"])
+    if source_element.get("slab_system_type") == "waffle" and behaviour != "two_way":
+        _fail("waffle slab must be classified and designed as two_way: " + member["element_id"])
+
+    detail = member.get("reinforcement_detailing") or {}
+    moments = member.get("slab_moment_results")
+    if not isinstance(moments, list) or not moments:
+        _fail("slab result must include explicit signed slab_moment_results: " + member["element_id"])
+
+    directions = {"X", "Y"} if behaviour == "two_way" else {main_direction}
+    required_pairs = {(direction, sign) for direction in directions for sign in ("positive", "negative")}
+    observed_pairs: set[tuple[str, str]] = set()
+    component_ids: set[str] = set()
+    location_keys: set[tuple[str, str, str, str, str]] = set()
+    checks_by_id = {str(check["check_id"]): check for check in member["design_checks"]}
+    bars_by_mark = {
+        str(group["bar_mark"]): group
+        for group in detail.get("main_bar_groups", [])
+    }
+    combinations = {
+        str(item["combination_id"])
+        for item in (request.get("load_basis") or {}).get("load_combinations", [])
+        if item.get("combination_id")
+    }
+    if not combinations:
+        _fail("slab moment verification requires source-bound project load-combination IDs: " + member["element_id"])
+
+    positive_zones = {"sagging_span", "rib_span", "middle_strip", "column_strip"}
+    negative_zones = {"hogging_support", "rib_support", "middle_strip", "column_strip", "solid_support_zone"}
+    for moment in moments:
+        component_id = str(moment["component_id"]).strip()
+        direction = str(moment["direction"])
+        sign = str(moment["moment_sign"])
+        pair = (direction, sign)
+        if not component_id or component_id in component_ids:
+            _fail("slab moment component IDs must be non-empty and unique: " + member["element_id"])
+        component_ids.add(component_id)
+        if pair not in required_pairs:
+            _fail("slab moment result contains an unrequested direction/sign component: " + component_id)
+        observed_pairs.add(pair)
+
+        combination = str(moment["governing_combination"]).strip()
+        if combination not in combinations:
+            _fail("slab moment uses a load combination absent from the source-bound request: " + component_id)
+        location = str(moment["location_reference"]).strip()
+        region = str(moment["analysis_region"])
+        support_reference = str(moment.get("support_reference") or "").strip()
+        expected_face = "bottom" if sign == "positive" else "top"
+        expected_region = "span" if sign == "positive" else "support"
+        if region != expected_region or moment["tension_face"] != expected_face:
+            _fail("slab moment sign, analysis region and tension face do not reconcile: " + component_id)
+        if sign == "negative" and not support_reference:
+            _fail("negative slab moment must identify its physical support reference: " + component_id)
+
+        location_key = (direction, sign, region, location, combination)
+        if location_key in location_keys:
+            _fail("duplicate slab moment location/load-combination result: " + component_id)
+        location_keys.add(location_key)
+
+        check = checks_by_id.get(str(moment["design_check_id"]))
+        category = "flexural_resistance_" + direction.lower()
+        if (
+            check is None or check["check_category"] != category
+            or check["applicability"] != "applicable" or check["result_status"] != "pass"
+        ):
+            _fail("slab moment must reference a passed direction-matched flexural design check: " + component_id)
+        if check["governing_combination"] != combination:
+            _fail("slab moment and its flexural check must use the same governing combination: " + component_id)
+        value = float(moment["moment_value_kNm_per_m"])
+        if value < 0 or moment["units"] != "kNm/m" or check["units"] != "kNm/m":
+            _fail("slab moment and flexural check must use non-negative kNm/m magnitudes: " + component_id)
+        if abs(float(check["demand_value"]) - value) > max(1e-6, value * 1e-4):
+            _fail("slab moment magnitude does not reconcile to its referenced flexural check demand: " + component_id)
+
+        marks = moment["reinforcement_bar_marks"]
+        if not marks:
+            _fail("slab moment component must reference governing reinforcement bar marks: " + component_id)
+        allowed_zones = positive_zones if sign == "positive" else negative_zones
+        for mark in marks:
+            group = bars_by_mark.get(str(mark))
+            if (
+                group is None or group["direction"] != direction
+                or group["face"] != expected_face or group.get("zone_type") not in allowed_zones
+            ):
+                _fail("slab moment bar mark must resolve to matching direction, tension face and zone: " + component_id + "/" + str(mark))
+
+    missing = required_pairs - observed_pairs
+    if missing:
+        labels = ", ".join(direction + "_" + sign for direction, sign in sorted(missing))
+        _fail("slab moment result matrix is incomplete for " + member["element_id"] + ": " + labels)
+
+    if behaviour in {"one_way", "cantilever"}:
+        orthogonal = "Y" if main_direction == "X" else "X"
+        rows = [check for check in member["design_checks"] if check["check_category"] == "flexural_resistance_" + orthogonal.lower()]
+        if not rows or any(
+            row["applicability"] != "not_applicable"
+            or row["result_status"] != "not_evaluated"
+            or not str(row.get("not_applicable_reason") or "").strip()
+            for row in rows
+        ):
+            _fail("one-way/cantilever slab must explicitly justify the orthogonal flexural direction as not applicable: " + member["element_id"])
+
+    if behaviour == "two_way":
+        for direction in ("x", "y"):
+            rows = [check for check in member["design_checks"] if check["check_category"] == "flexural_resistance_" + direction]
+            if not any(row["applicability"] == "applicable" and row["result_status"] == "pass" for row in rows):
+                _fail("two-way slab requires a passed flexural design check in both directions: " + member["element_id"])
+
 def _validate_ribbed_slab_layout(
     slab_system_type: str,
     element_id: str,
@@ -530,6 +661,8 @@ def validate_structural_calculation_result(
                 checks,
                 source_element.get("slab_system_type"),
             )
+            if element_type in {"ground_bearing_slab", "suspended_floor_slab", "roof_slab"}:
+                _validate_slab_moment_results(source_element, member, request)
         elif any(check["result_status"] != "pass" for check in checks):
             _fail("failed or unchecked design check blocks drawing translation for " + member["element_id"])
 

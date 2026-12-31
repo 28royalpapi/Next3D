@@ -260,6 +260,21 @@
               "requires_clarification"
             ],
             "description": "NextAI may classify a slab family only from visible source evidence or an explicit user selection. Unknown family requires clarification and cannot be transmitted as a ready calculation request."
+          },
+          "slab_behaviour": {
+            "enum": [
+              "one_way",
+              "two_way",
+              "cantilever"
+            ],
+            "description": "Source-bound behaviour classification produced by Next3D from measured spans and physical support-edge conditions before numerical design."
+          },
+          "main_span_direction": {
+            "enum": [
+              "X",
+              "Y"
+            ],
+            "description": "Required for one-way/cantilever panels; must agree with measured main-span/support geometry."
           }
         },
         "allOf": [
@@ -315,6 +330,26 @@
                   "slab_system_type"
                 ]
               }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "slab_behaviour": {
+                  "enum": [
+                    "one_way",
+                    "cantilever"
+                  ]
+                }
+              },
+              "required": [
+                "slab_behaviour"
+              ]
+            },
+            "then": {
+              "required": [
+                "main_span_direction"
+              ]
             }
           }
         ]

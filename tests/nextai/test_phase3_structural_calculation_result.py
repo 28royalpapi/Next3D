@@ -15,6 +15,7 @@ from validate_structural_calculation_result import (
     validate_structural_calculation_result,
     _validate_rc_design_check_coverage,
     _validate_ribbed_slab_layout,
+    _validate_slab_moment_results,
 )
 
 
@@ -765,6 +766,93 @@ class StructuralCalculationResultTests(unittest.TestCase):
                     "suspended_floor_slab", "SLAB-" + system.upper(), incomplete, system
                 )
 
+
+
+
+    def _two_way_slab_moment_fixture(self):
+        bars = [
+            {"bar_mark":"MX-POS-B","direction":"X","face":"bottom","zone_type":"sagging_span"},
+            {"bar_mark":"MX-NEG-T","direction":"X","face":"top","zone_type":"hogging_support"},
+            {"bar_mark":"MY-POS-B","direction":"Y","face":"bottom","zone_type":"sagging_span"},
+            {"bar_mark":"MY-NEG-T","direction":"Y","face":"top","zone_type":"hogging_support"},
+        ]
+        components = [
+            ("MX+","X","positive","span","bottom","MIDSPAN-X",None,"MX-POS-B",12.0,"CK-MX-POS"),
+            ("MX-","X","negative","support","top","SUPPORT-X","GRID-A","MX-NEG-T",15.0,"CK-MX-NEG"),
+            ("MY+","Y","positive","span","bottom","MIDSPAN-Y",None,"MY-POS-B",10.0,"CK-MY-POS"),
+            ("MY-","Y","negative","support","top","SUPPORT-Y","GRID-1","MY-NEG-T",14.0,"CK-MY-NEG"),
+        ]
+        moments, checks = [], []
+        for cid,direction,sign,region,face,location,support,mark,value,check_id in components:
+            moments.append({
+                "component_id":cid,"direction":direction,"moment_sign":sign,
+                "analysis_region":region,"tension_face":face,
+                "moment_value_kNm_per_m":value,"units":"kNm/m",
+                "governing_combination":"ULS-01","design_check_id":check_id,
+                "location_reference":location,
+                **({"support_reference":support} if support else {}),
+                "reinforcement_bar_marks":[mark],
+            })
+            checks.append({
+                "check_id":check_id,"check_category":"flexural_resistance_"+direction.lower(),
+                "applicability":"applicable","description":cid+" flexural resistance",
+                "result_status":"pass","governing_combination":"ULS-01",
+                "reference_clause":"Test-only clause","demand_value":value,
+                "capacity_value":value*1.25,"units":"kNm/m","utilisation_ratio":0.8,
+            })
+        member={
+            "element_id":"SLAB-01","element_type":"suspended_floor_slab",
+            "slab_system_type":"solid","slab_moment_results":moments,
+            "design_checks":checks,"reinforcement_detailing":{"main_bar_groups":bars},
+        }
+        source={"element_type":"suspended_floor_slab","slab_system_type":"solid","slab_behaviour":"two_way"}
+        request={"load_basis":{"load_combinations":[{"combination_id":"ULS-01"}]}}
+        return source,member,request
+
+    def test_two_way_slab_requires_all_four_signed_directional_moment_components(self):
+        source,member,request=self._two_way_slab_moment_fixture()
+        _validate_slab_moment_results(source,member,request)
+        self.assertEqual(
+            {(row["direction"],row["moment_sign"]) for row in member["slab_moment_results"]},
+            {("X","positive"),("X","negative"),("Y","positive"),("Y","negative")},
+        )
+        bad={**member,"slab_moment_results":member["slab_moment_results"][:-1]}
+        with self.assertRaisesRegex(ValueError,"y_negative"):
+            _validate_slab_moment_results(source,bad,request)
+
+    def test_two_way_slab_moment_rejects_wrong_face_or_direction_bar_mapping(self):
+        source,member,request=self._two_way_slab_moment_fixture()
+        member["slab_moment_results"][0]["reinforcement_bar_marks"]=["MX-NEG-T"]
+        with self.assertRaisesRegex(ValueError,"matching direction, tension face and zone"):
+            _validate_slab_moment_results(source,member,request)
+        source,member,request=self._two_way_slab_moment_fixture()
+        member["reinforcement_detailing"]["main_bar_groups"][0]["direction"]="Y"
+        with self.assertRaisesRegex(ValueError,"matching direction, tension face and zone"):
+            _validate_slab_moment_results(source,member,request)
+
+    def test_two_way_slab_moment_must_bind_to_source_combination_and_design_check(self):
+        source,member,request=self._two_way_slab_moment_fixture()
+        member["slab_moment_results"][0]["governing_combination"]="ULS-99"
+        with self.assertRaisesRegex(ValueError,"absent from the source-bound request"):
+            _validate_slab_moment_results(source,member,request)
+        source,member,request=self._two_way_slab_moment_fixture()
+        member["slab_moment_results"][0]["moment_value_kNm_per_m"]=13.0
+        with self.assertRaisesRegex(ValueError,"does not reconcile"):
+            _validate_slab_moment_results(source,member,request)
+
+    def test_one_way_slab_requires_both_signs_on_main_axis_and_orthogonal_na(self):
+        source,member,request=self._two_way_slab_moment_fixture()
+        source={"element_type":"suspended_floor_slab","slab_system_type":"solid",
+                "slab_behaviour":"one_way","main_span_direction":"Y"}
+        member["slab_moment_results"]=[row for row in member["slab_moment_results"] if row["direction"]=="Y"]
+        member["design_checks"].append({
+            "check_id":"CK-FLEX-X-NA","check_category":"flexural_resistance_x",
+            "applicability":"not_applicable","not_applicable_reason":"Source-confirmed support conditions.",
+            "description":"Orthogonal flexure not applicable","result_status":"not_evaluated",
+            "governing_combination":"ULS-01","reference_clause":"Test-only clause",
+            "demand_value":0,"capacity_value":0,"units":"kNm/m","utilisation_ratio":None,
+        })
+        _validate_slab_moment_results(source,member,request)
 
     def _rib_layout_fixture(self, system="waffle", primary_direction="X"):
         directions = ["X", "Y"] if system == "waffle" else [primary_direction]

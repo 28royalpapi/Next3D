@@ -851,6 +851,14 @@
               "ribbed"
             ],
             "description": "Must repeat the exact source-bound or user-selected slab family from the original calculation request."
+          },
+          "slab_moment_results": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "#/$defs/slabMomentResult"
+            },
+            "description": "Signed slab moment envelopes by direction, face, physical region, location and selected load combination."
           }
         },
         "allOf": [
@@ -903,6 +911,34 @@
               "not": {
                 "required": [
                   "slab_system_type"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "enum": [
+                    "ground_bearing_slab",
+                    "suspended_floor_slab",
+                    "roof_slab"
+                  ]
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "slab_moment_results"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "slab_moment_results"
                 ]
               }
             }
@@ -1401,6 +1437,134 @@
                   "stirrup",
                   "shear_link"
                 ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "slabMomentResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component_id",
+        "direction",
+        "moment_sign",
+        "analysis_region",
+        "tension_face",
+        "moment_value_kNm_per_m",
+        "units",
+        "governing_combination",
+        "design_check_id",
+        "location_reference",
+        "reinforcement_bar_marks"
+      ],
+      "properties": {
+        "component_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "enum": [
+            "X",
+            "Y"
+          ]
+        },
+        "moment_sign": {
+          "enum": [
+            "positive",
+            "negative"
+          ]
+        },
+        "analysis_region": {
+          "enum": [
+            "span",
+            "support"
+          ]
+        },
+        "tension_face": {
+          "enum": [
+            "top",
+            "bottom"
+          ]
+        },
+        "moment_value_kNm_per_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "units": {
+          "const": "kNm/m"
+        },
+        "governing_combination": {
+          "type": "string",
+          "minLength": 1
+        },
+        "design_check_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "location_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "support_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reinforcement_bar_marks": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "moment_sign": {
+                "const": "positive"
+              }
+            },
+            "required": [
+              "moment_sign"
+            ]
+          },
+          "then": {
+            "properties": {
+              "analysis_region": {
+                "const": "span"
+              },
+              "tension_face": {
+                "const": "bottom"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "moment_sign": {
+                "const": "negative"
+              }
+            },
+            "required": [
+              "moment_sign"
+            ]
+          },
+          "then": {
+            "required": [
+              "support_reference"
+            ],
+            "properties": {
+              "analysis_region": {
+                "const": "support"
+              },
+              "tension_face": {
+                "const": "top"
               }
             }
           }
