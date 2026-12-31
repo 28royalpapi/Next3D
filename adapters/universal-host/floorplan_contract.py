@@ -281,6 +281,9 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
                 area_fields["min_area_m2"] > area_fields["max_area_m2"]):
             raise FloorPlanError(f"Room '{name}' has min_area_m2 greater than max_area_m2.")
         layout_area_m2 = round(area_m2, 3)
+        window_exception = room.get("window_exception")
+        if window_exception is not None and not isinstance(window_exception, Mapping):
+            raise FloorPlanError(f"rooms[{index}].window_exception must be an object.")
         cleaned.append({
             "id": room_id,
             "name": name,
@@ -295,6 +298,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "area_measurement_basis": "rectangular_room_space_allocation_area",
             "native_net_room_area_m2": None,
             "native_net_area_status": "pending_host_room_geometry_readback",
+            "window_exception": dict(window_exception) if isinstance(window_exception, Mapping) else None,
             "rect": {"x_mm": x, "y_mm": y, "width_mm": room_width, "depth_mm": room_depth},
             "dimension_status": str(room.get("dimension_status", "proposed")),
             "ensuite_for_room_id": ensuite_for_room_id,
