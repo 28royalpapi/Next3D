@@ -134,6 +134,11 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
         self.assertTrue((ROOT / structural["calculation_result_validator"]).exists())
         self.assertTrue((ROOT / structural["native_drawing_plan_schema"]).exists())
         self.assertTrue((ROOT / structural["native_drawing_plan_validator"]).exists())
+        self.assertTrue((ROOT / structural["transmission_receipt_schema"]).exists())
+        self.assertTrue((ROOT / structural["transmission_receipt_validator"]).exists())
+        workflow = " ".join(structural["external_calculation_workflow"]).lower()
+        self.assertIn("explicit user authorization", workflow)
+        self.assertIn("normalized-result hash", workflow)
         self.assertIn("steel_truss", structural["roof_systems_supported"])
         self.assertIn("reinforced_concrete_roof_slab", structural["roof_systems_supported"])
 
