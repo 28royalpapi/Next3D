@@ -180,7 +180,7 @@ def _residential_window_policy(
         if missing_exterior_windows
         else "requires_bathroom_privacy_decision"
         if missing_bathroom_privacy
-        else "residential_window_policy_reviewed"
+        else "complete"
     )
     return {
         "policy_id": "next3d.residential-window-policy.v1",
@@ -645,6 +645,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
                 kind == "window" and boundary_context == "approved_internal_glazing"
             ),
             "privacy_strategy": privacy_strategy,
+            "placement_source": str(opening.get("placement_source") or "user_supplied"),
         })
 
     # An en-suite is an actual access relationship, not a room label.

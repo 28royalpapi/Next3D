@@ -92,6 +92,91 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
         self.assertEqual(partition[0]["start_mm"], [0.0, 5000.0])
         self.assertEqual(partition[0]["end_mm"], [10000.0, 5000.0])
 
+
+
+    def test_automatic_windows_are_placed_only_on_measured_exterior_walls(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 8000},
+            "entry_room_id": "living",
+            "entry_side": "south",
+            "room_program": [
+                {
+                    "id": "living", "name": "Living Room",
+                    "target_area_m2": 80,
+                }
+            ],
+        })
+        self.assertEqual(result["status"], "PASS", json.dumps(result, indent=2))
+        windows = [
+            opening for opening in result["native_floor_plan_contract"]["openings"]
+            if opening["kind"] == "window"
+        ]
+        self.assertEqual(len(windows), 1)
+        self.assertEqual(windows[0]["wall_boundary_context"], "exterior_envelope")
+        self.assertEqual(windows[0]["placement_source"], "automatic_measured_exterior_wall_placement")
+        self.assertTrue(windows[0]["dimension_status"] == "proposed")
+        self.assertEqual(result["window_placement"]["automatic_window_count"], 1)
+
+    def test_sanitary_room_gets_smaller_high_sill_privacy_window(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 8000},
+            "entry_room_id": "bathroom",
+            "entry_side": "south",
+            "room_program": [
+                {
+                    "id": "bathroom", "name": "Bathroom",
+                    "room_type": "bathroom", "target_area_m2": 80,
+                }
+            ],
+        })
+        self.assertEqual(result["status"], "PASS", json.dumps(result, indent=2))
+        window = next(
+            opening for opening in result["native_floor_plan_contract"]["openings"]
+            if opening["kind"] == "window"
+        )
+        self.assertEqual(window["width_mm"], 600)
+        self.assertEqual(window["height_mm"], 600)
+        self.assertEqual(window["sill_height_mm"], 1500)
+        self.assertEqual(window["privacy_strategy"], "high_sill_and_obscure_glazing")
+        self.assertEqual(
+            result["native_floor_plan_contract"]["residential_window_policy"]["sanitary_rooms_missing_privacy_strategy"],
+            [],
+        )
+
+    def test_existing_user_exterior_window_is_preserved_without_duplication(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 8000},
+            "entry_room_id": "living",
+            "entry_side": "south",
+            "room_program": [{"id": "living", "name": "Living Room", "target_area_m2": 80}],
+            "openings": [{
+                "id": "user-living-window", "kind": "window", "room_id": "living",
+                "wall": "west", "offset_mm": 2000, "width_mm": 1200,
+                "height_mm": 1200, "sill_height_mm": 900,
+            }],
+        })
+        windows = [
+            opening for opening in result["native_floor_plan_contract"]["openings"]
+            if opening["kind"] == "window"
+        ]
+        self.assertEqual(len(windows), 1)
+        self.assertEqual(windows[0]["id"], "user-living-window")
+        self.assertEqual(result["window_placement"]["automatic_window_count"], 0)
+
+    def test_rooms_without_exterior_window_run_remain_preview_only(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 8000},
+            "entry_room_id": "living",
+            "entry_side": "south",
+            "room_program": [
+                {"id": "living", "name": "Living Room", "target_area_m2": 50},
+                {"id": "study", "name": "Study", "target_area_m2": 30},
+            ],
+        })
+        if result["native_floor_plan_contract"]["residential_window_policy"]["status"] != "complete":
+            self.assertEqual(result["native_floor_plan_status"], "PREVIEW_ONLY_REVIEW_REQUIRED")
+            self.assertNotEqual(result["status"], "PASS")
+
     def test_one_full_plate_space_does_not_get_an_inner_wall_box(self):
         result = solve_floorplan({
             "floor_plate": {"width_mm": 10000, "depth_mm": 10000},

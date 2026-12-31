@@ -229,6 +229,28 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
         self.assertIn('"ventilation_or_daylight_basis_reference"', source)
         self.assertIn('"privacy_strategy": { "enum": ["high_sill"', source)
 
+
+    def test_approved_room_specific_window_exception_is_not_replaced_by_fake_internal_window(self):
+        plan = self.plan([])
+        plan["rooms"][0]["window_exception"] = {
+            "explicit_user_approval": True,
+            "reason": "Internal courtyard boundary has no exterior opening.",
+            "ventilation_or_daylight_basis_reference": "Architect-approved lightwell strategy L-01",
+        }
+        plan["window_exceptions"] = [{
+            "room_id": "kitchen",
+            "explicit_user_approval": True,
+            "reason": "Internal courtyard boundary has no exterior opening.",
+            "ventilation_or_daylight_basis_reference": "Architect-approved lightwell strategy L-02",
+        }]
+        cleaned = validate_floor_plan(plan)
+        policy = cleaned["residential_window_policy"]
+        self.assertEqual(policy["status"], "requires_window_or_exception_resolution")
+        self.assertEqual(
+            {item["room_id"] for item in policy["approved_no_window_exceptions"]},
+            {"living", "kitchen"},
+        )
+
     def test_residential_policy_reports_rooms_missing_exterior_windows(self):
         plan = validate_floor_plan(self.plan([]))
         policy = plan["residential_window_policy"]

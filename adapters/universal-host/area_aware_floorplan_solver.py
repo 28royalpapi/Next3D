@@ -370,6 +370,8 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
             "minimum_width_mm": min_width, "minimum_depth_mm": min_depth,
             "must_be_adjacent_to": adjacent_to,
             "ensuite_for_room_id": served_bedroom_id,
+            "window_exception": dict(room["window_exception"]) if isinstance(room.get("window_exception"), Mapping) else None,
+            "preferred_window_wall": str(room.get("preferred_window_wall") or "").strip().casefold() or None,
         })
 
     rooms_by_id = {room["id"]: room for room in rooms}
@@ -653,6 +655,256 @@ def _expand_ensuite_packing_groups(
             raise FloorplanSolveError("A packed en-suite compound rectangle could not be reconciled to its measured room areas.")
     return expanded
 
+
+
+def _automatic_exterior_window_openings(
+    items: list[dict[str, Any]],
+    placements: Mapping[str, Rect],
+    existing_openings: list[Mapping[str, Any]],
+    envelope_width_mm: float,
+    envelope_depth_mm: float,
+    spec: Mapping[str, Any],
+    wall_height_mm: float,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Propose residential windows on measured exterior wall runs only.
+
+    This applies NextAI's default room-window preference, not building-code
+    dimensions. Existing user openings, corners and other openings reserve
+    physical wall intervals. Rooms without a usable external wall remain
+    explicitly unresolved; no window is invented on a partition.
+    """
+    openings = [dict(opening) for opening in existing_openings]
+    building_type = str(spec.get("building_type") or "residential").strip().casefold()
+    if building_type not in {"residential", "mixed_use", "mixed-use"}:
+        return openings, {
+            "status": "not_applicable",
+            "automatic_window_count": 0,
+            "rooms_with_existing_exterior_windows": [],
+            "rooms_with_approved_no_window_exceptions": [],
+            "rooms_without_a_usable_exterior_window_run": [],
+        }
+
+    room_by_id = {item["id"]: item for item in items if item["kind"] == "room"}
+    approved_exception_ids: set[str] = set()
+    approved_exception_names: set[str] = set()
+    raw_exceptions = spec.get("window_exceptions") or []
+    for exception in raw_exceptions:
+        if not isinstance(exception, Mapping):
+            continue
+        if exception.get("explicit_user_approval") is True:
+            room_id = str(exception.get("room_id") or "").strip()
+            room_name = str(exception.get("room_name") or "").strip().casefold()
+            if room_id:
+                approved_exception_ids.add(room_id)
+            elif room_name:
+                approved_exception_names.add(room_name)
+    for item in room_by_id.values():
+        exception = item.get("window_exception")
+        if (
+            isinstance(exception, Mapping)
+            and exception.get("explicit_user_approval") is True
+            and len(str(exception.get("reason") or "").strip()) >= 8
+            and len(str(exception.get("ventilation_or_daylight_basis_reference") or "").strip()) >= 3
+        ):
+            approved_exception_ids.add(item["id"])
+
+    existing_exterior_rooms: set[str] = set()
+    blocked_intervals: dict[tuple[str, float], list[tuple[float, float, str]]] = {}
+    for opening in openings:
+        room_id = str(opening.get("room_id") or "")
+        room = room_by_id.get(room_id)
+        if room is None:
+            continue
+        wall = str(opening.get("wall") or "").casefold()
+        rect = placements[room_id]
+        orientation = None
+        coordinate = None
+        origin = None
+        edge_length = None
+        if wall == "south" and abs(rect.y_mm) <= 1.0:
+            orientation, coordinate, origin, edge_length = "horizontal", 0.0, rect.x_mm, rect.width_mm
+        elif wall == "north" and abs(rect.top - envelope_depth_mm) <= 1.0:
+            orientation, coordinate, origin, edge_length = "horizontal", envelope_depth_mm, rect.x_mm, rect.width_mm
+        elif wall == "west" and abs(rect.x_mm) <= 1.0:
+            orientation, coordinate, origin, edge_length = "vertical", 0.0, rect.y_mm, rect.depth_mm
+        elif wall == "east" and abs(rect.right - envelope_width_mm) <= 1.0:
+            orientation, coordinate, origin, edge_length = "vertical", envelope_width_mm, rect.y_mm, rect.depth_mm
+        if orientation is None:
+            continue
+        start = origin + float(opening.get("offset_mm") or 0.0)
+        end = start + float(opening.get("width_mm") or 0.0)
+        key = (orientation, round(float(coordinate), 3))
+        blocked_intervals.setdefault(key, []).append((start, end, str(opening.get("id") or "existing-opening")))
+        if str(opening.get("kind") or "").casefold() == "window":
+            existing_exterior_rooms.add(room_id)
+
+    general_defaults = spec.get("residential_window_defaults") or {}
+    sanitary_defaults = spec.get("sanitary_window_defaults") or {}
+    if not isinstance(general_defaults, Mapping) or not isinstance(sanitary_defaults, Mapping):
+        raise FloorplanSolveError("Residential and sanitary window defaults must be objects.")
+    corner_clearance = _number(spec.get("window_corner_clearance_mm", 300), "window_corner_clearance_mm", minimum=0)
+    opening_clearance = _number(spec.get("window_to_opening_clearance_mm", 300), "window_to_opening_clearance_mm", minimum=0)
+
+    generated = []
+    unresolved = []
+    exceptions = []
+    side_order = ("south", "north", "east", "west")
+    sanitary_tokens = ("bathroom", "toilet", "ensuite", "en-suite", " wc")
+    non_room_tokens = ("stairwell", "corridor", "circulation", "store room", "storage", "shaft", "void")
+
+    for room_id, item in room_by_id.items():
+        name = str(item["name"])
+        space_type = str(item["space_type"]).casefold()
+        lowered = name.casefold()
+        if space_type in {"stair", "lift", "corridor", "shaft", "void"} or any(token in lowered for token in non_room_tokens):
+            continue
+        if room_id in existing_exterior_rooms:
+            continue
+        if room_id in approved_exception_ids or lowered in approved_exception_names:
+            exceptions.append(room_id)
+            continue
+
+        sanitary = (
+            space_type in {"bathroom", "toilet", "wc", "ensuite", "ensuite_bathroom"}
+            or any(token in lowered for token in sanitary_tokens)
+        )
+        defaults = sanitary_defaults if sanitary else general_defaults
+        default_width = 600.0 if sanitary else 1200.0
+        default_height = 600.0 if sanitary else 1200.0
+        default_sill = 1500.0 if sanitary else 900.0
+        window_width = _number(defaults.get("width_mm", default_width), f"{room_id}.window_width_mm", minimum=300)
+        window_height = _number(defaults.get("height_mm", default_height), f"{room_id}.window_height_mm", minimum=300)
+        sill_height = _number(defaults.get("sill_height_mm", default_sill), f"{room_id}.window_sill_height_mm", minimum=0)
+        preset = str(defaults.get("preset") or "Fixed").strip()
+        privacy = (
+            str(defaults.get("privacy_strategy") or "high_sill_and_obscure_glazing").casefold()
+            if sanitary else None
+        )
+        if sill_height + window_height > wall_height_mm + 1e-6:
+            unresolved.append({
+                "room_id": room_id,
+                "room_name": name,
+                "reason": "selected window sill and height exceed the available wall height",
+            })
+            continue
+
+        rect = placements[room_id]
+        candidates = []
+        for wall in side_order:
+            if wall == "south" and abs(rect.y_mm) <= 1.0:
+                orientation, coordinate, origin, edge_length = "horizontal", 0.0, rect.x_mm, rect.width_mm
+            elif wall == "north" and abs(rect.top - envelope_depth_mm) <= 1.0:
+                orientation, coordinate, origin, edge_length = "horizontal", envelope_depth_mm, rect.x_mm, rect.width_mm
+            elif wall == "west" and abs(rect.x_mm) <= 1.0:
+                orientation, coordinate, origin, edge_length = "vertical", 0.0, rect.y_mm, rect.depth_mm
+            elif wall == "east" and abs(rect.right - envelope_width_mm) <= 1.0:
+                orientation, coordinate, origin, edge_length = "vertical", envelope_width_mm, rect.y_mm, rect.depth_mm
+            else:
+                continue
+
+            if edge_length < window_width + 2 * corner_clearance - 1e-6:
+                continue
+            key = (orientation, round(float(coordinate), 3))
+            start_limit = float(origin) + corner_clearance
+            end_limit = float(origin) + float(edge_length) - corner_clearance
+            occupied = blocked_intervals.get(key, [])
+            free_segments = []
+            cursor = start_limit
+            for block_start, block_end, _ in sorted(occupied):
+                protected_start = block_start - opening_clearance
+                protected_end = block_end + opening_clearance
+                if protected_end <= cursor + 1e-6 or protected_start >= end_limit - 1e-6:
+                    continue
+                if protected_start - cursor >= window_width - 1e-6:
+                    free_segments.append((cursor, min(protected_start, end_limit)))
+                cursor = max(cursor, protected_end)
+                if cursor >= end_limit - 1e-6:
+                    break
+            if end_limit - cursor >= window_width - 1e-6:
+                free_segments.append((cursor, end_limit))
+
+            for segment_start, segment_end in free_segments:
+                available = segment_end - segment_start
+                if available + 1e-6 < window_width:
+                    continue
+                if orientation == "horizontal":
+                    offset = segment_start - origin + (available - window_width) / 2
+                else:
+                    offset = segment_start - origin + (available - window_width) / 2
+                preferred = item.get("preferred_window_wall")
+                preference_penalty = 0 if not preferred or preferred == wall else 1
+                candidates.append((
+                    preference_penalty,
+                    -available,
+                    side_order.index(wall),
+                    wall,
+                    round(offset, 3),
+                    orientation,
+                    coordinate,
+                    window_width,
+                ))
+
+        preferred = item.get("preferred_window_wall")
+        if preferred:
+            candidates = [candidate for candidate in candidates if candidate[3] == preferred]
+        if not candidates:
+            unresolved.append({
+                "room_id": room_id,
+                "room_name": name,
+                "reason": (
+                    f"no measured exterior wall run can host a {window_width:.0f} mm window "
+                    "with the configured corner/opening clearances"
+                ),
+            })
+            continue
+
+        choice = min(candidates)
+        _, _, _, wall, offset, orientation, coordinate, chosen_width = choice
+        opening_id = "auto-window-" + _slug(room_id)
+        generated_opening = {
+            "id": opening_id,
+            "kind": "window",
+            "preset": preset,
+            "width_mm": chosen_width,
+            "height_mm": window_height,
+            "sill_height_mm": sill_height,
+            "room_id": room_id,
+            "wall": wall,
+            "offset_mm": offset,
+            "dimension_status": "proposed",
+            "placement_source": "automatic_measured_exterior_wall_placement",
+            "privacy_strategy": privacy,
+        }
+        generated.append(generated_opening)
+        openings.append(generated_opening)
+        origin_key = (orientation, round(float(coordinate), 3))
+        start_global = (placements[room_id].x_mm if orientation == "horizontal" else placements[room_id].y_mm) + offset
+        blocked_intervals.setdefault(origin_key, []).append((
+            start_global,
+            start_global + chosen_width,
+            opening_id,
+        ))
+
+    report = {
+        "status": "proposed_with_unresolved_rooms" if unresolved else "all_required_rooms_have_window_or_approved_exception",
+        "automatic_window_count": len(generated),
+        "rooms_with_existing_exterior_windows": sorted(existing_exterior_rooms),
+        "rooms_with_approved_no_window_exceptions": sorted(exceptions),
+        "rooms_without_a_usable_exterior_window_run": unresolved,
+        "design_dimensions_basis": "NextAI proposed house-style defaults; verify against project brief and local daylight/ventilation/planning requirements",
+        "default_habitable_window_mm": {
+            "width_mm": _number(general_defaults.get("width_mm", 1200), "residential_window_defaults.width_mm", minimum=300),
+            "height_mm": _number(general_defaults.get("height_mm", 1200), "residential_window_defaults.height_mm", minimum=300),
+            "sill_height_mm": _number(general_defaults.get("sill_height_mm", 900), "residential_window_defaults.sill_height_mm", minimum=0),
+        },
+        "default_sanitary_window_mm": {
+            "width_mm": _number(sanitary_defaults.get("width_mm", 600), "sanitary_window_defaults.width_mm", minimum=300),
+            "height_mm": _number(sanitary_defaults.get("height_mm", 600), "sanitary_window_defaults.height_mm", minimum=300),
+            "sill_height_mm": _number(sanitary_defaults.get("sill_height_mm", 1500), "sanitary_window_defaults.sill_height_mm", minimum=0),
+        },
+    }
+    return openings, report
+
 def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
     """Create a non-overlapping rectangular concept layout from a measured room schedule."""
     if not isinstance(spec, Mapping):
@@ -904,14 +1156,47 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             }
             for item in items
         ],
-        "openings": _ensuite_internal_door_openings(
-            items,
-            placements,
-            list(spec.get("openings") or []),
-            access_width,
-            _number(spec.get("wall_height_mm", 3000), "wall_height_mm", minimum=2000),
-        ),
+        "window_exceptions": list(spec.get("window_exceptions") or []),
+        "rooms": [
+            {
+                "id": item["id"],
+                "name": item["name"],
+                "space_type": item["space_type"],
+                "is_entry": item["id"] == entry_id,
+                "target_area_m2": item["area_m2"],
+                "adjacent_to": list(item["must_be_adjacent_to"]),
+                **({"ensuite_for_room_id": item["ensuite_for_room_id"]}
+                   if item.get("ensuite_for_room_id") is not None else {}),
+                **({"window_exception": item["window_exception"]}
+                   if item.get("window_exception") is not None else {}),
+                "rect": {
+                    "x_mm": placements[item["id"]].x_mm,
+                    "y_mm": placements[item["id"]].y_mm,
+                    "width_mm": placements[item["id"]].width_mm,
+                    "depth_mm": placements[item["id"]].depth_mm,
+                },
+                "dimension_status": "proposed",
+            }
+            for item in items
+        ],
+        "openings": [],
     }
+    ensuite_openings = _ensuite_internal_door_openings(
+        items,
+        placements,
+        list(spec.get("openings") or []),
+        access_width,
+        _number(spec.get("wall_height_mm", 3000), "wall_height_mm", minimum=2000),
+    )
+    native_plan_input["openings"], automatic_window_report = _automatic_exterior_window_openings(
+        items,
+        placements,
+        ensuite_openings,
+        width,
+        depth,
+        spec,
+        _number(spec.get("wall_height_mm", 3000), "wall_height_mm", minimum=2000),
+    )
     try:
         native_plan = validate_floor_plan(native_plan_input)
         native_walls = build_wall_segments(native_plan)
@@ -925,6 +1210,13 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "automatic_room_resizing": False,
             "reason": f"The shared host-native floor-plan contract rejected the proposed layout: {exc}",
         }
+
+    window_policy = native_plan["residential_window_policy"]
+    window_policy_complete = window_policy.get("status") in {"complete", "not_applicable"}
+    final_status = (
+        status if status != "PASS" or window_policy_complete
+        else "CONCEPT_LAYOUT_REQUIRES_REVIEW"
+    )
 
     exterior_wall_count = sum(item["kind"] == "exterior" for item in native_walls)
     if exterior_wall_count != 4:
@@ -954,7 +1246,7 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
 
     return {
         "schema_version": SCHEMA_VERSION,
-        "status": status,
+        "status": final_status,
         "layout_kind": "rectangular_concept_layout",
         "floor_plate": {"width_mm": width, "depth_mm": depth, "entry_side": entry_side},
         "area_budget": {
@@ -986,8 +1278,11 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             ),
         },
         "native_floor_plan_status": (
-            "READY_FOR_HOST_APPROVAL" if status == "PASS" else "PREVIEW_ONLY_REVIEW_REQUIRED"
+            "READY_FOR_HOST_APPROVAL"
+            if final_status == "PASS" and window_policy_complete
+            else "PREVIEW_ONLY_REVIEW_REQUIRED"
         ),
+        "window_placement": automatic_window_report,
         "shared_wall_adjacencies": adjacency,
         "required_adjacency_checks": required_pairs,
         "entry_access": {
@@ -1004,7 +1299,8 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
         "scope_limitations": [
             "Room and spatial-reserve rectangles are conceptual placement zones, not wall-centreline construction geometry.",
             "Distributed wall/partition/structure reserves are counted in area but are not represented as room-shaped objects.",
-            "Door openings, door swings, windows, daylight, fire escape, accessibility, structure and MEP routing are not validated by this packer.",
+            "Exterior windows are proposed only on measured envelope-side wall runs; local daylight, ventilation, fire escape, accessibility and planning compliance still require review.",
+            "Door swings, structure and MEP routing are not validated by this packer.",
             "A PASS means the rectangular area/adjacency/access tests passed; it is not a code-compliance or construction approval.",
         ],
     }
