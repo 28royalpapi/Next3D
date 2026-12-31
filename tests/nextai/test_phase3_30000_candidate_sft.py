@@ -79,7 +79,7 @@ def record_fixture(family: str = "architectural_building") -> dict:
         "family_payload": {"openings": [{"element_id": "WIN-01", "opening_type": "window"}]},
         "planning_disposition": {
             "status": "actions_proposed",
-            "mutation_permitted": True,
+            "mutation_permitted": False,
             "clarification_questions": [],
         },
         "proposed_actions": [{
