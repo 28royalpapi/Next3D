@@ -237,6 +237,8 @@ class StructuralOrchestrationContractTests(unittest.TestCase):
             request["element_inventory"].append({
                 "element_id": element_id,
                 "element_type": "suspended_floor_slab",
+                "slab_system_type": "solid",
+                "slab_system_selection_basis": "confirmed_from_source",
                 "level_id": level,
                 "identification_status": "confirmed_from_source",
                 "source_evidence": {
@@ -368,7 +370,7 @@ class StructuralOrchestrationContractTests(unittest.TestCase):
     def test_structural_slab_system_family_must_be_supported(self):
         request = base_request()
         request["element_inventory"][0]["slab_system_type"] = "mystery_slab"
-        with self.assertRaisesRegex(ValueError, "slab_system_type"):
+        with self.assertRaisesRegex(ValueError, "mystery_slab.*not one of|not one of.*mystery_slab"):
             validate_structural_calculation_request(request)
 
     def test_slab_request_cannot_target_a_column(self):
