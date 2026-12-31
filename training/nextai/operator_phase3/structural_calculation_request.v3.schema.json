@@ -241,8 +241,73 @@
             "items": {
               "type": "string"
             }
+          },
+          "slab_system_type": {
+            "type": "string",
+            "enum": [
+              "solid",
+              "flat",
+              "waffle",
+              "ribbed"
+            ],
+            "description": "Source-confirmed or explicitly user-selected concrete slab system. Required for every ground-bearing, suspended-floor or roof slab."
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "enum": [
+                    "ground_bearing_slab",
+                    "suspended_floor_slab",
+                    "roof_slab"
+                  ]
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "slab_system_type"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "enum": [
+                    "beam",
+                    "column",
+                    "structural_wall",
+                    "bracing",
+                    "foundation",
+                    "stair",
+                    "retaining_wall",
+                    "other",
+                    "roof_truss",
+                    "rafter",
+                    "purlin",
+                    "roof_bracing"
+                  ]
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "slab_system_type"
+                ]
+              }
+            }
+          }
+        ]
       }
     },
     "slab_schedule": {
