@@ -552,14 +552,21 @@
             "else": {
               "properties": {
                 "reinforcement_detailing": {
-                  "type": "object",
-                  "properties": {
-                    "column_cage_layout": {
+                  "anyOf": [
+                    {
                       "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "column_cage_layout": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "column_cage_layout"
+                      ]
                     }
-                  },
-                  "required": [
-                    "column_cage_layout"
                   ]
                 }
               }

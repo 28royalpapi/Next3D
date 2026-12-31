@@ -46,7 +46,9 @@ def validate_structural_calculation_result(
     Draft202012Validator.check_schema(schema)
     errors = sorted(Draft202012Validator(schema).iter_errors(result), key=lambda item: list(item.path))
     if errors:
-        _fail("structural calculation result schema failed: " + "; ".join(e.message for e in errors[:10]))
+        _fail("structural calculation result schema failed: " + "; ".join(
+            f"{'/'.join(map(str, e.absolute_path))}: {e.message}" for e in errors[:10]
+        ))
 
     transmission_gate = validate_structural_calculation_transmission(
         transmission_receipt, request, result
