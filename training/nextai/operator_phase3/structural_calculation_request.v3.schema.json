@@ -251,6 +251,15 @@
               "ribbed"
             ],
             "description": "Source-confirmed or explicitly user-selected concrete slab system. Required for every ground-bearing, suspended-floor or roof slab."
+          },
+          "slab_system_selection_basis": {
+            "type": "string",
+            "enum": [
+              "confirmed_from_source",
+              "user_selected",
+              "requires_clarification"
+            ],
+            "description": "NextAI may classify a slab family only from visible source evidence or an explicit user selection. Unknown family requires clarification and cannot be transmitted as a ready calculation request."
           }
         },
         "allOf": [
@@ -271,7 +280,8 @@
             },
             "then": {
               "required": [
-                "slab_system_type"
+                "slab_system_type",
+                "slab_system_selection_basis"
               ]
             }
           },
