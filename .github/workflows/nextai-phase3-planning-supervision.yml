@@ -26,6 +26,7 @@ on:
       - "tests/nextai/test_nextai_shared_engineering_playbook.py"
       - "tests/nextai/test_area_aware_floorplan_solver.py"
       - "tests/universal-host/test_design_intake_and_floorplan.py"
+      - "tests/universal-host/test_floorplan_openings.py"
       - "adapters/universal-host/floorplan_contract.py"
       - "adapters/universal-host/area_aware_floorplan_solver.py"
       - ".github/workflows/nextai-phase3-planning-supervision.yml"
@@ -55,6 +56,7 @@ on:
       - "tests/nextai/test_nextai_shared_engineering_playbook.py"
       - "tests/nextai/test_area_aware_floorplan_solver.py"
       - "tests/universal-host/test_design_intake_and_floorplan.py"
+      - "tests/universal-host/test_floorplan_openings.py"
       - "adapters/universal-host/floorplan_contract.py"
       - "adapters/universal-host/area_aware_floorplan_solver.py"
       - ".github/workflows/nextai-phase3-planning-supervision.yml"
@@ -183,6 +185,10 @@ jobs:
           python -m unittest discover \
             -s tests/universal-host \
             -p "test_design_intake_and_floorplan.py" \
+            -v
+          python -m unittest discover \
+            -s tests/universal-host \
+            -p "test_floorplan_openings.py" \
             -v
       - name: Upload approved-reference image hash audit
         if: always()
