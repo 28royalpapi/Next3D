@@ -359,6 +359,20 @@ internal static class StructuralDesignContract
         building_types = BuildingTypes.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
         supported_structural_systems_v1 = new[] { "reinforced_concrete_frame", "reinforced_concrete_wall" },
         rule = "A bungalow, mansion or commercial label never selects member sizes. Use measured spans, grids, levels, supports, loads, structural system and the user-selected design basis.",
+        building_level_contract = new
+        {
+            storeys_above_ground = "Explicit non-negative integer; do not infer it from a name or visual label.",
+            storey_count = "Occupied floor count including ground; must equal storeys_above_ground + 1.",
+            occupied_floor_level_ids = "Explicit ordered list of source-backed native level IDs from ground upward; each must match an actual native model level and measured elevations must increase.",
+            additional_native_levels = "Native model may contain separate roof, basement or other reference levels; these do not increase occupied storey count unless explicitly listed in occupied_floor_level_ids.",
+            bungalow = "One occupied ground level and zero storeys above ground; no intermediate suspended floor slab."
+        },
+        slab_role_contract = new
+        {
+            ground_bearing_slab = "Ground/subgrade-supported slab at the ground level; distinct from a suspended floor panel. The current MCP slab calculation route blocks it until a dedicated ground/subgrade method is installed.",
+            suspended_floor_slab = "Suspended structural slab assigned to an occupied level above ground; each occupied upper floor requires at least one source-confirmed panel.",
+            roof_slab = "Structural roof slab assigned to a separate source-backed roof_level_id above the top occupied floor; never confuse it with a ceiling finish."
+        },
         patterns = Patterns.Select(p => new
         {
             member_type = p.Key,
@@ -429,8 +443,8 @@ internal static class StructuralDesignContract
         var nativeLevels = Child(native, "levels");
         var nativeLevelIds = new HashSet<string>(StringComparer.Ordinal);
         var nativeLevelElevations = new Dictionary<string, double>(StringComparer.Ordinal);
-        if (nativeLevels.ValueKind != JsonValueKind.Array || nativeLevels.GetArrayLength() != storeyCount)
-            errors.Add("native_model.levels must contain one actual native level entry per occupied storey.");
+        if (nativeLevels.ValueKind != JsonValueKind.Array || nativeLevels.GetArrayLength() < storeyCount)
+            errors.Add("native_model.levels must contain every occupied level; additional source-backed reference levels such as roof levels may also be present.");
         else
         {
             foreach (var level in nativeLevels.EnumerateArray())
@@ -557,8 +571,18 @@ internal static class StructuralDesignContract
                     var roofLevelId = Text(project, "roof_level_id");
                     if (string.IsNullOrWhiteSpace(roofLevelId) || !nativeLevelIds.Contains(roofLevelId))
                         errors.Add(panelId + ": roof_slab requires an explicit source-backed project.roof_level_id in the native model.");
-                    else if (levelId != roofLevelId)
-                        errors.Add(panelId + ": roof_slab.level_id must match project.roof_level_id.");
+                    else
+                    {
+                        if (occupiedLevelIds.Contains(roofLevelId, StringComparer.Ordinal))
+                            errors.Add(panelId + ": project.roof_level_id must be a separate non-occupied native level, not an occupied floor level.");
+                        if (levelId != roofLevelId)
+                            errors.Add(panelId + ": roof_slab.level_id must match project.roof_level_id.");
+                        if (occupiedLevelIds.Count > 0 &&
+                            nativeLevelElevations.TryGetValue(occupiedLevelIds[occupiedLevelIds.Count - 1], out var topOccupiedElevation) &&
+                            nativeLevelElevations.TryGetValue(roofLevelId, out var roofElevation) &&
+                            roofElevation <= topOccupiedElevation)
+                            errors.Add(panelId + ": roof_level_id elevation must be above the top occupied floor level.");
+                    }
                 }
 
                 var panelBasis = Child(panel, "code_basis");

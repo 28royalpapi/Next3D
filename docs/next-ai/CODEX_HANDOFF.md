@@ -1110,3 +1110,10 @@ Latest implementation commits include:
 - CI adds a valid Ground + First brief, direct ground-bearing classifier rejection, a bungalow-with-suspended-slab rejection and a multi-storey missing-upper-slab rejection.
 - Duplicate reinforcement face/direction groups are now rejected by the candidate structure validator.
 - This remains structural workflow validation, not a numerical solver, complete code text/clauses, reinforcement compliance certification or native rebar acceptance. No Kaggle submission or GPU training is performed by this work.
+
+## 2026-12-31 — Separate roof-level semantics
+
+- Native model levels may include additional source-backed roof, basement or structural reference levels beyond the occupied floor count.
+- `occupied_floor_level_ids` alone determines the occupied floor count and remains ordered ground-up; additional reference levels do not create extra occupied storeys.
+- A `roof_slab` must reference an explicit `project.roof_level_id` that exists in the native model, is not one of the occupied floor IDs, and has an elevation above the top occupied floor.
+- Added an MCP acceptance fixture proving a bungalow can contain a source-backed roof slab on a separate roof level while still having zero upper occupied storeys and no intermediate suspended floor slab.

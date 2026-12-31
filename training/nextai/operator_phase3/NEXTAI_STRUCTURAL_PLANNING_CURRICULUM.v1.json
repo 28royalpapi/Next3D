@@ -607,14 +607,16 @@
     "slab_roles": {
       "ground_bearing_slab": "Assigned to the ground level and never treated as a suspended plate. Structural calculation is blocked in the MCP suspended-panel route until a separately validated ground/subgrade support method is implemented.",
       "suspended_floor_slab": "Must be assigned to an occupied level above ground; each occupied upper floor must have at least one source-confirmed suspended slab.",
-      "roof_slab": "Must be assigned to an explicitly identified roof level and is distinct from a ceiling surface."
+      "roof_slab": "Must be assigned to an explicit source-backed roof_level_id above the top occupied floor; additional roof reference levels do not count as occupied storeys and a roof slab is distinct from a ceiling surface."
     },
     "invariants": [
       "A bungalow has one occupied ground level, zero storeys above ground and no intermediate suspended floor slab.",
       "A bungalow may still have a ground-bearing slab, a roof slab or a separately evidenced framed roof.",
       "A first-floor or other upper occupied level requires a source-confirmed suspended floor slab; never infer its thickness or reinforcement from a building label.",
       "A ceiling finish or reflected ceiling plane is never a structural slab.",
-      "The MCP structural brief enforces the same building/slab-role boundary as the structural orchestration validator."
+      "The MCP structural brief enforces the same building/slab-role boundary as the structural orchestration validator.",
+      "Native model levels may include separate source-backed roof or basement reference levels beyond the occupied floor count; those levels do not change storey_count unless explicitly listed as occupied.",
+      "A roof slab must be assigned to project.roof_level_id, which is a separate non-occupied native level above the top occupied floor."
     ],
     "fail_closed_cases": [
       "missing or duplicated occupied level IDs",

@@ -82,6 +82,10 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("A bungalow must not invent an intermediate suspended floor slab.", contract)
         self.assertIn("Each occupied floor above ground must have a source-confirmed suspended floor slab", contract)
         self.assertIn("ground-bearing slab calculations require a dedicated ground/subgrade method", contract)
+        self.assertIn("additional source-backed reference levels such as roof levels may also be present", contract)
+        self.assertIn("roof_level_id must be a separate non-occupied native level", contract)
+        self.assertIn("building_level_contract", contract)
+        self.assertIn("slab_role_contract", contract)
 
     def test_structural_workflow_contract_uses_the_complete_installed_code_registry(self):
         contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")

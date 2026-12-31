@@ -656,10 +656,32 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $missingUpperSlabCall
 
+          $bungalowRoofBrief = $structuralBrief | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $bungalowRoofBrief["project"]["building_type"] = "bungalow"
+          $bungalowRoofBrief["project"]["storey_count"] = 1
+          $bungalowRoofBrief["project"]["storeys_above_ground"] = 0
+          $bungalowRoofBrief["project"]["occupied_floor_level_ids"] = @("level-ground")
+          $bungalowRoofBrief["project"]["native_model"]["levels"] = @(
+            @{ level_id = "level-ground"; elevation_mm = 0 },
+            @{ level_id = "level-roof"; elevation_mm = 6000 }
+          )
+          $bungalowRoofBrief["project"]["roof_level_id"] = "level-roof"
+          $roofPanel = $structuralPanel | ConvertTo-Json -Depth 30 | ConvertFrom-Json -AsHashtable
+          $roofPanel["panel_id"] = "P-BUNGALOW-ROOF"
+          $roofPanel["slab_role"] = "roof_slab"
+          $roofPanel["level_id"] = "level-roof"
+          $bungalowRoofBrief["project"]["slab_panels"] = @($roofPanel)
+          $bungalowRoofBriefJson = ConvertTo-Json -InputObject $bungalowRoofBrief -Depth 40 -Compress
+          $bungalowRoofCall = @{
+            jsonrpc = "2.0"; id = 37; method = "tools/call"
+            params = @{ name = "nextai.validate_structural_design_brief"; arguments = @{ design_brief_json = $bungalowRoofBriefJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $bungalowRoofCall
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 36) { throw "MCP stdio returned $($responses.Count) responses; expected 36 (notification has no response)." }
+          if ($responses.Count -ne 37) { throw "MCP stdio returned $($responses.Count) responses; expected 37 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1094,6 +1116,11 @@ jobs:
           }
           Write-Host "NEXTAI_BUNGALOW_INTERMEDIATE_SLAB_BLOCKED=PASS"
           Write-Host "NEXTAI_UPPER_FLOOR_SUSPENDED_SLAB_REQUIRED=PASS"
+          if ($responses[36].id -ne 37 -or $responses[36].result.structuredContent.status -ne "ready_for_external_reasoning") {
+            throw ("MCP structural brief rejected a bungalow with a separate, source-backed roof slab level. " +
+              ($responses[36].result.structuredContent | ConvertTo-Json -Depth 20 -Compress))
+          }
+          Write-Host "NEXTAI_BUNGALOW_ROOF_SLAB_SEPARATE_FROM_OCCUPIED_STOREYS=PASS"
           Write-Host "NEXTAI_4D_PROGRESS_REQUIRES_EXPLICIT_UTC=PASS"
           Write-Host "NEXTAI_BUILDING_EXECUTION_PLAN_PREFLIGHT=PASS"
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
