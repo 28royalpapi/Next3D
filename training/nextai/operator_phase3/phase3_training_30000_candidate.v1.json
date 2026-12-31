@@ -287,7 +287,9 @@
       "native host/tool/schema hashes recorded for every host plan",
       "validation and test groups are disjoint from training groups and never used for gradient updates",
       "no model-generated drawing or unverified numerical output may become positive training ground truth"
-    ]
+    ],
+    "candidate_record_schema": "training/nextai/operator_phase3/phase3_training_30000_candidate_record.v1.schema.json",
+    "candidate_dataset_validator": "training/nextai/operator_phase3/validate_phase3_30000_candidate_dataset.py"
   },
   "architecture_coverage": {
     "required_cases": [
@@ -549,7 +551,7 @@
     },
     "30000_candidate_only": {
       "task_family_quotas": "DEFINED_AS_TARGETS_ONLY",
-      "candidate_specific_dataset_validator": "NOT_YET_IMPLEMENTED",
+      "candidate_specific_dataset_validator": "IMPLEMENTED_RECORD_SCHEMA_AND_FAIL_CLOSED_IMMUTABLE_MANIFEST_VALIDATOR; FULL_15000_RECORD_CORPUS_NOT_ASSEMBLED",
       "candidate_specific_sft_builder_for_all_11_task_families": "NOT_YET_IMPLEMENTED",
       "external_result_to_host_specific_structural_detail_action_plan_training": "PLAN_SCHEMA_AND_VALIDATOR_IMPLEMENTED; LIVE_HOST_TOOL_MAPPINGS_AND_SFT_NOT_CONNECTED",
       "candidate_kaggle_notebook_and_resume_receipt": "NOT_YET_IMPLEMENTED",
@@ -558,7 +560,9 @@
       "engineering_discipline_code_basis_contract": "SCHEMA_REGISTRY_VALIDATOR_AND_CURRICULUM_IMPLEMENTED; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",
       "cross_discipline_drawing_curriculum": "IMPLEMENTED_AS_CURRICULUM; SOURCE_RECORDS_AND_ALL_FAMILY_SFT_NOT_YET_ASSEMBLED",
       "roof_system_request_and_result_contract": "REQUEST_V3_AND_RESULT_V2_SCHEMA_VALIDATION_IMPLEMENTED; HUMAN_REVIEWED_ROOF_SOURCE_CORPUS_NOT_ASSEMBLED",
-      "structural_transmission_consent_and_provider_response_receipt": "SCHEMA_AND_VALIDATOR_IMPLEMENTED; AUTHORIZATION_ARTIFACT_GENERATION_AND_LIVE_PROVIDER_TRANSPORT_NOT_YET_CONNECTED"
+      "structural_transmission_consent_and_provider_response_receipt": "SCHEMA_AND_VALIDATOR_IMPLEMENTED; AUTHORIZATION_ARTIFACT_GENERATION_AND_LIVE_PROVIDER_TRANSPORT_NOT_YET_CONNECTED",
+      "candidate_record_envelope_schema": "IMPLEMENTED_STRICT_ELEVEN_FAMILY_RECORD_ENVELOPE_WITH_SOURCE_RIGHTS_AND_HOST_SPECIFIC_EVIDENCE",
+      "candidate_family_integrity_rules": "IMPLEMENTED_HOST_PAIRING_SPLIT_ISOLATION_CODE_BASIS_AND_STRUCTURAL_RESULT_GATES"
     },
     "evidence_boundary": [
       "The structural result validator checks source/request/provider/code/member binding and completeness; it does not prove mathematical engineering correctness.",
