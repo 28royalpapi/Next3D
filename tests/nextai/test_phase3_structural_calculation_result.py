@@ -737,12 +737,15 @@ class StructuralCalculationResultTests(unittest.TestCase):
     def test_cantilever_requires_anchorage_backspan_and_deflection_check(self):
         request = request_fixture()
         request["element_inventory"][0]["element_type"] = "suspended_floor_slab"
+        request["element_inventory"][0]["slab_system_type"] = "solid"
+        request["element_inventory"][0]["slab_system_selection_basis"] = "user_selected"
         request["requested_calculations"][0]["required_outputs"] = [
             "cantilever geometry", "top reinforcement", "deflection check"
         ]
         result = result_fixture(request)
         slab = result["member_results"][0]
         slab["element_type"] = "suspended_floor_slab"
+        slab["slab_system_type"] = "solid"
         slab["structural_role"] = "cantilever balcony"
         slab["provided_outputs"] = request["requested_calculations"][0]["required_outputs"]
         slab_categories = [
@@ -787,7 +790,10 @@ class StructuralCalculationResultTests(unittest.TestCase):
             "diameter_mm": 10, "cut_length_mm": 1800, "quantity": 10,
             "shape_reference": "Straight cantilever distribution bar",
         })
-        slab["design_checks"][0]["description"] = "Cantilever deflection/serviceability check"
+        next(
+            check for check in slab["design_checks"]
+            if check["check_category"] == "deflection_serviceability"
+        )["description"] = "Cantilever deflection/serviceability check"
         validated = validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
         self.assertEqual(validated["status"], "PASS")
 
