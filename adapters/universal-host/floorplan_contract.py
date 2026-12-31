@@ -337,6 +337,101 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         global_start = wall_origin + offset_mm
         interval_key = (axis, round(edge_coordinate, 3))
         interval = (global_start, global_start + width_mm, opening_id)
+
+        # Resolve the opposite side of the actual wall segment. A room-side
+        # label alone is not sufficient evidence that an opening has a valid
+        # destination or faces the exterior of the building.
+        global_end = global_start + width_mm
+        adjacent_room_ids: list[str] = []
+        for other in cleaned:
+            if other["id"] == room_id:
+                continue
+            other_rect = other["rect"]
+            if axis == "horizontal":
+                opposite_edge = (
+                    other_rect["y_mm"] == edge_coordinate
+                    if wall == "north"
+                    else other_rect["y_mm"] + other_rect["depth_mm"] == edge_coordinate
+                )
+                other_start = other_rect["x_mm"]
+                other_end = other_start + other_rect["width_mm"]
+            else:
+                opposite_edge = (
+                    other_rect["x_mm"] == edge_coordinate
+                    if wall == "east"
+                    else other_rect["x_mm"] + other_rect["width_mm"] == edge_coordinate
+                )
+                other_start = other_rect["y_mm"]
+                other_end = other_start + other_rect["depth_mm"]
+            if (
+                opposite_edge
+                and min(global_end, other_end) - max(global_start, other_start) > 1e-6
+            ):
+                adjacent_room_ids.append(other["id"])
+
+        fully_hosted_adjacent_rooms = []
+        for adjacent_id in adjacent_room_ids:
+            other = room_by_id[adjacent_id]["rect"]
+            other_start = other["x_mm"] if axis == "horizontal" else other["y_mm"]
+            other_length = other["width_mm"] if axis == "horizontal" else other["depth_mm"]
+            if global_start >= other_start - 1e-6 and global_end <= other_start + other_length + 1e-6:
+                fully_hosted_adjacent_rooms.append(adjacent_id)
+
+        at_exterior_envelope = (
+            (wall == "south" and abs(edge_coordinate) <= 1e-6)
+            or (wall == "north" and abs(edge_coordinate - depth) <= 1e-6)
+            or (wall == "west" and abs(edge_coordinate) <= 1e-6)
+            or (wall == "east" and abs(edge_coordinate - width) <= 1e-6)
+        )
+        requested_destination = str(opening.get("destination_room_id", "")).strip()
+        placement_context = str(opening.get("placement_context", "")).strip().casefold()
+
+        if at_exterior_envelope:
+            if requested_destination:
+                raise FloorPlanError(
+                    f"Opening '{opening_id}' is on the exterior envelope and cannot target an internal room."
+                )
+            if placement_context not in {"", "exterior"}:
+                raise FloorPlanError(
+                    f"Opening '{opening_id}' placement_context conflicts with its exterior wall geometry."
+                )
+            boundary_context = "exterior_envelope"
+            destination_room_id = None
+        elif adjacent_room_ids:
+            if len(fully_hosted_adjacent_rooms) != 1:
+                raise FloorPlanError(
+                    f"Opening '{opening_id}' must fit entirely on one physically adjacent room wall segment."
+                )
+            adjacent_id = fully_hosted_adjacent_rooms[0]
+            if kind == "door":
+                if requested_destination != adjacent_id:
+                    raise FloorPlanError(
+                        f"Internal door '{opening_id}' must name its actual adjacent destination_room_id '{adjacent_id}'."
+                    )
+                if placement_context not in {"", "internal_door"}:
+                    raise FloorPlanError(
+                        f"Internal door '{opening_id}' has an incompatible placement_context."
+                    )
+                boundary_context = "shared_room_boundary"
+                destination_room_id = adjacent_id
+            else:
+                if (
+                    requested_destination != adjacent_id
+                    or placement_context != "internal_glazing"
+                    or opening.get("explicit_user_approval") is not True
+                ):
+                    raise FloorPlanError(
+                        f"Window '{opening_id}' on an internal shared wall requires destination_room_id "
+                        "for the adjacent room, placement_context='internal_glazing' and explicit_user_approval=true."
+                    )
+                boundary_context = "approved_internal_glazing"
+                destination_room_id = adjacent_id
+        else:
+            raise FloorPlanError(
+                f"Opening '{opening_id}' is on neither the exterior envelope nor a confirmed adjacent room boundary; "
+                "an unassigned interior wall cannot be treated as an exterior opening."
+            )
+
         for existing_start, existing_end, existing_id in opening_intervals.get(interval_key, []):
             if min(interval[1], existing_end) - max(interval[0], existing_start) > 1e-6:
                 raise FloorPlanError(
@@ -355,6 +450,12 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "wall": wall,
             "offset_mm": offset_mm,
             "dimension_status": str(opening.get("dimension_status", "proposed")),
+            "wall_boundary_context": boundary_context,
+            "adjacent_room_ids": sorted(adjacent_room_ids),
+            "destination_room_id": destination_room_id,
+            "internal_glazing_approved": (
+                kind == "window" and boundary_context == "approved_internal_glazing"
+            ),
         })
 
 

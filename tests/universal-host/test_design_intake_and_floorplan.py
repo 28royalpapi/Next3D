@@ -612,6 +612,75 @@ class FloorPlanContractTests(unittest.TestCase):
 
 
 
+    def test_internal_door_must_connect_to_the_room_that_shares_its_wall(self):
+        plan = self.sample()
+        plan["openings"] = [{
+            "id": "living-kitchen-door", "kind": "door", "width_mm": 900,
+            "height_mm": 2100, "sill_height_mm": 0, "room_id": "living",
+            "wall": "east", "offset_mm": 1000, "destination_room_id": "kitchen",
+        }]
+        parsed = validate_floor_plan(plan)
+        opening = parsed["openings"][0]
+        self.assertEqual(opening["wall_boundary_context"], "shared_room_boundary")
+        self.assertEqual(opening["adjacent_room_ids"], ["kitchen"])
+        self.assertEqual(opening["destination_room_id"], "kitchen")
+
+        plan["openings"][0]["destination_room_id"] = "bed1"
+        with self.assertRaisesRegex(FloorPlanError, "actual adjacent destination_room_id"):
+            validate_floor_plan(plan)
+
+    def test_internal_door_without_destination_and_orphan_interior_opening_are_blocked(self):
+        plan = self.sample()
+        plan["openings"] = [{
+            "id": "unresolved-door", "kind": "door", "width_mm": 900,
+            "height_mm": 2100, "sill_height_mm": 0, "room_id": "living",
+            "wall": "east", "offset_mm": 1000,
+        }]
+        with self.assertRaisesRegex(FloorPlanError, "must name its actual adjacent destination_room_id"):
+            validate_floor_plan(plan)
+
+        plan = self.sample()
+        plan["openings"] = [{
+            "id": "orphan-window", "kind": "window", "width_mm": 1200,
+            "height_mm": 1200, "sill_height_mm": 900, "room_id": "bed1",
+            "wall": "north", "offset_mm": 500,
+        }]
+        with self.assertRaisesRegex(FloorPlanError, "neither the exterior envelope nor a confirmed adjacent room boundary"):
+            validate_floor_plan(plan)
+
+    def test_internal_window_requires_explicit_approval_and_correct_adjacent_room(self):
+        plan = self.sample()
+        plan["openings"] = [{
+            "id": "internal-glazing", "kind": "window", "width_mm": 1200,
+            "height_mm": 1200, "sill_height_mm": 900, "room_id": "living",
+            "wall": "east", "offset_mm": 1000, "destination_room_id": "kitchen",
+            "placement_context": "internal_glazing", "explicit_user_approval": True,
+        }]
+        parsed = validate_floor_plan(plan)
+        self.assertEqual(parsed["openings"][0]["wall_boundary_context"], "approved_internal_glazing")
+        self.assertTrue(parsed["openings"][0]["internal_glazing_approved"])
+
+        plan["openings"][0]["explicit_user_approval"] = False
+        with self.assertRaisesRegex(FloorPlanError, "explicit_user_approval=true"):
+            validate_floor_plan(plan)
+
+    def test_exterior_openings_are_identified_from_envelope_geometry(self):
+        plan = self.sample()
+        plan["openings"] = [{
+            "id": "front-door", "kind": "door", "width_mm": 900,
+            "height_mm": 2100, "sill_height_mm": 0, "room_id": "living",
+            "wall": "south", "offset_mm": 500,
+        }, {
+            "id": "front-window", "kind": "window", "width_mm": 1500,
+            "height_mm": 1200, "sill_height_mm": 900, "room_id": "living",
+            "wall": "south", "offset_mm": 1800,
+        }]
+        parsed = validate_floor_plan(plan)
+        self.assertEqual(
+            {item["wall_boundary_context"] for item in parsed["openings"]},
+            {"exterior_envelope"},
+        )
+
     def test_grid_based_interview_collects_axes_then_room_allocations(self):
         brief = {
             "space_program_mode": "guided",
