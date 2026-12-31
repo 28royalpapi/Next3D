@@ -216,7 +216,7 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
             "GeometryCreationUtilities.CreateExtrusionGeometry",
             "ElementIntersectsSolidFilter(envelope)",
             "WhereElementIsNotElementType()",
-            "allowed_endpoint_element_ids",
+            "allowedEndpointIds",
             "owner.UniqueId",
             "obstruction_inventory_truncated",
             "RevitLinkInstance",
