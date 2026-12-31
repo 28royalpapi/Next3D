@@ -67,6 +67,10 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertTrue(any("calculate only the moment regions" in item
                             for item in curriculum["external_model_responsibilities"]))
         self.assertIn("full code-method registry", curriculum["slab_panel_behaviour_classification"]["status"])
+        structural_contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
+        self.assertIn("EngineeringPlaybookCatalog.ValidateStructuralCodeBasis(basis)", structural_contract)
+        self.assertIn("ValidateStructuralCodeBasis", CATALOG.read_text(encoding="utf-8"))
+        self.assertIn("code_source_sha256", CATALOG.read_text(encoding="utf-8"))
 
     def test_structural_playbook_keeps_calculation_and_approval_with_external_roles(self):
         structural = json.loads((PHASE3 / "NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json").read_text(encoding="utf-8"))
