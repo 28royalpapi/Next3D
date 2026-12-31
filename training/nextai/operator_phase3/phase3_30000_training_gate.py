@@ -178,7 +178,7 @@ def _checkpoint_files(checkpoint_dir: Path) -> dict[str, str]:
 
 
 def _checkpoint_tree_digest(files: dict[str, str]) -> str:
-    encoded = "\\n".join(f"{name}\\0{digest}" for name, digest in sorted(files.items())).encode("utf-8")
+    encoded = "\n".join(f"{name}\0{digest}" for name, digest in sorted(files.items())).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -212,10 +212,10 @@ def write_candidate_checkpoint_receipt(
     sidecar_path = root / CHECKPOINT_RECEIPT_SHA_NAME
     if receipt_path.exists() or sidecar_path.exists():
         _fail("candidate checkpoint receipt is write-once and already exists")
-    encoded = (json.dumps(payload, indent=2, sort_keys=True) + "\\n").encode("utf-8")
+    encoded = (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8")
     digest = hashlib.sha256(encoded).hexdigest()
     receipt_path.write_bytes(encoded)
-    sidecar_path.write_text(digest + "\\n", encoding="ascii")
+    sidecar_path.write_text(digest + "\n", encoding="ascii")
     return payload
 
 
