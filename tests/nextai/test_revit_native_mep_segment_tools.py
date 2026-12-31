@@ -228,7 +228,7 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         ):
             self.assertIn(evidence, implementation)
         schema_start = self.dispatcher.index("using JsonDocument inspectMepRouteClearanceSchema")
-        schema_end = self.dispatcher.index("using JsonDocument undoSchema", schema_start)
+        schema_end = self.dispatcher.index("using JsonDocument selectSchema", schema_start)
         self.assertIn('"profile_width_mm"', self.dispatcher[schema_start:schema_end])
         self.assertIn('"profile_depth_mm"', self.dispatcher[schema_start:schema_end])
         self.assertIn('"allowed_endpoint_elements"', self.dispatcher[schema_start:schema_end])
