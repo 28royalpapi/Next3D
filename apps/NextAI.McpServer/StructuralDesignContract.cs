@@ -48,7 +48,7 @@ internal static class StructuralDesignContract
             new[] { "global_stability", "load_path_continuity", "storey_drift", "robustness" },
             new[] { "global_analysis_report", "structural_framing_plans" }),
         ["slab"] = new(
-            new[] { "panel_id", "clear_spans_x_y", "support_edges", "continuity", "slab_system", "thickness", "loads", "materials", "openings", "slab_panel" },
+            new[] { "panel_id", "slab_classification_sha256", "thickness", "loads", "materials" },
             new[] { "shear_x", "shear_y", "deflection" },
             Array.Empty<(string, string)>(),
             new[] { "shear", "deflection", "crack_control" },
@@ -324,6 +324,7 @@ internal static class StructuralDesignContract
             required_checks = result.RequiredChecks,
             method_id = result.MethodId,
             classification_sha256 = result.ClassificationSha256,
+            method_provenance_status = "source_hash_and_review_metadata_present_but_not_yet_resolved_against_a_trusted_code_method_registry",
             errors = result.Errors,
             numerical_design_values_generated = false,
             code_compliance_certified = false,
@@ -361,6 +362,15 @@ internal static class StructuralDesignContract
         native_drawing_rule = "Discover exact live tool IDs and schemas. Unsupported native structural/rebar capabilities block drawing; never fall back to decorative generic linework.",
         status = "workflow_contract_only_no_structural_solver_or_native_rebar_generator"
     };
+
+    private static JsonElement FindProjectSlabPanel(JsonElement brief, string panelId)
+    {
+        var panels = Child(Child(brief, "project"), "slab_panels");
+        if (panels.ValueKind != JsonValueKind.Array) return default;
+        foreach (var panel in panels.EnumerateArray())
+            if (Text(panel, "panel_id") == panelId) return panel;
+        return default;
+    }
 
     private static List<string> ValidateBrief(JsonElement root)
     {
@@ -430,6 +440,39 @@ internal static class StructuralDesignContract
             errors.Add("Withdrawn BS 8110 is legacy-only and requires explicit justification.");
         foreach (var key in new[] { "jurisdiction", "edition", "load_standard_id", "load_combination_basis", "unit_system" })
             if (string.IsNullOrWhiteSpace(Text(basis, key))) errors.Add("design_basis." + key + " is required.");
+        bool needsSlab = scopes.ValueKind == JsonValueKind.Array &&
+            scopes.EnumerateArray().Any(x => x.ValueKind == JsonValueKind.String && x.GetString() == "slab");
+        if (needsSlab)
+        {
+            var panels = Child(project, "slab_panels");
+            if (panels.ValueKind != JsonValueKind.Array || panels.GetArrayLength() == 0)
+                errors.Add("Slab requests require source-backed project.slab_panels in the original Next3D brief; external candidates may not invent panel geometry/supports.");
+            else
+            {
+                var panelIds = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var panel in panels.EnumerateArray())
+                {
+                    var panelId = Text(panel, "panel_id");
+                    if (string.IsNullOrWhiteSpace(panelId) || !panelIds.Add(panelId))
+                    {
+                        errors.Add("project.slab_panels must contain unique, non-empty panel IDs.");
+                        continue;
+                    }
+                    var panelBasis = Child(panel, "code_basis");
+                    if (Text(panelBasis, "code_profile_id") != code ||
+                        Text(panelBasis, "edition") != Text(basis, "edition"))
+                        errors.Add(panelId + ": slab classification code profile/edition must match the selected project design basis.");
+                    var projectNa = Text(basis, "national_annex_id");
+                    if (!string.IsNullOrWhiteSpace(projectNa) &&
+                        Text(panelBasis, "national_annex_or_local_adoption") != projectNa)
+                        errors.Add(panelId + ": slab classification National Annex/local adoption must match the project design basis.");
+                    var classification = ClassifySlabPanel(panel);
+                    if (classification.Status != "classified")
+                        errors.Add(panelId + ": Next3D slab classification is " + classification.Status + "; " +
+                            string.Join(" ", classification.Errors));
+                }
+            }
+        }
 
         var loads = Child(Child(root, "load_basis"), "load_cases");
         if (loads.ValueKind != JsonValueKind.Array || loads.GetArrayLength() == 0)
@@ -624,14 +667,24 @@ internal static class StructuralDesignContract
             SlabPanelClassification? slabClassification = null;
             if (type == "slab")
             {
-                slabClassification = ClassifySlabPanel(Child(inputs, "slab_panel"));
-                if (slabClassification.Status != "classified")
-                    errors.Add(id + ": slab panel classification is " + slabClassification.Status + "; " +
-                        string.Join(" ", slabClassification.Errors));
+                var panelId = Text(inputs, "panel_id");
+                var sourcePanel = FindProjectSlabPanel(brief, panelId);
+                if (sourcePanel.ValueKind != JsonValueKind.Object)
+                    errors.Add(id + ": panel_id must reference a source-backed panel in the original Next3D design brief.");
                 else
                 {
-                    requiredChecks.AddRange(slabClassification.RequiredChecks);
-                    memberPattern = pattern with { Bars = slabClassification.RequiredReinforcementGroups };
+                    slabClassification = ClassifySlabPanel(sourcePanel);
+                    if (slabClassification.Status != "classified")
+                        errors.Add(id + ": source slab panel classification is " + slabClassification.Status + "; " +
+                            string.Join(" ", slabClassification.Errors));
+                    else
+                    {
+                        var suppliedClassificationHash = Text(inputs, "slab_classification_sha256");
+                        if (suppliedClassificationHash != slabClassification.ClassificationSha256)
+                            errors.Add(id + ": external calculation must bind to Next3D's exact slab classification SHA-256.");
+                        requiredChecks.AddRange(slabClassification.RequiredChecks);
+                        memberPattern = pattern with { Bars = slabClassification.RequiredReinforcementGroups };
+                    }
                 }
             }
 
@@ -706,10 +759,32 @@ internal static class StructuralDesignContract
                 errors.Add("Candidate has no member result for requested scope " + scope);
         }
 
+        var panelClassifications = members.ValueKind == JsonValueKind.Array
+            ? members.EnumerateArray()
+                .Where(m => Text(m, "member_type") == "slab")
+                .Select(m =>
+                {
+                    var panelId = Text(Child(m, "member_design_inputs"), "panel_id");
+                    var panel = FindProjectSlabPanel(brief, panelId);
+                    var classification = panel.ValueKind == JsonValueKind.Object
+                        ? ClassifySlabPanel(panel)
+                        : null;
+                    return new
+                    {
+                        member_id = Text(m, "member_id"),
+                        panel_id = panelId,
+                        behaviour = classification?.Behaviour,
+                        classification_sha256 = classification?.ClassificationSha256,
+                        required_moment_components = classification?.RequiredMomentComponents ?? Array.Empty<string>()
+                    };
+                }).ToArray()
+            : Array.Empty<object>();
+
         return new
         {
             status = errors.Count == 0 ? "candidate_structure_valid" : "candidate_blocked",
             errors,
+            panel_classifications = panelClassifications,
             validation_level = "STRUCTURE_ONLY_NOT_ENGINEERING_VERIFICATION",
             draft_drawing_plan_allowed = errors.Count == 0,
             issue_for_construction = false,
