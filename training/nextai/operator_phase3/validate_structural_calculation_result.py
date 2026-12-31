@@ -234,7 +234,13 @@ def _validate_column_identification_and_design(
             _fail("column drawing reference is absent from source_model_context.source_sheet_ids: "+field)
     grid=str(identity["grid_reference"]).strip()
     grids=set(request["source_model_context"].get("grid_ids") or [])
-    if not grid or (grids and grid not in grids):
+    axes=[
+        token.strip()
+        for token in grid.replace("-", "/").replace(":", "/").split("/")
+        if token.strip()
+    ]
+    grid_is_source_bound=grid in grids or (len(axes)>=2 and all(axis in grids for axis in axes))
+    if not grid or (grids and not grid_is_source_bound):
         _fail("column grid reference is blank or absent from source model grids: "+member["element_id"])
     if identity["bracing_class_x"]=="requires_clarification" or identity["bracing_class_y"]=="requires_clarification":
         _fail("column lateral bracing is unresolved; ask for clarification before design: "+member["element_id"])

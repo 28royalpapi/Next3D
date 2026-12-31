@@ -839,10 +839,10 @@ class StructuralCalculationResultTests(unittest.TestCase):
         bad=request_fixture()
         bad["element_inventory"][1]["column_identification"]["grid_reference"]="B/9"
         result_bad=result_fixture(bad)
-        # This drawing-evidence error is stopped by the orchestration validator.
-        from validate_structural_orchestration import validate_structural_calculation_request
         with self.assertRaisesRegex(ValueError,"grid reference"):
-            validate_structural_calculation_request(bad)
+            validate_structural_calculation_result(
+                result_bad,bad,transmission_receipt_fixture(bad,result_bad)
+            )
 
         bad=request_fixture()
         bad["element_inventory"][1]["column_identification"]["bracing_class_x"]="unbraced"
@@ -1362,6 +1362,7 @@ class StructuralCalculationResultTests(unittest.TestCase):
     def test_cantilever_requires_anchorage_backspan_and_deflection_check(self):
         request = request_fixture()
         request["element_inventory"][0]["element_type"] = "suspended_floor_slab"
+        request["element_inventory"][0].pop("beam_stationing", None)
         request["element_inventory"][0]["slab_system_type"] = "solid"
         request["element_inventory"][0]["slab_system_selection_basis"] = "user_selected"
         request["element_inventory"][0]["slab_behaviour"] = "cantilever"
@@ -1374,6 +1375,7 @@ class StructuralCalculationResultTests(unittest.TestCase):
         result = result_fixture(request)
         slab = result["member_results"][0]
         slab["element_type"] = "suspended_floor_slab"
+        slab.pop("beam_reinforcement_zones", None)
         slab["slab_system_type"] = "solid"
         slab["structural_role"] = "cantilever balcony"
         slab["provided_outputs"] = request["requested_calculations"][0]["required_outputs"]

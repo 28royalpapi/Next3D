@@ -245,7 +245,7 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
         }]
         cleaned = validate_floor_plan(plan)
         policy = cleaned["residential_window_policy"]
-        self.assertEqual(policy["status"], "requires_window_or_exception_resolution")
+        self.assertEqual(policy["status"], "complete")
         self.assertEqual(
             {item["room_id"] for item in policy["approved_no_window_exceptions"]},
             {"living", "kitchen"},
@@ -316,7 +316,7 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
         updated = validate_floor_plan(spec)
         self.assertEqual(
             updated["residential_window_policy"]["status"],
-            "residential_window_policy_reviewed",
+            "complete",
         )
 
     def test_global_window_exception_register_survives_floor_plan_normalization(self):

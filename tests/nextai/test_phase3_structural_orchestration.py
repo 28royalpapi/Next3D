@@ -334,6 +334,12 @@ class StructuralOrchestrationContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"resolve lateral bracing"):
             validate_structural_calculation_request(request)
 
+        request=base_request()
+        column=next(item for item in request["element_inventory"] if item["element_type"]=="column")
+        column["column_identification"]["grid_reference"]="B/9"
+        with self.assertRaisesRegex(ValueError,"grid reference"):
+            validate_structural_calculation_request(request)
+
     def test_storey_count_must_equal_upper_storeys_plus_one(self):
         request = base_request()
         request["project_context"]["storeys_above_ground"] = 2
