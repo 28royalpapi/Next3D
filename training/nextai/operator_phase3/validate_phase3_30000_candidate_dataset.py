@@ -833,7 +833,16 @@ def build_candidate_manifest(data_dir: Path) -> dict[str, Any]:
         manifest_path.unlink(missing_ok=True)
         raise
     digest = hashlib.sha256(encoded).hexdigest()
-    sidecar_path.write_text(digest + "\n", encoding="ascii")
+    sidecar_descriptor = os.open(sidecar_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(sidecar_descriptor, "w", encoding="ascii") as stream:
+            stream.write(digest + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+    except Exception:
+        manifest_path.unlink(missing_ok=True)
+        sidecar_path.unlink(missing_ok=True)
+        raise
     return payload
 
 
@@ -848,6 +857,11 @@ def verify_candidate_manifest(data_dir: Path) -> dict[str, Any]:
     if digest != actual:
         _fail("candidate manifest sidecar hash mismatch")
     manifest = _read_json(manifest_path)
+    manifest_schema = _read_json(MANIFEST_SCHEMA_PATH)
+    Draft202012Validator.check_schema(manifest_schema)
+    manifest_errors = list(Draft202012Validator(manifest_schema, format_checker=Draft202012Validator.FORMAT_CHECKER).iter_errors(manifest))
+    if manifest_errors:
+        _fail("candidate manifest schema failed: " + "; ".join(error.message for error in manifest_errors[:10]))
     if manifest.get("schema_version") != "nextai.phase3.30000-candidate-dataset-manifest.v1":
         _fail("candidate manifest schema version mismatch")
     if manifest.get("status") != "PASS" or manifest.get("immutable") is not True or manifest.get("full_candidate_coverage") is not True:
@@ -857,6 +871,8 @@ def verify_candidate_manifest(data_dir: Path) -> dict[str, Any]:
         _fail("candidate contract changed after manifest creation")
     if manifest.get("record_schema_sha256") != sha256_file(RECORD_SCHEMA_PATH):
         _fail("candidate record schema changed after manifest creation")
+    if manifest.get("manifest_schema_sha256") != sha256_file(MANIFEST_SCHEMA_PATH):
+        _fail("candidate manifest schema changed after manifest creation")
     for split in SPLITS:
         if manifest.get("source_split_sha256", {}).get(split) != sha256_file(root / f"{split}.jsonl"):
             _fail(split + ".jsonl differs from immutable candidate manifest")
