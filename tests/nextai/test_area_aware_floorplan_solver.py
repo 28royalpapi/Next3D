@@ -104,7 +104,7 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
             "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
             "entry_room_id": "living",
             "entry_side": "south",
-            "room_program": [{"id": "living", "name": "Living Room", "target_area_m2": 100}],
+            "room_program": [{"id": "living", "name": "Living Room", "target_area_m2": 80}],
             "openings": [],
         })
         self.assertIn(result["status"], {"PASS", "CONCEPT_LAYOUT_REQUIRES_REVIEW"})
