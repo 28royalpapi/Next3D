@@ -346,6 +346,7 @@ class Phase3ThirtyThousandCandidateDatasetTests(unittest.TestCase):
     def test_plumbing_pipe_diameter_and_drainage_slope_must_be_sourced_or_clarified(self):
         record = {
             "record_id": "PLUMB-PIPE-001",
+            "reference_images": [{"sha256": "a" * 64}],
             "planning_disposition": {
                 "status": "actions_proposed",
                 "mutation_permitted": True,
