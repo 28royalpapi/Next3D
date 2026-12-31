@@ -36,7 +36,7 @@ class Phase3ThirtyThousandCandidateNotebookTests(unittest.TestCase):
         self.assertGreaterEqual(compiled, 4)
 
     def test_notebook_is_pinned_to_separate_candidate_trainer_revision(self):
-        self.assertIn('SOURCE_COMMIT = "288750ec5ebf22b74cac9f51cec6a5b59a0e18e8"', self.cells[3])
+        self.assertIn('SOURCE_COMMIT = "14bab8fcfe775535fdb7735ccf10757134e21564"', self.cells[3])
         self.assertIn("phase3_30000_training_gate.py", self.cells[3])
         self.assertIn("train_nextai.py", self.cells[3])
 
@@ -97,6 +97,7 @@ class Phase3ThirtyThousandCandidateNotebookTests(unittest.TestCase):
         self.assertFalse(metadata["enable_gpu"])
         self.assertTrue(metadata["is_private"])
         self.assertEqual(preflight["metadata"]["kernelspec"]["name"], "python3")
+        self.assertIn("14bab8fcfe775535fdb7735ccf10757134e21564", sources[3])
         sources = [source(cell) for cell in preflight["cells"]]
         all_cells = "\\n".join(sources)
         self.assertIn("training_submission_allowed': False", all_cells)
