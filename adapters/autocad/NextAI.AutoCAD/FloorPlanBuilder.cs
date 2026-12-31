@@ -250,6 +250,13 @@ public static class FloorPlanBuilder
                 ObjectId dimensionLayer = EnsureLayer(db, tr, "NEXTAI-DIMENSIONS", 4);
                 ObjectId doorLayer = EnsureLayer(db, tr, "NEXTAI-DOOR-SWINGS", 1);
                 ObjectId windowLayer = EnsureLayer(db, tr, "NEXTAI-WINDOWS", 5);
+                ObjectId roomAreaBoundaryLayer = EnsureLayer(db, tr, "NEXTAI-ROOM-AREA-BOUNDARIES", 8);
+                LayerTableRecord areaLayerRecord = (LayerTableRecord)tr.GetObject(
+                    roomAreaBoundaryLayer, OpenMode.ForWrite);
+                areaLayerRecord.IsPlottable = false;
+
+                var nativeRoomAreas = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                var roomAreaMeasurements = new List<Dictionary<string, object>>();
 
                 BlockTable blockTable = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                 BlockTableRecord modelSpace = (BlockTableRecord)tr.GetObject(
@@ -268,6 +275,30 @@ public static class FloorPlanBuilder
 
                 foreach (RoomSpec room in spec.Rooms)
                 {
+                    // Measure a native closed boundary at the clear face of the
+                    // generated wall strips. Do not substitute the allocated
+                    // rectangle area returned by the room-program solver.
+                    Polyline areaBoundary = BuildRoomClearFaceBoundary(room, spec);
+                    areaBoundary.LayerId = roomAreaBoundaryLayer;
+                    Append(modelSpace, tr, areaBoundary, created);
+                    double nativeNetAreaM2 = areaBoundary.Area / 1_000_000.0;
+                    if (!IsFinite(nativeNetAreaM2) || nativeNetAreaM2 <= 0)
+                        throw new InvalidOperationException(
+                            $"AutoCAD room '{room.Name}' produced a non-positive native clear-face boundary area.");
+                    nativeRoomAreas[room.Id] = Math.Round(nativeNetAreaM2, 3);
+                    roomAreaMeasurements.Add(new Dictionary<string, object>
+                    {
+                        ["room_id"] = room.Id,
+                        ["native_boundary_handle"] = areaBoundary.Handle.ToString(),
+                        ["allocated_rectangle_area_m2"] = Math.Round(room.AreaM2, 3),
+                        ["native_net_area_m2"] = Math.Round(nativeNetAreaM2, 3),
+                        ["native_net_area_status"] = "boundary_derived_from_native_geometry",
+                        ["measurement_basis"] = "AutoCAD closed native Polyline area at measured wall clear-face offsets",
+                        ["boundary_is_closed"] = areaBoundary.Closed,
+                        ["boundary_vertex_count"] = areaBoundary.NumberOfVertices,
+                        ["wall_thickness_mm"] = spec.WallThicknessMm
+                    });
+
                     // Do not redraw closed room rectangles here; they would bridge across door/window gaps.
 
                     double cx = room.XMm + room.WidthMm / 2.0;
@@ -334,8 +365,13 @@ public static class FloorPlanBuilder
             ["created_object_count"] = created.Count,
             ["created_object_ids"] = created.Select(id => id.Handle.ToString()).ToArray(),
             ["room_count"] = spec.Rooms.Count,
-            ["room_areas_m2"] = spec.Rooms.ToDictionary(room => room.Id, room => Math.Round(room.AreaM2, 3)),
-            ["room_area_measurement_basis"] = "rectangular_room_layout_allocation_area_not_native_net_area",
+            ["room_areas_m2"] = nativeRoomAreas,
+            ["native_net_room_areas_m2"] = nativeRoomAreas,
+            ["allocated_room_areas_m2"] = spec.Rooms.ToDictionary(
+                room => room.Id, room => Math.Round(room.AreaM2, 3), StringComparer.OrdinalIgnoreCase),
+            ["room_area_measurements"] = roomAreaMeasurements,
+            ["room_area_measurement_basis"] = "AutoCAD closed native Polyline area at measured wall clear-face offsets",
+            ["room_area_measurement_status"] = "boundary_derived_from_native_geometry",
             ["door_count"] = spec.Openings.Count(opening => opening.Kind == "door"),
             ["window_count"] = spec.Openings.Count(opening => opening.Kind == "window"),
             ["units"] = "mm",
@@ -934,6 +970,88 @@ public static class FloorPlanBuilder
                          (Math.Abs(a.X) < 0.001 && Math.Abs(b.X) < 0.001) ||
                          (Math.Abs(a.X - spec.WidthMm) < 0.001 && Math.Abs(b.X - spec.WidthMm) < 0.001);
         if (!perimeter) list.Add(new Segment(a, b, kind));
+    }
+
+
+
+    private static Polyline BuildRoomClearFaceBoundary(RoomSpec room, FloorPlanSpec spec)
+    {
+        const double tolerance = 1.0;
+        double halfThickness = spec.WallThicknessMm / 2.0;
+        double innerLeft = room.XMm + halfThickness;
+        double innerRight = room.XMm + room.WidthMm - halfThickness;
+        double innerBottom = room.YMm + halfThickness;
+        double innerTop = room.YMm + room.DepthMm - halfThickness;
+        if (innerRight <= innerLeft + tolerance || innerTop <= innerBottom + tolerance)
+            throw new InvalidOperationException(
+                $"Room '{room.Name}' is too small for the selected wall thickness to produce a clear-face boundary.");
+
+        // The source wall-axis set is the same set used to create native wall
+        // strips. Confirm every room edge is physically represented before
+        // recording a native clear-face area.
+        if (!RoomEdgeHasWallCoverage(room, spec, "south") ||
+            !RoomEdgeHasWallCoverage(room, spec, "north") ||
+            !RoomEdgeHasWallCoverage(room, spec, "west") ||
+            !RoomEdgeHasWallCoverage(room, spec, "east"))
+        {
+            throw new InvalidOperationException(
+                $"Room '{room.Name}' does not have four source-backed native wall edges; its net area cannot be verified.");
+        }
+
+        var boundary = new Polyline();
+        boundary.AddVertexAt(0, new Point2d(innerLeft, innerBottom), 0, 0, 0);
+        boundary.AddVertexAt(1, new Point2d(innerRight, innerBottom), 0, 0, 0);
+        boundary.AddVertexAt(2, new Point2d(innerRight, innerTop), 0, 0, 0);
+        boundary.AddVertexAt(3, new Point2d(innerLeft, innerTop), 0, 0, 0);
+        boundary.Closed = true;
+        return boundary;
+    }
+
+    private static bool RoomEdgeHasWallCoverage(RoomSpec room, FloorPlanSpec spec, string side)
+    {
+        const double tolerance = 1.0;
+        bool horizontal = side is "south" or "north";
+        double fixedCoordinate = side switch
+        {
+            "south" => room.YMm,
+            "north" => room.YMm + room.DepthMm,
+            "west" => room.XMm,
+            "east" => room.XMm + room.WidthMm,
+            _ => double.NaN
+        };
+        double targetStart = horizontal ? room.XMm : room.YMm;
+        double targetEnd = horizontal ? room.XMm + room.WidthMm : room.YMm + room.DepthMm;
+        var intervals = new List<(double Start, double End)>();
+        foreach (Segment segment in GetSegments(spec))
+        {
+            bool segmentHorizontal = Math.Abs(segment.A.Y - segment.B.Y) <= 0.001;
+            bool segmentVertical = Math.Abs(segment.A.X - segment.B.X) <= 0.001;
+            if (horizontal && (!segmentHorizontal || Math.Abs(segment.A.Y - fixedCoordinate) > tolerance))
+                continue;
+            if (!horizontal && (!segmentVertical || Math.Abs(segment.A.X - fixedCoordinate) > tolerance))
+                continue;
+            double start = horizontal
+                ? Math.Min(segment.A.X, segment.B.X)
+                : Math.Min(segment.A.Y, segment.B.Y);
+            double end = horizontal
+                ? Math.Max(segment.A.X, segment.B.X)
+                : Math.Max(segment.A.Y, segment.B.Y);
+            double clippedStart = Math.Max(start, targetStart);
+            double clippedEnd = Math.Min(end, targetEnd);
+            if (clippedEnd > clippedStart + 0.001)
+                intervals.Add((clippedStart, clippedEnd));
+        }
+
+        double cursor = targetStart;
+        foreach (var interval in intervals.OrderBy(item => item.Start))
+        {
+            if (interval.Start > cursor + tolerance)
+                return false;
+            cursor = Math.Max(cursor, interval.End);
+            if (cursor >= targetEnd - tolerance)
+                return true;
+        }
+        return false;
     }
 
     private static Polyline MakeWallStrip(Point2d a, Point2d b, double thickness)
