@@ -584,6 +584,9 @@ def validate_candidate_record(record: dict[str, Any], root: Path) -> dict[str, A
         if not any(image["source_type"] == "native_application_state_snapshot" for image in images):
             _fail(rid + ": edit recovery requires an observed native application state snapshot")
 
+    structural_storeys = None
+    if family in {"structural_calculation_request_building", "structural_detailing_building"}:
+        structural_storeys = record["external_calculation_request"]["project_context"]["storeys_above_ground"]
     return {
         "record_id": rid,
         "split": record["split"],
@@ -596,10 +599,17 @@ def validate_candidate_record(record: dict[str, Any], root: Path) -> dict[str, A
         "source_bundle_sha256": bundle_sha,
         "image_sha256s": image_hashes,
         "covered_system_types": sorted(coverage),
+        "structural_storeys_above_ground": structural_storeys,
     }
 
 
-def _validate_full_coverage(split_records: dict[str, int], split_groups: dict[str, int], family_counts: dict[str, Counter], candidate: dict[str, Any]) -> None:
+def _validate_full_coverage(
+    split_records: dict[str, int],
+    split_groups: dict[str, int],
+    family_counts: dict[str, Counter],
+    structural_counts: dict[str, dict[str, dict[str, Any]]],
+    candidate: dict[str, Any],
+) -> None:
     targets = candidate["data_coverage"]
     for split in SPLITS:
         if split_records[split] != targets["split_record_targets"][split]:
@@ -610,6 +620,27 @@ def _validate_full_coverage(split_records: dict[str, int], split_groups: dict[st
         actual = {family: int(family_counts[split].get(family, 0)) for family in FAMILY_HOSTS}
         if actual != expected:
             _fail(f"{split}: family group quotas differ from 30k candidate plan")
+
+        structural_rules = candidate["structural_coverage"]["archetypes"]
+        bungalow_share = float(structural_rules["bungalow"]["share_of_each_structural_family_groups"])
+        cantilever_share = float(structural_rules["cantilever"]["minimum_share_of_structural_cases"])
+        for family in ("structural_calculation_request_building", "structural_detailing_building"):
+            stats = structural_counts[split][family]
+            total = stats["bungalow"] + stats["multi_storey"]
+            expected_bungalows = round(total * bungalow_share)
+            if stats["bungalow"] != expected_bungalows or stats["multi_storey"] != total - expected_bungalows:
+                _fail(f"{split}/{family}: bungalow/multi-storey case split does not match the approved curriculum ratio")
+            required_cantilevers = int((total * cantilever_share) + 0.999999)
+            if stats["cantilever"] < required_cantilevers:
+                _fail(f"{split}/{family}: cantilever case share is below the candidate minimum")
+            supported_storeys = set(candidate["structural_coverage"]["storeys_above_ground_supported"])
+            if stats["storeys_above_ground"] != supported_storeys:
+                _fail(f"{split}/{family}: structural examples do not cover bungalow through G+5")
+            roof_types = stats["roof_systems"]
+            has_rc_roof = "reinforced_concrete_roof_slab" in roof_types
+            framed_options = {"reinforced_concrete_beam_roof", "steel_truss", "timber_truss", "steel_rafter_system", "timber_rafter_system", "hybrid_roof"}
+            if not has_rc_roof or not (roof_types & framed_options):
+                _fail(f"{split}/{family}: structural roof coverage must include both an RC roof slab and a framed/truss/rafter system")
 
 
 def _read_records(root: Path) -> dict[str, list[dict[str, Any]]]:
@@ -643,6 +674,19 @@ def _validate_corpus(root: Path, *, require_full_coverage: bool) -> dict[str, An
     split_family_counts = {split: Counter() for split in SPLITS}
     group_bundle: dict[str, tuple[str, str, str]] = {}
     system_coverage: dict[str, set[str]] = defaultdict(set)
+    structural_counts: dict[str, dict[str, dict[str, Any]]] = {
+        split: {
+            family: {
+                "bungalow": 0,
+                "multi_storey": 0,
+                "cantilever": 0,
+                "storeys_above_ground": set(),
+                "roof_systems": set(),
+            }
+            for family in ("structural_calculation_request_building", "structural_detailing_building")
+        }
+        for split in SPLITS
+    }
     for split in SPLITS:
         for record in records_by_split[split]:
             result = validate_candidate_record(record, root)
@@ -692,9 +736,31 @@ def _validate_corpus(root: Path, *, require_full_coverage: bool) -> dict[str, An
             _fail("reference group combines different families: " + group_id)
         group_counts[members[0]["split"]] += 1
         split_family_counts[members[0]["split"]][family] += 1
+        if family in {"structural_calculation_request_building", "structural_detailing_building"}:
+            tags_by_host = {tuple(sorted(member["covered_system_types"])) for member in members}
+            if len(tags_by_host) != 1:
+                _fail("paired structural host records disagree on bungalow/multi-storey/cantilever/roof case labels: " + group_id)
+            tags = set(next(iter(tags_by_host)))
+            archetypes = {tag.split(":", 1)[1] for tag in tags if tag.startswith("structural_archetype:")}
+            roofs = {tag.split(":", 1)[1] for tag in tags if tag.startswith("roof_system:")}
+            if len(archetypes) != 1 or len(roofs) != 1:
+                _fail("structural group must identify exactly one building archetype and one roof system: " + group_id)
+            stats = structural_counts[members[0]["split"]][family]
+            archetype = next(iter(archetypes))
+            if archetype not in {"bungalow", "multi_storey"}:
+                _fail("unsupported structural case archetype: " + group_id)
+            stats[archetype] += 1
+            if "cantilever_present" in tags:
+                stats["cantilever"] += 1
+            project = members[0].get("structural_project_context") if "structural_project_context" in members[0] else None
+            # The actual storey count is derived and returned by the source request validator.
+            for member in members:
+                if member.get("structural_storeys_above_ground") is not None:
+                    stats["storeys_above_ground"].add(member["structural_storeys_above_ground"])
+            stats["roof_systems"].update(roofs)
 
     if require_full_coverage:
-        _validate_full_coverage(split_records, group_counts, split_family_counts, candidate)
+        _validate_full_coverage(split_records, group_counts, split_family_counts, structural_counts, candidate)
         for family, required in (
             ("electrical_building", ELECTRICAL_COVERAGE),
             ("plumbing_building", PLUMBING_COVERAGE),
