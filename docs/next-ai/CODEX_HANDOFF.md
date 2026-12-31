@@ -1245,3 +1245,52 @@ Latest implementation commits include:
 - The architectural principles document already encodes a single external perimeter, shared internal partitions, true wall-hosted openings, room adjacency/area handling and interactive edit requirements. The user's requested default that habitable rooms receive windows, with smaller/privacy-conscious bathroom windows where appropriate, should be captured explicitly as a Next3D house-style rule and then enforced/tested separately; it must not override local ventilation/daylight, fire or planning requirements.
 - Phase 3 planning dataset remains unpublished/not discoverable as a private Kaggle input. Preserve the exact 6,000 additional-step guard and Phase 2 lineage; do not submit a run until the complete reviewed 2,400/298/298 dataset and independent preflight receipt pass.
 - Four-host interactive native acceptance remains separate and outstanding. No host GUI receipts are inferred from CI compilation.
+
+
+## 31 December 2026 — structural rule enforcement and reinforcement selection expansion
+
+Current source checkpoint: PR #25 branch `nextai-phase3-action-planning-20261228`, head `f94482787aa01d3b9405f13052a241f6e80ab138`.
+
+### Structural calculation/result enforcement
+
+- Extended the structural result schema with typed check categories and explicit `applicability`. An applicable check must pass, reconcile its utilisation ratio to demand/capacity and remain within unity. A not-applicable check must be `not_evaluated` and include a reason. Core checks cannot be waived as N/A.
+- Required column coverage now includes axial resistance, bending interaction, X/Y slenderness, minimum eccentricity, shear resistance, longitudinal steel, transverse reinforcement, transverse bar diameter, tie-spacing/confinement, clear spacing and cover/anchorage/laps. Second-order and torsion-style checks remain conditionally applicable only with explicit evidence.
+- Beam coverage includes flexure, shear, deflection, crack control, longitudinal reinforcement, link diameter and link spacing; torsion is conditional and needs a supported reason if N/A.
+- Bound each slab member to `solid`, `flat`, `waffle` or `ribbed`, plus `confirmed_from_source` or `user_selected` provenance. The result must repeat the same slab family. Flat slabs require column-integrity/punching evidence; waffle slabs require topping, both rib directions, rib shear and rib/topping interface checks; ribbed slabs require topping and primary-rib checks.
+- Published these exact result-check categories and required reinforcement outputs in `structural_member_design_routes.v1.json`; strengthened member classification evidence so bracing is not guessed from plan appearance and slab families are not inferred from an architectural ceiling plan alone.
+- Column method-pack schema now requires source-linked effective-length factor tables and short-column slenderness limits for both principal axes. The validator checks that those rows resolve to exact admitted method references.
+- Added read-only MCP tool `nextai.classify_column_stability`. It preserves engineer-reviewed braced/unbraced evidence independently for X/Y. Short/slender classification is withheld until an exact-edition verified column method pack is present. It does not calculate resistance or reinforcement.
+
+### Deterministic reinforcement selection helpers
+
+- Added `structural_reinforcement_selector.py` with proposal-only selectors for:
+  - distributed reinforcement (selected diameter recalculates c/c spacing and bar count);
+  - rectangular column perimeter cages (12/16 mm selection recalculates longitudinal bar count and coordinates);
+  - beam longitudinal top/bottom bar groups (sagging span = bottom; hogging/cantilever support = top; selected diameter recalculates count, provided area, spacing and section coordinates);
+  - beam shear links and column ties (selected diameter recalculates spacing and station quantity; returns closed-link path, zone, leg and cross-tie counts).
+- All detailing limits are read from an immutable, hash-verified, independently approved, Next3D-registered method pack with each applied limit bound to an exact source and method reference. Selector proposals do not authorise native mutation.
+- Added regression tests for 12/16 mm changes, family mismatches, top/bottom semantics, single-layer congestion, spacing/diameter limits, column cage fit, link/tie station quantities and method-registry binding.
+- These helpers receive required steel area or required transverse steel density from a separate calculation result. They do **not** calculate design moments, shear, torsion, deflection or required steel demand.
+
+### Residential architectural window enforcement
+
+- The shared floor-plan contract now audits room-by-room exterior-window coverage for residential and mixed-use layouts. Internal glazing does not count as an exterior window. Bathrooms/ensuites require an explicit privacy treatment: high sill, obscure glazing, both, or an external privacy screen.
+- Window dimensions are not hard-coded for bathrooms. The design policy asks for user selection or an exact verified local design requirement; it is not represented as building-code certification.
+- Approved no-window exceptions require explicit user approval, a reason and a ventilation/daylight basis reference, and must resolve to one room. The global `window_exceptions` register is preserved in the normalized floor-plan payload.
+- The Windows designer's pre-native `ValidateOpeningSchedule` gate now checks each room's actual perimeter sides and blocks modelling if an enclosed residential/mixed-use room lacks an exterior opening without an approved room-specific exception. Bathroom/ensuite windows without a privacy strategy are blocked.
+- Multi-storey exceptions require stable room IDs, preventing a room-name exception from silently applying to another floor. The guided/custom prompt no longer treats a total window count of zero as sufficient to override the per-room rule.
+- Tests cover missing room windows, internal glazing, bathroom privacy, exceptions, ambiguous room names, mixed-use plans and Windows designer source contracts.
+
+### CI and Kaggle evidence at this checkpoint
+
+- Planning-supervision workflow [52966815883](https://github.com/28royalpapi/Next3D/actions/runs/52966815883): **PASS** on `f94482787aa01d3b9405f13052a241f6e80ab138`. It includes the structural method/result checks, reinforcement selector regression suite and floor-plan contract tests.
+- Windows/native connector workflow [52966607299](https://github.com/28royalpapi/Next3D/actions/runs/52966607299): **PASS** on `92a63ceb6d37f60580fce1281d302d35771f4a63`. Standalone NextAI desktop, MCP server and stdio tool discovery built/passed; AutoCAD 2027 and Revit 2021–2027 adapters compiled. The four relevant Windows/MCP source files (designer control, structural MCP contract, Program tool registration and native workflow) have identical Git blob hashes on the current `f944827` head, so this build evidence covers those unchanged C# files at the current checkpoint.
+- Kaggle preflight [52966607233](https://github.com/28royalpapi/Next3D/actions/runs/52966607233): workflow **PASS**; immutable source pin `6f67337b99a7b3f02f805f536dc121812f1ae3da`, Phase 2 lineage, notebook and Kaggle authentication checks pass. Its emitted decision remains **BLOCKED** with `training_submission_allowed=false` because `habeeblateef/nextai-phase3-planning-supervision-6000` is not visible in the authenticated private dataset list and cannot be downloaded/verified. No Kaggle training was submitted and no GPU quota was used.
+
+### Remaining engineering blockers — do not overclaim
+
+1. The verified normative method registry still contains **zero** admitted BS 8110 or Eurocode packs. No code-verified required steel area, final bar count, compliant link spacing or structural pass may be claimed until authorised exact-edition source copies, clause-linked method packs, independent numerical traces and qualified engineer approval are admitted.
+2. Short/slender classification still cannot return a code label until the relevant exact-edition column pack is admitted; the MCP operation correctly returns `requires_verified_method_pack` with the current empty registry.
+3. The deterministic reinforcement selectors are proposal helpers and test-covered, but they are not yet an end-to-end user-facing diameter selector wired through the full desktop/MCP approval/execution/receipt flow.
+4. Native reinforcement creation/read-back, per-host drawings/BBS, and interactive AutoCAD/Revit/FreeCAD/BIMCraft save-close-reopen acceptance remain outstanding. CI compilation is not desktop acceptance.
+5. Four-host acceptance and the complete reviewed Phase 3 planning corpus remain separate release gates. The private Phase 3 dataset is still missing; preserve the 6,000-additional-step guard and Phase 2 adapter lineage. Do not submit training until independent preflight explicitly permits it.
