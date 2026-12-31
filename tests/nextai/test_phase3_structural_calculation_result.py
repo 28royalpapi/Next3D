@@ -270,20 +270,44 @@ def result_fixture(request: dict | None = None) -> dict:
                     "structural_column_layout",
                     "structural_beam_framing_plan",
                     "structural_slab_layout",
+                    "structural_reinforcement_details",
                     "structural_sections_and_details",
+                    "structural_bar_bending_schedule",
+                    "structural_general_notes",
                     "structural_roof_framing_plan",
                 )
             ],
             "bar_bending_schedule": [
                 {
-                    "bar_mark": "B1-T",
-                    "element_id": "BM-01",
-                    "bar_type": "main",
-                    "diameter_mm": 16,
-                    "cut_length_mm": 4200,
-                    "quantity": 4,
-                    "shape_reference": "Shape 00 - straight",
-                }
+                    "bar_mark": "B1-T", "element_id": "BM-01", "bar_type": "top",
+                    "diameter_mm": 16, "cut_length_mm": 4200, "quantity": 4,
+                    "shape_reference": "Straight top main bar",
+                },
+                {
+                    "bar_mark": "B1-B", "element_id": "BM-01", "bar_type": "bottom",
+                    "diameter_mm": 16, "cut_length_mm": 3900, "quantity": 4,
+                    "shape_reference": "Straight bottom main bar",
+                },
+                {
+                    "bar_mark": "B1-L", "element_id": "BM-01", "bar_type": "stirrup",
+                    "diameter_mm": 8, "cut_length_mm": 1450, "quantity": 12,
+                    "shape_reference": "Closed beam stirrup",
+                },
+                {
+                    "bar_mark": "C1-M", "element_id": "COL-01", "bar_type": "main",
+                    "diameter_mm": 16, "cut_length_mm": 3000, "quantity": 4,
+                    "shape_reference": "Straight column main bar",
+                },
+                {
+                    "bar_mark": "C1-M2", "element_id": "COL-01", "bar_type": "main",
+                    "diameter_mm": 16, "cut_length_mm": 3000, "quantity": 4,
+                    "shape_reference": "Straight column main bar group 2",
+                },
+                {
+                    "bar_mark": "C1-T", "element_id": "COL-01", "bar_type": "tie",
+                    "diameter_mm": 8, "cut_length_mm": 900, "quantity": 20,
+                    "shape_reference": "Closed column tie",
+                },
             ],
             "artifact_hashes": [sha("structural-drawing-pdf")],
         },
@@ -457,6 +481,11 @@ class StructuralCalculationResultTests(unittest.TestCase):
                 "bar_diameter_mm": 10, "spacing_mm": 200, "quantity": 10, "zone": "distribution"
             }
         ]
+        result["drawing_package"]["bar_bending_schedule"].append({
+            "bar_mark": "S1-D", "element_id": "BM-01", "bar_type": "distribution",
+            "diameter_mm": 10, "cut_length_mm": 1800, "quantity": 10,
+            "shape_reference": "Straight cantilever distribution bar",
+        })
         slab["design_checks"][0]["description"] = "Cantilever deflection/serviceability check"
         validated = validate_structural_calculation_result(result, request)
         self.assertEqual(validated["status"], "PASS")
@@ -465,6 +494,48 @@ class StructuralCalculationResultTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cantilever support, backspan"):
             validate_structural_calculation_result(result, request)
 
+
+
+    def test_bar_bending_schedule_covers_every_reinforcement_group_and_matches_member_data(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["drawing_package"]["bar_bending_schedule"] = [
+            bar for bar in result["drawing_package"]["bar_bending_schedule"]
+            if bar["bar_mark"] != "B1-L"
+        ]
+        with self.assertRaisesRegex(ValueError, "omits reinforcement bar marks.*B1-L"):
+            validate_structural_calculation_result(result, request)
+
+        result = result_fixture(request)
+        result["drawing_package"]["bar_bending_schedule"][0]["diameter_mm"] = 20
+        with self.assertRaisesRegex(ValueError, "diameter differs from reinforcement group"):
+            validate_structural_calculation_result(result, request)
+
+        result = result_fixture(request)
+        result["drawing_package"]["bar_bending_schedule"][0]["element_id"] = "COL-01"
+        with self.assertRaisesRegex(ValueError, "element binding differs"):
+            validate_structural_calculation_result(result, request)
+
+        result = result_fixture(request)
+        result["drawing_package"]["bar_bending_schedule"][0]["quantity"] = 8
+        with self.assertRaisesRegex(ValueError, "quantity differs from reinforcement group"):
+            validate_structural_calculation_result(result, request)
+
+    def test_structural_reinforcement_bbs_and_general_notes_sheets_are_mandatory(self):
+        request = request_fixture()
+        for missing_sheet in (
+            "structural_reinforcement_details",
+            "structural_bar_bending_schedule",
+            "structural_general_notes",
+        ):
+            result = result_fixture(request)
+            result["drawing_package"]["sheet_register"] = [
+                item for item in result["drawing_package"]["sheet_register"]
+                if item["sheet_type"] != missing_sheet
+            ]
+            with self.subTest(missing_sheet=missing_sheet):
+                with self.assertRaisesRegex(ValueError, "lacks sheet-register entry"):
+                    validate_structural_calculation_result(result, request)
 
 if __name__ == "__main__":
     unittest.main()
