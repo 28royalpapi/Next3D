@@ -619,10 +619,19 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $inapplicableMomentCall
 
+          $wrongEditionBrief = $structuralBrief | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $wrongEditionBrief.design_basis.edition = "BS EN 1992-1-1:2004+A1:2014"
+          $wrongEditionBriefJson = ConvertTo-Json -InputObject $wrongEditionBrief -Depth 40 -Compress
+          $wrongEditionCall = @{
+            jsonrpc = "2.0"; id = 34; method = "tools/call"
+            params = @{ name = "nextai.validate_structural_design_brief"; arguments = @{ design_brief_json = $wrongEditionBriefJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $wrongEditionCall
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 33) { throw "MCP stdio returned $($responses.Count) responses; expected 31 (notification has no response)." }
+          if ($responses.Count -ne 34) { throw "MCP stdio returned $($responses.Count) responses; expected 31 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -746,7 +755,13 @@ jobs:
             }
             cantilever_data = @{ projection_length_mm = 1500; backspan_length_mm = 3000; source_reference = "CI cantilever source" }
           }
-          $slabPanels = @($twoWayPanel,$oneWayPanel,$cantileverPanel)
+          $openingPanel = $twoWayPanel | ConvertTo-Json -Depth 30 | ConvertFrom-Json -AsHashtable
+          $openingPanel.panel_id = "P-OPENING-CI"
+          $openingPanel.openings = @(@{ opening_id = "OPEN-01"; source_reference = "CI opening fixture" })
+          $unknownSupportPanel = $twoWayPanel | ConvertTo-Json -Depth 30 | ConvertFrom-Json -AsHashtable
+          $unknownSupportPanel.panel_id = "P-UNKNOWN-SUPPORT-CI"
+          $unknownSupportPanel.support_edges.east.condition = "unknown"
+          $slabPanels = @($twoWayPanel,$oneWayPanel,$cantileverPanel,$openingPanel,$unknownSupportPanel)
           $slabClassifierMessages = @(
             (@{
               jsonrpc = "2.0"; id = 50; method = "initialize"
@@ -764,7 +779,7 @@ jobs:
           $slabClassifierOutput = $slabClassifierMessages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "Slab classification MCP smoke exited with code $LASTEXITCODE." }
           $slabClassifierResponses = @($slabClassifierOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($slabClassifierResponses.Count -ne 4) { throw "Expected initialize plus 3 slab classification responses." }
+          if ($slabClassifierResponses.Count -ne 6) { throw "Expected initialize plus 5 slab classification responses." }
           $twoWayResult = $slabClassifierResponses[1].result.structuredContent
           $oneWayResult = $slabClassifierResponses[2].result.structuredContent
           $cantileverResult = $slabClassifierResponses[3].result.structuredContent
@@ -787,7 +802,24 @@ jobs:
               $cantileverResult.required_moment_components[0] -ne "m_cantilever_root_negative") {
             throw "Cantilever slab did not produce its fixed-root negative moment requirement."
           }
+          if ($slabClassifierResponses[4].id -ne 54 -or
+              $slabClassifierResponses[4].result.structuredContent.classification_status -ne "unsupported_topology" -or
+              $slabClassifierResponses[4].result.structuredContent.native_mutation_permitted -ne $false) {
+            throw "Slab panel with an opening was not blocked by the v1 classifier."
+          }
+          if ($slabClassifierResponses[5].id -ne 55 -or
+              $slabClassifierResponses[5].result.structuredContent.classification_status -ne "requires_clarification" -or
+              $slabClassifierResponses[5].result.structuredContent.native_mutation_permitted -ne $false) {
+            throw "Slab panel with an unknown support edge did not request clarification."
+          }
+          if ($twoWayResult.numerical_design_values_generated -ne $false -or
+              $twoWayResult.code_compliance_certified -ne $false -or
+              $twoWayResult.native_mutation_permitted -ne $false -or
+              $twoWayResult.method_provenance_status -notmatch "not_yet_resolved") {
+            throw "Slab classifier overclaimed design/calculation authority or trusted code-method verification."
+          }
           Write-Host "NEXTAI_NATIVE_SLAB_BEHAVIOUR_CLASSIFICATION=PASS"
+          Write-Host "NEXTAI_NATIVE_SLAB_OPENING_AND_UNKNOWN_SUPPORT_BLOCKED=PASS"
           if ($responses[2].id -ne 3 -or $responses[2].result.structuredContent.schema_version -ne "1.0.0" -or $responses[2].result.structuredContent.units -ne "mm") {
             throw "MCP floor-plan contract response is invalid."
           }
@@ -991,6 +1023,12 @@ jobs:
           }
           Write-Host "NEXTAI_STRUCTURAL_EXTERNAL_PANEL_INVENTION_BLOCKED=PASS"
           Write-Host "NEXTAI_STRUCTURAL_INAPPLICABLE_SLAB_MOMENTS_BLOCKED=PASS"
+          if ($responses[33].id -ne 34 -or
+              $responses[33].result.structuredContent.status -ne "blocked_missing_or_invalid_inputs" -or
+              -not (($responses[33].result.structuredContent.errors -join " ") -match "exact edition")) {
+            throw "NextAI accepted a structural code edition that does not match its installed profile."
+          }
+          Write-Host "NEXTAI_STRUCTURAL_CODE_EDITION_PROFILE_ENFORCED=PASS"
           Write-Host "NEXTAI_4D_PROGRESS_REQUIRES_EXPLICIT_UTC=PASS"
           Write-Host "NEXTAI_BUILDING_EXECUTION_PLAN_PREFLIGHT=PASS"
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
