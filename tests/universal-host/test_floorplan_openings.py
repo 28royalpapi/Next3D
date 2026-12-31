@@ -193,7 +193,10 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
         self.assertIn('"explicit_user_approval": { "const": true }', source)
         self.assertIn('"reason": { "type": "string", "minLength": 8', source)
         self.assertIn('"ventilation_or_daylight_basis_reference"', source)
+        self.assertIn('"window_exceptions": {', source)
         self.assertIn('"privacy_strategy": { "enum": ["high_sill"', source)
+        self.assertIn("The total window count never replaces the residential per-room rule", source)
+        self.assertIn("A zero total is therefore only acceptable when every room", source)
 
     def test_native_designer_enforces_exterior_windows_per_residential_room(self):
         source = (
