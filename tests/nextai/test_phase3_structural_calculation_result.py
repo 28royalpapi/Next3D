@@ -667,6 +667,54 @@ class StructuralCalculationResultTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "slab design check coverage incomplete.*flexural_resistance_y"):
             _validate_rc_design_check_coverage("suspended_floor_slab", "SLAB-01", incomplete, "solid")
 
+    def test_flat_waffle_and_ribbed_slab_require_their_family_specific_checks(self):
+        base_categories = [
+            "flexural_resistance_x", "flexural_resistance_y", "shear_resistance",
+            "punching_shear", "deflection_serviceability", "crack_control",
+            "main_reinforcement", "distribution_reinforcement", "bar_clear_spacing",
+            "cover_anchorage_laps",
+        ]
+        system_categories = {
+            "flat": ["slab_column_integrity"],
+            "waffle": [
+                "topping_flexure", "rib_flexure_x", "rib_flexure_y",
+                "rib_shear_x", "rib_shear_y", "rib_topping_interface",
+            ],
+            "ribbed": ["topping_flexure", "rib_flexure_x", "rib_shear_x"],
+        }
+        for system, extra in system_categories.items():
+            checks = []
+            for category in base_categories + extra:
+                checks.append({
+                    "check_id": category + "-01",
+                    "check_category": category,
+                    "applicability": "applicable",
+                    "description": category,
+                    "result_status": "pass",
+                    "governing_combination": "ULS-01",
+                    "reference_clause": "Selected method clause",
+                    "demand_value": 100.0,
+                    "capacity_value": 125.0,
+                    "units": "kN/kNm/mm as applicable",
+                    "utilisation_ratio": 0.8,
+                })
+            _validate_rc_design_check_coverage(
+                "suspended_floor_slab", "SLAB-" + system.upper(), checks, system
+            )
+            missing_category = extra[-1]
+            incomplete = [row for row in checks if row["check_category"] != missing_category]
+            with self.assertRaisesRegex(ValueError, "slab design check coverage incomplete"):
+                _validate_rc_design_check_coverage(
+                    "suspended_floor_slab", "SLAB-" + system.upper(), incomplete, system
+                )
+
+    def test_slab_result_requires_source_bound_system_identity(self):
+        checks = []
+        with self.assertRaisesRegex(ValueError, "source-bound slab_system_type"):
+            _validate_rc_design_check_coverage(
+                "suspended_floor_slab", "SLAB-UNKNOWN", checks, None
+            )
+
     def test_independent_engineer_approval_and_hash_are_mandatory(self):
         request = request_fixture()
         result = result_fixture(request)
