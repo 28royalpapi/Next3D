@@ -1,0 +1,293 @@
+"""Deterministic RC bar selection using limits from an admitted code-method pack.
+
+The module converts a reviewed required steel area and a user's selected bar
+diameter into a geometric reinforcement proposal. It contains no BS 8110 or
+Eurocode limit values, does not calculate required steel area, and does not
+authorize native drawing mutations.
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+from typing import Any
+
+
+class ReinforcementSelectionError(ValueError):
+    """Raised when a selected bar diameter cannot satisfy the supplied limits."""
+
+
+def _positive(value: Any, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ReinforcementSelectionError(label + " must be numeric.")
+    result = float(value)
+    if not math.isfinite(result) or result <= 0:
+        raise ReinforcementSelectionError(label + " must be finite and greater than zero.")
+    return result
+
+
+def _non_negative(value: Any, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ReinforcementSelectionError(label + " must be numeric.")
+    result = float(value)
+    if not math.isfinite(result) or result < 0:
+        raise ReinforcementSelectionError(label + " must be finite and non-negative.")
+    return result
+
+
+def bar_area_mm2(diameter_mm: float) -> float:
+    """Area of one circular reinforcing bar, in square millimetres."""
+    diameter = _positive(diameter_mm, "bar_diameter_mm")
+    return math.pi * diameter * diameter / 4.0
+
+
+def _method_evidence(method: dict[str, Any]) -> dict[str, str]:
+    """Reject limits that are not bound to a verified, independently approved pack."""
+    if not isinstance(method, dict):
+        raise ReinforcementSelectionError("method_evidence must be an object.")
+    if method.get("admission_status") != "verified":
+        raise ReinforcementSelectionError("A verified code-method pack is required before reinforcement selection.")
+    if method.get("independent_review_status") != "approved":
+        raise ReinforcementSelectionError("The code-method pack must have approved independent review.")
+    for key in ("code_profile_id", "standard_title", "edition", "method_clause_reference", "source_reference"):
+        if not str(method.get(key) or "").strip():
+            raise ReinforcementSelectionError("Verified method evidence is missing " + key + ".")
+    digest = str(method.get("source_sha256") or "").lower()
+    if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+        raise ReinforcementSelectionError("Verified method evidence needs the original source SHA-256.")
+    return {
+        "code_profile_id": str(method["code_profile_id"]),
+        "standard_title": str(method["standard_title"]),
+        "edition": str(method["edition"]),
+        "method_clause_reference": str(method["method_clause_reference"]),
+        "source_reference": str(method["source_reference"]),
+        "source_sha256": digest,
+    }
+
+
+def _round_result(value: float) -> float:
+    return round(float(value), 6)
+
+
+def select_distributed_reinforcement(
+    *,
+    required_area_mm2_per_m: float,
+    selected_bar_diameter_mm: float,
+    zone_width_mm: float,
+    edge_offset_mm: float,
+    method_evidence: dict[str, Any],
+) -> dict[str, Any]:
+    """Select a bar count and c/c spacing for a single distributed reinforcement zone.
+
+    The minimum/maximum spacing and permitted steel-area envelope are read only
+    from the independently reviewed method evidence. No universal spacing value
+    or default diameter is assumed.
+    """
+    evidence = _method_evidence(method_evidence)
+    required = _positive(required_area_mm2_per_m, "required_area_mm2_per_m")
+    diameter = _positive(selected_bar_diameter_mm, "selected_bar_diameter_mm")
+    width = _positive(zone_width_mm, "zone_width_mm")
+    offset = _non_negative(edge_offset_mm, "edge_offset_mm")
+    minimum_spacing = _positive(method_evidence.get("minimum_bar_spacing_mm"), "minimum_bar_spacing_mm")
+    maximum_spacing = _positive(method_evidence.get("maximum_bar_spacing_mm"), "maximum_bar_spacing_mm")
+    maximum_area = _positive(
+        method_evidence.get("maximum_steel_area_mm2_per_m"),
+        "maximum_steel_area_mm2_per_m",
+    )
+    if minimum_spacing > maximum_spacing:
+        raise ReinforcementSelectionError("Method minimum spacing exceeds its maximum spacing.")
+    if required > maximum_area:
+        raise ReinforcementSelectionError("Required steel area exceeds the method-pack maximum permitted area.")
+    usable_width = width - 2.0 * offset
+    if usable_width <= 0:
+        raise ReinforcementSelectionError("Edge offsets consume the complete reinforcement zone width.")
+
+    area_each = bar_area_mm2(diameter)
+    ideal_spacing = 1000.0 * area_each / required
+    target_spacing = min(ideal_spacing, maximum_spacing)
+    if target_spacing < minimum_spacing - 1e-9:
+        raise ReinforcementSelectionError(
+            "Selected bar diameter cannot provide the required steel area without violating minimum spacing; "
+            "select a smaller diameter or obtain a revised reviewed design."
+        )
+    intervals = max(1, int(math.ceil(usable_width / target_spacing)))
+    actual_spacing = usable_width / intervals
+    provided_area = area_each * 1000.0 / actual_spacing
+    if actual_spacing < minimum_spacing - 1e-9 or actual_spacing > maximum_spacing + 1e-9:
+        raise ReinforcementSelectionError("No whole-bar layout fits the zone and the verified spacing limits.")
+    if provided_area + 1e-6 < required:
+        raise ReinforcementSelectionError("Selected bar arrangement provides less steel than the required area.")
+    if provided_area - maximum_area > 1e-6:
+        raise ReinforcementSelectionError("Selected bar arrangement exceeds the method-pack maximum steel area.")
+
+    return {
+        "proposal_status": "selection_proposal",
+        "reinforcement_form": "distributed_layer",
+        "bar_diameter_mm": diameter,
+        "bar_area_mm2": _round_result(area_each),
+        "bar_quantity": intervals + 1,
+        "spacing_mm": _round_result(actual_spacing),
+        "spacing_basis": "centre_to_centre",
+        "usable_zone_width_mm": _round_result(usable_width),
+        "required_area_mm2_per_m": _round_result(required),
+        "provided_area_mm2_per_m": _round_result(provided_area),
+        "method_evidence": evidence,
+        "native_mutation_permitted": False,
+        "independent_engineer_review_required": True,
+    }
+
+
+def _column_positions(
+    section_width_mm: float,
+    section_depth_mm: float,
+    x_intervals: int,
+    y_intervals: int,
+) -> list[dict[str, float]]:
+    half_x = section_width_mm / 2.0
+    half_y = section_depth_mm / 2.0
+    core_x = half_x
+    core_y = half_y
+    points: list[tuple[float, float]] = []
+
+    for index in range(x_intervals + 1):
+        x = -core_x + 2.0 * core_x * index / x_intervals
+        points.append((x, -core_y))
+        points.append((x, core_y))
+    for index in range(1, y_intervals):
+        y = -core_y + 2.0 * core_y * index / y_intervals
+        points.append((-core_x, y))
+        points.append((core_x, y))
+
+    unique: list[tuple[float, float]] = []
+    for point in points:
+        if not any(
+            abs(point[0] - existing[0]) < 1e-8 and abs(point[1] - existing[1]) < 1e-8
+            for existing in unique
+        ):
+            unique.append(point)
+    return [{"x_mm": _round_result(x), "y_mm": _round_result(y)} for x, y in unique]
+
+
+def select_column_perimeter_reinforcement(
+    *,
+    required_area_mm2: float,
+    selected_bar_diameter_mm: float,
+    section_width_mm: float,
+    section_depth_mm: float,
+    nominal_cover_mm: float,
+    tie_diameter_mm: float,
+    method_evidence: dict[str, Any],
+) -> dict[str, Any]:
+    """Choose a symmetric rectangular column perimeter cage for a selected diameter.
+
+    The verified method pack supplies the minimum bar count, maximum longitudinal
+    bar spacing, minimum clear spacing and maximum permitted total steel area.
+    Geometry is calculated by Next3D; code resistance and tie-zone design are not.
+    """
+    evidence = _method_evidence(method_evidence)
+    required = _positive(required_area_mm2, "required_area_mm2")
+    diameter = _positive(selected_bar_diameter_mm, "selected_bar_diameter_mm")
+    width = _positive(section_width_mm, "section_width_mm")
+    depth = _positive(section_depth_mm, "section_depth_mm")
+    cover = _positive(nominal_cover_mm, "nominal_cover_mm")
+    tie_diameter = _positive(tie_diameter_mm, "tie_diameter_mm")
+    minimum_clear = _positive(
+        method_evidence.get("minimum_clear_spacing_mm"),
+        "minimum_clear_spacing_mm",
+    )
+    maximum_spacing = _positive(
+        method_evidence.get("maximum_longitudinal_bar_spacing_mm"),
+        "maximum_longitudinal_bar_spacing_mm",
+    )
+    maximum_area = _positive(
+        method_evidence.get("maximum_longitudinal_steel_area_mm2"),
+        "maximum_longitudinal_steel_area_mm2",
+    )
+    minimum_count_raw = method_evidence.get("minimum_longitudinal_bar_count")
+    if isinstance(minimum_count_raw, bool) or not isinstance(minimum_count_raw, int) or minimum_count_raw < 4:
+        raise ReinforcementSelectionError(
+            "Verified method evidence must provide a minimum longitudinal bar count of at least four for a rectangular cage."
+        )
+    minimum_count = minimum_count_raw
+    if required > maximum_area:
+        raise ReinforcementSelectionError("Required column steel area exceeds the method-pack maximum permitted area.")
+
+    core_width = width - 2.0 * (cover + tie_diameter + diameter / 2.0)
+    core_depth = depth - 2.0 * (cover + tie_diameter + diameter / 2.0)
+    if core_width <= 0 or core_depth <= 0:
+        raise ReinforcementSelectionError("Selected bars, cover and ties leave no positive longitudinal-bar core.")
+
+    area_each = bar_area_mm2(diameter)
+    required_count = max(minimum_count, int(math.ceil(required / area_each)))
+    # The perimeter scheme includes both horizontal faces and both vertical faces.
+    required_count += required_count % 2
+
+    x_intervals = max(1, int(math.ceil(core_width / maximum_spacing)))
+    y_intervals = max(1, int(math.ceil(core_depth / maximum_spacing)))
+
+    def clear_x(intervals: int) -> float:
+        return core_width / intervals - diameter
+
+    def clear_y(intervals: int) -> float:
+        return core_depth / intervals - diameter
+
+    while 2 * (x_intervals + y_intervals) < required_count:
+        options = []
+        if clear_x(x_intervals + 1) >= minimum_clear - 1e-9:
+            options.append((core_width / x_intervals, "x"))
+        if clear_y(y_intervals + 1) >= minimum_clear - 1e-9:
+            options.append((core_depth / y_intervals, "y"))
+        if not options:
+            raise ReinforcementSelectionError(
+                "Selected diameter cannot achieve the required column steel area within the verified minimum clear spacing."
+            )
+        axis = max(options)[1]
+        if axis == "x":
+            x_intervals += 1
+        else:
+            y_intervals += 1
+
+    clear_x_actual = clear_x(x_intervals)
+    clear_y_actual = clear_y(y_intervals)
+    spacing_x = core_width / x_intervals
+    spacing_y = core_depth / y_intervals
+    if clear_x_actual < minimum_clear - 1e-9 or clear_y_actual < minimum_clear - 1e-9:
+        raise ReinforcementSelectionError("Column perimeter bars violate the verified minimum clear spacing.")
+
+    positions = _column_positions(core_width, core_depth, x_intervals, y_intervals)
+    count = len(positions)
+    provided_area = count * area_each
+    if provided_area + 1e-6 < required:
+        raise ReinforcementSelectionError("Selected column cage provides less steel than the required area.")
+    if provided_area - maximum_area > 1e-6:
+        raise ReinforcementSelectionError("Selected column cage exceeds the method-pack maximum steel area.")
+
+    for index, first in enumerate(positions):
+        for second in positions[index + 1:]:
+            distance = math.hypot(
+                first["x_mm"] - second["x_mm"],
+                first["y_mm"] - second["y_mm"],
+            )
+            if distance - diameter < minimum_clear - 1e-6:
+                raise ReinforcementSelectionError("Column cage violates minimum clear spacing between adjacent bars.")
+
+    return {
+        "proposal_status": "selection_proposal",
+        "reinforcement_form": "rectangular_perimeter_cage",
+        "section_width_mm": width,
+        "section_depth_mm": depth,
+        "nominal_cover_mm": cover,
+        "tie_diameter_mm": tie_diameter,
+        "bar_diameter_mm": diameter,
+        "bar_area_mm2": _round_result(area_each),
+        "bar_quantity": count,
+        "required_area_mm2": _round_result(required),
+        "provided_area_mm2": _round_result(provided_area),
+        "steel_ratio_percent": _round_result(100.0 * provided_area / (width * depth)),
+        "bar_positions_mm": positions,
+        "centre_spacing_x_mm": _round_result(spacing_x),
+        "centre_spacing_y_mm": _round_result(spacing_y),
+        "minimum_clear_spacing_mm": _round_result(minimum_clear),
+        "method_evidence": evidence,
+        "native_mutation_permitted": False,
+        "independent_engineer_review_required": True,
+    }
