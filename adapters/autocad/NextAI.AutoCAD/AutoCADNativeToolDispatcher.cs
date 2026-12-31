@@ -129,6 +129,22 @@ internal static class AutoCADNativeToolDispatcher
           "additionalProperties":false
         }
         """);
+        using JsonDocument inspectMepRiserClearanceSchema = JsonDocument.Parse("""
+        {"type":"object","properties":{
+          "route_id":{"type":"string","minLength":1,"maxLength":120},
+          "start_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+          "end_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+          "profile_width_mm":{"type":"number","exclusiveMinimum":0,"maximum":10000},
+          "profile_depth_mm":{"type":"number","exclusiveMinimum":0,"maximum":10000},
+          "additional_clearance_mm":{"type":"number","minimum":0,"maximum":500},
+          "allowed_endpoint_handles":{"type":"array","items":{"type":"string","pattern":"^[0-9A-Fa-f]+$"},"minItems":0,"maxItems":2},
+          "units":{"type":"string","enum":["mm"]},
+          "coordinate_system":{"type":"string","enum":["world"]}
+        },
+        "required":["route_id","start_mm","end_mm","profile_width_mm","profile_depth_mm",
+                    "additional_clearance_mm","allowed_endpoint_handles","units","coordinate_system"],
+        "additionalProperties":false}
+        """);
         using JsonDocument stairSchema = JsonDocument.Parse("""
         {
           "type":"object",
@@ -222,6 +238,7 @@ internal static class AutoCADNativeToolDispatcher
             DescribeTool("autocad.create_stair", stairSchema.RootElement, false),
             DescribeTool("autocad.undo_native_action", undoSchema.RootElement, false),
             DescribeTool("autocad.inspect_drawing", inspectSchema.RootElement, true),
+            DescribeTool("autocad.inspect_mep_riser_clearance", inspectMepRiserClearanceSchema.RootElement, true),
             DescribeTool("autocad.select_object", selectObjectSchema.RootElement, true)
         };
     }
@@ -266,6 +283,7 @@ internal static class AutoCADNativeToolDispatcher
             "autocad.create_stair" => CreateStair(document, requestId, operationId, arguments),
             "autocad.undo_native_action" => UndoNativeAction(document, requestId, operationId, arguments),
             "autocad.inspect_drawing" => Inspect(document, requestId, operationId),
+            "autocad.inspect_mep_riser_clearance" => InspectMepRiserClearance(document, requestId, operationId, arguments),
             "autocad.select_object" => SelectObject(document, requestId, operationId, arguments),
             _ => throw new InvalidOperationException("AutoCAD does not implement the requested live tool: " + toolId)
         };
@@ -1014,6 +1032,163 @@ internal static class AutoCADNativeToolDispatcher
                 try { result.Dispose(); } catch { }
             }
         }
+    }
+
+    private static double ReadFinite(JsonElement arguments, string name, double minimum, double maximum)
+    {
+        if (!arguments.TryGetProperty(name, out JsonElement node) || node.ValueKind != JsonValueKind.Number ||
+            !node.TryGetDouble(out double value) || !IsFinite(value) || value < minimum || value > maximum)
+            throw new InvalidDataException($"{name} must be finite and between {minimum} and {maximum}.");
+        return value;
+    }
+
+    private static string InspectMepRiserClearance(
+        Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "units") != "mm" || ReadString(arguments, "coordinate_system") != "world")
+            throw new InvalidDataException("AutoCAD MEP clearance inspection requires millimetres in world coordinates.");
+        string routeId = ReadString(arguments, "route_id");
+        if (string.IsNullOrWhiteSpace(routeId) || routeId.Length > 120)
+            throw new InvalidDataException("AutoCAD MEP clearance inspection requires a stable route_id.");
+        double scale = UnitScaleToDrawing(document.Database, "mm");
+        if (!IsFinite(scale) || scale <= 0)
+            throw new InvalidOperationException("The active AutoCAD drawing has no valid millimetre conversion.");
+        Point3d start = ReadPoint(arguments.GetProperty("start_mm"), scale);
+        Point3d end = ReadPoint(arguments.GetProperty("end_mm"), scale);
+        double startX = arguments.GetProperty("start_mm")[0].GetDouble();
+        double startY = arguments.GetProperty("start_mm")[1].GetDouble();
+        double startZ = arguments.GetProperty("start_mm")[2].GetDouble();
+        double endX = arguments.GetProperty("end_mm")[0].GetDouble();
+        double endY = arguments.GetProperty("end_mm")[1].GetDouble();
+        double endZ = arguments.GetProperty("end_mm")[2].GetDouble();
+        if (Math.Abs(startX - endX) > 0.1 || Math.Abs(startY - endY) > 0.1 || endZ <= startZ + 0.1)
+            throw new InvalidDataException("AutoCAD route clearance requires ascending, vertically aligned risers.");
+
+        double widthMm = ReadFinite(arguments, "profile_width_mm", 0.001, 10000);
+        double depthMm = ReadFinite(arguments, "profile_depth_mm", 0.001, 10000);
+        double clearanceMm = ReadFinite(arguments, "additional_clearance_mm", 0, 500);
+        if (!arguments.TryGetProperty("allowed_endpoint_handles", out JsonElement rawAllowed) ||
+            rawAllowed.ValueKind != JsonValueKind.Array || rawAllowed.GetArrayLength() > 2)
+            throw new InvalidDataException("AutoCAD MEP clearance requires zero to two exact endpoint handles.");
+        var allowedHandles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement raw in rawAllowed.EnumerateArray())
+        {
+            string handle = raw.GetString() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(handle) || handle.Any(character => !Uri.IsHexDigit(character)) ||
+                !allowedHandles.Add(handle))
+                throw new InvalidDataException("AutoCAD endpoint handles must be unique hexadecimal entity handles.");
+        }
+
+        double halfWidth = scale * (widthMm / 2.0 + clearanceMm);
+        double halfDepth = scale * (depthMm / 2.0 + clearanceMm);
+        using Solid3d envelope = new Solid3d();
+        envelope.CreateBox(2.0 * halfWidth, 2.0 * halfDepth, (endZ - startZ) * scale);
+        envelope.TransformBy(Matrix3d.Displacement(
+            new Point3d(start.X - halfWidth, start.Y - halfDepth, start.Z) - Point3d.Origin));
+        Extents3d envelopeBounds = envelope.GeometricExtents;
+
+        const int scanLimit = 10000;
+        const double boundsTolerance = 1e-8;
+        var obstructions = new List<object>();
+        var inspectionErrors = new List<object>();
+        var unresolvedBlocks = new List<object>();
+        int solidCount = 0;
+        int inspectedEntityCount = 0;
+        bool truncated = false;
+        using (Transaction transaction = document.Database.TransactionManager.StartTransaction())
+        {
+            BlockTable table = (BlockTable)transaction.GetObject(document.Database.BlockTableId, OpenMode.ForRead);
+            BlockTableRecord modelSpace = (BlockTableRecord)transaction.GetObject(
+                table[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+            foreach (ObjectId id in modelSpace)
+            {
+                if (++inspectedEntityCount > scanLimit) { truncated = true; break; }
+                Entity? entity;
+                try { entity = transaction.GetObject(id, OpenMode.ForRead, false) as Entity; }
+                catch (Exception exception)
+                {
+                    inspectionErrors.Add(new { handle = id.Handle.ToString(), error = exception.Message });
+                    continue;
+                }
+                if (entity is null) continue;
+                string handleText = entity.Handle.ToString();
+                if (allowedHandles.Contains(handleText)) continue;
+                Extents3d bounds;
+                try { bounds = entity.GeometricExtents; }
+                catch (Exception exception)
+                {
+                    inspectionErrors.Add(new { handle = handleText, class_name = entity.GetType().Name,
+                        error = "Native entity extents unavailable: " + exception.Message });
+                    continue;
+                }
+                bool overlap =
+                    bounds.MinPoint.X <= envelopeBounds.MaxPoint.X + boundsTolerance &&
+                    bounds.MaxPoint.X >= envelopeBounds.MinPoint.X - boundsTolerance &&
+                    bounds.MinPoint.Y <= envelopeBounds.MaxPoint.Y + boundsTolerance &&
+                    bounds.MaxPoint.Y >= envelopeBounds.MinPoint.Y - boundsTolerance &&
+                    bounds.MinPoint.Z <= envelopeBounds.MaxPoint.Z + boundsTolerance &&
+                    bounds.MaxPoint.Z >= envelopeBounds.MinPoint.Z - boundsTolerance;
+                if (!overlap) continue;
+                if (entity is Solid3d solid)
+                {
+                    solidCount++;
+                    try
+                    {
+                        if (solid.CheckInterference(envelope))
+                            obstructions.Add(new { handle = handleText, layer = entity.Layer,
+                                class_name = entity.GetType().Name, interference_detected = true });
+                    }
+                    catch (Exception exception)
+                    {
+                        inspectionErrors.Add(new { handle = handleText, layer = entity.Layer,
+                            class_name = entity.GetType().Name,
+                            error = "Solid3d.CheckInterference failed: " + exception.Message });
+                    }
+                }
+                else if (entity is BlockReference)
+                {
+                    unresolvedBlocks.Add(new { handle = handleText, layer = entity.Layer,
+                        class_name = entity.GetType().Name,
+                        error = "Overlapping BlockReference geometry is not expanded and verified by this inspector." });
+                }
+                else if (bounds.MaxPoint.Z - bounds.MinPoint.Z > boundsTolerance)
+                {
+                    inspectionErrors.Add(new { handle = handleText, layer = entity.Layer,
+                        class_name = entity.GetType().Name,
+                        error = "Potential 3D geometry overlaps the riser envelope but is not a Solid3d." });
+                }
+            }
+            transaction.Commit();
+        }
+
+        bool clear = obstructions.Count == 0 && inspectionErrors.Count == 0 &&
+            unresolvedBlocks.Count == 0 && !truncated;
+        return JsonSerializer.Serialize(new
+        {
+            schema_version = "nextai.autocad-mep-route-clearance.v1",
+            request_id = requestId, operation_id = operationId,
+            host_id = "autocad", host_version = HostInfo.Version(), document_id = document.Name,
+            tool_id = "autocad.inspect_mep_riser_clearance",
+            read_only = true, status = clear ? "clear" : "obstructed_or_incomplete", verified = clear,
+            inspection_method = "AutoCAD Solid3d.CheckInterference against a conservative vertical route envelope",
+            route_id = routeId, start_mm = new[] { startX, startY, startZ }, end_mm = new[] { endX, endY, endZ },
+            profile_width_mm = widthMm, profile_depth_mm = depthMm, additional_clearance_mm = clearanceMm,
+            allowed_endpoint_handles = allowedHandles.ToArray(), allowed_endpoint_object_names = Array.Empty<string>(),
+            obstruction_count = obstructions.Count, obstructions,
+            inspection_error_count = inspectionErrors.Count + unresolvedBlocks.Count,
+            inspection_errors = inspectionErrors,
+            unresolved_block_reference_count = unresolvedBlocks.Count,
+            linked_object_count = unresolvedBlocks.Count,
+            solid_count_inspected = solidCount, entity_inventory_count = inspectedEntityCount,
+            scan_limit = scanLimit, object_inventory_truncated = truncated,
+            full_building_clash_detection_performed = false,
+            limitations = new[] {
+                "Only model-space native 3DSOLID entities are interference-tested. Overlapping block references and other 3D entities fail closed.",
+                "Nested block contents, Xrefs, surfaces, meshes, paper space and linked BIM geometry are not fully inspected.",
+                "This is one vertical-riser envelope check, not full-building coordination, MEP sizing or code compliance."
+            },
+            saved = false, save_reopen = "not_performed"
+        });
     }
 
     private static string CreateMepRiserSolid(Document document, string requestId, string operationId, JsonElement arguments)

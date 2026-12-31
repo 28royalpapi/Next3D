@@ -375,6 +375,7 @@ def _require_exact_host_clearance_receipt(
     profile_depth_mm: float,
     additional_clearance_mm: float,
     allowed_endpoint_object_names: Sequence[str] = (),
+    allowed_endpoint_handles: Sequence[str] = (),
 ) -> Mapping[str, Any]:
     receipts = host_context.get("route_clearance_receipts_by_route_id")
     if not isinstance(receipts, Mapping) or route_id not in receipts:
@@ -413,6 +414,10 @@ def _require_exact_host_clearance_receipt(
     if list(receipt.get("allowed_endpoint_object_names", [])) != list(allowed_endpoint_object_names):
         raise MEPNativeRouteBridgeError(
             f"{host_id} route '{route_id}' clearance receipt excluded different endpoint objects than the approved route binding."
+        )
+    if list(receipt.get("allowed_endpoint_handles", [])) != list(allowed_endpoint_handles):
+        raise MEPNativeRouteBridgeError(
+            f"{host_id} route '{route_id}' clearance receipt excluded different endpoint handles than the approved route binding."
         )
     return receipt
 
@@ -491,6 +496,88 @@ def build_freecad_mep_route_clearance_inspection_requests(
     return {
         "schema_version": "1.0.0", "status": "ready_for_read_only_host_inspection",
         "host_id": "freecad", "host_version": host_version, "document_id": document_id,
+        "request_count": len(requests), "requests": requests,
+        "native_mutation_performed": False, "clearance_verified": False,
+    }
+
+
+def build_autocad_mep_route_clearance_inspection_requests(
+    building_stack: Mapping[str, Any],
+    riser_routes: Sequence[Mapping[str, Any]],
+    *,
+    host_context: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Build read-only AutoCAD Solid3d interference requests before route creation."""
+    if not isinstance(host_context, Mapping) or host_context.get("host_id") != "autocad":
+        raise MEPNativeRouteBridgeError("A live AutoCAD host context is required to build riser clearance requests.")
+    host_version = str(host_context.get("host_version", "")).strip()
+    document_id = str(host_context.get("document_id", "")).strip()
+    if not host_version or not document_id or host_context.get("read_only") is not True:
+        raise MEPNativeRouteBridgeError("AutoCAD clearance requests require an identified read-only active drawing.")
+    validate_mep_riser_routes(building_stack, riser_routes)
+    bindings = host_context.get("route_bindings_by_route_id")
+    route_ids = {str(route.get("route_id", "")) for route in riser_routes}
+    if not isinstance(bindings, Mapping) or set(bindings) != route_ids:
+        raise MEPNativeRouteBridgeError("AutoCAD clearance requests require exactly one binding per riser route.")
+    tools = host_context.get("live_tools")
+    matches = [item for item in tools or [] if isinstance(item, Mapping)
+        and item.get("tool_id") == "autocad.inspect_mep_riser_clearance"]
+    if len(matches) != 1:
+        raise MEPNativeRouteBridgeError("The active AutoCAD tool inventory must contain exactly one MEP route clearance inspector.")
+    tool = matches[0]
+    schema = tool.get("schema")
+    digest = str(tool.get("schema_sha256", "")).strip().lower()
+    if (tool.get("read_only") is not True or not isinstance(schema, Mapping) or schema.get("type") != "object"
+            or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest)):
+        raise MEPNativeRouteBridgeError("AutoCAD route clearance tool is not a complete read-only live schema.")
+    required = {"route_id", "start_mm", "end_mm", "profile_width_mm", "profile_depth_mm",
+        "additional_clearance_mm", "allowed_endpoint_handles", "units", "coordinate_system"}
+    if not isinstance(schema.get("properties"), Mapping) or not required.issubset(schema["properties"]):
+        raise MEPNativeRouteBridgeError("AutoCAD route clearance schema differs from the reviewed native contract.")
+    matrix = _rigid_xy_transform(host_context.get("coordinate_transform_matrix_mm"))
+    requests = []
+    for route in riser_routes:
+        route_id = str(route["route_id"])
+        service = str(route["service"]).casefold()
+        binding = bindings[route_id]
+        if not isinstance(binding, Mapping):
+            raise MEPNativeRouteBridgeError(f"AutoCAD route binding '{route_id}' must be an object.")
+        kind = str(binding.get("route_kind", "")).casefold()
+        if kind not in _ROUTE_KIND_BY_SERVICE.get(service, set()) or kind not in {"pipe", "duct", "conduit"}:
+            raise MEPNativeRouteBridgeError(f"AutoCAD route '{route_id}' has an incompatible route kind.")
+        if kind in {"pipe", "conduit"}:
+            width = depth = _finite(binding.get("outer_diameter_mm"), route_id + ".outer_diameter_mm")
+            if not 10 <= width <= 2000:
+                raise MEPNativeRouteBridgeError("AutoCAD pipe/conduit diameter must be between 10 and 2000 mm.")
+        else:
+            width = _finite(binding.get("duct_width_mm"), route_id + ".duct_width_mm")
+            depth = _finite(binding.get("duct_height_mm"), route_id + ".duct_height_mm")
+            if not 50 <= width <= 5000 or not 50 <= depth <= 5000:
+                raise MEPNativeRouteBridgeError("AutoCAD duct dimensions must each be between 50 and 5000 mm.")
+        clearance = _finite(binding.get("additional_clearance_mm", 0.0), route_id + ".additional_clearance_mm")
+        if not 0 <= clearance <= 500:
+            raise MEPNativeRouteBridgeError("AutoCAD additional clearance must be between 0 and 500 mm.")
+        handles = binding.get("allowed_endpoint_handles", [])
+        if (not isinstance(handles, list) or len(handles) > 2
+                or any(not isinstance(value, str) or not value.strip()
+                       or any(char not in "0123456789abcdefABCDEF" for char in value)
+                       for value in handles)
+                or len(set(value.upper() for value in handles)) != len(handles)):
+            raise MEPNativeRouteBridgeError("AutoCAD endpoint handles must be at most two unique hexadecimal handles.")
+        start = _transform(route["start_point_mm"], matrix)
+        end = _transform(route["end_point_mm"], matrix)
+        requests.append({
+            "tool_id": "autocad.inspect_mep_riser_clearance", "schema_sha256": digest,
+            "host_id": "autocad", "host_version": host_version, "document_id": document_id,
+            "read_only": True,
+            "arguments": {"route_id": route_id, "start_mm": start, "end_mm": end,
+                "profile_width_mm": width, "profile_depth_mm": depth,
+                "additional_clearance_mm": clearance, "allowed_endpoint_handles": handles,
+                "units": "mm", "coordinate_system": "world"},
+        })
+    return {
+        "schema_version": "1.0.0", "status": "ready_for_read_only_host_inspection",
+        "host_id": "autocad", "host_version": host_version, "document_id": document_id,
         "request_count": len(requests), "requests": requests,
         "native_mutation_performed": False, "clearance_verified": False,
     }
@@ -644,12 +731,30 @@ def compile_host_mep_riser_geometry_actions(
                 if not 10 <= diameter <= 2000:
                     raise MEPNativeRouteBridgeError("AutoCAD pipe/conduit outer diameter must be between 10 and 2000 mm.")
                 args["outer_diameter_mm"] = diameter
+                profile_width = profile_depth = diameter
             else:
                 width = _finite(binding.get("duct_width_mm"), route_id + ".duct_width_mm")
                 height = _finite(binding.get("duct_height_mm"), route_id + ".duct_height_mm")
                 if not 50 <= width <= 5000 or not 50 <= height <= 5000:
                     raise MEPNativeRouteBridgeError("AutoCAD duct dimensions must each be between 50 and 5000 mm.")
                 args.update({"duct_width_mm": width, "duct_height_mm": height})
+                profile_width, profile_depth = width, height
+            clearance = _finite(binding.get("additional_clearance_mm", 0.0), route_id + ".additional_clearance_mm")
+            if not 0 <= clearance <= 500:
+                raise MEPNativeRouteBridgeError("AutoCAD additional clearance must be between 0 and 500 mm.")
+            handles = binding.get("allowed_endpoint_handles", [])
+            if (not isinstance(handles, list) or len(handles) > 2
+                    or any(not isinstance(value, str) or not value.strip()
+                           or any(char not in "0123456789abcdefABCDEF" for char in value)
+                           for value in handles)
+                    or len(set(value.upper() for value in handles)) != len(handles)):
+                raise MEPNativeRouteBridgeError("AutoCAD endpoint handles must be at most two unique hexadecimal handles.")
+            _require_exact_host_clearance_receipt(
+                host_context, host_id=host, host_version=host_version, document_id=document_id,
+                route_id=route_id, start=start, end=end, profile_width_mm=profile_width,
+                profile_depth_mm=profile_depth, additional_clearance_mm=clearance,
+                allowed_endpoint_handles=handles,
+            )
 
         else:
             if route_kind != "pipe" and route_kind != "duct":

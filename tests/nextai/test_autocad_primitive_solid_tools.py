@@ -79,6 +79,27 @@ class AutoCADPrimitiveSolidToolTests(unittest.TestCase):
         undo = self.dispatcher[self.dispatcher.index("private static string UndoNativeAction"):]
         self.assertIn('"autocad.create_mep_riser_solid"', undo)
 
+    def test_read_only_native_solid_interference_inspector_is_registered_and_fails_closed(self):
+        self.assertIn('DescribeTool("autocad.inspect_mep_riser_clearance", inspectMepRiserClearanceSchema.RootElement, true)', self.dispatcher)
+        self.assertIn('"autocad.inspect_mep_riser_clearance" => InspectMepRiserClearance', self.dispatcher)
+        schema_start = self.dispatcher.index("using JsonDocument inspectMepRiserClearanceSchema")
+        schema_end = self.dispatcher.find("using JsonDocument", schema_start + len("using JsonDocument inspectMepRiserClearanceSchema"))
+        self.assertGreater(schema_end, schema_start)
+        schema = self.dispatcher[schema_start:schema_end]
+        for key in ('"route_id"', '"start_mm"', '"end_mm"', '"profile_width_mm"',
+                    '"profile_depth_mm"', '"additional_clearance_mm"', '"allowed_endpoint_handles"'):
+            self.assertIn(key, schema)
+        start = self.dispatcher.index("private static string InspectMepRiserClearance")
+        end = self.dispatcher.index("private static string CreateMepRiserSolid", start)
+        implementation = self.dispatcher[start:end]
+        for evidence in ("Solid3d envelope", "envelope.CreateBox", "solid.CheckInterference(envelope)",
+                         "BlockReference", "unresolvedBlocks", "inspectionErrors", "scanLimit",
+                         "object_inventory_truncated = truncated",
+                         'status = clear ? "clear" : "obstructed_or_incomplete"',
+                         "read_only = true", "linked_object_count = unresolvedBlocks.Count"):
+            self.assertIn(evidence, implementation)
+        self.assertIn("Overlapping BlockReference geometry is not expanded", implementation)
+
     def test_native_selection_parses_hex_handle_to_sdk_numeric_id(self):
         start = self.dispatcher.index("private static string SelectObject")
         end = self.dispatcher.index("private static string", start + len("private static string SelectObject"))

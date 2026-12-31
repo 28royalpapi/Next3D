@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "adapters" / "universal-host"))
 from building_level_stack import assemble_level_stack
 from mep_native_route_bridge import (
     MEPNativeRouteBridgeError,
+    build_autocad_mep_route_clearance_inspection_requests,
     build_freecad_mep_route_clearance_inspection_requests,
     compile_host_mep_riser_geometry_actions,
 )
@@ -151,12 +152,59 @@ class NativeHostRiserGeometryCompilerTests(unittest.TestCase):
             "route_kind": "pipe", "outer_diameter_mm": 100,
             "wall_thickness_mm": 4,
         })
+        inspect_tool = {"host": "autocad", "tool_id": "autocad.inspect_mep_riser_clearance",
+            "read_only": True, "schema_sha256": "e" * 64,
+            "schema": {"type": "object", "properties": {
+                "route_id": {"type": "string"}, "start_mm": {"type": "array"}, "end_mm": {"type": "array"},
+                "profile_width_mm": {"type": "number"}, "profile_depth_mm": {"type": "number"},
+                "additional_clearance_mm": {"type": "number"}, "allowed_endpoint_handles": {"type": "array"},
+                "units": {"type": "string"}, "coordinate_system": {"type": "string"},
+            }}}
+        context["live_tools"].append(inspect_tool)
+        context["route_clearance_receipts_by_route_id"] = {
+            "R-PL-01": {"host_id": "autocad", "host_version": "2027", "document_id": "autocad-doc-1",
+                "route_id": "R-PL-01", "status": "clear", "verified": True, "read_only": True,
+                "start_mm": [5100, 6200, 0], "end_mm": [5100, 6200, 4200],
+                "profile_width_mm": 100, "profile_depth_mm": 100, "additional_clearance_mm": 0,
+                "allowed_endpoint_handles": [], "allowed_endpoint_object_names": [],
+                "obstruction_count": 0, "inspection_error_count": 0,
+                "object_inventory_truncated": False, "linked_object_count": 0}
+        }
         result = compile_host_mep_riser_geometry_actions(
             self.stack, [self.route], host_id="autocad", host_context=context,
         )
         self.assertEqual(result["actions"][0]["tool_id"], "autocad.create_mep_riser_solid")
         self.assertEqual(result["actions"][0]["arguments"]["start_mm"], [5100, 6200, 0])
         self.assertFalse(result["actions"][0]["required_preconditions"]["network_connectivity_verified"])
+
+    def test_builds_autocad_read_only_clearance_request_from_live_tool_catalogue(self):
+        create_tool = self.tool("autocad", "autocad.create_mep_riser_solid", {
+            "route_kind": {"type": "string", "enum": ["pipe", "duct", "conduit"]},
+            "start_mm": {"type": "array"}, "end_mm": {"type": "array"},
+            "wall_thickness_mm": {"type": "number"}, "units": {"type": "string"},
+            "coordinate_system": {"type": "string", "enum": ["world"]}, "label": {"type": "string"},
+        }, "world")
+        inspect_tool = {"host": "autocad", "tool_id": "autocad.inspect_mep_riser_clearance",
+            "read_only": True, "schema_sha256": "f" * 64,
+            "schema": {"type": "object", "properties": {
+                "route_id": {"type": "string"}, "start_mm": {"type": "array"}, "end_mm": {"type": "array"},
+                "profile_width_mm": {"type": "number"}, "profile_depth_mm": {"type": "number"},
+                "additional_clearance_mm": {"type": "number"}, "allowed_endpoint_handles": {"type": "array"},
+                "units": {"type": "string"}, "coordinate_system": {"type": "string"},
+            }}}
+        context = self.context("autocad", create_tool, {
+            "route_kind": "pipe", "outer_diameter_mm": 100, "wall_thickness_mm": 4,
+            "allowed_endpoint_handles": ["A1", "B2"],
+        })
+        context["live_tools"].append(inspect_tool)
+        request = build_autocad_mep_route_clearance_inspection_requests(
+            self.stack, [self.route], host_context=context
+        )["requests"][0]
+        self.assertEqual(request["tool_id"], "autocad.inspect_mep_riser_clearance")
+        self.assertTrue(request["read_only"])
+        self.assertEqual(request["arguments"]["start_mm"], [5100, 6200, 0])
+        self.assertEqual(request["arguments"]["profile_width_mm"], 100)
+        self.assertEqual(request["arguments"]["allowed_endpoint_handles"], ["A1", "B2"])
 
     def test_compiles_bimcraft_pipe_using_exact_live_undoable_command_and_type_inventory(self):
         tool = {
