@@ -1136,26 +1136,6 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
         "envelope": {"width_mm": width, "depth_mm": depth},
         "wall_height_mm": spec.get("wall_height_mm", 3000),
         "wall_thickness_mm": spec.get("wall_thickness_mm", 200),
-        "rooms": [
-            {
-                "id": item["id"],
-                "name": item["name"],
-                "space_type": item["space_type"],
-                "is_entry": item["id"] == entry_id,
-                "target_area_m2": item["area_m2"],
-                "adjacent_to": list(item["must_be_adjacent_to"]),
-                **({"ensuite_for_room_id": item["ensuite_for_room_id"]}
-                   if item.get("ensuite_for_room_id") is not None else {}),
-                "rect": {
-                    "x_mm": placements[item["id"]].x_mm,
-                    "y_mm": placements[item["id"]].y_mm,
-                    "width_mm": placements[item["id"]].width_mm,
-                    "depth_mm": placements[item["id"]].depth_mm,
-                },
-                "dimension_status": "proposed",
-            }
-            for item in items
-        ],
         "window_exceptions": list(spec.get("window_exceptions") or []),
         "rooms": [
             {

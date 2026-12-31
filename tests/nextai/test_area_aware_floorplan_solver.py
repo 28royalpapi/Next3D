@@ -8,7 +8,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "adapters" / "universal-host"))
 
-from area_aware_floorplan_solver import FloorplanSolveError, solve_floorplan
+from area_aware_floorplan_solver import (
+    FloorplanSolveError,
+    Rect,
+    _automatic_exterior_window_openings,
+    solve_floorplan,
+)
 
 
 class AreaAwareFloorplanSolverTests(unittest.TestCase):
@@ -96,13 +101,13 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
 
     def test_automatic_windows_are_placed_only_on_measured_exterior_walls(self):
         result = solve_floorplan({
-            "floor_plate": {"width_mm": 10000, "depth_mm": 8000},
+            "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
             "entry_room_id": "living",
             "entry_side": "south",
             "room_program": [
                 {
                     "id": "living", "name": "Living Room",
-                    "target_area_m2": 80,
+                    "target_area_m2": 100,
                 }
             ],
         })
@@ -148,7 +153,7 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
             "floor_plate": {"width_mm": 10000, "depth_mm": 8000},
             "entry_room_id": "living",
             "entry_side": "south",
-            "room_program": [{"id": "living", "name": "Living Room", "target_area_m2": 80}],
+            "room_program": [{"id": "living", "name": "Living Room", "target_area_m2": 100}],
             "openings": [{
                 "id": "user-living-window", "kind": "window", "room_id": "living",
                 "wall": "west", "offset_mm": 2000, "width_mm": 1200,
@@ -163,19 +168,29 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
         self.assertEqual(windows[0]["id"], "user-living-window")
         self.assertEqual(result["window_placement"]["automatic_window_count"], 0)
 
-    def test_rooms_without_exterior_window_run_remain_preview_only(self):
-        result = solve_floorplan({
-            "floor_plate": {"width_mm": 10000, "depth_mm": 8000},
-            "entry_room_id": "living",
-            "entry_side": "south",
-            "room_program": [
-                {"id": "living", "name": "Living Room", "target_area_m2": 50},
-                {"id": "study", "name": "Study", "target_area_m2": 30},
-            ],
-        })
-        if result["native_floor_plan_contract"]["residential_window_policy"]["status"] != "complete":
-            self.assertEqual(result["native_floor_plan_status"], "PREVIEW_ONLY_REVIEW_REQUIRED")
-            self.assertNotEqual(result["status"], "PASS")
+    def test_room_without_an_exterior_wall_is_not_given_a_fabricated_window(self):
+        room = {
+            "id": "internal-study",
+            "name": "Internal Study",
+            "kind": "room",
+            "space_type": "study",
+            "window_exception": None,
+        }
+        openings, report = _automatic_exterior_window_openings(
+            [room],
+            {"internal-study": Rect(2500, 2500, 5000, 5000)},
+            [],
+            10000,
+            10000,
+            {"building_type": "residential"},
+            3000,
+        )
+        self.assertEqual(openings, [])
+        self.assertEqual(report["automatic_window_count"], 0)
+        self.assertEqual(
+            report["rooms_without_a_usable_exterior_window_run"][0]["room_id"],
+            "internal-study",
+        )
 
     def test_one_full_plate_space_does_not_get_an_inner_wall_box(self):
         result = solve_floorplan({
