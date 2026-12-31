@@ -587,6 +587,21 @@ class StructuralCalculationResultTests(unittest.TestCase):
                 result, request, transmission_receipt_fixture(request, result)
             )
 
+    def test_mandatory_column_check_cannot_be_waived_as_not_applicable(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        axial = next(
+            item for item in result["member_results"][1]["design_checks"]
+            if item["check_category"] == "axial_resistance"
+        )
+        axial["applicability"] = "not_applicable"
+        axial["result_status"] = "not_evaluated"
+        axial["not_applicable_reason"] = "Test-only attempted waiver."
+        with self.assertRaisesRegex(ValueError, "mandatory design check cannot be marked not applicable"):
+            validate_structural_calculation_result(
+                result, request, transmission_receipt_fixture(request, result)
+            )
+
     def test_not_applicable_check_requires_explicit_reason(self):
         request = request_fixture()
         result = result_fixture(request)
@@ -637,6 +652,17 @@ class StructuralCalculationResultTests(unittest.TestCase):
                 row["not_applicable_reason"] = "No column support perimeter exists in this source-confirmed panel."
             checks.append(row)
         _validate_rc_design_check_coverage("suspended_floor_slab", "SLAB-01", checks)
+        no_flexure = [dict(row) for row in checks]
+        for row in no_flexure:
+            if row["check_category"] in {"flexural_resistance_x", "flexural_resistance_y"}:
+                row["applicability"] = "not_applicable"
+                row["result_status"] = "not_evaluated"
+                row["not_applicable_reason"] = "Attempted to waive both principal directions."
+                row["demand_value"] = 0.0
+                row["capacity_value"] = 0.0
+                row["utilisation_ratio"] = None
+        with self.assertRaisesRegex(ValueError, "governing principal flexural design direction"):
+            _validate_rc_design_check_coverage("suspended_floor_slab", "SLAB-01", no_flexure)
         incomplete = [row for row in checks if row["check_category"] != "flexural_resistance_y"]
         with self.assertRaisesRegex(ValueError, "slab design check coverage incomplete.*flexural_resistance_y"):
             _validate_rc_design_check_coverage("suspended_floor_slab", "SLAB-01", incomplete)
