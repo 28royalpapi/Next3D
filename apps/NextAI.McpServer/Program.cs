@@ -649,6 +649,20 @@ internal static class Program
             },
             new
             {
+                name = "nextai.classify_slab_panel_behaviour",
+                title = "Classify a source-backed slab panel before structural calculation",
+                description = "Next3D deterministically classifies supported regular rectangular panels as one-way, two-way or cantilever from measured clear spans and all four source-backed edge conditions. Four-edge panels require an engineer-reviewed, source-hashed project-code ratio criterion. Panels with openings, irregular geometry, unknown supports or unsupported edge topology are blocked or escalated. Returns the exact moment regions, reinforcement groups and checks required by that classification. This tool performs no numerical structural design, code certification, engineering approval or native mutation.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new { panel_json = new { type = "string", minLength = 2, maxLength = 32768 } },
+                    required = new[] { "panel_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.validate_structural_design_brief",
                 title = "Check a structural design brief before external reasoning",
                 description = "Read-only validation of the actual host/document snapshot, native levels, building type, measured footprint/spans, structural system, selected code/edition, loads, materials, external provider/model and explicit data-sharing consent. Foundation/retaining scopes require engineer-reviewed soil-report inputs with source hash, page, unit and test-method provenance. Does not call a cloud model or mutate the native project.",
@@ -665,7 +679,7 @@ internal static class Program
             {
                 name = "nextai.validate_structural_calculation_candidate",
                 title = "Check a returned structural calculation package",
-                description = "Validate an external model's draft structural package against the original brief, provider/model identity, native document hash, code-basis hash, requested scopes, member inputs, unit-bearing effects/checks, four two-way-slab moment regions and complete 3D reinforcement paths/layouts. Reports structural completeness only, never solver correctness, code compliance or professional approval.",
+                description = "Validate an external model's draft structural package against the original brief, provider/model identity, native document hash, code-basis hash, requested scopes, Next3D-classified slab behaviour, classification-specific unit-bearing moment regions, checks, reinforcement groups and complete 3D bar paths/layouts. Reports structural completeness only, never solver correctness, code compliance or professional approval.",
                 inputSchema = new
                 {
                     type = "object",
@@ -757,6 +771,7 @@ internal static class Program
                 GetInt(arguments, "limit", 10)),
             "nextai.get_engineering_playbook" => EngineeringPlaybookCatalog.Get(GetRequiredString(arguments, "discipline")),
             "nextai.structural_workflow_contract" => StructuralDesignContract.WorkflowContract(),
+            "nextai.classify_slab_panel_behaviour" => StructuralDesignContract.ClassifySlabPanelBehaviour(GetRequiredString(arguments, "panel_json")),
             "nextai.validate_structural_design_brief" => StructuralDesignContract.ValidateDesignBrief(GetRequiredString(arguments, "design_brief_json")),
             "nextai.validate_structural_calculation_candidate" => StructuralDesignContract.ValidateCalculationCandidate(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),
             "nextai.prepare_structural_drawing_intent" => StructuralDesignContract.PrepareNativeDrawingIntent(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json"), RequiredHost(arguments)),
