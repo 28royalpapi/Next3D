@@ -101,7 +101,9 @@
         "negative/hogging moment zones over continuous supports",
         "cantilever root and backspan where applicable",
         "torsion required/not-required with load-path justification",
-        "critical support and span sections"
+        "critical support and span sections",
+        "positive MEd is sagging with indicative bottom tension face; negative MEd is hogging with indicative top tension face under an explicit analysis sign convention",
+        "continuous spans must share physical intermediate support identity; retain support hogging separately from span sagging"
       ],
       "required_analysis_effects": [
         "sagging MEd envelope and locations by span",
@@ -109,7 +111,8 @@
         "VEd envelope and critical sections",
         "TEd where torsion is required",
         "NEd where present",
-        "deflection/serviceability response"
+        "deflection/serviceability response",
+        "Source-bound numerical MEd/VEd/TEd/NEd/deflection action records by exact load combination, physical span, critical section and station"
       ],
       "required_design_checks": [
         "positive and negative flexure in each governing zone",
@@ -118,7 +121,8 @@
         "deflection/serviceability",
         "crack control",
         "anchorage, development, laps and curtailment",
-        "support-zone detailing"
+        "support-zone detailing",
+        "selected-edition deflection/serviceability check using source-confirmed span, loading duration and support conditions"
       ],
       "required_reinforcement_groups": [
         "bottom longitudinal span reinforcement",

@@ -851,6 +851,7 @@ jobs:
             "nextai.get_structural_member_design_route",
             "nextai.get_structural_calculation_method_library",
             "nextai.classify_column_action_state",
+            "nextai.classify_beam_action_envelope",
             "nextai.classify_slab_panel_behaviour",
             "nextai.validate_structural_design_brief",
             "nextai.validate_structural_calculation_candidate",
@@ -860,7 +861,7 @@ jobs:
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 31 -or $missingTools.Count -gt 0) {
+          if ($tools.Count -ne 32 -or $missingTools.Count -gt 0) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
           }
 
@@ -1036,7 +1037,61 @@ jobs:
           Write-Host "NEXTAI_COLUMN_UNIAXIAL_X_ACTION_CLASSIFICATION=PASS"
           Write-Host "NEXTAI_COLUMN_UNIAXIAL_Y_ACTION_CLASSIFICATION=PASS"
 
-          # CI-only test fixture verifies the Next3D-owned classifier via the external MCP interface. the Next3D-owned classifier via the external MCP interface.
+          # Continuous beam action-zone smoke: all results are synthetic and must
+          # remain traceable to the span, support, section and load combination.
+          $beamCombinationSources = @(
+            @{ combination_id = "ULS-BEAM-CI"; concrete_code_profile = "uk-bs8110-legacy"; standard_title = "BS 8110-1"; edition = "BS 8110-1:1997"; national_annex_id = ""; national_annex_edition = ""; source_reference = "CI synthetic beam combination only"; source_sha256 = ("9" * 64) }
+          )
+          $beamEnvelope = @{
+            schema_version = "nextai.beam-action-envelope.v1"; member_id = "BM-CI-01"; native_element_id = "NATIVE-BM-CI-01"
+            project_code_basis = $columnCodeBasis
+            source_evidence = @{ drawing_sha256 = ("8" * 64); sheet_id = "S-STR-CI"; location = "Synthetic beam grid A/1-B/1-C/1"; native_element_id = "NATIVE-BM-CI-01" }
+            analysis = @{ analysis_run_id = "ANALYSIS-BEAM-CI-01"; solver_or_calculation_engine = "Synthetic CI result generator"; version = "test-only"; result_reference = "CI fixture; not design output"; result_sha256 = ("7" * 64) }
+            action_conventions = @{ moment_sign_convention = "positive_sagging_negative_hogging"; shear_sign_convention = "Synthetic local shear sign"; torsion_sign_convention = "Synthetic positive torsion sign"; deflection_sign_convention = "Positive downward deflection" }
+            classification_tolerances = @{ m_ed_kNm = 0.001; v_ed_kN = 0.001; t_ed_kNm = 0.001; n_ed_kN = 0.001; deflection_mm = 0.001; basis = "Synthetic CI resolution only; not a design threshold"; source_reference = "CI fixture"; source_sha256 = ("6" * 64) }
+            beam_configuration = @{
+              support_classification = "continuous"; span_count = 2
+              continuity_evidence = @{ source_reference = "CI shared internal support B"; source_sha256 = ("5" * 64); analysis_treatment = "Synthetic continuous member analysis" }
+              spans = @(
+                @{ span_id = "SP1"; clear_span_mm = 4000; start_support_id = "SUP-A"; end_support_id = "SUP-B"; is_cantilever = $false; cantilever_root_at = "" },
+                @{ span_id = "SP2"; clear_span_mm = 4000; start_support_id = "SUP-B"; end_support_id = "SUP-C"; is_cantilever = $false; cantilever_root_at = "" }
+              )
+            }
+            torsion_assessment = @{ required = $true; basis = "Synthetic load-path test fixture"; source_reference = "CI fixture"; source_sha256 = ("4" * 64) }
+            load_combination_sources = $beamCombinationSources
+            action_records = @(
+              @{ combination_id = "ULS-BEAM-CI"; span_id = "SP1"; section_id = "BM-SEC-01"; station_id = "A"; station_role = "start_support"; support_id = "SUP-A"; position_mm = 0; m_ed_kNm = 12; v_ed_kN = 45; t_ed_kNm = 8; n_ed_kN = 0; deflection_ed_mm = 0 },
+              @{ combination_id = "ULS-BEAM-CI"; span_id = "SP1"; section_id = "BM-SEC-02"; station_id = "MID1"; station_role = "span"; position_mm = 2000; m_ed_kNm = 80; v_ed_kN = 15; t_ed_kNm = 0; n_ed_kN = 0; deflection_ed_mm = 8 },
+              @{ combination_id = "ULS-BEAM-CI"; span_id = "SP1"; section_id = "BM-SEC-03"; station_id = "B-LEFT"; station_role = "end_support"; support_id = "SUP-B"; position_mm = 4000; m_ed_kNm = -55; v_ed_kN = -42; t_ed_kNm = 4; n_ed_kN = 0; deflection_ed_mm = 0 },
+              @{ combination_id = "ULS-BEAM-CI"; span_id = "SP2"; section_id = "BM-SEC-04"; station_id = "B-RIGHT"; station_role = "start_support"; support_id = "SUP-B"; position_mm = 0; m_ed_kNm = -52; v_ed_kN = 40; t_ed_kNm = 0; n_ed_kN = 0; deflection_ed_mm = 0 },
+              @{ combination_id = "ULS-BEAM-CI"; span_id = "SP2"; section_id = "BM-SEC-05"; station_id = "MID2"; station_role = "span"; position_mm = 2000; m_ed_kNm = 75; v_ed_kN = 10; t_ed_kNm = 0; n_ed_kN = 0; deflection_ed_mm = 9 },
+              @{ combination_id = "ULS-BEAM-CI"; span_id = "SP2"; section_id = "BM-SEC-06"; station_id = "C"; station_role = "end_support"; support_id = "SUP-C"; position_mm = 4000; m_ed_kNm = 10; v_ed_kN = -38; t_ed_kNm = 0; n_ed_kN = 0; deflection_ed_mm = 0 }
+            )
+          }
+          $beamActionsJson = ConvertTo-Json -InputObject $beamEnvelope -Depth 45 -Compress
+          $beamActionMessages = @(
+            (@{ jsonrpc = "2.0"; id = 70; method = "initialize"; params = @{ protocolVersion = "2025-11-25"; capabilities = @{}; clientInfo = @{ name = "nextai-beam-action-envelope-smoke"; version = "1.0" } } } | ConvertTo-Json -Depth 30 -Compress),
+            (@{ jsonrpc = "2.0"; method = "notifications/initialized" } | ConvertTo-Json -Depth 20 -Compress),
+            (@{ jsonrpc = "2.0"; id = 71; method = "tools/call"; params = @{ name = "nextai.classify_beam_action_envelope"; arguments = @{ beam_actions_json = $beamActionsJson } } } | ConvertTo-Json -Depth 50 -Compress)
+          )
+          $beamActionOutput = $beamActionMessages | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "Beam action-envelope classifier MCP smoke exited with code $LASTEXITCODE." }
+          $beamActionResponses = @($beamActionOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($beamActionResponses.Count -ne 2 -or $beamActionResponses[1].id -ne 71 -or $beamActionResponses[1].result.isError -eq $true) {
+            throw "Beam action-envelope classifier MCP smoke did not return a valid result."
+          }
+          $beamClassification = $beamActionResponses[1].result.structuredContent
+          if ($beamClassification.status -ne "classified" -or $beamClassification.support_classification -ne "continuous" -or
+              $beamClassification.sagging_station_count -ne 4 -or $beamClassification.hogging_station_count -ne 2 -or
+              $beamClassification.shear_action_station_count -ne 6 -or $beamClassification.torsion_action_station_count -ne 2 -or
+              $beamClassification.deflection_response_station_count -ne 2 -or $beamClassification.physical_beam_design_count -ne 1 -or
+              $beamClassification.reinforcement_sizing_permitted -ne $false -or
+              $beamClassification.selected_beam_method_library.status -ne "no_verified_method_pack_installed") {
+            throw "Continuous beam zones/actions were not classified correctly or a numerical reinforcement result was invented."
+          }
+          Write-Host "NEXTAI_BEAM_CONTINUITY_SAGGING_HOGGING_SHEAR_TORSION=PASS"
+
+          # CI-only test fixture verifies the Next3D-owned classifier via the external MCP interface.
           $slabCodeMethod = @{
             method_id = "CI_ONLY_TWO_WAY_RATIO_FIXTURE"
             clause_reference = "CI fixture; no normative clause represented"

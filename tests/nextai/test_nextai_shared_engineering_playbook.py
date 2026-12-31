@@ -178,6 +178,21 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("global_frame_stability_analysis", contract)
         self.assertFalse("reinforcement_sizing_permitted = true" in contract)
 
+    def test_beam_action_envelope_classifier_covers_continuity_sagging_hogging_shear_and_torsion(self):
+        program = MCP_PROGRAM.read_text(encoding="utf-8")
+        contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
+        route = json.loads((PHASE3 / "structural_member_design_routes.v1.json").read_text(encoding="utf-8"))
+        self.assertIn('name = "nextai.classify_beam_action_envelope"', program)
+        self.assertIn('"nextai.classify_beam_action_envelope" => StructuralDesignContract.ClassifyBeamActionEnvelope', program)
+        for marker in ("sagging", "hogging", "shearCount", "torsionCount", "deflectionCount"):
+            self.assertIn(marker, contract)
+        self.assertIn("positive_sagging_negative_hogging", contract)
+        self.assertIn("Continuous beam spans must share the same physical intermediate support ID", contract)
+        groups = " ".join(route["routes"]["beam"]["required_reinforcement_groups"])
+        self.assertIn("bottom longitudinal span reinforcement", groups)
+        self.assertIn("top longitudinal support/hogging reinforcement", groups)
+        self.assertFalse("reinforcement_sizing_permitted = true" in contract)
+
     def test_member_design_route_tool_is_exposed_and_read_only(self):
         program = MCP_PROGRAM.read_text(encoding="utf-8")
         catalog = CATALOG.read_text(encoding="utf-8")

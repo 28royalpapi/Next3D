@@ -52,6 +52,11 @@ internal static class StructuralDesignContract
         bool MxActive,
         bool MyActive);
 
+    private sealed record BeamActionClassificationRow(
+        string CombinationId, string SpanId, string SectionId, string StationId, string StationRole,
+        double PositionMm, double MEdKNm, double VEdKN, double TEdKNm, double NEdKN, double DeflectionMm,
+        string MomentZone, string IndicativeTensionFace, bool ShearActive, bool TorsionActive, bool DeflectionResponseActive);
+
     private static readonly Dictionary<string, Pattern> Patterns = new(StringComparer.Ordinal)
     {
         ["global_frame"] = new(
@@ -806,6 +811,243 @@ internal static class StructuralDesignContract
             errors,
             independent_engineer_review_required = true,
             native_mutation_permitted = false
+        };
+    }
+
+    /// <summary>Classifies source-bound beam actions; it does not design resistance or reinforcement.</summary>
+    public static object ClassifyBeamActionEnvelope(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        var errors = new List<string>();
+        if (Text(root, "schema_version") != "nextai.beam-action-envelope.v1")
+            errors.Add("schema_version must be nextai.beam-action-envelope.v1.");
+        string memberId = Text(root, "member_id");
+        string nativeElementId = Text(root, "native_element_id");
+        if (string.IsNullOrWhiteSpace(memberId)) errors.Add("member_id is required.");
+        if (string.IsNullOrWhiteSpace(nativeElementId)) errors.Add("native_element_id is required.");
+
+        var codeBasis = Child(root, "project_code_basis");
+        errors.AddRange(EngineeringPlaybookCatalog.ValidateStructuralCodeBasis(codeBasis));
+        if (Child(codeBasis, "profile_selected_by_user").ValueKind != JsonValueKind.True)
+            errors.Add("The project structural code basis must be explicitly selected by the user/authority.");
+
+        var source = Child(root, "source_evidence");
+        if (!IsHash(Text(source, "drawing_sha256"))) errors.Add("source_evidence.drawing_sha256 must be a lowercase SHA-256.");
+        if (string.IsNullOrWhiteSpace(Text(source, "sheet_id")) || string.IsNullOrWhiteSpace(Text(source, "location")))
+            errors.Add("source_evidence.sheet_id and location are required.");
+        if (Text(source, "native_element_id") != nativeElementId)
+            errors.Add("source_evidence.native_element_id must match the requested native beam element.");
+
+        var analysis = Child(root, "analysis");
+        foreach (var key in new[] { "analysis_run_id", "solver_or_calculation_engine", "version", "result_reference" })
+            if (string.IsNullOrWhiteSpace(Text(analysis, key))) errors.Add("analysis." + key + " is required.");
+        if (!IsHash(Text(analysis, "result_sha256"))) errors.Add("analysis.result_sha256 must bind the numerical analysis result bytes.");
+
+        var conventions = Child(root, "action_conventions");
+        if (Text(conventions, "moment_sign_convention") != "positive_sagging_negative_hogging")
+            errors.Add("action_conventions.moment_sign_convention must be positive_sagging_negative_hogging.");
+        foreach (var key in new[] { "shear_sign_convention", "torsion_sign_convention", "deflection_sign_convention" })
+            if (string.IsNullOrWhiteSpace(Text(conventions, key))) errors.Add("action_conventions." + key + " is required.");
+
+        var tolerances = Child(root, "classification_tolerances");
+        bool hasMTol = Number(tolerances, "m_ed_kNm", out double mTolerance) && mTolerance >= 0;
+        bool hasVTol = Number(tolerances, "v_ed_kN", out double vTolerance) && vTolerance >= 0;
+        bool hasTTol = Number(tolerances, "t_ed_kNm", out double tTolerance) && tTolerance >= 0;
+        bool hasNTol = Number(tolerances, "n_ed_kN", out double nTolerance) && nTolerance >= 0;
+        bool hasDTol = Number(tolerances, "deflection_mm", out double dTolerance) && dTolerance >= 0;
+        if (!hasMTol || !hasVTol || !hasTTol || !hasNTol || !hasDTol)
+            errors.Add("Classification tolerances for MEd, VEd, TEd, NEd and deflection must be finite and non-negative.");
+        foreach (var key in new[] { "basis", "source_reference" })
+            if (string.IsNullOrWhiteSpace(Text(tolerances, key))) errors.Add("classification_tolerances." + key + " is required.");
+        if (!IsHash(Text(tolerances, "source_sha256"))) errors.Add("classification_tolerances.source_sha256 must be a lowercase SHA-256.");
+
+        var config = Child(root, "beam_configuration");
+        string supportClass = Text(config, "support_classification");
+        string[] supportClasses = { "simply_supported", "continuous", "frame_continuous", "cantilever" };
+        if (!supportClasses.Contains(supportClass, StringComparer.Ordinal))
+            errors.Add("beam_configuration.support_classification is not a supported explicit classification.");
+        var spans = Child(config, "spans");
+        int spanCount = spans.ValueKind == JsonValueKind.Array ? spans.GetArrayLength() : 0;
+        if (spanCount == 0) errors.Add("beam_configuration.spans must contain source-confirmed span geometry.");
+        if (!Number(config, "span_count", out double declaredCount) || declaredCount != spanCount)
+            errors.Add("beam_configuration.span_count must equal the number of source-confirmed spans.");
+        var spanMap = new Dictionary<string, (double Length, string Start, string End, bool Cantilever, string RootAt)>(StringComparer.Ordinal);
+        if (spans.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var span in spans.EnumerateArray())
+            {
+                string id = Text(span, "span_id"), start = Text(span, "start_support_id"), end = Text(span, "end_support_id");
+                bool cantilever = Child(span, "is_cantilever").ValueKind == JsonValueKind.True;
+                string rootAt = Text(span, "cantilever_root_at");
+                if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(start) || string.IsNullOrWhiteSpace(end) || spanMap.ContainsKey(id))
+                    errors.Add("Every beam span needs unique IDs and source-confirmed start/end support IDs.");
+                if (!Number(span, "clear_span_mm", out double length) || length <= 0)
+                    errors.Add("Beam span clear_span_mm must be finite and greater than zero.");
+                else if (!spanMap.ContainsKey(id))
+                    spanMap[id] = (length, start, end, cantilever, rootAt);
+                if (cantilever && rootAt != "start" && rootAt != "end")
+                    errors.Add("Cantilever span must identify whether its root support is at start or end.");
+                if (!cantilever && !string.IsNullOrWhiteSpace(rootAt))
+                    errors.Add("A non-cantilever span must not declare cantilever_root_at.");
+            }
+        }
+        if (supportClass == "simply_supported" && spanCount != 1)
+            errors.Add("A simply-supported beam route must identify exactly one span.");
+        if ((supportClass == "continuous" || supportClass == "frame_continuous") && spanCount < 2)
+            errors.Add("A continuous/frame-continuous beam must contain at least two source-connected spans.");
+        if (supportClass == "cantilever" && (spanCount != 1 || !spanMap.Values.Any(x => x.Cantilever)))
+            errors.Add("A cantilever beam must identify one span and its cantilever root support.");
+        if (supportClass == "continuous" || supportClass == "frame_continuous")
+        {
+            var ordered = spans.ValueKind == JsonValueKind.Array ? spans.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
+            for (int i = 0; i + 1 < ordered.Length; i++)
+                if (Text(ordered[i], "end_support_id") != Text(ordered[i + 1], "start_support_id"))
+                    errors.Add("Continuous beam spans must share the same physical intermediate support ID.");
+            var continuity = Child(config, "continuity_evidence");
+            if (string.IsNullOrWhiteSpace(Text(continuity, "source_reference")) ||
+                !IsHash(Text(continuity, "source_sha256")) ||
+                string.IsNullOrWhiteSpace(Text(continuity, "analysis_treatment")))
+                errors.Add("Continuous/frame-continuous beam requires source-bound continuity evidence and analysis treatment.");
+        }
+
+        var torsionAssessment = Child(root, "torsion_assessment");
+        var requiredValue = Child(torsionAssessment, "required");
+        bool torsionRequired = requiredValue.ValueKind == JsonValueKind.True;
+        if (requiredValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            errors.Add("torsion_assessment.required must be an explicit boolean.");
+        if (string.IsNullOrWhiteSpace(Text(torsionAssessment, "basis")) ||
+            string.IsNullOrWhiteSpace(Text(torsionAssessment, "source_reference")) ||
+            !IsHash(Text(torsionAssessment, "source_sha256")))
+            errors.Add("Torsion required/not-required decision needs source-backed load-path evidence and SHA-256.");
+
+        string profile = Text(codeBasis, "concrete_code_profile");
+        string title = Text(codeBasis, "standard_title");
+        string edition = Text(codeBasis, "edition");
+        string annex = Text(codeBasis, "national_annex_id");
+        string annexEdition = Text(codeBasis, "national_annex_edition");
+        var combinations = Child(root, "load_combination_sources");
+        var knownCombos = new HashSet<string>(StringComparer.Ordinal);
+        if (combinations.ValueKind != JsonValueKind.Array || combinations.GetArrayLength() == 0)
+            errors.Add("load_combination_sources must contain the explicit source-bound combinations represented by analysis records.");
+        else
+        {
+            foreach (var combo in combinations.EnumerateArray())
+            {
+                string id = Text(combo, "combination_id");
+                if (string.IsNullOrWhiteSpace(id) || !knownCombos.Add(id))
+                    errors.Add("Beam load-combination source IDs must be unique and non-empty.");
+                foreach (var key in new[] { "concrete_code_profile", "standard_title", "edition", "source_reference" })
+                    if (string.IsNullOrWhiteSpace(Text(combo, key))) errors.Add("load_combination_sources." + key + " is required.");
+                if (Text(combo, "concrete_code_profile") != profile || Text(combo, "standard_title") != title ||
+                    Text(combo, "edition") != edition || Text(combo, "national_annex_id") != annex ||
+                    Text(combo, "national_annex_edition") != annexEdition)
+                    errors.Add("A beam load combination is not from the exact selected project code edition and National Annex.");
+                if (!IsHash(Text(combo, "source_sha256"))) errors.Add("Beam load combination source requires a SHA-256.");
+            }
+        }
+
+        var records = Child(root, "action_records");
+        var output = new List<BeamActionClassificationRow>();
+        var recordKeys = new HashSet<string>(StringComparer.Ordinal);
+        int sagging = 0, hogging = 0, shearCount = 0, torsionCount = 0, deflectionCount = 0;
+        bool anyM = false, anyV = false, anyT = false, anyN = false, anyD = false;
+        if (records.ValueKind != JsonValueKind.Array || records.GetArrayLength() == 0)
+            errors.Add("action_records must contain source-bound numerical beam analysis results; image-only inference is not accepted.");
+        else
+        {
+            foreach (var action in records.EnumerateArray())
+            {
+                string combo = Text(action, "combination_id"), spanId = Text(action, "span_id");
+                string section = Text(action, "section_id"), station = Text(action, "station_id"), role = Text(action, "station_role");
+                string key = combo + "|" + spanId + "|" + section + "|" + station;
+                if (!knownCombos.Contains(combo)) errors.Add("Every beam action row must reference a declared load combination.");
+                if (string.IsNullOrWhiteSpace(section) || string.IsNullOrWhiteSpace(station) || !recordKeys.Add(key))
+                    errors.Add("Each beam action row needs unique combination/span/section/station identity.");
+                if (!spanMap.TryGetValue(spanId, out var span))
+                {
+                    errors.Add("Beam action row references a span absent from source geometry: " + spanId);
+                    continue;
+                }
+                if (!Number(action, "position_mm", out double position) || position < 0 || position > span.Length)
+                    errors.Add("Beam action station position must lie within its source-confirmed span.");
+                if (!new[] { "start_support", "span", "end_support", "cantilever_root", "cantilever_free_end" }.Contains(role, StringComparer.Ordinal))
+                    errors.Add("Beam station_role is not a supported support/span/cantilever location.");
+                if (role == "start_support" && (Math.Abs(position) > 1e-6 || Text(action, "support_id") != span.Start))
+                    errors.Add("Beam start_support action row must match its source start support and position 0.");
+                if (role == "end_support" && (Math.Abs(position - span.Length) > 1e-6 || Text(action, "support_id") != span.End))
+                    errors.Add("Beam end_support action row must match its source end support and clear-span end.");
+                if (role == "span" && (position <= 1e-6 || position >= span.Length - 1e-6))
+                    errors.Add("A span action station must be strictly between the support faces.");
+                if (role == "cantilever_root")
+                {
+                    double rootPosition = span.RootAt == "end" ? span.Length : 0;
+                    string rootSupport = span.RootAt == "end" ? span.End : span.Start;
+                    if (!span.Cantilever || Math.Abs(position - rootPosition) > 1e-6 || Text(action, "support_id") != rootSupport)
+                        errors.Add("A cantilever root action station must match the source-confirmed fixed/root support.");
+                }
+                if (role == "cantilever_free_end")
+                {
+                    double freePosition = span.RootAt == "end" ? 0 : span.Length;
+                    if (!span.Cantilever || Math.Abs(position - freePosition) > 1e-6)
+                        errors.Add("A cantilever free-end action station must match the source-confirmed free end.");
+                }
+
+                bool hasM = Number(action, "m_ed_kNm", out double m);
+                bool hasV = Number(action, "v_ed_kN", out double v);
+                bool hasT = Number(action, "t_ed_kNm", out double t);
+                bool hasN = Number(action, "n_ed_kN", out double n);
+                bool hasD = Number(action, "deflection_ed_mm", out double d);
+                if (!hasM || !hasV || !hasT || !hasN || !hasD)
+                {
+                    errors.Add("Each beam action row must provide finite MEd, VEd, TEd, NEd and deflection, including explicit zeroes.");
+                    continue;
+                }
+                if (!hasMTol || !hasVTol || !hasTTol || !hasNTol || !hasDTol) continue;
+                bool mActive = Math.Abs(m) > mTolerance, vActive = Math.Abs(v) > vTolerance;
+                bool tActive = Math.Abs(t) > tTolerance, nActive = Math.Abs(n) > nTolerance;
+                bool dActive = Math.Abs(d) > dTolerance;
+                anyM |= mActive; anyV |= vActive; anyT |= tActive; anyN |= nActive; anyD |= dActive;
+                if (mActive && m > 0) sagging++;
+                if (mActive && m < 0) hogging++;
+                if (vActive) shearCount++;
+                if (tActive) torsionCount++;
+                if (dActive) deflectionCount++;
+                if (tActive && !torsionRequired)
+                    errors.Add("Non-zero TEd is present but the source-backed torsion assessment says torsion is not required.");
+                string momentZone = !mActive ? "within_zero_tolerance" : m > 0 ? "sagging" : "hogging";
+                string tensionFace = !mActive ? "not_determined" : m > 0 ? "bottom" : "top";
+                output.Add(new(combo, spanId, section, station, role, position, m, v, t, n, d,
+                    momentZone, tensionFace, vActive, tActive, dActive));
+            }
+        }
+        if (!anyM && !anyV && !anyT && !anyN && !anyD)
+            errors.Add("Beam action envelope contains no non-zero design/serviceability response after tolerances.");
+
+        string status = errors.Count == 0 ? "classified" : "blocked_missing_or_invalid_inputs";
+        object? methodLibrary = null;
+        if (status == "classified" && !string.IsNullOrWhiteSpace(profile) && !string.IsNullOrWhiteSpace(edition))
+            methodLibrary = EngineeringPlaybookCatalog.GetStructuralCalculationMethodLibrary(profile, edition, annex, annexEdition, "beam");
+
+        return new
+        {
+            schema_version = "nextai.beam-action-classification.v1",
+            status, member_id = memberId, native_element_id = nativeElementId,
+            support_classification = supportClass, span_count = spanCount,
+            sagging_station_count = sagging, hogging_station_count = hogging,
+            shear_action_station_count = shearCount, torsion_action_station_count = torsionCount,
+            deflection_response_station_count = deflectionCount,
+            has_moment_response = anyM, has_shear_response = anyV, has_torsion_response = anyT,
+            has_axial_response = anyN, has_deflection_response = anyD,
+            torsion_assessment_required = torsionRequired, records = output,
+            physical_beam_design_count = 1,
+            reinforcement_zone_rule = "Positive sagging MEd identifies the bottom tension face; negative hogging MEd identifies the top tension face under the required sign convention. This is zone classification only, not bar quantity or reinforcement sizing.",
+            continuity_rule = "Continuous spans retain shared source support identity and exact combination/span/station actions; do not replace support hogging with unrelated single-span maxima.",
+            numerical_design_values_generated = false,
+            reinforcement_sizing_permitted = false,
+            code_verified_calculation_permitted = false,
+            selected_beam_method_library = methodLibrary,
+            errors, independent_engineer_review_required = true, native_mutation_permitted = false
         };
     }
 
