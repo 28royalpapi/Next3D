@@ -35,6 +35,7 @@ from validate_structural_native_drawing_plan import validate_structural_native_d
 HERE = Path(__file__).resolve().parent
 CANDIDATE_PATH = HERE / "phase3_training_30000_candidate.v1.json"
 RECORD_SCHEMA_PATH = HERE / "phase3_training_30000_candidate_record.v1.schema.json"
+MANIFEST_SCHEMA_PATH = HERE / "phase3_training_30000_candidate_dataset_manifest.v1.schema.json"
 FAMILY_HOSTS = {
     "tool_capability_grounding": {"autocad", "revit", "freecad", "bimcraft"},
     "architectural_building": {"autocad", "revit", "freecad", "bimcraft"},
@@ -797,6 +798,8 @@ def build_candidate_manifest(data_dir: Path) -> dict[str, Any]:
         _fail("candidate manifests are write-once; use a new versioned dataset directory")
     summary = _validate_corpus(root, require_full_coverage=True)
     split_hashes = {split: sha256_file(root / f"{split}.jsonl") for split in SPLITS}
+    manifest_schema = _read_json(MANIFEST_SCHEMA_PATH)
+    Draft202012Validator.check_schema(manifest_schema)
     payload = {
         "schema_version": "nextai.phase3.30000-candidate-dataset-manifest.v1",
         "status": "PASS",
@@ -806,6 +809,7 @@ def build_candidate_manifest(data_dir: Path) -> dict[str, Any]:
         "full_candidate_coverage": True,
         "candidate_contract_sha256": sha256_file(CANDIDATE_PATH),
         "record_schema_sha256": sha256_file(RECORD_SCHEMA_PATH),
+        "manifest_schema_sha256": sha256_file(MANIFEST_SCHEMA_PATH),
         "source_split_sha256": split_hashes,
         "split_counts": summary["record_counts"],
         "group_counts": summary["group_counts"],
@@ -815,6 +819,9 @@ def build_candidate_manifest(data_dir: Path) -> dict[str, Any]:
         "created_at": datetime.now().astimezone().isoformat(),
         "validation_summary": summary,
     }
+    errors = list(Draft202012Validator(manifest_schema, format_checker=Draft202012Validator.FORMAT_CHECKER).iter_errors(payload))
+    if errors:
+        _fail("candidate manifest schema failed: " + "; ".join(error.message for error in errors[:10]))
     encoded = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     descriptor = os.open(manifest_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
