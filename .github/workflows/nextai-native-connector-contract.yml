@@ -167,6 +167,8 @@ jobs:
           python -m unittest discover -s tests/universal-host -p 'test_sketch_reconstruction.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_building_model_intent.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_floorplan_openings.py' -v
+          PYTHONPATH=adapters/universal-host python -m unittest discover -s tests/universal-host -p 'test_floorplan_edit_contract.py' -v
+          python -m unittest discover -s tests/universal-host -p 'test_host_floorplan_source_contract.py' -v
           python -m py_compile adapters/universal-host/floorplan_contract.py
           python -m json.tool adapters/universal-host/building-model-intent.schema.v1.json > /dev/null
           python -m json.tool adapters/universal-host/geometry-design-intent.schema.v1.json > /dev/null

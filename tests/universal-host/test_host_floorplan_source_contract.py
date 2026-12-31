@@ -181,6 +181,34 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         ):
             self.assertIn(token, revit)
 
+    def test_autocad_floorplan_edit_is_live_approved_transactional_and_reversible(self):
+        dispatcher = (ROOT / "adapters/autocad/NextAI.AutoCAD/AutoCADNativeToolDispatcher.cs").read_text(encoding="utf-8")
+        builder = (ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs").read_text(encoding="utf-8")
+        for token in (
+            '"autocad.apply_floor_plan_edit"',
+            'private static string ApplyFloorPlanEdit(',
+            'HostHandoffStore.ReadNativeActionResult(targetRequestId)',
+            'explicit_user_approval',
+            'before_plan_canonical_json',
+            'after_plan_canonical_json',
+            'CanonicalJsonSha256(payloadDocument.RootElement)',
+            'ConsumeFloorPlanEditPermit(permitHash, permitJson)',
+            'ComputeModelSpaceRevisionSha256(document)',
+            'replaceObjectHandles: oldIds',
+            'replaced_native_object_ids = oldIds',
+            'transaction_status = "committed"',
+            'ReleaseFloorPlanEditPermit(permitPath)',
+        ):
+            self.assertIn(token, dispatcher)
+        self.assertEqual(dispatcher.count('private static string ApplyFloorPlanEdit('), 1)
+        self.assertIn('targetTool == "autocad.apply_floor_plan_edit"', dispatcher)
+        self.assertIn('entity.Erase(false)', dispatcher)
+        self.assertIn('entity.OwnerId != modelSpace.ObjectId', builder)
+        self.assertIn('oldEntity.Erase()', builder)
+        self.assertIn('replaced_object_ids', builder)
+        self.assertIn('tr.Abort()', builder)
+        self.assertIn('DescribeTool("autocad.apply_floor_plan_edit"', dispatcher)
+
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
         plan = {
             "schema_version": "1.0.0", "units": "mm",
