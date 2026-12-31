@@ -556,7 +556,8 @@
       "multi_discipline_code_basis_contract": "IMPLEMENTED_SCHEMA_REGISTRY_AND_VALIDATOR; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",
       "engineering_discipline_code_basis_contract": "SCHEMA_REGISTRY_VALIDATOR_AND_CURRICULUM_IMPLEMENTED; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",
       "cross_discipline_drawing_curriculum": "IMPLEMENTED_AS_CURRICULUM; SOURCE_RECORDS_AND_ALL_FAMILY_SFT_NOT_YET_ASSEMBLED",
-      "roof_system_request_and_result_contract": "REQUEST_V3_AND_RESULT_V2_SCHEMA_VALIDATION_IMPLEMENTED; HUMAN_REVIEWED_ROOF_SOURCE_CORPUS_NOT_ASSEMBLED"
+      "roof_system_request_and_result_contract": "REQUEST_V3_AND_RESULT_V2_SCHEMA_VALIDATION_IMPLEMENTED; HUMAN_REVIEWED_ROOF_SOURCE_CORPUS_NOT_ASSEMBLED",
+      "structural_transmission_consent_and_provider_response_receipt": "SCHEMA_AND_VALIDATOR_IMPLEMENTED; AUTHORIZATION_ARTIFACT_GENERATION_AND_LIVE_PROVIDER_TRANSPORT_NOT_YET_CONNECTED"
     },
     "evidence_boundary": [
       "The structural result validator checks source/request/provider/code/member binding and completeness; it does not prove mathematical engineering correctness.",
