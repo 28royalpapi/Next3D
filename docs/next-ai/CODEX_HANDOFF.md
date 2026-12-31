@@ -1049,3 +1049,52 @@ This addendum records the implementation and exact CI evidence on PR #25 head `3
 7. Continue real four-host GUI acceptance. CI compilation, MCP stdio smoke and Python syntax tests are not native CAD/BIM drawing acceptance.
 
 Current PR #25 remains open and draft. This addendum records code/CI progress only; it does not authorize Kaggle submission, change the active 6k budget, claim a candidate dataset PASS, or claim installed-host acceptance.
+
+## 2026-12-31 — Next3D-owned engineering rules and slab classification
+
+This work continues on PR #25 / `nextai-phase3-action-planning-20261228`. It does not change the Phase 3 6,000-step training guard, the separate 30,000-candidate path, or submit any Kaggle kernel.
+
+### Model-independent rule ownership
+
+- Engineering playbooks remain embedded in the NextAI MCP application and are exposed to any connected reasoning client; they do not require Qwen weights.
+- Added `nextai.classify_slab_panel_behaviour` to the MCP surface. It is an application-owned read-only rule tool. Its v1 scope is regular rectangular panels with no openings.
+- The classifier requires measured X/Y clear spans, all four physical edge conditions, supporting member IDs for supported edges, explicit source drawing provenance, selected project code/edition/National Annex or local adoption, and a source-hashed classification-method record.
+- It distinguishes supported one-way, two-way and cantilever cases and returns the moment regions, reinforcement face/direction groups and checks expected from the external calculation model. It calculates no moments, steel area or reinforcement sizes.
+- Unknown supports and unsupported topologies are blocked. Panels with openings and irregular geometry are blocked until local opening/plate-effect methods are implemented. The four-edge case requires an explicit project-selected ratio method; no universal threshold is silently assumed.
+- Candidate validation no longer accepts slab geometry from the external model as its source of truth. Slab panels must be present in the original Next3D design brief. The validator finds the panel by ID, reclassifies it, then checks that returned moment components match the Next3D classification. Extra, inapplicable moment components are rejected.
+- The classification result reports that its method source hash/review metadata are present but are not yet resolved against a trusted authoritative code-method registry. This is an explicit remaining limitation—not a claim of verified code interpretation.
+
+### Architectural shared-wall rule
+
+- The floor-plan validator now keys an opening interval to the physical wall and global interval, not only to a room-side label.
+- A door and window that two adjacent rooms describe on opposite faces of the same wall cannot overlap the same physical opening.
+- A regression test was added for a Living Room east wall and Kitchen west wall collision.
+
+### Test and documentation changes
+
+- The native connector workflow now includes the shared-wall regression and the MCP classifier smoke checks for one-way, two-way and cantilever panels.
+- Structural candidate CI fixtures now put the panel geometry/source/method record in the original project brief, not inside the external calculation result.
+- Updated the structural curriculum, MCP README and model-independent playbook test.
+
+### Outstanding / do not overclaim
+
+- The current classification-method metadata is checked for completeness and hash format, but a trusted, versioned code-method registry that resolves source hashes to licensed authoritative clauses is still outstanding.
+- The full applicable BS/EN Eurocode/National Annex/Nigerian authority texts and discipline-specific standards are not all encoded in Next3D. Existing code profiles are a selection/provenance framework, not complete normative-code coverage.
+- No independent slab/beam/column/foundation solver has been implemented. External calculation responses remain draft, and an independent registered engineer must review them.
+- Reinforcement verification still needs code-backed checks for required/provided steel area, selected bar diameter (e.g. 12 or 16 mm), maximum/minimum spacing, clear spacing, cover, anchorage, lap, crack control, shear and congestion.
+- Slab openings, irregular panels, discontinuous support patterns, flat slabs/punching, ribbed/waffle slabs, transfer conditions, composite/prestressed/timber/steel systems remain outside this v1 classifier and must fail closed or use separate validated methods.
+- Native structural reinforcement creation/read-back and interactive acceptance in AutoCAD, Revit, FreeCAD and BIMCraft remain separate outstanding work.
+- No GPU training, Kaggle submission, new candidate checkpoint or consumption of GPU quota occurred in this rule-engine work.
+
+Latest implementation commits include:
+- `1ab600f25a8017ac8b445c851ce0aafd5931708e` — shared physical-wall opening collision rule.
+- `3e5620bc81dedbaafb2205749124e7d67610f1bb` — opposite-face door/window regression test.
+- `ea578a125d910ba3a5735d558915bf1dce11bb37` — Next3D slab classification and candidate validation.
+- `0fe45127614f47a01c50dc865773b2a9b9ba124e` — MCP slab classifier tool.
+- `9d4e605e8b7e74cd668a1cf4a1d69d22bb011072` — workflow coverage and MCP smoke cases.
+- `3bd2eb0511fd1e210bc6850e6d59c3e8d9208bf1` — structural curriculum.
+- `db5ec2f1bd8e9ece5bd9c31870946be4bde62f2b` — MCP README.
+- `d7c265e975d6c7136d5e444b81eb2904410d2553` — shared playbook test.
+- `debbf10f38bdeda30a9c1a293ae4923efdd157b4` — bind slab geometry to source brief.
+- `8e60399a7d5ea50799835ba53a5699cb1723b752` — reject non-applicable slab moment components.
+- `ff6d24f7e7661641a154774ab590963d4238aaf3` — update structural CI brief/candidate fixture.
