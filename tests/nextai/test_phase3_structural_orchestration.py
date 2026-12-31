@@ -25,6 +25,7 @@ def base_request() -> dict:
             "element_id": "GBS-01",
             "element_type": "ground_bearing_slab",
             "slab_system_type": "solid",
+            "slab_system_selection_basis": "confirmed_from_source",
             "level_id": "L00",
             "identification_status": "confirmed_from_source",
             "source_evidence": {
@@ -350,6 +351,18 @@ class StructuralOrchestrationContractTests(unittest.TestCase):
         request = base_request()
         request["element_inventory"][0].pop("slab_system_type")
         with self.assertRaisesRegex(ValueError, "slab_system_type"):
+            validate_structural_calculation_request(request)
+
+    def test_structural_slab_requires_source_or_user_selection_basis(self):
+        request = base_request()
+        request["element_inventory"][0].pop("slab_system_selection_basis")
+        with self.assertRaisesRegex(ValueError, "slab_system_selection_basis"):
+            validate_structural_calculation_request(request)
+
+    def test_structural_slab_unresolved_family_requires_clarification(self):
+        request = base_request()
+        request["element_inventory"][0]["slab_system_selection_basis"] = "requires_clarification"
+        with self.assertRaisesRegex(ValueError, "slab system is unresolved"):
             validate_structural_calculation_request(request)
 
     def test_structural_slab_system_family_must_be_supported(self):
