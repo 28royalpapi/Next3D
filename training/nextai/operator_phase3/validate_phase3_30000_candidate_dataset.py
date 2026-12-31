@@ -350,6 +350,8 @@ def _validate_architectural_edits(record: dict[str, Any]) -> set[str]:
         preserved = task.get("preserve_element_ids")
         if not isinstance(preserved, list) or not preserved or target in preserved or len(preserved) != len(set(preserved)):
             _fail(record["record_id"] + ": edit must name unaffected elements that must remain unchanged")
+        if not set(preserved).issubset(known_ids):
+            _fail(record["record_id"] + ": edit preservation list references elements absent from the source topology")
     return operations
 
 
