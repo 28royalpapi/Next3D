@@ -212,6 +212,10 @@ def select_transverse_reinforcement(
         raise ReinforcementSelectionError("cross_tie_count must be a non-negative whole number.")
     if family == "beam" and cross_tie_count:
         raise ReinforcementSelectionError("Beam shear-link selector does not permit column cross-ties.")
+    if family == "column" and cross_tie_count:
+        raise ReinforcementSelectionError(
+            "Column cross-tie paths and hook detailing are not yet implemented; do not issue a partial cage proposal."
+        )
     if end <= start or end > member_length + 1e-6:
         raise ReinforcementSelectionError("Transverse reinforcement zone must have a positive extent inside the member length.")
 
