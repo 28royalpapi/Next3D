@@ -1728,6 +1728,9 @@ def main() -> int:
     candidate_training_validation = None
     candidate_source_manifest_sha256 = None
     candidate_window_name = None
+    candidate_resume_checkpoint_validation = None
+    candidate_checkpoint_receipts = []
+    candidate_final_checkpoint_receipt = None
     native_connector_acceptance_gate = None
     native_connector_acceptance_gate_sha256 = None
     multistorey_building_acceptance_gate = None
@@ -1847,6 +1850,15 @@ def main() -> int:
                 phase3_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
                 phase3_manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
                 candidate_source_manifest_sha256 = candidate_training_validation["source_candidate_manifest_sha256"]
+                if is_phase3_30000_candidate_resume:
+                    from operator_phase3.phase3_30000_training_gate import verify_candidate_checkpoint_receipt
+                    candidate_resume_checkpoint_validation = verify_candidate_checkpoint_receipt(
+                        args.resume_from_checkpoint,
+                        expected_global_step=resume_checkpoint_step,
+                        source_candidate_manifest_sha256=candidate_source_manifest_sha256,
+                        candidate_sft_manifest_sha256=phase3_manifest_sha256,
+                        candidate_profile_sha256=phase3_profile_sha256,
+                    )
             else:
                 manifest_path = args.data_dir / "dataset_manifest.json"
                 if not manifest_path.is_file():
@@ -2215,6 +2227,10 @@ def main() -> int:
         "phase3_source_planning_manifest_sha256": (
             phase3_manifest.get("source_dataset_manifest_sha256") if args.phase3_planning else None
         ),
+        "phase3_candidate_resume_checkpoint_receipt": candidate_resume_checkpoint_validation,
+        "phase3_candidate_checkpoint_receipts": candidate_checkpoint_receipts if args.phase3_30000_candidate else None,
+        "phase3_candidate_final_checkpoint_receipt": candidate_final_checkpoint_receipt,
+        "phase3_candidate_final_adapter_fingerprint": candidate_adapter_fingerprint,
         "phase3_native_execution_evidence_claimed": False if (args.phase3_planning or args.phase3_30000_candidate) else None,
         "phase3_multimodal_smoke_test_status": (
             "PASS" if is_phase3_30000_candidate_resume else ("PENDING" if is_phase3_run else None)
@@ -2321,6 +2337,31 @@ def main() -> int:
         eval_dataset=ConversationDataset(validation_rows),
         args=config,
     )
+    if args.phase3_30000_candidate:
+        from transformers.trainer_callback import TrainerCallback
+        from operator_phase3.phase3_30000_training_gate import write_candidate_checkpoint_receipt
+
+        class CandidateCheckpointReceiptCallback(TrainerCallback):
+            def on_save(self, callback_args, state, control, **kwargs):
+                checkpoint_dir = Path(callback_args.output_dir) / f"checkpoint-{int(state.global_step)}"
+                receipt = write_candidate_checkpoint_receipt(
+                    checkpoint_dir,
+                    source_candidate_manifest_sha256=candidate_source_manifest_sha256,
+                    candidate_sft_manifest_sha256=phase3_manifest_sha256,
+                    candidate_profile_sha256=phase3_profile_sha256,
+                )
+                record = {
+                    "global_step": int(receipt["global_step"]),
+                    "checkpoint_tree_sha256": receipt["checkpoint_tree_sha256"],
+                    "receipt_sha256": hashlib.sha256(
+                        (checkpoint_dir / "nextai_candidate_checkpoint_receipt.json").read_bytes()
+                    ).hexdigest(),
+                }
+                candidate_checkpoint_receipts.append(record)
+                print("NEXTAI_30K_CHECKPOINT_RECEIPT=PASS " + json.dumps(record, ensure_ascii=False))
+                return control
+
+        trainer.add_callback(CandidateCheckpointReceiptCallback())
     phase3_multimodal_smoke_test = None
     if is_phase3_run:
         if is_phase3_30000_candidate_resume:
@@ -2354,6 +2395,37 @@ def main() -> int:
             str(args.resume_from_checkpoint) if args.resume_from_checkpoint else None
         )
     )
+    if args.phase3_30000_candidate:
+        from operator_phase3.phase3_30000_training_gate import (
+            write_candidate_checkpoint_receipt,
+            verify_candidate_checkpoint_receipt,
+        )
+        if int(trainer.state.global_step) != int(args.max_steps):
+            raise RuntimeError(
+                "30k candidate run stopped before its exact absolute global-step target: "
+                f"{trainer.state.global_step} != {args.max_steps}"
+            )
+        final_checkpoint_dir = output / "checkpoints" / f"checkpoint-{int(trainer.state.global_step)}"
+        receipt_path = final_checkpoint_dir / "nextai_candidate_checkpoint_receipt.json"
+        if not receipt_path.is_file():
+            write_candidate_checkpoint_receipt(
+                final_checkpoint_dir,
+                source_candidate_manifest_sha256=candidate_source_manifest_sha256,
+                candidate_sft_manifest_sha256=phase3_manifest_sha256,
+                candidate_profile_sha256=phase3_profile_sha256,
+            )
+        candidate_final_checkpoint_receipt = verify_candidate_checkpoint_receipt(
+            final_checkpoint_dir,
+            expected_global_step=int(trainer.state.global_step),
+            source_candidate_manifest_sha256=candidate_source_manifest_sha256,
+            candidate_sft_manifest_sha256=phase3_manifest_sha256,
+            candidate_profile_sha256=phase3_profile_sha256,
+        )
+        candidate_final_checkpoint_receipt["receipt_sha256"] = hashlib.sha256(
+            receipt_path.read_bytes()
+        ).hexdigest()
+        candidate_final_checkpoint_receipt["receipt_path"] = str(receipt_path)
+        print("NEXTAI_30K_FINAL_CHECKPOINT_RECEIPT=PASS " + json.dumps(candidate_final_checkpoint_receipt, ensure_ascii=False))
     eval_metrics = (
         {
             "status": "SKIPPED_FOR_BOUNDED_PILOT",
@@ -2390,6 +2462,21 @@ def main() -> int:
         model.save_pretrained_merged(
             str(merged_dir), tokenizer, save_method="merged_16bit"
         )
+
+    candidate_adapter_fingerprint = None
+    if args.phase3_30000_candidate:
+        candidate_adapter_weights = next((
+            item for item in (adapter_dir / "adapter_model.safetensors", adapter_dir / "adapter_model.bin")
+            if item.is_file()
+        ), None)
+        if candidate_adapter_weights is None:
+            raise RuntimeError("30k candidate final adapter weights were not saved; refusing a PASS result.")
+        candidate_adapter_fingerprint = {
+            "adapter_config_sha256": hashlib.sha256((adapter_dir / "adapter_config.json").read_bytes()).hexdigest(),
+            "adapter_weights_sha256": hashlib.sha256(candidate_adapter_weights.read_bytes()).hexdigest(),
+            "adapter_weights_file": candidate_adapter_weights.name,
+            "base_model_name_or_path": args.base_model,
+        }
 
     result = {
         "base_model": args.base_model,
