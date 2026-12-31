@@ -589,6 +589,7 @@ jobs:
             "nextai.request_native_action_sequence",
             "nextai.action_status",
             "nextai.recent_native_receipts",
+            "nextai.get_engineering_playbook",
             "nextai.structural_workflow_contract",
             "nextai.validate_structural_design_brief",
             "nextai.validate_structural_calculation_candidate",
@@ -598,9 +599,40 @@ jobs:
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 26 -or $missingTools.Count -gt 0) {
+          if ($tools.Count -ne 27 -or $missingTools.Count -gt 0) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
           }
+
+          # External reasoning clients retrieve the same versioned Next3D playbook
+          # without loading or downloading the local NextAI model weights.
+          $playbookMessages = @(
+            (@{
+              jsonrpc = "2.0"; id = 40; method = "initialize"
+              params = @{ protocolVersion = "2025-11-25"; capabilities = @{}; clientInfo = @{ name = "nextai-external-playbook-smoke"; version = "1.0" } }
+            } | ConvertTo-Json -Depth 30 -Compress),
+            (@{ jsonrpc = "2.0"; method = "notifications/initialized" } | ConvertTo-Json -Depth 20 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 41; method = "tools/call"
+              params = @{ name = "nextai.get_engineering_playbook"; arguments = @{ discipline = "structural" } }
+            } | ConvertTo-Json -Depth 30 -Compress)
+          )
+          $playbookOutput = $playbookMessages | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "Shared engineering playbook MCP call exited with code $LASTEXITCODE." }
+          $playbookResponses = @($playbookOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($playbookResponses.Count -ne 2 -or $playbookResponses[1].id -ne 41 -or $playbookResponses[1].result.isError -eq $true) {
+            throw "External reasoning client could not retrieve the structural playbook."
+          }
+          $structuralPlaybook = $playbookResponses[1].result.structuredContent
+          if ($structuralPlaybook.schema_version -ne "nextai.shared-engineering-playbook.v1" -or
+              $structuralPlaybook.reasoning_mode_independent -ne $true -or
+              $structuralPlaybook.requires_nextai_model_weights -ne $false -or
+              $structuralPlaybook.external_model_download_required -ne $false -or
+              $structuralPlaybook.discipline -ne "structural" -or
+              $structuralPlaybook.structural_boundary -notmatch "external calculation model" -or
+              $structuralPlaybook.native_execution_boundary -notmatch "local user approval") {
+            throw "Shared structural playbook omitted model-independent or structural safety boundaries."
+          }
+          Write-Host "NEXTAI_EXTERNAL_REASONER_SHARED_STRUCTURAL_PLAYBOOK=PASS"
           if ($responses[2].id -ne 3 -or $responses[2].result.structuredContent.schema_version -ne "1.0.0" -or $responses[2].result.structuredContent.units -ne "mm") {
             throw "MCP floor-plan contract response is invalid."
           }
