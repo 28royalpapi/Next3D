@@ -122,7 +122,8 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
             self.assertIn(evidence, implementation)
         self.assertIn('routeKind is not ("pipe" or "duct" or "conduit" or "cable_tray")', implementation)
         schema_start = self.dispatcher.index("using JsonDocument mepRouteSchema")
-        schema_end = self.dispatcher.index("using JsonDocument undoSchema", schema_start)
+        schema_end = self.dispatcher.find("using JsonDocument", schema_start + len("using JsonDocument inspectMepRouteClearanceSchema"))
+        self.assertGreater(schema_end, schema_start)
         route_schema = self.dispatcher[schema_start:schema_end]
         self.assertIn('"segment_level_ids":{"type":"array"', route_schema)
         self.assertIn('"maxItems":49', route_schema)
