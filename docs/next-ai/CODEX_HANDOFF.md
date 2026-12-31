@@ -1222,3 +1222,26 @@ Latest implementation commits include:
 2. The first real pack requires an authorized source copy for the chosen code edition and any applicable National Annex/local adoption, with exact clause/equation/table references and independent worked-example evidence. BS 8110 remains a legacy/project-authority-selected basis; it is never mixed with Eurocode factors.
 3. Column short/slender and braced/unbraced calculations, N–Mx–My interaction/resistance, beam flexure/shear/torsion/deflection calculations, and the separate solid/flat/waffle/ribbed slab numerical methods still need those source-reviewed equation packs and independent test vectors.
 4. Live native host execution, drawing geometry readback, user authorization, and save-close-reopen acceptance remain separate gates. Passing CI or producing a proposal does not satisfy them.
+
+
+## 31 December 2026 — repair immutable Phase 3 notebook source pin
+
+- Updated `training/nextai/kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb` so `SOURCE_COMMIT` pins `7cc9d1f932bb80af94e342a9309a17459ae78ff3` instead of the stale `14bab8fcfe775535fdb7735ccf10757134e21564`.
+- Before changing the pin, compared the Git tree/blob IDs for every one of the 21 source files the Kaggle preflight checks. The chosen immutable snapshot contains all 21 files byte-for-byte identical to the current PR branch at the time of verification; no integrity check or source-file comparison was weakened.
+- Updated `tests/nextai/test_nextai_phase3_notebook_syntax.py` to assert the new exact source SHA. The test still requires the notebook's immutable commit pin and checks the exact value.
+- Exact-head planning-supervision workflow [52958109479](https://github.com/28royalpapi/Next3D/actions/runs/52958109479): **PASS** on `bbaa801798ca3b281b6b7c9c00f5bf9091d5f097`.
+- Exact-head native connector workflow [52958109533](https://github.com/28royalpapi/Next3D/actions/runs/52958109533): **PASS**. Python handoff/FreeCAD checks passed; Windows standalone NextAI desktop, MCP server and stdio discovery passed; AutoCAD 2027 and Revit 2021–2027 compilation completed successfully. This remains build/contract evidence, not installed-application create/edit/undo/save/close/reopen acceptance.
+- Exact-head Kaggle preflight [52958109448](https://github.com/28royalpapi/Next3D/actions/runs/52958109448): workflow **PASS**. Source pin, notebook syntax and Phase 2 adapter provenance passed; Kaggle authentication passed for the configured account. The emitted decision receipt is correctly **BLOCKED** with `training_submission_allowed=false` because `habeeblateef/nextai-phase3-planning-supervision-6000` is not found in the authenticated private dataset list and cannot be verified/downloaded. No Phase 3 GPU submission or training occurred.
+- Current PR #25 branch/head at this checkpoint: `nextai-phase3-action-planning-20261228` / `bbaa801798ca3b281b6b7c9c00f5bf9091d5f097`.
+
+### Structural engineering status remains unchanged
+
+- The source-backed column/beam/slab routes, action-state classifiers, reinforcement/result schemas, code-profile registry and method-pack admission validator are present.
+- The verified normative method registry still has **zero** admitted BS 8110 or Eurocode packs. No code-verified reinforcement quantity or code-compliance pass may be claimed until an authorized exact-edition source pack, independently reproduced numerical traces, and qualified independent engineer review are admitted.
+- Column short/slender and braced/unbraced analysis, axial/uniaxial/biaxial resistance and longitudinal/link sizing remain formula/solver blockers. The current tests prove classification and geometry contracts only.
+- Beam sagging/hogging action classification exists; beam flexural/shear/torsion/deflection calculations and complete top/bottom/link zoning remain formula/solver blockers.
+- Solid, flat, waffle and ribbed slab family classifiers exist; normative moment/punching/shear calculations and reinforcement sizing remain blockers.
+- Reinforcement result detail includes bar groups, cover, anchorage/laps, section details, bar schedules and column cage geometry. BIMCraft's current beam compiler remains a narrow proposal-only subset; no general four-host native reinforcement acceptance is established.
+- The architectural principles document already encodes a single external perimeter, shared internal partitions, true wall-hosted openings, room adjacency/area handling and interactive edit requirements. The user's requested default that habitable rooms receive windows, with smaller/privacy-conscious bathroom windows where appropriate, should be captured explicitly as a Next3D house-style rule and then enforced/tested separately; it must not override local ventilation/daylight, fire or planning requirements.
+- Phase 3 planning dataset remains unpublished/not discoverable as a private Kaggle input. Preserve the exact 6,000 additional-step guard and Phase 2 lineage; do not submit a run until the complete reviewed 2,400/298/298 dataset and independent preflight receipt pass.
+- Four-host interactive native acceptance remains separate and outstanding. No host GUI receipts are inferred from CI compilation.
