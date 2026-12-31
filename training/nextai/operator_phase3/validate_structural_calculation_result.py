@@ -32,6 +32,93 @@ def _fail(message: str) -> None:
     raise ValueError(message)
 
 
+REQUIRED_RC_CHECKS: dict[str, set[str]] = {
+    "column": {
+        "axial_resistance", "bending_interaction", "slenderness_x", "slenderness_y",
+        "second_order_effects", "minimum_eccentricity", "longitudinal_steel",
+        "transverse_reinforcement", "bar_clear_spacing", "cover_anchorage_laps",
+    },
+    "beam": {
+        "flexural_resistance", "shear_resistance", "torsional_resistance",
+        "deflection_serviceability", "crack_control", "longitudinal_steel",
+        "shear_link_spacing", "bar_clear_spacing", "cover_anchorage_laps",
+    },
+    "ground_bearing_slab": {
+        "flexural_resistance_x", "flexural_resistance_y", "shear_resistance",
+        "punching_shear", "deflection_serviceability", "crack_control",
+        "main_reinforcement", "distribution_reinforcement", "bar_clear_spacing",
+        "cover_anchorage_laps",
+    },
+    "suspended_floor_slab": {
+        "flexural_resistance_x", "flexural_resistance_y", "shear_resistance",
+        "punching_shear", "deflection_serviceability", "crack_control",
+        "main_reinforcement", "distribution_reinforcement", "bar_clear_spacing",
+        "cover_anchorage_laps",
+    },
+    "roof_slab": {
+        "flexural_resistance_x", "flexural_resistance_y", "shear_resistance",
+        "punching_shear", "deflection_serviceability", "crack_control",
+        "main_reinforcement", "distribution_reinforcement", "bar_clear_spacing",
+        "cover_anchorage_laps",
+    },
+}
+
+
+def _validate_rc_design_check_coverage(
+    element_type: str,
+    element_id: str,
+    checks: list[dict[str, Any]],
+) -> None:
+    """Require every family-specific check to be explicitly passed or justified N/A.
+
+    This is a completeness/consistency gate. It does not calculate the underlying
+    resistance, infer code formulae, or replace an independent calculation engine.
+    """
+    required = REQUIRED_RC_CHECKS.get(element_type)
+    if required is None:
+        return
+    by_category: dict[str, list[dict[str, Any]]] = {}
+    check_ids: set[str] = set()
+    for check in checks:
+        check_id = str(check.get("check_id") or "").strip()
+        if not check_id or check_id in check_ids:
+            _fail("design check IDs must be non-empty and unique for " + element_id)
+        check_ids.add(check_id)
+        category = str(check.get("check_category") or "")
+        by_category.setdefault(category, []).append(check)
+        applicability = check.get("applicability")
+        status = check.get("result_status")
+        if applicability == "not_applicable":
+            reason = str(check.get("not_applicable_reason") or "").strip()
+            if status != "not_evaluated" or not reason:
+                _fail(
+                    "not-applicable check requires not_evaluated status and an explicit reason for "
+                    + element_id + ": " + category
+                )
+            continue
+        if applicability != "applicable":
+            _fail("design check applicability must be explicit for " + element_id + ": " + category)
+        if status != "pass":
+            _fail("failed or unchecked design check blocks drawing translation for " + element_id + ": " + category)
+        demand = float(check["demand_value"])
+        capacity = float(check["capacity_value"])
+        utilisation = check.get("utilisation_ratio")
+        if demand < 0 or capacity <= 0 or not isinstance(utilisation, (int, float)) or isinstance(utilisation, bool):
+            _fail("applicable design check needs non-negative demand, positive capacity and utilisation for " + element_id + ": " + category)
+        expected = demand / capacity
+        if abs(float(utilisation) - expected) > max(1e-6, abs(expected) * 1e-4):
+            _fail("design check utilisation does not reconcile to demand/capacity for " + element_id + ": " + category)
+        if float(utilisation) > 1.0 + 1e-6:
+            _fail("design check utilisation exceeds unity for " + element_id + ": " + category)
+
+    missing = required - set(by_category)
+    if missing:
+        _fail(
+            element_type + " design check coverage incomplete for " + element_id + ": "
+            + ", ".join(sorted(missing))
+        )
+
+
 def validate_structural_calculation_result(
     result: dict[str, Any],
     request: dict[str, Any],
@@ -134,11 +221,15 @@ def validate_structural_calculation_result(
                 "external result omits requested outputs for " + member["element_id"] + ": "
                 + ", ".join(sorted(absent_outputs))
             )
+        element_type = member["element_type"]
         checks = member["design_checks"]
-        if not checks or any(check["result_status"] != "pass" for check in checks):
+        if not checks:
+            _fail("structural member has no design-check evidence: " + member["element_id"])
+        if element_type in REQUIRED_RC_CHECKS:
+            _validate_rc_design_check_coverage(element_type, member["element_id"], checks)
+        elif any(check["result_status"] != "pass" for check in checks):
             _fail("failed or unchecked design check blocks drawing translation for " + member["element_id"])
 
-        element_type = member["element_type"]
         framed_roof_types = {"roof_truss", "rafter", "purlin", "roof_bracing"}
         if element_type in framed_roof_types:
             if member["reinforcement_detailing"] is not None:
