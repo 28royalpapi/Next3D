@@ -131,7 +131,7 @@ class HostHandoffTests(unittest.TestCase):
                     "id": level["level_id"] + "-window",
                     "kind": "window",
                     "room_id": living_id,
-                    "wall": "north",
+                    "wall": "west",
                     "offset_mm": 500,
                     "width_mm": 1200,
                     "height_mm": 1200,
