@@ -186,6 +186,19 @@ def validate_candidate_contract(
     structural = candidate.get("structural_coverage") or {}
     if structural.get("storeys_above_ground_supported") != [0, 1, 2, 3, 4, 5]:
         _fail("structural curriculum must retain bungalow through five upper storeys")
+    structural_contract_paths = (
+        "request_schema",
+        "calculation_result_schema",
+        "calculation_result_validator",
+        "transmission_receipt_schema",
+        "transmission_receipt_validator",
+        "native_drawing_plan_schema",
+        "native_drawing_plan_validator",
+    )
+    for key in structural_contract_paths:
+        relative = structural.get(key)
+        if not isinstance(relative, str) or not (root / relative).is_file():
+            _fail("candidate structural workflow is missing its linked contract: " + key)
     structural_rules = candidate.get("structural_drawing_package_rules") or {}
     bungalow = structural_rules.get("bungalow") or {}
     if bungalow.get("storeys_above_ground") != 0:
