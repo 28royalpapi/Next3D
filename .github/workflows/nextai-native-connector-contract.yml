@@ -950,6 +950,18 @@ jobs:
             @{ combination_id = "ULS-Y-CI"; section_id = "COL-SEC-01"; station_id = "TOP"; position_mm = 3000; n_ed_kN = 900; mx_ed_kNm = 0; my_ed_kNm = 75 }
           )
           $columnSeparateAxesJson = ConvertTo-Json -InputObject $columnEnvelope -Depth 40 -Compress
+          $columnEnvelope.action_records = @(
+            @{ combination_id = "ULS-X-CI"; section_id = "COL-SEC-01"; station_id = "BASE"; position_mm = 0; n_ed_kN = 1000; mx_ed_kNm = 0; my_ed_kNm = 0 }
+          )
+          $columnAxialOnlyJson = ConvertTo-Json -InputObject $columnEnvelope -Depth 40 -Compress
+          $columnEnvelope.action_records = @(
+            @{ combination_id = "ULS-X-CI"; section_id = "COL-SEC-01"; station_id = "BASE"; position_mm = 0; n_ed_kN = 1000; mx_ed_kNm = 120; my_ed_kNm = 0 }
+          )
+          $columnUniaxialXJson = ConvertTo-Json -InputObject $columnEnvelope -Depth 40 -Compress
+          $columnEnvelope.action_records = @(
+            @{ combination_id = "ULS-Y-CI"; section_id = "COL-SEC-01"; station_id = "BASE"; position_mm = 0; n_ed_kN = 1000; mx_ed_kNm = 0; my_ed_kNm = 75 }
+          )
+          $columnUniaxialYJson = ConvertTo-Json -InputObject $columnEnvelope -Depth 40 -Compress
           $columnActionMessages = @(
             (@{
               jsonrpc = "2.0"; id = 60; method = "initialize"
@@ -963,18 +975,33 @@ jobs:
             (@{
               jsonrpc = "2.0"; id = 62; method = "tools/call"
               params = @{ name = "nextai.classify_column_action_state"; arguments = @{ column_actions_json = $columnSeparateAxesJson } }
+            } | ConvertTo-Json -Depth 50 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 63; method = "tools/call"
+              params = @{ name = "nextai.classify_column_action_state"; arguments = @{ column_actions_json = $columnAxialOnlyJson } }
+            } | ConvertTo-Json -Depth 50 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 64; method = "tools/call"
+              params = @{ name = "nextai.classify_column_action_state"; arguments = @{ column_actions_json = $columnUniaxialXJson } }
+            } | ConvertTo-Json -Depth 50 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 65; method = "tools/call"
+              params = @{ name = "nextai.classify_column_action_state"; arguments = @{ column_actions_json = $columnUniaxialYJson } }
             } | ConvertTo-Json -Depth 50 -Compress)
           )
           $columnActionOutput = $columnActionMessages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "Column action-state classifier MCP smoke exited with code $LASTEXITCODE." }
           $columnActionResponses = @($columnActionOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($columnActionResponses.Count -ne 3 -or $columnActionResponses[1].id -ne 61 -or
-              $columnActionResponses[2].id -ne 62 -or $columnActionResponses[1].result.isError -eq $true -or
-              $columnActionResponses[2].result.isError -eq $true) {
-            throw "Column action-state classifier did not return both expected classified envelopes."
+          if ($columnActionResponses.Count -ne 6 -or
+              @($columnActionResponses[1..5] | Where-Object { $_.result.isError -eq $true }).Count -ne 0 -or
+              (@($columnActionResponses[1..5] | ForEach-Object { [string]$_.id }) -join ",") -ne "61,62,63,64,65") {
+            throw "Column action-state classifier did not return all five expected classified action envelopes."
           }
           $biaxialColumn = $columnActionResponses[1].result.structuredContent
           $separateAxisColumn = $columnActionResponses[2].result.structuredContent
+          $axialOnlyColumn = $columnActionResponses[3].result.structuredContent
+          $uniaxialXColumn = $columnActionResponses[4].result.structuredContent
+          $uniaxialYColumn = $columnActionResponses[5].result.structuredContent
           if ($biaxialColumn.status -ne "classified" -or
               $biaxialColumn.action_classification -ne "biaxial" -or
               $biaxialColumn.biaxial_interaction_required -ne $true -or
@@ -987,8 +1014,27 @@ jobs:
               $separateAxisColumn.biaxial_interaction_required -ne $false) {
             throw "Separate X and Y action states were incorrectly classified as concurrent biaxial column loading."
           }
+          if ($axialOnlyColumn.action_classification -ne "axial_only" -or
+              $axialOnlyColumn.axial_only_record_count -ne 1 -or
+              $axialOnlyColumn.biaxial_interaction_required -ne $false -or
+              $axialOnlyColumn.reinforcement_sizing_permitted -ne $false) {
+            throw "Axial-only column action state was not classified safely."
+          }
+          if ($uniaxialXColumn.action_classification -ne "uniaxial_x" -or
+              $uniaxialXColumn.axial_uniaxial_x_record_count -ne 1 -or
+              $uniaxialXColumn.biaxial_interaction_required -ne $false) {
+            throw "Uniaxial X-axis column action state was not classified safely."
+          }
+          if ($uniaxialYColumn.action_classification -ne "uniaxial_y" -or
+              $uniaxialYColumn.axial_uniaxial_y_record_count -ne 1 -or
+              $uniaxialYColumn.biaxial_interaction_required -ne $false) {
+            throw "Uniaxial Y-axis column action state was not classified safely."
+          }
           Write-Host "NEXTAI_COLUMN_CONCURRENT_BIAXIAL_ACTION_CLASSIFICATION=PASS"
           Write-Host "NEXTAI_COLUMN_SEPARATE_UNIAXIAL_ACTION_STATES=PASS"
+          Write-Host "NEXTAI_COLUMN_AXIAL_ONLY_ACTION_CLASSIFICATION=PASS"
+          Write-Host "NEXTAI_COLUMN_UNIAXIAL_X_ACTION_CLASSIFICATION=PASS"
+          Write-Host "NEXTAI_COLUMN_UNIAXIAL_Y_ACTION_CLASSIFICATION=PASS"
 
           # CI-only test fixture verifies the Next3D-owned classifier via the external MCP interface. the Next3D-owned classifier via the external MCP interface.
           $slabCodeMethod = @{

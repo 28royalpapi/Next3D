@@ -1157,3 +1157,11 @@ Latest implementation commits include:
 - Root cause: flat/waffle/ribbed test fixture assignments were placed after opening the `$structuralBrief` hashtable but before completing it. PowerShell interpreted those assignments as hashtable keys.
 - Moved the three slab-system fixture constructions before the structural brief declaration. The brief still receives the four-panel list, while production code and validation strictness are unchanged.
 - Awaiting rerun; this repair is not yet claimed green. No numerical solver, normative formula pack or interactive desktop acceptance is claimed.
+
+
+## 31 December 2026 — expanded native column action-state decision matrix
+
+- Expanded the Windows MCP integration smoke test for `nextai.classify_column_action_state` from two fixtures to five: concurrent biaxial actions, X/Y axes separated across combinations/stations, axial-only, uniaxial X and uniaxial Y.
+- Each single-axis fixture supplies explicit numerical `NEd`, `MxEd` and `MyEd` values, including zeroes, and references the matching source-bound combination and exact project-selected code profile. The test checks the expected classification and verifies biaxial interaction is not requested for axial-only or uniaxial cases.
+- This decision matrix still classifies action states only. It does not calculate axial/moment resistance, slenderness, effective length, bracing/sway stability or bar quantity. Those remain dependent on exact verified code-method packs and global-frame analysis evidence.
+- Current method registry remains intentionally empty until normative source bytes, clause/equation/table references, applicability, variable ranges, independent numerical traces and approved engineer review are admitted. No synthetic example is labelled a real code calculation.
