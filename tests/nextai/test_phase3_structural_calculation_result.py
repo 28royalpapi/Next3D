@@ -346,6 +346,10 @@ class StructuralCalculationResultTests(unittest.TestCase):
             and "stability" not in check["description"].lower()
             and "buckling" not in check["description"].lower()
         ]
+        # Keep the connection package internally consistent so this test reaches
+        # the intended missing resistance/stability gate rather than failing on
+        # a dangling reference to the deliberately removed check.
+        result["member_results"][2]["connection_detailing"]["connection_groups"][0]["design_check_ids"] = ["TR-SLS-01"]
         with self.assertRaisesRegex(ValueError, "resistance/stability"):
             validate_structural_calculation_result(result, request)
 
