@@ -14,6 +14,8 @@
     "source_candidate_manifest_sha256",
     "candidate_contract_sha256",
     "candidate_record_schema_sha256",
+    "nested_contract_registry_sha256",
+    "engineering_code_profile_registry_sha256",
     "sft_builder_sha256",
     "source_split_sha256",
     "split_sha256",
@@ -155,6 +157,14 @@
     },
     "kaggle_submission_allowed": {
       "const": false
+    },
+    "nested_contract_registry_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "engineering_code_profile_registry_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
   },
   "$defs": {
