@@ -199,7 +199,7 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             'transaction_status = "committed"',
             'ReleaseFloorPlanEditPermit(permitPath)',
             'The AutoCAD drawing changed after the floor-plan edit; undo is blocked',
-            'restoredOriginalRevision',
+            'restored_original_revision = undoAfterRevisionSha256 is not null',
         ):
             self.assertIn(token, dispatcher)
         self.assertEqual(dispatcher.count('private static string ApplyFloorPlanEdit('), 1)
