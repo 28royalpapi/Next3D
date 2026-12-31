@@ -1165,3 +1165,11 @@ Latest implementation commits include:
 - Each single-axis fixture supplies explicit numerical `NEd`, `MxEd` and `MyEd` values, including zeroes, and references the matching source-bound combination and exact project-selected code profile. The test checks the expected classification and verifies biaxial interaction is not requested for axial-only or uniaxial cases.
 - This decision matrix still classifies action states only. It does not calculate axial/moment resistance, slenderness, effective length, bracing/sway stability or bar quantity. Those remain dependent on exact verified code-method packs and global-frame analysis evidence.
 - Current method registry remains intentionally empty until normative source bytes, clause/equation/table references, applicability, variable ranges, independent numerical traces and approved engineer review are admitted. No synthetic example is labelled a real code calculation.
+
+
+## 31 December 2026 — calculation method packs now require reproducible intermediate traces
+
+- The method-pack schema now requires each independent verification example to include exactly one ordered trace row for every calculation step. Each row records the referenced equation, numerical inputs, numerical outputs, units, per-output comparison tolerances and the clause/reference basis for the tolerance.
+- Admission validation now checks that each step's inputs and outputs match its referenced equation, output units match the variable catalogue, trace inputs reconcile to the example inputs or previous step outputs, and all numeric values remain inside the declared ranges.
+- The hash-bound independent engine result must now reproduce every intermediate step and unit, not only the final answer. Final expected values are still compared with their explicit tolerance. Missing, reordered, wrong-equation, out-of-range or non-reproduced steps block admission.
+- This is an auditability and evidence gate, not a formula engine and not a source of invented code equations. The production method registry still has zero verified normative packs; all synthetic cases in unit tests are explicitly test-only.

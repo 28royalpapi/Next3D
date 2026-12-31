@@ -29,6 +29,13 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
             "engine_version": "test-only",
             "result_values": {"y_test": 1.0},
             "units": {"y_test": "1"},
+            "calculation_trace": [{
+                "step_id": "STEP-TEST",
+                "equation_id": "EQ-TEST",
+                "input_values": {"x_test": 1.0},
+                "output_values": {"y_test": 1.0},
+                "output_units": {"y_test": "1"},
+            }],
         }, sort_keys=True, separators=(",", ":")).encode("utf-8")
         verification_bytes = b"TEST FIXTURE ONLY: no independent engineering verification performed"
         review_bytes = b"TEST FIXTURE ONLY: no engineer reviewed or approved any method"
@@ -199,6 +206,15 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
             "verification_examples": [{
                 "example_id": "EXAMPLE-TEST-ONLY",
                 "input_values": {"x_test": 1.0},
+                "calculation_trace": [{
+                    "step_id": "STEP-TEST",
+                    "equation_id": "EQ-TEST",
+                    "input_values": {"x_test": 1.0},
+                    "output_values": {"y_test": 1.0},
+                    "output_units": {"y_test": "1"},
+                    "output_tolerances": {"y_test": 0.0},
+                    "tolerance_basis_reference": "REF-TEST",
+                }],
                 "expected_results": [{"result_variable": "y_test", "expected_value": 1.0, "unit": "1", "acceptance_tolerance": 0, "tolerance_basis_reference": "TEST FIXTURE ONLY"}],
                 "independent_engine": "synthetic-test-harness-not-engineering-software",
                 "engine_version": "test-only",
@@ -309,6 +325,67 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
         source_bytes, evidence_bytes = self._synthetic_evidence(pack)
         source_bytes["SRC-TEST"] = b"tampered source"
         with self.assertRaisesRegex(ValueError, "source document bytes SHA-256 mismatch"):
+            validate_structural_method_pack(pack, source_bytes, evidence_bytes)
+
+    def test_verification_example_must_record_every_calculation_step(self):
+        pack = self._synthetic_test_pack()
+        pack["verification_examples"][0]["calculation_trace"] = []
+        with self.assertRaisesRegex(ValueError, "method-pack schema failed"):
+            self._validate_synthetic(pack)
+
+    def test_calculation_trace_must_reconcile_with_step_inputs_and_equation(self):
+        pack = self._synthetic_test_pack()
+        pack["verification_examples"][0]["calculation_trace"][0]["step_id"] = "UNLINKED-STEP"
+        with self.assertRaisesRegex(ValueError, "does not match the ordered calculation step"):
+            self._validate_synthetic(pack)
+
+        pack = self._synthetic_test_pack()
+        pack["verification_examples"][0]["calculation_trace"][0]["input_values"]["x_test"] = 2.0
+        with self.assertRaisesRegex(ValueError, "does not reconcile to example inputs"):
+            self._validate_synthetic(pack)
+
+    def test_calculation_trace_enforces_input_and_intermediate_value_ranges(self):
+        pack = self._synthetic_test_pack()
+        pack["verification_examples"][0]["input_values"]["x_test"] = 11.0
+        pack["verification_examples"][0]["calculation_trace"][0]["input_values"]["x_test"] = 11.0
+        with self.assertRaisesRegex(ValueError, "outside its permitted range"):
+            self._validate_synthetic(pack)
+
+        pack = self._synthetic_test_pack()
+        pack["verification_examples"][0]["calculation_trace"][0]["output_values"]["y_test"] = 11.0
+        with self.assertRaisesRegex(ValueError, "outside its permitted range"):
+            self._validate_synthetic(pack)
+
+    def test_calculation_step_output_units_must_match_variable_catalogue(self):
+        pack = self._synthetic_test_pack()
+        pack["calculation_steps"][0]["output_units"] = ["kN"]
+        with self.assertRaisesRegex(ValueError, "output unit differs from the variable catalogue"):
+            self._validate_synthetic(pack)
+
+    def test_hash_bound_independent_result_must_reproduce_intermediate_values(self):
+        import sys
+        sys.path.insert(0, str(PHASE3))
+        from validate_structural_method_pack import validate_structural_method_pack
+        pack = self._synthetic_test_pack()
+        source_bytes, evidence_bytes = self._synthetic_evidence(pack)
+        changed = {
+            "example_id": "EXAMPLE-TEST-ONLY",
+            "engine": "synthetic-test-harness-not-engineering-software",
+            "engine_version": "test-only",
+            "result_values": {"y_test": 1.0},
+            "units": {"y_test": "1"},
+            "calculation_trace": [{
+                "step_id": "STEP-TEST",
+                "equation_id": "EQ-TEST",
+                "input_values": {"x_test": 1.0},
+                "output_values": {"y_test": 2.0},
+                "output_units": {"y_test": "1"},
+            }],
+        }
+        changed_bytes = json.dumps(changed, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        evidence_bytes["independent_result:EXAMPLE-TEST-ONLY"] = changed_bytes
+        pack["verification_examples"][0]["independent_result_sha256"] = hashlib.sha256(changed_bytes).hexdigest()
+        with self.assertRaisesRegex(ValueError, "intermediate calculation output does not match independent result"):
             validate_structural_method_pack(pack, source_bytes, evidence_bytes)
 
     def test_independent_result_value_and_units_are_reconciled_after_hash_check(self):

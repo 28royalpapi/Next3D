@@ -29,6 +29,34 @@ def _is_hash(value: Any) -> bool:
     return all(char in "0123456789abcdef" for char in value)
 
 
+
+
+def _finite_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def _assert_variable_value(value: Any, variable: dict[str, Any], label: str) -> None:
+    if not _finite_number(value):
+        raise ValueError(label + " must be a finite numeric value for a calculation trace.")
+    numeric = float(value)
+    lower, upper = variable.get("minimum"), variable.get("maximum")
+    if lower is not None and numeric < float(lower) - 1e-12:
+        raise ValueError(label + " is outside its permitted range.")
+    if upper is not None and numeric > float(upper) + 1e-12:
+        raise ValueError(label + " is outside its permitted range.")
+    permitted = variable.get("permitted_values") or []
+    if permitted and value not in permitted:
+        raise ValueError(label + " is not one of the explicitly permitted values.")
+
+
+def _numbers_close(actual: Any, expected: Any, tolerance: float = 1e-12) -> bool:
+    return (
+        _finite_number(actual)
+        and _finite_number(expected)
+        and abs(float(actual) - float(expected)) <= max(tolerance, abs(float(expected)) * tolerance)
+    )
+
+
 def validate_structural_method_pack(
     pack: dict[str, Any],
     source_document_bytes: dict[str, bytes],
@@ -210,10 +238,20 @@ def validate_structural_method_pack(
         if step["step_id"] in step_ids:
             raise ValueError("calculation step IDs must be unique.")
         step_ids.add(step["step_id"])
-        if step["equation_id"] not in equations_by_id:
+        equation = equations_by_id.get(step["equation_id"])
+        if equation is None:
             raise ValueError("calculation step references an unknown equation.")
         if any(name not in variables for name in step["input_variables"] + step["output_variables"]):
             raise ValueError("calculation step references an undefined variable.")
+        if set(step["input_variables"]) != set(equation["input_variables"]):
+            raise ValueError("calculation step inputs differ from the referenced equation inputs.")
+        if step["output_variables"] != [equation["output_variable"]]:
+            raise ValueError("calculation step output differs from the referenced equation output.")
+        if len(step["output_units"]) != len(step["output_variables"]):
+            raise ValueError("calculation step output_units must align one-for-one with output_variables.")
+        for variable_id, output_unit in zip(step["output_variables"], step["output_units"]):
+            if output_unit != variables[variable_id]["unit"] or output_unit != equation["output_unit"]:
+                raise ValueError("calculation step output unit differs from the variable catalogue or equation unit.")
 
     example_ids: set[str] = set()
     for example in pack["verification_examples"]:
@@ -224,6 +262,55 @@ def validate_structural_method_pack(
             raise ValueError("verification example contains an undefined input variable.")
         if any(item["result_variable"] not in variables for item in example["expected_results"]):
             raise ValueError("verification example expects an undefined result variable.")
+
+        available_values = dict(example["input_values"])
+        for variable_id, raw_value in example["input_values"].items():
+            if variable_id in variables and _finite_number(raw_value):
+                _assert_variable_value(raw_value, variables[variable_id], "verification example input " + variable_id)
+
+        trace = example["calculation_trace"]
+        if len(trace) != len(steps):
+            raise ValueError("verification calculation trace must contain exactly one row for every ordered calculation step.")
+        for trace_row, step in zip(trace, steps):
+            if trace_row["step_id"] != step["step_id"] or trace_row["equation_id"] != step["equation_id"]:
+                raise ValueError("verification calculation trace does not match the ordered calculation step and equation.")
+            input_values = trace_row["input_values"]
+            output_values = trace_row["output_values"]
+            output_units = trace_row["output_units"]
+            output_tolerances = trace_row["output_tolerances"]
+            if set(input_values) != set(step["input_variables"]):
+                raise ValueError("calculation trace input values do not exactly cover the step inputs.")
+            if set(output_values) != set(step["output_variables"]):
+                raise ValueError("calculation trace output values do not exactly cover the step outputs.")
+            if set(output_units) != set(step["output_variables"]) or set(output_tolerances) != set(step["output_variables"]):
+                raise ValueError("calculation trace output units/tolerances must cover every step output.")
+            if trace_row["tolerance_basis_reference"] not in refs_by_id:
+                raise ValueError("calculation trace tolerance basis must resolve to an exact method reference.")
+            for variable_id in step["input_variables"]:
+                value = input_values[variable_id]
+                _assert_variable_value(value, variables[variable_id], "calculation trace input " + variable_id)
+                if variable_id not in available_values or not _numbers_close(value, available_values[variable_id]):
+                    raise ValueError("calculation trace input value does not reconcile to example inputs or the preceding step output.")
+            for variable_id in step["output_variables"]:
+                value = output_values[variable_id]
+                _assert_variable_value(value, variables[variable_id], "calculation trace intermediate " + variable_id)
+                if output_units[variable_id] != variables[variable_id]["unit"]:
+                    raise ValueError("calculation trace output unit differs from the variable catalogue.")
+                tolerance = output_tolerances[variable_id]
+                if not _finite_number(tolerance) or float(tolerance) < 0:
+                    raise ValueError("calculation trace output tolerance must be finite and non-negative.")
+                available_values[variable_id] = value
+
+        for expected in example["expected_results"]:
+            variable_id = expected["result_variable"]
+            expected_value = expected["expected_value"]
+            actual_value = available_values.get(variable_id)
+            if actual_value is None or not _finite_number(actual_value):
+                raise ValueError("verification expected result is absent from the ordered calculation trace: " + variable_id)
+            if expected["unit"] != variables[variable_id]["unit"]:
+                raise ValueError("verification expected result unit differs from the variable catalogue: " + variable_id)
+            if abs(float(actual_value) - float(expected_value)) > float(expected["acceptance_tolerance"]):
+                raise ValueError("verification expected result does not reconcile with the calculation trace: " + variable_id)
 
         example_id = example["example_id"]
         engine_bytes = evidence_artifact_bytes.get("independent_engine:" + example_id)
@@ -259,12 +346,42 @@ def validate_structural_method_pack(
         for expected in example["expected_results"]:
             variable = expected["result_variable"]
             actual = result_values.get(variable)
-            if not isinstance(actual, (int, float)) or not math.isfinite(float(actual)):
+            if not _finite_number(actual):
                 raise ValueError("independent result value is missing/non-finite for " + example_id + "/" + variable + ".")
             if result_units.get(variable) != expected["unit"]:
                 raise ValueError("independent result unit mismatch for " + example_id + "/" + variable + ".")
             if abs(float(actual) - float(expected["expected_value"])) > float(expected["acceptance_tolerance"]):
                 raise ValueError("independent result does not match expected result within tolerance for " + example_id + "/" + variable + ".")
+
+        independent_trace = independent_result.get("calculation_trace")
+        expected_trace = example["calculation_trace"]
+        if not isinstance(independent_trace, list) or len(independent_trace) != len(expected_trace):
+            raise ValueError("independent result omits the complete ordered intermediate calculation trace for " + example_id + ".")
+        for trace_index, (actual_step, expected_step) in enumerate(zip(independent_trace, expected_trace), start=1):
+            if not isinstance(actual_step, dict):
+                raise ValueError("independent result calculation trace row must be an object for " + example_id + ".")
+            for key in ("step_id", "equation_id"):
+                if actual_step.get(key) != expected_step[key]:
+                    raise ValueError("independent result calculation trace step/equation mismatch for " + example_id + " at step " + str(trace_index) + ".")
+            for map_name in ("input_values", "output_values", "output_units"):
+                actual_map = actual_step.get(map_name)
+                expected_map = expected_step[map_name]
+                if not isinstance(actual_map, dict) or set(actual_map) != set(expected_map):
+                    raise ValueError("independent result calculation trace " + map_name + " does not cover the expected variables for " + example_id + ".")
+                if map_name == "output_units":
+                    if actual_map != expected_map:
+                        raise ValueError("independent result calculation trace output units mismatch for " + example_id + ".")
+                    continue
+                for variable_id, expected_value in expected_map.items():
+                    if not _finite_number(actual_map[variable_id]):
+                        raise ValueError("independent result calculation trace contains a missing/non-finite value for " + example_id + "/" + variable_id + ".")
+                    if map_name == "input_values":
+                        matches = _numbers_close(actual_map[variable_id], expected_value)
+                    else:
+                        tolerance = float(expected_step["output_tolerances"][variable_id])
+                        matches = abs(float(actual_map[variable_id]) - float(expected_value)) <= tolerance
+                    if not matches:
+                        raise ValueError("independent result intermediate calculation output does not match the method-pack verification trace for " + example_id + "/" + variable_id + ".")
 
     required_group_fields = set(pack["reinforcement_outputs"]["required_group_fields"])
     mandatory_fields = {
