@@ -20,6 +20,7 @@ from validate_phase3_30000_candidate_dataset import (
     _validate_architectural_edits,
     _validate_edit_recovery,
     _validate_opening_inventory,
+    _validate_structural_case,
     _validate_system_graph,
     validate_candidate_dataset,
     validate_candidate_record,
@@ -363,6 +364,105 @@ class Phase3ThirtyThousandCandidateDatasetTests(unittest.TestCase):
         })
         covered = _validate_system_graph(record, {"sanitary_drainage"}, "plumbing")
         self.assertEqual(covered, {"sanitary_drainage"})
+
+
+    def test_source_rights_and_review_hashes_bind_the_exact_per_host_assets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            record = make_candidate_record(root, "autocad")
+            validate_candidate_record(record, root)
+
+            broken = json.loads(json.dumps(record))
+            broken["source_rights"]["covered_asset_sha256s"] = [record["reference_images"][0]["sha256"]]
+            with self.assertRaisesRegex(ValueError, "does not cover the exact reference/UI image assets"):
+                validate_candidate_record(broken, root)
+
+            broken = json.loads(json.dumps(record))
+            broken["source_rights"]["authorization_evidence_path"] = "../outside.txt"
+            with self.assertRaisesRegex(ValueError, "path escapes"):
+                validate_candidate_record(broken, root)
+
+            broken = json.loads(json.dumps(record))
+            (root / broken["review"]["review_artifact_path"]).write_text("tampered", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "human review artifact SHA-256 mismatch"):
+                validate_candidate_record(broken, root)
+
+    def test_bungalow_structural_case_has_no_invented_suspended_floor_and_source_roof(self):
+        record = {
+            "record_id": "STR-BUNGALOW-001",
+            "task_family": "structural_calculation_request_building",
+            "family_payload": {"cantilever_member_ids": []},
+            "external_calculation_request": {
+                "project_context": {
+                    "building_type": "bungalow",
+                    "storeys_above_ground": 0,
+                    "storey_count": 1,
+                },
+                "element_inventory": [{
+                    "element_id": "GB-01", "element_type": "ground_bearing_slab", "support_element_ids": []
+                }, {
+                    "element_id": "R-01", "element_type": "roof_slab", "support_element_ids": ["GB-01"]
+                }],
+                "slab_schedule": {"suspended_floor_slab_ids": []},
+                "roof_system": {
+                    "system_type": "reinforced_concrete_roof_slab",
+                    "identification_status": "confirmed_from_source",
+                    "member_ids": ["R-01"],
+                },
+            },
+        }
+        coverage = _validate_structural_case(record, record["external_calculation_request"])
+        self.assertIn("structural_archetype:bungalow", coverage)
+        self.assertIn("roof_system:reinforced_concrete_roof_slab", coverage)
+
+        record["external_calculation_request"]["slab_schedule"]["suspended_floor_slab_ids"] = ["SUSP-01"]
+        with self.assertRaisesRegex(ValueError, "must not include an intermediate suspended floor slab"):
+            _validate_structural_case(record, record["external_calculation_request"])
+
+    def test_multi_storey_structural_case_and_cantilever_need_source_supported_supports(self):
+        request = {
+            "project_context": {
+                "building_type": "multi_storey_residential",
+                "storeys_above_ground": 2,
+                "storey_count": 3,
+            },
+            "element_inventory": [{
+                "element_id": "BM-CANT-01",
+                "element_type": "beam",
+                "support_element_ids": ["COL-01"],
+            }, {
+                "element_id": "COL-01",
+                "element_type": "column",
+                "support_element_ids": ["FD-01"],
+            }, {
+                "element_id": "FD-01",
+                "element_type": "foundation",
+                "support_element_ids": [],
+            }, {
+                "element_id": "RS-01",
+                "element_type": "roof_slab",
+                "support_element_ids": ["COL-01"],
+            }],
+            "slab_schedule": {"suspended_floor_slab_ids": ["SLAB-FF", "SLAB-SF"]},
+            "roof_system": {
+                "system_type": "steel_truss",
+                "identification_status": "confirmed_from_source",
+                "member_ids": ["RS-01"],
+            },
+        }
+        record = {
+            "record_id": "STR-CANT-001",
+            "task_family": "structural_calculation_request_building",
+            "family_payload": {"cantilever_member_ids": ["BM-CANT-01"]},
+        }
+        coverage = _validate_structural_case(record, request)
+        self.assertIn("structural_archetype:multi_storey", coverage)
+        self.assertIn("cantilever_present", coverage)
+        self.assertIn("roof_system:steel_truss", coverage)
+
+        request["element_inventory"][0]["support_element_ids"] = []
+        with self.assertRaisesRegex(ValueError, "requires source-identified support/backspan"):
+            _validate_structural_case(record, request)
 
 if __name__ == "__main__":
     unittest.main()
