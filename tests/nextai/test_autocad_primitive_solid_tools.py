@@ -53,7 +53,8 @@ class AutoCADPrimitiveSolidToolTests(unittest.TestCase):
         self.assertIn('DescribeTool("autocad.create_mep_riser_solid", mepRiserSolidSchema.RootElement, false)', self.dispatcher)
         self.assertIn('"autocad.create_mep_riser_solid" => CreateMepRiserSolid', self.dispatcher)
         schema_start = self.dispatcher.index('using JsonDocument mepRiserSolidSchema')
-        schema_end = self.dispatcher.index('using JsonDocument mechanicalPartSchema', schema_start)
+        schema_end = self.dispatcher.find("using JsonDocument", schema_start + len("using JsonDocument mepRiserSolidSchema"))
+        self.assertGreater(schema_end, schema_start)
         schema = self.dispatcher[schema_start:schema_end]
         for key in ('"route_kind"', '"start_mm"', '"end_mm"', '"outer_diameter_mm"',
                     '"duct_width_mm"', '"duct_height_mm"', '"wall_thickness_mm"'):
