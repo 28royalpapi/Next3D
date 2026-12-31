@@ -205,11 +205,12 @@ def _validate_action_targets(record: dict[str, Any], tool_index: dict[str, dict[
         seen.add(action_id)
 
 
-def _validate_opening_inventory(record: dict[str, Any]) -> None:
+def _validate_opening_inventory(record: dict[str, Any]) -> set[str]:
     openings = record["family_payload"].get("openings")
     if not isinstance(openings, list) or not openings:
         _fail(record["record_id"] + ": architectural records need a source-backed opening inventory")
     ids: set[str] = set()
+    opening_types: set[str] = set()
     for opening in openings:
         element_id = str(opening.get("element_id") or "")
         if not element_id or element_id in ids:
@@ -217,19 +218,22 @@ def _validate_opening_inventory(record: dict[str, Any]) -> None:
         ids.add(element_id)
         if opening.get("opening_type") not in {"door", "window"}:
             _fail(record["record_id"] + ": every opening must be classified as door or window, never an ambiguous generic opening")
+        opening_types.add(opening["opening_type"])
         for field in ("wall_host_id", "source_sheet_id", "source_location", "recognition_evidence"):
             if not opening.get(field):
                 _fail(record["record_id"] + ": opening is missing " + field)
         evidence = opening["recognition_evidence"]
         if not any(evidence.get(key) for key in ("symbol", "annotation", "native_category", "opening_geometry")):
             _fail(record["record_id"] + ": door/window classification needs symbol, annotation, native category or opening geometry evidence")
+    return opening_types
 
 
-def _validate_architectural_edits(record: dict[str, Any]) -> None:
+def _validate_architectural_edits(record: dict[str, Any]) -> set[str]:
     tasks = record["family_payload"].get("edit_intents")
     if not isinstance(tasks, list) or not tasks:
         _fail(record["record_id"] + ": architectural edit record needs edit_intents")
     ids: set[str] = set()
+    operations: set[str] = set()
     for task in tasks:
         target = str(task.get("target_element_id") or "")
         if not target or target in ids:
@@ -242,11 +246,13 @@ def _validate_architectural_edits(record: dict[str, Any]) -> None:
             _fail(record["record_id"] + ": window edit target must be a native window")
         if kind.endswith("door") and task.get("target_category") != "door":
             _fail(record["record_id"] + ": door edit target must be a native door")
+        operations.add(kind)
         if not task.get("before_state_sha256") or not task.get("source_location"):
             _fail(record["record_id"] + ": architectural edit must bind existing before-state and source location")
         preserved = task.get("preserve_element_ids")
         if not isinstance(preserved, list) or not preserved or target in preserved or len(preserved) != len(set(preserved)):
             _fail(record["record_id"] + ": edit must name unaffected elements that must remain unchanged")
+    return operations
 
 
 def _validate_design_parameters(record: dict[str, Any], item: dict[str, Any], field: str) -> bool:
@@ -354,10 +360,9 @@ def _validate_family_payload(record: dict[str, Any]) -> set[str]:
     payload = record["family_payload"]
     coverage: set[str] = set()
     if family == "architectural_building":
-        _validate_opening_inventory(record)
+        coverage = _validate_opening_inventory(record)
     elif family == "architectural_edit_building":
-        _validate_opening_inventory(record)
-        _validate_architectural_edits(record)
+        coverage = _validate_opening_inventory(record) | _validate_architectural_edits(record)
     elif family == "electrical_building":
         coverage = _validate_system_graph(record, ELECTRICAL_COVERAGE, "electrical")
     elif family == "plumbing_building":
