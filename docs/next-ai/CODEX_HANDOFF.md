@@ -849,3 +849,39 @@ No 30k training, GPU quota consumption, structural design approval or native str
 - Exact-head planning-supervision workflow for this test commit: https://github.com/28royalpapi/Next3D/actions/runs/52827237849 — queued at this checkpoint. Do not call these tests passed until the run completes.
 - PR #25 remains open and draft. The 30k JSON remains a candidate only. Active 6k guard is unchanged. No 30k notebook, reviewed 15,000-record dataset, candidate-specific SFT builder, Kaggle PASS receipt or GPU submission exists yet. No GPU quota has been spent by this work.
 - The user's intended 19-hour current quota and separate 30-hour Jan 2 window remain a desired 20k/10k split, not a throughput promise. The actual run must first prove the exact training recipe, data pipeline, T4 throughput/VRAM and checkpoint-resume behaviour. If the source corpus or preflight remains blocked, do not launch merely to consume quota.
+
+
+## Addendum — 31 December 2026, Phase 3 candidate contract checks and structural CI repair
+
+### Exact repository checkpoint
+- PR #25 remains open and draft. Do not merge or mark ready for review.
+- Branch: `nextai-phase3-action-planning-20261228`.
+- Latest observed head: `5b64db005f1728958c8e741068e2f81eb4a10375`.
+- Latest planning-supervision run on that exact head: https://github.com/28royalpapi/Next3D/actions/runs/52896505553 — **success**.
+- The run compiled the trainer/planning utilities, recomputed the approved reference-image hash audit, ran the planning/structural/candidate/curriculum tests, executed the 30k candidate contract validator, and completed its test job without failure.
+- The exact-head native connector workflow was not rerun by these Python/test-only commits. An earlier native connector run on the preceding source head was cancelled; no new Windows/native success is claimed here.
+
+### Changes in this implementation slice
+- Fixed the structural request test fixture to state beam top/bottom bars and shear links as separate required outputs. The production validator remains strict.
+- Corrected the trussed-roof regression assertion to match the validator's precise fail-closed response.
+- Corrected the framed-roof result test so that after deliberately removing the stability check it also updates the connection group's check reference. The test now reaches the intended resistance/stability gate instead of failing first on a dangling check reference.
+- Added `training/nextai/operator_phase3/validate_phase3_30000_candidate_contract.py`. It checks the ten-stage contiguous 30,000-update schedule, all four host allocations, all eleven family/host allocations, exact 12,000/1,500/1,500 record and 3,125/395/395 group targets, quota-window arithmetic, the 20,000 + 10,000 plan, source-family host scope, structural bungalow/cantilever coverage, discipline code-basis policy and the unchanged 6,000 active guard.
+- The validator's receipt is deliberately named `CANDIDATE_CONTRACT_PASS_NOT_DATASET_READY`. It never authorizes training. It explicitly reports the four remaining workstreams: candidate dataset validator, all-eleven-family SFT builder, 30k Kaggle notebook/checkpoint-resume receipt, and reviewed source records/images.
+- Added `tests/nextai/test_phase3_30000_candidate_contract.py` with eight checks, including negative tests for changed stage boundaries, bad host arithmetic, incorrect group quotas, unsupported host allocation for mechanical parts, changing the 6k guard, unsafe quota-window changes and attempted candidate promotion to launch-authorized.
+- Updated `.github/workflows/nextai-phase3-planning-supervision.yml` to compile and run the new candidate contract validator and its tests.
+
+### Kaggle preflight — still blocked
+- Latest observed no-submission preflight on the preceding source commit: https://github.com/28royalpapi/Next3D/actions/runs/52896412110 — workflow success only.
+- Its uploaded receipt (artifact `18301159317`) states `status=BLOCKED`, `training_submission_allowed=false`, and records that the private Phase 3 dataset was not verified/published, was not downloaded, and no kernel push or GPU training was started.
+- That preflight was for the existing 6,000-step path (2,400 / 298 / 298), not the proposed 30,000-step candidate. It does not authorize either training path.
+- Do not spend GPU quota until the intended corpus is published/attached and the correct path's dataset manifest and preflight pass. Do not treat a successful preflight workflow as a passing receipt.
+
+### Still missing for the 30,000-step candidate
+1. Build and independently test the actual candidate dataset validator (not just this candidate-budget contract validator).
+2. Connect the 11 family labels to reviewed source-group records, code-basis evidence, correct host capability/tool schemas and structural request/result/detailing records.
+3. Build the separate 30k SFT converter and candidate trainer integration; the existing 6k SFT/training path must remain unchanged.
+4. Assemble the 15,000 reviewed records and 3,915 reference groups; current numbers remain targets, not collected data.
+5. Prepare the separate 30k notebook, run image-conditioned no-optimizer smoke, benchmark actual T4 steps/second and peak VRAM, and prove checkpoint/resume across the 20k / 10k quota windows.
+6. Obtain the exact candidate dataset's independent Kaggle preflight PASS before any explicitly authorised launch.
+
+No training was submitted, no GPU hours were consumed by this work, no numerical structural calculation was generated, and no native structural reinforcement drawing was executed or accepted.
