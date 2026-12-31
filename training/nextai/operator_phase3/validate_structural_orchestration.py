@@ -154,6 +154,35 @@ def validate_structural_calculation_request(
                 _fail(element_id + ": source sheet is absent from the paired image bundle")
             if evidence["drawing_id"] != image["drawing_id"] or evidence["image_sha256"] != image["sha256"]:
                 _fail(element_id + ": drawing/image SHA-256 does not match the paired source image")
+        if item["element_type"]=="column":
+            identity=item.get("column_identification")
+            if not isinstance(identity,dict):
+                _fail(element_id+": column_identification is mandatory for drawing-based column design")
+            if item["identification_status"]!="confirmed_from_source":
+                _fail(element_id+": column identity must be confirmed from a source drawing before design")
+            if identity["column_mark"]!=str(item["source_evidence"].get("member_mark") or ""):
+                _fail(element_id+": column_mark must match the source drawing member mark")
+            if identity["bottom_level_id"]!=item["level_id"]:
+                _fail(element_id+": column bottom_level_id must match the inventory level")
+            if identity["bottom_level_id"] not in level_ids or identity["top_level_id"] not in level_ids:
+                _fail(element_id+": column top and bottom levels must exist in the source model")
+            height=float(identity["top_elevation_mm"])-float(identity["bottom_elevation_mm"])
+            if height<=0 or abs(height-float(identity["storey_height_mm"]))>1.0:
+                _fail(element_id+": column storey_height_mm must reconcile to source elevations")
+            if identity["section_shape"]!="rectangular" or min(float(identity["section_width_mm"]),float(identity["section_depth_mm"]))<=0:
+                _fail(element_id+": only positive rectangular source-identified column sections are currently supported")
+            grids=set(source.get("grid_ids") or [])
+            if not identity["grid_reference"].strip() or (grids and identity["grid_reference"] not in grids):
+                _fail(element_id+": column grid reference is blank or absent from source model grids")
+            if identity["bracing_class_x"]=="requires_clarification" or identity["bracing_class_y"]=="requires_clarification":
+                _fail(element_id+": resolve lateral bracing evidence in both axes before design")
+            for key in ("plan_source_sheet_id","section_source_sheet_id","bracing_source_sheet_id_x","bracing_source_sheet_id_y"):
+                if identity[key] not in set(source["source_sheet_ids"]):
+                    _fail(element_id+": column drawing reference is not part of the source drawing bundle: "+key)
+            for key in ("base_support_reference","top_support_reference","section_reference"):
+                if not str(identity[key]).strip():
+                    _fail(element_id+": column source/support reference cannot be blank: "+key)
+
         if item["element_type"] in SLAB_TYPES:
             slab_family = item.get("slab_system_type")
             selection_basis = item.get("slab_system_selection_basis")

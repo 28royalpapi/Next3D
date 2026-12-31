@@ -286,7 +286,10 @@
                     "rib_flexure_y",
                     "rib_shear_x",
                     "rib_shear_y",
-                    "rib_topping_interface"
+                    "rib_topping_interface",
+                    "bending_interaction_x",
+                    "bending_interaction_y",
+                    "biaxial_interaction"
                   ]
                 },
                 "applicability": {
@@ -450,7 +453,8 @@
                       "section_width_mm",
                       "section_depth_mm",
                       "coordinate_system",
-                      "section_geometry_source_reference"
+                      "section_geometry_source_reference",
+                      "section_orientation_degrees"
                     ],
                     "properties": {
                       "section_shape": {
@@ -470,6 +474,11 @@
                       "section_geometry_source_reference": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "section_orientation_degrees": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 360
                       }
                     }
                   }
@@ -867,6 +876,133 @@
               "$ref": "#/$defs/beamReinforcementZone"
             },
             "description": "Stationed reinforcement/link regions bound to source-dimensioned beam supports and spans."
+          },
+          "column_design_classification": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action_state",
+              "bracing_class_x",
+              "bracing_class_y",
+              "slenderness_ratio_x",
+              "slenderness_ratio_y",
+              "slenderness_limit_x",
+              "slenderness_limit_y",
+              "slenderness_class_x",
+              "slenderness_class_y",
+              "effective_length_factor_x",
+              "effective_length_factor_y",
+              "effective_length_x_mm",
+              "effective_length_y_mm",
+              "axial_force_kN",
+              "moment_x_kNm",
+              "moment_y_kNm",
+              "governing_combination",
+              "effective_length_reference_x",
+              "effective_length_reference_y",
+              "slenderness_reference_x",
+              "slenderness_reference_y",
+              "action_source_reference"
+            ],
+            "properties": {
+              "action_state": {
+                "enum": [
+                  "axial_only",
+                  "uniaxial_x",
+                  "uniaxial_y",
+                  "biaxial"
+                ]
+              },
+              "bracing_class_x": {
+                "enum": [
+                  "braced",
+                  "unbraced"
+                ]
+              },
+              "bracing_class_y": {
+                "enum": [
+                  "braced",
+                  "unbraced"
+                ]
+              },
+              "slenderness_ratio_x": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "slenderness_ratio_y": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "slenderness_limit_x": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "slenderness_limit_y": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "slenderness_class_x": {
+                "enum": [
+                  "short",
+                  "slender"
+                ]
+              },
+              "slenderness_class_y": {
+                "enum": [
+                  "short",
+                  "slender"
+                ]
+              },
+              "effective_length_factor_x": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "effective_length_factor_y": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "effective_length_x_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "effective_length_y_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "axial_force_kN": {
+                "type": "number"
+              },
+              "moment_x_kNm": {
+                "type": "number"
+              },
+              "moment_y_kNm": {
+                "type": "number"
+              },
+              "governing_combination": {
+                "type": "string",
+                "minLength": 1
+              },
+              "effective_length_reference_x": {
+                "type": "string",
+                "minLength": 1
+              },
+              "effective_length_reference_y": {
+                "type": "string",
+                "minLength": 1
+              },
+              "slenderness_reference_x": {
+                "type": "string",
+                "minLength": 1
+              },
+              "slenderness_reference_y": {
+                "type": "string",
+                "minLength": 1
+              },
+              "action_source_reference": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
           }
         },
         "allOf": [
@@ -995,6 +1131,30 @@
               "not": {
                 "required": [
                   "beam_reinforcement_zones"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "const": "column"
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "column_design_classification"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "column_design_classification"
                 ]
               }
             }

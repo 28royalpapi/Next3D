@@ -167,7 +167,7 @@ def _validate_rc_design_check_coverage(
         expected = demand / capacity
         if abs(float(utilisation) - expected) > max(1e-6, abs(expected) * 1e-4):
             _fail("design check utilisation does not reconcile to demand/capacity for " + element_id + ": " + category)
-        if float(utilisation) > 1.0 + 1e-6:
+        if float(utilisation) > 1.0 + 1e-6 and category not in {"slenderness_x", "slenderness_y"}:
             _fail("design check utilisation exceeds unity for " + element_id + ": " + category)
 
     missing = required - set(by_category)
@@ -191,6 +191,178 @@ def _validate_rc_design_check_coverage(
 
 
 
+
+
+
+def _validate_column_identification_and_design(
+    source_element: dict[str, Any],
+    member: dict[str, Any],
+    request: dict[str, Any],
+    detail: dict[str, Any],
+    checks: list[dict[str, Any]],
+) -> None:
+    """Reconcile column output with drawing identity, section geometry and action class.
+
+    This is a result consistency gate, not a replacement for the selected
+    edition's effective-length, slenderness, N-M interaction or reinforcement
+    calculations. Those values must be supplied by the selected method engine.
+    """
+    identity=source_element.get("column_identification")
+    if not isinstance(identity,dict):
+        _fail("column requires source-grounded column_identification: "+member["element_id"])
+    if source_element.get("identification_status")!="confirmed_from_source":
+        _fail("column identity must be confirmed from source drawings before design: "+member["element_id"])
+    mark=str(identity["column_mark"]).strip()
+    if not mark or mark!=str(member["member_mark"]).strip():
+        _fail("column member mark differs from drawing identification: "+member["element_id"])
+    if str(source_element["source_evidence"].get("member_mark") or "").strip()!=mark:
+        _fail("column mark conflicts with the source evidence member mark: "+member["element_id"])
+    if identity["bottom_level_id"]!=source_element["level_id"]:
+        _fail("column bottom level differs from source inventory level: "+member["element_id"])
+    source_levels=set(request["source_model_context"]["level_ids"])
+    if identity["bottom_level_id"] not in source_levels or identity["top_level_id"] not in source_levels:
+        _fail("column top/bottom levels must exist in the source model: "+member["element_id"])
+    if identity["bottom_level_id"]==identity["top_level_id"]:
+        _fail("column top and bottom level IDs must differ: "+member["element_id"])
+    height=float(identity["top_elevation_mm"])-float(identity["bottom_elevation_mm"])
+    if height<=0 or abs(height-float(identity["storey_height_mm"]))>1.0:
+        _fail("column storey height does not reconcile to its drawing elevations: "+member["element_id"])
+
+    sheet_ids=set(request["source_model_context"]["source_sheet_ids"])
+    for field in ("plan_source_sheet_id","section_source_sheet_id","bracing_source_sheet_id_x","bracing_source_sheet_id_y"):
+        if identity[field] not in sheet_ids:
+            _fail("column drawing reference is absent from source_model_context.source_sheet_ids: "+field)
+    grid=str(identity["grid_reference"]).strip()
+    grids=set(request["source_model_context"].get("grid_ids") or [])
+    if not grid or (grids and grid not in grids):
+        _fail("column grid reference is blank or absent from source model grids: "+member["element_id"])
+    if identity["bracing_class_x"]=="requires_clarification" or identity["bracing_class_y"]=="requires_clarification":
+        _fail("column lateral bracing is unresolved; ask for clarification before design: "+member["element_id"])
+
+    cage=detail.get("column_cage_layout")
+    if not cage:
+        _fail("column requires measured column_cage_layout: "+member["element_id"])
+    if identity["section_shape"]!="rectangular" or cage["section_shape"]!="rectangular":
+        _fail("column section shape is outside the current rectangular-section cage validator: "+member["element_id"])
+    if (
+        abs(float(cage["section_width_mm"])-float(identity["section_width_mm"]))>1.0
+        or abs(float(cage["section_depth_mm"])-float(identity["section_depth_mm"]))>1.0
+        or abs(float(cage["section_orientation_degrees"])-float(identity["orientation_degrees"]))>0.1
+    ):
+        _fail("column cage dimensions/orientation differ from the drawing-identified section: "+member["element_id"])
+    if cage["section_geometry_source_reference"]!=identity["section_reference"]:
+        _fail("column cage section reference differs from the drawing section schedule: "+member["element_id"])
+
+    classification=member.get("column_design_classification")
+    if not isinstance(classification,dict):
+        _fail("column result requires explicit axial/moment, bracing and slenderness classification: "+member["element_id"])
+    checks_by_category: dict[str,list[dict[str,Any]]]={}
+    for check in checks:
+        checks_by_category.setdefault(str(check["check_category"]),[]).append(check)
+
+    for axis in ("x","y"):
+        if classification["bracing_class_"+axis]!=identity["bracing_class_"+axis]:
+            _fail("column bracing result conflicts with the source drawing: "+axis)
+        ratio=float(classification["slenderness_ratio_"+axis])
+        limit=float(classification["slenderness_limit_"+axis])
+        expected_class="slender" if ratio>limit+1e-9 else "short"
+        if classification["slenderness_class_"+axis]!=expected_class:
+            _fail("column short/slender class does not match the reported selected-code ratio and limit: "+axis)
+        factor=float(classification["effective_length_factor_"+axis])
+        effective_length=float(classification["effective_length_"+axis+"_mm"])
+        if abs(effective_length-factor*height)>max(1.0,height*1e-4):
+            _fail("column effective length does not reconcile to storey height and returned factor: "+axis)
+        ratio_check=next((row for row in checks_by_category.get("slenderness_"+axis,[]) if row["applicability"]=="applicable"),None)
+        if (
+            ratio_check is None or ratio_check["units"]!="dimensionless"
+            or abs(float(ratio_check["demand_value"])-ratio)>max(1e-6,ratio*1e-4)
+            or abs(float(ratio_check["capacity_value"])-limit)>max(1e-6,limit*1e-4)
+            or ratio_check["reference_clause"]!=classification["slenderness_reference_"+axis]
+        ):
+            _fail("column slenderness check does not reconcile to axis ratio/limit and method reference: "+axis)
+
+    mx=float(classification["moment_x_kNm"])
+    my=float(classification["moment_y_kNm"])
+    has_x,has_y=abs(mx)>1e-6,abs(my)>1e-6
+    expected_action=("biaxial" if has_x and has_y else "uniaxial_x" if has_x else "uniaxial_y" if has_y else "axial_only")
+    if classification["action_state"]!=expected_action:
+        _fail("column axial/uniaxial/biaxial classification does not reconcile to Mx/My: "+member["element_id"])
+    combinations={
+        str(row["combination_id"])
+        for row in (request.get("load_basis") or {}).get("load_combinations",[])
+        if row.get("combination_id")
+    }
+    governing=str(classification["governing_combination"])
+    if not combinations or governing not in combinations:
+        _fail("column governing load combination is not in the exact project request: "+member["element_id"])
+    for axis in ("x","y"):
+        if not str(classification["effective_length_reference_"+axis]).strip() or not str(classification["slenderness_reference_"+axis]).strip():
+            _fail("column effective-length/slenderness method references cannot be blank: "+axis)
+
+    for category in ("axial_resistance","bending_interaction"):
+        if not any(
+            row["applicability"]=="applicable" and row["result_status"]=="pass"
+            and row["governing_combination"]==governing
+            for row in checks_by_category.get(category,[])
+        ):
+            _fail("column requires passed axial and combined interaction checks for the governing load combination: "+category)
+
+    active_interactions={
+        "axial_only":set(),
+        "uniaxial_x":{"bending_interaction_x"},
+        "uniaxial_y":{"bending_interaction_y"},
+        "biaxial":{"bending_interaction_x","bending_interaction_y","biaxial_interaction"},
+    }[expected_action]
+    for category in ("bending_interaction_x","bending_interaction_y","biaxial_interaction"):
+        rows=checks_by_category.get(category,[])
+        if not rows:
+            _fail("column action classification is missing its directional interaction disposition: "+category)
+        if category in active_interactions:
+            if not any(
+                row["applicability"]=="applicable" and row["result_status"]=="pass"
+                and row["governing_combination"]==governing
+                for row in rows
+            ):
+                _fail("active column action axis requires a passed matching interaction check: "+category)
+        elif any(
+            row["applicability"]!="not_applicable" or row["result_status"]!="not_evaluated"
+            or not str(row.get("not_applicable_reason") or "").strip()
+            for row in rows
+        ):
+            _fail("inactive column bending axis requires an explicit not-applicable reason: "+category)
+
+    slender=any(classification["slenderness_class_"+axis]=="slender" for axis in ("x","y"))
+    second_order=checks_by_category.get("second_order_effects",[])
+    if slender:
+        if not any(row["applicability"]=="applicable" and row["result_status"]=="pass" for row in second_order):
+            _fail("slender column requires a passed second-order effects check: "+member["element_id"])
+    elif not second_order or any(
+        row["applicability"]!="not_applicable" or row["result_status"]!="not_evaluated"
+        or not str(row.get("not_applicable_reason") or "").strip()
+        for row in second_order
+    ):
+        _fail("short column must explicitly justify the second-order check as not applicable: "+member["element_id"])
+
+    provided_as=sum(
+        int(group["quantity"])*3.141592653589793*float(group["bar_diameter_mm"])**2/4.0
+        for group in detail["main_bar_groups"]
+    )
+    steel=next((row for row in checks_by_category.get("longitudinal_steel",[]) if row["applicability"]=="applicable"),None)
+    if steel is None or steel["units"]!="mm2" or abs(float(steel["capacity_value"])-provided_as)>max(0.1,provided_as*1e-4) or float(steel["demand_value"])>provided_as+1e-6:
+        _fail("column longitudinal steel check does not reconcile to actual provided bar area: "+member["element_id"])
+
+    ties=[row for row in detail["shear_link_tie_groups"] if row["link_type"] in {"column_tie","confinement_link"}]
+    if not ties:
+        _fail("column requires actual confinement tie groups: "+member["element_id"])
+    actual_diameter=min(float(row["bar_diameter_mm"]) for row in ties)
+    diameter_check=next((row for row in checks_by_category.get("transverse_bar_diameter",[]) if row["applicability"]=="applicable"),None)
+    if diameter_check is None or diameter_check["units"]!="mm" or float(diameter_check["demand_value"])>actual_diameter+1e-6 or float(diameter_check["capacity_value"])+1e-6<actual_diameter:
+        _fail("column transverse reinforcement diameter check does not reconcile to provided ties: "+member["element_id"])
+
+    actual_spacing=max(float(row["spacing_mm"]) for row in ties)
+    spacing_check=next((row for row in checks_by_category.get("tie_spacing_confinement",[]) if row["applicability"]=="applicable"),None)
+    if spacing_check is None or spacing_check["units"]!="mm" or abs(float(spacing_check["demand_value"])-actual_spacing)>1e-6 or actual_spacing>float(spacing_check["capacity_value"])+1e-6:
+        _fail("column tie spacing check does not reconcile to the actual confinement spacing: "+member["element_id"])
 
 def _validate_beam_stationing_and_zones(
     source_element: dict[str, Any],
@@ -1002,6 +1174,7 @@ def validate_structural_calculation_result(
                         seen_positions.append((x, y, float(group["bar_diameter_mm"])))
                 if not seen_positions:
                     _fail("column cage has no positioned longitudinal bars")
+                _validate_column_identification_and_design(source_element, member, request, detail, checks)
                 for tie in column_ties:
                     if float(tie["zone_end_mm"]) <= float(tie["zone_start_mm"]):
                         _fail("column tie zone end must be beyond its start for " + tie["bar_mark"])

@@ -233,6 +233,10 @@
               },
               "location": {
                 "type": "string"
+              },
+              "member_mark": {
+                "type": "string",
+                "minLength": 1
               }
             }
           },
@@ -432,6 +436,132 @@
                 }
               }
             }
+          },
+          "column_identification": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "column_mark",
+              "grid_reference",
+              "bottom_level_id",
+              "top_level_id",
+              "bottom_elevation_mm",
+              "top_elevation_mm",
+              "storey_height_mm",
+              "section_shape",
+              "section_width_mm",
+              "section_depth_mm",
+              "orientation_degrees",
+              "plan_source_sheet_id",
+              "section_source_sheet_id",
+              "bracing_class_x",
+              "bracing_class_y",
+              "bracing_source_sheet_id_x",
+              "bracing_source_sheet_id_y",
+              "base_support_reference",
+              "top_support_reference",
+              "section_reference"
+            ],
+            "properties": {
+              "column_mark": {
+                "type": "string",
+                "minLength": 1
+              },
+              "grid_reference": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bottom_level_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "top_level_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bottom_elevation_mm": {
+                "type": "number"
+              },
+              "top_elevation_mm": {
+                "type": "number"
+              },
+              "storey_height_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "section_shape": {
+                "enum": [
+                  "rectangular"
+                ]
+              },
+              "section_width_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "section_depth_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "orientation_degrees": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 360
+              },
+              "plan_source_sheet_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "section_source_sheet_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bracing_class_x": {
+                "enum": [
+                  "braced",
+                  "unbraced",
+                  "requires_clarification"
+                ]
+              },
+              "bracing_class_y": {
+                "enum": [
+                  "braced",
+                  "unbraced",
+                  "requires_clarification"
+                ]
+              },
+              "bracing_source_sheet_id_x": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bracing_source_sheet_id_y": {
+                "type": "string",
+                "minLength": 1
+              },
+              "base_support_element_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "top_support_element_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "base_support_reference": {
+                "type": "string",
+                "minLength": 1
+              },
+              "top_support_reference": {
+                "type": "string",
+                "minLength": 1
+              },
+              "section_reference": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
           }
         },
         "allOf": [
@@ -570,6 +700,30 @@
               "not": {
                 "required": [
                   "beam_stationing"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "const": "column"
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "column_identification"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "column_identification"
                 ]
               }
             }

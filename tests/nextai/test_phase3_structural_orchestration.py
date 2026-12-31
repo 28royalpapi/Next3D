@@ -43,6 +43,19 @@ def base_request() -> dict:
             "element_type": "column",
             "level_id": "L00",
             "identification_status": "confirmed_from_source",
+            "column_identification": {
+                "column_mark":"C1","grid_reference":"A/2",
+                "bottom_level_id":"L00","top_level_id":"L01",
+                "bottom_elevation_mm":0,"top_elevation_mm":3000,"storey_height_mm":3000,
+                "section_shape":"rectangular","section_width_mm":300,"section_depth_mm":400,
+                "orientation_degrees":0,"plan_source_sheet_id":"S-S-01","section_source_sheet_id":"S-S-01",
+                "bracing_class_x":"braced","bracing_class_y":"braced",
+                "bracing_source_sheet_id_x":"S-S-01","bracing_source_sheet_id_y":"S-S-01",
+                "base_support_element_id":"GBS-01","top_support_element_id":None,
+                "base_support_reference":"Ground support at Grid A/2",
+                "top_support_reference":"First-floor beam/wall connection at Grid A/2",
+                "section_reference":"S-S-01, column schedule C1"
+            },
             "source_evidence": {
                 "drawing_id": "D-02",
                 "sheet_id": "S-S-01",
@@ -305,6 +318,20 @@ class StructuralOrchestrationContractTests(unittest.TestCase):
         })
         request["source_model_context"]["level_ids"] = ["L00", "L01", "ROOF"]
         with self.assertRaisesRegex(ValueError, "each occupied floor above ground"):
+            validate_structural_calculation_request(request)
+
+
+    def test_column_requires_source_confirmed_identity_and_resolved_bracing(self):
+        request=base_request()
+        column=next(item for item in request["element_inventory"] if item["element_type"]=="column")
+        column["column_identification"].pop("column_mark")
+        with self.assertRaisesRegex(ValueError,"column_identification"):
+            validate_structural_calculation_request(request)
+
+        request=base_request()
+        column=next(item for item in request["element_inventory"] if item["element_type"]=="column")
+        column["column_identification"]["bracing_class_y"]="requires_clarification"
+        with self.assertRaisesRegex(ValueError,"resolve lateral bracing"):
             validate_structural_calculation_request(request)
 
     def test_storey_count_must_equal_upper_storeys_plus_one(self):

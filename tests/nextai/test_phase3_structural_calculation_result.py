@@ -44,6 +44,13 @@ def request_fixture() -> dict:
             "application_version": "2027",
             "level_ids": ["L00", "L01", "ROOF"],
             "source_sheet_ids": ["S-STR-01", "S-ROOF-01"],
+            "grid_ids": ["A/2", "B/2"],
+        },
+        "load_basis": {
+            "load_combinations": [
+                {"combination_id": "ULS-01"},
+                {"combination_id": "SLS-01"}
+            ]
         },
         "external_provider": {
             "status": "selected",
@@ -108,6 +115,29 @@ def request_fixture() -> dict:
                 "element_id": "COL-01",
                 "element_type": "column",
                 "level_id": "L00",
+                "identification_status": "confirmed_from_source",
+                "source_evidence": {
+                    "drawing_id": "D-02",
+                    "sheet_id": "S-STR-01",
+                    "image_sha256": sha("column-source-elevation-and-schedule"),
+                    "location": "Column C1, Grid A/2, Ground to First Floor",
+                    "member_mark": "C1"
+                },
+                "support_element_ids": ["GBS-01"],
+                "column_identification": {
+                    "column_mark": "C1", "grid_reference": "A/2",
+                    "bottom_level_id": "L00", "top_level_id": "L01",
+                    "bottom_elevation_mm": 0, "top_elevation_mm": 3000, "storey_height_mm": 3000,
+                    "section_shape": "rectangular", "section_width_mm": 300, "section_depth_mm": 400,
+                    "orientation_degrees": 0,
+                    "plan_source_sheet_id": "S-STR-01", "section_source_sheet_id": "S-STR-01",
+                    "bracing_class_x": "braced", "bracing_class_y": "braced",
+                    "bracing_source_sheet_id_x": "S-STR-01", "bracing_source_sheet_id_y": "S-STR-01",
+                    "base_support_element_id": "GBS-01", "top_support_element_id": null,
+                    "base_support_reference": "Ground support at Grid A/2",
+                    "top_support_reference": "First-floor beam/wall connection at Grid A/2",
+                    "section_reference": "S-STR-01, column schedule C1"
+                }
             },
             {
                 "element_id": "TR-01",
@@ -212,6 +242,23 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
         }
         for category in categories
     ]
+    if not is_beam:
+        steel_area=8*3.141592653589793*16**2/4.0
+        for check in design_checks:
+            category=check["check_category"]
+            if category in {"slenderness_x","slenderness_y"}:
+                ratio=20.0 if category.endswith("_x") else 18.0
+                check.update({"demand_value":ratio,"capacity_value":25.0,
+                              "units":"dimensionless","utilisation_ratio":ratio/25.0})
+            elif category=="longitudinal_steel":
+                check.update({"demand_value":1200.0,"capacity_value":steel_area,
+                              "units":"mm2","utilisation_ratio":1200.0/steel_area})
+            elif category=="transverse_bar_diameter":
+                check.update({"demand_value":8.0,"capacity_value":8.0,
+                              "units":"mm","utilisation_ratio":1.0})
+            elif category=="tie_spacing_confinement":
+                check.update({"demand_value":150.0,"capacity_value":200.0,
+                              "units":"mm","utilisation_ratio":0.75})
     return {
         "calculation_id": calculation_id,
         "element_id": element_id,
@@ -225,7 +272,46 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
             if is_beam else
             ["column axial-flexural checks", "longitudinal bars", "column ties"]
         ),
-        "design_checks": design_checks,
+        "design_checks": (
+            design_checks + ([
+                {
+                    "check_id":"bending_interaction_x-01","check_category":"bending_interaction_x",
+                    "applicability":"applicable","description":"Uniaxial X-axis axial-flexural interaction",
+                    "result_status":"pass","governing_combination":"ULS-01",
+                    "reference_clause":"Test standard clause 6.1",
+                    "demand_value":0.72,"capacity_value":1.0,"units":"dimensionless","utilisation_ratio":0.72
+                },
+                *[
+                    {
+                        "check_id":category+"-01","check_category":category,
+                        "applicability":"not_applicable",
+                        "not_applicable_reason":"The source-bound action classification has no Y-axis moment or biaxial action.",
+                        "description":category.replace("_"," ")+" not applicable for uniaxial X action",
+                        "result_status":"not_evaluated","governing_combination":"ULS-01",
+                        "reference_clause":"Test standard clause 6.1",
+                        "demand_value":0.0,"capacity_value":1.0,"units":"dimensionless","utilisation_ratio":None
+                    }
+                    for category in ("bending_interaction_y","biaxial_interaction")
+                ]
+            ] if not is_beam else [])
+        ),
+        **({
+            "column_design_classification": {
+                "action_state":"uniaxial_x","bracing_class_x":"braced","bracing_class_y":"braced",
+                "slenderness_ratio_x":20.0,"slenderness_ratio_y":18.0,
+                "slenderness_limit_x":25.0,"slenderness_limit_y":25.0,
+                "slenderness_class_x":"short","slenderness_class_y":"short",
+                "effective_length_factor_x":0.7,"effective_length_factor_y":0.7,
+                "effective_length_x_mm":2100.0,"effective_length_y_mm":2100.0,
+                "axial_force_kN":1000.0,"moment_x_kNm":80.0,"moment_y_kNm":0.0,
+                "governing_combination":"ULS-01",
+                "effective_length_reference_x":"Test effective-length method X",
+                "effective_length_reference_y":"Test effective-length method Y",
+                "slenderness_reference_x":"Test standard clause 6.1",
+                "slenderness_reference_y":"Test standard clause 6.1",
+                "action_source_reference":"S-STR-01, Column C1 action schedule"
+            }
+        } if not is_beam else {}),
         "reinforcement_detailing": {
             "main_bar_groups": [
                 {
@@ -292,7 +378,8 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
                 "section_width_mm": 300,
                 "section_depth_mm": 400,
                 "coordinate_system": "member_local_section_axes_origin_at_centroid",
-                "section_geometry_source_reference": "TEST FIXTURE ONLY; not a design drawing",
+                "section_geometry_source_reference": "S-STR-01, column schedule C1",
+                "section_orientation_degrees": 0,
             },
             "cantilever_detail": None,
         },
@@ -741,6 +828,74 @@ class StructuralCalculationResultTests(unittest.TestCase):
         tie["tie_centerline_path_mm"][1]["x_mm"] = 135
         with self.assertRaisesRegex(ValueError, "tie path exceeds the cover-bounded section"):
             validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
+
+
+
+    def test_column_drawing_identity_section_and_bracing_must_match_result(self):
+        request=request_fixture()
+        result=result_fixture(request)
+        validate_structural_calculation_result(result,request,transmission_receipt_fixture(request,result))
+
+        bad=request_fixture()
+        bad["element_inventory"][1]["column_identification"]["grid_reference"]="B/9"
+        result_bad=result_fixture(bad)
+        # This drawing-evidence error is stopped by the orchestration validator.
+        from validate_structural_orchestration import validate_structural_calculation_request
+        with self.assertRaisesRegex(ValueError,"grid reference"):
+            validate_structural_calculation_request(bad)
+
+        bad=request_fixture()
+        bad["element_inventory"][1]["column_identification"]["bracing_class_x"]="unbraced"
+        result_bad=result_fixture(bad)
+        with self.assertRaisesRegex(ValueError,"bracing result conflicts"):
+            validate_structural_calculation_result(result_bad,bad,transmission_receipt_fixture(bad,result_bad))
+
+        bad=request_fixture()
+        result_bad=result_fixture(bad)
+        result_bad["member_results"][1]["reinforcement_detailing"]["column_cage_layout"]["section_width_mm"]=350
+        with self.assertRaisesRegex(ValueError,"cage dimensions/orientation"):
+            validate_structural_calculation_result(result_bad,bad,transmission_receipt_fixture(bad,result_bad))
+
+    def test_column_short_slender_class_and_second_order_disposition_reconcile(self):
+        request=request_fixture()
+        result=result_fixture(request)
+        column=result["member_results"][1]
+        column["column_design_classification"]["slenderness_ratio_x"]=30.0
+        column["column_design_classification"]["slenderness_class_x"]="short"
+        column["design_checks"][2]["demand_value"]=30.0
+        column["design_checks"][2]["utilisation_ratio"]=30.0/25.0
+        with self.assertRaisesRegex(ValueError,"short/slender class"):
+            validate_structural_calculation_result(result,request,transmission_receipt_fixture(request,result))
+
+        result=result_fixture(request)
+        column=result["member_results"][1]
+        column["column_design_classification"]["slenderness_ratio_x"]=30.0
+        column["column_design_classification"]["slenderness_class_x"]="slender"
+        column["design_checks"][2]["demand_value"]=30.0
+        column["design_checks"][2]["utilisation_ratio"]=30.0/25.0
+        with self.assertRaisesRegex(ValueError,"second-order effects check"):
+            validate_structural_calculation_result(result,request,transmission_receipt_fixture(request,result))
+
+    def test_column_action_state_requires_matching_axis_interaction_checks(self):
+        request=request_fixture()
+        result=result_fixture(request)
+        column=result["member_results"][1]
+        column["column_design_classification"]["action_state"]="biaxial"
+        column["column_design_classification"]["moment_y_kNm"]=25.0
+        with self.assertRaisesRegex(ValueError,"active column action axis"):
+            validate_structural_calculation_result(result,request,transmission_receipt_fixture(request,result))
+
+    def test_column_longitudinal_steel_check_must_match_actual_provided_bar_area(self):
+        request=request_fixture()
+        result=result_fixture(request)
+        check=next(
+            item for item in result["member_results"][1]["design_checks"]
+            if item["check_category"]=="longitudinal_steel"
+        )
+        check["capacity_value"]-=100.0
+        check["utilisation_ratio"]=check["demand_value"]/check["capacity_value"]
+        with self.assertRaisesRegex(ValueError,"actual provided bar area"):
+            validate_structural_calculation_result(result,request,transmission_receipt_fixture(request,result))
 
     def test_column_cage_layout_is_required_only_for_columns(self):
         request = request_fixture()

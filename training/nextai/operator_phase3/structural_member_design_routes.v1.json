@@ -34,7 +34,11 @@
         "connected beam, slab and wall member IDs",
         "source-backed action cases and selected load combinations",
         "source-backed effective length factor or verified end-restraint method input for each principal axis",
-        "global frame sway/stability evidence or explicit engineer-reviewed braced/unbraced classification"
+        "global frame sway/stability evidence or explicit engineer-reviewed braced/unbraced classification",
+        "Column mark and grid reference from the column layout drawing, with paired plan/section/elevation sheet IDs and source image hashes.",
+        "Bottom/top level IDs and elevations, measured storey height, rectangular section dimensions and orientation from the column schedule/section.",
+        "X/Y lateral bracing classification tied to the source framing/stability drawings; unresolved bracing blocks numerical design.",
+        "Base/top restraint and support references, concrete grade, reinforcement grade, axial load, Mx/My and exact load combinations."
       ],
       "required_classifications": [
         "short or slender about each principal axis using the selected code edition",
@@ -62,7 +66,9 @@
         "longitudinal steel minimum/maximum and arrangement",
         "link/tie spacing and confinement",
         "cover, anchorage, laps and splices",
-        "selected-edition biaxial N-Mx-My interaction when concurrent two-axis actions are present"
+        "selected-edition biaxial N-Mx-My interaction when concurrent two-axis actions are present",
+        "Axis-specific X/Y short/slender classification and second-order effects where either axis is slender.",
+        "Axial-only/uniaxial/biaxial interaction checks chosen from source-bound NEd, Mx and My."
       ],
       "required_reinforcement_groups": [
         "longitudinal bars around the column section with marks and coordinates",
@@ -120,7 +126,10 @@
         "tie/link diameter and closed tie/cross-tie geometry",
         "tie-zone lengths and spacing by confinement/lap region",
         "cover, anchorage, lap and splice details",
-        "column section, elevation and bar bending schedule"
+        "column section, elevation and bar bending schedule",
+        "Axis-specific braced/unbraced classification, effective-length factors/lengths and code-method slenderness ratios/limits with separate X/Y references.",
+        "Axial-only, uniaxial-X, uniaxial-Y or biaxial action classification reconciled to NEd/Mx/My and governing combinations.",
+        "Provided longitudinal steel area reconciled to bar marks/diameters/quantities, and transverse tie diameter/spacing reconciled to the actual cage schedule."
       ],
       "classification_evidence_requirements": [
         "Short/slender classification must use source-measured section dimensions, radius of gyration and effective length about each principal axis from the selected verified code method.",
