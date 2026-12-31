@@ -378,13 +378,13 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
         self.assertEqual(len(links_12["station_positions_mm"]), links_12["result_link_group"]["quantity"])
         self.assertFalse(links_12["native_mutation_permitted"])
 
-    def test_column_tie_selector_preserves_cross_tie_and_zone_geometry(self):
+    def test_column_tie_selector_returns_closed_outer_tie_and_zone_geometry(self):
         result = select_transverse_reinforcement(
             member_family="column",
             required_transverse_area_mm2_per_m=1500,
             selected_bar_diameter_mm=12,
             transverse_leg_count=4,
-            cross_tie_count=2,
+            cross_tie_count=0,
             bar_mark="CT1",
             zone_id="C1-END-1",
             zone_type="end_confinement",
@@ -398,10 +398,30 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
         )
         group = result["result_link_group"]
         self.assertEqual(group["link_type"], "column_tie")
-        self.assertEqual(group["cross_tie_count"], 2)
+        self.assertEqual(group["cross_tie_count"], 0)
         self.assertEqual(group["transverse_leg_count"], 4)
         self.assertEqual(group["zone"], "C1-END-1")
         self.assertGreaterEqual(result["provided_transverse_area_mm2_per_m"], 1500)
+
+    def test_column_tie_selector_refuses_unimplemented_cross_tie_geometry(self):
+        with self.assertRaisesRegex(ReinforcementSelectionError, "cross-tie paths and hook detailing are not yet implemented"):
+            select_transverse_reinforcement(
+                member_family="column",
+                required_transverse_area_mm2_per_m=1500,
+                selected_bar_diameter_mm=12,
+                transverse_leg_count=4,
+                cross_tie_count=2,
+                bar_mark="CT1",
+                zone_id="C1-END-1",
+                zone_type="end_confinement",
+                zone_start_mm=0,
+                zone_end_mm=600,
+                member_length_mm=3000,
+                section_width_mm=300,
+                section_depth_mm=450,
+                nominal_cover_mm=25,
+                method_evidence=method_evidence("column"),
+            )
 
     def test_transverse_selector_rejects_spacing_outside_verified_method_limits(self):
         with self.assertRaisesRegex(ReinforcementSelectionError, "below the verified minimum"):
