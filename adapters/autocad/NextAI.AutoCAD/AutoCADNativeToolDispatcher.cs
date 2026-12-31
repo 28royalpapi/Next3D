@@ -262,6 +262,10 @@ internal static class AutoCADNativeToolDispatcher
             .Select(item => item.ToString()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (handles.Length == 0)
             throw new InvalidOperationException("The target receipt contains no native AutoCAD object handles.");
+        string[] receiptNativeObjectIds = handles;
+        string[] reversedNativeObjectIds = Array.Empty<string>();
+        string? undoBeforeRevisionSha256 = null;
+        string? undoAfterRevisionSha256 = null;
 
         if (targetTool == "autocad.apply_floor_plan_edit")
         {
@@ -269,6 +273,14 @@ internal static class AutoCADNativeToolDispatcher
                 .EnumerateArray().Select(item => item.ToString()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             if (handles.Length == 0 || restoredHandles.Length == 0)
                 throw new InvalidOperationException("The floor-plan edit receipt does not identify both new and replaced AutoCAD object sets.");
+
+            document.Editor.Regen();
+            undoBeforeRevisionSha256 = ComputeModelSpaceRevisionSha256(document);
+            string expectedCurrentRevision = ReadString(result, "document_revision_sha256");
+            string expectedRestoredRevision = ReadString(result, "before_revision_sha256");
+            if (expectedCurrentRevision.Length != 64 || expectedRestoredRevision.Length != 64 ||
+                !string.Equals(undoBeforeRevisionSha256, expectedCurrentRevision, StringComparison.Ordinal))
+                throw new InvalidOperationException("The AutoCAD drawing changed after the floor-plan edit; undo is blocked to preserve subsequent user edits.");
 
             var createdIds = handles.Select(handleText =>
             {
@@ -308,6 +320,12 @@ internal static class AutoCADNativeToolDispatcher
             }
             if (createdIds.Any(id => !id.IsErased) || priorIds.Any(id => id.IsErased))
                 throw new InvalidOperationException("AutoCAD did not verify restoration of the previous floor-plan entity set.");
+            document.Editor.Regen();
+            undoAfterRevisionSha256 = ComputeModelSpaceRevisionSha256(document);
+            if (!string.Equals(undoAfterRevisionSha256, expectedRestoredRevision, StringComparison.Ordinal))
+                throw new InvalidOperationException("AutoCAD restored the prior entities but the complete model-space revision does not match the pre-edit drawing.");
+            receiptNativeObjectIds = restoredHandles;
+            reversedNativeObjectIds = handles;
         }
         else if (targetTool == "autocad.modify_line")
         {
@@ -371,8 +389,13 @@ internal static class AutoCADNativeToolDispatcher
             host_version = HostInfo.Version(), document_id = document.Name,
             tool_id = "autocad.undo_native_action", status = "succeeded", verified = true,
             native_operation = "AutoCAD native transaction reversing a previously verified NextAI action",
-            native_object_ids = handles, undo_of_request_id = targetRequestId,
-            verification = new { target_action_reversed = true, affected_native_handles = handles.Length },
+            native_object_ids = receiptNativeObjectIds,
+            reversed_native_object_ids = reversedNativeObjectIds,
+            undo_of_request_id = targetRequestId,
+            before_revision_sha256 = undoBeforeRevisionSha256,
+            after_revision_sha256 = undoAfterRevisionSha256,
+            verification = new { target_action_reversed = true, affected_native_handles = handles.Length,
+                restored_original_revision = undoAfterRevisionSha256 is not null },
             saved = false, save_reopen = "not_performed"
         });
     }
