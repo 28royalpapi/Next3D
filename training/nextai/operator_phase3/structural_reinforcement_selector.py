@@ -161,6 +161,7 @@ def select_beam_longitudinal_reinforcement(
     face: str,
     zone_type: str,
     zone_id: str,
+    bar_mark: str,
     zone_start_mm: float,
     zone_end_mm: float,
     member_length_mm: float,
@@ -201,6 +202,11 @@ def select_beam_longitudinal_reinforcement(
     end = _positive(zone_end_mm, "zone_end_mm")
     face_value = str(face).strip().casefold()
     zone_value = str(zone_type).strip().casefold()
+    bar_mark_value = str(bar_mark).strip()
+    if not bar_mark_value:
+        raise ReinforcementSelectionError("Beam reinforcement bar_mark must be explicit and non-empty.")
+    if not str(zone_id).strip():
+        raise ReinforcementSelectionError("Beam reinforcement zone_id must be explicit and non-empty.")
     if face_value not in {"top", "bottom"}:
         raise ReinforcementSelectionError("Beam longitudinal group face must be top or bottom.")
     if zone_value not in {"hogging_support", "sagging_span", "cantilever_support", "other"}:
@@ -289,16 +295,29 @@ def select_beam_longitudinal_reinforcement(
         raise ReinforcementSelectionError("Selected beam bar group exceeds the method-pack maximum steel area.")
 
     spacing = centre_spacing(count)
-    first_x = cover + link_diameter + diameter / 2.0
-    z = (
-        depth - cover - link_diameter - diameter / 2.0
+    first_x = -width / 2.0 + cover + link_diameter + diameter / 2.0
+    section_y = (
+        depth / 2.0 - cover - link_diameter - diameter / 2.0
         if face_value == "top"
-        else cover + link_diameter + diameter / 2.0
+        else -depth / 2.0 + cover + link_diameter + diameter / 2.0
     )
     positions = [
-        {"x_mm": _round_result(first_x + index * spacing), "z_mm": _round_result(z)}
+        {
+            "x_mm": _round_result(first_x + index * spacing),
+            "y_mm": _round_result(section_y),
+        }
         for index in range(count)
     ]
+    bar_group = {
+        "face": face_value,
+        "direction": "longitudinal",
+        "bar_mark": bar_mark_value,
+        "bar_diameter_mm": _round_result(diameter),
+        "spacing_mm": _round_result(spacing),
+        "quantity": count,
+        "zone": str(zone_id).strip(),
+        "bar_positions_mm": positions,
+    }
     return {
         "proposal_status": "selection_proposal",
         "reinforcement_form": "beam_longitudinal_single_layer",
@@ -314,7 +333,8 @@ def select_beam_longitudinal_reinforcement(
         "bar_diameter_mm": _round_result(diameter),
         "bar_area_mm2": _round_result(bar_area),
         "bar_quantity": count,
-        "bar_positions_section_xz_mm": positions,
+        "bar_positions_mm": positions,
+        "reinforcement_bar_group": bar_group,
         "centre_spacing_across_beam_mm": _round_result(spacing),
         "clear_spacing_across_beam_mm": _round_result(clear_spacing(count)),
         "required_area_mm2": _round_result(required),
