@@ -205,7 +205,7 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         self.assertEqual(dispatcher.count('private static string ApplyFloorPlanEdit('), 1)
         self.assertIn('targetTool == "autocad.apply_floor_plan_edit"', dispatcher)
         self.assertIn('entity.Erase(false)', dispatcher)
-        self.assertIn('entity.OwnerId != modelSpace.ObjectId', builder)
+        self.assertIn('oldEntity.OwnerId != modelSpace.ObjectId', builder)
         self.assertIn('oldEntity.Erase()', builder)
         self.assertIn('replaced_object_ids', builder)
         self.assertIn('tr.Abort()', builder)
