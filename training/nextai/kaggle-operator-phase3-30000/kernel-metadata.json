@@ -1,0 +1,13 @@
+{
+  "id": "habeeblateef/nextai-phase3-30000-preflight-20261231",
+  "title": "NextAI Phase 3 — 30,000 Candidate Preflight (CPU only)",
+  "code_file": "nextai_phase3_30000_preflight.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "habeeblateef/nextai-phase2-final-adapter-verified-20261228"
+  ]
+}
