@@ -72,7 +72,7 @@ def base_request() -> dict:
                     {
                         "support_id": "SUP-B", "station_mm": 5850,
                         "support_face_start_mm": 5700, "support_face_end_mm": 6000,
-                        "support_element_id": null, "support_kind": "column",
+                        "support_element_id": None, "support_kind": "column",
                         "restraint_class": "fixed", "support_reference": "Column at Grid B/2",
                         "source_reference": "D-03 / S-S-02, Grid B/2"
                     }
