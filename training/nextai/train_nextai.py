@@ -42,6 +42,15 @@ PHASE3_MINIMUM_RECORDS = PHASE3_TRAINING_PROFILE["data_collection"]["minimums_fo
 PHASE3_MINIMUM_PAIRED_GROUPS = PHASE3_TRAINING_PROFILE["data_collection"]["minimum_paired_reference_groups_per_split"]
 PHASE3_MINIMUM_PAIRED_GROUPS_BY_FAMILY = PHASE3_TRAINING_PROFILE["data_collection"]["minimum_paired_reference_groups_by_family_per_split"]
 
+# The 30k candidate has an independent contract, corpus and checkpoint policy.
+# Do not alter PHASE3_OPERATOR_STEPS: the active 6k safety guard remains separate.
+PHASE3_30000_CANDIDATE_PATH = Path(__file__).with_name("operator_phase3") / "phase3_training_30000_candidate.v1.json"
+PHASE3_30000_CANDIDATE = json.loads(PHASE3_30000_CANDIDATE_PATH.read_text(encoding="utf-8"))
+PHASE3_30000_CANDIDATE_STEPS = int(PHASE3_30000_CANDIDATE["model"]["planned_phase3_additional_steps"])
+PHASE3_30000_FIRST_WINDOW_STEPS = int(PHASE3_30000_CANDIDATE["quota_plan"]["desired_split"]["current_window_step_target"])
+PHASE3_30000_CUMULATIVE_TARGET = int(PHASE3_30000_CANDIDATE["model"]["target_cumulative_optimizer_step"])
+PHASE3_30000_STAGE_ORDER = tuple(stage["name"] for stage in PHASE3_30000_CANDIDATE["stages"])
+
 
 def phase2_resume_provenance(
     previous_config: dict[str, Any],
@@ -1053,7 +1062,7 @@ LEGACY_CURRICULUM_STAGES = (
     "engineering_disciplines",
     "integrated_projects",
 )
-CURRICULUM_STAGE_ORDER = PHASE2_STAGE_ORDER + PHASE3_STAGE_ORDER + LEGACY_CURRICULUM_STAGES
+CURRICULUM_STAGE_ORDER = PHASE2_STAGE_ORDER + PHASE3_STAGE_ORDER + PHASE3_30000_STAGE_ORDER + LEGACY_CURRICULUM_STAGES
 
 
 def curriculum_stage_for_record(row: dict[str, Any]) -> str:
@@ -1621,9 +1630,15 @@ def main() -> int:
     parser.add_argument("--phase3", action="store_true",
                         help="Run Phase 3 from actual native-execution traces; the four-host desktop gate remains mandatory.")
     parser.add_argument("--phase3-planning", action="store_true",
-                        help="Run Phase 3 from reviewed drawing-to-native-action-plan supervision, without claiming native execution.")
+                        help="Run the separate 6,000-step reviewed drawing-to-native-action-plan supervision path.")
     parser.add_argument("--source-planning-data-dir", type=Path,
-                        help="Original planning_supervision dataset used to prepare the multimodal SFT --data-dir.")
+                        help="Original 6k planning_supervision dataset used to prepare the multimodal SFT --data-dir.")
+    parser.add_argument("--phase3-30000-candidate", action="store_true",
+                        help="Run the separately validated 30,000-step candidate; requires its own corpus, SFT package and explicit launch approval.")
+    parser.add_argument("--source-candidate-data-dir", type=Path,
+                        help="Original 15,000-record/3,915-group candidate dataset used to prepare --data-dir.")
+    parser.add_argument("--authorize-30k-candidate-training", action="store_true",
+                        help="Explicitly authorize this 30k candidate training process after all external launch gates have passed.")
     parser.add_argument("--phase2-final-receipt", type=Path,
                         help="Verified Phase 2 10,000-step Kaggle receipt required to initialize a new Phase 3 run.")
     parser.add_argument("--native-acceptance-gate", type=Path,
@@ -1664,13 +1679,26 @@ def main() -> int:
     parser.add_argument("--save-merged-model", action="store_true",
                         help="Save a temporary merged 16-bit checkpoint for vision-projector Q8 export.")
     args = parser.parse_args()
-    if args.phase3 and args.phase3_planning:
-        parser.error("Choose either --phase3 (native execution evidence) or --phase3-planning (reviewed action plans), never both.")
-    is_phase3_run = bool(args.phase3 or args.phase3_planning)
+    selected_phase3_modes = sum(bool(value) for value in (
+        args.phase3, args.phase3_planning, args.phase3_30000_candidate
+    ))
+    if selected_phase3_modes > 1:
+        parser.error("Choose exactly one Phase 3 mode: native execution, 6k planning supervision, or 30k candidate planning supervision.")
+    is_phase3_run = bool(args.phase3 or args.phase3_planning or args.phase3_30000_candidate)
     if args.phase3_planning and args.source_planning_data_dir is None:
         parser.error("--phase3-planning requires --source-planning-data-dir.")
     if not args.phase3_planning and args.source_planning_data_dir is not None:
         parser.error("--source-planning-data-dir is only valid with --phase3-planning.")
+    if args.phase3_30000_candidate and args.source_candidate_data_dir is None:
+        parser.error("--phase3-30000-candidate requires --source-candidate-data-dir.")
+    if not args.phase3_30000_candidate and args.source_candidate_data_dir is not None:
+        parser.error("--source-candidate-data-dir is only valid with --phase3-30000-candidate.")
+    if args.phase3_30000_candidate and not args.authorize_30k_candidate_training:
+        parser.error("The 30k candidate is not authorized by dataset readiness; pass --authorize-30k-candidate-training only after every launch gate and explicit approval.")
+    if not args.phase3_30000_candidate and args.authorize_30k_candidate_training:
+        parser.error("--authorize-30k-candidate-training is only valid with --phase3-30000-candidate.")
+    if args.phase3_30000_candidate and (args.native_acceptance_gate is not None or args.multistorey_building_acceptance_gate is not None):
+        parser.error("The 30k planning-supervision candidate must not claim native desktop execution acceptance.")
     if args.phase3_planning and args.native_acceptance_gate is not None:
         parser.error("Planning-supervision training must not claim or require a native desktop acceptance gate.")
 
@@ -1683,12 +1711,17 @@ def main() -> int:
     phase2_manifest_sha256 = None
     phase3_manifest = None
     phase3_manifest_sha256 = None
-    phase3_profile_sha256 = hashlib.sha256(PHASE3_PROFILE_PATH.read_bytes()).hexdigest()
+    phase3_profile_sha256 = hashlib.sha256(
+        (PHASE3_30000_CANDIDATE_PATH if args.phase3_30000_candidate else PHASE3_PROFILE_PATH).read_bytes()
+    ).hexdigest()
     phase2_final_receipt = None
     phase2_final_receipt_sha256 = None
     phase2_final_steps_completed = None
     phase2_cumulative_steps_completed = None
     phase2_receipt_adapter_fingerprint = None
+    candidate_training_validation = None
+    candidate_source_manifest_sha256 = None
+    candidate_window_name = None
     native_connector_acceptance_gate = None
     native_connector_acceptance_gate_sha256 = None
     multistorey_building_acceptance_gate = None
@@ -1738,13 +1771,36 @@ def main() -> int:
         resume_previous_config
         and resume_previous_config.get("phase") == "operator_phase3_planning"
     )
+    is_phase3_30000_candidate_resume = bool(
+        resume_previous_config
+        and resume_previous_config.get("phase") == "operator_phase3_30000_candidate"
+    )
     if is_phase3_resume and not args.phase3:
         parser.error("A native-execution Phase 3 checkpoint can only be resumed with --phase3.")
     if is_phase3_planning_resume and not args.phase3_planning:
-        parser.error("A planning Phase 3 checkpoint can only be resumed with --phase3-planning.")
-    if is_phase3_run and args.initial_adapter is None and not (is_phase3_resume or is_phase3_planning_resume):
-        parser.error("Phase 3 requires the verified Phase 2 final adapter or a Phase 3 resume checkpoint.")
-    if is_phase3_run and args.phase2_final_receipt is None and not (is_phase3_resume or is_phase3_planning_resume):
+        parser.error("A 6k planning Phase 3 checkpoint can only be resumed with --phase3-planning.")
+    if is_phase3_30000_candidate_resume and not args.phase3_30000_candidate:
+        parser.error("A 30k candidate checkpoint can only be resumed with --phase3-30000-candidate.")
+    if args.phase3_30000_candidate and args.resume_from_checkpoint is None and is_phase3_30000_candidate_resume:
+        parser.error("A 30k candidate resume config requires --resume-from-checkpoint.")
+    if args.phase3_30000_candidate:
+        try:
+            from operator_phase3.phase3_30000_training_gate import validate_candidate_step_window
+            candidate_window_name = validate_candidate_step_window(
+                args.max_steps,
+                resume_checkpoint_step if args.resume_from_checkpoint is not None else None,
+            )
+        except (ImportError, ValueError) as exc:
+            parser.error(f"30k candidate checkpoint window rejected: {exc}")
+    elif is_phase3_30000_candidate_resume:
+        parser.error("A 30k candidate checkpoint cannot be resumed with another training mode.")
+    if is_phase3_run and args.initial_adapter is None and not (
+        is_phase3_resume or is_phase3_planning_resume or is_phase3_30000_candidate_resume
+    ):
+        parser.error("Phase 3 requires the verified Phase 2 final adapter or a same-run Phase 3 resume checkpoint.")
+    if is_phase3_run and args.phase2_final_receipt is None and not (
+        is_phase3_resume or is_phase3_planning_resume or is_phase3_30000_candidate_resume
+    ):
         parser.error("A new Phase 3 run requires --phase2-final-receipt from the completed 10,000-step Phase 2 run.")
     if args.phase3 and args.native_acceptance_gate is None:
         parser.error("Native-execution Phase 3 requires the four-host native desktop acceptance PASS report.")
@@ -1773,26 +1829,37 @@ def main() -> int:
     if is_phase3_run:
         if args.max_seq_length < 4096:
             parser.error("Phase 3 image-to-native operator training requires --max-seq-length of at least 4096.")
-        manifest_path = args.data_dir / "dataset_manifest.json"
-        if not manifest_path.is_file():
-            parser.error("Phase 3 requires a validated dataset_manifest.json.")
-        phase3_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        phase3_manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
         try:
-            if args.phase3_planning:
-                validate_operator_phase3_planning_manifest(
-                    phase3_manifest,
-                    data_dir=args.data_dir,
-                    source_data_dir=args.source_planning_data_dir,
-                    max_steps=args.max_steps,
+            if args.phase3_30000_candidate:
+                from operator_phase3.phase3_30000_training_gate import validate_candidate_training_inputs
+                candidate_training_validation = validate_candidate_training_inputs(
+                    args.data_dir,
+                    args.source_candidate_data_dir,
                 )
+                manifest_path = args.data_dir / "candidate_sft_manifest.json"
+                phase3_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                phase3_manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+                candidate_source_manifest_sha256 = candidate_training_validation["source_candidate_manifest_sha256"]
             else:
-                validate_operator_phase3_manifest(
-                    phase3_manifest,
-                    data_dir=args.data_dir,
-                    max_steps=args.max_steps,
-                )
-            if is_phase3_resume or is_phase3_planning_resume:
+                manifest_path = args.data_dir / "dataset_manifest.json"
+                if not manifest_path.is_file():
+                    raise FileNotFoundError("Phase 3 requires a validated dataset manifest.")
+                phase3_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                phase3_manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+                if args.phase3_planning:
+                    validate_operator_phase3_planning_manifest(
+                        phase3_manifest,
+                        data_dir=args.data_dir,
+                        source_data_dir=args.source_planning_data_dir,
+                        max_steps=args.max_steps,
+                    )
+                else:
+                    validate_operator_phase3_manifest(
+                        phase3_manifest,
+                        data_dir=args.data_dir,
+                        max_steps=args.max_steps,
+                    )
+            if is_phase3_resume or is_phase3_planning_resume or is_phase3_30000_candidate_resume:
                 previous_phase3_manifest = str(resume_previous_config.get("phase3_dataset_manifest_sha256") or "")
                 previous_profile = str(resume_previous_config.get("phase3_profile_sha256") or "")
                 if previous_phase3_manifest != phase3_manifest_sha256:
@@ -1809,8 +1876,16 @@ def main() -> int:
                 )
                 if args.phase3 and previous_building_gate_sha256 != multistorey_building_acceptance_gate_sha256:
                     raise ValueError("Phase 3 resume multi-storey building acceptance gate differs from the original verified run.")
-                if args.phase3_planning and (previous_gate_sha256 or previous_building_gate_sha256):
+                if (args.phase3_planning or args.phase3_30000_candidate) and (previous_gate_sha256 or previous_building_gate_sha256):
                     raise ValueError("Planning-supervision resume must not carry native desktop or multi-storey building acceptance gate claims.")
+                if args.phase3_30000_candidate:
+                    if resume_previous_config.get("phase3_candidate_source_manifest_sha256") != candidate_source_manifest_sha256:
+                        raise ValueError("30k candidate resume source dataset manifest fingerprint differs from the original run.")
+                    if resume_previous_config.get("phase3_candidate_training_authorized") is not True:
+                        raise ValueError("30k candidate checkpoint is missing its explicit launch-authorization record.")
+                    prior_smoke = resume_previous_config.get("phase3_multimodal_smoke_test")
+                    if resume_previous_config.get("phase3_multimodal_smoke_test_status") != "PASS" or not isinstance(prior_smoke, dict) or prior_smoke.get("status") != "PASS":
+                        raise ValueError("30k candidate resume is missing the original image-conditioned no-optimizer smoke PASS.")
                 initial_adapter_fingerprint = resume_previous_config.get("phase2_final_adapter_fingerprint")
                 phase2_final_steps_completed = int(resume_previous_config.get("phase2_final_steps_completed", 0))
                 phase2_cumulative_steps_completed = int(resume_previous_config.get("phase2_cumulative_steps_completed", 0))
@@ -2084,15 +2159,40 @@ def main() -> int:
             state_data = json.loads(state_path.read_text(encoding="utf-8"))
             starting_global_step = int(state_data.get("global_step", 0))
     is_phase2_run = (not is_phase3_run) and (args.initial_adapter is not None or is_phase2_resume)
-    phase3_phase_name = "operator_phase3_planning" if args.phase3_planning else "operator_phase3"
-    phase3_resume = is_phase3_resume or is_phase3_planning_resume
+    phase3_phase_name = (
+        "operator_phase3_30000_candidate" if args.phase3_30000_candidate
+        else ("operator_phase3_planning" if args.phase3_planning else "operator_phase3")
+    )
+    phase3_training_mode_name = (
+        "candidate_30000_planning_supervision" if args.phase3_30000_candidate
+        else ("planning_supervision" if args.phase3_planning else ("native_execution_trace" if args.phase3 else None))
+    )
+    phase3_resume = is_phase3_resume or is_phase3_planning_resume or is_phase3_30000_candidate_resume
+    candidate_resume_smoke = (
+        resume_previous_config.get("phase3_multimodal_smoke_test")
+        if is_phase3_30000_candidate_resume else None
+    )
     run_config = {
         "base_model": args.base_model,
         "phase": phase3_phase_name if is_phase3_run else ("operator_phase2" if is_phase2_run else "base_or_legacy_training"),
-        "phase3_training_mode": "planning_supervision" if args.phase3_planning else ("native_execution_trace" if args.phase3 else None),
-        "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if is_phase3_run else None,
+        "phase3_training_mode": phase3_training_mode_name,
+        "phase3_optimizer_steps_target": (
+            PHASE3_30000_CANDIDATE_STEPS if args.phase3_30000_candidate
+            else (PHASE3_OPERATOR_STEPS if is_phase3_run else None)
+        ),
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if is_phase3_run else None,
         "phase3_profile_sha256": phase3_profile_sha256 if is_phase3_run else None,
+        "phase3_candidate_source_manifest_sha256": candidate_source_manifest_sha256 if args.phase3_30000_candidate else None,
+        "phase3_candidate_sft_manifest_sha256": phase3_manifest_sha256 if args.phase3_30000_candidate else None,
+        "phase3_candidate_training_authorized": True if args.phase3_30000_candidate else None,
+        "phase3_candidate_window": candidate_window_name if args.phase3_30000_candidate else None,
+        "phase3_candidate_window_target_global_step": args.max_steps if args.phase3_30000_candidate else None,
+        "phase3_candidate_total_optimizer_steps_target": PHASE3_30000_CANDIDATE_STEPS if args.phase3_30000_candidate else None,
+        "phase3_candidate_cumulative_optimizer_steps_target": (
+            (phase2_cumulative_steps_completed or 0) + args.max_steps
+            if args.phase3_30000_candidate else None
+        ),
+        "phase3_candidate_final_cumulative_step_target": PHASE3_30000_CUMULATIVE_TARGET if args.phase3_30000_candidate else None,
         "native_connector_acceptance_gate_sha256": native_connector_acceptance_gate_sha256 if args.phase3 else None,
         "multistorey_building_acceptance_gate_sha256": (
             multistorey_building_acceptance_gate_sha256 if args.phase3 else None
@@ -2108,8 +2208,12 @@ def main() -> int:
         "phase3_source_planning_manifest_sha256": (
             phase3_manifest.get("source_dataset_manifest_sha256") if args.phase3_planning else None
         ),
-        "phase3_native_execution_evidence_claimed": False if args.phase3_planning else None,
-        "phase3_multimodal_smoke_test_status": "PENDING" if is_phase3_run else None,
+        "phase3_native_execution_evidence_claimed": False if (args.phase3_planning or args.phase3_30000_candidate) else None,
+        "phase3_multimodal_smoke_test_status": (
+            "PASS" if is_phase3_30000_candidate_resume else ("PENDING" if is_phase3_run else None)
+        ),
+        "phase3_multimodal_smoke_test": candidate_resume_smoke,
+        "phase3_multimodal_smoke_test_carried_forward": True if is_phase3_30000_candidate_resume else False,
         "phase3_multimodal_smoke_test_optimizer_steps_added": 0 if is_phase3_run else None,
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if is_phase3_run else None,
         "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if is_phase3_run else None,
@@ -2212,12 +2316,19 @@ def main() -> int:
     )
     phase3_multimodal_smoke_test = None
     if is_phase3_run:
-        # Use the actual Phase 3 image/tool dataset and multimodal collator.
-        # This performs forward/backward only: no optimizer is created or stepped,
-        # and Trainer global_step must remain zero before the exact 6,000 updates.
-        phase3_multimodal_smoke_test = run_phase3_multimodal_smoke_test(trainer, torch)
-        run_config["phase3_multimodal_smoke_test_status"] = "PASS"
-        run_config["phase3_multimodal_smoke_test"] = phase3_multimodal_smoke_test
+        if is_phase3_30000_candidate_resume:
+            # The original 20k-window image-conditioned smoke was already run
+            # before optimizer step 1. Carry that receipt forward; never try to
+            # reset a resumed Trainer or claim a second no-optimizer smoke PASS.
+            phase3_multimodal_smoke_test = candidate_resume_smoke
+            run_config["phase3_multimodal_smoke_test_status"] = "PASS"
+            run_config["phase3_multimodal_smoke_test_carried_forward"] = True
+        else:
+            # Use the actual Phase 3 image/tool dataset and multimodal collator.
+            # This performs forward/backward only: no optimizer is created or stepped.
+            phase3_multimodal_smoke_test = run_phase3_multimodal_smoke_test(trainer, torch)
+            run_config["phase3_multimodal_smoke_test_status"] = "PASS"
+            run_config["phase3_multimodal_smoke_test"] = phase3_multimodal_smoke_test
         (output / "training_config.json").write_text(
             json.dumps(run_config, indent=2, ensure_ascii=False) + "\\n",
             encoding="utf-8",
@@ -2276,15 +2387,29 @@ def main() -> int:
     result = {
         "base_model": args.base_model,
         "phase": phase3_phase_name if is_phase3_run else ("operator_phase2" if is_phase2_run else "base_or_legacy_training"),
-        "phase3_training_mode": "planning_supervision" if args.phase3_planning else ("native_execution_trace" if args.phase3 else None),
+        "phase3_training_mode": phase3_training_mode_name,
         "phase3_optimizer_steps_completed": int(trainer.state.global_step) if is_phase3_run else None,
-        "phase3_optimizer_steps_target": PHASE3_OPERATOR_STEPS if is_phase3_run else None,
+        "phase3_optimizer_steps_target": (
+            PHASE3_30000_CANDIDATE_STEPS if args.phase3_30000_candidate
+            else (PHASE3_OPERATOR_STEPS if is_phase3_run else None)
+        ),
         "phase3_dataset_manifest_sha256": phase3_manifest_sha256 if is_phase3_run else None,
         "phase3_profile_sha256": phase3_profile_sha256 if is_phase3_run else None,
         "phase3_source_planning_manifest_sha256": (
             phase3_manifest.get("source_dataset_manifest_sha256") if args.phase3_planning else None
         ),
-        "phase3_native_execution_evidence_claimed": False if args.phase3_planning else None,
+        "phase3_candidate_source_manifest_sha256": candidate_source_manifest_sha256 if args.phase3_30000_candidate else None,
+        "phase3_candidate_sft_manifest_sha256": phase3_manifest_sha256 if args.phase3_30000_candidate else None,
+        "phase3_candidate_training_authorized": True if args.phase3_30000_candidate else None,
+        "phase3_candidate_window": candidate_window_name if args.phase3_30000_candidate else None,
+        "phase3_candidate_optimizer_steps_completed": int(trainer.state.global_step) if args.phase3_30000_candidate else None,
+        "phase3_candidate_optimizer_steps_target": PHASE3_30000_CANDIDATE_STEPS if args.phase3_30000_candidate else None,
+        "phase3_candidate_cumulative_optimizer_steps_completed": (
+            int(phase2_cumulative_steps_completed or 0) + int(trainer.state.global_step)
+            if args.phase3_30000_candidate else None
+        ),
+        "phase3_candidate_final_cumulative_step_target": PHASE3_30000_CUMULATIVE_TARGET if args.phase3_30000_candidate else None,
+        "phase3_native_execution_evidence_claimed": False if (args.phase3_planning or args.phase3_30000_candidate) else None,
         "native_connector_acceptance_gate_sha256": native_connector_acceptance_gate_sha256 if args.phase3 else None,
         "native_connector_acceptance_gate_schema_version": (
             native_connector_acceptance_gate.get("schema_version")
@@ -2301,6 +2426,9 @@ def main() -> int:
         "phase3_multimodal_smoke_test_status": (
             phase3_multimodal_smoke_test.get("status")
             if phase3_multimodal_smoke_test else None
+        ),
+        "phase3_multimodal_smoke_test_carried_forward": (
+            True if (args.phase3_30000_candidate and is_phase3_30000_candidate_resume) else False
         ),
         "phase2_final_adapter_fingerprint": initial_adapter_fingerprint if is_phase3_run else None,
         "phase2_final_receipt_sha256": phase2_final_receipt_sha256 if is_phase3_run else None,
@@ -2322,7 +2450,14 @@ def main() -> int:
         "phase2_resume_optimizer_state_restored": is_phase2_resume,
         "initial_adapter_fingerprint": initial_adapter_fingerprint,
         "phase2_dataset_manifest": str(args.data_dir / "dataset_manifest.json") if is_phase2_run else None,
-        "phase3_dataset_manifest": str(args.data_dir / "dataset_manifest.json") if is_phase3_run else None,
+        "phase3_dataset_manifest": (
+            str(args.data_dir / ("candidate_sft_manifest.json" if args.phase3_30000_candidate else "dataset_manifest.json"))
+            if is_phase3_run else None
+        ),
+        "phase3_candidate_source_manifest": (
+            str(args.source_candidate_data_dir / "candidate_dataset_manifest.json")
+            if args.phase3_30000_candidate else None
+        ),
         "global_step": int(trainer.state.global_step),
         "optimizer_steps_completed": int(trainer.state.global_step),
         "method": "LoRA SFT with Unsloth-managed precision",

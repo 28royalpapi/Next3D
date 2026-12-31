@@ -61,6 +61,7 @@ jobs:
         run: |
           python -m py_compile \
             training/nextai/train_nextai.py \
+            training/nextai/operator_phase3/phase3_30000_training_gate.py \
             training/nextai/operator_phase3/validate_action_plan_dataset.py \
             training/nextai/operator_phase3/prepare_action_plan_sft.py \
             training/nextai/operator_phase3/build_action_plan_dataset_manifest.py \
@@ -108,6 +109,10 @@ jobs:
           python -m unittest discover \
             -s tests/nextai \
             -p "test_phase3_30000_candidate_sft.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_30000_training_mode.py" \
             -v
           python -m unittest discover \
             -s tests/nextai \
