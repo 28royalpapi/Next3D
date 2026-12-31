@@ -316,5 +316,53 @@ class Phase3ThirtyThousandCandidateDatasetTests(unittest.TestCase):
             _validate_edit_recovery(record)
 
 
+
+    def test_plumbing_pipe_diameter_and_drainage_slope_must_be_sourced_or_clarified(self):
+        record = {
+            "record_id": "PLUMB-PIPE-001",
+            "planning_disposition": {
+                "status": "actions_proposed",
+                "mutation_permitted": True,
+                "clarification_questions": [],
+            },
+            "proposed_actions": [{"action_id": "A1"}],
+            "family_payload": {
+                "system_inventory": [{
+                    "component_id": "PIPE-01",
+                    "component_type": "sanitary_drainage",
+                    "element_kind": "pipe_segment",
+                    "level_id": "GF",
+                    "source_sheet_id": "P-101",
+                    "source_location": "bathroom branch to stack",
+                    "system_id": "SAN-01",
+                    "design_parameters": [{
+                        "name": "diameter", "status": "source_confirmed",
+                        "value": 110, "units": "mm",
+                        "source_sheet_id": "P-101", "source_location": "pipe schedule row 4",
+                        "source_reference": "Approved plumbing pipe schedule",
+                        "source_sha256": "a" * 64,
+                    }],
+                }],
+                "system_connections": [],
+                "covered_system_types": ["sanitary_drainage"],
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "lacks explicit diameter/slope parameter state"):
+            _validate_system_graph(record, {"sanitary_drainage"}, "plumbing")
+
+        question = "Confirm the designed drainage gradient for PIPE-01 from the approved plumbing specification."
+        record["planning_disposition"] = {
+            "status": "requires_clarification",
+            "mutation_permitted": False,
+            "clarification_questions": [question],
+        }
+        record["proposed_actions"] = []
+        record["family_payload"]["system_inventory"][0]["design_parameters"].append({
+            "name": "slope", "status": "requires_clarification",
+            "value": None, "clarification_question": question,
+        })
+        covered = _validate_system_graph(record, {"sanitary_drainage"}, "plumbing")
+        self.assertEqual(covered, {"sanitary_drainage"})
+
 if __name__ == "__main__":
     unittest.main()
