@@ -793,6 +793,7 @@
         "bar_mark",
         "bar_diameter_mm",
         "spacing_mm",
+        "quantity",
         "link_type",
         "zone"
       ],
@@ -808,6 +809,10 @@
         "spacing_mm": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1
         },
         "link_type": {
           "enum": [
