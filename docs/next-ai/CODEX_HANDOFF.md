@@ -976,3 +976,12 @@ No GPU quota was consumed by these code changes. No 30k training was submitted. 
 - After creating a detail, the adapter reads the returned native view sets and compares each host/mark group against the read-only steel list by diameter, count and exact native bar IDs. The command is blocked from the generic multi-command script batch path so this read-back cannot be bypassed.
 - This increment draws details from existing reinforcement only. It does not create bars, calculate or size reinforcement, approve a code check, or perform save/close/reopen. The full external-calculation-result-to-`reinforce`/`rebar` mapping and real BIMCraft GUI acceptance remain outstanding.
 
+
+
+## Addendum — BIMCraft reviewed external-result to native reinforcement proposal compiler
+
+- Added a separate sidecar-driven compiler for the first BIMCraft native reinforcement subset: a simple rectangular beam with exactly one full-member longitudinal top group, one full-member longitudinal bottom group and one uniform closed stirrup group.
+- The compiler reruns request/result/transmission validation, binds the layout to exact provider run and source/result hashes, verifies the independently reviewed sidecar hash, and binds the target to an immutable BIMCraft model/document manifest and member-geometry fingerprint.
+- It mirrors BIMCraft's pinned beam geometry rules to check row spacing from beam width, cover, stirrup and main-bar diameters; uniform stirrup station count and maximum pitch; straight bar cut lengths; and rectangular stirrup perimeter length. The output only proposes BIMCraft's reinforce command. It never calculates member resistance or authorizes/execut es a native mutation.
+- Every external bar mark must map once to a BBS row and native reinforcement layer. Segmented support/span bars, cantilevers, bent/hooked bars, distribution/skin reinforcement, non-uniform end stirrups and all non-beam members are rejected by this first compiler.
+- The proposal requires native reinforcement-detail creation plus read-only steel-list comparison and rollback on any mismatch. C# reinforce execution, actual BIMCraft live model extraction, installed GUI verification and save/close/reopen acceptance remain open.
