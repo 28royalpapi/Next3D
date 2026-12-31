@@ -180,7 +180,7 @@ def validate_candidate_contract(
         _fail("candidate implementation-readiness declaration omits a required workstream")
     missing_work = [
         name for name in sorted(required_unfinished)
-        if str(candidate_readiness[name]).startswith("NOT_YET") is False
+        if str(candidate_readiness[name]).startswith("NOT_YET")
     ]
     # Keep the receipt explicit: the validator does not silently promote readiness.
     structural = candidate.get("structural_coverage") or {}
