@@ -683,6 +683,9 @@ def verify_candidate_sft_manifest(output_root: Path) -> dict[str, Any]:
             except (KeyError, json.JSONDecodeError):
                 _fail(rid + ": assistant SFT completion must be valid JSON")
             family = row["task_family"]
+            disposition = completion.get("planning_disposition") or {}
+            if disposition.get("mutation_permitted") is not False:
+                _fail(rid + ": SFT planning completion must never authorize native mutation")
             if family == "structural_calculation_request_building":
                 structural_request_rows += 1
                 if completion.get("external_submission_status") != "NOT_SUBMITTED_PLANNING_ONLY":
