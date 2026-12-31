@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -18,26 +19,71 @@ from structural_reinforcement_selector import (
 )
 
 
-def method_evidence(**overrides):
-    evidence = {
-        "admission_status": "verified",
-        "independent_review_status": "approved",
-        "code_profile_id": "project-selected-code-profile",
-        "standard_title": "Project-selected concrete design standard",
-        "edition": "project-selected edition",
-        "method_clause_reference": "reviewed method clause",
-        "source_reference": "licensed project source copy",
-        "source_sha256": hashlib.sha256(b"reviewed source document").hexdigest(),
-        "minimum_bar_spacing_mm": 100,
-        "maximum_bar_spacing_mm": 400,
-        "maximum_steel_area_mm2_per_m": 2500,
-        "minimum_clear_spacing_mm": 25,
-        "maximum_longitudinal_bar_spacing_mm": 200,
-        "minimum_longitudinal_bar_count": 4,
-        "maximum_longitudinal_steel_area_mm2": 6000,
+def canonical_sha256(value: dict) -> str:
+    payload = json.dumps(
+        value, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def method_evidence(member_family="column", **overrides):
+    source_hash = overrides.pop(
+        "source_sha256",
+        hashlib.sha256(b"reviewed source document").hexdigest(),
+    )
+    admission_status = overrides.pop("admission_status", "verified")
+    limits = {
+        "minimum_bar_spacing_mm": (100, "mm"),
+        "maximum_bar_spacing_mm": (400, "mm"),
+        "maximum_steel_area_mm2_per_m": (2500, "mm2/m"),
+        "minimum_clear_spacing_mm": (25, "mm"),
+        "maximum_longitudinal_bar_spacing_mm": (200, "mm"),
+        "minimum_longitudinal_bar_count": (4, "count"),
+        "maximum_longitudinal_steel_area_mm2": (6000, "mm2"),
     }
-    evidence.update(overrides)
-    return evidence
+    for key, value in overrides.items():
+        if key not in limits:
+            raise AssertionError("Unknown test method limit: " + key)
+        limits[key] = (value, limits[key][1])
+    pack = {
+        "schema_version": "nextai.structural-calculation-method-pack.v1",
+        "method_pack_id": "test-verified-method-pack",
+        "admission_status": admission_status,
+        "member_family": member_family,
+        "code_basis": {
+            "code_profile_id": "project-selected-code-profile",
+            "standard_title": "Project-selected concrete design standard",
+            "edition": "project-selected edition",
+        },
+        "source_documents": [{
+            "source_document_id": "STD-01",
+            "title": "Test fixture only",
+            "edition": "test edition",
+            "publisher": "Test publisher",
+            "source_reference": "licensed/test source",
+            "source_sha256": source_hash,
+        }],
+        "method_references": [{
+            "method_reference_id": "REF-01",
+            "source_document_id": "STD-01",
+            "clause": "test clause 1",
+        }],
+        "independent_review": {"approval_status": "approved"},
+    }
+    return {
+        "method_pack": pack,
+        "method_pack_sha256": canonical_sha256(pack),
+        "applied_detailing_limits": {
+            key: {
+                "value": value,
+                "unit": unit,
+                "source_document_id": "STD-01",
+                "method_reference_id": "REF-01",
+            }
+            for key, (value, unit) in limits.items()
+        },
+    }
 
 
 class StructuralReinforcementSelectorTests(unittest.TestCase):
@@ -47,10 +93,11 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
 
     def test_distributed_steel_recalculates_quantity_and_spacing_for_selected_diameter(self):
         common = {
+            "member_family": "solid_slab",
             "required_area_mm2_per_m": 600,
             "zone_width_mm": 4000,
             "edge_offset_mm": 100,
-            "method_evidence": method_evidence(),
+            "method_evidence": method_evidence("solid_slab"),
         }
         selected_16 = select_distributed_reinforcement(
             selected_bar_diameter_mm=16, **common
@@ -68,17 +115,19 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
     def test_distributed_selection_rejects_spacing_below_method_minimum(self):
         with self.assertRaisesRegex(ReinforcementSelectionError, "minimum spacing"):
             select_distributed_reinforcement(
+                member_family="solid_slab",
                 required_area_mm2_per_m=6000,
                 selected_bar_diameter_mm=16,
                 zone_width_mm=4000,
                 edge_offset_mm=100,
-                method_evidence=method_evidence(),
+                method_evidence=method_evidence("solid_slab"),
             )
 
     def test_distributed_selection_requires_verified_method_pack(self):
-        evidence = method_evidence(admission_status="draft")
+        evidence = method_evidence("solid_slab", admission_status="draft")
         with self.assertRaisesRegex(ReinforcementSelectionError, "verified code-method pack"):
             select_distributed_reinforcement(
+                member_family="solid_slab",
                 required_area_mm2_per_m=600,
                 selected_bar_diameter_mm=16,
                 zone_width_mm=4000,
@@ -93,7 +142,7 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
             "section_depth_mm": 400,
             "nominal_cover_mm": 25,
             "tie_diameter_mm": 8,
-            "method_evidence": method_evidence(),
+            "method_evidence": method_evidence("column"),
         }
         selected_16 = select_column_perimeter_reinforcement(
             selected_bar_diameter_mm=16, **common
@@ -109,10 +158,7 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
         self.assertGreater(selected_12["bar_quantity"], selected_16["bar_quantity"])
 
     def test_column_selection_rejects_cage_that_cannot_fit_clear_spacing(self):
-        evidence = method_evidence(
-            minimum_clear_spacing_mm=120,
-            maximum_longitudinal_bar_spacing_mm=200,
-        )
+        evidence = method_evidence("column", minimum_clear_spacing_mm=120)
         with self.assertRaisesRegex(ReinforcementSelectionError, "minimum clear spacing"):
             select_column_perimeter_reinforcement(
                 required_area_mm2=1600,
@@ -125,7 +171,7 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
             )
 
     def test_column_selection_enforces_method_pack_maximum_steel_area(self):
-        evidence = method_evidence(maximum_longitudinal_steel_area_mm2=1700)
+        evidence = method_evidence("column", maximum_longitudinal_steel_area_mm2=1700)
         with self.assertRaisesRegex(ReinforcementSelectionError, "exceeds the method-pack maximum"):
             select_column_perimeter_reinforcement(
                 required_area_mm2=1600,
@@ -138,8 +184,22 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
             )
 
     def test_method_evidence_hash_is_mandatory(self):
-        evidence = method_evidence(source_sha256="not-a-hash")
-        with self.assertRaisesRegex(ReinforcementSelectionError, "source SHA-256"):
+        evidence = method_evidence("column", source_sha256="not-a-hash")
+        with self.assertRaisesRegex(ReinforcementSelectionError, "source document hash is invalid"):
+            select_column_perimeter_reinforcement(
+                required_area_mm2=1600,
+                selected_bar_diameter_mm=16,
+                section_width_mm=300,
+                section_depth_mm=400,
+                nominal_cover_mm=25,
+                tie_diameter_mm=8,
+                method_evidence=evidence,
+            )
+
+    def test_applied_spacing_limit_must_resolve_to_pack_source_and_clause(self):
+        evidence = method_evidence("column")
+        evidence["applied_detailing_limits"]["minimum_clear_spacing_mm"]["method_reference_id"] = "UNKNOWN"
+        with self.assertRaisesRegex(ReinforcementSelectionError, "does not resolve"):
             select_column_perimeter_reinforcement(
                 required_area_mm2=1600,
                 selected_bar_diameter_mm=16,
