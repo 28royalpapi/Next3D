@@ -601,8 +601,14 @@ def verify_candidate_sft_manifest(output_root: Path) -> dict[str, Any]:
     host_counts = {split: Counter() for split in SPLITS}
     split_counts = {split: 0 for split in SPLITS}
     group_split: dict[str, str] = {}
+    group_rows: dict[str, list[dict[str, Any]]] = {}
     asset_split: dict[str, str] = {}
     observed_assets: set[str] = set()
+    candidate_contract = _read_json(CANDIDATE_PATH)
+    expected_group_hosts = {
+        family: set(hosts)
+        for family, hosts in candidate_contract["data_coverage"]["reference_group_family_hosts"].items()
+    }
     structural_request_rows = 0
     structural_detail_rows = 0
     for split in SPLITS:
@@ -627,6 +633,18 @@ def verify_candidate_sft_manifest(output_root: Path) -> dict[str, Any]:
             prior = group_split.setdefault(group, split)
             if prior != split:
                 _fail("SFT reference group leaked across splits: " + str(group))
+            host_scope = row.get("host_scope")
+            if not isinstance(host_scope, list) or len(host_scope) != 1 or host_scope[0] not in HOSTS:
+                _fail(rid + ": SFT row must identify exactly one native host")
+            group_rows.setdefault(group, []).append({
+                "split": split,
+                "family": row.get("reference_group_family"),
+                "task_family": row.get("task_family"),
+                "host": host_scope[0],
+                "source_bundle_sha256": row.get("source_bundle_sha256"),
+                "requirements_sha256": row.get("confirmed_requirements_sha256"),
+                "reference_image_hashes": [],
+            })
             images = row.get("images")
             metadata = row.get("image_metadata")
             roles = row.get("image_roles")
@@ -651,6 +669,11 @@ def verify_candidate_sft_manifest(output_root: Path) -> dict[str, Any]:
                 if not image_path.is_file() or sha256_file(image_path) != item.get("sha256"):
                     _fail(rid + ": SFT image content missing or hash mismatch")
                 digest = item["sha256"]
+                if item.get("role") == "reference_drawing_sheet":
+                    group_rows[group][-1]["reference_image_hashes"].append(digest)
+                elif item.get("role") == "host_specific_ui_observation":
+                    if item.get("host") != host_scope[0]:
+                        _fail(rid + ": host-specific UI image was captured for a different host")
                 prior_asset_split = asset_split.setdefault(digest, split)
                 if prior_asset_split != split:
                     _fail("SFT image asset leaked across splits: " + digest)
@@ -685,6 +708,24 @@ def verify_candidate_sft_manifest(output_root: Path) -> dict[str, Any]:
             family_counts[split][family] += 1
             host_counts[split][row["host_scope"][0]] += 1
 
+    for group_id, members in group_rows.items():
+        family = members[0]["task_family"]
+        expected_hosts = expected_group_hosts.get(family)
+        observed_hosts = {member["host"] for member in members}
+        if expected_hosts is None or observed_hosts != expected_hosts or len(members) != len(expected_hosts):
+            _fail("SFT paired reference group has an incomplete or duplicate host set: " + group_id)
+        identities = {
+            (
+                member["family"],
+                member["task_family"],
+                member["source_bundle_sha256"],
+                member["requirements_sha256"],
+                tuple(sorted(member["reference_image_hashes"])),
+            )
+            for member in members
+        }
+        if len(identities) != 1:
+            _fail("SFT paired group host records disagree on shared source bundle/requirements: " + group_id)
     if split_counts != manifest["split_record_counts"]:
         _fail("SFT split record counts differ from manifest")
     if len(observed_assets) != manifest["image_asset_count"]:
