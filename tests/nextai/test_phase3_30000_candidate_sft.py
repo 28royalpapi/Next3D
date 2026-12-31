@@ -18,6 +18,7 @@ from prepare_phase3_30000_candidate_sft import (
     build_candidate_completion,
     build_candidate_prompt,
     prepare_candidate_sft,
+    _validate_sft_row_safety,
 )
 
 
@@ -189,6 +190,40 @@ class Phase3ThirtyThousandCandidateSftTests(unittest.TestCase):
         prompt = build_candidate_prompt(record)
         self.assertIn("Mechanical part/assembly machining geometry is in AutoCAD and FreeCAD only", prompt)
         self.assertIn("controlled_mechanical_part_seed", prompt)
+
+    def test_structural_sft_family_flags_and_completion_boundaries_cannot_be_mislabeled(self):
+        request = record_fixture("structural_calculation_request_building")
+        request_row = {
+            "record_id": request["record_id"],
+            "task_family": request["task_family"],
+            "structural_request_only": True,
+            "structural_detailing_proposal_only": False,
+        }
+        _validate_sft_row_safety(request_row, json.loads(build_candidate_completion(request)))
+        request_row["structural_request_only"] = False
+        with self.assertRaisesRegex(ValueError, "structural_request_only flag must match"):
+            _validate_sft_row_safety(request_row, json.loads(build_candidate_completion(request)))
+
+        detail = record_fixture("structural_detailing_building")
+        detail_row = {
+            "record_id": detail["record_id"],
+            "task_family": detail["task_family"],
+            "structural_request_only": False,
+            "structural_detailing_proposal_only": True,
+        }
+        _validate_sft_row_safety(detail_row, json.loads(build_candidate_completion(detail)))
+        detail_row["structural_detailing_proposal_only"] = False
+        with self.assertRaisesRegex(ValueError, "structural_detailing_proposal_only flag must match"):
+            _validate_sft_row_safety(detail_row, json.loads(build_candidate_completion(detail)))
+
+        ordinary = record_fixture("architectural_building")
+        ordinary_row = {
+            "record_id": ordinary["record_id"],
+            "task_family": ordinary["task_family"],
+            "structural_request_only": False,
+            "structural_detailing_proposal_only": False,
+        }
+        _validate_sft_row_safety(ordinary_row, json.loads(build_candidate_completion(ordinary)))
 
     def test_sft_manifest_schema_is_valid_and_forbids_kaggle_authorization(self):
         schema = json.loads(OUTPUT_MANIFEST_SCHEMA.read_text(encoding="utf-8"))
