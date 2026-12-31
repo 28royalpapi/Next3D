@@ -63,11 +63,13 @@ def validate_candidate_step_window(
         if max_steps != first_window:
             raise ValueError("an interrupted first-window checkpoint must resume to the same 20,000-step target")
         return "resume_first_window_to_20000"
-    if resume_checkpoint_step == first_window:
+    if first_window <= resume_checkpoint_step < total:
         if max_steps != total:
-            raise ValueError("the January 2 continuation must target global_step 30,000, not add 10,000 to a fresh counter")
-        return "second_window_resume_to_30000"
-    raise ValueError("candidate resume checkpoint is beyond the permitted 20,000-step handoff point")
+            raise ValueError("the second quota window must resume to absolute global_step 30,000")
+        if resume_checkpoint_step == first_window:
+            return "second_window_resume_to_30000"
+        return "resume_second_window_to_30000"
+    raise ValueError("candidate resume checkpoint must be below the absolute 30,000-step target")
 
 
 def validate_candidate_training_inputs(sft_data_dir: Path, source_data_dir: Path) -> dict[str, Any]:
@@ -143,4 +145,128 @@ def validate_candidate_training_inputs(sft_data_dir: Path, source_data_dir: Path
         "sft_manifest_receipt": sft_receipt,
         "candidate_training_authorized_by_dataset": False,
         "kaggle_submission_allowed_by_dataset": False,
+    }
+
+
+CHECKPOINT_RECEIPT_NAME = "nextai_candidate_checkpoint_receipt.json"
+CHECKPOINT_RECEIPT_SHA_NAME = "nextai_candidate_checkpoint_receipt.sha256"
+
+
+def _checkpoint_files(checkpoint_dir: Path) -> dict[str, str]:
+    root = checkpoint_dir.resolve()
+    files: dict[str, str] = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink():
+            _fail("checkpoint contains a symbolic link; refusing an ambiguous resume package")
+        if not path.is_file() or path.name in {CHECKPOINT_RECEIPT_NAME, CHECKPOINT_RECEIPT_SHA_NAME}:
+            continue
+        relative = path.relative_to(root).as_posix()
+        files[relative] = _sha256(path)
+    required = {"trainer_state.json", "optimizer.pt", "scheduler.pt", "adapter_config.json"}
+    missing = sorted(required - set(files))
+    if missing:
+        _fail("checkpoint is missing required Trainer/optimizer/scheduler/adapter state: " + ", ".join(missing))
+    if not any(name in files for name in ("adapter_model.safetensors", "adapter_model.bin")):
+        _fail("checkpoint is missing its trainable adapter weights")
+    if not any(Path(name).name.startswith("rng_state") and Path(name).suffix in {".pth", ".pt"} for name in files):
+        _fail("checkpoint is missing the Trainer RNG state")
+    state = _read_json(root / "trainer_state.json")
+    step = int(state.get("global_step", 0))
+    if step < 1 or root.name != f"checkpoint-{step}":
+        _fail("checkpoint directory name and trainer_state.json global_step do not match")
+    return files
+
+
+def _checkpoint_tree_digest(files: dict[str, str]) -> str:
+    encoded = "\\n".join(f"{name}\\0{digest}" for name, digest in sorted(files.items())).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def write_candidate_checkpoint_receipt(
+    checkpoint_dir: Path,
+    *,
+    source_candidate_manifest_sha256: str,
+    candidate_sft_manifest_sha256: str,
+    candidate_profile_sha256: str,
+) -> dict[str, Any]:
+    """Write a hash-bound receipt for model, optimizer, scheduler, RNG and Trainer state."""
+    root = checkpoint_dir.resolve()
+    files = _checkpoint_files(root)
+    state = _read_json(root / "trainer_state.json")
+    payload = {
+        "schema_version": "nextai.phase3.30000.checkpoint-receipt.v1",
+        "status": "PASS",
+        "global_step": int(state["global_step"]),
+        "checkpoint_directory": root.name,
+        "source_candidate_manifest_sha256": source_candidate_manifest_sha256,
+        "candidate_sft_manifest_sha256": candidate_sft_manifest_sha256,
+        "candidate_profile_sha256": candidate_profile_sha256,
+        "files": files,
+        "checkpoint_tree_sha256": _checkpoint_tree_digest(files),
+        "optimizer_state_present": "optimizer.pt" in files,
+        "scheduler_state_present": "scheduler.pt" in files,
+        "rng_state_present": any(Path(name).name.startswith("rng_state") for name in files),
+        "adapter_state_present": any(name in files for name in ("adapter_model.safetensors", "adapter_model.bin")),
+    }
+    receipt_path = root / CHECKPOINT_RECEIPT_NAME
+    sidecar_path = root / CHECKPOINT_RECEIPT_SHA_NAME
+    if receipt_path.exists() or sidecar_path.exists():
+        _fail("candidate checkpoint receipt is write-once and already exists")
+    encoded = (json.dumps(payload, indent=2, sort_keys=True) + "\\n").encode("utf-8")
+    digest = hashlib.sha256(encoded).hexdigest()
+    receipt_path.write_bytes(encoded)
+    sidecar_path.write_text(digest + "\\n", encoding="ascii")
+    return payload
+
+
+def verify_candidate_checkpoint_receipt(
+    checkpoint_dir: Path,
+    *,
+    expected_global_step: int,
+    source_candidate_manifest_sha256: str,
+    candidate_sft_manifest_sha256: str,
+    candidate_profile_sha256: str,
+) -> dict[str, Any]:
+    """Verify exact checkpoint bytes before restoring optimizer/scheduler state."""
+    root = checkpoint_dir.resolve()
+    receipt_path = root / CHECKPOINT_RECEIPT_NAME
+    sidecar_path = root / CHECKPOINT_RECEIPT_SHA_NAME
+    if not receipt_path.is_file() or not sidecar_path.is_file():
+        _fail("candidate checkpoint requires its hash receipt and SHA-256 sidecar")
+    encoded = receipt_path.read_bytes()
+    digest = hashlib.sha256(encoded).hexdigest()
+    if sidecar_path.read_text(encoding="ascii").strip().lower() != digest:
+        _fail("candidate checkpoint receipt sidecar SHA-256 mismatch")
+    receipt = _read_json(receipt_path)
+    expected = {
+        "schema_version": "nextai.phase3.30000.checkpoint-receipt.v1",
+        "status": "PASS",
+        "global_step": expected_global_step,
+        "checkpoint_directory": root.name,
+        "source_candidate_manifest_sha256": source_candidate_manifest_sha256,
+        "candidate_sft_manifest_sha256": candidate_sft_manifest_sha256,
+        "candidate_profile_sha256": candidate_profile_sha256,
+        "optimizer_state_present": True,
+        "scheduler_state_present": True,
+        "rng_state_present": True,
+        "adapter_state_present": True,
+    }
+    mismatches = {
+        key: {"expected": value, "actual": receipt.get(key)}
+        for key, value in expected.items()
+        if receipt.get(key) != value
+    }
+    if mismatches:
+        _fail("candidate checkpoint receipt provenance mismatch: " + json.dumps(mismatches, sort_keys=True))
+    actual_files = _checkpoint_files(root)
+    if actual_files != receipt.get("files"):
+        _fail("one or more candidate checkpoint model/optimizer/scheduler/RNG files changed")
+    if _checkpoint_tree_digest(actual_files) != receipt.get("checkpoint_tree_sha256"):
+        _fail("candidate checkpoint tree SHA-256 mismatch")
+    return {
+        "status": "PASS",
+        "receipt_sha256": digest,
+        "global_step": expected_global_step,
+        "checkpoint_tree_sha256": receipt["checkpoint_tree_sha256"],
+        "files": actual_files,
     }
