@@ -1,0 +1,117 @@
+{
+  "schema_version": "nextai.bimcraft-structural-command-contracts.v1",
+  "evidence_class": "NEXTAI_LOCAL_TYPED_PARAMETER_CONTRACTS_DERIVED_FROM_PINNED_UPSTREAM_SOURCE",
+  "upstream": {
+    "repository": "https://github.com/IPedrax/BIMCraft",
+    "commit": "e589172ce701d087185d8e83b665591dda675a1f",
+    "source_path": "crates/core/src/commands.rs",
+    "detail_implementation_path": "crates/core/src/commands/rebar_detail.rs",
+    "steel_list_implementation_path": "crates/core/src/commands/bars.rs",
+    "semantics": "NextAI-authored schemas derived from the exact pinned BIMCraft source. BIMCraft publishes prose parameter documentation, not these JSON Schemas. rebar_detail draws a native detail from bars already present on the member. steel_list is read-only."
+  },
+  "commands": {
+    "rebar_detail": {
+      "registration_kind": "edit",
+      "undoable": true,
+      "source_function": "rebar_detail::rebar_detail",
+      "supported_parameter_subset": [
+        "host",
+        "hosts",
+        "stations",
+        "scale",
+        "list"
+      ],
+      "parameter_schema": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 1000,
+            "uniqueItems": true
+          },
+          "stations": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            },
+            "maxItems": 6
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "list": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "semantic_guards": [
+        "Exactly one of host or hosts is required.",
+        "list may be omitted (BIMCraft defaults it to true) or must be true.",
+        "Stations must be unique and strictly increasing; floor and footing details do not take stations.",
+        "The target must be a beam, column, structural column, footing or floor and must already have reinforcement bars.",
+        "This command draws a native detail view; it does not calculate or create reinforcement bars.",
+        "The optional upstream sheet and replace parameters are intentionally not enabled in this first typed subset."
+      ]
+    },
+    "steel_list": {
+      "registration_kind": "read_only_other",
+      "undoable": false,
+      "source_function": "bars::steel_list",
+      "readback_only": true,
+      "supported_parameters": [
+        "ids"
+      ],
+      "parameter_schema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 1000,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      },
+      "semantic_guards": [
+        "The live command must report undoable=false and document that it reads the project and changes nothing.",
+        "NextAI invokes steel_list internally after rebar_detail; it is not exposed as a native write action."
+      ]
+    }
+  },
+  "safety": {
+    "local_structural_calculation_performed": false,
+    "reinforcement_sizing_or_code_approval_claimed": false,
+    "reinforcement_bar_creation_performed_by_rebar_detail": false,
+    "steel_list_readback_is_read_only": true,
+    "native_write_requires_existing_host_approval_queue": true,
+    "save_close_reopen_acceptance_claimed": false
+  },
+  "limitations": [
+    "This first increment draws details from reinforcement already present in BIMCraft; it does not map a reviewed external calculation result into reinforce/rebar parameters.",
+    "BIMCraft reinforce generates bar geometry from supplied design/layout values; it is not the external structural calculation solver.",
+    "The full member-specific external-result-to-native-bar compiler remains outstanding. Unsupported patterns must be rejected, not silently altered.",
+    "Save/close/reopen remains a separate installed-host acceptance task."
+  ]
+}

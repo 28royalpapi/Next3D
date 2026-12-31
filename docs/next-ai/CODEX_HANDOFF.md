@@ -966,3 +966,13 @@ No GPU quota was consumed by these code changes. No 30k training was submitted. 
 - The Windows NextAI desktop + AutoCAD/Revit adapter job in run attempt 2 completed **successfully**: https://github.com/28royalpapi/Next3D/actions/runs/52901448941/job/163777529047.
 - Verified steps: standalone NextAI desktop/shared gateway build, local NextAI MCP server build, MCP stdio initialization and tool discovery smoke, AutoCAD 2027 adapter compilation, and Revit 2021–2027 adapter compilation. This is compile/smoke evidence, not installed AutoCAD/Revit GUI acceptance or native drawing acceptance.
 - The typed host action handoff + FreeCAD syntax job was cancelled by concurrency despite its test steps completing successfully. It has been explicitly rerun in attempt 3 (job ID `163778102337`) and was queued at this update. Wait for its actual conclusion before reporting the overall native connector workflow green.
+
+
+## Addendum — 31 December 2026, BIMCraft reinforcement-detail read-back increment
+
+- The source was pinned to BIMCraft commit `e589172ce701d087185d8e83b665591dda675a1f`. The live `rebar_detail` edit creates member detail views from bars already present in the BIMCraft model. Its result includes the view ID, member host ID, and bar-set marks, diameters, counts, spacings, cut lengths, tags and exact native bar IDs.
+- The separate `steel_list` command is documented upstream as read-only (`undoable=false`, “Reads the project; changes nothing”) and returns rows grouped by host and mark with diameter, count and native bar IDs.
+- NextAI adds a local typed contract for the supported `rebar_detail` argument subset and validates that the running host still advertises the same undoable edit. This local schema is derived from the pinned source; it is not claimed as an upstream-published JSON Schema.
+- After creating a detail, the adapter reads the returned native view sets and compares each host/mark group against the read-only steel list by diameter, count and exact native bar IDs. The command is blocked from the generic multi-command script batch path so this read-back cannot be bypassed.
+- This increment draws details from existing reinforcement only. It does not create bars, calculate or size reinforcement, approve a code check, or perform save/close/reopen. The full external-calculation-result-to-`reinforce`/`rebar` mapping and real BIMCraft GUI acceptance remain outstanding.
+

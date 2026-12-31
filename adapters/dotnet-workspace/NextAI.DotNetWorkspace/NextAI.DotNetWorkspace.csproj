@@ -12,6 +12,8 @@
   <ItemGroup>
     <EmbeddedResource Include="../../universal-host/bimcraft-mep-command-contracts.v1.json"
                       LogicalName="NextAI.DotNetWorkspace.bimcraft-mep-command-contracts.v1.json" />
+    <EmbeddedResource Include="../../universal-host/bimcraft-structural-command-contracts.v1.json"
+                      LogicalName="NextAI.DotNetWorkspace.bimcraft-structural-command-contracts.v1.json" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <Reference Include="System.Net.Http" />

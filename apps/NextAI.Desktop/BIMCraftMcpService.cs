@@ -1444,7 +1444,9 @@ public sealed class BIMCraftMcpService : IDisposable
             !arguments.TryGetProperty("params", out JsonElement parameters))
             throw new InvalidDataException("BIMCraft native execution requires a live command ID and parameter object; undo must use the dedicated receipt-bound action.");
         Dictionary<string, JsonElement> records = LoadCommandRecords();
-        if (BimCraftMepCommandContracts.Supports(commandId))
+        if (BimCraftStructuralCommandContracts.Supports(commandId))
+            BimCraftStructuralCommandContracts.Validate(commandId, parameters, records[commandId]);
+        else if (BimCraftMepCommandContracts.Supports(commandId))
             BimCraftMepCommandContracts.Validate(commandId, parameters, records[commandId]);
         else
             ValidateLiveExecuteArguments(records, commandId, parameters);
@@ -1461,6 +1463,10 @@ public sealed class BIMCraftMcpService : IDisposable
         if (objectIds.Count == 0)
             throw new InvalidOperationException("BIMCraft execution and post-inspection exposed no affected native object identifiers. The operation cannot be reported as verified.");
 
+        object? structuralReadback = commandId == "rebar_detail"
+            ? VerifyBimCraftRebarDetailReadback(execution, parameters, records)
+            : null;
+
         return JsonSerializer.Serialize(new
         {
             request_id = requestId, operation_id = operationId,
@@ -1475,9 +1481,185 @@ public sealed class BIMCraftMcpService : IDisposable
             pre_execution_inspection = before,
             execution,
             post_execution_inspection = after,
-            verification = new { model_snapshot_changed = true, native_object_ids_observed = objectIds.Count },
+            native_structural_readback = structuralReadback,
+            verification = new
+            {
+                model_snapshot_changed = true,
+                native_object_ids_observed = objectIds.Count,
+                detail_view_sets_match_steel_list = structuralReadback is not null
+            },
             saved = false, save_reopen = "not_performed"
         });
+    }
+
+    private object VerifyBimCraftRebarDetailReadback(
+        JsonElement execution,
+        JsonElement parameters,
+        Dictionary<string, JsonElement> liveCommands)
+    {
+        if (!liveCommands.TryGetValue("steel_list", out JsonElement steelListCommand))
+            throw new InvalidOperationException("BIMCraft live list_commands does not advertise steel_list for reinforcement read-back.");
+        BimCraftStructuralCommandContracts.ValidateSteelListReadbackCommand(steelListCommand);
+        string[] hosts = ReadStructuralHostIds(parameters);
+        if (hosts.Length == 0)
+            throw new InvalidDataException("The reinforcement detail action has no resolved native member IDs.");
+
+        JsonElement views = FindJsonArrayProperty(execution, "views")
+            ?? throw new InvalidOperationException("BIMCraft rebar_detail returned no native views array.");
+        if (views.GetArrayLength() != hosts.Length)
+            throw new InvalidOperationException("BIMCraft rebar_detail returned a different number of member views than requested.");
+
+        var expected = new Dictionary<string, (double Diameter, int Count, HashSet<string> BarIds)>(StringComparer.Ordinal);
+        var viewIds = new List<string>();
+        foreach (JsonElement view in views.EnumerateArray())
+        {
+            string host = JsonScalarString(view, "host");
+            if (string.IsNullOrWhiteSpace(host) || !hosts.Contains(host, StringComparer.Ordinal))
+                throw new InvalidOperationException("A BIMCraft detail view is not bound to one of the requested native members.");
+            string viewId = JsonScalarString(view, "id");
+            if (string.IsNullOrWhiteSpace(viewId))
+                throw new InvalidOperationException("A BIMCraft detail view has no native object ID.");
+            viewIds.Add(viewId);
+            if (!view.TryGetProperty("sets", out JsonElement sets) ||
+                sets.ValueKind != JsonValueKind.Array || sets.GetArrayLength() == 0)
+                throw new InvalidOperationException("The BIMCraft detail view contains no native reinforcement sets for member " + host + ".");
+
+            foreach (JsonElement set in sets.EnumerateArray())
+            {
+                string mark = JsonScalarString(set, "mark");
+                if (string.IsNullOrWhiteSpace(mark) ||
+                    !set.TryGetProperty("diameter", out JsonElement diameterNode) ||
+                    !diameterNode.TryGetDouble(out double diameter) || !double.IsFinite(diameter) || diameter <= 0 ||
+                    !set.TryGetProperty("count", out JsonElement countNode) ||
+                    !countNode.TryGetInt32(out int count) || count < 1 ||
+                    !set.TryGetProperty("ids", out JsonElement idsNode) ||
+                    idsNode.ValueKind != JsonValueKind.Array || idsNode.GetArrayLength() != count)
+                    throw new InvalidOperationException("A BIMCraft detail set lacks its mark, diameter, count or exact native bar IDs.");
+                var ids = new HashSet<string>(StringComparer.Ordinal);
+                foreach (JsonElement rawId in idsNode.EnumerateArray())
+                {
+                    string id = rawId.ValueKind is JsonValueKind.String or JsonValueKind.Number ? rawId.ToString() : "";
+                    if (string.IsNullOrWhiteSpace(id) || !ids.Add(id))
+                        throw new InvalidOperationException("A BIMCraft detail set contains an absent or duplicate native bar ID.");
+                }
+                string key = host + "|" + mark;
+                if (expected.TryGetValue(key, out var aggregate))
+                {
+                    if (Math.Abs(aggregate.Diameter - diameter) > 0.001)
+                        throw new InvalidOperationException("One BIMCraft bar mark maps to different diameters on member " + host + ".");
+                    aggregate.BarIds.UnionWith(ids);
+                    expected[key] = (aggregate.Diameter, aggregate.Count + count, aggregate.BarIds);
+                }
+                else
+                {
+                    expected.Add(key, (diameter, count, ids));
+                }
+            }
+        }
+
+        // This is a read-only native command. It is not exposed as a user-requested write.
+        JsonElement steelList = CallTool("execute", new { command = "steel_list", @params = new { ids = hosts } });
+        if (IndicatesFailure(steelList))
+            throw new InvalidOperationException("BIMCraft steel_list read-back failed: " + steelList.GetRawText());
+        JsonElement rows = FindJsonArrayProperty(steelList, "rows")
+            ?? throw new InvalidOperationException("BIMCraft steel_list returned no rows array.");
+        var observed = new Dictionary<string, (double Diameter, int Count, HashSet<string> BarIds)>(StringComparer.Ordinal);
+        foreach (JsonElement row in rows.EnumerateArray())
+        {
+            string host = JsonScalarString(row, "host");
+            string mark = JsonScalarString(row, "mark");
+            if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(mark) ||
+                !row.TryGetProperty("diameter", out JsonElement diameterNode) ||
+                !diameterNode.TryGetDouble(out double diameter) ||
+                !row.TryGetProperty("count", out JsonElement countNode) ||
+                !countNode.TryGetInt32(out int count) ||
+                !row.TryGetProperty("bars", out JsonElement barsNode) ||
+                barsNode.ValueKind != JsonValueKind.Array)
+                throw new InvalidOperationException("A BIMCraft steel_list row is missing host, mark, diameter, count or bar IDs.");
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonElement rawId in barsNode.EnumerateArray())
+            {
+                string id = rawId.ValueKind is JsonValueKind.String or JsonValueKind.Number ? rawId.ToString() : "";
+                if (string.IsNullOrWhiteSpace(id) || !ids.Add(id))
+                    throw new InvalidOperationException("BIMCraft steel_list returned an absent or duplicate native bar ID.");
+            }
+            string key = host + "|" + mark;
+            if (observed.ContainsKey(key))
+                throw new InvalidOperationException("BIMCraft steel_list returned duplicate host/mark rows; read-back is ambiguous.");
+            observed.Add(key, (diameter, count, ids));
+        }
+
+        if (expected.Count != observed.Count)
+            throw new InvalidOperationException("BIMCraft detail sets and steel_list rows have different group counts.");
+        foreach (var entry in expected)
+        {
+            if (!observed.TryGetValue(entry.Key, out var actual))
+                throw new InvalidOperationException("BIMCraft steel_list is missing detail group " + entry.Key + ".");
+            if (Math.Abs(entry.Value.Diameter - actual.Diameter) > 0.001 ||
+                entry.Value.Count != actual.Count ||
+                !entry.Value.BarIds.SetEquals(actual.BarIds))
+                throw new InvalidOperationException("BIMCraft detail and steel_list disagree on bar diameter, count or native IDs for " + entry.Key + ".");
+        }
+
+        return new
+        {
+            status = "PASS",
+            verification_method = "native_rebar_detail_view_sets_cross_checked_against_read_only_steel_list",
+            detail_views = views.Clone(),
+            detail_view_native_object_ids = viewIds.ToArray(),
+            steel_list_readback = steelList.Clone(),
+            detail_view_sets_match_steel_list = true,
+            verified_member_count = hosts.Length,
+            verified_bar_group_count = expected.Count,
+            verified_bar_count = expected.Values.Sum(value => value.Count),
+            structural_calculation_performed = false,
+            reinforcement_sizing_or_code_approval_claimed = false,
+            native_save_close_reopen = "not_performed"
+        };
+    }
+
+    private static string[] ReadStructuralHostIds(JsonElement parameters)
+    {
+        if (parameters.TryGetProperty("host", out JsonElement host))
+            return new[] { host.GetString() ?? "" };
+        if (parameters.TryGetProperty("hosts", out JsonElement hosts) && hosts.ValueKind == JsonValueKind.Array)
+            return hosts.EnumerateArray().Select(item => item.GetString() ?? "")
+                .Distinct(StringComparer.Ordinal).ToArray();
+        return Array.Empty<string>();
+    }
+
+    private static JsonElement? FindJsonArrayProperty(JsonElement root, string propertyName, int depth = 0)
+    {
+        if (depth > 24) return null;
+        if (root.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty property in root.EnumerateObject())
+                if (property.NameEquals(propertyName) && property.Value.ValueKind == JsonValueKind.Array)
+                    return property.Value;
+            foreach (JsonProperty property in root.EnumerateObject())
+            {
+                JsonElement? found = FindJsonArrayProperty(property.Value, propertyName, depth + 1);
+                if (found.HasValue) return found.Value;
+            }
+        }
+        else if (root.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in root.EnumerateArray())
+            {
+                JsonElement? found = FindJsonArrayProperty(item, propertyName, depth + 1);
+                if (found.HasValue) return found.Value;
+            }
+        }
+        return null;
+    }
+
+    private static string JsonScalarString(JsonElement value, string property)
+    {
+        if (value.ValueKind != JsonValueKind.Object ||
+            !value.TryGetProperty(property, out JsonElement node) ||
+            node.ValueKind is not (JsonValueKind.String or JsonValueKind.Number))
+            return "";
+        return node.ToString();
     }
 
     private static string ReadJsonString(JsonElement value, string property)
@@ -1848,6 +2030,8 @@ public sealed class BIMCraftMcpService : IDisposable
             using JsonDocument parameters = JsonDocument.Parse(line.Substring(split).Trim());
             if (parameters.RootElement.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("BIMCraft command parameters must be a JSON object: " + commandId);
+            if (BimCraftStructuralCommandContracts.Supports(commandId))
+                throw new InvalidOperationException("BIMCraft structural rebar_detail must use the single-command typed execute route so its native view and steel_list can be cross-checked.");
             if (BimCraftMepCommandContracts.Supports(commandId))
                 BimCraftMepCommandContracts.Validate(commandId, parameters.RootElement, record);
         }
@@ -1891,7 +2075,7 @@ public sealed class BIMCraftMcpService : IDisposable
             }
             foreach (JsonProperty property in value.EnumerateObject())
             {
-                bool collection = property.Name is "elements" or "objects" or "entities" or "items" or "components" or "instances";
+                bool collection = property.Name is "elements" or "objects" or "entities" or "items" or "components" or "instances" or "views";
                 CollectModelObjectIds(property.Value, ids, insideElementCollection || collection, depth + 1);
             }
         }

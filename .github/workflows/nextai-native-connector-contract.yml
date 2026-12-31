@@ -45,6 +45,7 @@ on:
       - "tests/nextai/test_geometry_design_compiler.py"
       - "tests/nextai/test_freecad_native_viewport_feedback.py"
       - "tests/nextai/test_bimcraft_mep_command_contracts.py"
+      - "tests/nextai/test_bimcraft_structural_command_contracts.py"
       - "tests/nextai/test_autocad_primitive_solid_tools.py"
       - "tests/nextai/test_revit_primitive_solid_tools.py"
       - "tests/nextai/test_revit_stair_tools.py"
@@ -110,6 +111,7 @@ on:
       - "tests/nextai/test_geometry_design_compiler.py"
       - "tests/nextai/test_freecad_native_viewport_feedback.py"
       - "tests/nextai/test_bimcraft_mep_command_contracts.py"
+      - "tests/nextai/test_bimcraft_structural_command_contracts.py"
       - "tests/nextai/test_autocad_primitive_solid_tools.py"
       - "tests/nextai/test_revit_primitive_solid_tools.py"
       - "tests/nextai/test_revit_stair_tools.py"
@@ -166,6 +168,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_native_connector_acceptance_receipt_contract.py' -v
           python -m unittest discover -s tests/nextai -p 'test_nextai_native_geometry_workspace.py' -v
           python -m unittest discover -s tests/nextai -p 'test_bimcraft_mep_command_contracts.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_bimcraft_structural_command_contracts.py' -v
           python -m unittest discover -s tests/nextai -p 'test_autocad_primitive_solid_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_revit_primitive_solid_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_revit_stair_tools.py' -v
