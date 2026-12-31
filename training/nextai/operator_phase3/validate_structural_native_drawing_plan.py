@@ -35,6 +35,7 @@ def validate_structural_native_drawing_plan(
     plan: dict[str, Any],
     request: dict[str, Any],
     result: dict[str, Any],
+    transmission_receipt: dict[str, Any],
 ) -> dict[str, Any]:
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
@@ -42,8 +43,8 @@ def validate_structural_native_drawing_plan(
     if errors:
         _fail("structural native drawing plan schema failed: " + "; ".join(e.message for e in errors[:10]))
 
-    # Re-run the source-bound external-result gate; no plan can bypass it.
-    result_gate = validate_structural_calculation_result(result, request)
+    # Re-run the user-consent and source-bound external-result gates; no plan can bypass them.
+    result_gate = validate_structural_calculation_result(result, request, transmission_receipt)
     source = request["source_model_context"]
     binding = plan["source_binding"]
     if binding["request_id"] != request["request_id"] or binding["request_sha256"] != _sha(request):
@@ -52,6 +53,8 @@ def validate_structural_native_drawing_plan(
         _fail("drawing plan source hashes differ from the native source document/sheet bundle")
     if binding["result_id"] != result["result_id"] or binding["result_sha256"] != _sha(result):
         _fail("drawing plan does not bind to the exact external structural result payload")
+    if binding["transmission_receipt_sha256"] != _sha(transmission_receipt):
+        _fail("drawing plan does not bind to the exact user authorization/transmission receipt")
     review = result["independent_review"]
     if binding["independent_review_status"] != review["status"] or binding["independent_review_artifact_sha256"] != review["review_artifact_sha256"]:
         _fail("drawing plan independent-review evidence differs from the exact external result")
@@ -162,6 +165,8 @@ def validate_structural_native_drawing_plan(
         "covered_bar_mark_count": len(covered_bars),
         "covered_sheet_count": len(covered_sheets),
         "external_result_gate": result_gate["status"],
+        "transmission_receipt_id": transmission_receipt["receipt_id"],
+        "transmission_receipt_sha256": _sha(transmission_receipt),
         "independent_review": "APPROVED_HASH_BOUND",
         "drawing_plan_ready_for_user_approval": True,
         "native_mutation_permitted": False,
