@@ -554,5 +554,30 @@ class Phase3ThirtyThousandCandidateDatasetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "room adjacency does not match"):
             _validate_architectural_topology(record)
 
+
+    def test_multi_component_service_system_must_be_connected_and_not_cross_system(self):
+        record = {
+            "record_id": "MEP-DISCONNECTED-001",
+            "family_payload": {
+                "system_inventory": [
+                    {"component_id": "DB-01", "component_type": "distribution_board", "level_id": "GF", "source_sheet_id": "E-101", "source_location": "electrical room", "system_id": "PWR-01", "design_parameters": []},
+                    {"component_id": "LT-01", "component_type": "lighting_fixture", "level_id": "GF", "source_sheet_id": "E-101", "source_location": "living room", "system_id": "PWR-01", "design_parameters": []},
+                ],
+                "system_connections": [],
+                "covered_system_types": ["distribution_board", "lighting_fixture"],
+            },
+            "planning_disposition": {"status": "actions_proposed", "mutation_permitted": True, "clarification_questions": []},
+            "proposed_actions": [{"action_id": "A1"}],
+        }
+        with self.assertRaisesRegex(ValueError, "is disconnected"):
+            _validate_system_graph(record, {"distribution_board", "lighting_fixture"}, "electrical")
+
+        record["family_payload"]["system_connections"] = [{
+            "connection_id": "E1", "from_component_id": "DB-01", "to_component_id": "LT-01",
+            "relationship": "feeds", "system_id": "DIFFERENT-SYSTEM",
+        }]
+        with self.assertRaisesRegex(ValueError, "same declared system_id"):
+            _validate_system_graph(record, {"distribution_board", "lighting_fixture"}, "electrical")
+
 if __name__ == "__main__":
     unittest.main()
