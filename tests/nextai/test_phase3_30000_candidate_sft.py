@@ -116,7 +116,53 @@ def record_fixture(family: str = "architectural_building") -> dict:
         record["interpretation"]["unknowns"] = ["roof system is not identified"]
     if family == "structural_detailing_building":
         record.update({
-            "external_calculation_request": {"request_id": "REQ-01"},
+            "external_calculation_request": {
+                "schema_version": "nextai.phase3.structural-calculation-request.v3",
+                "request_id": "REQ-01",
+                "request_status": "ready_for_user_consent",
+                "project_context": {
+                    "project_id": "B-01", "jurisdiction": "UK",
+                    "building_type": "mansion_or_large_residence", "storey_count": 2,
+                    "occupancy_or_use": "residential", "structural_system": "reinforced_concrete_frame",
+                    "units": "mm", "storeys_above_ground": 1,
+                    "occupied_floor_level_ids": ["GF", "FF"],
+                },
+                "source_model_context": {
+                    "document_id": "DOC-01", "document_sha256": "1" * 64,
+                    "drawing_bundle_sha256": "2" * 64, "native_host": "revit",
+                    "application_version": "2027", "level_ids": ["GF", "FF", "RF"],
+                    "source_sheet_ids": ["S-01", "S-02"],
+                },
+                "element_inventory": [{"element_id": "GB-01", "element_type": "ground_bearing_slab", "level_id": "GF"}],
+                "slab_schedule": {
+                    "ground_bearing_slab_ids": ["GB-01"], "suspended_floor_slab_ids": ["SL-FF"],
+                    "roof_slab_ids": [], "ceiling_surface_ids": [],
+                    "count_policy": "source_confirmed_only", "ceiling_is_structural_slab": False,
+                },
+                "roof_system": {
+                    "system_type": "steel_truss", "roof_level_id": "RF", "member_ids": ["TR-01"],
+                    "source_sheet_types": ["structural_roof_framing_plan"], "source_sheet_ids": ["S-02"],
+                    "identification_status": "confirmed_from_source", "notes": "Source-confirmed roof truss system.",
+                },
+                "design_basis": {
+                    "status": "selected", "jurisdiction": "UK", "code_profile_id": "uk-ec2-2023",
+                    "standard_title": "BS EN 1992-1-1", "edition": "2023",
+                    "national_annex_id": "UK-NA-2026", "selection_authority": "project engineer",
+                    "project_specification_reference": "SPEC-01", "legacy_project_justification": None,
+                },
+                "load_basis": {
+                    "load_cases": [], "load_combinations": [],
+                    "design_actions_status": "requires_clarification", "missing_actions": ["project load schedule"],
+                },
+                "site_context": {"geotechnical_status": "not_required_for_fixture", "soil_report": None},
+                "requested_calculations": [],
+                "external_provider": {"status": "selected", "provider_id": "provider-test", "model_id": "model-test"},
+                "data_sharing_consent": {"status": "not_granted", "transmission_permitted": False},
+                "missing_inputs": ["project load schedule"],
+                "clarification_questions": ["Provide the project load schedule."],
+                "native_mutation_permitted": False,
+                "numerical_design_values_generated": False,
+            },
             "transmission_receipt": {"receipt_id": "TX-01"},
             "external_calculation_result": {"result_id": "RESULT-01"},
             "structural_native_drawing_plan": {"plan_id": "PLAN-01"},
@@ -230,7 +276,10 @@ class Phase3ThirtyThousandCandidateSftTests(unittest.TestCase):
         Draft202012Validator.check_schema(schema)
         with self.assertRaisesRegex(ValueError, "candidate manifest and SHA-256 sidecar are both required"):
             with tempfile.TemporaryDirectory() as temporary:
-                prepare_candidate_sft(Path(temporary), Path(temporary) / "output")
+                root = Path(temporary)
+                source = root / "source"
+                source.mkdir()
+                prepare_candidate_sft(source, root / "output")
 
     def test_sft_builder_requires_complete_candidate_manifest_before_conversion(self):
         with tempfile.TemporaryDirectory() as temporary:
