@@ -41,6 +41,10 @@ def method_evidence(member_family="column", **overrides):
         "maximum_longitudinal_bar_spacing_mm": (200, "mm"),
         "minimum_longitudinal_bar_count": (4, "count"),
         "maximum_longitudinal_steel_area_mm2": (6000, "mm2"),
+        "maximum_bar_spacing_across_beam_mm": (150, "mm"),
+        "minimum_longitudinal_bar_diameter_mm": (10, "mm"),
+        "maximum_longitudinal_bar_diameter_mm": (32, "mm"),
+        "minimum_nominal_cover_mm": (25, "mm"),
     }
     for key, value in overrides.items():
         if key not in limits:
@@ -192,6 +196,117 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
                 nominal_cover_mm=25,
                 tie_diameter_mm=8,
                 method_evidence=evidence,
+            )
+
+    def test_beam_sagging_and_hogging_groups_recalculate_for_12_and_16_mm(self):
+        common = {
+            "required_area_mm2": 1200,
+            "zone_id": "B1-SPAN-1",
+            "zone_start_mm": 500,
+            "zone_end_mm": 4500,
+            "member_length_mm": 5000,
+            "section_width_mm": 500,
+            "section_depth_mm": 600,
+            "nominal_cover_mm": 25,
+            "link_diameter_mm": 8,
+            "method_evidence": method_evidence("beam"),
+        }
+        bottom_16 = select_beam_longitudinal_reinforcement(
+            selected_bar_diameter_mm=16,
+            face="bottom",
+            zone_type="sagging_span",
+            **common,
+        )
+        bottom_12 = select_beam_longitudinal_reinforcement(
+            selected_bar_diameter_mm=12,
+            face="bottom",
+            zone_type="sagging_span",
+            **common,
+        )
+        top_16 = select_beam_longitudinal_reinforcement(
+            selected_bar_diameter_mm=16,
+            face="top",
+            zone_type="hogging_support",
+            **{**common, "zone_id": "B1-SUPPORT-1", "zone_start_mm": 0, "zone_end_mm": 700},
+        )
+        self.assertEqual(bottom_16["face"], "bottom")
+        self.assertEqual(top_16["face"], "top")
+        self.assertEqual(bottom_16["bar_quantity"], 6)
+        self.assertEqual(bottom_12["bar_quantity"], 11)
+        self.assertGreater(bottom_12["bar_quantity"], bottom_16["bar_quantity"])
+        self.assertGreaterEqual(bottom_12["provided_area_mm2"], 1200)
+        self.assertGreaterEqual(bottom_16["provided_area_mm2"], 1200)
+        self.assertEqual(len(bottom_12["bar_positions_section_xz_mm"]), 11)
+        self.assertFalse(bottom_12["native_mutation_permitted"])
+
+    def test_beam_rejects_wrong_face_for_sagging_or_hogging(self):
+        with self.assertRaisesRegex(ReinforcementSelectionError, "Sagging span reinforcement must be assigned to the bottom"):
+            select_beam_longitudinal_reinforcement(
+                required_area_mm2=1200,
+                selected_bar_diameter_mm=16,
+                face="top",
+                zone_type="sagging_span",
+                zone_id="B1-SPAN-1",
+                zone_start_mm=500,
+                zone_end_mm=4500,
+                member_length_mm=5000,
+                section_width_mm=500,
+                section_depth_mm=600,
+                nominal_cover_mm=25,
+                link_diameter_mm=8,
+                method_evidence=method_evidence("beam"),
+            )
+
+    def test_beam_selection_rejects_zone_outside_member(self):
+        with self.assertRaisesRegex(ReinforcementSelectionError, "inside the member length"):
+            select_beam_longitudinal_reinforcement(
+                required_area_mm2=1200,
+                selected_bar_diameter_mm=16,
+                face="bottom",
+                zone_type="sagging_span",
+                zone_id="B1-SPAN-1",
+                zone_start_mm=4000,
+                zone_end_mm=5200,
+                member_length_mm=5000,
+                section_width_mm=500,
+                section_depth_mm=600,
+                nominal_cover_mm=25,
+                link_diameter_mm=8,
+                method_evidence=method_evidence("beam"),
+            )
+
+    def test_beam_selection_rejects_unapproved_cover_or_diameter(self):
+        with self.assertRaisesRegex(ReinforcementSelectionError, "below the verified beam method-pack minimum"):
+            select_beam_longitudinal_reinforcement(
+                required_area_mm2=1200,
+                selected_bar_diameter_mm=16,
+                face="bottom",
+                zone_type="sagging_span",
+                zone_id="B1-SPAN-1",
+                zone_start_mm=500,
+                zone_end_mm=4500,
+                member_length_mm=5000,
+                section_width_mm=500,
+                section_depth_mm=600,
+                nominal_cover_mm=20,
+                link_diameter_mm=8,
+                method_evidence=method_evidence("beam"),
+            )
+        with self.assertRaisesRegex(ReinforcementSelectionError, "outside the verified beam method-pack range"):
+            select_beam_longitudinal_reinforcement(
+                required_area_mm2=1200,
+                selected_bar_diameter_mm=40,
+                face="bottom",
+                zone_type="sagging_span",
+                zone_id="B1-SPAN-1",
+                zone_start_mm=500,
+                zone_end_mm=4500,
+                member_length_mm=5000,
+                section_width_mm=500,
+                section_depth_mm=600,
+                nominal_cover_mm=25,
+                link_diameter_mm=8,
+                method_evidence=method_evidence("beam"),
             )
 
     def test_method_pack_must_be_present_in_verified_nextai_registry(self):
