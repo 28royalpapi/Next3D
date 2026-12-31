@@ -725,6 +725,9 @@ jobs:
             @{ level_id = "level-roof"; elevation_mm = 6000 }
           )
           $bungalowRoofBrief["project"]["roof_level_id"] = "level-roof"
+          $groundOnlyColumn = $sourceColumn | ConvertTo-Json -Depth 30 | ConvertFrom-Json -AsHashtable
+          $groundOnlyColumn["design_inputs"]["level_stack"] = @("level-ground")
+          $bungalowRoofBrief["project"]["structural_members"] = @($groundOnlyColumn)
           $roofPanel = $structuralPanel | ConvertTo-Json -Depth 30 | ConvertFrom-Json -AsHashtable
           $roofPanel["panel_id"] = "P-BUNGALOW-ROOF"
           $roofPanel["slab_role"] = "roof_slab"
