@@ -49,9 +49,13 @@ class Phase3ThirtyThousandTrainingModeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "global_step 30,000"):
             validate_candidate_step_window(10000, 20000)
 
-    def test_resume_past_twenty_thousand_handoff_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "beyond the permitted"):
-            validate_candidate_step_window(30000, 20001)
+    def test_interrupted_second_window_resumes_to_absolute_thirty_thousand_target(self):
+        self.assertEqual(validate_candidate_step_window(30000, 20001), "resume_second_window_to_30000")
+        self.assertEqual(validate_candidate_step_window(30000, 29999), "resume_second_window_to_30000")
+
+    def test_checkpoint_at_or_beyond_final_target_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "below the absolute 30,000-step target"):
+            validate_candidate_step_window(30000, 30000)
 
     def test_separate_trainer_mode_requires_dataset_dir_and_explicit_launch_flag(self):
         self.assertIn('"--phase3-30000-candidate"', self.trainer_source)
