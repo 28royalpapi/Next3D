@@ -609,11 +609,13 @@ def validate_candidate_record(record: dict[str, Any], root: Path) -> dict[str, A
             _fail(rid + ": reviewed structural detailing may create a proposal only, never execute native actions")
 
     if family == "tool_capability_grounding":
-        if not any(image["source_type"] == "host_tool_inventory_ui_capture" for image in images):
-            _fail(rid + ": tool capability grounding requires an actual toolbar/workbench/MCP UI capture")
+        observation = record.get("host_ui_observation") or {}
+        if observation.get("snapshot_kind") != "toolbar_or_workbench":
+            _fail(rid + ": tool capability grounding requires the separate host-specific toolbar/workbench capture")
     if family == "edit_recovery_planning":
-        if not any(image["source_type"] == "native_application_state_snapshot" for image in images):
-            _fail(rid + ": edit recovery requires an observed native application state snapshot")
+        observation = record.get("host_ui_observation") or {}
+        if observation.get("snapshot_kind") != "active_document_state":
+            _fail(rid + ": edit recovery requires a separate host-specific active document state snapshot")
 
     structural_storeys = None
     if family in {"structural_calculation_request_building", "structural_detailing_building"}:
