@@ -17,6 +17,7 @@ if str(PHASE3) not in sys.path:
 from validate_action_plan_dataset import reference_bundle_sha256, requirements_sha256, tool_catalogue_sha256
 from validate_phase3_30000_candidate_dataset import (
     FAMILY_HOSTS,
+    MANIFEST_SCHEMA_PATH,
     _validate_architectural_edits,
     _validate_edit_recovery,
     _validate_opening_inventory,
@@ -200,6 +201,30 @@ class Phase3ThirtyThousandCandidateDatasetTests(unittest.TestCase):
                     record["source_rights"]["covered_asset_sha256s"],
                     sorted([record["reference_images"][0]["sha256"], record["host_ui_observation"]["sha256"]]),
                 )
+
+    def test_complete_host_pair_can_use_different_host_ui_images_for_one_shared_reference_group(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            records = [make_candidate_record(root, host) for host in ("autocad", "revit", "freecad", "bimcraft")]
+            for split in ("train", "validation", "test"):
+                (root / f"{split}.jsonl").write_text(
+                    "".join(json.dumps(record) + "\\n" for record in records) if split == "train" else "",
+                    encoding="utf-8",
+                )
+            receipt = validate_candidate_dataset(root, require_full_coverage=False)
+            self.assertEqual(receipt["status"], "PARTIAL_TEST_PASS")
+            self.assertEqual(receipt["summary"]["record_counts"]["train"], 4)
+            self.assertEqual(receipt["summary"]["group_counts"]["train"], 1)
+
+    def test_candidate_manifest_schema_is_valid_and_fail_closed(self):
+        from jsonschema import Draft202012Validator
+        schema = json.loads(MANIFEST_SCHEMA_PATH.read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(schema)
+        errors = list(Draft202012Validator(schema).iter_errors({
+            "schema_version": "nextai.phase3.30000-candidate-dataset-manifest.v1",
+            "status": "BLOCKED",
+        }))
+        self.assertTrue(errors)
 
     def test_paired_candidate_group_requires_all_four_hosts(self):
         with tempfile.TemporaryDirectory() as temporary:
