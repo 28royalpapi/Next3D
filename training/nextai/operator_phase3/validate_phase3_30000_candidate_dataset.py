@@ -761,6 +761,12 @@ def _validate_corpus(root: Path, *, require_full_coverage: bool) -> dict[str, An
 
     if require_full_coverage:
         _validate_full_coverage(split_records, group_counts, split_family_counts, structural_counts, candidate)
+        architecture_required = {"door", "window"}
+        if not architecture_required.issubset(system_coverage["architectural_building"]):
+            _fail("candidate architecture corpus must include both door and window recognition examples")
+        edit_required = {"resize_existing_window", "move_existing_door"}
+        if not edit_required.issubset(system_coverage["architectural_edit_building"]):
+            _fail("candidate architectural editing corpus must include window resizing and door movement")
         for family, required in (
             ("electrical_building", ELECTRICAL_COVERAGE),
             ("plumbing_building", PLUMBING_COVERAGE),
