@@ -71,9 +71,17 @@ def method_evidence(member_family="column", **overrides):
         }],
         "independent_review": {"approval_status": "approved"},
     }
+    pack_sha = canonical_sha256(pack)
     return {
         "method_pack": pack,
-        "method_pack_sha256": canonical_sha256(pack),
+        "method_pack_sha256": pack_sha,
+        "registry_receipt": {
+            "status": "verified",
+            "source": "training/nextai/operator_phase3/structural_calculation_method_library.v1.json",
+            "method_pack_id": pack["method_pack_id"],
+            "method_pack_sha256": pack_sha,
+            "registry_sha256": hashlib.sha256(b"verified method library registry").hexdigest(),
+        },
         "applied_detailing_limits": {
             key: {
                 "value": value,
@@ -176,6 +184,20 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
             select_column_perimeter_reinforcement(
                 required_area_mm2=1600,
                 selected_bar_diameter_mm=12,
+                section_width_mm=300,
+                section_depth_mm=400,
+                nominal_cover_mm=25,
+                tie_diameter_mm=8,
+                method_evidence=evidence,
+            )
+
+    def test_method_pack_must_be_present_in_verified_nextai_registry(self):
+        evidence = method_evidence("column")
+        evidence["registry_receipt"]["method_pack_sha256"] = "0" * 64
+        with self.assertRaisesRegex(ReinforcementSelectionError, "does not bind this exact method pack"):
+            select_column_perimeter_reinforcement(
+                required_area_mm2=1600,
+                selected_bar_diameter_mm=16,
                 section_width_mm=300,
                 section_depth_mm=400,
                 nominal_cover_mm=25,
