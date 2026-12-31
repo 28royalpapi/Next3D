@@ -179,6 +179,12 @@ class StructuralBimCraftReinforcementLayoutTests(unittest.TestCase):
     def test_changed_external_result_is_rejected_even_when_layout_reviewer_hash_is_recomputed(self):
         request, result, receipt, layout, manifest = beam_case()
         result["provider_run"]["model_version"] = "changed-after-review"
+        # Keep the receipt internally consistent with the modified provider
+        # result, while deliberately retaining the stale result hash in the
+        # independently reviewed layout. The compiler must then reject the
+        # result-to-layout binding, not merely the earlier receipt mismatch.
+        receipt = transmission_receipt_fixture(request, result)
+        layout["source_binding"]["transmission_receipt_sha256"] = canonical_sha256(receipt)
         layout["independent_review"]["reviewed_layout_sha256"] = canonical_sha256({
             key: value for key, value in layout.items() if key != "independent_review"
         })
@@ -224,9 +230,6 @@ class StructuralBimCraftReinforcementLayoutTests(unittest.TestCase):
         request, result, receipt, layout, manifest = beam_case()
         layout["member_layouts"][0]["result_element_id"] = "COL-01"
         layout["member_layouts"][0]["calculation_id"] = "CALC-COL-01"
-        layout["independent_review"]["reviewed_layout_sha256"] = canonical_sha256({
-            key: value for key, value in layout.items() if key != "independent_review"
-        })
         target_column = {
             "source_element_id": "COL-01", "native_host_id": "BIMCRAFT-COLUMN-01",
             "native_member_kind": "column", "geometry_sha256": sha("column-geometry"),
@@ -234,6 +237,11 @@ class StructuralBimCraftReinforcementLayoutTests(unittest.TestCase):
         }
         manifest["members"].append(target_column)
         layout["bimcraft_target"]["model_manifest_sha256"] = canonical_sha256(manifest)
+        # Recompute the reviewer digest only after the model-manifest binding
+        # is final so the compiler reaches the intended member-kind boundary.
+        layout["independent_review"]["reviewed_layout_sha256"] = canonical_sha256({
+            key: value for key, value in layout.items() if key != "independent_review"
+        })
         with self.assertRaisesRegex(ValueError, "beam members only"):
             compile_structural_bimcraft_reinforcement_layout(request, result, receipt, layout, manifest)
 
