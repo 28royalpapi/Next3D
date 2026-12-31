@@ -283,6 +283,25 @@ class StructuralReinforcementSelectorTests(unittest.TestCase):
                 method_evidence=method_evidence("beam"),
             )
 
+    def test_beam_selection_rejects_single_layer_congestion(self):
+        with self.assertRaisesRegex(ReinforcementSelectionError, "cannot fit in one layer"):
+            select_beam_longitudinal_reinforcement(
+                required_area_mm2=1800,
+                selected_bar_diameter_mm=16,
+                face="bottom",
+                zone_type="sagging_span",
+                zone_id="B1-SPAN-1",
+                bar_mark="B1",
+                zone_start_mm=500,
+                zone_end_mm=4500,
+                member_length_mm=5000,
+                section_width_mm=250,
+                section_depth_mm=600,
+                nominal_cover_mm=25,
+                link_diameter_mm=8,
+                method_evidence=method_evidence("beam"),
+            )
+
     def test_beam_selection_rejects_unapproved_cover_or_diameter(self):
         with self.assertRaisesRegex(ReinforcementSelectionError, "below the verified beam method-pack minimum"):
             select_beam_longitudinal_reinforcement(
