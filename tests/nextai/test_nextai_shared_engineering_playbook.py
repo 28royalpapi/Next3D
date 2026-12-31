@@ -125,7 +125,7 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("method_source_sha256", contract)
         self.assertIn("resistance_or_limit_value", contract)
         self.assertIn("utilization does not reconcile", contract)
-        self.assertIn("source bytes not resolved", contract)
+        self.assertIn("source_bytes_not_resolved", contract)
 
     def test_member_design_route_tool_is_exposed_and_read_only(self):
         program = MCP_PROGRAM.read_text(encoding="utf-8")
