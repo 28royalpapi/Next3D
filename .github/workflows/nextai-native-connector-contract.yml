@@ -442,7 +442,8 @@ jobs:
           }
           $structuralDesignBasisJson = ConvertTo-Json -InputObject $structuralDesignBasis -Depth 12 -Compress
           $structuralPanel = @{
-            panel_id = "P-01"; panel_shape = "regular_rectangular"
+            panel_id = "P-01"; slab_role = "suspended_floor_slab"; level_id = "level-first"
+            panel_shape = "regular_rectangular"
             clear_span_x_mm = 5000; clear_span_y_mm = 4000
             support_edges = @{
               north = @{ condition = "simply_supported"; support_member_id = "BEAM-N"; source_reference = "CI fixture north edge" }
@@ -476,6 +477,8 @@ jobs:
               structural_system = "reinforced_concrete_frame"
               intended_use = "residential"
               storey_count = 2
+              storeys_above_ground = 1
+              occupied_floor_level_ids = @("level-ground", "level-first")
               slab_panels = @($structuralPanel)
               native_model = @{
                 host_id = "revit"
@@ -628,10 +631,35 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $wrongEditionCall
 
+          $bungalowBrief = $structuralBrief | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $bungalowBrief["project"]["building_type"] = "bungalow"
+          $bungalowBrief["project"]["storey_count"] = 1
+          $bungalowBrief["project"]["storeys_above_ground"] = 0
+          $bungalowBrief["project"]["occupied_floor_level_ids"] = @("level-ground")
+          $bungalowBrief["project"]["native_model"]["levels"] = @($structuralBrief.project.native_model.levels[0])
+          $bungalowBriefJson = ConvertTo-Json -InputObject $bungalowBrief -Depth 40 -Compress
+          $bungalowBriefCall = @{
+            jsonrpc = "2.0"; id = 35; method = "tools/call"
+            params = @{ name = "nextai.validate_structural_design_brief"; arguments = @{ design_brief_json = $bungalowBriefJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $bungalowBriefCall
+
+          $missingUpperSlabBrief = $structuralBrief | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $groundOnlyPanel = $structuralPanel | ConvertTo-Json -Depth 30 | ConvertFrom-Json -AsHashtable
+          $groundOnlyPanel["slab_role"] = "ground_bearing_slab"
+          $groundOnlyPanel["level_id"] = "level-ground"
+          $missingUpperSlabBrief["project"]["slab_panels"] = @($groundOnlyPanel)
+          $missingUpperSlabBriefJson = ConvertTo-Json -InputObject $missingUpperSlabBrief -Depth 40 -Compress
+          $missingUpperSlabCall = @{
+            jsonrpc = "2.0"; id = 36; method = "tools/call"
+            params = @{ name = "nextai.validate_structural_design_brief"; arguments = @{ design_brief_json = $missingUpperSlabBriefJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $missingUpperSlabCall
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 34) { throw "MCP stdio returned $($responses.Count) responses; expected 31 (notification has no response)." }
+          if ($responses.Count -ne 36) { throw "MCP stdio returned $($responses.Count) responses; expected 36 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -722,7 +750,8 @@ jobs:
           }
           $slabSource = @{ drawing_sha256 = ("c" * 64); sheet_id = "S-201-CI-FIXTURE"; location = "CI synthetic panel" }
           $twoWayPanel = @{
-            panel_id = "P-TWOWAY-CI"; panel_shape = "regular_rectangular"
+            panel_id = "P-TWOWAY-CI"; slab_role = "suspended_floor_slab"; level_id = "level-first"
+            panel_shape = "regular_rectangular"
             clear_span_x_mm = 4000; clear_span_y_mm = 5000; openings = @()
             code_basis = $slabBasis; source_evidence = $slabSource
             support_edges = @{
@@ -733,7 +762,8 @@ jobs:
             }
           }
           $oneWayPanel = @{
-            panel_id = "P-ONEWAY-CI"; panel_shape = "regular_rectangular"
+            panel_id = "P-ONEWAY-CI"; slab_role = "suspended_floor_slab"; level_id = "level-first"
+            panel_shape = "regular_rectangular"
             clear_span_x_mm = 4000; clear_span_y_mm = 7000; openings = @()
             code_basis = $slabBasis; source_evidence = $slabSource
             support_edges = @{
@@ -744,7 +774,8 @@ jobs:
             }
           }
           $cantileverPanel = @{
-            panel_id = "P-CANTILEVER-CI"; panel_shape = "regular_rectangular"
+            panel_id = "P-CANTILEVER-CI"; slab_role = "suspended_floor_slab"; level_id = "level-first"
+            panel_shape = "regular_rectangular"
             clear_span_x_mm = 1500; clear_span_y_mm = 3000; openings = @()
             code_basis = $slabBasis; source_evidence = $slabSource
             support_edges = @{
@@ -769,7 +800,11 @@ jobs:
           if ($serializedUnknownSupportPanel["support_edges"]["east"]["condition"] -ne "unknown") {
             throw "CI serialized the unknown support edge incorrectly: $unknownSupportPanelJson"
           }
-          $slabPanels = @($twoWayPanel,$oneWayPanel,$cantileverPanel,$openingPanel,$unknownSupportPanel)
+          $groundBearingPanel = $twoWayPanel | ConvertTo-Json -Depth 30 | ConvertFrom-Json -AsHashtable
+          $groundBearingPanel["panel_id"] = "P-GROUND-BEARING-CI"
+          $groundBearingPanel["slab_role"] = "ground_bearing_slab"
+          $groundBearingPanel["level_id"] = "level-ground"
+          $slabPanels = @($twoWayPanel,$oneWayPanel,$cantileverPanel,$openingPanel,$unknownSupportPanel,$groundBearingPanel)
           $slabClassifierMessages = @(
             (@{
               jsonrpc = "2.0"; id = 50; method = "initialize"
@@ -787,7 +822,7 @@ jobs:
           $slabClassifierOutput = $slabClassifierMessages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "Slab classification MCP smoke exited with code $LASTEXITCODE." }
           $slabClassifierResponses = @($slabClassifierOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($slabClassifierResponses.Count -ne 6) { throw "Expected initialize plus 5 slab classification responses." }
+          if ($slabClassifierResponses.Count -ne 7) { throw "Expected initialize plus 6 slab classification responses." }
           $twoWayResult = $slabClassifierResponses[1].result.structuredContent
           $oneWayResult = $slabClassifierResponses[2].result.structuredContent
           $cantileverResult = $slabClassifierResponses[3].result.structuredContent
@@ -828,8 +863,16 @@ jobs:
               $twoWayResult.method_provenance_status -notmatch "not_yet_resolved") {
             throw "Slab classifier overclaimed design/calculation authority or trusted code-method verification."
           }
+          $groundBearingResult = $slabClassifierResponses[6].result.structuredContent
+          if ($slabClassifierResponses[6].id -ne 56 -or
+              $groundBearingResult.classification_status -ne "separate_method_required" -or
+              $groundBearingResult.behaviour -ne "ground_bearing" -or
+              $groundBearingResult.native_mutation_permitted -ne $false) {
+            throw "Ground-bearing slab was incorrectly sent through the suspended-panel classifier."
+          }
           Write-Host "NEXTAI_NATIVE_SLAB_BEHAVIOUR_CLASSIFICATION=PASS"
           Write-Host "NEXTAI_NATIVE_SLAB_OPENING_AND_UNKNOWN_SUPPORT_BLOCKED=PASS"
+          Write-Host "NEXTAI_GROUND_BEARING_SEPARATE_METHOD_REQUIRED=PASS"
           if ($responses[2].id -ne 3 -or $responses[2].result.structuredContent.schema_version -ne "1.0.0" -or $responses[2].result.structuredContent.units -ne "mm") {
             throw "MCP floor-plan contract response is invalid."
           }
@@ -1039,6 +1082,18 @@ jobs:
             throw "NextAI accepted a structural code edition that does not match its installed profile."
           }
           Write-Host "NEXTAI_STRUCTURAL_CODE_EDITION_PROFILE_ENFORCED=PASS"
+          if ($responses[34].id -ne 35 -or
+              $responses[34].result.structuredContent.status -ne "blocked_missing_or_invalid_inputs" -or
+              -not (($responses[34].result.structuredContent.errors -join " ") -match "bungalow must not invent an intermediate suspended floor slab")) {
+            throw "MCP structural brief accepted an intermediate suspended slab in a bungalow."
+          }
+          if ($responses[35].id -ne 36 -or
+              $responses[35].result.structuredContent.status -ne "blocked_missing_or_invalid_inputs" -or
+              -not (($responses[35].result.structuredContent.errors -join " ") -match "Each occupied floor above ground must have a source-confirmed suspended floor slab")) {
+            throw "MCP structural brief accepted a multi-storey building with no source-confirmed suspended slab at its upper occupied floor."
+          }
+          Write-Host "NEXTAI_BUNGALOW_INTERMEDIATE_SLAB_BLOCKED=PASS"
+          Write-Host "NEXTAI_UPPER_FLOOR_SUSPENDED_SLAB_REQUIRED=PASS"
           Write-Host "NEXTAI_4D_PROGRESS_REQUIRES_EXPLICIT_UTC=PASS"
           Write-Host "NEXTAI_BUILDING_EXECUTION_PLAN_PREFLIGHT=PASS"
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"

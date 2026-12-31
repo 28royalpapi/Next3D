@@ -158,6 +158,12 @@ The toolset does not call a remote provider or pretend a consent flag is a live 
 
 The initial reinforced-concrete workflow covers slab, beam, column, foundation, stair, retaining wall, connection and global-frame patterns. Other structural systems must be blocked until their own calculation and detailing patterns are implemented. The 4D scheduler can optionally capacity-level activities against explicit crew/equipment availability and carries user-reported progress with UTC update timestamps. It never infers actual progress from planned dates. The Blender scene builder is in `apps/NextAI/4d`; installed-Blender rendering and visual acceptance remain outstanding.
 
+## Structural floor-role rules
+
+The structural brief requires explicit occupied floor levels and a source-backed role for every identified slab: `ground_bearing_slab`, `suspended_floor_slab` or `roof_slab`. A bungalow has one occupied ground level and cannot contain an intermediate suspended floor slab. Every occupied floor above ground in a multi-storey brief must have at least one source-confirmed suspended floor slab assigned to that level. Ground-bearing slabs are not routed through the suspended-panel one-way/two-way/cantilever classifier; their calculation remains blocked until a dedicated ground/subgrade support method is available. Roof slabs require an explicit roof level and remain separate from ceiling finishes.
+
+The structural workflow contract now returns the same full structural code-profile registry embedded in the shared engineering playbook, including UK first/second-generation Eurocode profiles, legacy BS 8110, project-selected national implementation profiles and the Nigeria project-selected authority/standard profile. This is a code-selection and provenance registry, not the normative standard text or a complete formula/clause database.
+
 ## Current limitations
 
 - This is a stdio server for local MCP clients and OpenAI Secure MCP Tunnel; it is not a public HTTP server.

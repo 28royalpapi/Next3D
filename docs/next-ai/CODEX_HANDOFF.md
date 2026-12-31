@@ -1098,3 +1098,15 @@ Latest implementation commits include:
 - `debbf10f38bdeda30a9c1a293ae4923efdd157b4` — bind slab geometry to source brief.
 - `8e60399a7d5ea50799835ba53a5699cb1723b752` — reject non-applicable slab moment components.
 - `ff6d24f7e7661641a154774ab590963d4238aaf3` — update structural CI brief/candidate fixture.
+
+## 2026-12-31 — MCP structural floor-role parity and code registry consistency
+
+- The C# MCP structural brief now requires `storeys_above_ground`, `storey_count = storeys_above_ground + 1`, explicit occupied native level IDs and strictly increasing measured elevations.
+- Slab panels now declare one of three source-backed roles: `ground_bearing_slab`, `suspended_floor_slab` or `roof_slab`, each with its native `level_id`.
+- A bungalow is limited to one occupied ground level and is explicitly blocked from containing an intermediate suspended floor slab. A ground-bearing slab and a roof slab/framed roof remain valid, separate building elements.
+- Every occupied level above ground must contain at least one source-confirmed suspended slab assigned to that level. The MCP path now enforces this instead of leaving the rule only in the Python orchestration validator.
+- Ground-bearing slabs are not classified as one-way/two-way suspended panels. Their calculations remain blocked in this MCP route pending a dedicated ground/subgrade support method. Roof slabs require an explicit project roof level.
+- The structural workflow contract now returns the same complete installed code-profile registry as the engineering playbook; stale hard-coded profile aliases were removed.
+- CI adds a valid Ground + First brief, direct ground-bearing classifier rejection, a bungalow-with-suspended-slab rejection and a multi-storey missing-upper-slab rejection.
+- Duplicate reinforcement face/direction groups are now rejected by the candidate structure validator.
+- This remains structural workflow validation, not a numerical solver, complete code text/clauses, reinforcement compliance certification or native rebar acceptance. No Kaggle submission or GPU training is performed by this work.

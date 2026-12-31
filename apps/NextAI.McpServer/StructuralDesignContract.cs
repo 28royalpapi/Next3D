@@ -127,19 +127,18 @@ internal static class StructuralDesignContract
         string? mainDirection = null;
         double? ratio = null;
         string methodId = "";
+        string slabRole = Text(panel, "slab_role");
+        string levelId = Text(panel, "level_id");
         var moments = Array.Empty<string>();
         var bars = Array.Empty<(string Face, string Direction)>();
         var checks = Array.Empty<string>();
 
         if (string.IsNullOrWhiteSpace(Text(panel, "panel_id")))
             errors.Add("slab_panel.panel_id is required.");
-        if (Text(panel, "panel_shape") != "regular_rectangular")
-            errors.Add("Only a source-confirmed regular rectangular slab panel is covered by this classifier; refer irregular panels for engineer-led analysis.");
-
-        bool hasX = Number(panel, "clear_span_x_mm", out double spanX) && spanX > 0;
-        bool hasY = Number(panel, "clear_span_y_mm", out double spanY) && spanY > 0;
-        if (!hasX || !hasY)
-            errors.Add("Both measured, positive clear_span_x_mm and clear_span_y_mm are required.");
+        if (slabRole is not ("ground_bearing_slab" or "suspended_floor_slab" or "roof_slab"))
+            errors.Add("slab_panel.slab_role must be ground_bearing_slab, suspended_floor_slab or roof_slab.");
+        if (string.IsNullOrWhiteSpace(levelId))
+            errors.Add("slab_panel.level_id must identify the source-backed native level.");
 
         var source = Child(panel, "source_evidence");
         if (!IsHash(Text(source, "drawing_sha256")))
@@ -147,6 +146,21 @@ internal static class StructuralDesignContract
         foreach (var key in new[] { "sheet_id", "location" })
             if (string.IsNullOrWhiteSpace(Text(source, key)))
                 errors.Add("slab_panel.source_evidence." + key + " is required.");
+
+        if (slabRole == "ground_bearing_slab")
+        {
+            errors.Add("Ground-bearing slab design requires a dedicated ground/subgrade support method; do not apply suspended-panel edge rules.");
+            return new(errors.Count == 1 ? "separate_method_required" : "blocked_missing_or_invalid_inputs",
+                "ground_bearing", null, null, moments, bars, checks, errors.ToArray(), methodId, Hash(RawJson(panel)));
+        }
+
+        if (Text(panel, "panel_shape") != "regular_rectangular")
+            errors.Add("Only a source-confirmed regular rectangular slab panel is covered by this classifier; refer irregular panels for engineer-led analysis.");
+
+        bool hasX = Number(panel, "clear_span_x_mm", out double spanX) && spanX > 0;
+        bool hasY = Number(panel, "clear_span_y_mm", out double spanY) && spanY > 0;
+        if (!hasX || !hasY)
+            errors.Add("Both measured, positive clear_span_x_mm and clear_span_y_mm are required.");
 
         var basis = Child(panel, "code_basis");
         if (Child(basis, "selected_for_project").ValueKind != JsonValueKind.True)
@@ -316,6 +330,8 @@ internal static class StructuralDesignContract
         {
             schema_version = "nextai.slab-panel-classification.v1",
             panel_id = Text(panel, "panel_id"),
+            slab_role = Text(panel, "slab_role"),
+            level_id = Text(panel, "level_id"),
             classification_status = result.Status,
             behaviour = result.Behaviour,
             main_span_direction = result.MainSpanDirection,
@@ -354,11 +370,7 @@ internal static class StructuralDesignContract
         }).ToArray(),
         slab_behaviour_rule = "Classify every source-confirmed regular slab panel through nextai.classify_slab_panel_behaviour before numerical design. Two opposite supported edges may establish one-way action; four-edge panels require an engineer-reviewed, source-bound project-code ratio criterion; a cantilever requires a fixed root, projection and backspan evidence. Unknown or unsupported topologies are blocked, and panels with openings are escalated until local opening effects are modelled. The classifier returns required moment components and reinforcement groups but calculates no design values.",
         two_way_slab_rule = "A classified two-way slab must report Mx+, Mx-, My+, My- and top/bottom reinforcement in X and Y. One-way and cantilever panels receive different required moment regions; do not demand four two-way moments from every slab.",
-        code_profiles = new[]
-        {
-            new { id = "eurocode2-2023", title = "BS EN 1992-1-1:2023 / Eurocode 2", status = "listed_edition_profile", national_annex_required = true, legacy_justification_required = false },
-            new { id = "bs8110-legacy", title = "BS 8110-1:1997", status = "withdrawn_legacy_only", national_annex_required = false, legacy_justification_required = true }
-        },
+        code_profiles = EngineeringPlaybookCatalog.GetStructuralCodeProfileRegistry(),
         geotechnical_rule = "Foundation and retaining-wall scopes require an engineer-reviewed soil report. Each extracted value retains report SHA-256, page, unit and test method.",
         crew_roles = CrewRoles.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
         native_drawing_rule = "Discover exact live tool IDs and schemas. Unsupported native structural/rebar capabilities block drawing; never fall back to decorative generic linework.",
@@ -393,6 +405,21 @@ internal static class StructuralDesignContract
         if (storeyNode.ValueKind != JsonValueKind.Number || !storeyNode.TryGetInt32(out storeyCount) || storeyCount < 1)
             errors.Add("project.storey_count must be a positive integer.");
 
+        int storeysAboveGround = 0;
+        var aboveGroundNode = Child(project, "storeys_above_ground");
+        bool hasStoreysAboveGround = aboveGroundNode.ValueKind == JsonValueKind.Number &&
+            aboveGroundNode.TryGetInt32(out storeysAboveGround) && storeysAboveGround >= 0;
+        if (!hasStoreysAboveGround)
+            errors.Add("project.storeys_above_ground must be an explicit non-negative integer.");
+        if (hasStoreysAboveGround && storeyCount > 0 && storeyCount != storeysAboveGround + 1)
+            errors.Add("project.storey_count must equal storeys_above_ground + 1 occupied levels.");
+        if (Text(project, "building_type") == "bungalow" &&
+            (!hasStoreysAboveGround || storeysAboveGround != 0 || storeyCount != 1))
+            errors.Add("A bungalow must have exactly one occupied ground level and zero upper storeys.");
+        if (Text(project, "building_type") == "multi_storey_residential" &&
+            hasStoreysAboveGround && storeysAboveGround < 1)
+            errors.Add("A multi-storey residential building must identify at least one occupied storey above ground.");
+
         var native = Child(project, "native_model");
         if (!Hosts.Contains(Text(native, "host_id"))) errors.Add("native_model.host_id must be one of the four supported hosts.");
         foreach (var key in new[] { "host_version", "document_id" })
@@ -400,18 +427,53 @@ internal static class StructuralDesignContract
         if (!IsHash(Text(native, "document_sha256"))) errors.Add("native_model.document_sha256 must be a lowercase SHA-256.");
 
         var nativeLevels = Child(native, "levels");
+        var nativeLevelIds = new HashSet<string>(StringComparer.Ordinal);
+        var nativeLevelElevations = new Dictionary<string, double>(StringComparer.Ordinal);
         if (nativeLevels.ValueKind != JsonValueKind.Array || nativeLevels.GetArrayLength() != storeyCount)
-            errors.Add("native_model.levels must contain one actual native level entry per storey.");
+            errors.Add("native_model.levels must contain one actual native level entry per occupied storey.");
         else
         {
-            var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var level in nativeLevels.EnumerateArray())
             {
                 var id = Text(level, "level_id");
-                if (string.IsNullOrWhiteSpace(id) || !ids.Add(id)) errors.Add("Native level IDs must be present and unique.");
-                if (!Number(level, "elevation_mm", out _)) errors.Add("Every native level requires a finite measured elevation_mm.");
+                if (string.IsNullOrWhiteSpace(id) || !nativeLevelIds.Add(id))
+                    errors.Add("Native level IDs must be present and unique.");
+                if (!Number(level, "elevation_mm", out var elevation))
+                    errors.Add("Every native level requires a finite measured elevation_mm.");
+                else if (!string.IsNullOrWhiteSpace(id))
+                    nativeLevelElevations[id] = elevation;
             }
         }
+
+        var occupiedLevelNode = Child(project, "occupied_floor_level_ids");
+        var occupiedLevelIds = new List<string>();
+        if (occupiedLevelNode.ValueKind != JsonValueKind.Array)
+            errors.Add("project.occupied_floor_level_ids must explicitly list occupied levels from ground upward.");
+        else
+        {
+            var seenOccupiedLevels = new HashSet<string>(StringComparer.Ordinal);
+            double? previousElevation = null;
+            foreach (var item in occupiedLevelNode.EnumerateArray())
+            {
+                var id = item.ValueKind == JsonValueKind.String ? item.GetString() ?? "" : "";
+                if (string.IsNullOrWhiteSpace(id) || !seenOccupiedLevels.Add(id))
+                {
+                    errors.Add("project.occupied_floor_level_ids must contain unique, non-empty native level IDs.");
+                    continue;
+                }
+                occupiedLevelIds.Add(id);
+                if (!nativeLevelIds.Contains(id))
+                    errors.Add("Occupied floor level " + id + " is not present in the live native model levels.");
+                if (nativeLevelElevations.TryGetValue(id, out var elevation))
+                {
+                    if (previousElevation.HasValue && elevation <= previousElevation.Value)
+                        errors.Add("project.occupied_floor_level_ids must be ordered by strictly increasing native elevation from ground upward.");
+                    previousElevation = elevation;
+                }
+            }
+        }
+        if (occupiedLevelIds.Count != storeyCount)
+            errors.Add("project.occupied_floor_level_ids count must match project.storey_count.");
 
         var geometry = Child(project, "geometry_metrics");
         foreach (var key in new[] { "footprint_area_m2", "maximum_clear_span_m" })
@@ -441,37 +503,85 @@ internal static class StructuralDesignContract
             if (string.IsNullOrWhiteSpace(Text(basis, key))) errors.Add("design_basis." + key + " is required.");
         bool needsSlab = scopes.ValueKind == JsonValueKind.Array &&
             scopes.EnumerateArray().Any(x => x.ValueKind == JsonValueKind.String && x.GetString() == "slab");
-        if (needsSlab)
+        var slabPanels = Child(project, "slab_panels");
+        if (needsSlab && (slabPanels.ValueKind != JsonValueKind.Array || slabPanels.GetArrayLength() == 0))
+            errors.Add("Slab requests require source-backed project.slab_panels in the original Next3D brief; external candidates may not invent panel geometry/supports.");
+
+        var panelIds = new HashSet<string>(StringComparer.Ordinal);
+        var suspendedLevelsWithPanels = new HashSet<string>(StringComparer.Ordinal);
+        if (slabPanels.ValueKind == JsonValueKind.Array)
         {
-            var panels = Child(project, "slab_panels");
-            if (panels.ValueKind != JsonValueKind.Array || panels.GetArrayLength() == 0)
-                errors.Add("Slab requests require source-backed project.slab_panels in the original Next3D brief; external candidates may not invent panel geometry/supports.");
-            else
+            foreach (var panel in slabPanels.EnumerateArray())
             {
-                var panelIds = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var panel in panels.EnumerateArray())
+                var panelId = Text(panel, "panel_id");
+                if (string.IsNullOrWhiteSpace(panelId) || !panelIds.Add(panelId))
                 {
-                    var panelId = Text(panel, "panel_id");
-                    if (string.IsNullOrWhiteSpace(panelId) || !panelIds.Add(panelId))
-                    {
-                        errors.Add("project.slab_panels must contain unique, non-empty panel IDs.");
-                        continue;
-                    }
-                    var panelBasis = Child(panel, "code_basis");
-                    if (Text(panelBasis, "code_profile_id") != code ||
-                        Text(panelBasis, "edition") != Text(basis, "edition"))
-                        errors.Add(panelId + ": slab classification code profile/edition must match the selected project design basis.");
-                    var projectNa = Text(basis, "national_annex_id");
-                    if (!string.IsNullOrWhiteSpace(projectNa) &&
-                        Text(panelBasis, "national_annex_or_local_adoption") != projectNa)
-                        errors.Add(panelId + ": slab classification National Annex/local adoption must match the project design basis.");
-                    var classification = ClassifySlabPanel(panel);
-                    if (classification.Status != "classified")
-                        errors.Add(panelId + ": Next3D slab classification is " + classification.Status + "; " +
-                            string.Join(" ", classification.Errors));
+                    errors.Add("project.slab_panels must contain unique, non-empty panel IDs.");
+                    continue;
                 }
+
+                var role = Text(panel, "slab_role");
+                var levelId = Text(panel, "level_id");
+                if (role is not ("ground_bearing_slab" or "suspended_floor_slab" or "roof_slab"))
+                {
+                    errors.Add(panelId + ": slab_role must be ground_bearing_slab, suspended_floor_slab or roof_slab.");
+                    continue;
+                }
+                if (string.IsNullOrWhiteSpace(levelId) || !nativeLevelIds.Contains(levelId))
+                    errors.Add(panelId + ": level_id must identify an actual native model level.");
+
+                var sourceEvidence = Child(panel, "source_evidence");
+                if (!IsHash(Text(sourceEvidence, "drawing_sha256")))
+                    errors.Add(panelId + ": source_evidence.drawing_sha256 must be a source-file SHA-256.");
+                foreach (var key in new[] { "sheet_id", "location" })
+                    if (string.IsNullOrWhiteSpace(Text(sourceEvidence, key)))
+                        errors.Add(panelId + ": source_evidence." + key + " is required.");
+
+                if (role == "ground_bearing_slab")
+                {
+                    if (occupiedLevelIds.Count > 0 && levelId != occupiedLevelIds[0])
+                        errors.Add(panelId + ": a ground-bearing slab must be assigned to the source-confirmed ground level.");
+                    if (needsSlab)
+                        errors.Add(panelId + ": ground-bearing slab calculations require a dedicated ground/subgrade method; the suspended-panel calculation route cannot be used.");
+                    continue;
+                }
+
+                if (role == "suspended_floor_slab")
+                {
+                    if (!occupiedLevelIds.Skip(1).Contains(levelId, StringComparer.Ordinal))
+                        errors.Add(panelId + ": a suspended floor slab must be assigned to an occupied level above ground.");
+                    suspendedLevelsWithPanels.Add(levelId);
+                }
+                else if (role == "roof_slab")
+                {
+                    var roofLevelId = Text(project, "roof_level_id");
+                    if (string.IsNullOrWhiteSpace(roofLevelId) || !nativeLevelIds.Contains(roofLevelId))
+                        errors.Add(panelId + ": roof_slab requires an explicit source-backed project.roof_level_id in the native model.");
+                    else if (levelId != roofLevelId)
+                        errors.Add(panelId + ": roof_slab.level_id must match project.roof_level_id.");
+                }
+
+                var panelBasis = Child(panel, "code_basis");
+                if (Text(panelBasis, "code_profile_id") != code ||
+                    Text(panelBasis, "edition") != Text(basis, "edition"))
+                    errors.Add(panelId + ": slab classification code profile/edition must match the selected project design basis.");
+                var projectNa = Text(basis, "national_annex_id");
+                if (!string.IsNullOrWhiteSpace(projectNa) &&
+                    Text(panelBasis, "national_annex_or_local_adoption") != projectNa)
+                    errors.Add(panelId + ": slab classification National Annex/local adoption must match the project design basis.");
+
+                var classification = ClassifySlabPanel(panel);
+                if (classification.Status != "classified")
+                    errors.Add(panelId + ": Next3D slab classification is " + classification.Status + "; " +
+                        string.Join(" ", classification.Errors));
             }
         }
+
+        foreach (var upperLevelId in occupiedLevelIds.Skip(1))
+            if (!suspendedLevelsWithPanels.Contains(upperLevelId))
+                errors.Add("Each occupied floor above ground must have a source-confirmed suspended floor slab at level " + upperLevelId + ".");
+        if (storeysAboveGround == 0 && suspendedLevelsWithPanels.Count > 0)
+            errors.Add("A bungalow must not invent an intermediate suspended floor slab.");
 
         var loads = Child(Child(root, "load_basis"), "load_cases");
         if (loads.ValueKind != JsonValueKind.Array || loads.GetArrayLength() == 0)
@@ -561,7 +671,7 @@ internal static class StructuralDesignContract
             var direction = Text(group, "direction");
             var mark = Text(group, "bar_mark");
             var pair = face + "|" + direction;
-            pairs.Add(pair);
+            if (!pairs.Add(pair)) errors.Add("Duplicate reinforcement face/direction group " + pair + ".");
             if (string.IsNullOrWhiteSpace(mark) || !marks.Add(mark)) errors.Add("Bar marks must be non-empty and unique.");
             if (!Number(group, "diameter_mm", out var diameter) || diameter <= 0) errors.Add(mark + ": diameter_mm must be positive.");
             if (!Number(group, "cover_mm", out var cover) || cover <= 0) errors.Add(mark + ": cover_mm must be positive.");

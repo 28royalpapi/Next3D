@@ -72,6 +72,29 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("ValidateStructuralCodeBasis", CATALOG.read_text(encoding="utf-8"))
         self.assertIn("code_source_sha256", CATALOG.read_text(encoding="utf-8"))
 
+    def test_mcp_structural_brief_enforces_bungalow_and_upper_floor_slab_roles(self):
+        contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
+        self.assertIn("storeys_above_ground", contract)
+        self.assertIn("occupied_floor_level_ids", contract)
+        self.assertIn("ground_bearing_slab", contract)
+        self.assertIn("suspended_floor_slab", contract)
+        self.assertIn("roof_slab", contract)
+        self.assertIn("A bungalow must not invent an intermediate suspended floor slab.", contract)
+        self.assertIn("Each occupied floor above ground must have a source-confirmed suspended floor slab", contract)
+        self.assertIn("Ground-bearing slab calculations require a dedicated ground/subgrade method", contract)
+
+    def test_structural_workflow_contract_uses_the_complete_installed_code_registry(self):
+        contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
+        catalog = (ROOT / "apps" / "NextAI.McpServer" / "EngineeringPlaybookCatalog.cs").read_text(encoding="utf-8")
+        registry = json.loads((PHASE3 / "structural_code_profiles.v1.json").read_text(encoding="utf-8"))
+        self.assertIn("GetStructuralCodeProfileRegistry()", catalog)
+        self.assertIn("EngineeringPlaybookCatalog.GetStructuralCodeProfileRegistry()", contract)
+        self.assertNotIn('id = "eurocode2-2023"', contract)
+        profile_ids = {item["id"] for item in registry["profiles"]}
+        self.assertIn("uk-eurocode2-second-generation", profile_ids)
+        self.assertIn("nigeria-project-selected-standard", profile_ids)
+        self.assertIn("uk-bs8110-legacy", profile_ids)
+
     def test_structural_playbook_keeps_calculation_and_approval_with_external_roles(self):
         structural = json.loads((PHASE3 / "NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json").read_text(encoding="utf-8"))
         local = " ".join(structural["local_model_responsibilities"]).lower()

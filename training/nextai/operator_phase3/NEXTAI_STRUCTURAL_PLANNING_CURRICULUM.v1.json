@@ -595,5 +595,38 @@
       "Irregular panels, panels with openings and unsupported support layouts remain blocked until their own validated methods exist."
     ],
     "status": "initial_rule_engine_contract_implemented; full code-method registry and independent review binding remain outstanding"
+  },
+  "mcp_structural_brief_floor_role_contract": {
+    "owner": "Next3D application rule engine; shared with all local and external reasoning models",
+    "project_inputs": [
+      "explicit storeys_above_ground integer",
+      "storey_count equal to storeys_above_ground + 1",
+      "occupied_floor_level_ids in strictly increasing native elevation order",
+      "native level IDs and elevations read from the active host document"
+    ],
+    "slab_roles": {
+      "ground_bearing_slab": "Assigned to the ground level and never treated as a suspended plate. Structural calculation is blocked in the MCP suspended-panel route until a separately validated ground/subgrade support method is implemented.",
+      "suspended_floor_slab": "Must be assigned to an occupied level above ground; each occupied upper floor must have at least one source-confirmed suspended slab.",
+      "roof_slab": "Must be assigned to an explicitly identified roof level and is distinct from a ceiling surface."
+    },
+    "invariants": [
+      "A bungalow has one occupied ground level, zero storeys above ground and no intermediate suspended floor slab.",
+      "A bungalow may still have a ground-bearing slab, a roof slab or a separately evidenced framed roof.",
+      "A first-floor or other upper occupied level requires a source-confirmed suspended floor slab; never infer its thickness or reinforcement from a building label.",
+      "A ceiling finish or reflected ceiling plane is never a structural slab.",
+      "The MCP structural brief enforces the same building/slab-role boundary as the structural orchestration validator."
+    ],
+    "fail_closed_cases": [
+      "missing or duplicated occupied level IDs",
+      "occupied level order that disagrees with native elevations",
+      "slab role omitted or unsupported",
+      "slab level not present in the active native model",
+      "bungalow with intermediate suspended slab",
+      "multi-storey occupied upper level missing a source-confirmed suspended slab",
+      "ground-bearing slab calculation without the dedicated ground/subgrade method",
+      "roof slab without a source-backed project roof level"
+    ],
+    "code_registry": "The structural workflow contract returns the full application-installed structural code-profile registry; profile selection and exact-edition checks remain separate from access to the licensed normative text.",
+    "status": "MCP role parity implemented; dedicated ground-bearing design method and full normative-code clause library remain outstanding"
   }
 }

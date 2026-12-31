@@ -87,6 +87,12 @@ internal static class EngineeringPlaybookCatalog
         };
     }
 
+    public static JsonElement GetStructuralCodeProfileRegistry()
+    {
+        using JsonDocument registry = Load(StructuralCodeProfilesResource);
+        return registry.RootElement.Clone();
+    }
+
     public static List<string> ValidateStructuralCodeBasis(JsonElement basis)
     {
         var errors = new List<string>();
