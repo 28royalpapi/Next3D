@@ -175,23 +175,87 @@ def _prune_free_rectangles(rectangles: list[Rect]) -> list[Rect]:
     return keep
 
 
-def _pack(items: list[dict[str, Any]], width: float, depth: float) -> dict[str, Rect] | None:
+def _pack(
+    items: list[dict[str, Any]],
+    width: float,
+    depth: float,
+    minimum_shared_wall_mm: float = 0.0,
+) -> dict[str, Rect] | None:
     free = [Rect(0.0, 0.0, width, depth)]
     placed: dict[str, Rect] = {}
     for item in items:
         w, d = item["base_width_mm"], item["base_depth_mm"]
+        required_targets = [
+            target_id for target_id in item.get("must_be_adjacent_to", [])
+            if target_id in placed
+        ]
         candidates = []
-        for free_index, area in enumerate(free):
-            for candidate_width, candidate_depth, rotated in ((w, d, False), (d, w, True)):
-                if candidate_width <= area.width_mm + EPSILON_MM and candidate_depth <= area.depth_mm + EPSILON_MM:
-                    leftover_w = area.width_mm - candidate_width
-                    leftover_d = area.depth_mm - candidate_depth
-                    short_fit = min(leftover_w, leftover_d)
-                    long_fit = max(leftover_w, leftover_d)
-                    candidates.append((
-                        short_fit, long_fit, area.y_mm, area.x_mm, rotated,
-                        free_index, candidate_width, candidate_depth,
-                    ))
+
+        if required_targets:
+            # A constrained room is placed against an already positioned target,
+            # rather than packed freely and hoping the required wall appears.
+            for target_id in required_targets:
+                target = placed[target_id]
+                for candidate_width, candidate_depth, rotated in ((w, d, False), (d, w, True)):
+                    along_x = [
+                        target.x_mm,
+                        target.right - candidate_width,
+                        target.x_mm + (target.width_mm - candidate_width) / 2,
+                    ]
+                    along_y = [
+                        target.y_mm,
+                        target.top - candidate_depth,
+                        target.y_mm + (target.depth_mm - candidate_depth) / 2,
+                    ]
+                    positions = [
+                        (x, target.top, candidate_width, candidate_depth)
+                        for x in along_x
+                    ] + [
+                        (x, target.y_mm - candidate_depth, candidate_width, candidate_depth)
+                        for x in along_x
+                    ] + [
+                        (target.right, y, candidate_width, candidate_depth)
+                        for y in along_y
+                    ] + [
+                        (target.x_mm - candidate_width, y, candidate_width, candidate_depth)
+                        for y in along_y
+                    ]
+                    for x, y, placed_width, placed_depth in positions:
+                        candidate = Rect(x, y, placed_width, placed_depth)
+                        if (
+                            candidate.x_mm < -EPSILON_MM
+                            or candidate.y_mm < -EPSILON_MM
+                            or candidate.right > width + EPSILON_MM
+                            or candidate.top > depth + EPSILON_MM
+                            or any(_intersects(candidate, existing) for existing in placed.values())
+                        ):
+                            continue
+                        if any(
+                            _shared_wall(candidate, placed[target_id]) + EPSILON_MM < minimum_shared_wall_mm
+                            for target_id in required_targets
+                        ):
+                            continue
+                        leftover_w = width - candidate.right
+                        leftover_d = depth - candidate.top
+                        short_fit = min(leftover_w, leftover_d)
+                        long_fit = max(leftover_w, leftover_d)
+                        candidates.append((
+                            short_fit, long_fit, candidate.y_mm, candidate.x_mm, rotated,
+                            -1, placed_width, placed_depth,
+                        ))
+        else:
+            for free_index, area in enumerate(free):
+                for candidate_width, candidate_depth, rotated in ((w, d, False), (d, w, True)):
+                    if candidate_width <= area.width_mm + EPSILON_MM and candidate_depth <= area.depth_mm + EPSILON_MM:
+                        leftover_w = area.width_mm - candidate_width
+                        leftover_d = area.depth_mm - candidate_depth
+                        short_fit = min(leftover_w, leftover_d)
+                        long_fit = max(leftover_w, leftover_d)
+                        candidates.append((
+                            short_fit, long_fit, area.y_mm, area.x_mm, rotated,
+                            free_index, candidate_width, candidate_depth,
+                        ))
+
         if not candidates:
             return None
         choice = min(candidates)
@@ -253,12 +317,51 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
         min_width = _number(room.get("minimum_width_mm", min_room_edge), f"{room_id}.minimum_width_mm")
         min_depth = _number(room.get("minimum_depth_mm", min_room_edge), f"{room_id}.minimum_depth_mm")
         base_width, base_depth = _make_dimensions(area, aspect, width, depth, min_width, min_depth)
+        room_type = str(room.get("room_type") or "room").strip().casefold()
+        is_ensuite = room_type in {"ensuite", "ensuite_bathroom"} or "ensuite" in name.casefold()
+        served_bedroom_id = room.get("ensuite_for_room_id")
+        if is_ensuite and served_bedroom_id is None:
+            raise FloorplanSolveError(
+                f"En-suite '{name}' must explicitly identify its served bedroom."
+            )
+        if served_bedroom_id is not None:
+            served_bedroom_id = str(served_bedroom_id).strip()
+            if not served_bedroom_id or served_bedroom_id == room_id:
+                raise FloorplanSolveError(f"{room_id}.ensuite_for_room_id must reference a different room ID.")
+        adjacent_to = room.get("must_be_adjacent_to") or []
+        if not isinstance(adjacent_to, list):
+            raise FloorplanSolveError(f"{room_id}.must_be_adjacent_to must be a list of room IDs.")
+        adjacent_to = [str(value).strip() for value in adjacent_to]
+        if any(not value for value in adjacent_to):
+            raise FloorplanSolveError(f"{room_id}.must_be_adjacent_to cannot contain blank room IDs.")
+        if served_bedroom_id and served_bedroom_id.casefold() not in {value.casefold() for value in adjacent_to}:
+            adjacent_to.append(served_bedroom_id)
         rooms.append({
-            "id": room_id, "name": name, "kind": "room", "space_type": str(room.get("room_type") or "room"),
+            "id": room_id, "name": name, "kind": "room", "space_type": room_type,
             "area_m2": area, "preferred_aspect_ratio": aspect,
             "base_width_mm": base_width, "base_depth_mm": base_depth,
-            "must_be_adjacent_to": list(room.get("must_be_adjacent_to") or []),
+            "must_be_adjacent_to": adjacent_to,
+            "ensuite_for_room_id": served_bedroom_id,
         })
+
+    rooms_by_id = {room["id"]: room for room in rooms}
+    for room in rooms:
+        served_id = room.get("ensuite_for_room_id")
+        if served_id is not None:
+            served = rooms_by_id.get(served_id)
+            if served is None:
+                raise FloorplanSolveError(
+                    f"En-suite '{room['name']}' references unknown bedroom '{served_id}'."
+                )
+            if served["space_type"] not in {"bedroom", "master_bedroom"}:
+                raise FloorplanSolveError(
+                    f"En-suite '{room['name']}' must reference a bedroom or master_bedroom."
+                )
+        for required_id in room["must_be_adjacent_to"]:
+            if required_id not in rooms_by_id and required_id not in seen:
+                raise FloorplanSolveError(
+                    f"Room '{room['name']}' references unknown adjacent room '{required_id}'."
+                )
 
     spatial_zones = []
     distributed_reserves = {}
@@ -306,6 +409,97 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
         "remaining_area_m2": remaining,
     }
 
+
+
+
+def _ensuite_internal_door_openings(
+    items: list[dict[str, Any]],
+    placements: Mapping[str, Rect],
+    existing_openings: list[Mapping[str, Any]],
+    minimum_shared_wall_mm: float,
+    wall_height_mm: float,
+) -> list[dict[str, Any]]:
+    """Create a real wall-hosted internal door for every linked en-suite.
+
+    An existing door for the same room pair is preserved and left for the
+    floor-plan contract to validate. Missing doors are proposed at the centre
+    of the measured shared-wall segment.
+    """
+    result = [dict(opening) for opening in existing_openings]
+    existing_pairs = {
+        frozenset((str(opening.get("room_id", "")), str(opening.get("destination_room_id", ""))))
+        for opening in result
+        if str(opening.get("kind", "")).casefold() == "door"
+    }
+    door_width = max(900.0, minimum_shared_wall_mm)
+    if door_width > 4_000.0:
+        raise FloorplanSolveError("The requested ensuite access width exceeds the supported door width.")
+
+    for item in items:
+        bedroom_id = item.get("ensuite_for_room_id")
+        if bedroom_id is None:
+            continue
+        ensuite_id = item["id"]
+        pair = frozenset((ensuite_id, bedroom_id))
+        if pair in existing_pairs:
+            continue
+
+        ensuite = placements[ensuite_id]
+        bedroom = placements[bedroom_id]
+        shared = _shared_wall(ensuite, bedroom)
+        if shared + EPSILON_MM < door_width:
+            raise FloorplanSolveError(
+                f"En-suite '{item['name']}' has only {shared:.1f} mm of shared wall with bedroom "
+                f"'{bedroom_id}'; at least {door_width:.1f} mm is required for its connecting door."
+            )
+
+        if abs(ensuite.right - bedroom.x_mm) <= EPSILON_MM:
+            wall = "east"
+            overlap_start = max(ensuite.y_mm, bedroom.y_mm)
+            overlap_end = min(ensuite.top, bedroom.top)
+            wall_origin = ensuite.y_mm
+        elif abs(bedroom.right - ensuite.x_mm) <= EPSILON_MM:
+            wall = "west"
+            overlap_start = max(ensuite.y_mm, bedroom.y_mm)
+            overlap_end = min(ensuite.top, bedroom.top)
+            wall_origin = ensuite.y_mm
+        elif abs(ensuite.top - bedroom.y_mm) <= EPSILON_MM:
+            wall = "north"
+            overlap_start = max(ensuite.x_mm, bedroom.x_mm)
+            overlap_end = min(ensuite.right, bedroom.right)
+            wall_origin = ensuite.x_mm
+        elif abs(bedroom.top - ensuite.y_mm) <= EPSILON_MM:
+            wall = "south"
+            overlap_start = max(ensuite.x_mm, bedroom.x_mm)
+            overlap_end = min(ensuite.right, bedroom.right)
+            wall_origin = ensuite.x_mm
+        else:
+            raise FloorplanSolveError(
+                f"En-suite '{item['name']}' does not share a physical wall with bedroom '{bedroom_id}'."
+            )
+
+        overlap_length = overlap_end - overlap_start
+        if overlap_length + EPSILON_MM < door_width:
+            raise FloorplanSolveError(
+                f"En-suite '{item['name']}' shared wall is too short for a {door_width:.0f} mm access door."
+            )
+        offset = overlap_start - wall_origin + (overlap_length - door_width) / 2.0
+        result.append({
+            "id": "ensuite-access-" + _slug(ensuite_id),
+            "kind": "door",
+            "preset": "Simple door",
+            "width_mm": door_width,
+            "height_mm": min(2100.0, wall_height_mm),
+            "sill_height_mm": 0,
+            "room_id": ensuite_id,
+            "wall": wall,
+            "offset_mm": round(offset, 3),
+            "destination_room_id": bedroom_id,
+            "placement_context": "internal_door",
+            "dimension_status": "proposed",
+        })
+        existing_pairs.add(pair)
+    return result
 
 def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
     """Create a non-overlapping rectangular concept layout from a measured room schedule."""
@@ -369,7 +563,7 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
     ]
     candidates = []
     for ordering in orderings:
-        placements = _pack(ordering, width, depth)
+        placements = _pack(ordering, width, depth, access_width)
         if placements is None:
             continue
         adjacency = []
@@ -498,6 +692,9 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
                 "space_type": item["space_type"],
                 "is_entry": item["id"] == entry_id,
                 "target_area_m2": item["area_m2"],
+                "adjacent_to": list(item["must_be_adjacent_to"]),
+                **({"ensuite_for_room_id": item["ensuite_for_room_id"]}
+                   if item.get("ensuite_for_room_id") is not None else {}),
                 "rect": {
                     "x_mm": placements[item["id"]].x_mm,
                     "y_mm": placements[item["id"]].y_mm,
@@ -508,7 +705,13 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             }
             for item in items
         ],
-        "openings": list(spec.get("openings") or []),
+        "openings": _ensuite_internal_door_openings(
+            items,
+            placements,
+            list(spec.get("openings") or []),
+            access_width,
+            _number(spec.get("wall_height_mm", 3000), "wall_height_mm", minimum=2000),
+        ),
     }
     try:
         native_plan = validate_floor_plan(native_plan_input)

@@ -107,9 +107,9 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
 
     def test_ten_bedroom_mansion_reports_room_area_and_places_room_rectangles(self):
         rooms = [
-            {"id": "master", "name": "Master Bedroom", "target_area_m2": 26},
+            {"id": "master", "name": "Master Bedroom", "room_type": "master_bedroom", "target_area_m2": 26},
             *[
-                {"id": f"bedroom_{i}", "name": f"Bedroom {i}", "target_area_m2": 17}
+                {"id": f"bedroom_{i}", "name": f"Bedroom {i}", "room_type": "bedroom", "target_area_m2": 17}
                 for i in range(2, 11)
             ],
             {"id": "sitting", "name": "Main Sitting Room", "target_area_m2": 48},
@@ -118,7 +118,11 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
             {"id": "kitchen", "name": "Kitchen", "target_area_m2": 28},
             {"id": "pantry", "name": "Pantry", "target_area_m2": 8},
             *[
-                {"id": f"ensuite_{i}", "name": f"Ensuite {i}", "target_area_m2": 5}
+                {
+                    "id": f"ensuite_{i}", "name": f"Ensuite {i}", "room_type": "ensuite",
+                    "ensuite_for_room_id": "master" if i == 1 else f"bedroom_{i}",
+                    "target_area_m2": 5,
+                }
                 for i in range(1, 11)
             ],
             {"id": "guest_wc", "name": "Guest WC", "target_area_m2": 4},
@@ -153,6 +157,24 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
         annotations = result["room_area_annotations"]
         self.assertEqual(len(annotations), len(rooms))
         self.assertTrue(all("m²" in item["text"] for item in annotations))
+        native_rooms = {
+            room["id"]: room for room in result["native_floor_plan_contract"]["rooms"]
+        }
+        for index in range(1, 11):
+            ensuite_id = f"ensuite_{index}"
+            bedroom_id = "master" if index == 1 else f"bedroom_{index}"
+            self.assertEqual(native_rooms[ensuite_id]["ensuite_for_room_id"], bedroom_id)
+            connecting_doors = [
+                opening for opening in result["native_floor_plan_contract"]["openings"]
+                if opening["kind"] == "door"
+                and opening["room_id"] == ensuite_id
+                and opening["destination_room_id"] == bedroom_id
+            ]
+            self.assertEqual(len(connecting_doors), 1)
+            self.assertEqual(connecting_doors[0]["wall_boundary_context"], "shared_room_boundary")
+            self.assertGreaterEqual(connecting_doors[0]["width_mm"], 900)
+        self.assertFalse(result["native_floor_plan_status"] == "READY_FOR_HOST_APPROVAL"
+                         and result["native_floor_plan_contract"]["residential_window_policy"]["status"] != "complete")
         self.assertEqual({item["room_id"] for item in annotations}, {item["id"] for item in rooms})
 
     def test_overallocated_room_programme_is_flagged_without_auto_shrinking(self):
