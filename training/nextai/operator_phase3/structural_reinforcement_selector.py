@@ -94,6 +94,7 @@ def _method_evidence(
     if not isinstance(raw_limits, dict):
         raise ReinforcementSelectionError("applied_detailing_limits must be source-bound to the verified method pack.")
     resolved: dict[str, float] = {}
+    resolved_provenance: dict[str, dict[str, str | float]] = {}
     for name, expected_unit in required_limits.items():
         item = raw_limits.get(name)
         if not isinstance(item, dict):
@@ -113,6 +114,16 @@ def _method_evidence(
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or float(value) <= 0:
             raise ReinforcementSelectionError("Detailing limit " + name + " must be finite and positive.")
         resolved[name] = float(value)
+        resolved_provenance[name] = {
+            "value": float(value),
+            "unit": expected_unit,
+            "source_document_id": str(source_id),
+            "source_reference": str(source_docs[source_id].get("source_reference") or ""),
+            "source_sha256": source_hash,
+            "method_reference_id": str(method_id),
+            "clause": str(method_refs[method_id].get("clause") or ""),
+            "subclause": str(method_refs[method_id].get("subclause") or ""),
+        }
 
     primary_source = next(iter(source_docs.values()))
     primary_ref = next(iter(method_refs.values()))
@@ -125,6 +136,7 @@ def _method_evidence(
         "method_clause_reference": str(primary_ref.get("clause") or ""),
         "source_reference": str(primary_source.get("source_reference") or ""),
         "source_sha256": str(primary_source["source_sha256"]).lower(),
+        "applied_detailing_limits": resolved_provenance,
     }, resolved)
 
 
@@ -285,11 +297,16 @@ def select_column_perimeter_reinforcement(
         "maximum_longitudinal_steel_area_mm2",
     )
     minimum_count_raw = limits["minimum_longitudinal_bar_count"]
-    if isinstance(minimum_count_raw, bool) or not isinstance(minimum_count_raw, int) or minimum_count_raw < 4:
+    if (
+        isinstance(minimum_count_raw, bool)
+        or not isinstance(minimum_count_raw, (int, float))
+        or not float(minimum_count_raw).is_integer()
+        or minimum_count_raw < 4
+    ):
         raise ReinforcementSelectionError(
-            "Verified method evidence must provide a minimum longitudinal bar count of at least four for a rectangular cage."
+            "Verified method evidence must provide a whole-number minimum longitudinal bar count of at least four for a rectangular cage."
         )
-    minimum_count = minimum_count_raw
+    minimum_count = int(minimum_count_raw)
     if required > maximum_area:
         raise ReinforcementSelectionError("Required column steel area exceeds the method-pack maximum permitted area.")
 
