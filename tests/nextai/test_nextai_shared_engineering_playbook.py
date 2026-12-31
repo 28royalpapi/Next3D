@@ -47,6 +47,22 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
             self.assertIn(resource, project)
             self.assertIn(resource, source)
 
+    def test_slab_panel_behaviour_contract_is_next3d_owned_and_model_independent(self):
+        program = MCP_PROGRAM.read_text(encoding="utf-8")
+        contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
+        readme = (ROOT / "apps" / "NextAI.McpServer" / "README.md").read_text(encoding="utf-8")
+        curriculum = json.loads((PHASE3 / "NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json").read_text(encoding="utf-8"))
+        self.assertIn('name = "nextai.classify_slab_panel_behaviour"', program)
+        self.assertIn('"nextai.classify_slab_panel_behaviour" => StructuralDesignContract.ClassifySlabPanelBehaviour', program)
+        self.assertIn('m_cantilever_root_negative', contract)
+        self.assertIn('unsupported_topology', contract)
+        self.assertIn('nextai.classify_slab_panel_behaviour', readme)
+        self.assertTrue(any("classify each source-confirmed regular rectangular slab panel" in item
+                            for item in curriculum["local_model_responsibilities"]))
+        self.assertTrue(any("calculate only the moment regions" in item
+                            for item in curriculum["external_model_responsibilities"]))
+        self.assertIn("full code-method registry", curriculum["slab_panel_behaviour_classification"]["status"])
+
     def test_structural_playbook_keeps_calculation_and_approval_with_external_roles(self):
         structural = json.loads((PHASE3 / "NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json").read_text(encoding="utf-8"))
         local = " ".join(structural["local_model_responsibilities"]).lower()
