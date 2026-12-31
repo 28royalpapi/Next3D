@@ -5,6 +5,7 @@ on:
     paths:
       - "training/nextai/train_nextai.py"
       - "training/nextai/kaggle-operator-phase3-30000-candidate/**"
+      - "training/nextai/kaggle-operator-phase3-30000/**"
       - "training/nextai/operator_phase3/**"
       - "training/nextai/operator_phase2/operator_step_curriculum.v1.json"
       - "tests/nextai/test_phase3_action_plan_dataset.py"
