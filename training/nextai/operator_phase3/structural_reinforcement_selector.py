@@ -154,6 +154,161 @@ def _round_result(value: float) -> float:
     return round(float(value), 6)
 
 
+def select_transverse_reinforcement(
+    *,
+    member_family: str,
+    required_transverse_area_mm2_per_m: float,
+    selected_bar_diameter_mm: float,
+    transverse_leg_count: int,
+    cross_tie_count: int,
+    bar_mark: str,
+    zone_id: str,
+    zone_type: str,
+    zone_start_mm: float,
+    zone_end_mm: float,
+    member_length_mm: float,
+    section_width_mm: float,
+    section_depth_mm: float,
+    nominal_cover_mm: float,
+    method_evidence: dict[str, Any],
+) -> dict[str, Any]:
+    """Select source-method-bound column ties or beam shear links for one zone.
+
+    Required transverse steel per metre is supplied by the independently reviewed
+    design result. Selected link diameter changes the computed centre spacing and
+    station count. All diameter, spacing and maximum-density limits come from the
+    verified code-method pack. This is a proposal, not native mutation.
+    """
+    family = str(member_family).strip().casefold()
+    if family not in {"column", "beam"}:
+        raise ReinforcementSelectionError("Transverse reinforcement supports only column or beam method families.")
+    evidence, limits = _method_evidence(
+        method_evidence,
+        family,
+        {
+            "minimum_transverse_bar_diameter_mm": "mm",
+            "maximum_transverse_bar_diameter_mm": "mm",
+            "minimum_link_spacing_mm": "mm",
+            "maximum_link_spacing_mm": "mm",
+            "maximum_transverse_steel_area_mm2_per_m": "mm2/m",
+        },
+    )
+    required_area = _positive(required_transverse_area_mm2_per_m, "required_transverse_area_mm2_per_m")
+    diameter = _positive(selected_bar_diameter_mm, "selected_bar_diameter_mm")
+    width = _positive(section_width_mm, "section_width_mm")
+    depth = _positive(section_depth_mm, "section_depth_mm")
+    cover = _positive(nominal_cover_mm, "nominal_cover_mm")
+    member_length = _positive(member_length_mm, "member_length_mm")
+    start = _non_negative(zone_start_mm, "zone_start_mm")
+    end = _positive(zone_end_mm, "zone_end_mm")
+    mark = str(bar_mark).strip()
+    zone = str(zone_id).strip()
+    zone_kind = str(zone_type).strip()
+    if not mark or not zone or not zone_kind:
+        raise ReinforcementSelectionError("Transverse reinforcement requires a bar mark, zone ID and zone type.")
+    if isinstance(transverse_leg_count, bool) or not isinstance(transverse_leg_count, int) or transverse_leg_count < 2:
+        raise ReinforcementSelectionError("transverse_leg_count must be a whole number of at least two.")
+    if isinstance(cross_tie_count, bool) or not isinstance(cross_tie_count, int) or cross_tie_count < 0:
+        raise ReinforcementSelectionError("cross_tie_count must be a non-negative whole number.")
+    if family == "beam" and cross_tie_count:
+        raise ReinforcementSelectionError("Beam shear-link selector does not permit column cross-ties.")
+    if end <= start or end > member_length + 1e-6:
+        raise ReinforcementSelectionError("Transverse reinforcement zone must have a positive extent inside the member length.")
+
+    min_diameter = _positive(
+        limits["minimum_transverse_bar_diameter_mm"],
+        "minimum_transverse_bar_diameter_mm",
+    )
+    max_diameter = _positive(
+        limits["maximum_transverse_bar_diameter_mm"],
+        "maximum_transverse_bar_diameter_mm",
+    )
+    min_spacing = _positive(limits["minimum_link_spacing_mm"], "minimum_link_spacing_mm")
+    max_spacing = _positive(limits["maximum_link_spacing_mm"], "maximum_link_spacing_mm")
+    maximum_density = _positive(
+        limits["maximum_transverse_steel_area_mm2_per_m"],
+        "maximum_transverse_steel_area_mm2_per_m",
+    )
+    if min_diameter > max_diameter or min_spacing > max_spacing:
+        raise ReinforcementSelectionError("Verified transverse detailing limits are internally inconsistent.")
+    if diameter < min_diameter or diameter > max_diameter:
+        raise ReinforcementSelectionError("Selected link/tie diameter is outside the verified method-pack range.")
+    if required_area > maximum_density:
+        raise ReinforcementSelectionError("Required transverse steel density exceeds the verified method-pack maximum.")
+
+    core_width = width - 2.0 * (cover + diameter / 2.0)
+    core_depth = depth - 2.0 * (cover + diameter / 2.0)
+    if core_width <= 0 or core_depth <= 0:
+        raise ReinforcementSelectionError("Selected link diameter and cover leave no positive closed-link core.")
+    bar_area = bar_area_mm2(diameter)
+    theoretical_spacing = 1000.0 * transverse_leg_count * bar_area / required_area
+    target_spacing = min(theoretical_spacing, max_spacing)
+    if target_spacing < min_spacing - 1e-9:
+        raise ReinforcementSelectionError(
+            "Selected link diameter requires spacing below the verified minimum; use a revised independently reviewed design."
+        )
+    interval_count = max(1, int(math.ceil((end - start) / target_spacing)))
+    actual_spacing = (end - start) / interval_count
+    if actual_spacing < min_spacing - 1e-9 or actual_spacing > max_spacing + 1e-9:
+        raise ReinforcementSelectionError("No discrete tie/link station layout satisfies the verified spacing limits.")
+    provided_area = transverse_leg_count * bar_area * 1000.0 / actual_spacing
+    if provided_area + 1e-6 < required_area:
+        raise ReinforcementSelectionError("Selected tie/link diameter and spacing provide less transverse steel than required.")
+    if provided_area - maximum_density > 1e-6:
+        raise ReinforcementSelectionError("Selected tie/link arrangement exceeds the method-pack maximum transverse steel density.")
+
+    half_width = core_width / 2.0
+    half_depth = core_depth / 2.0
+    path = [
+        {"x_mm": _round_result(-half_width), "y_mm": _round_result(-half_depth)},
+        {"x_mm": _round_result(half_width), "y_mm": _round_result(-half_depth)},
+        {"x_mm": _round_result(half_width), "y_mm": _round_result(half_depth)},
+        {"x_mm": _round_result(-half_width), "y_mm": _round_result(half_depth)},
+        {"x_mm": _round_result(-half_width), "y_mm": _round_result(-half_depth)},
+    ]
+    stations = [
+        _round_result(start + index * actual_spacing)
+        for index in range(interval_count + 1)
+    ]
+    output_group = {
+        "bar_mark": mark,
+        "bar_diameter_mm": _round_result(diameter),
+        "spacing_mm": _round_result(actual_spacing),
+        "quantity": len(stations),
+        "link_type": "column_tie" if family == "column" else "shear_link",
+        "zone": zone,
+        "tie_shape": "rectangular_closed",
+        "transverse_leg_count": transverse_leg_count,
+        "cross_tie_count": cross_tie_count,
+        "zone_start_mm": _round_result(start),
+        "zone_end_mm": _round_result(end),
+        "tie_centerline_path_mm": path,
+    }
+    return {
+        "proposal_status": "selection_proposal",
+        "reinforcement_form": "transverse_link_or_tie_zone",
+        "member_family": family,
+        "bar_mark": mark,
+        "zone_id": zone,
+        "zone_type": zone_kind,
+        "bar_diameter_mm": _round_result(diameter),
+        "bar_area_mm2": _round_result(bar_area),
+        "transverse_leg_count": transverse_leg_count,
+        "cross_tie_count": cross_tie_count,
+        "required_transverse_area_mm2_per_m": _round_result(required_area),
+        "provided_transverse_area_mm2_per_m": _round_result(provided_area),
+        "zone_start_mm": _round_result(start),
+        "zone_end_mm": _round_result(end),
+        "station_positions_mm": stations,
+        "spacing_mm": _round_result(actual_spacing),
+        "tie_centerline_path_mm": path,
+        "result_link_group": output_group,
+        "method_evidence": evidence,
+        "native_mutation_permitted": False,
+        "independent_engineer_review_required": True,
+    }
+
+
 def select_beam_longitudinal_reinforcement(
     *,
     required_area_mm2: float,
