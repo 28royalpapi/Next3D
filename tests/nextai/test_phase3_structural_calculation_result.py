@@ -90,7 +90,7 @@ def request_fixture() -> dict:
                             "station_mm": 5850,
                             "support_face_start_mm": 5700,
                             "support_face_end_mm": 6000,
-                            "support_element_id": null,
+                            "support_element_id": None,
                             "support_kind": "column",
                             "restraint_class": "fixed",
                             "support_reference": "Column at Grid B/2",
@@ -133,7 +133,7 @@ def request_fixture() -> dict:
                     "plan_source_sheet_id": "S-STR-01", "section_source_sheet_id": "S-STR-01",
                     "bracing_class_x": "braced", "bracing_class_y": "braced",
                     "bracing_source_sheet_id_x": "S-STR-01", "bracing_source_sheet_id_y": "S-STR-01",
-                    "base_support_element_id": "GBS-01", "top_support_element_id": null,
+                    "base_support_element_id": "GBS-01", "top_support_element_id": None,
                     "base_support_reference": "Ground support at Grid A/2",
                     "top_support_reference": "First-floor beam/wall connection at Grid A/2",
                     "section_reference": "S-STR-01, column schedule C1"
