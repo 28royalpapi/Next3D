@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from jsonschema import Draft202012Validator
+from validate_structural_calculation_transmission import validate_structural_calculation_transmission
 
 HERE = Path(__file__).resolve().parent
 RESULT_SCHEMA_PATH = HERE / "structural_calculation_result.v2.schema.json"
@@ -34,6 +35,7 @@ def _fail(message: str) -> None:
 def validate_structural_calculation_result(
     result: dict[str, Any],
     request: dict[str, Any],
+    transmission_receipt: dict[str, Any],
 ) -> dict[str, Any]:
     """Return PASS only for a complete, source-bound and independently approved result.
 
@@ -46,6 +48,9 @@ def validate_structural_calculation_result(
     if errors:
         _fail("structural calculation result schema failed: " + "; ".join(e.message for e in errors[:10]))
 
+    transmission_gate = validate_structural_calculation_transmission(
+        transmission_receipt, request, result
+    )
     binding = result["request_binding"]
     source = request["source_model_context"]
     project = request["project_context"]
@@ -272,6 +277,8 @@ def validate_structural_calculation_result(
         "status": "PASS",
         "request_id": request["request_id"],
         "result_id": result["result_id"],
+        "transmission_receipt_id": transmission_gate["receipt_id"],
+        "transmission_receipt_sha256": _sha(transmission_receipt),
         "member_result_count": len(observed),
         "bar_mark_count": len(bar_marks),
         "independent_review": "APPROVED_HASH_BOUND",
