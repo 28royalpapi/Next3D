@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://next3d.local/schemas/structural_calculation_transmission_receipt.v1.schema.json",
+  "title": "NextAI user-authorised external structural calculation transmission receipt",
+  "description": "A separate immutable proof that the user authorised this exact request to be sent to this exact provider/model and that the bound response was received. The request object itself never grants consent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "receipt_id",
+    "request_id",
+    "request_sha256",
+    "document_sha256",
+    "drawing_bundle_sha256",
+    "provider_id",
+    "model_id",
+    "user_authorization",
+    "transmission",
+    "native_mutation_permitted",
+    "local_numerical_design_performed"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.phase3.structural-calculation-transmission-receipt.v1"
+    },
+    "receipt_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "document_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "drawing_bundle_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "provider_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "user_authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "scope",
+        "authorized_at",
+        "actor_reference",
+        "authorization_artifact_sha256"
+      ],
+      "properties": {
+        "status": {
+          "const": "granted"
+        },
+        "scope": {
+          "const": "external_structural_calculation"
+        },
+        "authorized_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authorization_artifact_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "transmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "payload_sha256",
+        "sent_at",
+        "received_at",
+        "provider_response_sha256"
+      ],
+      "properties": {
+        "status": {
+          "const": "response_received"
+        },
+        "payload_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sent_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "received_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provider_response_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "native_mutation_permitted": {
+      "const": false
+    },
+    "local_numerical_design_performed": {
+      "const": false
+    }
+  }
+}
