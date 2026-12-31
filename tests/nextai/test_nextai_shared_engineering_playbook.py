@@ -92,7 +92,9 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         catalog = (ROOT / "apps" / "NextAI.McpServer" / "EngineeringPlaybookCatalog.cs").read_text(encoding="utf-8")
         registry = json.loads((PHASE3 / "structural_code_profiles.v1.json").read_text(encoding="utf-8"))
         self.assertIn("GetStructuralCodeProfileRegistry()", catalog)
-        self.assertIn("EngineeringPlaybookCatalog.GetStructuralCodeProfileRegistry()", contract)
+        self.assertIn("GetStructuralCodeProfiles()", catalog)
+        self.assertIn("EngineeringPlaybookCatalog.GetStructuralCodeProfiles()", contract)
+        self.assertIn("code_profile_registry = EngineeringPlaybookCatalog.GetStructuralCodeProfileRegistry()", contract)
         self.assertNotIn('id = "eurocode2-2023"', contract)
         profile_ids = {item["id"] for item in registry["profiles"]}
         self.assertIn("uk-eurocode2-second-generation", profile_ids)
