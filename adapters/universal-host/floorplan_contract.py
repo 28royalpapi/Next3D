@@ -85,6 +85,7 @@ ALLOWED_PRIVACY_STRATEGIES = {
 def _residential_window_policy(
     rooms: list[dict[str, Any]],
     openings: list[dict[str, Any]],
+    window_exceptions: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """Audit Next3D's residential window preference without claiming code compliance."""
     exterior_windows_by_room: dict[str, list[dict[str, Any]]] = {}
@@ -95,6 +96,34 @@ def _residential_window_policy(
     missing_exterior_windows: list[dict[str, str]] = []
     missing_bathroom_privacy: list[dict[str, str]] = []
     approved_exceptions: list[dict[str, str]] = []
+    exception_by_room: dict[str, dict[str, Any]] = {}
+
+    room_by_id = {str(room["id"]): room for room in rooms}
+    rooms_by_name: dict[str, list[dict[str, Any]]] = {}
+    for room in rooms:
+        rooms_by_name.setdefault(str(room["name"]).casefold(), []).append(room)
+
+    for exception in window_exceptions:
+        room_id = str(exception.get("room_id") or "").strip()
+        room_name = str(exception.get("room_name") or "").strip()
+        if room_id:
+            room = room_by_id.get(room_id)
+            if room is None:
+                raise FloorPlanError("window_exceptions refers to unknown room_id '" + room_id + "'.")
+            if room_name and room_name.casefold() != str(room["name"]).casefold():
+                raise FloorPlanError("window_exceptions room_id and room_name refer to different rooms.")
+        else:
+            matches = rooms_by_name.get(room_name.casefold(), [])
+            if len(matches) != 1:
+                raise FloorPlanError(
+                    "window_exceptions room_name must resolve to exactly one room; use room_id when names repeat."
+                )
+            room = matches[0]
+            room_id = str(room["id"])
+        if room_id in exception_by_room:
+            raise FloorPlanError("A room may have only one approved window exception: " + room_id)
+        exception_by_room[room_id] = exception
+
     required_room_count = 0
     for room in rooms:
         room_id = str(room["id"])
@@ -113,12 +142,12 @@ def _residential_window_policy(
             continue
         required_room_count += 1
         windows = exterior_windows_by_room.get(room_id, [])
-        exception = room.get("window_exception")
+        exception = room.get("window_exception") or exception_by_room.get(room_id)
         exception_approved = (
             isinstance(exception, Mapping)
             and exception.get("explicit_user_approval") is True
-            and bool(str(exception.get("reason") or "").strip())
-            and bool(str(exception.get("ventilation_or_daylight_basis_reference") or "").strip())
+            and len(str(exception.get("reason") or "").strip()) >= 8
+            and len(str(exception.get("ventilation_or_daylight_basis_reference") or "").strip()) >= 3
         )
         if not windows and exception_approved:
             approved_exceptions.append({
@@ -367,6 +396,31 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
                     f"Rooms '{room['name']}' and '{other['name']}' are declared adjacent but do not share a wall boundary."
                 )
 
+    window_exceptions = spec.get("window_exceptions", [])
+    if not isinstance(window_exceptions, list) or len(window_exceptions) > 500:
+        raise FloorPlanError("window_exceptions must be an array of at most 500 approved room exceptions.")
+    cleaned_window_exceptions: list[dict[str, Any]] = []
+    for index, exception in enumerate(window_exceptions):
+        if not isinstance(exception, Mapping):
+            raise FloorPlanError(f"window_exceptions[{index}] must be an object.")
+        room_id = str(exception.get("room_id") or "").strip()
+        room_name = str(exception.get("room_name") or "").strip()
+        approved = exception.get("explicit_user_approval") is True
+        reason = str(exception.get("reason") or "").strip()
+        basis = str(exception.get("ventilation_or_daylight_basis_reference") or "").strip()
+        if not (room_id or room_name) or not approved or len(reason) < 8 or len(basis) < 3:
+            raise FloorPlanError(
+                f"window_exceptions[{index}] requires a room ID/name, explicit_user_approval=true, "
+                "a reason and ventilation_or_daylight_basis_reference."
+            )
+        cleaned_window_exceptions.append({
+            **({"room_id": room_id} if room_id else {}),
+            **({"room_name": room_name} if room_name else {}),
+            "explicit_user_approval": True,
+            "reason": reason,
+            "ventilation_or_daylight_basis_reference": basis,
+        })
+
     openings = spec.get("openings", [])
     if not isinstance(openings, list) or len(openings) > 120:
         raise FloorPlanError("openings must be a list of at most 120 items.")
@@ -608,9 +662,10 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "ridge_direction": ridge_direction,
         }
 
+    building_type = str(spec.get("building_type", "residential")).strip().casefold()
     residential_window_policy = (
-        _residential_window_policy(cleaned, cleaned_openings)
-        if str(spec.get("building_type", "residential")).strip().casefold() == "residential"
+        _residential_window_policy(cleaned, cleaned_openings, cleaned_window_exceptions)
+        if building_type in {"residential", "mixed_use", "mixed-use"}
         else {
             "policy_id": "next3d.residential-window-policy.v1",
             "status": "not_applicable",
@@ -631,6 +686,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         **({"plot": cleaned_plot, "floor_plate": cleaned_floor_plate}
            if cleaned_plot is not None and cleaned_floor_plate is not None else {}),
         "rooms": cleaned,
+        "window_exceptions": cleaned_window_exceptions,
         "residential_window_policy": residential_window_policy,
         **({"grid": {
             "x_axes": [{"id": key, "coordinate_mm": value} for key, value in _clean_grid(spec.get("grid"), width, depth)["x_axes"].items()],
