@@ -14,7 +14,12 @@ ACTIVE_BUDGET = ROOT / "training" / "nextai" / "operator_phase3" / "phase3_train
 
 import sys
 sys.path.insert(0, str(ROOT / "training" / "nextai" / "operator_phase3"))
-from phase3_30000_training_gate import (\n    validate_candidate_step_window,\n    validate_candidate_training_inputs,\n    write_candidate_checkpoint_receipt,\n    verify_candidate_checkpoint_receipt,\n)
+from phase3_30000_training_gate import (
+    validate_candidate_step_window,
+    validate_candidate_training_inputs,
+    write_candidate_checkpoint_receipt,
+    verify_candidate_checkpoint_receipt,
+)
 
 
 class Phase3ThirtyThousandTrainingModeTests(unittest.TestCase):
