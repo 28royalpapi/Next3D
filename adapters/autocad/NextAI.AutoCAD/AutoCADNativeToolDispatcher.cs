@@ -102,6 +102,9 @@ internal static class AutoCADNativeToolDispatcher
          "required":["mep_drawing_json"],"additionalProperties":false}
         """);
         using JsonDocument mechanicalPartSchema = JsonDocument.Parse("""
+        {"type":"object","properties":{"part_spec_json":{"type":"string","minLength":20,"maxLength":100000}},
+         "required":["part_spec_json"],"additionalProperties":false}
+        """);
         using JsonDocument mepRiserSolidSchema = JsonDocument.Parse("""
         {
           "type":"object",
@@ -125,9 +128,6 @@ internal static class AutoCADNativeToolDispatcher
           ],
           "additionalProperties":false
         }
-        """);
-        {"type":"object","properties":{"part_spec_json":{"type":"string","minLength":20,"maxLength":100000}},
-         "required":["part_spec_json"],"additionalProperties":false}
         """);
         using JsonDocument stairSchema = JsonDocument.Parse("""
         {
