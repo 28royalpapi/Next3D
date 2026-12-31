@@ -54,6 +54,16 @@ class FloorPlanEditContractTests(unittest.TestCase):
         self.assertEqual(preview["updated_floor_plan"]["rooms"][0]["rect"]["y_mm"],100)
         self.assertFalse(preview["native_apply_permitted"])
 
+    def test_multi_operation_preview_is_atomic_when_a_later_operation_fails(self):
+        original = copy.deepcopy(self.plan)
+        with self.assertRaisesRegex(FloorPlanEditError, "minimum edge"):
+            self._preview([
+                {"type": "move_shared_partition", "room_a_id": "living", "room_b_id": "kitchen",
+                 "axis": "vertical", "delta_mm": 250},
+                {"type": "resize_room", "room_id": "living", "width_mm": 1000, "depth_mm": 8000},
+            ])
+        self.assertEqual(self.plan, original)
+
     def test_shared_partition_edit_changes_both_room_faces_without_overlap(self):
         preview=self._preview([{
             "type":"move_shared_partition","room_a_id":"living","room_b_id":"kitchen",
