@@ -206,7 +206,7 @@ class NativeHostRiserGeometryCompilerTests(unittest.TestCase):
         self.assertEqual(request["arguments"]["profile_width_mm"], 100)
         self.assertEqual(request["arguments"]["allowed_endpoint_handles"], ["A1", "B2"])
 
-    def test_compiles_bimcraft_pipe_using_exact_live_undoable_command_and_type_inventory(self):
+    def test_bimcraft_route_creation_is_blocked_without_native_geometry_interference_inspector(self):
         tool = {
             "host_id": "bimcraft", "tool_id": "bimcraft.execute",
             "read_only": False, "schema_sha256": "b" * 64,
@@ -231,15 +231,10 @@ class NativeHostRiserGeometryCompilerTests(unittest.TestCase):
             "mep_type_names_by_service": {"plumbing": ["PVC Soil Pipe"]},
             "system_names_by_service": {"plumbing": ["Soil"]},
         }
-        result = compile_host_mep_riser_geometry_actions(
-            self.stack, [self.route], host_id="bimcraft", host_context=context,
-        )
-        self.assertEqual(result["actions"][0]["tool_id"], "bimcraft.execute")
-        args = result["actions"][0]["arguments"]
-        self.assertEqual(args["command"], "pipe")
-        self.assertEqual(args["params"]["points"], [[5100, 6200, 0], [5100, 6200, 4200]])
-        self.assertEqual(args["params"]["type"], "PVC Soil Pipe")
-        self.assertFalse(result["network_connectivity_verified"])
+        with self.assertRaisesRegex(MEPNativeRouteBridgeError, "does not expose a read-only 3D geometry-interference inspector"):
+            compile_host_mep_riser_geometry_actions(
+                self.stack, [self.route], host_id="bimcraft", host_context=context,
+            )
 
     def test_rejects_bimcraft_electrical_wire_for_vertical_3d_route(self):
         route = dict(self.route, service="electrical")
@@ -259,7 +254,7 @@ class NativeHostRiserGeometryCompilerTests(unittest.TestCase):
             "coordinate_transform_matrix_mm": self.transform,
             "route_bindings_by_route_id": {"R-PL-01": binding},
         }
-        with self.assertRaisesRegex(MEPNativeRouteBridgeError, "incompatible with electrical"):
+        with self.assertRaisesRegex(MEPNativeRouteBridgeError, "does not expose a read-only 3D geometry-interference inspector"):
             compile_host_mep_riser_geometry_actions(
                 self.stack, [route], host_id="bimcraft", host_context=context,
             )
@@ -288,7 +283,7 @@ class NativeHostRiserGeometryCompilerTests(unittest.TestCase):
             }],
             "mep_type_names_by_service": {"plumbing": ["PVC Soil Pipe"]},
         }
-        with self.assertRaisesRegex(MEPNativeRouteBridgeError, "active project's read-only type inventory"):
+        with self.assertRaisesRegex(MEPNativeRouteBridgeError, "does not expose a read-only 3D geometry-interference inspector"):
             compile_host_mep_riser_geometry_actions(
                 self.stack, [self.route], host_id="bimcraft", host_context=context,
             )

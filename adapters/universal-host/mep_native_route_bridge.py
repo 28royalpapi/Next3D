@@ -601,6 +601,12 @@ def compile_host_mep_riser_geometry_actions(
     host = str(host_id).strip().casefold()
     if host not in {"freecad", "autocad", "bimcraft"}:
         raise MEPNativeRouteBridgeError("The geometry-only host compiler supports FreeCAD, AutoCAD and BIMCraft.")
+    if host == "bimcraft":
+        raise MEPNativeRouteBridgeError(
+            "BIMCraft exposes native pipe/duct creation commands but the pinned live connector contract does not expose "
+            "a read-only 3D geometry-interference inspector. Riser mutation is blocked until the active BIMCraft project "
+            "can return a verified, complete clearance receipt for the exact route envelope."
+        )
     if not isinstance(host_context, Mapping) or host_context.get("host_id") != host:
         raise MEPNativeRouteBridgeError(f"{host} requires a host context from its own live connector session.")
     if host_context.get("read_only") is not True or host_context.get("catalogue_truncated") is not False:
