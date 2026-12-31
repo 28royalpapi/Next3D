@@ -97,6 +97,15 @@ def record_fixture(family: str = "architectural_building") -> dict:
             "request_id": "REQ-01",
             "request_status": "requires_clarification",
             "data_sharing_consent": {"status": "not_granted"},
+            "project_context": {"project_id": "B-01", "storeys_above_ground": 0, "storey_count": 1},
+            "source_model_context": {"document_id": "DOC-01"},
+            "element_inventory": [{"element_id": "GB-01", "element_type": "ground_bearing_slab"}],
+            "slab_schedule": {"ground_bearing_slab_ids": ["GB-01"], "suspended_floor_slab_ids": []},
+            "roof_system": {"system_type": "unknown", "member_ids": []},
+            "design_basis": {"standard": "project selected"},
+            "load_basis": {"load_cases": []},
+            "site_context": {"jurisdiction": "project selected"},
+            "requested_calculations": [{"element_id": "GB-01", "scope": "slab design"}],
         }
         record["planning_disposition"] = {
             "status": "requires_clarification",
@@ -146,6 +155,15 @@ class Phase3ThirtyThousandCandidateSftTests(unittest.TestCase):
         self.assertEqual(result["proposed_actions"], [])
         self.assertFalse(result["native_mutation_permitted"])
         self.assertFalse(result["numerical_design_values_generated"])
+
+    def test_structural_detail_prompt_includes_exact_external_result_and_receipt(self):
+        record = record_fixture("structural_detailing_building")
+        prompt = build_candidate_prompt(record)
+        self.assertIn("Exact user-authorised transmission receipt", prompt)
+        self.assertIn('"receipt_id": "TX-01"', prompt)
+        self.assertIn("Exact external model result", prompt)
+        self.assertIn('"result_id": "RESULT-01"', prompt)
+        self.assertIn("structural_native_drawing_plan.v1.schema.json", prompt)
 
     def test_structural_detail_completion_is_reviewed_proposal_not_native_execution(self):
         record = record_fixture("structural_detailing_building")
