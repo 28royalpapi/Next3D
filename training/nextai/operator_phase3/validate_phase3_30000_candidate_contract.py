@@ -186,6 +186,15 @@ def validate_candidate_contract(
     structural = candidate.get("structural_coverage") or {}
     if structural.get("storeys_above_ground_supported") != [0, 1, 2, 3, 4, 5]:
         _fail("structural curriculum must retain bungalow through five upper storeys")
+    candidate_data_paths = (
+        "candidate_record_schema",
+        "candidate_dataset_validator",
+        "candidate_manifest_schema",
+    )
+    for key in candidate_data_paths:
+        relative = coverage.get(key)
+        if not isinstance(relative, str) or not (root / relative).is_file():
+            _fail("candidate data workflow is missing its linked contract: " + key)
     structural_contract_paths = (
         "request_schema",
         "calculation_result_schema",
