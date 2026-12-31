@@ -58,7 +58,7 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
                 "id": "living-window",
                 "kind": "window",
                 "room_id": "living",
-                "wall": "north",
+                "wall": "west",
                 "offset_mm": 1000,
                 "width_mm": 1500,
                 "height_mm": 1200,
@@ -123,6 +123,7 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
                     "offset_mm": 1000,
                     "width_mm": 1000,
                     "height_mm": 2100,
+                    "destination_room_id": "kitchen",
                 },
                 {
                     "id": "kitchen-window",
@@ -133,6 +134,9 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
                     "width_mm": 1200,
                     "height_mm": 1200,
                     "sill_height_mm": 900,
+                    "destination_room_id": "living",
+                    "placement_context": "internal_glazing",
+                    "explicit_user_approval": True,
                 },
             ]))
 
