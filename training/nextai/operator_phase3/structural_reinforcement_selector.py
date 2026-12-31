@@ -72,6 +72,16 @@ def _method_evidence(
         raise ReinforcementSelectionError("Verified method evidence needs the immutable method-pack SHA-256.")
     if _canonical_sha256(pack) != digest:
         raise ReinforcementSelectionError("Method-pack SHA-256 does not match the supplied immutable pack bytes.")
+    registry = envelope.get("registry_receipt")
+    if not isinstance(registry, dict) or registry.get("status") != "verified":
+        raise ReinforcementSelectionError("A verified Next3D method-library registry receipt is required.")
+    if registry.get("source") != "training/nextai/operator_phase3/structural_calculation_method_library.v1.json":
+        raise ReinforcementSelectionError("Method-pack registry receipt is not from the Next3D-owned method library.")
+    if registry.get("method_pack_id") != pack.get("method_pack_id") or registry.get("method_pack_sha256") != digest:
+        raise ReinforcementSelectionError("Method-library registry receipt does not bind this exact method pack.")
+    registry_hash = str(registry.get("registry_sha256") or "").lower()
+    if len(registry_hash) != 64 or any(char not in "0123456789abcdef" for char in registry_hash):
+        raise ReinforcementSelectionError("Method-library registry receipt needs a valid registry SHA-256.")
     code_basis = pack.get("code_basis") or {}
     for key in ("code_profile_id", "standard_title", "edition"):
         if not str(code_basis.get(key) or "").strip():
