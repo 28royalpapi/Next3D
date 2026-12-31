@@ -28,6 +28,10 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("external_model_responsibilities", structural)
         self.assertIn("supported_disciplines", codes)
         self.assertIn("contracts", native)
+        self.assertIn("structural_code_profile_registry", CATALOG.read_text(encoding="utf-8"))
+        structural_codes = json.loads((PHASE3 / "structural_code_profiles.v1.json").read_text(encoding="utf-8"))
+        self.assertTrue(structural_codes["selection_policy"]["exact_edition_required"])
+        self.assertTrue(structural_codes["selection_policy"]["national_annex_required_when_applicable"])
 
     def test_mcp_resource_is_independent_of_model_weights_and_exposed_to_any_reasoner(self):
         source = CATALOG.read_text(encoding="utf-8")
@@ -42,6 +46,7 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
             "NEXTAI_CROSS_DISCIPLINE_DRAWING_CURRICULUM.v1.json",
             "NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json",
             "engineering_discipline_code_profiles.v1.json",
+            "structural_code_profiles.v1.json",
             "nested_native_tool_contracts.v1.json",
         ):
             self.assertIn(resource, project)
