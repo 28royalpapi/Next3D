@@ -137,6 +137,16 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
                 "legacy_use_justification": "TEST FIXTURE ONLY — NOT A REAL PROJECT",
             },
             "member_family": "column",
+            "column_stability_rules": {
+                "effective_length_factor_table": [
+                    {"axis": "x", "bracing_class": "braced", "restraint_class_id": "TEST-RESTRAINT-X", "effective_length_factor": 1.0, "method_reference_id": "REF-TEST"},
+                    {"axis": "y", "bracing_class": "braced", "restraint_class_id": "TEST-RESTRAINT-Y", "effective_length_factor": 1.0, "method_reference_id": "REF-TEST"},
+                ],
+                "short_column_slenderness_limits": [
+                    {"axis": "x", "maximum_slenderness": 15.0, "method_reference_id": "REF-TEST"},
+                    {"axis": "y", "maximum_slenderness": 15.0, "method_reference_id": "REF-TEST"},
+                ],
+            },
             "limit_states": ["TEST_ONLY"],
             "source_documents": [{
                 "source_document_id": "SRC-TEST",
