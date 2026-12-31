@@ -302,7 +302,8 @@
               "cover_mm",
               "anchorage_and_lap_details",
               "section_detail_ids",
-              "bar_schedule_ids"
+              "bar_schedule_ids",
+              "column_cage_layout"
             ],
             "properties": {
               "main_bar_groups": {
@@ -386,6 +387,44 @@
                     "minLength": 1
                   }
                 }
+              },
+              "column_cage_layout": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "section_shape",
+                      "section_width_mm",
+                      "section_depth_mm",
+                      "coordinate_system",
+                      "section_geometry_source_reference"
+                    ],
+                    "properties": {
+                      "section_shape": {
+                        "const": "rectangular"
+                      },
+                      "section_width_mm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "section_depth_mm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "coordinate_system": {
+                        "const": "member_local_section_axes_origin_at_centroid"
+                      },
+                      "section_geometry_source_reference": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                ]
               }
             },
             "description": "Required for reinforced-concrete members; null for non-reinforced structural members such as steel/timber trusses or rafters."
@@ -482,7 +521,51 @@
               }
             }
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "const": "column"
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "reinforcement_detailing": {
+                  "type": "object",
+                  "properties": {
+                    "column_cage_layout": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "column_cage_layout"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "reinforcement_detailing": {
+                  "type": "object",
+                  "properties": {
+                    "column_cage_layout": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "column_cage_layout"
+                  ]
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "drawing_package": {
@@ -783,6 +866,25 @@
         "zone": {
           "type": "string",
           "minLength": 1
+        },
+        "bar_positions_mm": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x_mm",
+              "y_mm"
+            ],
+            "properties": {
+              "x_mm": {
+                "type": "number"
+              },
+              "y_mm": {
+                "type": "number"
+              }
+            }
+          }
         }
       }
     },
@@ -826,8 +928,77 @@
         "zone": {
           "type": "string",
           "minLength": 1
+        },
+        "tie_shape": {
+          "enum": [
+            "rectangular_closed",
+            "polygonal_closed"
+          ]
+        },
+        "transverse_leg_count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "cross_tie_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "zone_start_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "zone_end_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "tie_centerline_path_mm": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x_mm",
+              "y_mm"
+            ],
+            "properties": {
+              "x_mm": {
+                "type": "number"
+              },
+              "y_mm": {
+                "type": "number"
+              }
+            }
+          }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "link_type": {
+                "enum": [
+                  "column_tie",
+                  "confinement_link"
+                ]
+              }
+            },
+            "required": [
+              "link_type"
+            ]
+          },
+          "then": {
+            "required": [
+              "tie_shape",
+              "transverse_leg_count",
+              "cross_tie_count",
+              "zone_start_mm",
+              "zone_end_mm",
+              "tie_centerline_path_mm"
+            ]
+          }
+        }
+      ]
     }
   }
 }

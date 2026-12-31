@@ -170,6 +170,10 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
                     "spacing_mm": 150,
                     "quantity": 4,
                     "zone": "support zone" if is_beam else "full column height",
+                    **({} if is_beam else {"face": "perimeter", "bar_positions_mm": [
+                        {"x_mm": -109, "y_mm": -159}, {"x_mm": 109, "y_mm": -159},
+                        {"x_mm": 109, "y_mm": 159}, {"x_mm": -109, "y_mm": 159},
+                    ]}),
                 },
                 {
                     "face": "bottom",
@@ -179,6 +183,10 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
                     "spacing_mm": 150,
                     "quantity": 4,
                     "zone": "span zone" if is_beam else "full column height",
+                    **({} if is_beam else {"face": "perimeter", "bar_positions_mm": [
+                        {"x_mm": 0, "y_mm": -159}, {"x_mm": 109, "y_mm": 0},
+                        {"x_mm": 0, "y_mm": 159}, {"x_mm": -109, "y_mm": 0},
+                    ]}),
                 },
             ],
             "distribution_bar_groups": [],
@@ -190,12 +198,33 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
                     "quantity": 12 if is_beam else 20,
                     "link_type": "stirrup" if is_beam else "column_tie",
                     "zone": "end zones" if is_beam else "confinement zone",
+                    **({} if is_beam else {
+                        "tie_shape": "rectangular_closed",
+                        "transverse_leg_count": 4,
+                        "cross_tie_count": 2,
+                        "zone_start_mm": 0,
+                        "zone_end_mm": 3000,
+                        "tie_centerline_path_mm": [
+                            {"x_mm": -121, "y_mm": -171},
+                            {"x_mm": 121, "y_mm": -171},
+                            {"x_mm": 121, "y_mm": 171},
+                            {"x_mm": -121, "y_mm": 171},
+                            {"x_mm": -121, "y_mm": -171},
+                        ],
+                    }),
                 }
             ],
             "cover_mm": 25,
             "anchorage_and_lap_details": ["See approved detail D-01."],
             "section_detail_ids": ["D-01"],
             "bar_schedule_ids": ["BBS-01"],
+            "column_cage_layout": None if is_beam else {
+                "section_shape": "rectangular",
+                "section_width_mm": 300,
+                "section_depth_mm": 400,
+                "coordinate_system": "member_local_section_axes_origin_at_centroid",
+                "section_geometry_source_reference": "TEST FIXTURE ONLY; not a design drawing",
+            },
             "cantilever_detail": None,
         },
         "connection_detailing": None,
@@ -458,6 +487,49 @@ class StructuralCalculationResultTests(unittest.TestCase):
             result["member_results"][0]["reinforcement_detailing"]["main_bar_groups"][0]
         ]
         with self.assertRaisesRegex(ValueError, "beam top/bottom bars"):
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
+
+    def test_column_cage_requires_bar_positions_matching_each_group_quantity(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["member_results"][1]["reinforcement_detailing"]["main_bar_groups"][0]["bar_positions_mm"].pop()
+        with self.assertRaisesRegex(ValueError, "position count must equal"):
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
+
+    def test_column_cage_rejects_overlapping_or_out_of_core_bar_positions(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        groups = result["member_results"][1]["reinforcement_detailing"]["main_bar_groups"]
+        groups[1]["bar_positions_mm"][0] = dict(groups[0]["bar_positions_mm"][0])
+        with self.assertRaisesRegex(ValueError, "duplicate longitudinal bar coordinates"):
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
+
+        result = result_fixture(request)
+        result["member_results"][1]["reinforcement_detailing"]["main_bar_groups"][0]["bar_positions_mm"][0] = {
+            "x_mm": 145, "y_mm": 190
+        }
+        with self.assertRaisesRegex(ValueError, "outside the cover/tie-bounded"):
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
+
+    def test_column_tie_path_must_be_closed_and_cover_bounded(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        tie = result["member_results"][1]["reinforcement_detailing"]["shear_link_tie_groups"][0]
+        tie["tie_centerline_path_mm"][-1]["x_mm"] = -110
+        with self.assertRaisesRegex(ValueError, "must be a closed section path"):
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
+
+        result = result_fixture(request)
+        tie = result["member_results"][1]["reinforcement_detailing"]["shear_link_tie_groups"][0]
+        tie["zone_end_mm"] = 0
+        with self.assertRaisesRegex(ValueError, "zone end must be beyond"):
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
+
+    def test_column_cage_layout_is_required_only_for_columns(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["member_results"][1]["reinforcement_detailing"]["column_cage_layout"] = None
+        with self.assertRaisesRegex(ValueError, "column_cage_layout"):
             validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_column_ties_and_main_bars_are_required(self):

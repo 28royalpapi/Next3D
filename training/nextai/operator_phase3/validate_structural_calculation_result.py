@@ -199,6 +199,70 @@ def validate_structural_calculation_result(
             if element_type == "column":
                 if not links or not any(item["link_type"] in {"column_tie", "confinement_link"} for item in links):
                     _fail("column main bars and ties/confinement links are required for " + member["element_id"])
+                cage = detail.get("column_cage_layout")
+                if not cage:
+                    _fail("column reinforcement requires a measured column_cage_layout for " + member["element_id"])
+                width = float(cage["section_width_mm"])
+                depth = float(cage["section_depth_mm"])
+                cover = float(detail["cover_mm"])
+                if cage["section_shape"] != "rectangular":
+                    _fail("this column cage geometry validator currently supports rectangular sections only")
+                column_ties = [
+                    item for item in links
+                    if item["link_type"] in {"column_tie", "confinement_link"}
+                ]
+                tie_diameter = max(float(item["bar_diameter_mm"]) for item in column_ties)
+                seen_positions: list[tuple[float, float, float]] = []
+                for group in main_bars:
+                    if group["face"] != "perimeter" or group["direction"] not in {"longitudinal", "vertical"}:
+                        _fail("column longitudinal bars must be represented as perimeter-positioned longitudinal groups")
+                    positions = group.get("bar_positions_mm") or []
+                    if len(positions) != int(group["quantity"]):
+                        _fail("column bar position count must equal the reported reinforcement quantity for " + group["bar_mark"])
+                    max_x = width / 2 - cover - tie_diameter - float(group["bar_diameter_mm"]) / 2
+                    max_y = depth / 2 - cover - tie_diameter - float(group["bar_diameter_mm"]) / 2
+                    for point in positions:
+                        x = float(point["x_mm"])
+                        y = float(point["y_mm"])
+                        if abs(x) > max_x + 1e-6 or abs(y) > max_y + 1e-6:
+                            _fail("column longitudinal bar lies outside the cover/tie-bounded concrete core for " + group["bar_mark"])
+                        if any(abs(x - px) < 1e-6 and abs(y - py) < 1e-6 for px, py, _ in seen_positions):
+                            _fail("column cage contains duplicate longitudinal bar coordinates")
+                        for px, py, previous_diameter in seen_positions:
+                            centre_distance = ((x - px) ** 2 + (y - py) ** 2) ** 0.5
+                            if centre_distance <= (float(group["bar_diameter_mm"]) + previous_diameter) / 2 + 1e-6:
+                                _fail("column longitudinal bars physically overlap in the section layout")
+                        seen_positions.append((x, y, float(group["bar_diameter_mm"])))
+                if not seen_positions:
+                    _fail("column cage has no positioned longitudinal bars")
+                for tie in column_ties:
+                    if float(tie["zone_end_mm"]) <= float(tie["zone_start_mm"]):
+                        _fail("column tie zone end must be beyond its start for " + tie["bar_mark"])
+                    if int(tie["transverse_leg_count"]) < 4:
+                        _fail("rectangular column ties require a reported minimum four-leg path for " + tie["bar_mark"])
+                    path = tie["tie_centerline_path_mm"]
+                    points = [(float(point["x_mm"]), float(point["y_mm"])) for point in path]
+                    if len(points) < 5 or any(
+                        abs(points[0][axis] - points[-1][axis]) > 1e-6 for axis in (0, 1)
+                    ):
+                        _fail("column tie centerline must be a closed section path for " + tie["bar_mark"])
+                    vertices = points[:-1]
+                    tie_limit_x = width / 2 - cover - float(tie["bar_diameter_mm"]) / 2
+                    tie_limit_y = depth / 2 - cover - float(tie["bar_diameter_mm"]) / 2
+                    if any(abs(x) > tie_limit_x + 1e-6 or abs(y) > tie_limit_y + 1e-6 for x, y in vertices):
+                        _fail("column tie path exceeds the cover-bounded section for " + tie["bar_mark"])
+                    for x, y, _diameter in seen_positions:
+                        inside = False
+                        for index, (x1, y1) in enumerate(vertices):
+                            x2, y2 = vertices[(index + 1) % len(vertices)]
+                            if ((y1 > y) != (y2 > y)) and (
+                                x < (x2 - x1) * (y - y1) / ((y2 - y1) or 1e-30) + x1
+                            ):
+                                inside = not inside
+                        if not inside:
+                            _fail("column longitudinal bar lies outside the closed tie path")
+                    if int(tie["cross_tie_count"]) < 0:
+                        _fail("column cross-tie count cannot be negative")
             if element_type in {"ground_bearing_slab", "suspended_floor_slab", "roof_slab"}:
                 if not main_bars or not distribution_bars:
                     _fail("slab main and distribution reinforcement groups are required for " + member["element_id"])
