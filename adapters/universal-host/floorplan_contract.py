@@ -182,6 +182,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         if (area_fields["min_area_m2"] is not None and area_fields["max_area_m2"] is not None and
                 area_fields["min_area_m2"] > area_fields["max_area_m2"]):
             raise FloorPlanError(f"Room '{name}' has min_area_m2 greater than max_area_m2.")
+        layout_area_m2 = round(area_m2, 3)
         cleaned.append({
             "id": room_id,
             "name": name,
@@ -191,6 +192,11 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "target_area_m2": area_fields["target_area_m2"],
             "min_area_m2": area_fields["min_area_m2"],
             "max_area_m2": area_fields["max_area_m2"],
+            "area_m2": layout_area_m2,
+            "area_label_text": f"{name}\n{layout_area_m2:.2f} m²",
+            "area_measurement_basis": "rectangular_room_space_allocation_area",
+            "native_net_room_area_m2": None,
+            "native_net_area_status": "pending_host_room_geometry_readback",
             "rect": {"x_mm": x, "y_mm": y, "width_mm": room_width, "depth_mm": room_depth},
             "dimension_status": str(room.get("dimension_status", "proposed")),
             "ensuite_for_room_id": ensuite_for_room_id,
@@ -519,14 +525,25 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
 def plan_metrics(spec: Mapping[str, Any]) -> dict[str, Any]:
     plan = validate_floor_plan(spec)
     rooms = plan["rooms"]
-    areas = {
-        room["id"]: round(room["rect"]["width_mm"] * room["rect"]["depth_mm"] / 1_000_000, 3)
+    areas = {room["id"]: room["area_m2"] for room in rooms}
+    room_area_schedule = [
+        {
+            "room_id": room["id"],
+            "room_name": room["name"],
+            "area_m2": room["area_m2"],
+            "area_label_text": room["area_label_text"],
+            "area_measurement_basis": room["area_measurement_basis"],
+            "native_net_room_area_m2": room["native_net_room_area_m2"],
+            "native_net_area_status": room["native_net_area_status"],
+        }
         for room in rooms
-    }
+    ]
     return {
         "room_count": len(rooms),
         "wall_segment_count": len(wall_segments(plan)),
         "room_areas_m2": areas,
+        "room_area_schedule": room_area_schedule,
+        "room_area_measurement_basis": "rectangular_room_space_allocation_area; not yet native net room area",
         "total_room_area_m2": round(sum(areas.values()), 3),
         "envelope_area_m2": round(
             plan["envelope"]["width_mm"] * plan["envelope"]["depth_mm"] / 1_000_000, 3

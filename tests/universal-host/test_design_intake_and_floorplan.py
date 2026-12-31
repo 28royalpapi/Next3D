@@ -486,6 +486,12 @@ class FloorPlanContractTests(unittest.TestCase):
         metrics = plan_metrics(plan)
         self.assertEqual(metrics["room_count"], 5)
         self.assertAlmostEqual(metrics["total_room_area_m2"], 108.0)
+        self.assertEqual(len(metrics["room_area_schedule"]), 5)
+        self.assertTrue(all(row["area_label_text"].endswith("m²") for row in metrics["room_area_schedule"]))
+        self.assertTrue(all(row["native_net_area_status"] == "pending_host_room_geometry_readback"
+                            for row in metrics["room_area_schedule"]))
+        self.assertAlmostEqual(plan["rooms"][0]["area_m2"], 30.0)
+        self.assertEqual(plan["rooms"][0]["area_measurement_basis"], "rectangular_room_space_allocation_area")
 
     def test_duplicate_shared_edges_are_deduplicated(self):
         segments = wall_segments(self.sample())

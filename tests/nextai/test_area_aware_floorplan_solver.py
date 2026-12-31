@@ -37,6 +37,20 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
         by_id = {item["id"]: item for item in result["placements"]}
         self.assertAlmostEqual(by_id["living"]["area_m2"], 25.0, places=3)
         self.assertAlmostEqual(by_id["dining"]["area_m2"], 15.0, places=3)
+        self.assertEqual(len(result["room_area_annotations"]), 4)
+        annotations = {item["room_id"]: item for item in result["room_area_annotations"]}
+        self.assertEqual(annotations["living"]["text"], "Living Room\\n25.00 m²")
+        self.assertEqual(annotations["living"]["area_measurement_basis"], "rectangular_space_allocation_area")
+        self.assertEqual(annotations["living"]["native_net_area_status"], "pending_host_room_geometry_readback")
+        living = by_id["living"]
+        self.assertEqual(
+            annotations["living"]["annotation_anchor_mm"],
+            [living["x_mm"] + living["width_mm"] / 2, living["y_mm"] + living["depth_mm"] / 2],
+        )
+        self.assertEqual(
+            {room["id"] for room in result["native_floor_plan_contract"]["rooms"]},
+            {"foyer", "living", "dining", "kitchen", "reserve_stairs_and_lift", "reserve_circulation", "reserve_services_and_shafts"},
+        )
         self.assertAlmostEqual(result["area_budget"]["unallocated_after_all_room_and_reserve_targets_m2"], 6.0, places=3)
         self.assertTrue(result["entry_access"]["entry_touches_requested_exterior_edge"])
         self.assertTrue(result["entry_access"]["all_placed_spaces_reachable_through_shared_walls"])
@@ -134,6 +148,10 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
             result["area_budget"]["room_target_area_m2"] + result["area_budget"]["reserved_area_total_m2"],
             600.0,
         )
+        annotations = result["room_area_annotations"]
+        self.assertEqual(len(annotations), len(rooms))
+        self.assertTrue(all("m²" in item["text"] for item in annotations))
+        self.assertEqual({item["room_id"] for item in annotations}, {item["id"] for item in rooms})
 
     def test_overallocated_room_programme_is_flagged_without_auto_shrinking(self):
         result = solve_floorplan({

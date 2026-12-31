@@ -449,14 +449,29 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
     item_by_id = {item["id"]: item for item in items}
     for item_id, rect in sorted(placements.items()):
         item = item_by_id[item_id]
+        layout_area = round(rect.area_m2, 4)
         placement_records.append({
             "id": item_id, "name": item["name"], "kind": item["kind"],
             "space_type": item["space_type"],
             "x_mm": round(rect.x_mm, 3), "y_mm": round(rect.y_mm, 3),
             "width_mm": round(rect.width_mm, 3), "depth_mm": round(rect.depth_mm, 3),
-            "area_m2": round(rect.area_m2, 4),
+            "area_m2": layout_area,
             "target_area_m2": item["area_m2"],
             "actual_aspect_ratio": round(rect.width_mm / rect.depth_mm, 4),
+            **({
+                "area_annotation": {
+                    "text": f"{item['name']}\\n{layout_area:.2f} m²",
+                    "area_value_m2": layout_area,
+                    "area_measurement_basis": "rectangular_space_allocation_area",
+                    "measurement_status": "layout_area_estimate",
+                    "native_net_room_area_m2": None,
+                    "native_net_area_status": "pending_host_room_geometry_readback",
+                    "annotation_anchor_mm": [
+                        round(rect.x_mm + rect.width_mm / 2, 3),
+                        round(rect.y_mm + rect.depth_mm / 2, 3),
+                    ],
+                }
+            } if item["kind"] == "room" else {}),
         })
     required_ok = not missing_required
     all_reachable = bool(entry_id) and not unreachable
@@ -521,6 +536,20 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "reason": f"Expected one four-sided external perimeter; produced {exterior_wall_count} exterior segments.",
         }
 
+    room_area_annotations = [
+        {
+            "room_id": item["id"],
+            "text": item["area_annotation"]["text"],
+            "area_value_m2": item["area_annotation"]["area_value_m2"],
+            "area_measurement_basis": item["area_annotation"]["area_measurement_basis"],
+            "measurement_status": item["area_annotation"]["measurement_status"],
+            "native_net_room_area_m2": item["area_annotation"]["native_net_room_area_m2"],
+            "native_net_area_status": item["area_annotation"]["native_net_area_status"],
+            "annotation_anchor_mm": item["area_annotation"]["annotation_anchor_mm"],
+        }
+        for item in placement_records if item["kind"] == "room"
+    ]
+
     return {
         "schema_version": SCHEMA_VERSION,
         "status": status,
@@ -534,6 +563,12 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "geometric_remainder_after_placed_rooms_and_zones_m2": round(geometric_remainder, 4),
         },
         "placements": placement_records,
+        "room_area_annotations": room_area_annotations,
+        "room_area_annotation_rule": (
+            "Place each room's name and computed rectangular layout area at the room-box centre. "
+            "This is not a final net internal area; replace it with native room area after wall "
+            "geometry is created and read back from the host."
+        ),
         "native_floor_plan_contract": native_plan,
         "native_wall_segments": native_walls,
         "wall_topology": {
