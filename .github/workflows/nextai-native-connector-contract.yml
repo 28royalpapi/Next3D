@@ -897,6 +897,63 @@ jobs:
           Write-Host "NEXTAI_NATIVE_SLAB_BEHAVIOUR_CLASSIFICATION=PASS"
           Write-Host "NEXTAI_NATIVE_SLAB_OPENING_AND_UNKNOWN_SUPPORT_BLOCKED=PASS"
           Write-Host "NEXTAI_GROUND_BEARING_SEPARATE_METHOD_REQUIRED=PASS"
+
+          # Fetch the actual Next3D-owned member-specific calculation routes
+          # through MCP, not just by reading the JSON source file.
+          $memberRouteMessages = @(
+            (@{
+              jsonrpc = "2.0"; id = 60; method = "initialize"
+              params = @{ protocolVersion = "2025-11-25"; capabilities = @{}; clientInfo = @{ name = "nextai-member-route-smoke"; version = "1.0" } }
+            } | ConvertTo-Json -Depth 30 -Compress),
+            (@{ jsonrpc = "2.0"; method = "notifications/initialized" } | ConvertTo-Json -Depth 20 -Compress)
+          )
+          $routeRequests = @(
+            @{ id = 61; args = @{ member_type = "column" }; expected_route = "rc-column-design.v1"; expected_text = "short or slender" },
+            @{ id = 62; args = @{ member_type = "beam" }; expected_route = "rc-beam-design.v1"; expected_text = "sagging MEd" },
+            @{ id = 63; args = @{ member_type = "slab"; slab_system_type = "flat" }; expected_route = "rc-flat-slab-design.v1"; expected_text = "column strips and middle strips" },
+            @{ id = 64; args = @{ member_type = "slab"; slab_system_type = "waffle" }; expected_route = "rc-waffle-slab-design.v1"; expected_text = "topping thickness" },
+            @{ id = 65; args = @{ member_type = "slab"; slab_system_type = "ribbed" }; expected_route = "rc-ribbed-slab-design.v1"; expected_text = "primary rib direction" }
+          )
+          foreach ($request in $routeRequests) {
+            $memberRouteMessages += (@{
+              jsonrpc = "2.0"; id = $request.id; method = "tools/call"
+              params = @{ name = "nextai.get_structural_member_design_route"; arguments = $request.args }
+            } | ConvertTo-Json -Depth 30 -Compress)
+          }
+          $memberRouteOutput = $memberRouteMessages | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "Member design route MCP smoke exited with code $LASTEXITCODE." }
+          $memberRouteResponses = @($memberRouteOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($memberRouteResponses.Count -ne 6) { throw "Expected initialize plus five member design route responses." }
+          for ($i = 0; $i -lt $routeRequests.Count; $i++) {
+            $result = $memberRouteResponses[$i + 1].result.structuredContent
+            $route = $result.selected_route
+            if ($memberRouteResponses[$i + 1].id -ne $routeRequests[$i].id -or
+                $route.route_id -ne $routeRequests[$i].expected_route -or
+                $result.numerical_design_values_generated -ne $false -or
+                $result.code_compliance_certified -ne $false -or
+                $result.native_mutation_permitted -ne $false) {
+              throw ("Member design route did not return the expected read-only route for " + $routeRequests[$i].expected_route)
+            }
+            $routeText = ConvertTo-Json -InputObject $route -Depth 30 -Compress
+            if ($routeText -notmatch [regex]::Escape($routeRequests[$i].expected_text)) {
+              throw ("Member design route is missing a key requirement: " + $routeRequests[$i].expected_text)
+            }
+          }
+          if ($memberRouteResponses[2].result.structuredContent.selected_route.required_analysis_effects -notcontains "sagging MEd envelope and locations by span" -or
+              $memberRouteResponses[2].result.structuredContent.selected_route.required_analysis_effects -notcontains "hogging MEd envelope over each support") {
+            throw "Beam route omitted span/support moment envelopes."
+          }
+          if ($memberRouteResponses[3].result.structuredContent.selected_route.required_analysis_effects -notcontains "punching shear demand at interior/edge/corner columns") {
+            throw "Flat-slab route omitted punching-shear demand."
+          }
+          if ($memberRouteResponses[4].result.structuredContent.selected_route.required_source_inputs -notcontains "rib width, overall depth and centre spacing in x and y") {
+            throw "Waffle-slab route omitted two-direction rib geometry."
+          }
+          Write-Host "NEXTAI_MEMBER_DESIGN_ROUTE_MCP_SMOKE=PASS"
+          Write-Host "NEXTAI_COLUMN_BRACED_SLENDER_BIAXIAL_ROUTE=PASS"
+          Write-Host "NEXTAI_BEAM_SAGGING_HOGGING_TORSION_ROUTE=PASS"
+          Write-Host "NEXTAI_FLAT_SLAB_STRIPS_PUNCHING_ROUTE=PASS"
+          Write-Host "NEXTAI_WAFFLE_SLAB_TOPPING_RIBS_ROUTE=PASS"
           if ($responses[2].id -ne 3 -or $responses[2].result.structuredContent.schema_version -ne "1.0.0" -or $responses[2].result.structuredContent.units -ne "mm") {
             throw "MCP floor-plan contract response is invalid."
           }
