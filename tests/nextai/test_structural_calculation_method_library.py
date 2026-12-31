@@ -304,7 +304,7 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
             "engine": "synthetic-test-harness-not-engineering-software",
             "engine_version": "test-only",
             "result_values": {"y_test": 2.0},
-            "units": {"y_test": "kN"},
+            "units": {"y_test": "1"},
         }
         changed_bytes = json.dumps(changed, sort_keys=True, separators=(",", ":")).encode("utf-8")
         evidence_bytes["independent_result:EXAMPLE-TEST-ONLY"] = changed_bytes
