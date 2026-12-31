@@ -24,6 +24,7 @@ def base_request() -> dict:
         {
             "element_id": "GBS-01",
             "element_type": "ground_bearing_slab",
+            "slab_system_type": "solid",
             "level_id": "L00",
             "identification_status": "confirmed_from_source",
             "source_evidence": {
