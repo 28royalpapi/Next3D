@@ -308,6 +308,21 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "schema failed"):
             self._validate_synthetic(pack)
 
+    def test_column_stability_rules_must_resolve_to_exact_method_references(self):
+        pack = self._synthetic_test_pack()
+        pack["column_stability_rules"]["effective_length_factor_table"][0]["method_reference_id"] = "UNKNOWN"
+        with self.assertRaisesRegex(ValueError, "effective-length factor must resolve"):
+            self._validate_synthetic(pack)
+
+    def test_column_stability_rules_must_cover_both_principal_axes(self):
+        pack = self._synthetic_test_pack()
+        pack["column_stability_rules"]["short_column_slenderness_limits"] = [
+            row for row in pack["column_stability_rules"]["short_column_slenderness_limits"]
+            if row["axis"] == "x"
+        ]
+        with self.assertRaisesRegex(ValueError, "separate short/slender limits for both axes"):
+            self._validate_synthetic(pack)
+
     def test_column_method_must_require_bar_coordinates_and_tie_layout_outputs(self):
         pack = self._synthetic_test_pack()
         pack["reinforcement_outputs"]["required_column_cage_fields"].remove("bar_positions_mm")
