@@ -742,6 +742,19 @@ class StructuralCalculationResultTests(unittest.TestCase):
                     "units": "kN/kNm/mm as applicable",
                     "utilisation_ratio": 0.8,
                 })
+            if system == "ribbed":
+                # The actual rib direction is determined from geometry later.
+                # This category-only contract must also receive explicit N/A
+                # records for the unused principal axis.
+                for category in ("rib_flexure_y", "rib_shear_y"):
+                    checks.append({
+                        "check_id": category + "-NA-01",
+                        "check_category": category,
+                        "applicability": "not_applicable",
+                        "description": category + " is not the primary rib direction",
+                        "result_status": "not_evaluated",
+                        "not_applicable_reason": "No source-confirmed rib set exists in the orthogonal direction.",
+                    })
             _validate_rc_design_check_coverage(
                 "suspended_floor_slab", "SLAB-" + system.upper(), checks, system
             )

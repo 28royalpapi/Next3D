@@ -713,13 +713,6 @@ def validate_structural_calculation_result(
                         for index, point in enumerate(vertices)
                     ):
                         _fail("column tie path contains a zero-length edge for " + tie["bar_mark"])
-                    twice_area = sum(
-                        vertices[index][0] * vertices[(index + 1) % len(vertices)][1]
-                        - vertices[(index + 1) % len(vertices)][0] * vertices[index][1]
-                        for index in range(len(vertices))
-                    )
-                    if abs(twice_area) <= 1e-6:
-                        _fail("column tie path encloses no section area for " + tie["bar_mark"])
                     for first_index in range(len(vertices)):
                         a = vertices[first_index]
                         b = vertices[(first_index + 1) % len(vertices)]
@@ -733,6 +726,13 @@ def validate_structural_calculation_result(
                             d = vertices[(second_index + 1) % len(vertices)]
                             if segments_intersect(a, b, c, d):
                                 _fail("column tie path self-intersects or touches itself for " + tie["bar_mark"])
+                    twice_area = sum(
+                        vertices[index][0] * vertices[(index + 1) % len(vertices)][1]
+                        - vertices[(index + 1) % len(vertices)][0] * vertices[index][1]
+                        for index in range(len(vertices))
+                    )
+                    if abs(twice_area) <= 1e-6:
+                        _fail("column tie path encloses no section area for " + tie["bar_mark"])
                     tie_limit_x = width / 2 - cover - float(tie["bar_diameter_mm"]) / 2
                     tie_limit_y = depth / 2 - cover - float(tie["bar_diameter_mm"]) / 2
                     if any(abs(x) > tie_limit_x + 1e-6 or abs(y) > tie_limit_y + 1e-6 for x, y in vertices):
