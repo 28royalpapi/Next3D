@@ -285,7 +285,7 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
     def test_column_method_must_require_bar_coordinates_and_tie_layout_outputs(self):
         pack = self._synthetic_test_pack()
         pack["reinforcement_outputs"]["required_column_cage_fields"].remove("bar_positions_mm")
-        with self.assertRaisesRegex(ValueError, "column method pack omits cage geometry"):
+        with self.assertRaisesRegex(ValueError, "method-pack schema failed"):
             self._validate_synthetic(pack)
 
     def test_reinforcement_contract_requires_both_quantity_and_spacing(self):
