@@ -34,6 +34,11 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _fail(message: str) -> None:
+    """Raise a validation error consistently for candidate dataset/checkpoint gates."""
+    raise ValueError(message)
+
+
 def validate_candidate_step_window(
     max_steps: int,
     resume_checkpoint_step: int | None,
