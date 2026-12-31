@@ -522,7 +522,13 @@ class StructuralCalculationResultTests(unittest.TestCase):
         result = result_fixture(request)
         tie = result["member_results"][1]["reinforcement_detailing"]["shear_link_tie_groups"][0]
         tie["zone_end_mm"] = 0
-        with self.assertRaisesRegex(ValueError, "zone end must be beyond"):
+        with self.assertRaisesRegex(ValueError, "zone_end_mm"):
+            validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
+
+        result = result_fixture(request)
+        tie = result["member_results"][1]["reinforcement_detailing"]["shear_link_tie_groups"][0]
+        tie["tie_centerline_path_mm"][1]["x_mm"] = 135
+        with self.assertRaisesRegex(ValueError, "tie path exceeds the cover-bounded section"):
             validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
     def test_column_cage_layout_is_required_only_for_columns(self):
