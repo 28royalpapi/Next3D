@@ -1378,3 +1378,43 @@ Current implementation checkpoint before this handoff update: `9b0d517e44420a44b
 - No Phase 3 Kaggle kernel push, GPU training or new adapter checkpoint occurred.
 
 Next work: extend host-native transactional editing and native acceptance, continue structural method/source admission and drawing integration, and resolve Phase 3 dataset publication without weakening the existing 6k guard or the separate 30k checkpoint rules.
+
+
+## 31 December 2026 — AutoCAD floor-plan editing wired through MCP and Windows approval
+
+Implementation checkpoint before this handoff-only update: `16c42bb84f2537ead30ed061dff3713ed25b4e3d`.
+
+### Native AutoCAD edit path implemented
+
+- Added live native tool `autocad.apply_floor_plan_edit` in `adapters/autocad/NextAI.AutoCAD/AutoCADNativeToolDispatcher.cs` and a receipt-bound replacement mode in `FloorPlanBuilder.Build`.
+- Added MCP proposal tool `nextai.propose_floor_plan_edit` in `apps/NextAI.McpServer/Program.cs`. It takes a prior verified AutoCAD floor-plan receipt ID, a proposed replacement plan and a review summary. It verifies receipt identity, exact AutoCAD document/version/session, source plan hash, single-storey scope, live edit-tool schema/hash and native ModelSpace revision. It queues a local approval request; it does not mutate the DWG.
+- The unapproved permit explicitly carries `explicit_user_approval=false` and `native_apply_permitted=false`. The Windows `McpApprovalBridge` validates the source receipt, before/after hashes and compressed replacement data, displays a purpose-built approval summary, and changes the approval flags/recomputes the permit hash only after the user selects Yes. The exact live schema is revalidated before queuing the native action.
+- The approved replacement plan is raw-DEFLATE compressed and Base64 encoded to respect the existing 64 KB native action argument limit. The compressed value is limited to 58 KB and the native decompressor enforces a 4 MB output cap. The source/before plan is checked against the selected immutable native receipt rather than duplicated in the permit.
+- AutoCAD binds the action to the exact prior native object handles. Inside one DWG database transaction it checks the complete prior object set, erases only those ModelSpace entities, creates the replacement floor plan, reads back all new entities and computes the resulting ModelSpace revision hash before commit. A failure before commit aborts the transaction. The receipt returns new/replaced object IDs, plan hashes and before/after revisions.
+- Guarded undo verifies that the ModelSpace revision has not changed since the edit, removes the new entities, restores the erased source entities and checks that the exact pre-edit ModelSpace revision is restored. Undo intentionally refuses after a later user edit rather than overwriting it.
+- The Windows approval summary now identifies the source receipt, preview ID, floor-plate dimensions, resulting room/opening counts, and a bounded room-by-room change list: added, removed, renamed, function-changed, moved/resized and target-area-changed rooms. It shows at most 12 room change lines and reports any remaining count. Opening changes are represented by before/after opening counts; there is not yet a graphical before/after viewport preview.
+- The first implementation is **AutoCAD-only and single-storey**. It does not yet wire equivalent transactions in Revit, FreeCAD or BIMCraft.
+
+### Regression coverage
+
+- Extended `tests/universal-host/test_floorplan_edit_contract.py` for canonical before/after plan bytes, compressed replacement round-trip, compressed-size ceiling, permit hash and atomic preview semantics.
+- Extended `tests/universal-host/test_host_floorplan_source_contract.py` to assert the AutoCAD edit tool, exact receipt/schema/session/revision bindings, same-transaction object readback, guarded undo, the MCP proposal route and local approval ordering, plus room-level change summary coverage.
+- Updated `.github/workflows/nextai-native-connector-contract.yml` MCP stdio smoke inventory to include the 34th tool, `nextai.propose_floor_plan_edit`. The preceding run had discovered 34 tools but the old smoke assertion still expected 33; the workflow expectation is now corrected.
+
+### Exact-head CI on implementation head `16c42bb`
+
+- Native connector workflow [53018590074](https://github.com/28royalpapi/Next3D/actions/runs/53018590074): **PASS**, both jobs. Windows standalone NextAI desktop/shared gateway, MCP server, 34-tool stdio discovery, AutoCAD 2027 compilation and Revit 2021–2027 compilation all passed. The typed host action handoff, FreeCAD/Python contract suite and Python compilation also passed.
+- Planning-supervision and trainer curriculum [53018590112](https://github.com/28royalpapi/Next3D/actions/runs/53018590112): **PASS**.
+- Kaggle no-submit preflight [53018590053](https://github.com/28royalpapi/Next3D/actions/runs/53018590053): workflow **PASS**, but the actual decision remains **BLOCKED**. The private Phase 3 planning dataset was not found in the authenticated `myPrivate` list and was not downloaded/verified. Receipt: `training_submission_allowed=false`, `training_kernel_push_attempted=false`, `gpu_training_started=false`. Required target remains 6,000 additional steps, 22,000 cumulative and 2,400/298/298 splits.
+
+### Explicit remaining gaps — do not overclaim
+
+1. **No installed AutoCAD desktop acceptance yet.** The implementation compiles and its source/contract tests pass, but this tool has not yet been run against a real open DWG in an installed AutoCAD GUI. No real native edit, undo, save, close, reopen or persistence receipt has been captured.
+2. The approval screen has a textual room-change schedule, not a true graphical before/after drawing or viewport comparison. Opening details are counted but not yet itemized in that summary.
+3. The first native edit transaction supports only a single-storey AutoCAD floor plan. It does not yet cover arbitrary user-created AutoCAD entities, multi-storey replacement, or transactional room/wall/opening edits in Revit, FreeCAD and BIMCraft.
+4. The source receipt/ModelSpace hash and guarded undo are application code/CI evidence, not proof of actual installed-host rollback or persistence.
+5. Structural normative method registry remains at zero admitted verified BS 8110 / Eurocode packs. No numerical code-compliant column/beam/slab design or native rebar acceptance is established.
+6. Coordinated whole-building 3D MEP and full four-host staircase acceptance remain outstanding.
+7. The 6k Phase 3 dataset and separate 30k source/SFT corpora are not ready/published for training. No Kaggle submission, GPU run or new training checkpoint occurred.
+
+Next priority: exercise this AutoCAD approval/edit/undo path in an installed AutoCAD session with a controlled receipt-bound drawing, then capture native entity/revision receipts and save-close-reopen evidence before extending the same transaction pattern to another host.
