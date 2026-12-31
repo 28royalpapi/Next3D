@@ -475,6 +475,7 @@ def select_beam_longitudinal_reinforcement(
         "spacing_mm": _round_result(spacing),
         "quantity": count,
         "zone": str(zone_id).strip(),
+        "zone_type": zone_value,
         "bar_positions_mm": positions,
     }
     return {

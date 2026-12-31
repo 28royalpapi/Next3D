@@ -11,7 +11,11 @@ PHASE3 = ROOT / "training" / "nextai" / "operator_phase3"
 if str(PHASE3) not in sys.path:
     sys.path.insert(0, str(PHASE3))
 
-from validate_structural_calculation_result import validate_structural_calculation_result, _validate_rc_design_check_coverage
+from validate_structural_calculation_result import (
+    validate_structural_calculation_result,
+    _validate_rc_design_check_coverage,
+    _validate_ribbed_slab_layout,
+)
 
 
 def sha(text: str) -> str:
@@ -189,6 +193,7 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
                     "spacing_mm": 150,
                     "quantity": 4,
                     "zone": "support zone" if is_beam else "full column height",
+                    **({"zone_type": "hogging_support"} if is_beam else {}),
                     **({} if is_beam else {"face": "perimeter", "bar_positions_mm": [
                         {"x_mm": -109, "y_mm": -159}, {"x_mm": 109, "y_mm": -159},
                         {"x_mm": 109, "y_mm": 159}, {"x_mm": -109, "y_mm": 159},
@@ -202,6 +207,7 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
                     "spacing_mm": 150,
                     "quantity": 4,
                     "zone": "span zone" if is_beam else "full column height",
+                    **({"zone_type": "sagging_span"} if is_beam else {}),
                     **({} if is_beam else {"face": "perimeter", "bar_positions_mm": [
                         {"x_mm": 0, "y_mm": -159}, {"x_mm": 109, "y_mm": 0},
                         {"x_mm": 0, "y_mm": 159}, {"x_mm": -109, "y_mm": 0},
@@ -512,6 +518,44 @@ class StructuralCalculationResultTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "beam top/bottom bars"):
             validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
+
+    def test_beam_reinforcement_groups_must_retain_support_and_span_semantics(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        top, bottom = result["member_results"][0]["reinforcement_detailing"]["main_bar_groups"]
+        self.assertEqual(top["zone_type"], "hogging_support")
+        self.assertEqual(bottom["zone_type"], "sagging_span")
+
+        result = result_fixture(request)
+        result["member_results"][0]["reinforcement_detailing"]["main_bar_groups"][0]["zone_type"] = "sagging_span"
+        with self.assertRaisesRegex(ValueError, "top beam bars must be assigned"):
+            validate_structural_calculation_result(
+                result, request, transmission_receipt_fixture(request, result)
+            )
+
+        result = result_fixture(request)
+        result["member_results"][0]["reinforcement_detailing"]["main_bar_groups"][1]["zone_type"] = "other"
+        with self.assertRaisesRegex(ValueError, "bottom-face sagging-span"):
+            validate_structural_calculation_result(
+                result, request, transmission_receipt_fixture(request, result)
+            )
+
+    def test_column_tie_path_rejects_self_intersection(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        tie = result["member_results"][1]["reinforcement_detailing"]["shear_link_tie_groups"][0]
+        tie["tie_centerline_path_mm"] = [
+            {"x_mm": -121, "y_mm": -171},
+            {"x_mm": 121, "y_mm": 171},
+            {"x_mm": 121, "y_mm": -171},
+            {"x_mm": -121, "y_mm": 171},
+            {"x_mm": -121, "y_mm": -171},
+        ]
+        with self.assertRaisesRegex(ValueError, "self-intersects"):
+            validate_structural_calculation_result(
+                result, request, transmission_receipt_fixture(request, result)
+            )
+
     def test_column_cage_requires_bar_positions_matching_each_group_quantity(self):
         request = request_fixture()
         result = result_fixture(request)
@@ -707,6 +751,152 @@ class StructuralCalculationResultTests(unittest.TestCase):
                 _validate_rc_design_check_coverage(
                     "suspended_floor_slab", "SLAB-" + system.upper(), incomplete, system
                 )
+
+
+    def _rib_layout_fixture(self, system="waffle", primary_direction="X"):
+        directions = ["X", "Y"] if system == "waffle" else [primary_direction]
+        ribs, zones, groups, checks = [], [], [], []
+        for direction in directions:
+            lower = direction.lower()
+            transverse = [800, 2400, 4000] if direction == "X" else [750, 2250, 3750, 5250]
+            pitch = 1600 if direction == "X" else 1500
+            rib_id = "RIB-" + direction
+            ribs.append({
+                "rib_set_id": rib_id, "direction": direction, "rib_count": len(transverse),
+                "centreline_transverse_positions_mm": transverse, "nominal_spacing_mm": pitch,
+                "rib_width_mm": 150, "rib_overall_depth_mm": 400, "run_start_mm": 0,
+                "run_end_mm": 6000 if direction == "X" else 4800,
+                "void_former_type": "rectangular",
+                "void_former_width_mm": 1400 if direction == "X" else 1300,
+                "void_former_depth_mm": 250, "source_reference": "S-101 section " + direction,
+            })
+            zone_id = "SUP-" + direction
+            shear_id = "RIB-SHEAR-" + direction
+            moment_id = "FLEX-" + direction
+            zone_type = "column_band" if system == "waffle" and direction == "Y" else "beam_support_band"
+            zone = {
+                "zone_id": zone_id, "rib_set_id": rib_id, "direction": direction,
+                "zone_type": zone_type, "support_reference": "Grid " + direction,
+                "start_station_mm": 0, "end_station_mm": 300, "shear_check_id": shear_id,
+                "support_reinforcement_required": True,
+                "support_moment_sign": "negative_hogging" if direction == "X" else "positive_sagging",
+                "support_moment_check_id": moment_id, "source_reference": "S-101 support plan",
+            }
+            if zone_type == "column_band":
+                zone["punching_check_id"] = "PUNCH-1"
+            zones.append(zone)
+
+            active = system == "waffle" or direction == primary_direction
+            for check_id, category in [
+                (shear_id, "rib_shear_" + lower),
+                ("RIB-FLEX-" + direction, "rib_flexure_" + lower),
+                (moment_id, "flexural_resistance_" + lower),
+            ]:
+                checks.append({
+                    "check_id": check_id, "check_category": category,
+                    "applicability": "applicable" if active else "not_applicable",
+                    "result_status": "pass" if active else "not_evaluated",
+                    **({} if active else {"not_applicable_reason": "Not the selected primary rib direction."}),
+                })
+            groups.extend([
+                {
+                    "face": "bottom", "direction": direction, "bar_mark": "SPAN-" + direction,
+                    "bar_diameter_mm": 16, "spacing_mm": 150, "quantity": 4,
+                    "zone": "span", "zone_type": "rib_span", "rib_set_id": rib_id,
+                },
+                {
+                    "face": "top" if direction == "X" else "bottom",
+                    "direction": direction, "bar_mark": "SUPPORT-" + direction,
+                    "bar_diameter_mm": 16, "spacing_mm": 150, "quantity": 4,
+                    "zone": zone_id, "zone_type": "rib_support",
+                    "rib_set_id": rib_id, "support_zone_id": zone_id,
+                },
+            ])
+
+        for direction in ("X", "Y"):
+            active = system == "waffle" or direction == primary_direction
+            checks.append({
+                "check_id": "P-FLEX-" + direction,
+                "check_category": "flexural_resistance_" + direction.lower(),
+                "applicability": "applicable" if active else "not_applicable",
+                "result_status": "pass" if active else "not_evaluated",
+                **({} if active else {"not_applicable_reason": "Not the selected primary rib direction."}),
+            })
+            if not active:
+                checks.extend([
+                    {
+                        "check_id": "RIB-FLEX-NA-" + direction,
+                        "check_category": "rib_flexure_" + direction.lower(),
+                        "applicability": "not_applicable",
+                        "result_status": "not_evaluated",
+                        "not_applicable_reason": "No rib set exists in this orthogonal direction.",
+                    },
+                    {
+                        "check_id": "RIB-SHEAR-NA-" + direction,
+                        "check_category": "rib_shear_" + direction.lower(),
+                        "applicability": "not_applicable",
+                        "result_status": "not_evaluated",
+                        "not_applicable_reason": "No rib set exists in this orthogonal direction.",
+                    },
+                ])
+        if system == "waffle":
+            checks.append({
+                "check_id": "PUNCH-1", "check_category": "punching_shear",
+                "applicability": "applicable", "result_status": "pass",
+            })
+        detail = {
+            "slab_layout_geometry": {
+                "panel_id": "PANEL-01", "panel_span_x_mm": 6000, "panel_span_y_mm": 4800,
+                "coordinate_system": "panel_local_xy_origin_at_lower_left",
+                "source_reference": "S-101", "topping_thickness_mm": 120,
+                "topping_material_reference": "Concrete schedule reference",
+                "rib_sets": ribs, "support_zones": zones,
+            },
+            "main_bar_groups": groups,
+            "distribution_bar_groups": [
+                {"zone_type": "topping", "direction": "X"},
+                {"zone_type": "topping", "direction": "Y"},
+            ],
+        }
+        return detail, checks
+
+    def test_waffle_requires_measured_two_way_ribs_topping_and_support_detail(self):
+        detail, checks = self._rib_layout_fixture("waffle")
+        _validate_ribbed_slab_layout("waffle", "SLAB-W1", detail, checks)
+
+        bad = {**detail, "slab_layout_geometry": {**detail["slab_layout_geometry"]}}
+        bad["slab_layout_geometry"]["rib_sets"] = [
+            rib for rib in bad["slab_layout_geometry"]["rib_sets"] if rib["direction"] == "X"
+        ]
+        with self.assertRaisesRegex(ValueError, "both X and Y directions"):
+            _validate_ribbed_slab_layout("waffle", "SLAB-W1", bad, checks)
+
+        bad, checks = self._rib_layout_fixture("waffle")
+        bad["slab_layout_geometry"]["rib_sets"][0]["centreline_transverse_positions_mm"] = [800, 2300, 4000]
+        with self.assertRaisesRegex(ValueError, "do not reconcile to nominal spacing"):
+            _validate_ribbed_slab_layout("waffle", "SLAB-W1", bad, checks)
+
+        bad, checks = self._rib_layout_fixture("waffle")
+        bad["distribution_bar_groups"] = [{"zone_type": "topping", "direction": "X"}]
+        with self.assertRaisesRegex(ValueError, "topping requires explicit reinforcement groups"):
+            _validate_ribbed_slab_layout("waffle", "SLAB-W1", bad, checks)
+
+        bad, checks = self._rib_layout_fixture("waffle")
+        bad["main_bar_groups"] = [
+            group for group in bad["main_bar_groups"] if group.get("support_zone_id") != "SUP-X"
+        ]
+        with self.assertRaisesRegex(ValueError, "missing its correctly faced rib support bars"):
+            _validate_ribbed_slab_layout("waffle", "SLAB-W1", bad, checks)
+
+        bad, checks = self._rib_layout_fixture("waffle")
+        bad["slab_layout_geometry"]["support_zones"][0]["shear_check_id"] = "P-FLEX-Y"
+        with self.assertRaisesRegex(ValueError, "passed rib shear check"):
+            _validate_ribbed_slab_layout("waffle", "SLAB-W1", bad, checks)
+
+    def test_ribbed_slab_uses_measured_primary_direction_not_a_hardcoded_axis(self):
+        for direction in ("X", "Y"):
+            detail, checks = self._rib_layout_fixture("ribbed", direction)
+            _validate_ribbed_slab_layout("ribbed", "SLAB-R1", detail, checks)
 
     def test_slab_result_requires_source_bound_system_identity(self):
         checks = []

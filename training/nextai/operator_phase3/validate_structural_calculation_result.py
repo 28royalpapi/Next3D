@@ -128,8 +128,12 @@ def _validate_rc_design_check_coverage(
                 "rib_shear_x", "rib_shear_y", "rib_topping_interface",
             })
         elif slab_system_type == "ribbed":
-            required.update({"topping_flexure", "rib_flexure_x", "rib_shear_x"})
-            non_optional.update({"topping_flexure", "rib_flexure_x", "rib_shear_x"})
+            # The primary rib direction is bound to measured geometry, not hardcoded X.
+            required.update({
+                "topping_flexure", "rib_flexure_x", "rib_flexure_y",
+                "rib_shear_x", "rib_shear_y",
+            })
+            non_optional.update({"topping_flexure"})
     by_category: dict[str, list[dict[str, Any]]] = {}
     check_ids: set[str] = set()
     for check in checks:
@@ -181,6 +185,232 @@ def _validate_rc_design_check_coverage(
         ):
             _fail("slab must have a governing principal flexural design direction: " + element_id)
 
+
+
+
+def _validate_ribbed_slab_layout(
+    slab_system_type: str,
+    element_id: str,
+    detail: dict[str, Any],
+    checks: list[dict[str, Any]],
+) -> None:
+    """Validate measured rib geometry and bind reinforcement to support zones.
+
+    This validates geometry and result references; it does not calculate
+    actions, capacities, code minima or reinforcement demand.
+    """
+    if slab_system_type not in {"waffle", "ribbed"}:
+        if detail.get("slab_layout_geometry") is not None:
+            _fail("rib layout geometry is only valid for waffle or ribbed slabs: " + element_id)
+        return
+    layout = detail.get("slab_layout_geometry")
+    if not isinstance(layout, dict):
+        _fail("waffle/ribbed slab requires measured slab_layout_geometry: " + element_id)
+
+    span_x = float(layout["panel_span_x_mm"])
+    span_y = float(layout["panel_span_y_mm"])
+    topping = float(layout["topping_thickness_mm"])
+    if min(span_x, span_y, topping) <= 0:
+        _fail("slab panel spans and topping thickness must be positive: " + element_id)
+
+    check_by_id = {str(item["check_id"]): item for item in checks}
+    checks_by_category: dict[str, list[dict[str, Any]]] = {}
+    for item in checks:
+        checks_by_category.setdefault(str(item["check_category"]), []).append(item)
+
+    def has_passed(category: str) -> bool:
+        return any(
+            item["applicability"] == "applicable" and item["result_status"] == "pass"
+            for item in checks_by_category.get(category, [])
+        )
+
+    def explicitly_not_applicable(category: str) -> bool:
+        rows = checks_by_category.get(category, [])
+        return bool(rows) and all(
+            item["applicability"] == "not_applicable"
+            and item["result_status"] == "not_evaluated"
+            and bool(str(item.get("not_applicable_reason") or "").strip())
+            for item in rows
+        )
+
+    rib_sets = layout["rib_sets"]
+    directions = [str(item["direction"]) for item in rib_sets]
+    if len(set(directions)) != len(directions):
+        _fail("slab rib layout contains duplicate rib directions: " + element_id)
+    if slab_system_type == "waffle" and set(directions) != {"X", "Y"}:
+        _fail("waffle slab requires source-bound rib sets in both X and Y directions: " + element_id)
+    if slab_system_type == "ribbed" and len(rib_sets) != 1:
+        _fail("ribbed slab requires exactly one source-bound primary rib direction: " + element_id)
+
+    ribs_by_id: dict[str, dict[str, Any]] = {}
+    for rib in rib_sets:
+        rib_id = str(rib["rib_set_id"]).strip()
+        direction = str(rib["direction"])
+        if not rib_id or rib_id in ribs_by_id:
+            _fail("slab rib_set_id values must be non-empty and unique: " + element_id)
+        ribs_by_id[rib_id] = rib
+
+        positions = [float(value) for value in rib["centreline_transverse_positions_mm"]]
+        rib_count = int(rib["rib_count"])
+        spacing = float(rib["nominal_spacing_mm"])
+        rib_width = float(rib["rib_width_mm"])
+        rib_depth = float(rib["rib_overall_depth_mm"])
+        void_width = float(rib["void_former_width_mm"])
+        void_depth = float(rib["void_former_depth_mm"])
+        run_start = float(rib["run_start_mm"])
+        run_end = float(rib["run_end_mm"])
+        transverse_limit = span_y if direction == "X" else span_x
+        run_limit = span_x if direction == "X" else span_y
+
+        if rib_count < 2 or len(positions) != rib_count:
+            _fail("rib_count must equal the number of measured rib centrelines: " + rib_id)
+        if any(value < 0 or value > transverse_limit for value in positions):
+            _fail("rib centreline lies outside the panel in the transverse direction: " + rib_id)
+        if any(right <= left for left, right in zip(positions, positions[1:])):
+            _fail("rib centreline positions must be strictly increasing: " + rib_id)
+        if spacing <= rib_width:
+            _fail("rib centre spacing must exceed rib width: " + rib_id)
+        if any(abs((right-left)-spacing) > 1.0 for left, right in zip(positions, positions[1:])):
+            _fail("measured rib centrelines do not reconcile to nominal spacing within 1 mm: " + rib_id)
+        if run_start < 0 or run_end <= run_start or run_end > run_limit + 1e-6:
+            _fail("rib run extents must lie inside the panel span: " + rib_id)
+        if topping >= rib_depth:
+            _fail("topping thickness must be less than the measured rib overall depth: " + rib_id)
+        if void_width <= 0 or void_width >= spacing - rib_width:
+            _fail("void former width must leave a positive rib width within the rib pitch: " + rib_id)
+        if void_depth <= 0 or void_depth >= rib_depth - topping:
+            _fail("void former depth must fit below the topping within the rib depth: " + rib_id)
+
+    support_zones_by_id: dict[str, dict[str, Any]] = {}
+    support_zones_by_rib: dict[str, list[dict[str, Any]]] = {}
+    for zone in layout["support_zones"]:
+        zone_id = str(zone["zone_id"]).strip()
+        rib_id = str(zone["rib_set_id"]).strip()
+        if not zone_id or zone_id in support_zones_by_id:
+            _fail("slab support-zone IDs must be non-empty and unique: " + element_id)
+        rib = ribs_by_id.get(rib_id)
+        if rib is None or zone["direction"] != rib["direction"]:
+            _fail("support zone must bind to a rib set in the same principal direction: " + zone_id)
+
+        start = float(zone["start_station_mm"])
+        end = float(zone["end_station_mm"])
+        if (
+            start < float(rib["run_start_mm"]) - 1e-6
+            or end <= start
+            or end > float(rib["run_end_mm"]) + 1e-6
+        ):
+            _fail("support-zone station extents must lie within their rib run: " + zone_id)
+
+        direction = str(zone["direction"]).lower()
+        shear = check_by_id.get(str(zone["shear_check_id"]))
+        if (
+            shear is None
+            or shear["check_category"] != "rib_shear_" + direction
+            or shear["applicability"] != "applicable"
+            or shear["result_status"] != "pass"
+        ):
+            _fail("support zone must reference a passed rib shear check in its direction: " + zone_id)
+
+        if zone["support_reinforcement_required"]:
+            moment = check_by_id.get(str(zone.get("support_moment_check_id") or ""))
+            if (
+                zone["support_moment_sign"] not in {"negative_hogging", "positive_sagging"}
+                or moment is None
+                or moment["check_category"] != "flexural_resistance_" + direction
+                or moment["applicability"] != "applicable"
+                or moment["result_status"] != "pass"
+            ):
+                _fail("support reinforcement requires a passed, direction-matched support moment check: " + zone_id)
+        elif (
+            zone["support_moment_sign"] != "not_required"
+            or not str(zone.get("not_required_reason") or "").strip()
+        ):
+            _fail("a support zone without support bars needs an explicit not-required reason: " + zone_id)
+
+        if zone["zone_type"] == "column_band":
+            punching = check_by_id.get(str(zone.get("punching_check_id") or ""))
+            if (
+                punching is None
+                or punching["check_category"] != "punching_shear"
+                or punching["applicability"] != "applicable"
+                or punching["result_status"] != "pass"
+            ):
+                _fail("column support band must reference a passed punching-shear check: " + zone_id)
+
+        support_zones_by_id[zone_id] = zone
+        support_zones_by_rib.setdefault(rib_id, []).append(zone)
+
+    main_bars = detail["main_bar_groups"]
+    for rib_id, rib in ribs_by_id.items():
+        support_zones = support_zones_by_rib.get(rib_id, [])
+        if not support_zones:
+            _fail("each rib direction requires at least one measured support zone: " + rib_id)
+        direction = str(rib["direction"])
+        direction_lower = direction.lower()
+        if not has_passed("rib_flexure_" + direction_lower) or not has_passed("rib_shear_" + direction_lower):
+            _fail("each source-confirmed rib direction requires passed flexure and shear checks: " + rib_id)
+
+        span_bars = [
+            group for group in main_bars
+            if group.get("zone_type") == "rib_span"
+            and group.get("rib_set_id") == rib_id
+            and group.get("direction") == direction
+            and group.get("face") == "bottom"
+        ]
+        if not span_bars:
+            _fail("each rib set requires bottom-face span reinforcement assigned to that rib_set_id: " + rib_id)
+
+        for zone in support_zones:
+            if not zone["support_reinforcement_required"]:
+                continue
+            expected_face = "top" if zone["support_moment_sign"] == "negative_hogging" else "bottom"
+            support_bars = [
+                group for group in main_bars
+                if group.get("zone_type") == "rib_support"
+                and group.get("rib_set_id") == rib_id
+                and group.get("support_zone_id") == zone["zone_id"]
+                and group.get("direction") == direction
+                and group.get("face") == expected_face
+            ]
+            if not support_bars:
+                _fail("calculated support moment zone is missing its correctly faced rib support bars: " + zone["zone_id"])
+
+    for group in main_bars:
+        if group.get("zone_type") in {"rib_span", "rib_support"}:
+            if str(group.get("rib_set_id") or "") not in ribs_by_id:
+                _fail("rib reinforcement group references an unknown rib_set_id: " + element_id)
+            if (
+                group.get("zone_type") == "rib_support"
+                and str(group.get("support_zone_id") or "") not in support_zones_by_id
+            ):
+                _fail("rib support reinforcement group references an unknown support_zone_id: " + element_id)
+        elif group.get("rib_set_id") or group.get("support_zone_id"):
+            _fail("rib/support identifiers require a rib_span or rib_support reinforcement zone: " + element_id)
+
+    topping_groups = [
+        group for group in detail["distribution_bar_groups"]
+        if group.get("zone_type") == "topping"
+    ]
+    if {str(group["direction"]) for group in topping_groups} != {"X", "Y"}:
+        _fail("waffle/ribbed topping requires explicit reinforcement groups in both X and Y directions: " + element_id)
+
+    for direction in ("x", "y"):
+        active = direction.upper() in set(directions)
+        flexure_category = "flexural_resistance_" + direction
+        if active:
+            if not has_passed(flexure_category):
+                _fail("ribbed/waffle active direction requires a passed principal flexural check: " + direction)
+        elif slab_system_type == "waffle":
+            _fail("waffle slab must be designed in both principal directions: " + element_id)
+        elif not explicitly_not_applicable(flexure_category):
+            _fail("single-direction ribbed slab must explicitly mark its orthogonal flexure not applicable: " + element_id)
+
+        for prefix in ("rib_flexure_", "rib_shear_"):
+            direction_category = prefix + direction
+            if active and not has_passed(direction_category):
+                _fail("active rib direction requires a passed directional check: " + direction_category)
+            if not active and slab_system_type == "ribbed" and not explicitly_not_applicable(direction_category):
+                _fail("single-direction ribbed slab must mark its orthogonal rib check not applicable: " + direction_category)
 
 def validate_structural_calculation_result(
     result: dict[str, Any],
@@ -364,6 +594,27 @@ def validate_structural_calculation_result(
                 faces = {bar["face"] for bar in main_bars}
                 if not {"top", "bottom"}.issubset(faces) or not links:
                     _fail("beam top/bottom bars and shear links/stirrups are required for " + member["element_id"])
+                for bar in main_bars:
+                    zone_type = bar.get("zone_type")
+                    face = bar["face"]
+                    if not zone_type:
+                        _fail("beam longitudinal bars require an explicit support/span zone_type for " + bar["bar_mark"])
+                    if face == "bottom" and zone_type not in {"sagging_span", "other"}:
+                        _fail("bottom beam bars must be assigned to a sagging span or explicitly other zone: " + bar["bar_mark"])
+                    if face == "top" and zone_type not in {"hogging_support", "cantilever_support", "other"}:
+                        _fail("top beam bars must be assigned to a hogging/cantilever support or explicitly other zone: " + bar["bar_mark"])
+                if not any(
+                    bar["face"] == "bottom" and bar.get("zone_type") == "sagging_span"
+                    for bar in main_bars
+                ):
+                    _fail("beam result requires bottom-face sagging-span reinforcement: " + member["element_id"])
+                descriptions = " ".join(str(check.get("description", "")).lower() for check in checks)
+                if any(token in descriptions for token in ("hogging", "negative moment", "negative bending")):
+                    if not any(
+                        bar["face"] == "top" and bar.get("zone_type") == "hogging_support"
+                        for bar in main_bars
+                    ):
+                        _fail("negative/hogging beam actions require top-face hogging_support reinforcement: " + member["element_id"])
             if element_type == "column":
                 if not links or not any(item["link_type"] in {"column_tie", "confinement_link"} for item in links):
                     _fail("column main bars and ties/confinement links are required for " + member["element_id"])
@@ -415,6 +666,73 @@ def validate_structural_calculation_result(
                     ):
                         _fail("column tie centerline must be a closed section path for " + tie["bar_mark"])
                     vertices = points[:-1]
+
+                    def cross(
+                        origin: tuple[float, float],
+                        first: tuple[float, float],
+                        second: tuple[float, float],
+                    ) -> float:
+                        return (
+                            (first[0] - origin[0]) * (second[1] - origin[1])
+                            - (first[1] - origin[1]) * (second[0] - origin[0])
+                        )
+
+                    def on_segment(
+                        start: tuple[float, float],
+                        end: tuple[float, float],
+                        point: tuple[float, float],
+                    ) -> bool:
+                        return (
+                            min(start[0], end[0]) - 1e-6 <= point[0] <= max(start[0], end[0]) + 1e-6
+                            and min(start[1], end[1]) - 1e-6 <= point[1] <= max(start[1], end[1]) + 1e-6
+                        )
+
+                    def segments_intersect(
+                        a: tuple[float, float], b: tuple[float, float],
+                        c: tuple[float, float], d: tuple[float, float],
+                    ) -> bool:
+                        ab_c, ab_d = cross(a, b, c), cross(a, b, d)
+                        cd_a, cd_b = cross(c, d, a), cross(c, d, b)
+                        if (
+                            ((ab_c > 1e-6 and ab_d < -1e-6) or (ab_c < -1e-6 and ab_d > 1e-6))
+                            and ((cd_a > 1e-6 and cd_b < -1e-6) or (cd_a < -1e-6 and cd_b > 1e-6))
+                        ):
+                            return True
+                        return (
+                            (abs(ab_c) <= 1e-6 and on_segment(a, b, c))
+                            or (abs(ab_d) <= 1e-6 and on_segment(a, b, d))
+                            or (abs(cd_a) <= 1e-6 and on_segment(c, d, a))
+                            or (abs(cd_b) <= 1e-6 and on_segment(c, d, b))
+                        )
+
+                    if any(
+                        (
+                            (vertices[(index + 1) % len(vertices)][0] - point[0]) ** 2
+                            + (vertices[(index + 1) % len(vertices)][1] - point[1]) ** 2
+                        ) <= 1e-12
+                        for index, point in enumerate(vertices)
+                    ):
+                        _fail("column tie path contains a zero-length edge for " + tie["bar_mark"])
+                    twice_area = sum(
+                        vertices[index][0] * vertices[(index + 1) % len(vertices)][1]
+                        - vertices[(index + 1) % len(vertices)][0] * vertices[index][1]
+                        for index in range(len(vertices))
+                    )
+                    if abs(twice_area) <= 1e-6:
+                        _fail("column tie path encloses no section area for " + tie["bar_mark"])
+                    for first_index in range(len(vertices)):
+                        a = vertices[first_index]
+                        b = vertices[(first_index + 1) % len(vertices)]
+                        for second_index in range(first_index + 1, len(vertices)):
+                            if (
+                                second_index == first_index + 1
+                                or (first_index == 0 and second_index == len(vertices) - 1)
+                            ):
+                                continue
+                            c = vertices[second_index]
+                            d = vertices[(second_index + 1) % len(vertices)]
+                            if segments_intersect(a, b, c, d):
+                                _fail("column tie path self-intersects or touches itself for " + tie["bar_mark"])
                     tie_limit_x = width / 2 - cover - float(tie["bar_diameter_mm"]) / 2
                     tie_limit_y = depth / 2 - cover - float(tie["bar_diameter_mm"]) / 2
                     if any(abs(x) > tie_limit_x + 1e-6 or abs(y) > tie_limit_y + 1e-6 for x, y in vertices):
@@ -434,6 +752,12 @@ def validate_structural_calculation_result(
             if element_type in {"ground_bearing_slab", "suspended_floor_slab", "roof_slab"}:
                 if not main_bars or not distribution_bars:
                     _fail("slab main and distribution reinforcement groups are required for " + member["element_id"])
+                _validate_ribbed_slab_layout(
+                    str(member["slab_system_type"]),
+                    member["element_id"],
+                    detail,
+                    checks,
+                )
         structural_role = str(member.get("structural_role") or "").lower()
         if "cantilever" in structural_role:
             cantilever = detail.get("cantilever_detail")

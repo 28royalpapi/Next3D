@@ -474,6 +474,278 @@
                     }
                   }
                 ]
+              },
+              "slab_layout_geometry": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "panel_id",
+                  "panel_span_x_mm",
+                  "panel_span_y_mm",
+                  "coordinate_system",
+                  "source_reference",
+                  "topping_thickness_mm",
+                  "topping_material_reference",
+                  "rib_sets",
+                  "support_zones"
+                ],
+                "properties": {
+                  "panel_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "panel_span_x_mm": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "panel_span_y_mm": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "coordinate_system": {
+                    "const": "panel_local_xy_origin_at_lower_left"
+                  },
+                  "source_reference": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "topping_thickness_mm": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "topping_material_reference": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "rib_sets": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "rib_set_id",
+                        "direction",
+                        "rib_count",
+                        "centreline_transverse_positions_mm",
+                        "nominal_spacing_mm",
+                        "rib_width_mm",
+                        "rib_overall_depth_mm",
+                        "run_start_mm",
+                        "run_end_mm",
+                        "void_former_type",
+                        "void_former_width_mm",
+                        "void_former_depth_mm",
+                        "source_reference"
+                      ],
+                      "properties": {
+                        "rib_set_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "direction": {
+                          "enum": [
+                            "X",
+                            "Y"
+                          ]
+                        },
+                        "rib_count": {
+                          "type": "integer",
+                          "minimum": 2
+                        },
+                        "centreline_transverse_positions_mm": {
+                          "type": "array",
+                          "minItems": 2,
+                          "items": {
+                            "type": "number"
+                          }
+                        },
+                        "nominal_spacing_mm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "rib_width_mm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "rib_overall_depth_mm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "run_start_mm": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "run_end_mm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "void_former_type": {
+                          "enum": [
+                            "rectangular",
+                            "trapezoidal",
+                            "circular",
+                            "other"
+                          ]
+                        },
+                        "void_former_width_mm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "void_former_depth_mm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "source_reference": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  },
+                  "support_zones": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "zone_id",
+                        "rib_set_id",
+                        "direction",
+                        "zone_type",
+                        "support_reference",
+                        "start_station_mm",
+                        "end_station_mm",
+                        "shear_check_id",
+                        "support_reinforcement_required",
+                        "support_moment_sign",
+                        "source_reference"
+                      ],
+                      "properties": {
+                        "zone_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "rib_set_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "direction": {
+                          "enum": [
+                            "X",
+                            "Y"
+                          ]
+                        },
+                        "zone_type": {
+                          "enum": [
+                            "column_band",
+                            "edge_band",
+                            "beam_support_band",
+                            "solid_support_strip",
+                            "opening_trim_band",
+                            "other"
+                          ]
+                        },
+                        "support_reference": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "start_station_mm": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "end_station_mm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "shear_check_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "punching_check_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "support_reinforcement_required": {
+                          "type": "boolean"
+                        },
+                        "support_moment_sign": {
+                          "enum": [
+                            "negative_hogging",
+                            "positive_sagging",
+                            "not_required"
+                          ]
+                        },
+                        "support_moment_check_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "not_required_reason": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "source_reference": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "allOf": [
+                        {
+                          "if": {
+                            "properties": {
+                              "support_reinforcement_required": {
+                                "const": true
+                              }
+                            },
+                            "required": [
+                              "support_reinforcement_required"
+                            ]
+                          },
+                          "then": {
+                            "required": [
+                              "support_moment_check_id"
+                            ]
+                          }
+                        },
+                        {
+                          "if": {
+                            "properties": {
+                              "support_reinforcement_required": {
+                                "const": false
+                              }
+                            },
+                            "required": [
+                              "support_reinforcement_required"
+                            ]
+                          },
+                          "then": {
+                            "required": [
+                              "not_required_reason"
+                            ]
+                          }
+                        },
+                        {
+                          "if": {
+                            "properties": {
+                              "zone_type": {
+                                "const": "column_band"
+                              }
+                            },
+                            "required": [
+                              "zone_type"
+                            ]
+                          },
+                          "then": {
+                            "required": [
+                              "punching_check_id"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
               }
             },
             "description": "Required for reinforced-concrete members; null for non-reinforced structural members such as steel/timber trusses or rafters."
@@ -955,6 +1227,31 @@
               }
             }
           }
+        },
+        "zone_type": {
+          "enum": [
+            "sagging_span",
+            "hogging_support",
+            "cantilever_support",
+            "rib_span",
+            "rib_support",
+            "topping",
+            "distribution",
+            "column_strip",
+            "middle_strip",
+            "solid_support_zone",
+            "opening_trim",
+            "other"
+          ],
+          "description": "Semantic reinforcement zone; does not replace calculations or source evidence."
+        },
+        "rib_set_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "support_zone_id": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
