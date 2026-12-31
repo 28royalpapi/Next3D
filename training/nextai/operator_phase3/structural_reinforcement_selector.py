@@ -154,6 +154,177 @@ def _round_result(value: float) -> float:
     return round(float(value), 6)
 
 
+def select_beam_longitudinal_reinforcement(
+    *,
+    required_area_mm2: float,
+    selected_bar_diameter_mm: float,
+    face: str,
+    zone_type: str,
+    zone_id: str,
+    zone_start_mm: float,
+    zone_end_mm: float,
+    member_length_mm: float,
+    section_width_mm: float,
+    section_depth_mm: float,
+    nominal_cover_mm: float,
+    link_diameter_mm: float,
+    method_evidence: dict[str, Any],
+) -> dict[str, Any]:
+    """Select a single-layer top/bottom beam bar group for one reviewed moment zone.
+
+    Sagging span groups are bottom-face groups; hogging support and cantilever
+    support groups are top-face groups. All spacing, cover and steel-area limits
+    are supplied by the exact verified beam method pack. Multi-layer congestion
+    is rejected rather than approximated.
+    """
+    evidence, limits = _method_evidence(
+        method_evidence,
+        "beam",
+        {
+            "minimum_clear_spacing_mm": "mm",
+            "maximum_bar_spacing_across_beam_mm": "mm",
+            "minimum_longitudinal_bar_count": "count",
+            "maximum_longitudinal_steel_area_mm2": "mm2",
+            "minimum_longitudinal_bar_diameter_mm": "mm",
+            "maximum_longitudinal_bar_diameter_mm": "mm",
+            "minimum_nominal_cover_mm": "mm",
+        },
+    )
+    required = _positive(required_area_mm2, "required_area_mm2")
+    diameter = _positive(selected_bar_diameter_mm, "selected_bar_diameter_mm")
+    width = _positive(section_width_mm, "section_width_mm")
+    depth = _positive(section_depth_mm, "section_depth_mm")
+    cover = _positive(nominal_cover_mm, "nominal_cover_mm")
+    link_diameter = _positive(link_diameter_mm, "link_diameter_mm")
+    member_length = _positive(member_length_mm, "member_length_mm")
+    start = _non_negative(zone_start_mm, "zone_start_mm")
+    end = _positive(zone_end_mm, "zone_end_mm")
+    face_value = str(face).strip().casefold()
+    zone_value = str(zone_type).strip().casefold()
+    if face_value not in {"top", "bottom"}:
+        raise ReinforcementSelectionError("Beam longitudinal group face must be top or bottom.")
+    if zone_value not in {"hogging_support", "sagging_span", "cantilever_support", "other"}:
+        raise ReinforcementSelectionError("Unsupported beam reinforcement zone type.")
+    if zone_value in {"hogging_support", "cantilever_support"} and face_value != "top":
+        raise ReinforcementSelectionError("Hogging and cantilever support reinforcement must be assigned to the top face.")
+    if zone_value == "sagging_span" and face_value != "bottom":
+        raise ReinforcementSelectionError("Sagging span reinforcement must be assigned to the bottom face.")
+    if end <= start or end > member_length + 1e-6:
+        raise ReinforcementSelectionError("Beam reinforcement zone must have a positive extent inside the member length.")
+
+    minimum_clear = _positive(limits["minimum_clear_spacing_mm"], "minimum_clear_spacing_mm")
+    maximum_spacing = _positive(
+        limits["maximum_bar_spacing_across_beam_mm"],
+        "maximum_bar_spacing_across_beam_mm",
+    )
+    minimum_count_raw = limits["minimum_longitudinal_bar_count"]
+    if (
+        isinstance(minimum_count_raw, bool)
+        or not isinstance(minimum_count_raw, (int, float))
+        or not float(minimum_count_raw).is_integer()
+        or minimum_count_raw < 2
+    ):
+        raise ReinforcementSelectionError("Verified beam method must provide a whole-number minimum bar count of at least two.")
+    minimum_count = int(minimum_count_raw)
+    maximum_area = _positive(
+        limits["maximum_longitudinal_steel_area_mm2"],
+        "maximum_longitudinal_steel_area_mm2",
+    )
+    minimum_diameter = _positive(
+        limits["minimum_longitudinal_bar_diameter_mm"],
+        "minimum_longitudinal_bar_diameter_mm",
+    )
+    maximum_diameter = _positive(
+        limits["maximum_longitudinal_bar_diameter_mm"],
+        "maximum_longitudinal_bar_diameter_mm",
+    )
+    minimum_cover = _positive(
+        limits["minimum_nominal_cover_mm"],
+        "minimum_nominal_cover_mm",
+    )
+    if minimum_diameter > maximum_diameter:
+        raise ReinforcementSelectionError("Method-pack minimum bar diameter exceeds its maximum.")
+    if diameter < minimum_diameter or diameter > maximum_diameter:
+        raise ReinforcementSelectionError("Selected bar diameter is outside the verified beam method-pack range.")
+    if cover < minimum_cover:
+        raise ReinforcementSelectionError("Selected nominal cover is below the verified beam method-pack minimum.")
+    if required > maximum_area:
+        raise ReinforcementSelectionError("Required beam steel area exceeds the method-pack maximum permitted area.")
+
+    core_width = width - 2.0 * (cover + link_diameter + diameter / 2.0)
+    if core_width <= 0:
+        raise ReinforcementSelectionError("Selected bars, link diameter and cover leave no positive beam bar row width.")
+    bar_area = bar_area_mm2(diameter)
+    required_count = max(minimum_count, int(math.ceil(required / bar_area)))
+    if required_count < 2:
+        required_count = 2
+
+    def clear_spacing(count: int) -> float:
+        if count <= 1:
+            return float("inf")
+        return core_width / (count - 1) - diameter
+
+    def centre_spacing(count: int) -> float:
+        if count <= 1:
+            return 0.0
+        return core_width / (count - 1)
+
+    count = required_count
+    while clear_spacing(count) < minimum_clear - 1e-9:
+        raise ReinforcementSelectionError(
+            "Selected beam bar diameter and required area cannot fit in one layer while preserving verified clear spacing; "
+            "a separately reviewed multi-layer layout is required."
+        )
+    while centre_spacing(count) > maximum_spacing + 1e-9:
+        count += 1
+        if count > 100:
+            raise ReinforcementSelectionError("Beam bar spacing cannot be satisfied within a 100-bar single-layer limit.")
+        if clear_spacing(count) < minimum_clear - 1e-9:
+            raise ReinforcementSelectionError("Maximum spacing and minimum clear spacing cannot both be satisfied in one beam bar layer.")
+
+    provided_area = count * bar_area
+    if provided_area + 1e-6 < required:
+        raise ReinforcementSelectionError("Selected beam bar group provides less steel than the required area.")
+    if provided_area - maximum_area > 1e-6:
+        raise ReinforcementSelectionError("Selected beam bar group exceeds the method-pack maximum steel area.")
+
+    spacing = centre_spacing(count)
+    first_x = cover + link_diameter + diameter / 2.0
+    z = (
+        depth - cover - link_diameter - diameter / 2.0
+        if face_value == "top"
+        else cover + link_diameter + diameter / 2.0
+    )
+    positions = [
+        {"x_mm": _round_result(first_x + index * spacing), "z_mm": _round_result(z)}
+        for index in range(count)
+    ]
+    return {
+        "proposal_status": "selection_proposal",
+        "reinforcement_form": "beam_longitudinal_single_layer",
+        "zone_id": str(zone_id).strip(),
+        "zone_type": zone_value,
+        "face": face_value,
+        "member_zone_start_mm": _round_result(start),
+        "member_zone_end_mm": _round_result(end),
+        "section_width_mm": _round_result(width),
+        "section_depth_mm": _round_result(depth),
+        "nominal_cover_mm": _round_result(cover),
+        "link_diameter_mm": _round_result(link_diameter),
+        "bar_diameter_mm": _round_result(diameter),
+        "bar_area_mm2": _round_result(bar_area),
+        "bar_quantity": count,
+        "bar_positions_section_xz_mm": positions,
+        "centre_spacing_across_beam_mm": _round_result(spacing),
+        "clear_spacing_across_beam_mm": _round_result(clear_spacing(count)),
+        "required_area_mm2": _round_result(required),
+        "provided_area_mm2": _round_result(provided_area),
+        "method_evidence": evidence,
+        "native_mutation_permitted": False,
+        "independent_engineer_review_required": True,
+    }
+
+
 def select_distributed_reinforcement(
     *,
     member_family: str,
