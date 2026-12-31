@@ -50,6 +50,9 @@ class Phase3ThirtyThousandCandidateContractTests(unittest.TestCase):
         self.assertFalse(receipt["all_family_sft_complete"])
         self.assertFalse(receipt["reviewed_dataset_present"])
         self.assertFalse(receipt["kaggle_launch_authorized"])
+        structural = self.candidate["structural_coverage"]
+        self.assertTrue((ROOT / structural["transmission_receipt_schema"]).is_file())
+        self.assertTrue((ROOT / structural["transmission_receipt_validator"]).is_file())
         self.assertEqual(
             set(receipt["not_yet_implemented_workstreams"]),
             {
