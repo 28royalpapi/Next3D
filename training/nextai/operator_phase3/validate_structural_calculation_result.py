@@ -65,6 +65,36 @@ REQUIRED_RC_CHECKS: dict[str, set[str]] = {
 }
 
 
+NON_OPTIONAL_RC_CHECKS: dict[str, set[str]] = {
+    "column": {
+        "axial_resistance", "bending_interaction", "slenderness_x", "slenderness_y",
+        "minimum_eccentricity", "longitudinal_steel", "transverse_reinforcement",
+        "transverse_bar_diameter", "tie_spacing_confinement", "bar_clear_spacing",
+        "cover_anchorage_laps",
+    },
+    "beam": {
+        "flexural_resistance", "shear_resistance", "deflection_serviceability",
+        "crack_control", "longitudinal_steel", "shear_link_diameter",
+        "shear_link_spacing", "bar_clear_spacing", "cover_anchorage_laps",
+    },
+    "ground_bearing_slab": {
+        "shear_resistance", "deflection_serviceability", "crack_control",
+        "main_reinforcement", "distribution_reinforcement", "bar_clear_spacing",
+        "cover_anchorage_laps",
+    },
+    "suspended_floor_slab": {
+        "shear_resistance", "deflection_serviceability", "crack_control",
+        "main_reinforcement", "distribution_reinforcement", "bar_clear_spacing",
+        "cover_anchorage_laps",
+    },
+    "roof_slab": {
+        "shear_resistance", "deflection_serviceability", "crack_control",
+        "main_reinforcement", "distribution_reinforcement", "bar_clear_spacing",
+        "cover_anchorage_laps",
+    },
+}
+
+
 def _validate_rc_design_check_coverage(
     element_type: str,
     element_id: str,
@@ -91,6 +121,8 @@ def _validate_rc_design_check_coverage(
         status = check.get("result_status")
         if applicability == "not_applicable":
             reason = str(check.get("not_applicable_reason") or "").strip()
+            if category in NON_OPTIONAL_RC_CHECKS.get(element_type, set()):
+                _fail("mandatory design check cannot be marked not applicable for " + element_id + ": " + category)
             if status != "not_evaluated" or not reason:
                 _fail(
                     "not-applicable check requires not_evaluated status and an explicit reason for "
@@ -118,6 +150,14 @@ def _validate_rc_design_check_coverage(
             element_type + " design check coverage incomplete for " + element_id + ": "
             + ", ".join(sorted(missing))
         )
+    if element_type in {"ground_bearing_slab", "suspended_floor_slab", "roof_slab"}:
+        flexure_x = by_category.get("flexural_resistance_x", [])
+        flexure_y = by_category.get("flexural_resistance_y", [])
+        if not any(
+            row.get("applicability") == "applicable"
+            for row in flexure_x + flexure_y
+        ):
+            _fail("slab must have a governing principal flexural design direction: " + element_id)
 
 
 def validate_structural_calculation_result(
