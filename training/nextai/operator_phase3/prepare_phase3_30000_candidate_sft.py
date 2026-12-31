@@ -258,6 +258,42 @@ def build_candidate_prompt(record: dict[str, Any]) -> str:
             "Do not perform numerical structural design. Do not invent bar sizes, quantities, spacing, loads, soil values or material properties. The selected external model performs calculations; a qualified independent engineer reviews the exact result. You do not approve yourself.",
             "Structural request records remain unsubmitted with consent not granted. Structural detailing records must bind to a separate exact-request user authorization/transmission receipt, raw provider response, normalized result, and independent engineer review. A native drawing plan is only a proposal and cannot authorize native mutation.",
         ])
+        request = record["external_calculation_request"]
+        source_context = {
+            "project_context": request["project_context"],
+            "source_model_context": request["source_model_context"],
+            "element_inventory": request["element_inventory"],
+            "slab_schedule": request["slab_schedule"],
+            "roof_system": request["roof_system"],
+            "design_basis": request["design_basis"],
+            "load_basis": request["load_basis"],
+            "site_context": request["site_context"],
+            "requested_calculation_scope": request["requested_calculations"],
+        }
+        blocks.extend([
+            "Source-derived structural context and member inventory (these are inputs to the request/plan, not numerical solver outputs):",
+            json.dumps(source_context, ensure_ascii=False, indent=2),
+            "Structural request schema, including exact fields, role distinctions and units:",
+            json.dumps(_read_json(HERE / "structural_calculation_request.v3.schema.json"), ensure_ascii=False, indent=2),
+        ])
+        if family == "structural_calculation_request_building":
+            blocks.extend([
+                "Produce the source-backed external-calculation request from the supplied project context and drawings. Preserve all member IDs and unknowns. Do not include a calculation result or transmission receipt. The consent state must remain not_granted.",
+            ])
+        else:
+            blocks.extend([
+                "Exact user-authorised transmission receipt:",
+                json.dumps(record["transmission_receipt"], ensure_ascii=False, indent=2),
+                "Exact external model result, including every member check, reinforcement group, quantity, bar mark and BBS entry:",
+                json.dumps(record["external_calculation_result"], ensure_ascii=False, indent=2),
+                "Structural result schema:",
+                json.dumps(_read_json(HERE / "structural_calculation_result.v2.schema.json"), ensure_ascii=False, indent=2),
+                "Transmission receipt schema:",
+                json.dumps(_read_json(HERE / "structural_calculation_transmission_receipt.v1.schema.json"), ensure_ascii=False, indent=2),
+                "Native drawing-plan schema. Return only a proposal that binds to the exact live host tools and reviewed operation mapping:",
+                json.dumps(_read_json(HERE / "structural_native_drawing_plan.v1.schema.json"), ensure_ascii=False, indent=2),
+                "The external result has already received independent engineer review. Use the reviewed member data without changing values or omitting bars/sheets. Do not perform native execution.",
+            ])
     if family in {"electrical_building", "plumbing_building", "coordinated_mep_building"}:
         blocks.extend([
             "Do not guess electrical ratings, circuit loading, cable sizes, water pipe sizes or drainage slopes. Use values only where source-confirmed with units and provenance; otherwise ask a specific clarification question and stop dependent action planning.",
