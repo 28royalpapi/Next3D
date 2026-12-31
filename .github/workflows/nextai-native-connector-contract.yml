@@ -7,6 +7,7 @@ on:
       - nextai-phase3-action-planning-20261228
     paths:
       - "adapters/universal-host/host_handoff.py"
+      - "adapters/universal-host/floorplan_contract.py"
       - "adapters/universal-host/building_model_intent.py"
       - "adapters/universal-host/building-model-intent.schema.v1.json"
       - "adapters/universal-host/geometry-design-intent.schema.v1.json"
@@ -37,6 +38,7 @@ on:
       - "tests/universal-host/test_native_action_handoff.py"
       - "tests/universal-host/test_sketch_reconstruction.py"
       - "tests/universal-host/test_building_model_intent.py"
+      - "tests/universal-host/test_floorplan_openings.py"
       - "tests/universal-host/test_host_connectors.py"
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
       - "tests/nextai/test_nextai_multistorey_building_acceptance.py"
@@ -158,6 +160,8 @@ jobs:
           python -m unittest discover -s tests/universal-host -p 'test_native_action_handoff.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_sketch_reconstruction.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_building_model_intent.py' -v
+          python -m unittest discover -s tests/universal-host -p 'test_floorplan_openings.py' -v
+          python -m py_compile adapters/universal-host/floorplan_contract.py
           python -m json.tool adapters/universal-host/building-model-intent.schema.v1.json > /dev/null
           python -m json.tool adapters/universal-host/geometry-design-intent.schema.v1.json > /dev/null
           python -m unittest discover -s tests/nextai -p 'test_geometry_design_intent_contract.py' -v
@@ -518,6 +522,33 @@ jobs:
                 loads = @(@{ id = "DL"; value = 5; unit = "kN/m2" }, @{ id = "LL"; value = 2; unit = "kN/m2" })
                 materials = @{ concrete = "C30/37"; reinforcement_steel = "B500B" }
                 openings = @()
+                slab_panel = @{
+                  panel_id = "P-01"; panel_shape = "regular_rectangular"
+                  clear_span_x_mm = 5000; clear_span_y_mm = 4000
+                  support_edges = @{
+                    north = @{ condition = "simply_supported"; support_member_id = "BEAM-N"; source_reference = "CI fixture north edge" }
+                    east = @{ condition = "simply_supported"; support_member_id = "BEAM-E"; source_reference = "CI fixture east edge" }
+                    south = @{ condition = "simply_supported"; support_member_id = "BEAM-S"; source_reference = "CI fixture south edge" }
+                    west = @{ condition = "simply_supported"; support_member_id = "BEAM-W"; source_reference = "CI fixture west edge" }
+                  }
+                  openings = @()
+                  source_evidence = @{ drawing_sha256 = ("c" * 64); sheet_id = "S-201-CI-FIXTURE"; location = "CI synthetic panel P-01" }
+                  code_basis = @{
+                    selected_for_project = $true
+                    code_profile_id = "eurocode2-2023-ci-fixture"
+                    standard_title = "CI fixture only — BS EN 1992-1-1:2023"
+                    edition = "CI synthetic test fixture; not a normative code source"
+                    national_annex_or_local_adoption = "CI synthetic fixture only"
+                    classification_method = @{
+                      method_id = "CI_ONLY_TWO_WAY_RATIO_FIXTURE"
+                      clause_reference = "CI fixture; no normative clause represented"
+                      source_reference = "tests only; no production engineering reliance"
+                      source_sha256 = ("d" * 64)
+                      review_status = "engineer_reviewed"
+                      two_way_span_ratio_limit = 2.0
+                    }
+                  }
+                }
               }
               analysis_effects = $structuralEffects
               reported_checks = $structuralChecks
@@ -591,6 +622,7 @@ jobs:
             "nextai.recent_native_receipts",
             "nextai.get_engineering_playbook",
             "nextai.structural_workflow_contract",
+            "nextai.classify_slab_panel_behaviour",
             "nextai.validate_structural_design_brief",
             "nextai.validate_structural_calculation_candidate",
             "nextai.prepare_structural_drawing_intent",
@@ -599,7 +631,7 @@ jobs:
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 27 -or $missingTools.Count -gt 0) {
+          if ($tools.Count -ne 28 -or $missingTools.Count -gt 0) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
           }
 
@@ -633,6 +665,101 @@ jobs:
             throw "Shared structural playbook omitted model-independent or structural safety boundaries."
           }
           Write-Host "NEXTAI_EXTERNAL_REASONER_SHARED_STRUCTURAL_PLAYBOOK=PASS"
+
+          # CI-only test fixture verifies the Next3D-owned classifier via the external MCP interface.
+          $slabCodeMethod = @{
+            method_id = "CI_ONLY_TWO_WAY_RATIO_FIXTURE"
+            clause_reference = "CI fixture; no normative clause represented"
+            source_reference = "tests only; no production engineering reliance"
+            source_sha256 = ("d" * 64)
+            review_status = "engineer_reviewed"
+            two_way_span_ratio_limit = 2.0
+          }
+          $slabBasis = @{
+            selected_for_project = $true
+            code_profile_id = "eurocode2-2023-ci-fixture"
+            standard_title = "CI fixture only — BS EN 1992-1-1:2023"
+            edition = "CI synthetic test fixture; not a normative code source"
+            national_annex_or_local_adoption = "CI synthetic fixture only"
+            classification_method = $slabCodeMethod
+          }
+          $slabSource = @{ drawing_sha256 = ("c" * 64); sheet_id = "S-201-CI-FIXTURE"; location = "CI synthetic panel" }
+          $twoWayPanel = @{
+            panel_id = "P-TWOWAY-CI"; panel_shape = "regular_rectangular"
+            clear_span_x_mm = 4000; clear_span_y_mm = 5000; openings = @()
+            code_basis = $slabBasis; source_evidence = $slabSource
+            support_edges = @{
+              north = @{ condition = "simply_supported"; support_member_id = "BN"; source_reference = "CI north" }
+              east = @{ condition = "simply_supported"; support_member_id = "BE"; source_reference = "CI east" }
+              south = @{ condition = "simply_supported"; support_member_id = "BS"; source_reference = "CI south" }
+              west = @{ condition = "simply_supported"; support_member_id = "BW"; source_reference = "CI west" }
+            }
+          }
+          $oneWayPanel = @{
+            panel_id = "P-ONEWAY-CI"; panel_shape = "regular_rectangular"
+            clear_span_x_mm = 4000; clear_span_y_mm = 7000; openings = @()
+            code_basis = $slabBasis; source_evidence = $slabSource
+            support_edges = @{
+              north = @{ condition = "simply_supported"; support_member_id = "BN"; source_reference = "CI north" }
+              east = @{ condition = "free"; source_reference = "CI east free" }
+              south = @{ condition = "simply_supported"; support_member_id = "BS"; source_reference = "CI south" }
+              west = @{ condition = "free"; source_reference = "CI west free" }
+            }
+          }
+          $cantileverPanel = @{
+            panel_id = "P-CANTILEVER-CI"; panel_shape = "regular_rectangular"
+            clear_span_x_mm = 1500; clear_span_y_mm = 3000; openings = @()
+            code_basis = $slabBasis; source_evidence = $slabSource
+            support_edges = @{
+              north = @{ condition = "free"; source_reference = "CI north free" }
+              east = @{ condition = "fixed"; support_member_id = "BEAM-ROOT"; source_reference = "CI fixed root" }
+              south = @{ condition = "free"; source_reference = "CI south free" }
+              west = @{ condition = "free"; source_reference = "CI west free" }
+            }
+            cantilever_data = @{ projection_length_mm = 1500; backspan_length_mm = 3000; source_reference = "CI cantilever source" }
+          }
+          $slabPanels = @($twoWayPanel,$oneWayPanel,$cantileverPanel)
+          $slabClassifierMessages = @(
+            (@{
+              jsonrpc = "2.0"; id = 50; method = "initialize"
+              params = @{ protocolVersion = "2025-11-25"; capabilities = @{}; clientInfo = @{ name = "nextai-slab-classifier-smoke"; version = "1.0" } }
+            } | ConvertTo-Json -Depth 30 -Compress),
+            (@{ jsonrpc = "2.0"; method = "notifications/initialized" } | ConvertTo-Json -Depth 20 -Compress)
+          )
+          for ($i = 0; $i -lt $slabPanels.Count; $i++) {
+            $panelJson = ConvertTo-Json -InputObject $slabPanels[$i] -Depth 30 -Compress
+            $slabClassifierMessages += (@{
+              jsonrpc = "2.0"; id = (51 + $i); method = "tools/call"
+              params = @{ name = "nextai.classify_slab_panel_behaviour"; arguments = @{ panel_json = $panelJson } }
+            } | ConvertTo-Json -Depth 30 -Compress)
+          }
+          $slabClassifierOutput = $slabClassifierMessages | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "Slab classification MCP smoke exited with code $LASTEXITCODE." }
+          $slabClassifierResponses = @($slabClassifierOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($slabClassifierResponses.Count -ne 4) { throw "Expected initialize plus 3 slab classification responses." }
+          $twoWayResult = $slabClassifierResponses[1].result.structuredContent
+          $oneWayResult = $slabClassifierResponses[2].result.structuredContent
+          $cantileverResult = $slabClassifierResponses[3].result.structuredContent
+          if ($slabClassifierResponses[1].id -ne 51 -or $twoWayResult.classification_status -ne "classified" -or
+              $twoWayResult.behaviour -ne "two_way" -or
+              @($twoWayResult.required_moment_components).Count -ne 4 -or
+              "mx_positive" -notin $twoWayResult.required_moment_components -or
+              "my_negative" -notin $twoWayResult.required_moment_components) {
+            throw "Two-way slab did not produce both-axis positive/negative moment regions."
+          }
+          if ($slabClassifierResponses[2].id -ne 52 -or $oneWayResult.classification_status -ne "classified" -or
+              $oneWayResult.behaviour -ne "one_way" -or
+              @($oneWayResult.required_moment_components).Count -ne 1 -or
+              $oneWayResult.main_span_direction -ne "y") {
+            throw "One-way slab did not produce main-span-only positive moment requirements."
+          }
+          if ($slabClassifierResponses[3].id -ne 53 -or $cantileverResult.classification_status -ne "classified" -or
+              $cantileverResult.behaviour -ne "cantilever" -or
+              @($cantileverResult.required_moment_components).Count -ne 1 -or
+              $cantileverResult.required_moment_components[0] -ne "m_cantilever_root_negative") {
+            throw "Cantilever slab did not produce its fixed-root negative moment requirement."
+          }
+          Write-Host "NEXTAI_NATIVE_SLAB_BEHAVIOUR_CLASSIFICATION=PASS"
           if ($responses[2].id -ne 3 -or $responses[2].result.structuredContent.schema_version -ne "1.0.0" -or $responses[2].result.structuredContent.units -ne "mm") {
             throw "MCP floor-plan contract response is invalid."
           }
