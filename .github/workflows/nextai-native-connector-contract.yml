@@ -687,7 +687,9 @@ jobs:
               $structuralPlaybook.external_model_download_required -ne $false -or
               $structuralPlaybook.discipline -ne "structural" -or
               $structuralPlaybook.structural_boundary -notmatch "external calculation model" -or
-              $structuralPlaybook.native_execution_boundary -notmatch "local user approval") {
+              $structuralPlaybook.native_execution_boundary -notmatch "local user approval" -or
+              $structuralPlaybook.structural_code_profile_registry.schema_version -ne "nextai.structural-code-profile-registry.v1" -or
+              @($structuralPlaybook.structural_code_profile_registry.profiles | Where-Object { $_.id -eq "uk-eurocode2-second-generation" }).Count -ne 1) {
             throw "Shared structural playbook omitted model-independent or structural safety boundaries."
           }
           Write-Host "NEXTAI_EXTERNAL_REASONER_SHARED_STRUCTURAL_PLAYBOOK=PASS"
