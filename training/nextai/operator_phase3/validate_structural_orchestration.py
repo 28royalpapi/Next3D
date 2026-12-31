@@ -172,7 +172,17 @@ def validate_structural_calculation_request(
             if identity["section_shape"]!="rectangular" or min(float(identity["section_width_mm"]),float(identity["section_depth_mm"]))<=0:
                 _fail(element_id+": only positive rectangular source-identified column sections are currently supported")
             grids=set(source.get("grid_ids") or [])
-            if not identity["grid_reference"].strip() or (grids and identity["grid_reference"] not in grids):
+            grid_reference=str(identity["grid_reference"]).strip()
+            grid_axes=[
+                token.strip()
+                for token in grid_reference.replace("-", "/").replace(":", "/").split("/")
+                if token.strip()
+            ]
+            grid_reference_is_source_bound=(
+                grid_reference in grids
+                or (len(grid_axes)>=2 and all(axis in grids for axis in grid_axes))
+            )
+            if not grid_reference or (grids and not grid_reference_is_source_bound):
                 _fail(element_id+": column grid reference is blank or absent from source model grids")
             if identity["bracing_class_x"]=="requires_clarification" or identity["bracing_class_y"]=="requires_clarification":
                 _fail(element_id+": resolve lateral bracing evidence in both axes before design")

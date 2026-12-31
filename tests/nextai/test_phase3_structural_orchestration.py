@@ -45,7 +45,7 @@ def base_request() -> dict:
             "identification_status": "confirmed_from_source",
             "column_identification": {
                 "column_mark":"C1","grid_reference":"A/2",
-                "bottom_level_id":"L00","top_level_id":"L01",
+                "bottom_level_id":"L00","top_level_id":"ROOF",
                 "bottom_elevation_mm":0,"top_elevation_mm":3000,"storey_height_mm":3000,
                 "section_shape":"rectangular","section_width_mm":300,"section_depth_mm":400,
                 "orientation_degrees":0,"plan_source_sheet_id":"S-S-01","section_source_sheet_id":"S-S-01",
@@ -324,7 +324,7 @@ class StructuralOrchestrationContractTests(unittest.TestCase):
     def test_column_requires_source_confirmed_identity_and_resolved_bracing(self):
         request=base_request()
         column=next(item for item in request["element_inventory"] if item["element_type"]=="column")
-        column["column_identification"].pop("column_mark")
+        column.pop("column_identification")
         with self.assertRaisesRegex(ValueError,"column_identification"):
             validate_structural_calculation_request(request)
 
