@@ -88,16 +88,20 @@ def plan_fixture(request: dict | None = None, result: dict | None = None) -> dic
             "verification_query": "Read back element IDs, bar marks, target sheet and geometry from the live host.",
         })
 
-    add_action("ACT-BM-01", "create_reinforcement_detail", ["BM-01"], ["B1-T"], "structural_reinforcement_details")
-    add_action("ACT-COL-01", "create_reinforcement_detail", ["COL-01"], [], "structural_reinforcement_details")
+    bbs = result["drawing_package"]["bar_bending_schedule"]
+    bbs_marks = sorted(bar["bar_mark"] for bar in bbs)
+    bbs_elements = sorted({bar["element_id"] for bar in bbs})
+    add_action("ACT-BM-01", "create_reinforcement_detail", ["BM-01"], ["B1-T", "B1-B", "B1-L"], "structural_reinforcement_details")
+    add_action("ACT-COL-01", "create_reinforcement_detail", ["COL-01"], ["C1-M", "C1-M2", "C1-T"], "structural_reinforcement_details")
     add_action("ACT-TR-01", "create_member_detail", ["TR-01"], [], "structural_roof_framing_plan")
-    add_action("ACT-BBS-01", "create_bar_bending_schedule", ["BM-01"], ["B1-T"], "structural_bar_bending_schedule")
+    add_action("ACT-BBS-01", "create_bar_bending_schedule", bbs_elements, bbs_marks, "structural_bar_bending_schedule")
     for index, sheet_type in enumerate((
         "structural_foundation_plan",
         "structural_column_layout",
         "structural_beam_framing_plan",
         "structural_slab_layout",
         "structural_sections_and_details",
+        "structural_general_notes",
         "structural_roof_framing_plan",
     ), start=1):
         add_action("ACT-SHEET-" + str(index), "create_structural_sheet", ["BM-01", "COL-01"], [], sheet_type)
@@ -175,8 +179,8 @@ class StructuralNativeDrawingPlanTests(unittest.TestCase):
         response = validate_structural_native_drawing_plan(self.plan, self.request, self.result, transmission_receipt_fixture(self.request, self.result))
         self.assertEqual(response["status"], "PASS")
         self.assertEqual(response["covered_member_count"], 3)
-        self.assertEqual(response["covered_bar_mark_count"], 1)
-        self.assertEqual(response["covered_sheet_count"], 8)
+        self.assertEqual(response["covered_bar_mark_count"], 6)
+        self.assertEqual(response["covered_sheet_count"], 9)
         self.assertTrue(response["drawing_plan_ready_for_user_approval"])
         self.assertFalse(response["native_mutation_permitted"])
         self.assertFalse(response["native_execution_authorized"])
