@@ -198,6 +198,8 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             'replaced_native_object_ids = oldIds',
             'transaction_status = "committed"',
             'ReleaseFloorPlanEditPermit(permitPath)',
+            'The AutoCAD drawing changed after the floor-plan edit; undo is blocked',
+            'restoredOriginalRevision',
         ):
             self.assertIn(token, dispatcher)
         self.assertEqual(dispatcher.count('private static string ApplyFloorPlanEdit('), 1)

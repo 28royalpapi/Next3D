@@ -2315,6 +2315,9 @@ internal static class AutoCADNativeToolDispatcher
         return new Point3d(coordinates[0], coordinates[1], coordinates[2]);
     }
 
+    private static bool GetBool(JsonElement value, string property) =>
+        value.TryGetProperty(property, out JsonElement item) && item.ValueKind == JsonValueKind.True;
+
     private static string ReadString(JsonElement value, string property) =>
         value.TryGetProperty(property, out JsonElement item) && item.ValueKind == JsonValueKind.String
             ? item.GetString() ?? string.Empty : string.Empty;

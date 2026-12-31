@@ -24,10 +24,10 @@ def _plan():
         "wall_height_mm": 3000,
         "wall_thickness_mm": 200,
         "rooms": [
-            {"id":"living","name":"Living Room","space_type":"living_room","is_entry":True,
-             "rect":{"x_mm":0,"y_mm":0,"width_mm":6000,"depth_mm":8000}},
+            {"id":"living","name":"Living Room","space_type":"living_room","is_entry":False,
+             "rect":{"x_mm":1000,"y_mm":1000,"width_mm":5000,"depth_mm":5000}},
             {"id":"kitchen","name":"Kitchen","space_type":"kitchen",
-             "rect":{"x_mm":6000,"y_mm":0,"width_mm":6000,"depth_mm":8000}},
+             "rect":{"x_mm":6000,"y_mm":1000,"width_mm":5000,"depth_mm":5000}},
         ],
         "openings": [],
     }
@@ -50,14 +50,14 @@ class FloorPlanEditContractTests(unittest.TestCase):
 
     def test_preview_moves_room_without_mutating_original_plan(self):
         original=copy.deepcopy(self.plan)
-        preview=self._preview([{"type":"move_room","room_id":"living","x_mm":0,"y_mm":100}])
+        preview=self._preview([{"type":"move_room","room_id":"living","x_mm":1000,"y_mm":1100}])
         self.assertEqual(self.plan,original)
-        self.assertEqual(preview["updated_floor_plan"]["rooms"][0]["rect"]["y_mm"],100)
+        self.assertEqual(preview["updated_floor_plan"]["rooms"][0]["rect"]["y_mm"],1100)
         self.assertFalse(preview["native_apply_permitted"])
 
     def test_multi_operation_preview_is_atomic_when_a_later_operation_fails(self):
         original = copy.deepcopy(self.plan)
-        with self.assertRaisesRegex(FloorPlanEditError, "minimum edge"):
+        with self.assertRaisesRegex(FloorPlanEditError, "resized below 1500 mm"):
             self._preview([
                 {"type": "move_shared_partition", "room_a_id": "living", "room_b_id": "kitchen",
                  "axis": "vertical", "delta_mm": 250},
@@ -71,10 +71,10 @@ class FloorPlanEditContractTests(unittest.TestCase):
             "axis":"vertical","delta_mm":250
         }])
         left,right=preview["updated_floor_plan"]["rooms"]
-        self.assertEqual(left["rect"]["width_mm"],6250)
+        self.assertEqual(left["rect"]["width_mm"],5250)
         self.assertEqual(right["rect"]["x_mm"],6250)
-        self.assertEqual(right["rect"]["width_mm"],5750)
-        self.assertEqual(len(preview["wall_segments"]),7)
+        self.assertEqual(right["rect"]["width_mm"],4750)
+        self.assertEqual(len(preview["wall_segments"]),9)
         self.assertEqual(
             hashlib.sha256(preview["before_plan_canonical_json"].encode("utf-8")).hexdigest(),
             preview["before_plan_sha256"],
@@ -85,7 +85,7 @@ class FloorPlanEditContractTests(unittest.TestCase):
         )
 
     def test_invalid_resize_or_opening_collision_is_rejected(self):
-        with self.assertRaisesRegex(FloorPlanEditError,"minimum edge"):
+        with self.assertRaisesRegex(FloorPlanEditError,"resized below 1500 mm"):
             self._preview([{"type":"resize_room","room_id":"living","width_mm":1000,"depth_mm":8000}])
         self.plan["openings"]=[{
             "id":"D1","kind":"door","room_id":"living","wall":"east",
@@ -99,7 +99,7 @@ class FloorPlanEditContractTests(unittest.TestCase):
         with self.assertRaisesRegex(FloorPlanEditError,"active native document"):
             preview_floorplan_edit(
                 self.plan,{"document_id":"different","base_revision_sha256":self.revision,
-                           "operations":[{"type":"move_room","room_id":"living","x_mm":0,"y_mm":0}]},
+                           "operations":[{"type":"move_room","room_id":"living","x_mm":1000,"y_mm":1000}]},
                 host_id="autocad",current_document_id=self.document_id,current_revision_sha256=self.revision
             )
         with self.assertRaisesRegex(FloorPlanEditError,"stale"):
@@ -110,7 +110,7 @@ class FloorPlanEditContractTests(unittest.TestCase):
             )
 
     def test_native_apply_requires_explicit_approval_and_unchanged_revision(self):
-        preview=self._preview([{"type":"move_room","room_id":"living","x_mm":0,"y_mm":200}])
+        preview=self._preview([{"type":"move_room","room_id":"living","x_mm":1000,"y_mm":1200}])
         with self.assertRaisesRegex(FloorPlanEditError,"explicit user approval"):
             authorize_floorplan_edit(preview,explicit_user_approval=False,
                 active_document_id=self.document_id,current_revision_sha256=self.revision)
