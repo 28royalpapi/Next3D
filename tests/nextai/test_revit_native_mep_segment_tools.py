@@ -159,7 +159,8 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         route_end = self.dispatcher.index("private static string CreateMepSegment", route_start)
         route = self.dispatcher[route_start:route_end]
         schema_start = self.dispatcher.index("using JsonDocument mepRouteSchema")
-        schema_end = self.dispatcher.index("using JsonDocument undoSchema", schema_start)
+        schema_end = self.dispatcher.find("using JsonDocument", schema_start + len("using JsonDocument inspectMepRouteClearanceSchema"))
+        self.assertGreater(schema_end, schema_start)
         schema = self.dispatcher[schema_start:schema_end]
         for field in ('"start_connection":', '"end_connection":', '"element_unique_id":',
                       '"connector_id":', '"expected_origin_mm":', '"expected_basis_z":'):
