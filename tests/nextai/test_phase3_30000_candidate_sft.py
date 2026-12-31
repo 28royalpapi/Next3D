@@ -126,6 +126,8 @@ class Phase3ThirtyThousandCandidateSftTests(unittest.TestCase):
         self.assertIn("host_specific_ui_observation", prompt)
         self.assertIn("Revit 2027", prompt)
         self.assertIn("revit.create_wall", prompt)
+        self.assertIn("multi_storey_building", prompt)
+        self.assertIn("Project-selected discipline code basis", prompt)
         self.assertIn("Shared source bundle SHA-256", prompt)
 
     def test_architectural_completion_keeps_reviewed_existing_opening_inventory(self):
@@ -165,6 +167,7 @@ class Phase3ThirtyThousandCandidateSftTests(unittest.TestCase):
     def test_mechanical_part_prompt_limits_part_modelling_to_autocad_and_freecad(self):
         prompt = build_candidate_prompt(record_fixture("mechanical_component_assembly"))
         self.assertIn("Mechanical part/assembly machining geometry is in AutoCAD and FreeCAD only", prompt)
+        self.assertIn("controlled_mechanical_part_seed", prompt)
 
     def test_sft_manifest_schema_is_valid_and_forbids_kaggle_authorization(self):
         schema = json.loads(OUTPUT_MANIFEST_SCHEMA.read_text(encoding="utf-8"))
