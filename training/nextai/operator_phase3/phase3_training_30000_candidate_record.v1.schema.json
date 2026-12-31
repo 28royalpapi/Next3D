@@ -522,6 +522,55 @@
     },
     "family_payload": {
       "type": "object"
+    },
+    "host_ui_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "captured_at",
+        "host",
+        "application_version",
+        "snapshot_kind",
+        "source_type"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "captured_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "host": {
+          "enum": [
+            "autocad",
+            "revit",
+            "freecad",
+            "bimcraft"
+          ]
+        },
+        "application_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "snapshot_kind": {
+          "enum": [
+            "toolbar_or_workbench",
+            "active_document_state",
+            "native_selection_and_properties"
+          ]
+        },
+        "source_type": {
+          "const": "native_application_state_snapshot"
+        }
+      }
     }
   }
 }
