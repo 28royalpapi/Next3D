@@ -1,0 +1,62 @@
+{
+  "schema_version": "nextai.structural-calculation-method-library.v1",
+  "status": "registry_initialized_no_verified_normative_method_packs",
+  "owner": "Next3D runtime engineering rules",
+  "model_independent": true,
+  "method_pack_schema": "structural_calculation_method_pack.v1.schema.json",
+  "policy": {
+    "universal_code_default": null,
+    "exact_project_code_profile_and_edition_required": true,
+    "exact_national_annex_or_local_adoption_required_when_applicable": true,
+    "clause_equation_table_and_figure_references_required": true,
+    "original_source_bytes_sha256_required": true,
+    "licensed_source_access_or_authority_copy_required": true,
+    "independent_numerical_verification_required": true,
+    "independent_engineer_review_required": true,
+    "load_combinations_must_be_explicit_and_source_bound": true,
+    "every_input_must_have_unit_and_permitted_range": true,
+    "every_calculation_step_must_record_intermediate_values": true,
+    "reinforcement_and_drawing_outputs_required": true,
+    "no_cross_edition_or_cross_code_factor_mixing": true,
+    "model_generated_answers_are_not_admissible_sources": true,
+    "no_method_pack_means_no_code_verified_calculation_claim": true
+  },
+  "method_families": [
+    {
+      "id": "column",
+      "description": "RC columns: axial, uniaxial and biaxial; short/slender; braced/unbraced; stability, interaction, shear, longitudinal steel and ties."
+    },
+    {
+      "id": "beam",
+      "description": "RC beams: simple/continuous/cantilever; sagging/hogging; flexure, shear, torsion, deflection, crack control and reinforcement zones."
+    },
+    {
+      "id": "solid_slab",
+      "description": "Solid slabs: one-way, two-way and cantilever action; support/span moments; top/bottom reinforcement by direction."
+    },
+    {
+      "id": "flat_slab",
+      "description": "Flat slabs: column/middle strips, support moments, punching shear, integrity reinforcement and support zones."
+    },
+    {
+      "id": "waffle_slab",
+      "description": "Waffle slabs: topping, ribs in both directions, void formers, solid support zones, rib flexure/shear and punching."
+    },
+    {
+      "id": "ribbed_slab",
+      "description": "Ribbed slabs: rib direction, topping flange, rib flexure/shear, support zones and reinforcement."
+    }
+  ],
+  "admission_requirements": [
+    "The selected code profile, exact edition, jurisdiction and applicable National Annex/local adoption must match the project.",
+    "Every source document must identify its publisher, title, edition, source reference, access basis and SHA-256 of the reviewed source bytes.",
+    "Clause references must resolve within those source documents. Equations, table rows and figures must be individually identified.",
+    "Every input must define symbol, physical meaning, unit, permitted minimum/maximum or explicit permitted values, and the source basis for its range.",
+    "Every load combination and action factor must cite the selected edition and applicable National Annex/local adoption; no default factors are allowed.",
+    "Calculation steps must be ordered and retain equation references, input variables, output variables, units and intermediate values.",
+    "At least one independent verification example must include input values, expected outputs, units, tolerance basis, independent engine provenance and reviewer approval.",
+    "Reinforcement outputs must specify bar group, face, direction, zone, diameter, quantity or spacing, cover, anchorage/lap requirements and drawing deliverables as applicable.",
+    "A pack is not admitted as verified merely because an external model, author or reviewer labels it verified. All structural cross-references and review evidence must pass validation."
+  ],
+  "method_packs": []
+}

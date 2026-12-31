@@ -24,6 +24,8 @@ internal static class EngineeringPlaybookCatalog
         "NextAI.McpServer.nested_native_tool_contracts.v1.json";
     private const string StructuralMemberRoutesResource =
         "NextAI.McpServer.structural_member_design_routes.v1.json";
+    private const string StructuralCalculationMethodLibraryResource =
+        "NextAI.McpServer.structural_calculation_method_library.v1.json";
 
     private static readonly IReadOnlyDictionary<string, string> CrossDisciplineSections =
         new Dictionary<string, string>(StringComparer.Ordinal)
@@ -48,6 +50,7 @@ internal static class EngineeringPlaybookCatalog
         using JsonDocument structuralCodeProfiles = Load(StructuralCodeProfilesResource);
         using JsonDocument nativeContracts = Load(NativeContractsResource);
         using JsonDocument memberRoutes = Load(StructuralMemberRoutesResource);
+        using JsonDocument methodLibrary = Load(StructuralCalculationMethodLibraryResource);
 
         JsonElement crossRoot = cross.RootElement;
         JsonElement common = crossRoot.GetProperty("common_operator_contract").Clone();
@@ -83,6 +86,7 @@ internal static class EngineeringPlaybookCatalog
             exact_project_selected_code_profiles = codeProfiles.RootElement.Clone(),
             structural_code_profile_registry = structuralCodeProfiles.RootElement.Clone(),
             structural_member_design_routes = memberRoutes.RootElement.Clone(),
+            structural_calculation_method_library = methodLibrary.RootElement.Clone(),
             nested_native_tool_contracts = nativeContracts.RootElement.Clone(),
             structural_boundary = key == "structural" || key == "all"
                 ? "NextAI identifies source context, prepares requests and validates result completeness. The selected external calculation model performs numerical design; an independent qualified engineer reviews it. NextAI does not calculate or self-approve."
@@ -125,6 +129,101 @@ internal static class EngineeringPlaybookCatalog
             code_compliance_certified = false,
             engineer_review_required = true,
             native_mutation_permitted = false
+        };
+    }
+
+    public static object GetStructuralCalculationMethodLibrary(
+        string codeProfileId,
+        string edition,
+        string nationalAnnexId,
+        string nationalAnnexEdition,
+        string memberFamily)
+    {
+        string profileId = (codeProfileId ?? string.Empty).Trim();
+        string selectedEdition = (edition ?? string.Empty).Trim();
+        string annexId = (nationalAnnexId ?? string.Empty).Trim();
+        string annexEdition = (nationalAnnexEdition ?? string.Empty).Trim();
+        string family = (memberFamily ?? string.Empty).Trim().ToLowerInvariant();
+
+        using JsonDocument profiles = Load(StructuralCodeProfilesResource);
+        JsonElement selectedProfile = default;
+        foreach (JsonElement profile in profiles.RootElement.GetProperty("profiles").EnumerateArray())
+        {
+            if (ReadString(profile, "id") == profileId)
+            {
+                selectedProfile = profile;
+                break;
+            }
+        }
+
+        using JsonDocument library = Load(StructuralCalculationMethodLibraryResource);
+        if (selectedProfile.ValueKind != JsonValueKind.Object)
+        {
+            return new
+            {
+                status = "code_profile_not_registered",
+                code_profile_id = profileId,
+                edition = selectedEdition,
+                verified_method_pack_count = 0,
+                method_packs = Array.Empty<JsonElement>(),
+                code_verified_calculation_permitted = false,
+                errors = new[] { "Select a code profile installed in the Next3D structural code registry." }
+            };
+        }
+
+        var errors = new List<string>();
+        string registeredEdition = ReadString(selectedProfile, "edition");
+        if (string.IsNullOrWhiteSpace(selectedEdition) ||
+            selectedEdition.Contains("exact ", StringComparison.OrdinalIgnoreCase) ||
+            selectedEdition != registeredEdition)
+            errors.Add("The requested edition must exactly match a concrete edition registered for this code profile.");
+
+        bool annexRequired = Child(selectedProfile, "national_annex_required").ValueKind == JsonValueKind.True;
+        if (annexRequired && (string.IsNullOrWhiteSpace(annexId) || string.IsNullOrWhiteSpace(annexEdition)))
+            errors.Add("This code profile requires the exact project-selected National Annex/local adoption ID and edition.");
+
+        string registeredAnnexEdition = ReadString(selectedProfile, "national_annex_edition");
+        if (!string.IsNullOrWhiteSpace(registeredAnnexEdition) && annexEdition != registeredAnnexEdition)
+            errors.Add("The National Annex edition does not match the selected registered code profile.");
+
+        string[] allowedFamilies = { "column", "beam", "solid_slab", "flat_slab", "waffle_slab", "ribbed_slab" };
+        if (!string.IsNullOrWhiteSpace(family) && !allowedFamilies.Contains(family, StringComparer.Ordinal))
+            errors.Add("member_family must be column, beam, solid_slab, flat_slab, waffle_slab or ribbed_slab.");
+
+        var matching = new List<JsonElement>();
+        JsonElement packs = Child(library.RootElement, "method_packs");
+        if (errors.Count == 0 && packs.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement pack in packs.EnumerateArray())
+            {
+                JsonElement basis = Child(pack, "code_basis");
+                if (ReadString(pack, "admission_status") == "verified" &&
+                    ReadString(basis, "code_profile_id") == profileId &&
+                    ReadString(basis, "edition") == selectedEdition &&
+                    ReadString(basis, "national_annex_id") == annexId &&
+                    (string.IsNullOrWhiteSpace(family) || ReadString(pack, "member_family") == family))
+                    matching.Add(pack.Clone());
+            }
+        }
+
+        return new
+        {
+            schema_version = "nextai.structural-calculation-method-library-response.v1",
+            status = errors.Count > 0 ? "blocked_code_basis_mismatch" :
+                matching.Count > 0 ? "verified_methods_available" : "no_verified_method_pack_installed",
+            library_status = ReadString(library.RootElement, "status"),
+            code_profile_id = profileId,
+            standard_title = ReadString(selectedProfile, "standard_title"),
+            edition = selectedEdition,
+            national_annex_id = annexId,
+            national_annex_edition = annexEdition,
+            member_family = family,
+            verified_method_pack_count = matching.Count,
+            method_packs = matching,
+            code_verified_calculation_permitted = errors.Count == 0 && matching.Count > 0,
+            draft_external_reasoning_may_be_requested = errors.Count == 0,
+            engineer_review_required = true,
+            errors
         };
     }
 

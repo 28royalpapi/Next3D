@@ -667,6 +667,27 @@ internal static class Program
             },
             new
             {
+                name = "nextai.get_structural_calculation_method_library",
+                title = "Look up verified structural calculation methods for the selected code edition",
+                description = "Returns only method packs admitted by Next3D for the exact selected code profile, edition and National Annex/local adoption. Each pack must bind clauses, equations, tables, applicability, input units/ranges, load factors, calculation steps, independent verification examples, reinforcement groups and drawing outputs. An empty result means no code-verified method is installed; it is not permission to invent formulas or factors.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        code_profile_id = new { type = "string", minLength = 1 },
+                        edition = new { type = "string", minLength = 1 },
+                        national_annex_id = new { type = "string" },
+                        national_annex_edition = new { type = "string" },
+                        member_family = new { type = "string", @enum = new[] { "column", "beam", "solid_slab", "flat_slab", "waffle_slab", "ribbed_slab" } }
+                    },
+                    required = new[] { "code_profile_id", "edition" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.classify_slab_panel_behaviour",
                 title = "Classify a source-backed slab panel before structural calculation",
                 description = "Next3D deterministically classifies supported regular rectangular panels as one-way, two-way or cantilever from measured clear spans and all four source-backed edge conditions. Four-edge panels require an engineer-reviewed, source-hashed project-code ratio criterion. Panels with openings, irregular geometry, unknown supports or unsupported edge topology are blocked or escalated. Returns the exact moment regions, reinforcement groups and checks required by that classification. This tool performs no numerical structural design, code certification, engineering approval or native mutation.",
@@ -791,6 +812,12 @@ internal static class Program
             "nextai.structural_workflow_contract" => StructuralDesignContract.WorkflowContract(),
             "nextai.get_structural_member_design_route" => EngineeringPlaybookCatalog.GetStructuralMemberDesignRoute(
                 GetRequiredString(arguments, "member_type"), GetString(arguments, "slab_system_type")),
+            "nextai.get_structural_calculation_method_library" => EngineeringPlaybookCatalog.GetStructuralCalculationMethodLibrary(
+                GetRequiredString(arguments, "code_profile_id"),
+                GetRequiredString(arguments, "edition"),
+                GetString(arguments, "national_annex_id"),
+                GetString(arguments, "national_annex_edition"),
+                GetString(arguments, "member_family")),
             "nextai.classify_slab_panel_behaviour" => StructuralDesignContract.ClassifySlabPanelBehaviour(GetRequiredString(arguments, "panel_json")),
             "nextai.validate_structural_design_brief" => StructuralDesignContract.ValidateDesignBrief(GetRequiredString(arguments, "design_brief_json")),
             "nextai.validate_structural_calculation_candidate" => StructuralDesignContract.ValidateCalculationCandidate(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),

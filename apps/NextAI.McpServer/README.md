@@ -209,3 +209,11 @@ connected, clashing-free engineering network. BIMCraft network inspection is a
 separate post-route check. Cable sizing, circuit protection, duct/pipe sizing,
 equipment calculations, code compliance and cross-level network coordination are
 not claimed by this first route contract.
+
+
+## Verified structural calculation-method library
+
+- `nextai.get_structural_calculation_method_library` looks up method packs by exact project code profile, edition and National Annex/local adoption.
+- A method pack is admitted only with source-byte SHA-256 and documented access rights; exact clause/equation/table/figure references; applicability limits; unit-bearing input ranges; source-bound load factors; ordered calculation steps and intermediate values; independent verification examples; reinforcement output groups; drawing deliverables; and a hash-bound independent engineer review.
+- The installed registry currently contains **zero verified normative method packs**. The tool therefore returns `no_verified_method_pack_installed` and `code_verified_calculation_permitted=false`; it never fills the gap with model-generated equations or assumed factors.
+- The registry and schema are Next3D-owned resources shared with connected reasoning models. They are not model weights and do not copy full copyrighted standard text.
