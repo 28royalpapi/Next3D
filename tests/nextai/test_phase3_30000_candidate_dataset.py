@@ -19,6 +19,7 @@ from validate_phase3_30000_candidate_dataset import (
     FAMILY_HOSTS,
     MANIFEST_SCHEMA_PATH,
     _validate_architectural_edits,
+    _validate_architectural_topology,
     _validate_edit_recovery,
     _validate_opening_inventory,
     _validate_structural_case,
@@ -278,6 +279,19 @@ class Phase3ThirtyThousandCandidateDatasetTests(unittest.TestCase):
         record = {
             "record_id": "ARCH-EDIT-001",
             "family_payload": {
+                "rooms": [
+                    {"room_id": "ROOM-01", "level_id": "GF", "source_sheet_id": "A-101", "source_location": "inside grid A/1", "room_use": "living"},
+                    {"room_id": "ROOM-02", "level_id": "GF", "source_sheet_id": "A-101", "source_location": "inside grid B/1", "room_use": "kitchen"},
+                ],
+                "walls": [{
+                    "wall_id": "WALL-01", "level_id": "GF", "source_sheet_id": "A-101", "source_location": "grid A-B/1",
+                    "wall_kind": "internal", "room_a_id": "ROOM-01", "room_b_id": "ROOM-02",
+                }],
+                "openings": [{
+                    "element_id": "WIN-01", "opening_type": "window", "wall_host_id": "WALL-01",
+                }, {
+                    "element_id": "DOOR-01", "opening_type": "door", "wall_host_id": "WALL-01",
+                }],
                 "edit_intents": [{
                     "target_element_id": "WIN-01",
                     "operation": "resize_existing_window",
@@ -489,6 +503,56 @@ class Phase3ThirtyThousandCandidateDatasetTests(unittest.TestCase):
         request["element_inventory"][0]["support_element_ids"] = []
         with self.assertRaisesRegex(ValueError, "requires source-identified support/backspan"):
             _validate_structural_case(record, request)
+
+
+    def test_architectural_topology_requires_existing_room_host_and_adjacent_room_ids(self):
+        record = {
+            "record_id": "ARCH-TOPOLOGY-001",
+            "family_payload": {
+                "rooms": [
+                    {"room_id": "R1", "level_id": "GF", "source_sheet_id": "A-101", "source_location": "left room", "room_use": "living", "adjacent_room_ids": ["R2"]},
+                    {"room_id": "R2", "level_id": "GF", "source_sheet_id": "A-101", "source_location": "right room", "room_use": "kitchen", "adjacent_room_ids": ["R1"]},
+                ],
+                "walls": [
+                    {"wall_id": "W1", "level_id": "GF", "source_sheet_id": "A-101", "source_location": "shared partition", "wall_kind": "internal", "room_a_id": "R1", "room_b_id": "R2"},
+                    {"wall_id": "W2", "level_id": "GF", "source_sheet_id": "A-101", "source_location": "north external wall", "wall_kind": "external", "room_a_id": "R1", "room_b_id": None},
+                ],
+                "openings": [
+                    {"element_id": "D1", "opening_type": "door", "wall_host_id": "W1", "level_id": "GF", "adjacent_room_ids": ["R1", "R2"]},
+                    {"element_id": "WN1", "opening_type": "window", "wall_host_id": "W2", "level_id": "GF", "adjacent_room_ids": ["R1"]},
+                ],
+            },
+        }
+        covered = _validate_architectural_topology(record)
+        self.assertIn("door_window_topology", covered)
+
+        record["family_payload"]["openings"][0]["wall_host_id"] = "MISSING-WALL"
+        with self.assertRaisesRegex(ValueError, "wall host absent"):
+            _validate_architectural_topology(record)
+
+        record["family_payload"]["openings"][0]["wall_host_id"] = "W1"
+        record["family_payload"]["openings"][0]["adjacent_room_ids"] = ["R1"]
+        with self.assertRaisesRegex(ValueError, "room adjacency does not match"):
+            _validate_architectural_topology(record)
+
+    def test_room_adjacency_must_match_source_wall_topology(self):
+        record = {
+            "record_id": "ARCH-ADJ-001",
+            "family_payload": {
+                "rooms": [
+                    {"room_id": "R1", "level_id": "GF", "source_sheet_id": "A-101", "source_location": "left", "room_use": "living", "adjacent_room_ids": []},
+                    {"room_id": "R2", "level_id": "GF", "source_sheet_id": "A-101", "source_location": "right", "room_use": "kitchen", "adjacent_room_ids": []},
+                ],
+                "walls": [
+                    {"wall_id": "W1", "level_id": "GF", "source_sheet_id": "A-101", "source_location": "partition", "wall_kind": "internal", "room_a_id": "R1", "room_b_id": "R2"}
+                ],
+                "openings": [
+                    {"element_id": "D1", "opening_type": "door", "wall_host_id": "W1", "level_id": "GF", "adjacent_room_ids": ["R1", "R2"]}
+                ],
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "room adjacency does not match"):
+            _validate_architectural_topology(record)
 
 if __name__ == "__main__":
     unittest.main()
