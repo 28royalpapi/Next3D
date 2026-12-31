@@ -367,6 +367,7 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
             "id": room_id, "name": name, "kind": "room", "space_type": room_type,
             "area_m2": area, "preferred_aspect_ratio": aspect,
             "base_width_mm": base_width, "base_depth_mm": base_depth,
+            "minimum_width_mm": min_width, "minimum_depth_mm": min_depth,
             "must_be_adjacent_to": adjacent_to,
             "ensuite_for_room_id": served_bedroom_id,
         })
@@ -528,6 +529,130 @@ def _ensuite_internal_door_openings(
         existing_pairs.add(pair)
     return result
 
+
+
+def _build_ensuite_packing_groups(
+    items: list[dict[str, Any]],
+    minimum_access_wall_mm: float,
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Pack each bedroom/en-suite pair as a measured compound rectangle.
+
+    The compound rectangle is then split into two non-overlapping room
+    rectangles with equal shared-wall length. This reserves physical access
+    before other rooms fragment the remaining floor plate.
+    """
+    by_id={item["id"]:item for item in items}
+    ensuites_by_bedroom: dict[str,list[dict[str,Any]]]={}
+    for item in items:
+        bedroom_id=item.get("ensuite_for_room_id")
+        if bedroom_id is not None:
+            ensuites_by_bedroom.setdefault(str(bedroom_id),[]).append(item)
+
+    grouped_ids=set()
+    grouped_items=[]
+    expansions={}
+    for bedroom_id,ensuites in ensuites_by_bedroom.items():
+        bedroom=by_id.get(bedroom_id)
+        if bedroom is None or bedroom.get("space_type") not in {"bedroom","master_bedroom"}:
+            raise FloorplanSolveError("An en-suite pair must resolve to a source-identified bedroom.")
+        if len(ensuites)!=1:
+            raise FloorplanSolveError(
+                "A bedroom with multiple linked en-suites needs an explicit multi-door layout; automatic packing will not guess."
+            )
+        ensuite=ensuites[0]
+        extra_bedroom_adjacencies=set(bedroom.get("must_be_adjacent_to",[]))
+        extra_ensuite_adjacencies=set(ensuite.get("must_be_adjacent_to",[]))-{bedroom_id}
+        if extra_bedroom_adjacencies or extra_ensuite_adjacencies:
+            raise FloorplanSolveError(
+                "This en-suite pair has additional adjacency constraints; resolve those room relationships before automatic packing."
+            )
+
+        min_depth=max(
+            float(bedroom.get("minimum_depth_mm",DEFAULT_MIN_ROOM_EDGE_MM)),
+            float(ensuite.get("minimum_depth_mm",DEFAULT_MIN_ROOM_EDGE_MM)),
+            minimum_access_wall_mm,
+        )
+        bedroom_area=float(bedroom["area_m2"])*1_000_000.0
+        ensuite_area=float(ensuite["area_m2"])*1_000_000.0
+        max_depth=min(
+            bedroom_area/float(bedroom.get("minimum_width_mm",DEFAULT_MIN_ROOM_EDGE_MM)),
+            ensuite_area/float(ensuite.get("minimum_width_mm",DEFAULT_MIN_ROOM_EDGE_MM)),
+        )
+        if min_depth>max_depth+EPSILON_MM:
+            raise FloorplanSolveError(
+                f"En-suite '{ensuite['name']}' and bedroom '{bedroom['name']}' cannot retain their minimum room widths and a {minimum_access_wall_mm:.0f} mm shared access wall."
+            )
+
+        common_depth=min(
+            max(float(bedroom["base_depth_mm"]),float(ensuite["base_depth_mm"])),
+            max_depth,
+        )
+        common_depth=max(min_depth,common_depth)
+        bedroom_width=bedroom_area/common_depth
+        ensuite_width=ensuite_area/common_depth
+        group_id="__ensuite_pair__"+bedroom_id
+        if group_id in by_id:
+            raise FloorplanSolveError("Internal en-suite packing group ID conflicts with a room ID.")
+        grouped_items.append({
+            "id":group_id,
+            "name":bedroom["name"]+" + "+ensuite["name"],
+            "kind":"packing_group",
+            "space_type":"packing_group",
+            "area_m2":float(bedroom["area_m2"])+float(ensuite["area_m2"]),
+            "preferred_aspect_ratio":(bedroom_width+ensuite_width)/common_depth,
+            "base_width_mm":bedroom_width+ensuite_width,
+            "base_depth_mm":common_depth,
+            "must_be_adjacent_to":[],
+        })
+        expansions[group_id]={
+            "bedroom_id":bedroom_id,
+            "ensuite_id":ensuite["id"],
+            "bedroom_width_mm":bedroom_width,
+            "ensuite_width_mm":ensuite_width,
+            "common_depth_mm":common_depth,
+            "group_width_mm":bedroom_width+ensuite_width,
+        }
+        grouped_ids.update({bedroom_id,ensuite["id"]})
+
+    for item in items:
+        if item["id"] in grouped_ids:
+            continue
+        if any(
+            target_id in grouped_ids
+            for target_id in item.get("must_be_adjacent_to",[])
+        ):
+            raise FloorplanSolveError(
+                "Another room references a bedroom/en-suite pair that is being packed as one group; resolve the exact adjacency before automatic packing."
+            )
+        grouped_items.append(item)
+    return grouped_items,expansions
+
+
+def _expand_ensuite_packing_groups(
+    packed: Mapping[str,Rect],
+    expansions: Mapping[str,dict[str,Any]],
+) -> dict[str,Rect]:
+    """Expand packed compound boxes into exact bedroom and en-suite rectangles."""
+    expanded={}
+    for item_id,rect in packed.items():
+        detail=expansions.get(item_id)
+        if detail is None:
+            expanded[item_id]=rect
+            continue
+        base_width=float(detail["group_width_mm"])
+        common_depth=float(detail["common_depth_mm"])
+        bedroom_width=float(detail["bedroom_width_mm"])
+        ensuite_width=float(detail["ensuite_width_mm"])
+        if abs(rect.width_mm-base_width)<=EPSILON_MM and abs(rect.depth_mm-common_depth)<=EPSILON_MM:
+            expanded[detail["bedroom_id"]]=Rect(rect.x_mm,rect.y_mm,bedroom_width,common_depth)
+            expanded[detail["ensuite_id"]]=Rect(rect.x_mm+bedroom_width,rect.y_mm,ensuite_width,common_depth)
+        elif abs(rect.width_mm-common_depth)<=EPSILON_MM and abs(rect.depth_mm-base_width)<=EPSILON_MM:
+            expanded[detail["bedroom_id"]]=Rect(rect.x_mm,rect.y_mm,common_depth,bedroom_width)
+            expanded[detail["ensuite_id"]]=Rect(rect.x_mm,rect.y_mm+bedroom_width,common_depth,ensuite_width)
+        else:
+            raise FloorplanSolveError("A packed en-suite compound rectangle could not be reconciled to its measured room areas.")
+    return expanded
+
 def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
     """Create a non-overlapping rectangular concept layout from a measured room schedule."""
     if not isinstance(spec, Mapping):
@@ -604,26 +729,42 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
                     added.add(ensuite["id"])
         return ordered
 
-    # Try several deterministic placement orders; select the best accessible result.
+    # Bedroom/en-suite pairs consume one measured packing envelope and are
+    # expanded back to two exact-area rooms after placement.
+    try:
+        packing_items, ensuite_expansions = _build_ensuite_packing_groups(items, access_width)
+    except FloorplanSolveError as exc:
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "status": "GEOMETRIC_PACKING_FAILED",
+            "floor_plate": {"width_mm": width, "depth_mm": depth},
+            "area_budget": budget,
+            "placements": [],
+            "automatic_room_resizing": False,
+            "reason": str(exc),
+        }
+
+    # Try several deterministic orders; paired bathrooms retain the shared wall.
     orderings = [
-        with_access_pairs(sorted(items, key=lambda item: (item["id"] != entry_id, -item["area_m2"], item["id"]))),
-        with_access_pairs(sorted(items, key=lambda item: (
+        sorted(packing_items, key=lambda item: (item["id"] != entry_id, -item["area_m2"], item["id"])),
+        sorted(packing_items, key=lambda item: (
             item["id"] != entry_id,
             -max(item["base_width_mm"], item["base_depth_mm"]),
             item["id"],
-        ))),
-        with_access_pairs(sorted(items, key=lambda item: (
+        )),
+        sorted(packing_items, key=lambda item: (
             item["id"] != entry_id,
             0 if item["kind"] == "spatial_reserve" else 1,
             -item["area_m2"],
             item["id"],
-        ))),
+        )),
     ]
     candidates = []
     for ordering in orderings:
-        placements = _pack(ordering, width, depth, access_width)
-        if placements is None:
+        packed = _pack(ordering, width, depth, access_width)
+        if packed is None:
             continue
+        placements = _expand_ensuite_packing_groups(packed, ensuite_expansions)
         adjacency = []
         # Shafts and service-only zones consume measured area, but are not
         # occupiable rooms that need a 900 mm shared-wall access path.
