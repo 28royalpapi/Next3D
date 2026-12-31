@@ -57,6 +57,33 @@ def base_request() -> dict:
             "element_type": "beam",
             "level_id": "ROOF",
             "identification_status": "confirmed_from_source",
+            "beam_stationing": {
+                "stationing_reference": "D-03 / S-S-02 beam B1",
+                "axis_reference": "Beam B1 from Grid A/2 toward Grid B/2",
+                "beam_length_mm": 6000,
+                "supports": [
+                    {
+                        "support_id": "SUP-A", "station_mm": 150,
+                        "support_face_start_mm": 0, "support_face_end_mm": 300,
+                        "support_element_id": "COL-01", "support_kind": "column",
+                        "restraint_class": "fixed", "support_reference": "Column C1 at Grid A/2",
+                        "source_reference": "D-03 / S-S-02, Grid A/2"
+                    },
+                    {
+                        "support_id": "SUP-B", "station_mm": 5850,
+                        "support_face_start_mm": 5700, "support_face_end_mm": 6000,
+                        "support_element_id": null, "support_kind": "column",
+                        "restraint_class": "fixed", "support_reference": "Column at Grid B/2",
+                        "source_reference": "D-03 / S-S-02, Grid B/2"
+                    }
+                ],
+                "spans": [{
+                    "span_id": "SP-01", "start_support_id": "SUP-A", "end_support_id": "SUP-B",
+                    "clear_station_start_mm": 300, "clear_station_end_mm": 5700,
+                    "clear_span_mm": 5400, "span_type": "regular",
+                    "source_reference": "D-03 / S-S-02, beam B1 clear span"
+                }]
+            },
             "source_evidence": {
                 "drawing_id": "D-03",
                 "sheet_id": "S-S-02",

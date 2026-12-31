@@ -283,6 +283,155 @@
               "requires_clarification"
             ],
             "description": "Source-confirmed status of a cantilever backspan. A positive backspan moment component is required only when confirmed."
+          },
+          "beam_stationing": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stationing_reference",
+              "axis_reference",
+              "beam_length_mm",
+              "supports",
+              "spans"
+            ],
+            "properties": {
+              "stationing_reference": {
+                "type": "string",
+                "minLength": 1
+              },
+              "axis_reference": {
+                "type": "string",
+                "minLength": 1
+              },
+              "beam_length_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "supports": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "support_id",
+                    "station_mm",
+                    "support_face_start_mm",
+                    "support_face_end_mm",
+                    "support_element_id",
+                    "support_kind",
+                    "restraint_class",
+                    "support_reference",
+                    "source_reference"
+                  ],
+                  "properties": {
+                    "support_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "station_mm": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "support_face_start_mm": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "support_face_end_mm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "support_element_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "support_kind": {
+                      "enum": [
+                        "column",
+                        "structural_wall",
+                        "beam",
+                        "foundation",
+                        "other"
+                      ]
+                    },
+                    "restraint_class": {
+                      "enum": [
+                        "simple",
+                        "continuous",
+                        "fixed",
+                        "cantilever_root",
+                        "free_end"
+                      ]
+                    },
+                    "support_reference": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "source_reference": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "spans": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "span_id",
+                    "start_support_id",
+                    "end_support_id",
+                    "clear_station_start_mm",
+                    "clear_station_end_mm",
+                    "clear_span_mm",
+                    "span_type",
+                    "source_reference"
+                  ],
+                  "properties": {
+                    "span_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "start_support_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "end_support_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "clear_station_start_mm": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "clear_station_end_mm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "clear_span_mm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "span_type": {
+                      "enum": [
+                        "regular",
+                        "cantilever",
+                        "backspan"
+                      ]
+                    },
+                    "source_reference": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "allOf": [
@@ -375,6 +524,54 @@
               "required": [
                 "cantilever_backspan_status"
               ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "const": "beam"
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "beam_stationing"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "beam_stationing"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "const": "beam"
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "beam_stationing"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "beam_stationing"
+                ]
+              }
             }
           }
         ]

@@ -137,7 +137,8 @@
         "simply-supported, continuous, frame-continuous or cantilever support classification",
         "tributary loads and source-backed action cases",
         "torsion relevance and load-path evidence",
-        "selected load-combination IDs"
+        "selected load-combination IDs",
+        "Measured beam-local station axis, datum and direction; ordered physical support IDs, support-face stations, restraint classes, and clear face-to-face span stations from the framing/section drawings."
       ],
       "required_classifications": [
         "single-span or multi-span continuity",
@@ -219,7 +220,8 @@
         "bar marks, diameter, quantity, start/end stations and anchorage",
         "shear-link diameter, closed shape, spacing and zone-by-zone station limits",
         "torsion longitudinal bars and closed links where torsion is required",
-        "bar clear-spacing checks, cover, laps, curtailment and bar bending schedule"
+        "bar clear-spacing checks, cover, laps, curtailment and bar bending schedule",
+        "Stationed sagging-span, hogging-support, cantilever-root and shear-link reinforcement zones, each bound to exact span/support IDs, start/end stations, bar marks and source drawing references."
       ],
       "classification_evidence_requirements": [
         "Continuity must be established from actual shared physical supports and span connectivity, not from beam mark similarity.",

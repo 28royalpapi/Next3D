@@ -190,6 +190,214 @@ def _validate_rc_design_check_coverage(
 
 
 
+
+
+def _validate_beam_stationing_and_zones(
+    source_element: dict[str, Any],
+    member: dict[str, Any],
+    detail: dict[str, Any],
+    checks: list[dict[str, Any]],
+) -> None:
+    """Bind beam reinforcement and shear-link zones to drawing-measured supports/spans."""
+    stationing = source_element.get("beam_stationing")
+    if not isinstance(stationing, dict):
+        _fail("beam calculation requires source-confirmed beam_stationing: " + member["element_id"])
+
+    beam_length = float(stationing["beam_length_mm"])
+    if beam_length <= 0:
+        _fail("beam stationing length must be positive: " + member["element_id"])
+
+    support_by_id: dict[str, dict[str, Any]] = {}
+    previous_station = -1.0
+    previous_face_end = -1.0
+    for support in stationing["supports"]:
+        support_id = str(support["support_id"]).strip()
+        station = float(support["station_mm"])
+        face_start = float(support["support_face_start_mm"])
+        face_end = float(support["support_face_end_mm"])
+        if not support_id or support_id in support_by_id:
+            _fail("beam support IDs must be non-empty and unique: " + member["element_id"])
+        if (
+            station <= previous_station
+            or face_start < 0
+            or face_end <= face_start
+            or not face_start <= station <= face_end
+            or face_end > beam_length + 1e-6
+        ):
+            _fail("beam support stations/faces must be ordered and lie on the measured beam axis: " + support_id)
+        if face_start < previous_face_end - 1e-6:
+            _fail("beam support face intervals overlap: " + support_id)
+        if support["restraint_class"] == "free_end":
+            if support["support_element_id"] is not None:
+                _fail("a free beam end cannot claim a physical support element: " + support_id)
+        else:
+            support_element_id = support.get("support_element_id")
+            if support_element_id is not None and support_element_id not in set(source_element.get("support_element_ids") or []):
+                _fail("beam support element ID is absent from source-confirmed support_element_ids: " + support_id)
+        if not str(support["support_reference"]).strip() or not str(support["source_reference"]).strip():
+            _fail("beam support requires an identifiable physical reference and drawing source: " + support_id)
+        support_by_id[support_id] = support
+        previous_station = station
+        previous_face_end = face_end
+
+    if len(support_by_id) < 2:
+        _fail("beam stationing requires at least two physical support/end references: " + member["element_id"])
+
+    span_by_id: dict[str, dict[str, Any]] = {}
+    ordered_supports = list(stationing["supports"])
+    expected_support_pairs = {
+        (ordered_supports[index]["support_id"], ordered_supports[index + 1]["support_id"])
+        for index in range(len(ordered_supports) - 1)
+    }
+    observed_support_pairs: set[tuple[str, str]] = set()
+    previous_clear_end = -1.0
+    for span in stationing["spans"]:
+        span_id = str(span["span_id"]).strip()
+        start_id, end_id = str(span["start_support_id"]), str(span["end_support_id"])
+        if not span_id or span_id in span_by_id:
+            _fail("beam span IDs must be non-empty and unique: " + member["element_id"])
+        if start_id not in support_by_id or end_id not in support_by_id:
+            _fail("beam span references an unknown physical support ID: " + span_id)
+        if (start_id, end_id) not in expected_support_pairs:
+            _fail("beam span must connect consecutive source-ordered supports: " + span_id)
+        if (start_id, end_id) in observed_support_pairs:
+            _fail("beam stationing repeats a support-to-support span: " + span_id)
+        start = float(span["clear_station_start_mm"])
+        end = float(span["clear_station_end_mm"])
+        clear_span = float(span["clear_span_mm"])
+        start_face = float(support_by_id[start_id]["support_face_end_mm"])
+        end_face = float(support_by_id[end_id]["support_face_start_mm"])
+        if (
+            start < 0 or end <= start or end > beam_length + 1e-6
+            or abs(start - start_face) > 1.0
+            or abs(end - end_face) > 1.0
+            or abs(clear_span - (end - start)) > 1.0
+            or start < previous_clear_end - 1e-6
+        ):
+            _fail("beam clear span does not reconcile to the measured support-face stations: " + span_id)
+        start_restraint = support_by_id[start_id]["restraint_class"]
+        end_restraint = support_by_id[end_id]["restraint_class"]
+        if span["span_type"] == "cantilever":
+            if not (
+                (start_restraint == "cantilever_root" and end_restraint == "free_end")
+                or (end_restraint == "cantilever_root" and start_restraint == "free_end")
+            ):
+                _fail("cantilever span must connect a source-confirmed cantilever root to a free edge: " + span_id)
+        elif "free_end" in {start_restraint, end_restraint}:
+            _fail("a span connected to a free edge must be classified as cantilever: " + span_id)
+        if not str(span["source_reference"]).strip():
+            _fail("beam span requires a drawing/source reference: " + span_id)
+        span_by_id[span_id] = span
+        observed_support_pairs.add((start_id, end_id))
+        previous_clear_end = end
+
+    if observed_support_pairs != expected_support_pairs:
+        _fail("beam stationing must define every consecutive physical support-to-support span: " + member["element_id"])
+
+    bars_by_mark = {str(group["bar_mark"]): group for group in detail["main_bar_groups"]}
+    links_by_mark = {str(group["bar_mark"]): group for group in detail["shear_link_tie_groups"]}
+    checks_by_id = {str(check["check_id"]): check for check in checks}
+    zones = member.get("beam_reinforcement_zones") or []
+    zone_by_id: dict[str, dict[str, Any]] = {}
+    zones_by_span: dict[str, list[dict[str, Any]]] = {}
+    zones_by_support: dict[str, list[dict[str, Any]]] = {}
+
+    for zone in zones:
+        zone_id = str(zone["zone_id"]).strip()
+        start, end = float(zone["station_start_mm"]), float(zone["station_end_mm"])
+        if not zone_id or zone_id in zone_by_id:
+            _fail("beam reinforcement zone IDs must be non-empty and unique: " + member["element_id"])
+        if start < 0 or end <= start or end > beam_length + 1e-6:
+            _fail("beam reinforcement zone station extents must lie within the measured beam axis: " + zone_id)
+        zone_by_id[zone_id] = zone
+
+        for check_id in zone["design_check_ids"]:
+            check = checks_by_id.get(str(check_id))
+            expected_category = "shear_resistance" if zone["zone_type"] == "shear_link_zone" else "flexural_resistance"
+            if (
+                check is None or check["check_category"] != expected_category
+                or check["applicability"] != "applicable" or check["result_status"] != "pass"
+            ):
+                _fail("beam zone must reference a passed, action-matched design check: " + zone_id)
+
+        if zone["zone_type"] == "sagging_span":
+            span_id = str(zone.get("span_id") or "")
+            span = span_by_id.get(span_id)
+            if span is None:
+                _fail("beam sagging zone references an unknown source span: " + zone_id)
+            if (
+                zone["face"] != "bottom"
+                or start > float(span["clear_station_start_mm"]) + 1.0
+                or end < float(span["clear_station_end_mm"]) - 1.0
+            ):
+                _fail("beam sagging zone must cover the measured clear span on the bottom face: " + zone_id)
+            if not zone["bar_marks"] or zone["link_bar_marks"]:
+                _fail("beam sagging zone must reference bottom longitudinal bars only: " + zone_id)
+            for mark in zone["bar_marks"]:
+                group = bars_by_mark.get(str(mark))
+                if group is None or group["face"] != "bottom" or group.get("zone_type") != "sagging_span":
+                    _fail("beam sagging zone bar mark does not resolve to a bottom span group: " + zone_id)
+            zones_by_span.setdefault(span_id, []).append(zone)
+
+        elif zone["zone_type"] in {"hogging_support", "cantilever_support"}:
+            support_id = str(zone.get("support_id") or "")
+            support = support_by_id.get(support_id)
+            if support is None:
+                _fail("beam support reinforcement zone references an unknown source support: " + zone_id)
+            if not (start < float(support["station_mm"]) < end):
+                _fail("beam support reinforcement zone must straddle the measured support station: " + zone_id)
+            if zone["face"] != "top" or zone["link_bar_marks"]:
+                _fail("beam support reinforcement zone must reference top longitudinal bars only: " + zone_id)
+            if zone["zone_type"] == "hogging_support" and support["restraint_class"] not in {"continuous", "fixed"}:
+                _fail("hogging support reinforcement is not supported by the source restraint classification: " + zone_id)
+            if zone["zone_type"] == "cantilever_support":
+                span_id = str(zone.get("span_id") or "")
+                span = span_by_id.get(span_id)
+                if support["restraint_class"] != "cantilever_root" or span is None or span["span_type"] != "cantilever":
+                    _fail("cantilever top bars must bind to a source-confirmed cantilever root and cantilever span: " + zone_id)
+                if support_id not in {span["start_support_id"], span["end_support_id"]}:
+                    _fail("cantilever support zone is not at an endpoint of its referenced span: " + zone_id)
+                zones_by_span.setdefault(span_id, []).append(zone)
+            zones_by_support.setdefault(support_id, []).append(zone)
+
+        elif zone["zone_type"] == "shear_link_zone":
+            span_id = str(zone.get("span_id") or "")
+            span = span_by_id.get(span_id)
+            if span is None:
+                _fail("beam shear-link zone references an unknown source span: " + zone_id)
+            if zone["face"] != "not_applicable" or zone["bar_marks"]:
+                _fail("beam shear-link zone must not be presented as a longitudinal bar-face zone: " + zone_id)
+            link_marks = zone["link_bar_marks"]
+            if not link_marks:
+                _fail("beam shear-link zone requires actual link-group bar marks: " + zone_id)
+            for mark in link_marks:
+                link = links_by_mark.get(str(mark))
+                if (
+                    link is None or link["link_type"] not in {"stirrup", "shear_link"}
+                    or str(link.get("span_id") or "") != span_id
+                    or abs(float(link["zone_start_mm"]) - start) > 1.0
+                    or abs(float(link["zone_end_mm"]) - end) > 1.0
+                ):
+                    _fail("beam shear-link zone does not match its measured link-group stations: " + zone_id)
+            if start > float(span["clear_station_start_mm"]) + 1.0 or end < float(span["clear_station_end_mm"]) - 1.0:
+                _fail("beam shear-link zone must cover the measured clear span: " + zone_id)
+            zones_by_span.setdefault(span_id, []).append(zone)
+
+    for span_id, span in span_by_id.items():
+        span_zones = zones_by_span.get(span_id, [])
+        if not any(zone["zone_type"] == "sagging_span" for zone in span_zones):
+            _fail("each source-confirmed beam span requires a bottom sagging reinforcement zone: " + span_id)
+        if not any(zone["zone_type"] == "shear_link_zone" for zone in span_zones):
+            _fail("each source-confirmed beam span requires a measured shear-link station zone: " + span_id)
+
+    for support_id, support in support_by_id.items():
+        restraint = support["restraint_class"]
+        support_zones = zones_by_support.get(support_id, [])
+        if restraint in {"continuous", "fixed"} and not any(zone["zone_type"] == "hogging_support" for zone in support_zones):
+            _fail("each continuous/fixed beam support requires a top hogging reinforcement zone: " + support_id)
+        if restraint == "cantilever_root" and not any(zone["zone_type"] == "cantilever_support" for zone in support_zones):
+            _fail("each cantilever root requires a top cantilever reinforcement zone: " + support_id)
+
 def _validate_slab_moment_results(
     source_element: dict[str, Any],
     member: dict[str, Any],
@@ -754,6 +962,7 @@ def validate_structural_calculation_result(
                         for bar in main_bars
                     ):
                         _fail("negative/hogging beam actions require top-face hogging_support reinforcement: " + member["element_id"])
+                _validate_beam_stationing_and_zones(source_element, member, detail, checks)
             if element_type == "column":
                 if not links or not any(item["link_type"] in {"column_tie", "confinement_link"} for item in links):
                     _fail("column main bars and ties/confinement links are required for " + member["element_id"])

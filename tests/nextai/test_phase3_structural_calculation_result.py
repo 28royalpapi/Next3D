@@ -61,6 +61,48 @@ def request_fixture() -> dict:
                 "element_id": "BM-01",
                 "element_type": "beam",
                 "level_id": "L01",
+                "support_element_ids": ["COL-01"],
+                "beam_stationing": {
+                    "stationing_reference": "D-03 / S-S-02 beam B1 dimension string",
+                    "axis_reference": "Beam B1 from Grid A/2 toward Grid B/2",
+                    "beam_length_mm": 6000,
+                    "supports": [
+                        {
+                            "support_id": "SUP-A",
+                            "station_mm": 150,
+                            "support_face_start_mm": 0,
+                            "support_face_end_mm": 300,
+                            "support_element_id": "COL-01",
+                            "support_kind": "column",
+                            "restraint_class": "fixed",
+                            "support_reference": "Column C1 at Grid A/2",
+                            "source_reference": "D-03 / S-S-02, Grid A/2"
+                        },
+                        {
+                            "support_id": "SUP-B",
+                            "station_mm": 5850,
+                            "support_face_start_mm": 5700,
+                            "support_face_end_mm": 6000,
+                            "support_element_id": null,
+                            "support_kind": "column",
+                            "restraint_class": "fixed",
+                            "support_reference": "Column at Grid B/2",
+                            "source_reference": "D-03 / S-S-02, Grid B/2"
+                        }
+                    ],
+                    "spans": [
+                        {
+                            "span_id": "SP-01",
+                            "start_support_id": "SUP-A",
+                            "end_support_id": "SUP-B",
+                            "clear_station_start_mm": 300,
+                            "clear_station_end_mm": 5700,
+                            "clear_span_mm": 5400,
+                            "span_type": "regular",
+                            "source_reference": "D-03 / S-S-02, beam B1 clear span"
+                        }
+                    ]
+                }
             },
             {
                 "element_id": "COL-01",
@@ -224,6 +266,7 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
                     "quantity": 12 if is_beam else 20,
                     "link_type": "stirrup" if is_beam else "column_tie",
                     "zone": "end zones" if is_beam else "confinement zone",
+                    **({"span_id": "SP-01", "zone_start_mm": 300, "zone_end_mm": 5700} if is_beam else {}),
                     **({} if is_beam else {
                         "tie_shape": "rectangular_closed",
                         "transverse_leg_count": 4,
@@ -254,6 +297,58 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
             "cantilever_detail": None,
         },
         "connection_detailing": None,
+        **({
+            "beam_reinforcement_zones": [
+                {
+                    "zone_id": "SPAN-SP-01-BOTTOM",
+                    "zone_type": "sagging_span",
+                    "face": "bottom",
+                    "span_id": "SP-01",
+                    "station_start_mm": 300,
+                    "station_end_mm": 5700,
+                    "bar_marks": ["B1-B"],
+                    "link_bar_marks": [],
+                    "design_check_ids": ["flexural_resistance-01"],
+                    "source_reference": "D-03 / S-S-02, beam B1 span"
+                },
+                {
+                    "zone_id": "SUP-SUP-A-TOP",
+                    "zone_type": "hogging_support",
+                    "face": "top",
+                    "support_id": "SUP-A",
+                    "station_start_mm": 0,
+                    "station_end_mm": 450,
+                    "bar_marks": ["B1-T"],
+                    "link_bar_marks": [],
+                    "design_check_ids": ["flexural_resistance-01"],
+                    "source_reference": "D-03 / S-S-02, Grid A/2 support"
+                },
+                {
+                    "zone_id": "SUP-SUP-B-TOP",
+                    "zone_type": "hogging_support",
+                    "face": "top",
+                    "support_id": "SUP-B",
+                    "station_start_mm": 5550,
+                    "station_end_mm": 6000,
+                    "bar_marks": ["B1-T"],
+                    "link_bar_marks": [],
+                    "design_check_ids": ["flexural_resistance-01"],
+                    "source_reference": "D-03 / S-S-02, Grid B/2 support"
+                },
+                {
+                    "zone_id": "SHEAR-SP-01",
+                    "zone_type": "shear_link_zone",
+                    "face": "not_applicable",
+                    "span_id": "SP-01",
+                    "station_start_mm": 300,
+                    "station_end_mm": 5700,
+                    "bar_marks": [],
+                    "link_bar_marks": ["B1-L"],
+                    "design_check_ids": ["shear_resistance-01"],
+                    "source_reference": "D-03 / S-S-02, beam B1 link zoning"
+                }
+            ]
+        } if is_beam else {}),
     }
 
 
@@ -519,6 +614,54 @@ class StructuralCalculationResultTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "beam top/bottom bars"):
             validate_structural_calculation_result(result, request, transmission_receipt_fixture(request, result))
 
+
+
+
+    def test_beam_zones_require_source_support_and_span_station_references(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        beam = result["member_results"][0]
+        self.assertEqual(len(beam["beam_reinforcement_zones"]), 4)
+        validate_structural_calculation_result(
+            result, request, transmission_receipt_fixture(request, result)
+        )
+
+        bad = result_fixture(request)
+        bad["member_results"][0]["beam_reinforcement_zones"][0]["span_id"] = "SP-UNKNOWN"
+        with self.assertRaisesRegex(ValueError, "unknown source span"):
+            validate_structural_calculation_result(
+                bad, request, transmission_receipt_fixture(request, bad)
+            )
+
+        bad = result_fixture(request)
+        bad["member_results"][0]["beam_reinforcement_zones"][1]["support_id"] = "SUP-UNKNOWN"
+        with self.assertRaisesRegex(ValueError, "unknown source support"):
+            validate_structural_calculation_result(
+                bad, request, transmission_receipt_fixture(request, bad)
+            )
+
+        bad = result_fixture(request)
+        bad["member_results"][0]["beam_reinforcement_zones"][0]["station_end_mm"] = 5600
+        with self.assertRaisesRegex(ValueError, "must cover the measured clear span"):
+            validate_structural_calculation_result(
+                bad, request, transmission_receipt_fixture(request, bad)
+            )
+
+        bad = result_fixture(request)
+        bad["member_results"][0]["reinforcement_detailing"]["shear_link_tie_groups"][0]["zone_end_mm"] = 5600
+        with self.assertRaisesRegex(ValueError, "does not match its measured link-group stations"):
+            validate_structural_calculation_result(
+                bad, request, transmission_receipt_fixture(request, bad)
+            )
+
+    def test_beam_stationing_clear_span_must_reconcile_to_support_faces(self):
+        request = request_fixture()
+        request["element_inventory"][0]["beam_stationing"]["spans"][0]["clear_span_mm"] = 5200
+        result = result_fixture(request)
+        with self.assertRaisesRegex(ValueError, "clear span does not reconcile"):
+            validate_structural_calculation_result(
+                result, request, transmission_receipt_fixture(request, result)
+            )
 
     def test_beam_reinforcement_groups_must_retain_support_and_span_semantics(self):
         request = request_fixture()

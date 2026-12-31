@@ -859,6 +859,14 @@
               "$ref": "#/$defs/slabMomentResult"
             },
             "description": "Signed slab moment envelopes by direction, face, physical region, location and selected load combination."
+          },
+          "beam_reinforcement_zones": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "#/$defs/beamReinforcementZone"
+            },
+            "description": "Stationed reinforcement/link regions bound to source-dimensioned beam supports and spans."
           }
         },
         "allOf": [
@@ -939,6 +947,54 @@
               "not": {
                 "required": [
                   "slab_moment_results"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "const": "beam"
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "beam_reinforcement_zones"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "beam_reinforcement_zones"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "const": "beam"
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "beam_reinforcement_zones"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "beam_reinforcement_zones"
                 ]
               }
             }
@@ -1391,6 +1447,10 @@
               "exclusiveMinimum": 0
             }
           }
+        },
+        "span_id": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "allOf": [
@@ -1439,6 +1499,50 @@
                 ]
               }
             }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "link_type": {
+                "enum": [
+                  "stirrup",
+                  "shear_link"
+                ]
+              }
+            },
+            "required": [
+              "link_type"
+            ]
+          },
+          "then": {
+            "required": [
+              "span_id",
+              "zone_start_mm",
+              "zone_end_mm"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "link_type": {
+                "enum": [
+                  "stirrup",
+                  "shear_link"
+                ]
+              }
+            },
+            "required": [
+              "link_type"
+            ]
+          },
+          "then": {
+            "required": [
+              "span_id",
+              "zone_start_mm",
+              "zone_end_mm"
+            ]
           }
         }
       ]
@@ -1565,6 +1669,190 @@
               },
               "tension_face": {
                 "const": "top"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "beamReinforcementZone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "zone_id",
+        "zone_type",
+        "face",
+        "station_start_mm",
+        "station_end_mm",
+        "bar_marks",
+        "link_bar_marks",
+        "design_check_ids",
+        "source_reference"
+      ],
+      "properties": {
+        "zone_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zone_type": {
+          "enum": [
+            "sagging_span",
+            "hogging_support",
+            "cantilever_support",
+            "shear_link_zone"
+          ]
+        },
+        "face": {
+          "enum": [
+            "top",
+            "bottom",
+            "not_applicable"
+          ]
+        },
+        "span_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "support_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "station_start_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "station_end_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "bar_marks": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "link_bar_marks": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "design_check_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "source_reference": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "zone_type": {
+                "const": "sagging_span"
+              }
+            },
+            "required": [
+              "zone_type"
+            ]
+          },
+          "then": {
+            "required": [
+              "span_id"
+            ],
+            "properties": {
+              "face": {
+                "const": "bottom"
+              },
+              "bar_marks": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "zone_type": {
+                "const": "hogging_support"
+              }
+            },
+            "required": [
+              "zone_type"
+            ]
+          },
+          "then": {
+            "required": [
+              "support_id"
+            ],
+            "properties": {
+              "face": {
+                "const": "top"
+              },
+              "bar_marks": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "zone_type": {
+                "const": "cantilever_support"
+              }
+            },
+            "required": [
+              "zone_type"
+            ]
+          },
+          "then": {
+            "required": [
+              "support_id",
+              "span_id"
+            ],
+            "properties": {
+              "face": {
+                "const": "top"
+              },
+              "bar_marks": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "zone_type": {
+                "const": "shear_link_zone"
+              }
+            },
+            "required": [
+              "zone_type"
+            ]
+          },
+          "then": {
+            "required": [
+              "span_id"
+            ],
+            "properties": {
+              "face": {
+                "const": "not_applicable"
+              },
+              "link_bar_marks": {
+                "minItems": 1
               }
             }
           }
