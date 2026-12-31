@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import base64
 import copy
 import hashlib
 import unittest
+import zlib
 
 from floorplan_edit_contract import (
     FloorPlanEditError,
@@ -121,8 +123,12 @@ class FloorPlanEditContractTests(unittest.TestCase):
             active_document_id=self.document_id,current_revision_sha256=self.revision)
         self.assertTrue(permit["native_apply_permitted"])
         self.assertTrue(permit["transaction_required"])
-        self.assertEqual(permit["before_plan_canonical_json"], preview["before_plan_canonical_json"])
-        self.assertEqual(permit["after_plan_canonical_json"], preview["after_plan_canonical_json"])
+        compressed = base64.b64decode(permit["after_plan_deflate_base64"], validate=True)
+        restored = zlib.decompress(compressed, wbits=-zlib.MAX_WBITS).decode("utf-8")
+        self.assertEqual(restored, preview["after_plan_canonical_json"])
+        self.assertNotIn("before_plan_canonical_json", permit)
+        self.assertNotIn("after_plan_canonical_json", permit)
+        self.assertLessEqual(len(permit["after_plan_deflate_base64"]), 58_000)
         payload = {key: value for key, value in permit.items() if key not in {
             "permit_sha256", "native_apply_permitted", "single_use", "transaction_required"
         }}

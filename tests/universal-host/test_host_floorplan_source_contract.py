@@ -189,9 +189,9 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             'private static string ApplyFloorPlanEdit(',
             'HostHandoffStore.ReadNativeActionResult(targetRequestId)',
             'explicit_user_approval',
-            'before_plan_canonical_json',
-            'after_plan_canonical_json',
+            'after_plan_deflate_base64',
             'CanonicalJsonSha256(payloadDocument.RootElement)',
+            'DecompressDeflateBase64(afterPlanDeflateBase64, maximumOutputBytes: 4_000_000)',
             'ConsumeFloorPlanEditPermit(permitHash, permitJson)',
             'ComputeModelSpaceRevisionSha256(document)',
             'replaceObjectHandles: oldIds',
@@ -216,6 +216,8 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         self.assertIn('ComputeModelSpaceRevisionSha256(Document document, Transaction transaction)', dispatcher)
         self.assertIn('ReadString(builderDocument.RootElement, "document_revision_sha256")', dispatcher)
         self.assertIn('DescribeTool("autocad.apply_floor_plan_edit"', dispatcher)
+        self.assertIn('maxLength\\":60000', dispatcher)
+        self.assertIn('permitJson.Length > 60_000', dispatcher)
 
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
         plan = {

@@ -7,16 +7,18 @@ revision identity immediately before mutation.
 """
 from __future__ import annotations
 
+import base64
 import copy
 import hashlib
 import json
 import math
+import zlib
 from typing import Any, Iterable, Mapping
 
 try:
     from floorplan_contract import FloorPlanError, validate_floor_plan, wall_segments
 except ImportError:  # package import from the adapters namespace
-    from .floorplan_contract import FloorPlanError, build_wall_segments, validate_floor_plan
+    from .floorplan_contract import FloorPlanError, validate_floor_plan, wall_segments
 
 
 EDIT_SCHEMA_VERSION = "nextai.floorplan-edit.v1"
@@ -363,6 +365,18 @@ def authorize_floorplan_edit(
         raise FloorPlanEditError("The active native document changed after the preview.")
     if str(preview.get("base_revision_sha256") or "").casefold() != str(current_revision_sha256).casefold():
         raise FloorPlanEditError("The native document changed after the preview; create a fresh preview.")
+    after_plan_bytes = str(preview["after_plan_canonical_json"]).encode("utf-8")
+    compressor = zlib.compressobj(level=9, wbits=-zlib.MAX_WBITS)
+    compressed_after_plan = compressor.compress(after_plan_bytes) + compressor.flush()
+    after_plan_deflate_base64 = base64.b64encode(compressed_after_plan).decode("ascii")
+    # request_native_action has a strict 64 KB argument ceiling. Leave headroom
+    # for the tool envelope and carry only the compressed approved replacement;
+    # the original plan is already bound to the immutable native receipt.
+    if len(after_plan_deflate_base64) > 58_000:
+        raise FloorPlanEditError(
+            "The approved replacement plan is too large for one native action payload; "
+            "reduce the edit batch or use smaller host-native edit operations."
+        )
     permit_payload = {
         "preview_id": preview["preview_id"],
         "host_id": preview["host_id"],
@@ -370,8 +384,7 @@ def authorize_floorplan_edit(
         "base_revision_sha256": preview["base_revision_sha256"],
         "before_plan_sha256": preview["before_plan_sha256"],
         "after_plan_sha256": preview["after_plan_sha256"],
-        "before_plan_canonical_json": preview["before_plan_canonical_json"],
-        "after_plan_canonical_json": preview["after_plan_canonical_json"],
+        "after_plan_deflate_base64": after_plan_deflate_base64,
         "explicit_user_approval": True,
     }
     return {

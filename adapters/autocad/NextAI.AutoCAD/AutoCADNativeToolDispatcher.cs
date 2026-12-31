@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -90,7 +91,7 @@ internal static class AutoCADNativeToolDispatcher
           "type":"object",
           "properties":{
             "target_request_id":{"type":"string","minLength":32,"maxLength":32,"pattern":"^[0-9a-f]{32}$"},
-            "permit_json":{"type":"string","minLength":100,"maxLength":1500000}
+            "permit_json":{"type":"string","minLength":100,"maxLength":60000}
           },
           "required":["target_request_id","permit_json"],
           "additionalProperties":false
@@ -1614,8 +1615,8 @@ internal static class AutoCADNativeToolDispatcher
         string permitJson = ReadString(arguments, "permit_json");
         if (targetRequestId.Length != 32 || targetRequestId.Any(character => !Uri.IsHexDigit(character)))
             throw new InvalidDataException("target_request_id must be a 32-character native floor-plan receipt ID.");
-        if (string.IsNullOrWhiteSpace(permitJson) || permitJson.Length > 1_500_000)
-            throw new InvalidDataException("The approved floor-plan edit permit is empty or exceeds the 1.5 MB limit.");
+        if (string.IsNullOrWhiteSpace(permitJson) || permitJson.Length > 60_000)
+            throw new InvalidDataException("The approved floor-plan edit permit is empty or exceeds the 60 KB native-action limit.");
 
         using JsonDocument permitDocument = JsonDocument.Parse(permitJson);
         JsonElement permit = permitDocument.RootElement;
@@ -1626,8 +1627,7 @@ internal static class AutoCADNativeToolDispatcher
         string baseRevision = ReadString(permit, "base_revision_sha256").ToLowerInvariant();
         string beforePlanHash = ReadString(permit, "before_plan_sha256").ToLowerInvariant();
         string afterPlanHash = ReadString(permit, "after_plan_sha256").ToLowerInvariant();
-        string beforePlanJson = ReadString(permit, "before_plan_canonical_json");
-        string afterPlanJson = ReadString(permit, "after_plan_canonical_json");
+        string afterPlanDeflateBase64 = ReadString(permit, "after_plan_deflate_base64");
         if (hostId != "autocad" || !string.Equals(documentId, document.Name, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The approved edit permit belongs to a different host or active DWG.");
         if (!GetBool(permit, "explicit_user_approval") ||
@@ -1638,11 +1638,8 @@ internal static class AutoCADNativeToolDispatcher
         foreach (string hash in new[] { permitHash, previewId, baseRevision, beforePlanHash, afterPlanHash })
             if (!Regex.IsMatch(hash, "^[0-9a-f]{64}$", RegexOptions.CultureInvariant))
                 throw new InvalidDataException("The floor-plan edit permit contains an invalid SHA-256 value.");
-        if (beforePlanJson.Length is < 10 or > 1_000_000 || afterPlanJson.Length is < 10 or > 1_000_000)
-            throw new InvalidDataException("The canonical before/after floor-plan JSON is outside the 10-byte to 1 MB range.");
-        if (!string.Equals(Sha256Utf8(beforePlanJson), beforePlanHash, StringComparison.Ordinal) ||
-            !string.Equals(Sha256Utf8(afterPlanJson), afterPlanHash, StringComparison.Ordinal))
-            throw new InvalidOperationException("The approved canonical plan bytes do not match their before/after SHA-256 values.");
+        if (afterPlanDeflateBase64.Length is < 8 or > 58_000)
+            throw new InvalidDataException("The compressed approved replacement plan is outside the permitted size range.");
 
         var permitPayload = new Dictionary<string, object?>
         {
@@ -1652,8 +1649,7 @@ internal static class AutoCADNativeToolDispatcher
             ["base_revision_sha256"] = baseRevision,
             ["before_plan_sha256"] = beforePlanHash,
             ["after_plan_sha256"] = afterPlanHash,
-            ["before_plan_canonical_json"] = beforePlanJson,
-            ["after_plan_canonical_json"] = afterPlanJson,
+            ["after_plan_deflate_base64"] = afterPlanDeflateBase64,
             ["explicit_user_approval"] = true
         };
         using JsonDocument payloadDocument = JsonDocument.Parse(JsonSerializer.Serialize(permitPayload));
@@ -1682,10 +1678,12 @@ internal static class AutoCADNativeToolDispatcher
         if (string.IsNullOrWhiteSpace(originalPlanJson))
             throw new InvalidOperationException("The prior native floor-plan receipt does not retain its source plan.");
         using JsonDocument originalPlan = JsonDocument.Parse(originalPlanJson);
-        using JsonDocument approvedBeforePlan = JsonDocument.Parse(beforePlanJson);
+        if (!string.Equals(CanonicalJsonSha256(originalPlan.RootElement), beforePlanHash, StringComparison.Ordinal))
+            throw new InvalidOperationException("The approved before-plan hash does not match the source plan in the selected native receipt.");
+        string afterPlanJson = DecompressDeflateBase64(afterPlanDeflateBase64, maximumOutputBytes: 4_000_000);
+        if (!string.Equals(Sha256Utf8(afterPlanJson), afterPlanHash, StringComparison.Ordinal))
+            throw new InvalidOperationException("The decompressed approved replacement does not match its after-plan SHA-256.");
         using JsonDocument approvedAfterPlan = JsonDocument.Parse(afterPlanJson);
-        if (!JsonSemanticallyEqual(originalPlan.RootElement, approvedBeforePlan.RootElement))
-            throw new InvalidOperationException("The approved before-plan does not match the source plan in the selected native receipt.");
         if (originalPlan.RootElement.TryGetProperty("levels", out JsonElement sourceLevels) &&
             sourceLevels.ValueKind == JsonValueKind.Array && sourceLevels.GetArrayLength() > 1)
             throw new InvalidOperationException("This first AutoCAD edit transaction supports a single-storey floor-plan receipt only.");
@@ -1762,6 +1760,29 @@ internal static class AutoCADNativeToolDispatcher
             ReleaseFloorPlanEditPermit(permitPath);
             throw;
         }
+    }
+
+    private static string DecompressDeflateBase64(string encoded, int maximumOutputBytes)
+    {
+        byte[] compressed;
+        try { compressed = Convert.FromBase64String(encoded); }
+        catch (FormatException exception)
+        {
+            throw new InvalidDataException("The compressed approved floor plan is not valid Base64.", exception);
+        }
+        using var input = new MemoryStream(compressed, writable: false);
+        using var deflate = new DeflateStream(input, CompressionMode.Decompress, leaveOpen: false);
+        using var output = new MemoryStream();
+        byte[] buffer = new byte[81920];
+        int read;
+        while ((read = deflate.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (output.Length + read > maximumOutputBytes)
+                throw new InvalidDataException("The decompressed floor plan exceeds the 4 MB safety limit.");
+            output.Write(buffer, 0, read);
+        }
+        return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true)
+            .GetString(output.ToArray());
     }
 
     private static string Sha256Utf8(string value)
