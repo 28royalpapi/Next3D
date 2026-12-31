@@ -271,6 +271,11 @@ def validate_structural_calculation_result(
             _fail("external result element type differs from the source inventory: " + member["element_id"])
         if member["level_id"] != source_element["level_id"]:
             _fail("external result level differs from the source inventory: " + member["element_id"])
+        if member["element_type"] in {"ground_bearing_slab", "suspended_floor_slab", "roof_slab"}:
+            if member.get("slab_system_type") != source_element.get("slab_system_type"):
+                _fail("external slab-system classification differs from the source-bound/user-selected request: " + member["element_id"])
+            if source_element.get("slab_system_selection_basis") not in {"confirmed_from_source", "user_selected"}:
+                _fail("slab system selection is unresolved and cannot be used for a structural result: " + member["element_id"])
         if member["result_status"] != "complete":
             _fail("external calculation is incomplete or failed for member " + member["element_id"])
         if not member["units"].strip():
