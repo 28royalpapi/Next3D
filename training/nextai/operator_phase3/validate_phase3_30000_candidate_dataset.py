@@ -510,13 +510,18 @@ def validate_candidate_record(record: dict[str, Any], root: Path) -> dict[str, A
         _fail(rid + ": live tool catalogue does not declare candidate task-family coverage")
     if record["principles_applied"] == []:
         _fail(rid + ": at least one design/operator principle must be identified")
-    if family != "structural_detailing_building":
+    if family not in {"structural_detailing_building", "structural_calculation_request_building"}:
         _validate_action_targets(record, tool_index)
-    else:
+    elif family == "structural_detailing_building":
         if record["proposed_actions"]:
             _fail(rid + ": structural detailing uses structural_native_drawing_plan, not a second generic proposed_actions list")
         if record["planning_disposition"]["status"] != "structural_drawing_plan_ready" or record["planning_disposition"]["mutation_permitted"] is not False:
             _fail(rid + ": structural detailing plan must remain proposal-only and non-mutating")
+    else:
+        if record["proposed_actions"]:
+            _fail(rid + ": structural request records must not propose native actions")
+        if record["planning_disposition"]["mutation_permitted"] is not False:
+            _fail(rid + ": structural request records must keep native mutation disabled")
 
     if family in REQUIRED_CODE_DISCIPLINES:
         basis = record.get("discipline_code_basis")
@@ -565,6 +570,11 @@ def validate_candidate_record(record: dict[str, Any], root: Path) -> dict[str, A
             _fail(rid + ": request-only record must not contain an external result, transmission receipt or drawing plan")
         if request_receipt.get("request_status") not in {"ready_for_user_consent", "requires_clarification"}:
             _fail(rid + ": structural request did not pass its request schema gate")
+        expected_disposition = "external_request_ready" if request_receipt["request_status"] == "ready_for_user_consent" else "requires_clarification"
+        if record["planning_disposition"]["status"] != expected_disposition:
+            _fail(rid + ": structural request planning disposition does not match request readiness")
+        if request["clarification_questions"] != record["planning_disposition"]["clarification_questions"]:
+            _fail(rid + ": structural request clarification questions differ from the external request")
     elif family == "structural_detailing_building":
         request = record.get("external_calculation_request")
         result = record.get("external_calculation_result")
