@@ -1,0 +1,1035 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://next3d.local/schemas/phase3_training_30000_candidate_dataset_manifest.v1.schema.json",
+  "title": "Immutable NextAI 30,000-step candidate corpus manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "immutable",
+    "evidence_class",
+    "native_execution_claimed",
+    "full_candidate_coverage",
+    "candidate_contract_sha256",
+    "record_schema_sha256",
+    "manifest_schema_sha256",
+    "source_split_sha256",
+    "split_counts",
+    "group_counts",
+    "family_group_counts",
+    "record_total",
+    "reference_group_total",
+    "created_at",
+    "validation_summary"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.phase3.30000-candidate-dataset-manifest.v1"
+    },
+    "status": {
+      "const": "PASS"
+    },
+    "immutable": {
+      "const": true
+    },
+    "evidence_class": {
+      "const": "planning_supervision"
+    },
+    "native_execution_claimed": {
+      "const": false
+    },
+    "full_candidate_coverage": {
+      "const": true
+    },
+    "candidate_contract_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "record_schema_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "manifest_schema_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_split_sha256": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "train",
+        "validation",
+        "test"
+      ],
+      "properties": {
+        "train": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "validation": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "test": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "split_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "train",
+        "validation",
+        "test"
+      ],
+      "properties": {
+        "train": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "validation": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "test": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "group_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "train",
+        "validation",
+        "test"
+      ],
+      "properties": {
+        "train": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "validation": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "test": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "family_group_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "train",
+        "validation",
+        "test"
+      ],
+      "properties": {
+        "train": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tool_capability_grounding",
+            "architectural_building",
+            "architectural_edit_building",
+            "structural_calculation_request_building",
+            "structural_detailing_building",
+            "electrical_building",
+            "plumbing_building",
+            "coordinated_mep_building",
+            "mechanical_component_assembly",
+            "edit_recovery_planning",
+            "integrated_operator_planning"
+          ],
+          "properties": {
+            "tool_capability_grounding": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "architectural_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "architectural_edit_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "structural_calculation_request_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "structural_detailing_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "electrical_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "plumbing_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "coordinated_mep_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "mechanical_component_assembly": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "edit_recovery_planning": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "integrated_operator_planning": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "validation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tool_capability_grounding",
+            "architectural_building",
+            "architectural_edit_building",
+            "structural_calculation_request_building",
+            "structural_detailing_building",
+            "electrical_building",
+            "plumbing_building",
+            "coordinated_mep_building",
+            "mechanical_component_assembly",
+            "edit_recovery_planning",
+            "integrated_operator_planning"
+          ],
+          "properties": {
+            "tool_capability_grounding": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "architectural_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "architectural_edit_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "structural_calculation_request_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "structural_detailing_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "electrical_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "plumbing_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "coordinated_mep_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "mechanical_component_assembly": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "edit_recovery_planning": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "integrated_operator_planning": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "test": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tool_capability_grounding",
+            "architectural_building",
+            "architectural_edit_building",
+            "structural_calculation_request_building",
+            "structural_detailing_building",
+            "electrical_building",
+            "plumbing_building",
+            "coordinated_mep_building",
+            "mechanical_component_assembly",
+            "edit_recovery_planning",
+            "integrated_operator_planning"
+          ],
+          "properties": {
+            "tool_capability_grounding": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "architectural_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "architectural_edit_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "structural_calculation_request_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "structural_detailing_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "electrical_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "plumbing_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "coordinated_mep_building": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "mechanical_component_assembly": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "edit_recovery_planning": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "integrated_operator_planning": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "train",
+                "validation",
+                "test"
+              ],
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "validation": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "record_total": {
+      "const": 15000
+    },
+    "reference_group_total": {
+      "const": 3915
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "validation_summary": {
+      "type": "object",
+      "required": [
+        "record_counts",
+        "group_counts",
+        "family_group_counts",
+        "record_total",
+        "reference_group_total",
+        "corpus_coverage"
+      ],
+      "properties": {
+        "record_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "train",
+            "validation",
+            "test"
+          ],
+          "properties": {
+            "train": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "validation": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "test": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "group_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "train",
+            "validation",
+            "test"
+          ],
+          "properties": {
+            "train": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "validation": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "test": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "family_group_counts": {
+          "type": "object"
+        },
+        "record_total": {
+          "const": 15000
+        },
+        "reference_group_total": {
+          "const": 3915
+        },
+        "corpus_coverage": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}
