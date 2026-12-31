@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using Autodesk.AutoCAD.ApplicationServices;
@@ -229,7 +230,8 @@ public static class FloorPlanBuilder
         return null;
     }
 
-    public static IReadOnlyDictionary<string, object> Build(Document document, FloorPlanSpec spec, bool userApproved)
+    public static IReadOnlyDictionary<string, object> Build(
+        Document document, FloorPlanSpec spec, bool userApproved, IEnumerable<string>? replaceObjectHandles = null)
     {
         if (!userApproved)
             throw new InvalidOperationException("The floor-plan layout must be approved before creating DWG entities.");
@@ -239,6 +241,10 @@ public static class FloorPlanBuilder
 
         Database db = document.Database;
         var created = new List<ObjectId>();
+        var replaced = new List<ObjectId>();
+        List<string> replacementHandles = replaceObjectHandles?.ToList() ?? new List<string>();
+        if (replacementHandles.Count > 5000)
+            throw new ArgumentException("A floor-plan replacement cannot erase more than 5,000 receipt-bound objects.");
         var nativeRoomAreas = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         var roomAreaMeasurements = new List<Dictionary<string, object>>();
         using (document.LockDocument())
@@ -260,6 +266,30 @@ public static class FloorPlanBuilder
                 BlockTable blockTable = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
                 BlockTableRecord modelSpace = (BlockTableRecord)tr.GetObject(
                     blockTable[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+
+                // Replacement is intentionally receipt-bound: only handles supplied by
+                // the native action dispatcher after validating a prior NextAI receipt
+                // may be erased. Deletion and recreation share this one transaction.
+                if (replacementHandles.Count > 0)
+                {
+                    var seenHandles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (string handleText in replacementHandles)
+                    {
+                        if (string.IsNullOrWhiteSpace(handleText) ||
+                            !seenHandles.Add(handleText) ||
+                            !long.TryParse(handleText, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long rawHandle))
+                            throw new InvalidOperationException("The replacement receipt contains an invalid or duplicate AutoCAD object handle.");
+
+                        ObjectId oldId = db.GetObjectId(false, new Handle(rawHandle), 0);
+                        if (oldId.IsNull || oldId.IsErased)
+                            throw new InvalidOperationException("A receipt-bound floor-plan object is missing or already erased: " + handleText);
+                        if (tr.GetObject(oldId, OpenMode.ForWrite, false) is not Entity oldEntity ||
+                            oldEntity.OwnerId != modelSpace.ObjectId)
+                            throw new InvalidOperationException("A receipt-bound floor-plan object is not an editable model-space entity: " + handleText);
+                        oldEntity.Erase();
+                        replaced.Add(oldId);
+                    }
+                }
 
                 foreach (Segment segment in GetSegmentsWithOpenings(spec))
                 {
@@ -365,6 +395,7 @@ public static class FloorPlanBuilder
             ["placement_offset_mm"] = new[] { spec.PlacementOffsetXmm, spec.PlacementOffsetYmm },
             ["created_object_count"] = created.Count,
             ["created_object_ids"] = created.Select(id => id.Handle.ToString()).ToArray(),
+            ["replaced_object_ids"] = replaced.Select(id => id.Handle.ToString()).ToArray(),
             ["room_count"] = spec.Rooms.Count,
             ["room_areas_m2"] = nativeRoomAreas,
             ["native_net_room_areas_m2"] = nativeRoomAreas,
