@@ -1418,3 +1418,45 @@ Implementation checkpoint before this handoff-only update: `16c42bb84f2537ead30e
 7. The 6k Phase 3 dataset and separate 30k source/SFT corpora are not ready/published for training. No Kaggle submission, GPU run or new training checkpoint occurred.
 
 Next priority: exercise this AutoCAD approval/edit/undo path in an installed AutoCAD session with a controlled receipt-bound drawing, then capture native entity/revision receipts and save-close-reopen evidence before extending the same transaction pattern to another host.
+
+
+## 31 December 2026 — multi-storey MEP native-route and coordination work
+
+Implementation checkpoint: `ce6a630e20b02f4c63ed2034bd8306654e160810` on `nextai-phase3-action-planning-20261228`.
+
+### Implemented in the MEP route/coordination sequence
+
+- Added `mep_native_route_bridge.py` to compile validated building-level risers into exact active-host actions. It binds every route to a live host/version/document, current tool schema hash, coordinate registration and explicitly selected route type/size. It does not invent host element IDs or connectors.
+- **Revit native routes:** the bridge targets the existing `revit.create_mep_route` path for native Pipe, Duct, Conduit and CableTray segments. Pipe/duct routes require exact active-project system and curve types, mapped Revit Levels, and both endpoint physical connectors from the live connector catalogue. The native route implementation verifies persisted element dimensions/length and connector readback; its receipt does not claim a complete network.
+- **Revit shaft/slab gate:** route compilation requires a same-document, same-version, complete Opening/Floor inventory, a specific native shaft Opening with a full profile boundary, and a hosted penetration for each crossed Floor. Linked models currently block compilation until their geometry is coordinated.
+- **Revit clash scan:** added a read-only native solid-intersection scan using the route profile envelope and exact endpoint-owner exclusions. A route is blocked if the scan is obstructed, truncated, stale, from another document, or does not match the exact route geometry/profile. The compiler requires a clear scan before producing an approval-gated route action.
+- **Branches/fittings:** added explicit route-node incidence checks and fitting-degree/service/system consistency. Revit tee compilation requires three exact, distinct, free physical connectors belonging to verified route-creation receipts; native tee creation checks reciprocal connector references and rolls back/removes an unverified fitting.
+- **Post-create network audit:** added a fresh Revit connector-catalogue readback builder bound to verified route/fitting receipts and exact terminal IDs. The native inspection traverses physical connector references and checks expected components. A full building graph is not claimed unless this audit succeeds.
+- **Cross-discipline clearances:** added explicit project-supplied separation rules and 3D riser-envelope comparisons. Rules must identify their design basis and source. This checks only submitted risers; it is not a whole-building clash scan or code-derived separation schedule.
+- **FreeCAD:** compiler targets the live `freecad.create_mep_route_3d` tool to create hollow Part geometry.
+- **AutoCAD:** compiler targets the live `autocad.create_mep_riser_solid` tool to create hollow 3D solids.
+- **BIMCraft:** compiler discovers the live `pipe`/`duct` command, validates its pinned local parameter contract, undoable edit registration, active-project type inventory and 3D point support before compiling `bimcraft.execute`.
+- FreeCAD, AutoCAD and BIMCraft are explicitly **geometry/run creation only** at this stage. Their current contracts do not establish native connector graphs, branch/fitting receipts, whole-host obstruction scans or connected-system readback. They must not be reported as equivalent to the Revit connected-network path.
+- Integrated riser, Revit route, topology, native host route-plan and cross-discipline clearance results into the multi-storey MEP package. Missing inputs remain explicitly `not_submitted`; invalid or incomplete evidence fails closed.
+
+### Regression coverage and CI correction
+
+- Added/extended tests for Revit route compilation, exact connector bindings, stale types, shaft profile containment, hosted slab penetrations, linked-model blocking, route clearance scan identity/geometry/obstructions, native tee compilation and network audit argument binding.
+- Added host compiler tests for FreeCAD, AutoCAD and BIMCraft live action schemas and their current geometry-only limits.
+- Added topology and cross-discipline clearance tests, plus multi-storey MEP integration tests.
+- Exact-head native connector workflow on `bea3472` exposed a source-test boundary mismatch after the Revit clearance schema was inserted before the selection schema. Corrected the schema boundary in `19a532c`.
+- The next exact-head run exposed a Revit riser coordinate-transform test call that did not pass the now-required clearance-scan evidence. Corrected the fixture call in `ce6a630`; the test still exercises the invalid vertical-axis transform and does not bypass the clearance requirement.
+- Latest native connector workflow for `ce6a630`: [53025233560](https://github.com/28royalpapi/Next3D/actions/runs/53025233560), **queued at handoff**. Planning-supervision [53025233573](https://github.com/28royalpapi/Next3D/actions/runs/53025233573), **queued**. Kaggle no-submit preflight [53025233534](https://github.com/28royalpapi/Next3D/actions/runs/53025233534), **in progress**. Recheck exact-head results before calling this checkpoint green.
+
+### Still outstanding — do not overclaim
+
+1. No installed Revit GUI session has yet produced route, fitting, connector-graph, shaft/opening and save-close-reopen acceptance receipts. CI compilation and source tests are not desktop acceptance.
+2. The Revit branch/fitting implementation currently supports native tee creation; union, elbow, cross, reducers, transitions, valves, equipment and other junction types still require exact host actions and verified readback.
+3. FreeCAD and AutoCAD create 3D hollow route geometry, but do not yet expose complete native MEP connector graphs, fitting/branch creation or receipt-bound connected-network readback.
+4. BIMCraft has live pipe/duct run commands, but the current command contract does not expose a verified connector graph or fitting receipt. Electrical wire is not accepted as a 3D cross-storey route.
+5. Shaft/slab and native solid-intersection clearance gates are currently implemented for Revit only. Equivalent full-geometry, active-document obstruction/opening inspections must be implemented against actual FreeCAD, AutoCAD and BIMCraft APIs before their riser actions can be treated as coordinated.
+6. Cross-discipline clearance is currently an explicit-rule comparison of submitted vertical riser envelopes. It is not a full multi-storey route/branch clash engine across walls, slabs, beams, ceilings, fire compartments and linked models.
+7. The universal topology contract validates graph incidence and fitting degree; it does not itself prove native connectivity. Revit's post-create physical connector audit is the separate evidence step.
+8. No four-host live GUI acceptance has been captured. Do not mark MEP complete, promote these geometry-only hosts to connected-system status, or treat source tests as construction/design approval.
+
+Next MEP implementation: complete native route/fitting readback in Revit under an installed host, then implement equivalent host-native obstruction/opening inspection and branch/network evidence in FreeCAD, AutoCAD and BIMCraft. Preserve explicit approval, rollback, exact document/session binding and fail-closed receipts.
