@@ -167,6 +167,92 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
                 "height_mm": 2100, "sill_height_mm": 100,
             }]))
 
+    def test_residential_policy_reports_rooms_missing_exterior_windows(self):
+        plan = validate_floor_plan(self.plan([]))
+        policy = plan["residential_window_policy"]
+        self.assertEqual(policy["status"], "requires_window_or_exception_resolution")
+        self.assertEqual(
+            {item["room_id"] for item in policy["habitable_and_enclosed_rooms_missing_exterior_windows"]},
+            {"living", "kitchen"},
+        )
+        self.assertIn("not_building_code_certification", policy["policy_role"])
+
+    def test_internal_glazing_does_not_satisfy_exterior_window_preference(self):
+        plan = validate_floor_plan(self.plan([{
+            "id": "living-internal-glazing",
+            "kind": "window",
+            "room_id": "living",
+            "wall": "east",
+            "offset_mm": 1000,
+            "width_mm": 1200,
+            "height_mm": 1000,
+            "sill_height_mm": 900,
+            "destination_room_id": "kitchen",
+            "placement_context": "internal_glazing",
+            "explicit_user_approval": True,
+        }]))
+        missing = {
+            item["room_id"]
+            for item in plan["residential_window_policy"]["habitable_and_enclosed_rooms_missing_exterior_windows"]
+        }
+        self.assertEqual(missing, {"living", "kitchen"})
+
+    def test_bathroom_window_needs_explicit_privacy_strategy_not_assumed_size(self):
+        spec = self.plan([
+            {
+                "id": "living-window", "kind": "window", "room_id": "living",
+                "wall": "west", "offset_mm": 500, "width_mm": 1400,
+                "height_mm": 1200, "sill_height_mm": 900,
+            },
+            {
+                "id": "kitchen-window", "kind": "window", "room_id": "kitchen",
+                "wall": "south", "offset_mm": 500, "width_mm": 1000,
+                "height_mm": 900, "sill_height_mm": 1200,
+            },
+        ])
+        spec["rooms"].append({
+            "id": "bathroom", "name": "Shared Bathroom", "space_type": "bathroom",
+            "rect": {"x_mm": 6000, "y_mm": 4000, "width_mm": 2000, "depth_mm": 5000},
+        })
+        spec["openings"].append({
+            "id": "bathroom-window", "kind": "window", "room_id": "bathroom",
+            "wall": "north", "offset_mm": 100, "width_mm": 800,
+            "height_mm": 600, "sill_height_mm": 1800,
+        })
+        plan = validate_floor_plan(spec)
+        policy = plan["residential_window_policy"]
+        self.assertEqual(policy["status"], "requires_bathroom_privacy_decision")
+        self.assertEqual(
+            [item["room_id"] for item in policy["sanitary_rooms_missing_privacy_strategy"]],
+            ["bathroom"],
+        )
+        self.assertIn("no universal size is assumed", policy["bathroom_window_size_basis"])
+
+        spec["openings"][-1]["privacy_strategy"] = "high_sill_and_obscure_glazing"
+        updated = validate_floor_plan(spec)
+        self.assertEqual(
+            updated["residential_window_policy"]["status"],
+            "residential_window_policy_reviewed",
+        )
+
+    def test_no_window_exception_requires_user_approval_and_basis_reference(self):
+        spec = self.plan([])
+        spec["rooms"][0]["window_exception"] = {
+            "explicit_user_approval": True,
+            "reason": "Internal room uses a designed mechanical ventilation/daylight alternative.",
+            "ventilation_or_daylight_basis_reference": "MEP-VENT-01",
+        }
+        plan = validate_floor_plan(spec)
+        policy = plan["residential_window_policy"]
+        self.assertEqual(
+            [item["room_id"] for item in policy["approved_no_window_exceptions"]],
+            ["living"],
+        )
+        self.assertEqual(
+            [item["room_id"] for item in policy["habitable_and_enclosed_rooms_missing_exterior_windows"]],
+            ["kitchen"],
+        )
+
     def test_rejects_duplicate_opening_ids(self):
         item = {
             "id": "same", "kind": "door", "room_id": "living",
