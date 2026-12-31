@@ -54,7 +54,7 @@ class BimCraftStructuralCommandContractTests(unittest.TestCase):
 
     def test_live_execute_revalidates_structural_command_contract(self):
         self.assertIn("BimCraftStructuralCommandContracts.Validate(commandId, parameters, records[commandId])", self.service)
-        self.assertIn("BimCraftStructuralCommandContracts.LiveContractCompatible", self.contracts)
+        self.assertIn("return LiveContractCompatible(", self.contracts)
         self.assertIn('registrationKind != "edit"', self.contracts)
 
     def test_readback_cross_checks_detail_sets_against_native_steel_list_ids(self):
