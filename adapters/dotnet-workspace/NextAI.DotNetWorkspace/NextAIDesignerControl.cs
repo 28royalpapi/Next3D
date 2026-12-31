@@ -751,6 +751,12 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                             "min_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
                             "max_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }
                           },
+                          "allOf": [
+                            {
+                              "if": { "required": ["window_exception"] },
+                              "then": { "required": ["id"] }
+                            }
+                          ],
                           "required": ["name"],
                           "additionalProperties": false
                         }
