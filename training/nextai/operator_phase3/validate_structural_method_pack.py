@@ -381,7 +381,7 @@ def validate_structural_method_pack(
                         tolerance = float(expected_step["output_tolerances"][variable_id])
                         matches = abs(float(actual_map[variable_id]) - float(expected_value)) <= tolerance
                     if not matches:
-                        raise ValueError("independent result intermediate calculation output does not match the method-pack verification trace for " + example_id + "/" + variable_id + ".")
+                        raise ValueError("intermediate calculation output does not match independent result for " + example_id + "/" + variable_id + ".")
 
     required_group_fields = set(pack["reinforcement_outputs"]["required_group_fields"])
     mandatory_fields = {
