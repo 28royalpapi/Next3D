@@ -629,5 +629,35 @@ class StructuralCalculationResultTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "only a complete structural request"):
             validate_structural_calculation_result(result, request, receipt)
 
+
+    def test_structural_links_and_ties_require_reported_quantities(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        del result["member_results"][0]["reinforcement_detailing"]["shear_link_tie_groups"][0]["quantity"]
+        with self.assertRaisesRegex(ValueError, "structural calculation result schema failed"):
+            validate_structural_calculation_result(
+                result, request, transmission_receipt_fixture(request, result)
+            )
+
+    def test_bar_bending_schedule_rejects_unreferenced_or_wrong_bar_type(self):
+        request = request_fixture()
+        result = result_fixture(request)
+        result["drawing_package"]["bar_bending_schedule"].append({
+            "bar_mark": "UNUSED-99", "element_id": "BM-01", "bar_type": "main",
+            "diameter_mm": 12, "cut_length_mm": 1000, "quantity": 2,
+            "shape_reference": "Unreferenced bar",
+        })
+        with self.assertRaisesRegex(ValueError, "marks absent from member reinforcement groups"):
+            validate_structural_calculation_result(
+                result, request, transmission_receipt_fixture(request, result)
+            )
+
+        result = result_fixture(request)
+        result["drawing_package"]["bar_bending_schedule"][0]["bar_type"] = "tie"
+        with self.assertRaisesRegex(ValueError, "bar_type conflicts with reinforcement group"):
+            validate_structural_calculation_result(
+                result, request, transmission_receipt_fixture(request, result)
+            )
+
 if __name__ == "__main__":
     unittest.main()
