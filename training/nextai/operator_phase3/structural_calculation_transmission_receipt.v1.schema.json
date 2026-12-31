@@ -90,7 +90,8 @@
         "payload_sha256",
         "sent_at",
         "received_at",
-        "provider_response_sha256"
+        "provider_response_sha256",
+        "normalized_result_sha256"
       ],
       "properties": {
         "status": {
@@ -109,6 +110,10 @@
           "format": "date-time"
         },
         "provider_response_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "normalized_result_sha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
         }
