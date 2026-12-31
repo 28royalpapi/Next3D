@@ -40,28 +40,92 @@ def bar_area_mm2(diameter_mm: float) -> float:
     return math.pi * diameter * diameter / 4.0
 
 
-def _method_evidence(method: dict[str, Any]) -> dict[str, str]:
-    """Reject limits that are not bound to a verified, independently approved pack."""
-    if not isinstance(method, dict):
+def _canonical_sha256(value: Any) -> str:
+    import json
+    payload = json.dumps(
+        value, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _method_evidence(
+    envelope: dict[str, Any],
+    member_family: str,
+    required_limits: dict[str, str],
+) -> tuple[dict[str, str], dict[str, float]]:
+    """Resolve detailing limits through an immutable, admitted method pack."""
+    if not isinstance(envelope, dict):
         raise ReinforcementSelectionError("method_evidence must be an object.")
-    if method.get("admission_status") != "verified":
+    pack = envelope.get("method_pack")
+    if not isinstance(pack, dict) or pack.get("admission_status") != "verified":
         raise ReinforcementSelectionError("A verified code-method pack is required before reinforcement selection.")
-    if method.get("independent_review_status") != "approved":
-        raise ReinforcementSelectionError("The code-method pack must have approved independent review.")
-    for key in ("code_profile_id", "standard_title", "edition", "method_clause_reference", "source_reference"):
-        if not str(method.get(key) or "").strip():
-            raise ReinforcementSelectionError("Verified method evidence is missing " + key + ".")
-    digest = str(method.get("source_sha256") or "").lower()
+    if pack.get("member_family") != member_family:
+        raise ReinforcementSelectionError("The verified method pack is for a different structural member family.")
+    if not str(pack.get("method_pack_id") or "").strip():
+        raise ReinforcementSelectionError("Verified method pack ID is missing.")
+    review = pack.get("independent_review") or {}
+    if not isinstance(review, dict) or review.get("approval_status") != "approved":
+        raise ReinforcementSelectionError("The code-method pack must have approved independent engineer review.")
+    digest = str(envelope.get("method_pack_sha256") or "").lower()
     if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
-        raise ReinforcementSelectionError("Verified method evidence needs the original source SHA-256.")
-    return {
-        "code_profile_id": str(method["code_profile_id"]),
-        "standard_title": str(method["standard_title"]),
-        "edition": str(method["edition"]),
-        "method_clause_reference": str(method["method_clause_reference"]),
-        "source_reference": str(method["source_reference"]),
-        "source_sha256": digest,
+        raise ReinforcementSelectionError("Verified method evidence needs the immutable method-pack SHA-256.")
+    if _canonical_sha256(pack) != digest:
+        raise ReinforcementSelectionError("Method-pack SHA-256 does not match the supplied immutable pack bytes.")
+    code_basis = pack.get("code_basis") or {}
+    for key in ("code_profile_id", "standard_title", "edition"):
+        if not str(code_basis.get(key) or "").strip():
+            raise ReinforcementSelectionError("Verified method pack code_basis is missing " + key + ".")
+
+    source_docs = {
+        item.get("source_document_id"): item
+        for item in pack.get("source_documents", [])
+        if isinstance(item, dict) and item.get("source_document_id")
     }
+    method_refs = {
+        item.get("method_reference_id"): item
+        for item in pack.get("method_references", [])
+        if isinstance(item, dict) and item.get("method_reference_id")
+    }
+    if not source_docs or not method_refs:
+        raise ReinforcementSelectionError("Verified method pack has no resolvable source documents and clause references.")
+
+    raw_limits = envelope.get("applied_detailing_limits")
+    if not isinstance(raw_limits, dict):
+        raise ReinforcementSelectionError("applied_detailing_limits must be source-bound to the verified method pack.")
+    resolved: dict[str, float] = {}
+    for name, expected_unit in required_limits.items():
+        item = raw_limits.get(name)
+        if not isinstance(item, dict):
+            raise ReinforcementSelectionError("Verified method pack did not provide detailing limit " + name + ".")
+        if item.get("unit") != expected_unit:
+            raise ReinforcementSelectionError("Detailing limit " + name + " has an unexpected unit.")
+        source_id = item.get("source_document_id")
+        method_id = item.get("method_reference_id")
+        if source_id not in source_docs or method_id not in method_refs:
+            raise ReinforcementSelectionError("Detailing limit " + name + " does not resolve to a pack source and clause.")
+        if method_refs[method_id].get("source_document_id") != source_id:
+            raise ReinforcementSelectionError("Detailing limit " + name + " clause/source binding is inconsistent.")
+        source_hash = str(source_docs[source_id].get("source_sha256") or "").lower()
+        if len(source_hash) != 64 or any(char not in "0123456789abcdef" for char in source_hash):
+            raise ReinforcementSelectionError("Detailing limit " + name + " source document hash is invalid.")
+        value = item.get("value")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or float(value) <= 0:
+            raise ReinforcementSelectionError("Detailing limit " + name + " must be finite and positive.")
+        resolved[name] = float(value)
+
+    primary_source = next(iter(source_docs.values()))
+    primary_ref = next(iter(method_refs.values()))
+    return ({
+        "method_pack_id": str(pack["method_pack_id"]),
+        "method_pack_sha256": digest,
+        "code_profile_id": str(code_basis["code_profile_id"]),
+        "standard_title": str(code_basis["standard_title"]),
+        "edition": str(code_basis["edition"]),
+        "method_clause_reference": str(primary_ref.get("clause") or ""),
+        "source_reference": str(primary_source.get("source_reference") or ""),
+        "source_sha256": str(primary_source["source_sha256"]).lower(),
+    }, resolved)
 
 
 def _round_result(value: float) -> float:
@@ -70,6 +134,7 @@ def _round_result(value: float) -> float:
 
 def select_distributed_reinforcement(
     *,
+    member_family: str,
     required_area_mm2_per_m: float,
     selected_bar_diameter_mm: float,
     zone_width_mm: float,
@@ -82,15 +147,23 @@ def select_distributed_reinforcement(
     from the independently reviewed method evidence. No universal spacing value
     or default diameter is assumed.
     """
-    evidence = _method_evidence(method_evidence)
+    evidence, limits = _method_evidence(
+        method_evidence,
+        member_family,
+        {
+            "minimum_bar_spacing_mm": "mm",
+            "maximum_bar_spacing_mm": "mm",
+            "maximum_steel_area_mm2_per_m": "mm2/m",
+        },
+    )
     required = _positive(required_area_mm2_per_m, "required_area_mm2_per_m")
     diameter = _positive(selected_bar_diameter_mm, "selected_bar_diameter_mm")
     width = _positive(zone_width_mm, "zone_width_mm")
     offset = _non_negative(edge_offset_mm, "edge_offset_mm")
-    minimum_spacing = _positive(method_evidence.get("minimum_bar_spacing_mm"), "minimum_bar_spacing_mm")
-    maximum_spacing = _positive(method_evidence.get("maximum_bar_spacing_mm"), "maximum_bar_spacing_mm")
+    minimum_spacing = _positive(limits["minimum_bar_spacing_mm"], "minimum_bar_spacing_mm")
+    maximum_spacing = _positive(limits["maximum_bar_spacing_mm"], "maximum_bar_spacing_mm")
     maximum_area = _positive(
-        method_evidence.get("maximum_steel_area_mm2_per_m"),
+        limits["maximum_steel_area_mm2_per_m"],
         "maximum_steel_area_mm2_per_m",
     )
     if minimum_spacing > maximum_spacing:
@@ -183,7 +256,16 @@ def select_column_perimeter_reinforcement(
     bar spacing, minimum clear spacing and maximum permitted total steel area.
     Geometry is calculated by Next3D; code resistance and tie-zone design are not.
     """
-    evidence = _method_evidence(method_evidence)
+    evidence, limits = _method_evidence(
+        method_evidence,
+        "column",
+        {
+            "minimum_clear_spacing_mm": "mm",
+            "maximum_longitudinal_bar_spacing_mm": "mm",
+            "minimum_longitudinal_bar_count": "count",
+            "maximum_longitudinal_steel_area_mm2": "mm2",
+        },
+    )
     required = _positive(required_area_mm2, "required_area_mm2")
     diameter = _positive(selected_bar_diameter_mm, "selected_bar_diameter_mm")
     width = _positive(section_width_mm, "section_width_mm")
@@ -191,18 +273,18 @@ def select_column_perimeter_reinforcement(
     cover = _positive(nominal_cover_mm, "nominal_cover_mm")
     tie_diameter = _positive(tie_diameter_mm, "tie_diameter_mm")
     minimum_clear = _positive(
-        method_evidence.get("minimum_clear_spacing_mm"),
+        limits["minimum_clear_spacing_mm"],
         "minimum_clear_spacing_mm",
     )
     maximum_spacing = _positive(
-        method_evidence.get("maximum_longitudinal_bar_spacing_mm"),
+        limits["maximum_longitudinal_bar_spacing_mm"],
         "maximum_longitudinal_bar_spacing_mm",
     )
     maximum_area = _positive(
-        method_evidence.get("maximum_longitudinal_steel_area_mm2"),
+        limits["maximum_longitudinal_steel_area_mm2"],
         "maximum_longitudinal_steel_area_mm2",
     )
-    minimum_count_raw = method_evidence.get("minimum_longitudinal_bar_count")
+    minimum_count_raw = limits["minimum_longitudinal_bar_count"]
     if isinstance(minimum_count_raw, bool) or not isinstance(minimum_count_raw, int) or minimum_count_raw < 4:
         raise ReinforcementSelectionError(
             "Verified method evidence must provide a minimum longitudinal bar count of at least four for a rectangular cage."
