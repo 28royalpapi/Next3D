@@ -367,6 +367,49 @@ def build_candidate_completion(record: dict[str, Any]) -> str:
     return json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
 
 
+def _validate_sft_row_safety(row: dict[str, Any], completion: dict[str, Any]) -> None:
+    """Enforce family-specific structural boundaries in every serialized SFT row."""
+    rid = str(row.get("record_id") or "<missing>")
+    family = row.get("task_family")
+    is_request = family == "structural_calculation_request_building"
+    is_detail = family == "structural_detailing_building"
+    if row.get("structural_request_only") is not is_request:
+        _fail(rid + ": structural_request_only flag must match the task family")
+    if row.get("structural_detailing_proposal_only") is not is_detail:
+        _fail(rid + ": structural_detailing_proposal_only flag must match the task family")
+    if completion.get("planning_disposition", {}).get("mutation_permitted") is not False:
+        _fail(rid + ": SFT planning completion must never authorize native mutation")
+
+    if is_request:
+        if completion.get("external_submission_status") != "NOT_SUBMITTED_PLANNING_ONLY":
+            _fail(rid + ": structural request completion must remain unsubmitted")
+        if completion.get("data_sharing_consent") != "NOT_GRANTED" or completion.get("proposed_actions") != []:
+            _fail(rid + ": structural request completion must preserve ungranted consent and no native actions")
+        if completion.get("native_mutation_permitted") is not False or completion.get("numerical_design_values_generated") is not False:
+            _fail(rid + ": structural request completion enables local calculation or native mutation")
+        if any(key in completion for key in ("external_calculation_result", "transmission_receipt", "structural_native_drawing_plan")):
+            _fail(rid + ": structural request completion must not contain an external result or drawing plan")
+        return
+
+    if is_detail:
+        if completion.get("external_submission_status") != "PROVIDER_RESPONSE_RECEIVED_USER_AUTHORIZED":
+            _fail(rid + ": structural detail completion must carry an authorised received response")
+        if not all(key in completion for key in ("transmission_receipt", "external_calculation_result", "structural_native_drawing_plan")):
+            _fail(rid + ": structural detailing completion omits receipt, result or native drawing proposal")
+        if completion.get("native_mutation_permitted") is not False or completion.get("native_execution_authorized") is not False or completion.get("proposed_actions") != []:
+            _fail(rid + ": structural detailing completion cannot authorize native mutation/execution")
+        if completion.get("engineering_review_status") != "INDEPENDENT_HASH_BOUND_APPROVAL_PRESENT":
+            _fail(rid + ": structural detailing completion must retain independent engineer review evidence")
+        if completion.get("execution_status") != "DRAWING_PLAN_PROPOSAL_ONLY_NOT_EXECUTED":
+            _fail(rid + ": structural detailing completion must remain a non-executed drawing proposal")
+        return
+
+    if completion.get("execution_status") != "NOT_EXECUTED_PLANNING_ONLY":
+        _fail(rid + ": generic SFT completion must remain planning-only")
+    if any(key in completion for key in ("external_calculation_result", "transmission_receipt", "structural_native_drawing_plan")):
+        _fail(rid + ": non-structural SFT family must not carry structural result/receipt/drawing artifacts")
+
+
 def _jsonl_records(path: Path):
     with path.open("r", encoding="utf-8") as stream:
         for line_number, line in enumerate(stream, 1):
@@ -684,29 +727,7 @@ def verify_candidate_sft_manifest(output_root: Path) -> dict[str, Any]:
                 _fail(rid + ": assistant SFT completion must be valid JSON")
             family = row["task_family"]
             disposition = completion.get("planning_disposition") or {}
-            if disposition.get("mutation_permitted") is not False:
-                _fail(rid + ": SFT planning completion must never authorize native mutation")
-            if family == "structural_calculation_request_building":
-                structural_request_rows += 1
-                if completion.get("external_submission_status") != "NOT_SUBMITTED_PLANNING_ONLY":
-                    _fail(rid + ": structural request completion must remain unsubmitted")
-                if completion.get("data_sharing_consent") != "NOT_GRANTED" or completion.get("proposed_actions") != []:
-                    _fail(rid + ": structural request completion must preserve ungranted consent and no native actions")
-                if completion.get("native_mutation_permitted") is not False or completion.get("numerical_design_values_generated") is not False:
-                    _fail(rid + ": structural request completion enables local calculation or native mutation")
-                if any(key in completion for key in ("external_calculation_result", "transmission_receipt", "structural_native_drawing_plan")):
-                    _fail(rid + ": structural request completion must not contain an external result or drawing plan")
-            elif family == "structural_detailing_building":
-                structural_detail_rows += 1
-                if completion.get("external_submission_status") != "PROVIDER_RESPONSE_RECEIVED_USER_AUTHORIZED":
-                    _fail(rid + ": structural detail completion must carry an authorised received response")
-                if not all(key in completion for key in ("transmission_receipt", "external_calculation_result", "structural_native_drawing_plan")):
-                    _fail(rid + ": structural detailing completion omits receipt, result or native drawing proposal")
-                if completion.get("native_mutation_permitted") is not False or completion.get("native_execution_authorized") is not False or completion.get("proposed_actions") != []:
-                    _fail(rid + ": structural detailing completion cannot authorize native mutation/execution")
-            else:
-                if completion.get("execution_status") != "NOT_EXECUTED_PLANNING_ONLY":
-                    _fail(rid + ": generic SFT completion must remain planning-only")
+            _validate_sft_row_safety(row, completion)
             split_counts[split] += 1
             family_counts[split][family] += 1
             host_counts[split][row["host_scope"][0]] += 1
