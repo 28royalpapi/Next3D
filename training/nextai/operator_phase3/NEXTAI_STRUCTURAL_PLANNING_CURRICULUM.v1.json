@@ -311,20 +311,23 @@
     {
       "step": 9,
       "name": "provider_selection_and_consent",
-      "action": "Record selected provider/model and show data to be transmitted. Training targets keep consent not_granted.",
+      "action": "Record the exact selected provider/model, show the exact request and source data to the user, and obtain explicit user authorization. Keep the request JSON immutable with data_sharing_consent.status=not_granted and transmission_permitted=false; record authorization in a separate hash-bound transmission receipt containing the exact request/source/provider/model identity, authorization artifact hash and timestamp. Training examples never transmit.",
       "stop_if": [
         "provider/model unselected",
-        "explicit consent absent"
+        "explicit consent absent",
+        "authorization receipt is missing, not granted or not bound to the exact request/source/provider/model"
       ]
     },
     {
       "step": 10,
       "name": "validate_external_draft",
-      "action": "Check source/code/provider hashes, member coverage, units, effects, checks and reinforcement face/direction/diameter/spacing/cover/anchorage/laps/ties/schedules.",
+      "action": "Verify the separate transmission receipt proves explicit authorization before send, exact request payload hash, exact provider/model, response-received status, raw provider response SHA-256 and normalized structural-result SHA-256. Then check source/code/provider hashes, member coverage, units, effects, checks and reinforcement face/direction/diameter/spacing/quantity/cover/anchorage/laps/ties/schedules.",
       "stop_if": [
         "failed/unchecked check",
         "incomplete coverage",
-        "unit/provenance conflict"
+        "unit/provenance conflict",
+        "authorization/payload/provider/response/result hash mismatch",
+        "missing bar quantity or BBS mark does not map exactly to a member reinforcement group"
       ]
     },
     {
