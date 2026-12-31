@@ -136,6 +136,10 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
         self.assertTrue((ROOT / structural["native_drawing_plan_validator"]).exists())
         self.assertTrue((ROOT / structural["transmission_receipt_schema"]).exists())
         self.assertTrue((ROOT / structural["transmission_receipt_validator"]).exists())
+        data = self.candidate["data_coverage"]
+        self.assertTrue((ROOT / data["candidate_record_schema"]).exists())
+        self.assertTrue((ROOT / data["candidate_dataset_validator"]).exists())
+        self.assertTrue((ROOT / data["candidate_manifest_schema"]).exists())
         workflow = " ".join(structural["external_calculation_workflow"]).lower()
         self.assertIn("explicit user authorization", workflow)
         self.assertIn("normalized-result hash", workflow)
@@ -167,7 +171,8 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
     def test_candidate_is_not_misrepresented_as_a_training_ready_dataset(self):
         readiness = self.candidate["implementation_readiness"]
         candidate = readiness["30000_candidate_only"]
-        self.assertEqual(candidate["candidate_specific_dataset_validator"], "NOT_YET_IMPLEMENTED")
+        self.assertTrue(candidate["candidate_specific_dataset_validator"].startswith("IMPLEMENTED_RECORD_SCHEMA"))
+        self.assertEqual(candidate["candidate_specific_sft_builder_for_all_11_task_families"], "NOT_YET_IMPLEMENTED")
         self.assertEqual(candidate["candidate_specific_sft_builder_for_all_11_task_families"], "NOT_YET_IMPLEMENTED")
         self.assertEqual(candidate["external_result_to_host_specific_structural_detail_action_plan_training"], "PLAN_SCHEMA_AND_VALIDATOR_IMPLEMENTED; LIVE_HOST_TOOL_MAPPINGS_AND_SFT_NOT_CONNECTED")
         self.assertEqual(candidate["candidate_kaggle_notebook_and_resume_receipt"], "NOT_YET_IMPLEMENTED")
