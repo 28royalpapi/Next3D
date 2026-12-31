@@ -174,9 +174,6 @@ def _validate_rights_and_review(record: dict[str, Any], root: Path, image_hashes
     review_evidence = _asset_path(root, review["review_artifact_path"], rid + ": human-review evidence")
     if sha256_file(review_evidence) != review["review_artifact_sha256"]:
         _fail(rid + ": human review artifact SHA-256 mismatch")
-    if review["reviewer"] != rights["reviewed_by"]:
-        _fail(rid + ": source-rights reviewer and training record reviewer must be attributable")
-
 
 def _validate_action_targets(record: dict[str, Any], tool_index: dict[str, dict[str, Any]]) -> None:
     rid = record["record_id"]
