@@ -142,12 +142,15 @@ The MCP proposal result is not a native execution receipt. The caller must use `
 
 The NextAI MCP server exposes the structural-design and 4D workflow:
 
+- `nextai.classify_slab_panel_behaviour` — classifies source-backed regular rectangular panels as one-way, two-way or cantilever and returns behaviour-specific moment regions, reinforcement groups and checks; it performs no numerical design or approval.
 - `nextai.structural_workflow_contract` — returns the structural scope patterns and mandatory inputs/outputs.
 - `nextai.validate_structural_design_brief` — blocks missing/invalid host context, measured geometry, design basis, loads, code profile, provider declaration or reviewed geotechnical inputs.
 - `nextai.validate_structural_calculation_candidate` — checks the external model's draft against the exact brief/document hash, selected provider/model, requested members, unit-bearing effects, reported checks, two-way slab moment regions and reinforcement groups/3D centrelines.
 - `nextai.prepare_structural_drawing_intent` — emits host-neutral structural member and reinforcement path intent; it never mutates the project.
 - `nextai.build_structural_sheet_register` — prepares the draft drawing/schedule register from scopes and native levels.
 - `nextai.build_4d_construction_schedule` — builds a dependency-checked construction schedule, optionally levels activities against explicitly supplied crew/equipment capacities, preserves native element IDs and equipment IDs, and requires a UTC update timestamp for non-zero user-reported progress.
+
+The v1 slab-panel classifier is limited to regular rectangular panels with no openings. It requires measured spans, all four physical edge conditions, drawing provenance and the selected code/method basis. Unknown supports, irregular panels, openings and unsupported topologies are blocked instead of guessed. Four-edge panels require an explicit project-selected classification method; Next3D does not silently assume a universal code threshold. The tool returns a calculation request contract only—it does not calculate moments, size reinforcement, certify compliance or approve a design.
 
 The toolset does not call a remote provider or pretend a consent flag is a live UI consent record. The external model/provider is selected by the client; actual data disclosure must be shown and confirmed by that client before it sends project context. No silent provider fallback is supported. A structurally complete external response is still `draft_unverified`; these checks do not reproduce the engineering calculation, certify code compliance or authorise construction. Native drawing actions still use live host tool discovery and `nextai.request_native_action_sequence` for local approval and verified receipts.
 
