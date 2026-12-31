@@ -69,6 +69,104 @@ def _grid_room_rectangle(grid: dict[str, dict[str, float]], reference: Mapping[s
     return {"x_mm": x1, "y_mm": y1, "width_mm": x2 - x1, "depth_mm": y2 - y1}
 
 
+SANITARY_SPACE_TYPES = {
+    "bath", "bathroom", "toilet", "wc", "ensuite", "ensuite_bathroom",
+}
+NON_ROOM_SPACE_TYPES = {
+    "void", "stairwell", "stair", "corridor", "circulation", "hall",
+    "shaft", "closet", "store", "storage", "plant", "service",
+}
+ALLOWED_PRIVACY_STRATEGIES = {
+    "high_sill", "obscure_glazing", "high_sill_and_obscure_glazing",
+    "external_privacy_screen",
+}
+
+
+def _residential_window_policy(
+    rooms: list[dict[str, Any]],
+    openings: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Audit Next3D's residential window preference without claiming code compliance."""
+    exterior_windows_by_room: dict[str, list[dict[str, Any]]] = {}
+    for opening in openings:
+        if opening.get("kind") == "window" and opening.get("wall_boundary_context") == "exterior_envelope":
+            exterior_windows_by_room.setdefault(str(opening["room_id"]), []).append(opening)
+
+    missing_exterior_windows: list[dict[str, str]] = []
+    missing_bathroom_privacy: list[dict[str, str]] = []
+    approved_exceptions: list[dict[str, str]] = []
+    required_room_count = 0
+    for room in rooms:
+        room_id = str(room["id"])
+        space_type = str(room.get("space_type") or "room").casefold()
+        name = str(room.get("name") or "")
+        lowered_name = name.casefold()
+        sanitary = (
+            space_type in SANITARY_SPACE_TYPES
+            or any(token in lowered_name for token in ("bathroom", "toilet", "ensuite", " en-suite", " wc"))
+        )
+        non_room = (
+            space_type in NON_ROOM_SPACE_TYPES
+            or any(token in lowered_name for token in ("stairwell", "corridor", "circulation", "store room", "storage", "shaft", "void"))
+        )
+        if non_room:
+            continue
+        required_room_count += 1
+        windows = exterior_windows_by_room.get(room_id, [])
+        exception = room.get("window_exception")
+        exception_approved = (
+            isinstance(exception, Mapping)
+            and exception.get("explicit_user_approval") is True
+            and bool(str(exception.get("reason") or "").strip())
+            and bool(str(exception.get("ventilation_or_daylight_basis_reference") or "").strip())
+        )
+        if not windows and exception_approved:
+            approved_exceptions.append({
+                "room_id": room_id,
+                "room_name": name,
+                "reason": str(exception["reason"]).strip(),
+                "basis_reference": str(exception["ventilation_or_daylight_basis_reference"]).strip(),
+            })
+            continue
+        if not windows:
+            missing_exterior_windows.append({
+                "room_id": room_id,
+                "room_name": name,
+                "space_type": space_type,
+                "required_action": "place an exterior window or record an explicitly approved, evidenced alternative",
+            })
+            continue
+        if sanitary and not any(
+            window.get("privacy_strategy") in ALLOWED_PRIVACY_STRATEGIES
+            for window in windows
+        ):
+            missing_bathroom_privacy.append({
+                "room_id": room_id,
+                "room_name": name,
+                "required_action": "select a high-sill, obscure-glazing or external-screen privacy treatment",
+            })
+
+    status = (
+        "requires_window_or_exception_resolution"
+        if missing_exterior_windows
+        else "requires_bathroom_privacy_decision"
+        if missing_bathroom_privacy
+        else "residential_window_policy_reviewed"
+    )
+    return {
+        "policy_id": "next3d.residential-window-policy.v1",
+        "policy_role": "design_preference_and_completeness_audit_not_building_code_certification",
+        "status": status,
+        "required_room_count": required_room_count,
+        "habitable_and_enclosed_rooms_missing_exterior_windows": missing_exterior_windows,
+        "sanitary_rooms_missing_privacy_strategy": missing_bathroom_privacy,
+        "approved_no_window_exceptions": approved_exceptions,
+        "bathroom_window_size_basis": "user_selected_or_verified_local_design_requirement; no universal size is assumed",
+        "bathroom_privacy_strategies": sorted(ALLOWED_PRIVACY_STRATEGIES),
+        "native_mutation_permitted": False,
+    }
+
+
 def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(spec, Mapping) or spec.get("schema_version") != SCHEMA_VERSION:
         raise FloorPlanError(f"Floor-plan schema_version must be {SCHEMA_VERSION}.")
@@ -306,6 +404,16 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         if sill_raw is None:
             raise FloorPlanError(f"openings[{index}].sill_height_mm is required for a window.")
         sill_height_mm = _number(sill_raw, f"openings[{index}].sill_height_mm", 0, wall_height)
+        privacy_strategy = opening.get("privacy_strategy")
+        if privacy_strategy is not None:
+            privacy_strategy = str(privacy_strategy).strip().casefold()
+            if privacy_strategy not in ALLOWED_PRIVACY_STRATEGIES:
+                raise FloorPlanError(
+                    f"openings[{index}].privacy_strategy must be one of "
+                    + ", ".join(sorted(ALLOWED_PRIVACY_STRATEGIES)) + "."
+                )
+        if kind == "door" and privacy_strategy is not None:
+            raise FloorPlanError(f"openings[{index}] privacy_strategy is only valid for windows.")
         if kind == "door" and sill_height_mm > 1e-6:
             raise FloorPlanError(f"openings[{index}] door sill_height_mm must be zero.")
         if sill_height_mm + height_mm > wall_height + 1e-6:
@@ -456,6 +564,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "internal_glazing_approved": (
                 kind == "window" and boundary_context == "approved_internal_glazing"
             ),
+            "privacy_strategy": privacy_strategy,
         })
 
 
@@ -495,6 +604,17 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "ridge_direction": ridge_direction,
         }
 
+    residential_window_policy = (
+        _residential_window_policy(cleaned, cleaned_openings)
+        if str(spec.get("building_type", "residential")).strip().casefold() == "residential"
+        else {
+            "policy_id": "next3d.residential-window-policy.v1",
+            "status": "not_applicable",
+            "policy_role": "design_preference_and_completeness_audit_not_building_code_certification",
+            "native_mutation_permitted": False,
+        }
+    )
+
     return {
         "schema_version": SCHEMA_VERSION,
         "units": "mm",
@@ -507,6 +627,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         **({"plot": cleaned_plot, "floor_plate": cleaned_floor_plate}
            if cleaned_plot is not None and cleaned_floor_plate is not None else {}),
         "rooms": cleaned,
+        "residential_window_policy": residential_window_policy,
         **({"grid": {
             "x_axes": [{"id": key, "coordinate_mm": value} for key, value in _clean_grid(spec.get("grid"), width, depth)["x_axes"].items()],
             "y_axes": [{"id": key, "coordinate_mm": value} for key, value in _clean_grid(spec.get("grid"), width, depth)["y_axes"].items()],
@@ -645,6 +766,7 @@ def plan_metrics(spec: Mapping[str, Any]) -> dict[str, Any]:
         "room_areas_m2": areas,
         "room_area_schedule": room_area_schedule,
         "room_area_measurement_basis": "rectangular_room_space_allocation_area; not yet native net room area",
+        "residential_window_policy": plan["residential_window_policy"],
         "total_room_area_m2": round(sum(areas.values()), 3),
         "envelope_area_m2": round(
             plan["envelope"]["width_mm"] * plan["envelope"]["depth_mm"] / 1_000_000, 3
