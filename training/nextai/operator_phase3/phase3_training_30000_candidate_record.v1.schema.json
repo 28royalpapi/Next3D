@@ -525,7 +525,10 @@
       "type": "object"
     },
     "external_submission_status": {
-      "const": "NOT_SUBMITTED_PLANNING_ONLY"
+      "enum": [
+        "NOT_SUBMITTED_PLANNING_ONLY",
+        "PROVIDER_RESPONSE_RECEIVED_USER_AUTHORIZED"
+      ]
     },
     "family_payload": {
       "type": "object"
