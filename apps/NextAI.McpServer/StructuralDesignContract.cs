@@ -608,12 +608,58 @@ internal static class StructuralDesignContract
         if (storeysAboveGround == 0 && suspendedLevelsWithPanels.Count > 0)
             errors.Add("A bungalow must not invent an intermediate suspended floor slab.");
 
-        var loads = Child(Child(root, "load_basis"), "load_cases");
+        var loadBasis = Child(root, "load_basis");
+        var loads = Child(loadBasis, "load_cases");
+        var actionCaseIds = new HashSet<string>(StringComparer.Ordinal);
         if (loads.ValueKind != JsonValueKind.Array || loads.GetArrayLength() == 0)
             errors.Add("load_basis.load_cases are required.");
         else foreach (var load in loads.EnumerateArray())
-            foreach (var key in new[] { "id", "type", "source", "unit" })
+        {
+            var actionId = Text(load, "id");
+            if (string.IsNullOrWhiteSpace(actionId) || !actionCaseIds.Add(actionId))
+                errors.Add("Load case IDs must be unique and non-empty.");
+            foreach (var key in new[] { "type", "source", "unit" })
                 if (string.IsNullOrWhiteSpace(Text(load, key))) errors.Add("Every load case needs " + key + ".");
+        }
+
+        var loadCombinations = Child(loadBasis, "load_combinations");
+        var combinationIds = new HashSet<string>(StringComparer.Ordinal);
+        if (loadCombinations.ValueKind != JsonValueKind.Array || loadCombinations.GetArrayLength() == 0)
+            errors.Add("load_basis.load_combinations must contain explicit source-backed combinations; the model may not invent factors.");
+        else foreach (var combination in loadCombinations.EnumerateArray())
+        {
+            var combinationId = Text(combination, "combination_id");
+            if (string.IsNullOrWhiteSpace(combinationId) || !combinationIds.Add(combinationId))
+                errors.Add("Load-combination IDs must be unique and non-empty.");
+            foreach (var key in new[] { "code_profile_id", "standard_title", "edition", "method_clause_reference", "source_reference" })
+                if (string.IsNullOrWhiteSpace(Text(combination, key)))
+                    errors.Add("Load combination " + combinationId + " requires " + key + ".");
+            if (Text(combination, "code_profile_id") != Text(basis, "concrete_code_profile") ||
+                Text(combination, "standard_title") != Text(basis, "standard_title") ||
+                Text(combination, "edition") != Text(basis, "edition"))
+                errors.Add("Load combination " + combinationId + " must match the exact project-selected code profile, title and edition.");
+            if (!IsHash(Text(combination, "source_sha256")))
+                errors.Add("Load combination " + combinationId + " source_sha256 must be a lowercase SHA-256.");
+            if (Text(combination, "provenance_status") is not ("source_confirmed" or "engineer_reviewed"))
+                errors.Add("Load combination " + combinationId + " must be source_confirmed or engineer_reviewed.");
+            var factors = Child(combination, "factors");
+            if (factors.ValueKind != JsonValueKind.Array || factors.GetArrayLength() == 0)
+            {
+                errors.Add("Load combination " + combinationId + " needs explicit action-case factors.");
+                continue;
+            }
+            var factoredCases = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var factor in factors.EnumerateArray())
+            {
+                var actionId = Text(factor, "action_case_id");
+                if (!actionCaseIds.Contains(actionId))
+                    errors.Add("Load combination " + combinationId + " references unknown action case " + actionId + ".");
+                if (!factoredCases.Add(actionId))
+                    errors.Add("Load combination " + combinationId + " repeats action case " + actionId + ".");
+                if (!Number(factor, "factor", out _))
+                    errors.Add("Load combination " + combinationId + " has a non-finite factor.");
+            }
+        }
 
         var materials = Child(root, "materials");
         if (materials.ValueKind != JsonValueKind.Object || !materials.EnumerateObject().Any())
@@ -768,9 +814,66 @@ internal static class StructuralDesignContract
         var analysis = Child(candidate, "analysis");
         foreach (var key in new[] { "method", "solver_or_calculation_engine", "version", "model_sha256" })
             if (string.IsNullOrWhiteSpace(Text(analysis, key))) errors.Add("analysis." + key + " is required.");
-        var combinations = Child(analysis, "load_combination_ids");
-        if (combinations.ValueKind != JsonValueKind.Array || combinations.GetArrayLength() == 0)
+        var selectedCombinations = Child(analysis, "load_combination_ids");
+        var briefCombinations = Child(Child(brief, "load_basis"), "load_combinations");
+        var availableCombinations = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (briefCombinations.ValueKind == JsonValueKind.Array)
+            foreach (var combination in briefCombinations.EnumerateArray())
+            {
+                var combinationId = Text(combination, "combination_id");
+                if (!string.IsNullOrWhiteSpace(combinationId) && !availableCombinations.ContainsKey(combinationId))
+                    availableCombinations.Add(combinationId, combination);
+            }
+
+        var selectedCombinationIds = new HashSet<string>(StringComparer.Ordinal);
+        if (selectedCombinations.ValueKind != JsonValueKind.Array || selectedCombinations.GetArrayLength() == 0)
             errors.Add("analysis.load_combination_ids are required.");
+        else foreach (var item in selectedCombinations.EnumerateArray())
+        {
+            var combinationId = item.ValueKind == JsonValueKind.String ? item.GetString() ?? "" : "";
+            if (string.IsNullOrWhiteSpace(combinationId) || !selectedCombinationIds.Add(combinationId))
+                errors.Add("analysis.load_combination_ids must contain unique non-empty IDs.");
+            else if (!availableCombinations.ContainsKey(combinationId))
+                errors.Add("Candidate uses a load combination absent from the source-backed project brief: " + combinationId + ".");
+        }
+
+        int factorReceiptErrorsBefore = errors.Count;
+        var factorReceipts = Child(analysis, "load_combination_factor_receipts");
+        var receiptIds = new HashSet<string>(StringComparer.Ordinal);
+        if (factorReceipts.ValueKind != JsonValueKind.Array || factorReceipts.GetArrayLength() != selectedCombinationIds.Count)
+            errors.Add("analysis.load_combination_factor_receipts must provide the exact factors used for every selected combination.");
+        else foreach (var receipt in factorReceipts.EnumerateArray())
+        {
+            var combinationId = Text(receipt, "combination_id");
+            if (!selectedCombinationIds.Contains(combinationId) || !receiptIds.Add(combinationId) ||
+                !availableCombinations.TryGetValue(combinationId, out var sourceCombination))
+            {
+                errors.Add("Candidate load-combination factor receipt is unrequested, duplicated or absent from the brief: " + combinationId + ".");
+                continue;
+            }
+            var expectedFactors = Child(sourceCombination, "factors");
+            var actualFactors = Child(receipt, "factors");
+            if (expectedFactors.ValueKind != JsonValueKind.Array || actualFactors.ValueKind != JsonValueKind.Array ||
+                expectedFactors.GetArrayLength() != actualFactors.GetArrayLength())
+            {
+                errors.Add("Candidate changed the factor inventory for load combination " + combinationId + ".");
+                continue;
+            }
+            var expectedByAction = expectedFactors.EnumerateArray()
+                .ToDictionary(x => Text(x, "action_case_id"), x => Number(x, "factor", out var f) ? f : double.NaN, StringComparer.Ordinal);
+            var actualSeen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var actual in actualFactors.EnumerateArray())
+            {
+                var actionId = Text(actual, "action_case_id");
+                if (!actualSeen.Add(actionId) || !expectedByAction.TryGetValue(actionId, out var expectedFactor) ||
+                    !Number(actual, "factor", out var actualFactor) ||
+                    !double.IsFinite(expectedFactor) || Math.Abs(actualFactor - expectedFactor) > 1e-9)
+                    errors.Add("Candidate changed or misreported the factor for " + combinationId + "/" + actionId + ".");
+            }
+        }
+        bool loadCombinationFactorReceiptsMatchBrief = errors.Count == factorReceiptErrorsBefore &&
+            receiptIds.SetEquals(selectedCombinationIds);
+
 
         var members = Child(candidate, "members");
         if (members.ValueKind != JsonValueKind.Array || members.GetArrayLength() == 0)
@@ -835,6 +938,31 @@ internal static class StructuralDesignContract
                 {
                     if (string.IsNullOrWhiteSpace(Text(item, "evidence_ref")))
                         errors.Add(id + ": reported PASS requires calculation evidence_ref for " + check);
+                    if (Text(item, "code_profile_id") != Text(Child(brief, "design_basis"), "concrete_code_profile") ||
+                        Text(item, "standard_title") != Text(Child(brief, "design_basis"), "standard_title") ||
+                        Text(item, "code_edition") != Text(Child(brief, "design_basis"), "edition"))
+                        errors.Add(id + ": reported PASS code profile/title/edition must match the selected project basis for " + check);
+                    foreach (var key in new[] { "method_clause_reference", "method_source_reference", "load_combination_id", "unit" })
+                        if (string.IsNullOrWhiteSpace(Text(item, key)))
+                            errors.Add(id + ": reported PASS requires " + key + " for " + check);
+                    if (!IsHash(Text(item, "method_source_sha256")))
+                        errors.Add(id + ": reported PASS requires a lowercase method_source_sha256 for " + check);
+                    if (!selectedCombinationIds.Contains(Text(item, "load_combination_id")))
+                        errors.Add(id + ": reported PASS uses an unselected load combination for " + check);
+                    if (!Number(item, "demand_value", out var demand) || demand < 0 ||
+                        !Number(item, "resistance_or_limit_value", out var resistanceOrLimit) || resistanceOrLimit <= 0 ||
+                        !Number(item, "utilization_ratio", out var utilization) || utilization < 0)
+                    {
+                        errors.Add(id + ": reported PASS requires finite non-negative demand, positive resistance/limit and utilization ratio for " + check);
+                    }
+                    else
+                    {
+                        double calculatedUtilization = demand / resistanceOrLimit;
+                        if (utilization > 1.0001)
+                            errors.Add(id + ": reported PASS has utilization above 1.0 for " + check);
+                        if (Math.Abs(calculatedUtilization - utilization) > 0.005)
+                            errors.Add(id + ": reported PASS utilization does not reconcile to demand/resistance-or-limit for " + check);
+                    }
                 }
                 else if (status == "reported_fail")
                 {
@@ -921,7 +1049,9 @@ internal static class StructuralDesignContract
             status = errors.Count == 0 ? "candidate_structure_valid" : "candidate_blocked",
             errors,
             panel_classifications = panelClassifications,
-            validation_level = "STRUCTURE_ONLY_NOT_ENGINEERING_VERIFICATION",
+            validation_level = "STRUCTURE_AND_EVIDENCE_METADATA_NOT_ENGINEERING_VERIFICATION",
+            load_combination_factor_receipts_match_brief = loadCombinationFactorReceiptsMatchBrief,
+            method_source_provenance_status = "clause_and_source_hash_metadata_checked_but_source_bytes_not_resolved_to_a_trusted_normative_method_registry",
             draft_drawing_plan_allowed = errors.Count == 0,
             issue_for_construction = false,
             engineering_design_approved = false,

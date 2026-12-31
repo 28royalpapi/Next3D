@@ -495,10 +495,20 @@ jobs:
             }
             requested_scopes = @("slab")
             design_basis = $structuralDesignBasis
-            load_basis = @{ load_cases = @(
-              @{ id = "DL"; type = "dead"; source = "approved brief"; unit = "kN/m2" },
-              @{ id = "LL"; type = "imposed"; source = "approved brief"; unit = "kN/m2" }
-            ) }
+            load_basis = @{
+              load_cases = @(
+                @{ id = "DL"; type = "dead"; source = "approved brief"; unit = "kN/m2" },
+                @{ id = "LL"; type = "imposed"; source = "approved brief"; unit = "kN/m2" }
+              )
+              load_combinations = @(@{
+                combination_id = "ULS-CI"; code_profile_id = "uk-eurocode2-second-generation"
+                standard_title = "BS EN 1992-1-1"; edition = "BS EN 1992-1-1:2023"
+                method_clause_reference = "CI fixture only — no normative clause represented"
+                source_reference = "Synthetic test factor receipt only"
+                source_sha256 = ("f" * 64); provenance_status = "source_confirmed"
+                factors = @(@{ action_case_id = "DL"; factor = 1.0 }, @{ action_case_id = "LL"; factor = 1.0 })
+              })
+            }
             materials = @{ concrete = "C30/37"; reinforcement_steel = "B500B" }
             external_reasoning = @{
               provider_id = "anthropic"
@@ -533,10 +543,18 @@ jobs:
             mx_positive = @{ value = 12.0; unit = "kNm/m" }; mx_negative = @{ value = 15.0; unit = "kNm/m" }
             my_positive = @{ value = 10.0; unit = "kNm/m" }; my_negative = @{ value = 13.0; unit = "kNm/m" }
           }
+          $structuralCheckEvidence = @{
+            status = "reported_pass"; evidence_ref = "CI-structural-contract-fixture"
+            code_profile_id = "uk-eurocode2-second-generation"; standard_title = "BS EN 1992-1-1"; code_edition = "BS EN 1992-1-1:2023"
+            method_clause_reference = "CI fixture only — no normative clause represented"
+            method_source_reference = "Synthetic fixture metadata only"; method_source_sha256 = ("d" * 64)
+            load_combination_id = "ULS-CI"; demand_value = 60.0; resistance_or_limit_value = 100.0
+            utilization_ratio = 0.6; unit = "CI synthetic units"
+          }
           $structuralChecks = @{
-            flexure_x = @{ status = "reported_pass"; evidence_ref = "CI-structural-contract-fixture" }; flexure_y = @{ status = "reported_pass"; evidence_ref = "CI-structural-contract-fixture" }
-            shear = @{ status = "reported_pass"; evidence_ref = "CI-structural-contract-fixture" }; deflection = @{ status = "reported_pass"; evidence_ref = "CI-structural-contract-fixture" }
-            crack_control = @{ status = "reported_pass"; evidence_ref = "CI-structural-contract-fixture" }
+            flexure_x = $structuralCheckEvidence; flexure_y = $structuralCheckEvidence
+            shear = $structuralCheckEvidence; deflection = $structuralCheckEvidence
+            crack_control = $structuralCheckEvidence
           }
           $structuralCandidate = @{
             candidate_status = "draft_unverified"
@@ -546,7 +564,11 @@ jobs:
             design_basis_sha256 = $structuralBasisHash
             provider_id = "anthropic"
             provider_model_id = "claude-ci"
-            analysis = @{ method = "CI contract fixture"; solver_or_calculation_engine = "fixture-only"; version = "0"; model_sha256 = ("b" * 64); load_combination_ids = @("ULS-CI") }
+            analysis = @{
+              method = "CI contract fixture"; solver_or_calculation_engine = "fixture-only"; version = "0"; model_sha256 = ("b" * 64)
+              load_combination_ids = @("ULS-CI")
+              load_combination_factor_receipts = @(@{ combination_id = "ULS-CI"; factors = @(@{ action_case_id = "DL"; factor = 1.0 }, @{ action_case_id = "LL"; factor = 1.0 }) })
+            }
             requested_member_ids = @("SLAB-L1-01")
             members = @(@{
               member_id = "SLAB-L1-01"

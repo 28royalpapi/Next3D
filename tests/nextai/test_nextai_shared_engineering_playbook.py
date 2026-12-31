@@ -118,6 +118,15 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertTrue(any("rib" in x.lower() for x in slabs["waffle"]["required_analysis_effects"]))
         self.assertTrue(routes["policy"]["never_generate_or_assume_load_combination_factors"])
 
+    def test_structural_candidate_gate_requires_clause_linked_check_and_factor_receipts(self):
+        contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
+        self.assertIn("load_combination_factor_receipts", contract)
+        self.assertIn("method_clause_reference", contract)
+        self.assertIn("method_source_sha256", contract)
+        self.assertIn("resistance_or_limit_value", contract)
+        self.assertIn("utilization does not reconcile", contract)
+        self.assertIn("source bytes not resolved", contract)
+
     def test_member_design_route_tool_is_exposed_and_read_only(self):
         program = MCP_PROGRAM.read_text(encoding="utf-8")
         catalog = CATALOG.read_text(encoding="utf-8")

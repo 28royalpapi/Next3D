@@ -1127,3 +1127,10 @@ Latest implementation commits include:
 - Flat-slab route explicitly requires column/middle strips and punching-shear checks. Waffle route explicitly requires topping, ribs in both directions, void formers and solid support zones.
 - Load factors must come from source-reviewed combinations for the exact project-selected code edition. The rule registry never assumes `1.4Gk + 1.6Qk` or another default.
 - This is a design workflow/output registry, not verified normative formulas, a clause database, numerical solver or reinforcement verifier. Its route completeness does not establish code compliance. Result validation, trusted clause/method packs and independent engineer review remain outstanding.
+
+## 2026-12-31 — Source-backed load combinations and clause-linked PASS evidence
+
+- The structural brief now requires at least one explicit load combination. Each combination must identify the exact selected code profile/title/edition, method clause, source reference and SHA-256, provenance status, and explicit factors mapped to known action cases.
+- The calculation candidate must return exact factor receipts for every selected combination. Any changed, omitted, duplicated or unrequested factor blocks the candidate. The validator does not create load combinations or default to `1.4Gk + 1.6Qk`.
+- A reported PASS now requires the selected code profile/title/edition, exact method clause reference, source reference/hash metadata, selected governing combination, demand, resistance-or-limit, utilization ratio, unit and evidence reference. Utilization must reconcile to demand divided by resistance/limit and remain at or below unity.
+- This is evidence-shape and factor-consistency validation. Method source bytes are not yet resolved against a trusted normative clause registry, and the external solver's arithmetic is not independently reproduced. The candidate remains a draft pending qualified independent engineering review.
