@@ -346,6 +346,18 @@ class StructuralOrchestrationContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "more than one"):
             validate_structural_calculation_request(request)
 
+    def test_structural_slab_requires_explicit_source_bound_system_family(self):
+        request = base_request()
+        request["element_inventory"][0].pop("slab_system_type")
+        with self.assertRaisesRegex(ValueError, "slab_system_type"):
+            validate_structural_calculation_request(request)
+
+    def test_structural_slab_system_family_must_be_supported(self):
+        request = base_request()
+        request["element_inventory"][0]["slab_system_type"] = "mystery_slab"
+        with self.assertRaisesRegex(ValueError, "slab_system_type"):
+            validate_structural_calculation_request(request)
+
     def test_slab_request_cannot_target_a_column(self):
         request = base_request()
         request["requested_calculations"][0]["element_ids"] = ["COL-01"]
