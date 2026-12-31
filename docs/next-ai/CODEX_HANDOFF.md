@@ -985,3 +985,67 @@ No GPU quota was consumed by these code changes. No 30k training was submitted. 
 - It mirrors BIMCraft's pinned beam geometry rules to check row spacing from beam width, cover, stirrup and main-bar diameters; uniform stirrup station count and maximum pitch; straight bar cut lengths; and rectangular stirrup perimeter length. The output only proposes BIMCraft's reinforce command. It never calculates member resistance or authorizes/execut es a native mutation.
 - Every external bar mark must map once to a BBS row and native reinforcement layer. Segmented support/span bars, cantilevers, bent/hooked bars, distribution/skin reinforcement, non-uniform end stirrups and all non-beam members are rejected by this first compiler.
 - The proposal requires native reinforcement-detail creation plus read-only steel-list comparison and rollback on any mismatch. C# reinforce execution, actual BIMCraft live model extraction, installed GUI verification and save/close/reopen acceptance remain open.
+
+
+## Addendum — 31 December 2026, model-independent playbooks and 30k candidate checkpoint integrity
+
+This addendum records the implementation and exact CI evidence on PR #25 head `385541d0354ac7da009e5a9960d58c5007832595`. It supersedes the earlier statements in this handoff that the separate 30k candidate trainer mode and notebook did not exist. Re-fetch the live PR head and Actions before relying on this checkpoint.
+
+### Shared engineering rules are Next3D system resources, not student-model weights
+
+- Added `apps/NextAI.McpServer/EngineeringPlaybookCatalog.cs` and read-only MCP tool `nextai.get_engineering_playbook`.
+- The tool supports `architecture`, `structural`, `electrical`, `plumbing`, `hvac_mep`, `mechanical` and `all`.
+- It supplies the installed versioned cross-discipline curriculum, structural planning curriculum, common operator contract, shared verification requirements, project-selected discipline code profiles and nested native-tool payload contracts.
+- The returned playbook explicitly declares `reasoning_mode_independent=true`, `requires_nextai_model_weights=false` and `external_model_download_required=false`.
+- The playbooks are embedded as application/MCP server resources. They are not model tensors, are not merged into external-model weights, and do not require a user to download the local Qwen3.5 NextAI student.
+- A supported external reasoning client must connect to the user's Next3D MCP server and call `nextai.get_engineering_playbook` for the task discipline. That call returns the same rules available to local reasoning. This is a live MCP tool path, not a claim that arbitrary external models can access a user's local app without a connection.
+- Structural responsibility remains separated: Next3D/local NextAI identifies source context, prepares a structured external calculation request and validates result completeness/provenance; the selected external calculation model performs numerical design; an independent qualified engineer reviews. NextAI does not perform or self-approve the numerical structural design.
+- The playbook tool is read-only guidance. It does not grant native execution authority, approve a calculation, transmit project data, or mutate a drawing. The active host's live schemas, local approval and native read-back gates remain mandatory.
+- Added `tests/nextai/test_nextai_shared_engineering_playbook.py` and a real Windows MCP stdio smoke call. The smoke initializes as an external reasoning client, calls the structural playbook and checks the model-independent, external-calculation and local-approval boundaries.
+
+### Separate 30,000-step candidate trainer and 20k/10k checkpoint handoff
+
+- The candidate mode is distinct from `--phase3-planning` and the original native-execution `--phase3` mode. The active Phase 3 planning budget remains exactly 6,000 additional steps. No change was made to that guard.
+- The candidate plan remains 30,000 additional updates from the verified Phase 2 final adapter (Phase 1 6,000 + Phase 2 10,000 = 16,000 prior cumulative; candidate final cumulative target = 46,000).
+- The candidate-specific step gate enforces a 100-update T4 throughput pilot, a first window targeting absolute Trainer `global_step=20,000`, and a second continuation targeting absolute `global_step=30,000`. The second window is not a fresh 10,000-step run. The gate also supports resuming an interrupted first or second window to its same absolute target; it rejects a checkpoint at/after 30,000.
+- Added a write-once checkpoint receipt and SHA-256 sidecar. The receipt binds the exact global step, source candidate manifest hash, prepared SFT manifest hash, candidate profile hash, and SHA-256 of each checkpoint file. Required state includes Trainer state, optimizer, scheduler, RNG, adapter config and adapter weights. A deterministic checkpoint-tree digest binds the complete file inventory.
+- Before Trainer restores a 30k checkpoint, the trainer rechecks the receipt sidecar, dataset/profile lineage, exact step, file inventory and every file hash. Changing optimizer, scheduler, RNG or adapter bytes blocks continuation.
+- Candidate checkpoint callbacks write receipts for saved checkpoints; the final candidate result includes the checkpoint receipt and final adapter config/weight fingerprint. This is code and test evidence; no real Kaggle 20,000-step checkpoint has yet been produced.
+- Added tests for changed optimizer/adapter/RNG bytes, incorrect dataset/profile lineage, missing scheduler/adapter state, exact 20k+10k total and allowed interrupted-window resumes.
+
+### Separate Kaggle notebooks
+
+- Added a separate CPU-only, private preflight notebook: `training/nextai/kaggle-operator-phase3-30000/nextai_phase3_30000_preflight.ipynb`. Its metadata has `enable_gpu=false`. It pins trainer/validator code to immutable commit `14bab8fcfe775535fdb7735ccf10757134e21564`.
+- The CPU preflight verifies the unchanged 6k guard, candidate 30k/20k+10k plan, distinct source/SFT dataset roots, source and SFT write-once manifests and sidecars, exact 15,000/3,915 coverage and 12,000/1,500/1,500 splits, source rights/reviewer evidence, source/SFT hashes, all image bytes, family coverage, and the Phase 2 adapter/result/config provenance. It does not load model weights or CUDA, create an optimizer, submit a Kaggle kernel, or start training. Its receipt always keeps `training_submission_allowed=false`, `kernel_push_attempted=false` and `gpu_training_started=false`.
+- The separate GPU/T4 notebook remains `training/nextai/kaggle-operator-phase3-30000-candidate/nextai_phase3_30000_candidate.ipynb`. Its default is `TRAINING_STAGE="preflight"` and `TRAINING_APPROVED=False`; it has explicit throughput-pilot, first-window and second-window stages. It now verifies checkpoint-tree receipts before resume and after training, and is pinned to the receipt-aware trainer source commit above.
+- The candidate source and SFT package are not yet assembled and published, so neither notebook should be treated as training-ready. No Kaggle dataset IDs have been invented or attached.
+
+### Preserve the existing 6,000-step Kaggle guard
+
+- The original 6k Phase 3 Kaggle preflight failed after `train_nextai.py` changed for the separate 30k mode: its old immutable source pin still pointed to an older trainer byte stream. This was a source pin issue, not a reason to loosen the 6k budget.
+- Compared all 21 files checked by the 6k Kaggle preflight between immutable commit `14bab8fcfe775535fdb7735ccf10757134e21564` and the updated branch. The 21 pinned files were byte-identical; changes after that commit were the new notebooks, tests and workflow filters.
+- Updated the 6k notebook `SOURCE_COMMIT` and its regression-test expectation to `14bab8fcfe775535fdb7735ccf10757134e21564`. The active 6k budget remains `planned_additional_steps=6000`, with its 22,000 cumulative target after the verified 16,000-step Phase 1/Phase 2 lineage.
+
+### Exact CI evidence at PR head `385541d...`
+
+- Planning-supervision and trainer curriculum run [52918081251](https://github.com/28royalpapi/Next3D/actions/runs/52918081251): **PASS**, job `163831361444`. This includes the 30k checkpoint-integrity tests and the CPU-only / GPU notebook tests. The 30k training-mode group ran 17 tests; the candidate notebook group ran 9 tests; both reported `OK`.
+- Native connector run [52918081283](https://github.com/28royalpapi/Next3D/actions/runs/52918081283): **PASS**, both jobs completed successfully:
+  - Windows desktop, MCP server, external structural playbook smoke, AutoCAD and Revit adapter version builds: job `163831397970`.
+  - Typed host handoff and FreeCAD adapter syntax: job `163831397325`.
+- The Windows log explicitly reported `NEXTAI_EXTERNAL_REASONER_SHARED_STRUCTURAL_PLAYBOOK=PASS`. Desktop/MCP, AutoCAD and Revit builds succeeded. Nullable-reference compiler warnings remain; they are not build failures.
+- Live UI capture contract run [52918081336](https://github.com/28royalpapi/Next3D/actions/runs/52918081336): **PASS**.
+- BIMpedia Clinic source audit [52918081244](https://github.com/28royalpapi/Next3D/actions/runs/52918081244), buildingSMART Duplex source audit [52918081721](https://github.com/28royalpapi/Next3D/actions/runs/52918081721), and VTT BIM4LCA archive index [52918081256](https://github.com/28royalpapi/Next3D/actions/runs/52918081256): **PASS**. These are source audit/archive receipts, not admission of new positive training records or complete MEP bundles.
+- Kaggle no-submit preflight [52918081249](https://github.com/28royalpapi/Next3D/actions/runs/52918081249): workflow **PASS**, but its actual receipt is **BLOCKED**. Kaggle authentication passed; the existing 6k Phase 3 dataset was not found in the authenticated private dataset list and was not verified/downloaded. The receipt kept `training_submission_allowed=false`, `training_kernel_push_attempted=false` and `gpu_training_started=false`.
+- These CI runs do not constitute installed-host drawing acceptance. AutoCAD, Revit, FreeCAD and BIMCraft real create/edit/undo/save/close/reopen and read-back acceptance remains separate.
+
+### Remaining hard blockers — do not mark complete
+
+1. Assemble the actual 15,000 individually reviewed candidate records and 3,915 source reference groups, with fully verified rights, reviewer evidence, host pairing, original drawings and image assets. The quota counts are not populated data.
+2. Build the immutable candidate source manifest and SFT package, run the CPU-only notebook against both published private datasets and obtain a complete verified input receipt. Neither candidate dataset is currently published/attached.
+3. The existing 6k private Kaggle planning dataset is also still missing from the authenticated private dataset list. The successful preflight workflow is not a PASS dataset receipt.
+4. Run a real image-conditioned T4 throughput pilot only after the dataset/lineage preflight and separate authorization. No GPU quota was consumed by this work.
+5. Produce a real 20,000-step checkpoint bundle with its optimizer/scheduler/RNG/adapter receipt, and then prove the 30,000 absolute-step continuation from that exact bundle. Tests currently validate the receipt mechanism with fixtures; there is no real 20k/30k training checkpoint yet.
+6. Complete actual structural reinforcement creation in native applications from a validated external calculation result, followed by detailed native read-back, rollback/failure testing and save/close/reopen acceptance. Current BIMCraft work is still a constrained proposal/detail/read-back foundation, not full rebar creation acceptance.
+7. Continue real four-host GUI acceptance. CI compilation, MCP stdio smoke and Python syntax tests are not native CAD/BIM drawing acceptance.
+
+Current PR #25 remains open and draft. This addendum records code/CI progress only; it does not authorize Kaggle submission, change the active 6k budget, claim a candidate dataset PASS, or claim installed-host acceptance.
