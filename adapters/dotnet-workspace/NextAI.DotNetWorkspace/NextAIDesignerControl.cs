@@ -3494,32 +3494,47 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 .Any(token => identity.Contains(token));
         }
 
+        bool IsConfirmedExceptionFor(JsonElement requestedRoom, string roomId, string roomName)
+        {
+            if (requestedRoom.ValueKind != JsonValueKind.Object) return false;
+            string requestedId = requestedRoom.TryGetProperty("id", out JsonElement idNode) &&
+                idNode.ValueKind == JsonValueKind.String ? idNode.GetString()?.Trim() ?? "" : "";
+            string requestedName = requestedRoom.TryGetProperty("name", out JsonElement nameNode) &&
+                nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString()?.Trim() ?? "" : "";
+            bool matches = (!string.IsNullOrWhiteSpace(requestedId) &&
+                requestedId.Equals(roomId, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrWhiteSpace(requestedName) &&
+                requestedName.Equals(roomName, StringComparison.OrdinalIgnoreCase));
+            if (!matches || !requestedRoom.TryGetProperty("window_exception", out JsonElement exception) ||
+                exception.ValueKind != JsonValueKind.Object)
+                return false;
+            bool approved = exception.TryGetProperty("explicit_user_approval", out JsonElement approval) &&
+                approval.ValueKind == JsonValueKind.True;
+            string reason = exception.TryGetProperty("reason", out JsonElement reasonNode) &&
+                reasonNode.ValueKind == JsonValueKind.String ? reasonNode.GetString()?.Trim() ?? "" : "";
+            string basis = exception.TryGetProperty("ventilation_or_daylight_basis_reference", out JsonElement basisNode) &&
+                basisNode.ValueKind == JsonValueKind.String ? basisNode.GetString()?.Trim() ?? "" : "";
+            return approved && reason.Length >= 8 && basis.Length >= 3;
+        }
+
         bool HasConfirmedWindowException(string roomId, string roomName)
         {
-            if (!_brief.TryGetValue("room_program", out JsonElement program) ||
-                program.ValueKind != JsonValueKind.Array)
-                return false;
-            foreach (JsonElement requestedRoom in program.EnumerateArray())
+            if (_brief.TryGetValue("room_program", out JsonElement program) &&
+                program.ValueKind == JsonValueKind.Array &&
+                program.EnumerateArray().Any(item => IsConfirmedExceptionFor(item, roomId, roomName)))
+                return true;
+
+            if (_brief.TryGetValue("level_room_programs", out JsonElement levels) &&
+                levels.ValueKind == JsonValueKind.Array)
             {
-                if (requestedRoom.ValueKind != JsonValueKind.Object) continue;
-                string requestedId = requestedRoom.TryGetProperty("id", out JsonElement idNode) &&
-                    idNode.ValueKind == JsonValueKind.String ? idNode.GetString()?.Trim() ?? "" : "";
-                string requestedName = requestedRoom.TryGetProperty("name", out JsonElement nameNode) &&
-                    nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString()?.Trim() ?? "" : "";
-                bool matches = (!string.IsNullOrWhiteSpace(requestedId) &&
-                    requestedId.Equals(roomId, StringComparison.OrdinalIgnoreCase)) ||
-                    (!string.IsNullOrWhiteSpace(requestedName) &&
-                    requestedName.Equals(roomName, StringComparison.OrdinalIgnoreCase));
-                if (!matches || !requestedRoom.TryGetProperty("window_exception", out JsonElement exception) ||
-                    exception.ValueKind != JsonValueKind.Object)
-                    continue;
-                bool approved = exception.TryGetProperty("explicit_user_approval", out JsonElement approval) &&
-                    approval.ValueKind == JsonValueKind.True;
-                string reason = exception.TryGetProperty("reason", out JsonElement reasonNode) &&
-                    reasonNode.ValueKind == JsonValueKind.String ? reasonNode.GetString()?.Trim() ?? "" : "";
-                string basis = exception.TryGetProperty("ventilation_or_daylight_basis_reference", out JsonElement basisNode) &&
-                    basisNode.ValueKind == JsonValueKind.String ? basisNode.GetString()?.Trim() ?? "" : "";
-                return approved && reason.Length >= 8 && basis.Length >= 3;
+                foreach (JsonElement level in levels.EnumerateArray())
+                {
+                    if (!level.TryGetProperty("rooms", out JsonElement levelRooms) ||
+                        levelRooms.ValueKind != JsonValueKind.Array)
+                        continue;
+                    if (levelRooms.EnumerateArray().Any(item => IsConfirmedExceptionFor(item, roomId, roomName)))
+                        return true;
+                }
             }
             return false;
         }
