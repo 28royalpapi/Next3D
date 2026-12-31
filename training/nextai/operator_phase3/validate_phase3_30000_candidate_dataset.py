@@ -229,24 +229,115 @@ def _validate_opening_inventory(record: dict[str, Any]) -> set[str]:
     return opening_types
 
 
+def _validate_architectural_topology(record: dict[str, Any]) -> set[str]:
+    rid = record["record_id"]
+    payload = record["family_payload"]
+    rooms = payload.get("rooms")
+    walls = payload.get("walls")
+    openings = payload.get("openings")
+    if not isinstance(rooms, list) or not rooms:
+        _fail(rid + ": architectural topology requires a source-backed room inventory")
+    if not isinstance(walls, list) or not walls:
+        _fail(rid + ": architectural topology requires a source-backed wall inventory")
+    if not isinstance(openings, list) or not openings:
+        _fail(rid + ": architectural topology requires a source-backed opening inventory")
+
+    room_by_id: dict[str, dict[str, Any]] = {}
+    for room in rooms:
+        room_id = str(room.get("room_id") or "")
+        if not room_id or room_id in room_by_id:
+            _fail(rid + ": room IDs must be present and unique")
+        for key in ("level_id", "source_sheet_id", "source_location", "room_use"):
+            if not room.get(key):
+                _fail(rid + ": source-backed room is missing " + key)
+        room_by_id[room_id] = room
+
+    wall_by_id: dict[str, dict[str, Any]] = {}
+    derived_adjacency: dict[str, set[str]] = {room_id: set() for room_id in room_by_id}
+    for wall in walls:
+        wall_id = str(wall.get("wall_id") or "")
+        if not wall_id or wall_id in wall_by_id:
+            _fail(rid + ": wall IDs must be present and unique")
+        for key in ("level_id", "source_sheet_id", "source_location", "wall_kind"):
+            if not wall.get(key):
+                _fail(rid + ": source-backed wall is missing " + key)
+        if wall["wall_kind"] not in {"internal", "external", "party", "retaining_or_site"}:
+            _fail(rid + ": unsupported wall_kind in architectural topology")
+        room_a = wall.get("room_a_id")
+        room_b = wall.get("room_b_id")
+        if room_a not in room_by_id or (room_b is not None and room_b not in room_by_id):
+            _fail(rid + ": wall room relationship must reference existing room IDs")
+        if room_a == room_b:
+            _fail(rid + ": a wall cannot have the same room on both sides")
+        if wall["wall_kind"] == "internal" and room_b is None:
+            _fail(rid + ": an internal wall must separate two identified rooms")
+        if wall["wall_kind"] in {"external", "party"} and room_b is not None:
+            _fail(rid + ": external/party wall must identify the outside/adjacent property separately, not as an internal room")
+        if room_b is not None:
+            derived_adjacency[room_a].add(room_b)
+            derived_adjacency[room_b].add(room_a)
+        wall_by_id[wall_id] = wall
+
+    for room_id, room in room_by_id.items():
+        declared = room.get("adjacent_room_ids")
+        if not isinstance(declared, list) or len(declared) != len(set(declared)):
+            _fail(rid + ": every room must declare a unique adjacent_room_ids list")
+        if set(declared) != derived_adjacency[room_id]:
+            _fail(rid + ": room adjacency does not match the source-backed wall topology for " + room_id)
+
+    for opening in openings:
+        opening_id = opening["element_id"]
+        host_id = opening["wall_host_id"]
+        wall = wall_by_id.get(host_id)
+        if wall is None:
+            _fail(rid + ": opening " + opening_id + " references a wall host absent from the wall inventory")
+        if opening.get("level_id") != wall["level_id"]:
+            _fail(rid + ": opening " + opening_id + " level differs from its wall host")
+        adjacent = opening.get("adjacent_room_ids")
+        if not isinstance(adjacent, list) or len(adjacent) != len(set(adjacent)):
+            _fail(rid + ": opening " + opening_id + " must declare unique adjacent_room_ids")
+        expected_adjacent = {wall["room_a_id"]}
+        if wall.get("room_b_id") is not None:
+            expected_adjacent.add(wall["room_b_id"])
+        if set(adjacent) != expected_adjacent:
+            _fail(rid + ": opening " + opening_id + " room adjacency does not match its host wall")
+        if opening["opening_type"] == "door" and len(expected_adjacent) not in {1, 2}:
+            _fail(rid + ": door opening must connect a room to another room or the exterior")
+        if opening["opening_type"] == "window" and wall["wall_kind"] == "internal" and len(expected_adjacent) != 2:
+            _fail(rid + ": internal glazed opening must preserve both adjacent room relationships")
+
+    return {"rooms", "walls", "hosted_openings", "door_window_topology"}
+
+
 def _validate_architectural_edits(record: dict[str, Any]) -> set[str]:
     tasks = record["family_payload"].get("edit_intents")
     if not isinstance(tasks, list) or not tasks:
         _fail(record["record_id"] + ": architectural edit record needs edit_intents")
     ids: set[str] = set()
     operations: set[str] = set()
+    payload = record["family_payload"]
+    known_ids = {room["room_id"] for room in payload.get("rooms", [])}
+    known_ids.update(wall["wall_id"] for wall in payload.get("walls", []))
+    known_ids.update(opening["element_id"] for opening in payload.get("openings", []))
+    opening_by_id = {opening["element_id"]: opening for opening in payload.get("openings", [])}
     for task in tasks:
         target = str(task.get("target_element_id") or "")
         if not target or target in ids:
             _fail(record["record_id"] + ": each edit target must have a unique existing native element ID")
+        if target not in known_ids:
+            _fail(record["record_id"] + ": edit target does not exist in the source room/wall/opening inventory")
         ids.add(target)
         kind = task.get("operation")
         if kind not in {"resize_existing_window", "move_existing_door", "resize_existing_door", "move_existing_window"}:
             _fail(record["record_id"] + ": unsupported or ambiguous architectural edit operation")
         if kind.endswith("window") and task.get("target_category") != "window":
             _fail(record["record_id"] + ": window edit target must be a native window")
+        if kind.endswith("window") and opening_by_id.get(target, {}).get("opening_type") != "window":
+            _fail(record["record_id"] + ": window edit must target an existing source-classified window opening")
         if kind.endswith("door") and task.get("target_category") != "door":
             _fail(record["record_id"] + ": door edit target must be a native door")
+        if kind.endswith("door") and opening_by_id.get(target, {}).get("opening_type") != "door":
+            _fail(record["record_id"] + ": door edit must target an existing source-classified door opening")
         operations.add(kind)
         if not task.get("before_state_sha256") or not task.get("source_location"):
             _fail(record["record_id"] + ": architectural edit must bind existing before-state and source location")
@@ -432,9 +523,9 @@ def _validate_family_payload(record: dict[str, Any]) -> set[str]:
     payload = record["family_payload"]
     coverage: set[str] = set()
     if family == "architectural_building":
-        coverage = _validate_opening_inventory(record)
+        coverage = _validate_opening_inventory(record) | _validate_architectural_topology(record)
     elif family == "architectural_edit_building":
-        coverage = _validate_opening_inventory(record) | _validate_architectural_edits(record)
+        coverage = _validate_opening_inventory(record) | _validate_architectural_topology(record) | _validate_architectural_edits(record)
     elif family == "electrical_building":
         coverage = _validate_system_graph(record, ELECTRICAL_COVERAGE, "electrical")
     elif family == "plumbing_building":
