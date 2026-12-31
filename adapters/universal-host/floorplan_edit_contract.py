@@ -41,15 +41,19 @@ class FloorPlanEditError(ValueError):
     """Raised when a proposed edit is unsafe, stale or invalid."""
 
 
-def canonical_sha256(value: Any) -> str:
-    payload = json.dumps(
+def canonical_json(value: Any) -> str:
+    """Serialize a JSON value with the exact cross-host edit-contract canonical form."""
+    return json.dumps(
         value,
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,
         allow_nan=False,
-    ).encode("utf-8")
-    return hashlib.sha256(payload).hexdigest()
+    )
+
+
+def canonical_sha256(value: Any) -> str:
+    return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 
 
 def _finite_number(value: Any, label: str) -> float:
@@ -300,8 +304,10 @@ def preview_floorplan_edit(
     except FloorPlanError as exc:
         raise FloorPlanEditError("Edited floor plan violates wall, room, opening or adjacency constraints: " + str(exc)) from exc
 
-    before_hash = canonical_sha256(current_plan)
-    after_hash = canonical_sha256(validated)
+    before_plan_json = canonical_json(current_plan)
+    after_plan_json = canonical_json(validated)
+    before_hash = hashlib.sha256(before_plan_json.encode("utf-8")).hexdigest()
+    after_hash = hashlib.sha256(after_plan_json.encode("utf-8")).hexdigest()
     affected_room_ids = sorted({
         str(receipt[key])
         for receipt in operation_receipts
@@ -328,6 +334,8 @@ def preview_floorplan_edit(
         "base_revision_sha256": actual_revision,
         "before_plan_sha256": before_hash,
         "after_plan_sha256": after_hash,
+        "before_plan_canonical_json": before_plan_json,
+        "after_plan_canonical_json": after_plan_json,
         "native_apply_permitted": False,
         "requires_explicit_user_approval": True,
         "operations": operation_receipts,
@@ -362,6 +370,8 @@ def authorize_floorplan_edit(
         "base_revision_sha256": preview["base_revision_sha256"],
         "before_plan_sha256": preview["before_plan_sha256"],
         "after_plan_sha256": preview["after_plan_sha256"],
+        "before_plan_canonical_json": preview["before_plan_canonical_json"],
+        "after_plan_canonical_json": preview["after_plan_canonical_json"],
         "explicit_user_approval": True,
     }
     return {

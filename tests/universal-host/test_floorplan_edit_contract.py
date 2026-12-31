@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import unittest
 
 from floorplan_edit_contract import (
@@ -74,6 +75,14 @@ class FloorPlanEditContractTests(unittest.TestCase):
         self.assertEqual(right["rect"]["x_mm"],6250)
         self.assertEqual(right["rect"]["width_mm"],5750)
         self.assertEqual(len(preview["wall_segments"]),7)
+        self.assertEqual(
+            hashlib.sha256(preview["before_plan_canonical_json"].encode("utf-8")).hexdigest(),
+            preview["before_plan_sha256"],
+        )
+        self.assertEqual(
+            hashlib.sha256(preview["after_plan_canonical_json"].encode("utf-8")).hexdigest(),
+            preview["after_plan_sha256"],
+        )
 
     def test_invalid_resize_or_opening_collision_is_rejected(self):
         with self.assertRaisesRegex(FloorPlanEditError,"minimum edge"):
@@ -112,6 +121,12 @@ class FloorPlanEditContractTests(unittest.TestCase):
             active_document_id=self.document_id,current_revision_sha256=self.revision)
         self.assertTrue(permit["native_apply_permitted"])
         self.assertTrue(permit["transaction_required"])
+        self.assertEqual(permit["before_plan_canonical_json"], preview["before_plan_canonical_json"])
+        self.assertEqual(permit["after_plan_canonical_json"], preview["after_plan_canonical_json"])
+        payload = {key: value for key, value in permit.items() if key not in {
+            "permit_sha256", "native_apply_permitted", "single_use", "transaction_required"
+        }}
+        self.assertEqual(permit["permit_sha256"], canonical_sha256(payload))
 
     def test_committed_native_receipt_must_match_approved_base_and_new_revision(self):
         preview=self._preview([{"type":"move_room","room_id":"living","x_mm":0,"y_mm":200}])
