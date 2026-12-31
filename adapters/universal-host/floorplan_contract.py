@@ -193,7 +193,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "min_area_m2": area_fields["min_area_m2"],
             "max_area_m2": area_fields["max_area_m2"],
             "area_m2": layout_area_m2,
-            "area_label_text": f"{name}\n{layout_area_m2:.2f} m²",
+            "area_label_text": f"{name} — {layout_area_m2:.2f} m²",
             "area_measurement_basis": "rectangular_room_space_allocation_area",
             "native_net_room_area_m2": None,
             "native_net_area_status": "pending_host_room_geometry_readback",

@@ -460,7 +460,7 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "actual_aspect_ratio": round(rect.width_mm / rect.depth_mm, 4),
             **({
                 "area_annotation": {
-                    "text": f"{item['name']}\\n{layout_area:.2f} m²",
+                    "text": f"{item['name']} — {layout_area:.2f} m²",
                     "area_value_m2": layout_area,
                     "area_measurement_basis": "rectangular_space_allocation_area",
                     "measurement_status": "layout_area_estimate",

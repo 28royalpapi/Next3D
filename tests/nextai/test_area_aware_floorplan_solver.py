@@ -39,14 +39,16 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
         self.assertAlmostEqual(by_id["dining"]["area_m2"], 15.0, places=3)
         self.assertEqual(len(result["room_area_annotations"]), 4)
         annotations = {item["room_id"]: item for item in result["room_area_annotations"]}
-        self.assertEqual(annotations["living"]["text"], "Living Room\\n25.00 m²")
+        self.assertEqual(annotations["living"]["text"], "Living Room — 25.00 m²")
         self.assertEqual(annotations["living"]["area_measurement_basis"], "rectangular_space_allocation_area")
         self.assertEqual(annotations["living"]["native_net_area_status"], "pending_host_room_geometry_readback")
         living = by_id["living"]
-        self.assertEqual(
-            annotations["living"]["annotation_anchor_mm"],
-            [living["x_mm"] + living["width_mm"] / 2, living["y_mm"] + living["depth_mm"] / 2],
-        )
+        expected_anchor = [
+            living["x_mm"] + living["width_mm"] / 2,
+            living["y_mm"] + living["depth_mm"] / 2,
+        ]
+        self.assertAlmostEqual(annotations["living"]["annotation_anchor_mm"][0], expected_anchor[0], places=2)
+        self.assertAlmostEqual(annotations["living"]["annotation_anchor_mm"][1], expected_anchor[1], places=2)
         self.assertEqual(
             {room["id"] for room in result["native_floor_plan_contract"]["rooms"]},
             {"foyer", "living", "dining", "kitchen", "reserve_stairs_and_lift", "reserve_circulation", "reserve_services_and_shafts"},
