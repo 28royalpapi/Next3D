@@ -125,6 +125,7 @@ def transmission_receipt_fixture(request: dict, result: dict) -> dict:
             "sent_at": "2026-12-30T10:01:00Z",
             "received_at": "2026-12-30T10:05:00Z",
             "provider_response_sha256": result["provider_run"]["response_sha256"],
+            "normalized_result_sha256": canonical_sha(result),
         },
         "native_mutation_permitted": False,
         "local_numerical_design_performed": False,
@@ -600,6 +601,11 @@ class StructuralCalculationResultTests(unittest.TestCase):
         receipt = transmission_receipt_fixture(request, result)
         receipt["transmission"]["provider_response_sha256"] = sha("different-response")
         with self.assertRaisesRegex(ValueError, "response hash does not match"):
+            validate_structural_calculation_result(result, request, receipt)
+
+        receipt = transmission_receipt_fixture(request, result)
+        result["provider_run"]["model_version"] = "tampered-after-receipt"
+        with self.assertRaisesRegex(ValueError, "normalized-result hash does not match"):
             validate_structural_calculation_result(result, request, receipt)
 
     def test_transmission_receipt_requires_authorization_before_send_and_response_after_send(self):
