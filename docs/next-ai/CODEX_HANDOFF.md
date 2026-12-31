@@ -1460,3 +1460,11 @@ Implementation checkpoint: `ce6a630e20b02f4c63ed2034bd8306654e160810` on `nextai
 8. No four-host live GUI acceptance has been captured. Do not mark MEP complete, promote these geometry-only hosts to connected-system status, or treat source tests as construction/design approval.
 
 Next MEP implementation: complete native route/fitting readback in Revit under an installed host, then implement equivalent host-native obstruction/opening inspection and branch/network evidence in FreeCAD, AutoCAD and BIMCraft. Preserve explicit approval, rollback, exact document/session binding and fail-closed receipts.
+
+
+### Follow-up MEP test-fixture corrections — current checkpoint
+
+- After the preceding handoff entry, corrected the non-tee fitting test to use a valid two-branch union topology, so the test reaches the intended unsupported-native-fitting guard instead of failing earlier on an invalid degree-three union.
+- Corrected the closed-network audit fixture to include the receipt-bound native route element in its fresh connector inventory. The production audit's requirement that every receipt-bound element appear in the fresh catalogue remains unchanged.
+- Latest code/test head: `f013a965c551339bcd789a37c4dafab9e0231825`.
+- Exact-head native connector workflow [53025368601](https://github.com/28royalpapi/Next3D/actions/runs/53025368601) is **in progress**; planning-supervision [53025368572](https://github.com/28royalpapi/Next3D/actions/runs/53025368572) is **pending**; Kaggle no-submit preflight [53025368664](https://github.com/28royalpapi/Next3D/actions/runs/53025368664) is **in progress**. The prior exact-head connector run [53025310971](https://github.com/28royalpapi/Next3D/actions/runs/53025310971) failed on the two fixture issues just corrected and is not a pass. Recheck the current runs before reporting green.
