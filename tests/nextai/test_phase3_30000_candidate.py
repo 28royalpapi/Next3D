@@ -177,7 +177,8 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
         self.assertTrue(candidate["candidate_specific_sft_builder_for_all_11_task_families"].startswith("IMPLEMENTED_SEPARATE_MULTIMODAL_BUILDER"))
         self.assertTrue(candidate["candidate_specific_sft_builder_for_all_11_task_families"].startswith("IMPLEMENTED_SEPARATE_MULTIMODAL_BUILDER"))
         self.assertEqual(candidate["external_result_to_host_specific_structural_detail_action_plan_training"], "PLAN_SCHEMA_AND_VALIDATOR_IMPLEMENTED; LIVE_HOST_TOOL_MAPPINGS_AND_SFT_NOT_CONNECTED")
-        self.assertTrue(candidate["candidate_kaggle_notebook_and_resume_receipt"].startswith("NOT_YET_IMPLEMENTED"))
+        self.assertTrue(candidate["candidate_kaggle_notebook_and_resume_receipt"].startswith("IMPLEMENTED_SEPARATE_CANDIDATE_NOTEBOOK"))
+        self.assertIn("DATASET_PUBLICATION_AND_GPU_LAUNCH_STILL_BLOCKED", candidate["candidate_kaggle_notebook_and_resume_receipt"])
         self.assertEqual(candidate["reviewed_source_records_and_images"], "NOT_YET_ASSEMBLED")
         self.assertIn("does not prove mathematical engineering correctness", readiness["evidence_boundary"][0])
 

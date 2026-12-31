@@ -557,7 +557,7 @@
       "candidate_specific_dataset_validator": "IMPLEMENTED_RECORD_SCHEMA_AND_FAIL_CLOSED_IMMUTABLE_MANIFEST_VALIDATOR; FULL_15000_RECORD_CORPUS_NOT_ASSEMBLED",
       "candidate_specific_sft_builder_for_all_11_task_families": "IMPLEMENTED_SEPARATE_MULTIMODAL_BUILDER_AND_IMMUTABLE_MANIFEST; FULL_15K_SOURCE_CORPUS_REQUIRED_FOR_OUTPUT",
       "external_result_to_host_specific_structural_detail_action_plan_training": "PLAN_SCHEMA_AND_VALIDATOR_IMPLEMENTED; LIVE_HOST_TOOL_MAPPINGS_AND_SFT_NOT_CONNECTED",
-      "candidate_kaggle_notebook_and_resume_receipt": "NOT_YET_IMPLEMENTED",
+      "candidate_kaggle_notebook_and_resume_receipt": "IMPLEMENTED_SEPARATE_CANDIDATE_NOTEBOOK_AND_20K_PLUS_10K_CHECKPOINT_RESUME_CONTRACT; DATASET_PUBLICATION_AND_GPU_LAUNCH_STILL_BLOCKED",
       "reviewed_source_records_and_images": "NOT_YET_ASSEMBLED",
       "multi_discipline_code_basis_contract": "SCHEMA_REGISTRY_VALIDATOR_AND_11_FAMILY_SFT_CONTEXT_INTEGRATION_IMPLEMENTED",
       "engineering_discipline_code_basis_contract": "SCHEMA_REGISTRY_VALIDATOR_AND_CURRICULUM_IMPLEMENTED; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",

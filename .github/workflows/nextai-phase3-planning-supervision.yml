@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "training/nextai/train_nextai.py"
+      - "training/nextai/kaggle-operator-phase3-30000-candidate/**"
       - "training/nextai/operator_phase3/**"
       - "training/nextai/operator_phase2/operator_step_curriculum.v1.json"
       - "tests/nextai/test_phase3_action_plan_dataset.py"
@@ -13,6 +14,8 @@ on:
       - "tests/nextai/test_phase3_30000_candidate_contract.py"
       - "tests/nextai/test_phase3_30000_candidate_dataset.py"
       - "tests/nextai/test_phase3_30000_candidate_sft.py"
+      - "tests/nextai/test_phase3_30000_training_mode.py"
+      - "tests/nextai/test_phase3_30000_candidate_notebook.py"
       - "tests/nextai/test_engineering_discipline_code_basis.py"
       - "tests/nextai/test_phase3_structural_native_drawing_plan.py"
       - "tests/nextai/test_phase3_cross_discipline_drawing_curriculum.py"
@@ -23,6 +26,7 @@ on:
       - nextai-phase3-action-planning-20261228
     paths:
       - "training/nextai/train_nextai.py"
+      - "training/nextai/kaggle-operator-phase3-30000-candidate/**"
       - "training/nextai/operator_phase3/**"
       - "training/nextai/operator_phase2/operator_step_curriculum.v1.json"
       - "tests/nextai/test_phase3_action_plan_dataset.py"
@@ -32,6 +36,8 @@ on:
       - "tests/nextai/test_phase3_30000_candidate_contract.py"
       - "tests/nextai/test_phase3_30000_candidate_dataset.py"
       - "tests/nextai/test_phase3_30000_candidate_sft.py"
+      - "tests/nextai/test_phase3_30000_training_mode.py"
+      - "tests/nextai/test_phase3_30000_candidate_notebook.py"
       - "tests/nextai/test_engineering_discipline_code_basis.py"
       - "tests/nextai/test_phase3_structural_native_drawing_plan.py"
       - "tests/nextai/test_phase3_cross_discipline_drawing_curriculum.py"
@@ -113,6 +119,10 @@ jobs:
           python -m unittest discover \
             -s tests/nextai \
             -p "test_phase3_30000_training_mode.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_30000_candidate_notebook.py" \
             -v
           python -m unittest discover \
             -s tests/nextai \
