@@ -154,6 +154,15 @@ def validate_structural_calculation_request(
                 _fail(element_id + ": source sheet is absent from the paired image bundle")
             if evidence["drawing_id"] != image["drawing_id"] or evidence["image_sha256"] != image["sha256"]:
                 _fail(element_id + ": drawing/image SHA-256 does not match the paired source image")
+        if item["element_type"] in SLAB_TYPES:
+            slab_family = item.get("slab_system_type")
+            selection_basis = item.get("slab_system_selection_basis")
+            if slab_family not in {"solid", "flat", "waffle", "ribbed"}:
+                _fail(element_id + ": slab_system_type must be explicitly identified as solid, flat, waffle or ribbed.")
+            if selection_basis not in {"confirmed_from_source", "user_selected"}:
+                _fail(element_id + ": slab system is unresolved; ask the user to select the slab family or obtain source evidence.")
+            if selection_basis == "confirmed_from_source" and item["identification_status"] != "confirmed_from_source":
+                _fail(element_id + ": a source-derived slab family requires confirmed_from_source element identification.")
         elements[element_id] = item
 
     for item in request["element_inventory"]:
