@@ -62,6 +62,7 @@ jobs:
             training/nextai/operator_phase3/build_action_plan_dataset_manifest.py \
             training/nextai/operator_phase3/validate_structural_orchestration.py \
             training/nextai/operator_phase3/validate_structural_calculation_result.py \
+            training/nextai/operator_phase3/validate_structural_calculation_transmission.py \
             training/nextai/operator_phase3/validate_engineering_discipline_code_basis.py \
             training/nextai/operator_phase3/validate_structural_native_drawing_plan.py \
             training/nextai/operator_phase3/validate_phase3_30000_candidate_contract.py \
