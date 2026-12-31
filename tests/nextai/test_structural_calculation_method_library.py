@@ -320,7 +320,7 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
             row for row in pack["column_stability_rules"]["short_column_slenderness_limits"]
             if row["axis"] == "x"
         ]
-        with self.assertRaisesRegex(ValueError, "separate short/slender limits for both axes"):
+        with self.assertRaisesRegex(ValueError, "method-pack schema failed.*is too short"):
             self._validate_synthetic(pack)
 
     def test_column_method_must_require_bar_coordinates_and_tie_layout_outputs(self):
