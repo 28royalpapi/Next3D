@@ -258,7 +258,8 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
 
     def test_synthetic_fixture_passes_cross_reference_and_provenance_gate(self):
         receipt = self._validate_synthetic(self._synthetic_test_pack())
-        self.assertEqual(receipt["status"], "VERIFIED_METHOD_PACK")
+        self.assertEqual(receipt["status"], "TEST_ONLY_VALIDATION")
+        self.assertFalse(receipt["admission_eligible"])
         self.assertEqual(receipt["member_family"], "column")
         self.assertFalse(receipt["native_mutation_permitted"])
 
