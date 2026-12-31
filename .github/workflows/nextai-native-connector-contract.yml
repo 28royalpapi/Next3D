@@ -850,6 +850,7 @@ jobs:
             "nextai.structural_workflow_contract",
             "nextai.get_structural_member_design_route",
             "nextai.get_structural_calculation_method_library",
+            "nextai.classify_column_action_state",
             "nextai.classify_slab_panel_behaviour",
             "nextai.validate_structural_design_brief",
             "nextai.validate_structural_calculation_candidate",
@@ -859,7 +860,7 @@ jobs:
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 30 -or $missingTools.Count -gt 0) {
+          if ($tools.Count -ne 31 -or $missingTools.Count -gt 0) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
           }
 
@@ -874,15 +875,28 @@ jobs:
             (@{
               jsonrpc = "2.0"; id = 41; method = "tools/call"
               params = @{ name = "nextai.get_engineering_playbook"; arguments = @{ discipline = "structural" } }
+            } | ConvertTo-Json -Depth 30 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 42; method = "tools/call"
+              params = @{ name = "nextai.get_structural_calculation_method_library"; arguments = @{
+                code_profile_id = "uk-bs8110-legacy"; edition = "BS 8110-1:1997"; member_family = "column"
+              } }
             } | ConvertTo-Json -Depth 30 -Compress)
           )
           $playbookOutput = $playbookMessages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "Shared engineering playbook MCP call exited with code $LASTEXITCODE." }
           $playbookResponses = @($playbookOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($playbookResponses.Count -ne 2 -or $playbookResponses[1].id -ne 41 -or $playbookResponses[1].result.isError -eq $true) {
-            throw "External reasoning client could not retrieve the structural playbook."
+          if ($playbookResponses.Count -ne 3 -or $playbookResponses[1].id -ne 41 -or $playbookResponses[1].result.isError -eq $true -or
+              $playbookResponses[2].id -ne 42 -or $playbookResponses[2].result.isError -eq $true) {
+            throw "External reasoning client could not retrieve the structural playbook and exact-edition method-library status."
           }
           $structuralPlaybook = $playbookResponses[1].result.structuredContent
+          $columnMethodLibrary = $playbookResponses[2].result.structuredContent
+          if ($columnMethodLibrary.status -ne "no_verified_method_pack_installed" -or
+              $columnMethodLibrary.verified_method_pack_count -ne 0 -or
+              $columnMethodLibrary.code_verified_calculation_permitted -ne $false) {
+            throw "The empty BS 8110 method library did not fail closed."
+          }
           if ($structuralPlaybook.schema_version -ne "nextai.shared-engineering-playbook.v1" -or
               $structuralPlaybook.reasoning_mode_independent -ne $true -or
               $structuralPlaybook.requires_nextai_model_weights -ne $false -or
@@ -896,7 +910,87 @@ jobs:
           }
           Write-Host "NEXTAI_EXTERNAL_REASONER_SHARED_STRUCTURAL_PLAYBOOK=PASS"
 
-          # CI-only test fixture verifies the Next3D-owned classifier via the external MCP interface.
+          # Column action-state smoke: determine simultaneity from numerical
+          # solver rows at the same combination/section/station, never from
+          # diagram pixels or unrelated independent maxima.
+          $columnCodeBasis = @{
+            concrete_code_profile = "uk-bs8110-legacy"
+            standard_title = "BS 8110-1"
+            edition = "BS 8110-1:1997"
+            jurisdiction = "United Kingdom"
+            national_annex_id = ""
+            national_annex_edition = ""
+            legacy_use_justification = "CI synthetic test fixture only; not a project selection."
+            code_source_reference = "CI synthetic fixture only; no normative source relied upon."
+            code_source_sha256 = ("f" * 64)
+            profile_selected_by_user = $true
+          }
+          $columnCombinationSources = @(
+            @{ combination_id = "ULS-BIAX-CI"; concrete_code_profile = "uk-bs8110-legacy"; standard_title = "BS 8110-1"; edition = "BS 8110-1:1997"; national_annex_id = ""; national_annex_edition = ""; source_reference = "CI synthetic combination only"; source_sha256 = ("a" * 64) },
+            @{ combination_id = "ULS-X-CI"; concrete_code_profile = "uk-bs8110-legacy"; standard_title = "BS 8110-1"; edition = "BS 8110-1:1997"; national_annex_id = ""; national_annex_edition = ""; source_reference = "CI synthetic combination only"; source_sha256 = ("b" * 64) },
+            @{ combination_id = "ULS-Y-CI"; concrete_code_profile = "uk-bs8110-legacy"; standard_title = "BS 8110-1"; edition = "BS 8110-1:1997"; national_annex_id = ""; national_annex_edition = ""; source_reference = "CI synthetic combination only"; source_sha256 = ("c" * 64) }
+          )
+          $columnEnvelope = @{
+            schema_version = "nextai.column-action-envelope.v1"
+            member_id = "COL-CI-01"
+            native_element_id = "NATIVE-COL-CI-01"
+            project_code_basis = $columnCodeBasis
+            source_evidence = @{ drawing_sha256 = ("d" * 64); sheet_id = "S-STR-CI"; location = "Synthetic test grid A/1"; native_element_id = "NATIVE-COL-CI-01" }
+            analysis = @{ analysis_run_id = "ANALYSIS-CI-01"; solver_or_calculation_engine = "Synthetic CI result generator"; version = "test-only"; result_reference = "CI fixture; not design output"; result_sha256 = ("e" * 64) }
+            axis_convention = @{ coordinate_system = "member_local_principal_axes"; x_axis_definition = "Synthetic local X axis"; y_axis_definition = "Synthetic local Y axis"; positive_moment_convention = "Synthetic positive sign convention"; axial_force_sign_convention = "Synthetic compression sign convention" }
+            classification_tolerances = @{ n_ed_kN = 0.001; mx_ed_kNm = 0.001; my_ed_kNm = 0.001; basis = "Synthetic CI result resolution only; not a design threshold"; source_reference = "CI test fixture"; source_sha256 = ("1" * 64) }
+            load_combination_sources = $columnCombinationSources
+            action_records = @(
+              @{ combination_id = "ULS-BIAX-CI"; section_id = "COL-SEC-01"; station_id = "BASE"; position_mm = 0; n_ed_kN = 1000; mx_ed_kNm = 120; my_ed_kNm = 75 }
+            )
+          }
+          $columnBiaxialJson = ConvertTo-Json -InputObject $columnEnvelope -Depth 40 -Compress
+          $columnEnvelope.action_records = @(
+            @{ combination_id = "ULS-X-CI"; section_id = "COL-SEC-01"; station_id = "BASE"; position_mm = 0; n_ed_kN = 1000; mx_ed_kNm = 120; my_ed_kNm = 0 },
+            @{ combination_id = "ULS-Y-CI"; section_id = "COL-SEC-01"; station_id = "TOP"; position_mm = 3000; n_ed_kN = 900; mx_ed_kNm = 0; my_ed_kNm = 75 }
+          )
+          $columnSeparateAxesJson = ConvertTo-Json -InputObject $columnEnvelope -Depth 40 -Compress
+          $columnActionMessages = @(
+            (@{
+              jsonrpc = "2.0"; id = 60; method = "initialize"
+              params = @{ protocolVersion = "2025-11-25"; capabilities = @{}; clientInfo = @{ name = "nextai-column-action-state-smoke"; version = "1.0" } }
+            } | ConvertTo-Json -Depth 30 -Compress),
+            (@{ jsonrpc = "2.0"; method = "notifications/initialized" } | ConvertTo-Json -Depth 20 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 61; method = "tools/call"
+              params = @{ name = "nextai.classify_column_action_state"; arguments = @{ column_actions_json = $columnBiaxialJson } }
+            } | ConvertTo-Json -Depth 50 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 62; method = "tools/call"
+              params = @{ name = "nextai.classify_column_action_state"; arguments = @{ column_actions_json = $columnSeparateAxesJson } }
+            } | ConvertTo-Json -Depth 50 -Compress)
+          )
+          $columnActionOutput = $columnActionMessages | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "Column action-state classifier MCP smoke exited with code $LASTEXITCODE." }
+          $columnActionResponses = @($columnActionOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($columnActionResponses.Count -ne 3 -or $columnActionResponses[1].id -ne 61 -or
+              $columnActionResponses[2].id -ne 62 -or $columnActionResponses[1].result.isError -eq $true -or
+              $columnActionResponses[2].result.isError -eq $true) {
+            throw "Column action-state classifier did not return both expected classified envelopes."
+          }
+          $biaxialColumn = $columnActionResponses[1].result.structuredContent
+          $separateAxisColumn = $columnActionResponses[2].result.structuredContent
+          if ($biaxialColumn.status -ne "classified" -or
+              $biaxialColumn.action_classification -ne "biaxial" -or
+              $biaxialColumn.biaxial_interaction_required -ne $true -or
+              $biaxialColumn.physical_column_design_count -ne 1 -or
+              $biaxialColumn.reinforcement_sizing_permitted -ne $false -or
+              $biaxialColumn.selected_column_method_library.status -ne "no_verified_method_pack_installed") {
+            throw "Simultaneous NEd/MxEd/MyEd was not classified as one biaxial column without inventing reinforcement sizing."
+          }
+          if ($separateAxisColumn.action_classification -ne "separate_uniaxial_axes_across_combinations_or_stations" -or
+              $separateAxisColumn.biaxial_interaction_required -ne $false) {
+            throw "Separate X and Y action states were incorrectly classified as concurrent biaxial column loading."
+          }
+          Write-Host "NEXTAI_COLUMN_CONCURRENT_BIAXIAL_ACTION_CLASSIFICATION=PASS"
+          Write-Host "NEXTAI_COLUMN_SEPARATE_UNIAXIAL_ACTION_STATES=PASS"
+
+          # CI-only test fixture verifies the Next3D-owned classifier via the external MCP interface. the Next3D-owned classifier via the external MCP interface.
           $slabCodeMethod = @{
             method_id = "CI_ONLY_TWO_WAY_RATIO_FIXTURE"
             clause_reference = "CI fixture; no normative clause represented"

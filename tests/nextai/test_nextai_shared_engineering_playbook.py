@@ -169,6 +169,8 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         route = json.loads((PHASE3 / "structural_member_design_routes.v1.json").read_text(encoding="utf-8"))
         self.assertIn('name = "nextai.classify_column_action_state"', program)
         self.assertIn('"nextai.classify_column_action_state" => StructuralDesignContract.ClassifyColumnActionState', program)
+        self.assertIn("name = \"nextai.get_structural_calculation_method_library\"", program)
+        self.assertIn("GetStructuralCalculationMethodLibrary", program)
         self.assertIn("simultaneousBiaxialCount", contract)
         self.assertIn("combination/section/station", contract)
         self.assertIn("One physical column and one reinforcement cage", contract)
