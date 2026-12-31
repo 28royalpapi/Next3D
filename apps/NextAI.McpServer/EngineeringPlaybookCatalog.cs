@@ -221,7 +221,7 @@ internal static class EngineeringPlaybookCatalog
             verified_method_pack_count = matching.Count,
             method_packs = matching,
             code_verified_calculation_permitted = errors.Count == 0 && matching.Count > 0,
-            draft_external_reasoning_may_be_requested = errors.Count == 0,
+            external_calculation_submission_authorized = false,
             engineer_review_required = true,
             errors
         };

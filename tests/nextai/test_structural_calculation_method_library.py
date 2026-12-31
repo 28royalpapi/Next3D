@@ -77,5 +77,201 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
         )
 
 
+    def _synthetic_test_pack(self):
+        """Test-only pack fixture. It contains no real code formula or design factor."""
+        pack = {
+            "schema_version": "nextai.structural-calculation-method-pack.v1",
+            "method_pack_id": "test.only.pack.v1",
+            "admission_status": "verified",
+            "method_title": "TEST FIXTURE ONLY — NOT AN ENGINEERING METHOD",
+            "code_basis": {
+                "code_profile_id": "uk-bs8110-legacy",
+                "standard_title": "BS 8110-1",
+                "edition": "BS 8110-1:1997",
+                "jurisdiction": "United Kingdom",
+                "national_annex_id": None,
+                "national_annex_edition": None,
+                "project_authority_reference": "TEST FIXTURE ONLY",
+                "legacy_use_justification": "TEST FIXTURE ONLY — NOT A REAL PROJECT",
+            },
+            "member_family": "column",
+            "limit_states": ["TEST_ONLY"],
+            "source_documents": [{
+                "source_document_id": "SRC-TEST",
+                "document_role": "primary_standard",
+                "title": "Test bytes; not a code publication",
+                "edition": "BS 8110-1:1997",
+                "publisher": "TEST ONLY",
+                "source_reference": "https://example.invalid/test-only",
+                "source_sha256": "a" * 64,
+                "access_basis": "licensed_project_copy",
+                "rights_record_reference": "TEST FIXTURE ONLY",
+            }],
+            "method_references": [{
+                "method_reference_id": "REF-TEST",
+                "source_document_id": "SRC-TEST",
+                "clause": "NOT-A-REAL-CLAUSE",
+                "subclause": None,
+                "equation_ids": ["EQ-TEST"],
+                "table_ids": ["TAB-TEST"],
+                "figure_references": [],
+            }],
+            "equations": [{
+                "equation_id": "EQ-TEST",
+                "method_reference_id": "REF-TEST",
+                "equation_number": "TEST-ONLY",
+                "symbolic_expression": "TEST_ONLY: output = input",
+                "input_variables": ["x_test"],
+                "output_variable": "y_test",
+                "output_unit": "1",
+            }],
+            "tables": [{
+                "table_id": "TAB-TEST",
+                "method_reference_id": "REF-TEST",
+                "table_number": "TEST-ONLY",
+                "selected_rows": ["TEST-ROW-ONLY"],
+                "selection_inputs": ["x_test"],
+            }],
+            "applicability": {
+                "supported_conditions": ["Synthetic unit test only"],
+                "excluded_conditions": ["All engineering design"],
+                "required_source_evidence": ["Test fixture data only"],
+                "assumptions": ["No engineering meaning"],
+            },
+            "inputs": [
+                {"variable_id": "x_test", "symbol": "x", "meaning": "Synthetic test input", "physical_dimension": "dimensionless", "unit": "1", "minimum": 0, "maximum": 10, "permitted_values": [], "range_basis_reference": "REF-TEST"},
+                {"variable_id": "y_test", "symbol": "y", "meaning": "Synthetic test output", "physical_dimension": "dimensionless", "unit": "1", "minimum": 0, "maximum": 10, "permitted_values": [], "range_basis_reference": "REF-TEST"},
+            ],
+            "load_combinations": [{
+                "combination_id": "TEST-COMBO-NOT-FOR-DESIGN",
+                "limit_state": "TEST_ONLY",
+                "method_reference_id": "REF-TEST",
+                "code_profile_id": "uk-bs8110-legacy",
+                "edition": "BS 8110-1:1997",
+                "national_annex_id": None,
+                "action_factors": [{"action_case_type": "TEST_ONLY", "factor": 1.0, "method_reference_id": "REF-TEST"}],
+            }],
+            "calculation_steps": [{
+                "step_id": "STEP-TEST",
+                "sequence": 1,
+                "purpose": "Synthetic test only",
+                "equation_id": "EQ-TEST",
+                "input_variables": ["x_test"],
+                "output_variables": ["y_test"],
+                "output_units": ["1"],
+                "record_intermediate_values": True,
+            }],
+            "verification_examples": [{
+                "example_id": "EXAMPLE-TEST-ONLY",
+                "input_values": {"x_test": 1.0},
+                "expected_results": [{"result_variable": "y_test", "expected_value": 1.0, "unit": "1", "acceptance_tolerance": 0, "tolerance_basis_reference": "TEST FIXTURE ONLY"}],
+                "independent_engine": "synthetic-test-harness-not-engineering-software",
+                "engine_version": "test-only",
+                "engine_sha256": "b" * 64,
+                "independent_result_sha256": "c" * 64,
+                "verification_status": "pass",
+                "reviewer_reference": "TEST FIXTURE ONLY",
+                "verification_artifact_sha256": "d" * 64,
+            }],
+            "reinforcement_outputs": {
+                "required_bar_groups": ["test-only-bar-group"],
+                "required_group_fields": ["bar_diameter_mm", "face", "direction", "zone", "cover_mm", "anchorage_requirements", "lap_requirements", "quantity"],
+                "detailing_zones": ["test-only-zone"],
+            },
+            "drawing_outputs": ["TEST ONLY — NO DRAWING"],
+            "independent_review": {
+                "reviewer_reference": "TEST FIXTURE ONLY",
+                "qualification": "TEST FIXTURE ONLY",
+                "organization": "TEST FIXTURE ONLY",
+                "reviewed_at": "2026-12-31T00:00:00Z",
+                "review_artifact_sha256": "e" * 64,
+                "approval_status": "approved",
+            },
+        }
+        return pack
+
+    def test_synthetic_fixture_passes_cross_reference_and_provenance_gate(self):
+        import sys
+        sys.path.insert(0, str(PHASE3))
+        from validate_structural_method_pack import validate_structural_method_pack
+        receipt = validate_structural_method_pack(self._synthetic_test_pack())
+        self.assertEqual(receipt["status"], "VERIFIED_METHOD_PACK")
+        self.assertEqual(receipt["member_family"], "column")
+        self.assertFalse(receipt["native_mutation_permitted"])
+
+    def test_wrong_code_edition_is_rejected(self):
+        import sys
+        sys.path.insert(0, str(PHASE3))
+        from validate_structural_method_pack import validate_structural_method_pack
+        pack = self._synthetic_test_pack()
+        pack["code_basis"]["edition"] = "BS EN 1992-1-1:2023"
+        with self.assertRaisesRegex(ValueError, "edition"):
+            validate_structural_method_pack(pack)
+
+    def test_unknown_equation_reference_is_rejected(self):
+        import sys
+        sys.path.insert(0, str(PHASE3))
+        from validate_structural_method_pack import validate_structural_method_pack
+        pack = self._synthetic_test_pack()
+        pack["calculation_steps"][0]["equation_id"] = "MODEL-INVENTED-EQUATION"
+        with self.assertRaisesRegex(ValueError, "unknown equation"):
+            validate_structural_method_pack(pack)
+
+    def test_unlinked_table_or_clause_reference_is_rejected(self):
+        import sys
+        sys.path.insert(0, str(PHASE3))
+        from validate_structural_method_pack import validate_structural_method_pack
+        pack = self._synthetic_test_pack()
+        pack["tables"][0]["method_reference_id"] = "UNKNOWN-CLAUSE"
+        with self.assertRaisesRegex(ValueError, "unknown method reference"):
+            validate_structural_method_pack(pack)
+
+    def test_input_range_must_be_bounded_or_explicitly_enumerated(self):
+        import sys
+        sys.path.insert(0, str(PHASE3))
+        from validate_structural_method_pack import validate_structural_method_pack
+        pack = self._synthetic_test_pack()
+        pack["inputs"][0]["minimum"] = None
+        pack["inputs"][0]["maximum"] = None
+        with self.assertRaisesRegex(ValueError, "permitted range"):
+            validate_structural_method_pack(pack)
+
+    def test_load_combination_may_not_change_code_edition(self):
+        import sys
+        sys.path.insert(0, str(PHASE3))
+        from validate_structural_method_pack import validate_structural_method_pack
+        pack = self._synthetic_test_pack()
+        pack["load_combinations"][0]["edition"] = "BS EN 1992-1-1:2023"
+        with self.assertRaisesRegex(ValueError, "code basis differs"):
+            validate_structural_method_pack(pack)
+
+    def test_calculation_steps_must_be_ordered_and_contiguous(self):
+        import sys
+        sys.path.insert(0, str(PHASE3))
+        from validate_structural_method_pack import validate_structural_method_pack
+        pack = self._synthetic_test_pack()
+        pack["calculation_steps"][0]["sequence"] = 2
+        with self.assertRaisesRegex(ValueError, "contiguous"):
+            validate_structural_method_pack(pack)
+
+    def test_independent_review_must_be_approved_and_hash_bound(self):
+        import sys
+        sys.path.insert(0, str(PHASE3))
+        from validate_structural_method_pack import validate_structural_method_pack
+        pack = self._synthetic_test_pack()
+        pack["independent_review"]["approval_status"] = "pending"
+        with self.assertRaisesRegex(ValueError, "schema failed"):
+            validate_structural_method_pack(pack)
+
+    def test_reinforcement_contract_must_include_anchorage_laps_and_bar_geometry(self):
+        import sys
+        sys.path.insert(0, str(PHASE3))
+        from validate_structural_method_pack import validate_structural_method_pack
+        pack = self._synthetic_test_pack()
+        pack["reinforcement_outputs"]["required_group_fields"].remove("anchorage_requirements")
+        with self.assertRaisesRegex(ValueError, "reinforcement output contract omits"):
+            validate_structural_method_pack(pack)
+
+
 if __name__ == "__main__":
     unittest.main()

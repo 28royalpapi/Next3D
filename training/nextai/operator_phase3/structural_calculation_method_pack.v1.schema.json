@@ -81,6 +81,18 @@
             "string",
             "null"
           ]
+        },
+        "project_authority_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "project_specification_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "legacy_use_justification": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -117,7 +129,8 @@
           "source_reference",
           "source_sha256",
           "access_basis",
-          "rights_record_reference"
+          "rights_record_reference",
+          "document_role"
         ],
         "properties": {
           "source_document_id": {
@@ -154,6 +167,16 @@
           "rights_record_reference": {
             "type": "string",
             "minLength": 1
+          },
+          "document_role": {
+            "enum": [
+              "primary_standard",
+              "national_annex",
+              "authority_adoption",
+              "amendment",
+              "errata",
+              "other"
+            ]
           }
         }
       }
