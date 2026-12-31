@@ -101,6 +101,32 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("nigeria-project-selected-standard", profile_ids)
         self.assertIn("uk-bs8110-legacy", profile_ids)
 
+    def test_member_design_route_registry_covers_column_beam_and_four_slab_systems(self):
+        routes = json.loads((PHASE3 / "structural_member_design_routes.v1.json").read_text(encoding="utf-8"))
+        column = routes["routes"]["column"]
+        beam = routes["routes"]["beam"]
+        slabs = routes["routes"]["slab"]["systems"]
+        self.assertTrue(any("short or slender" in x for x in column["required_classifications"]))
+        self.assertTrue(any("braced or unbraced" in x for x in column["required_classifications"]))
+        self.assertTrue(any("uniaxial" in x or "biaxial" in x for x in column["required_classifications"]))
+        self.assertTrue(any("sagging" in x for x in beam["required_classifications"]))
+        self.assertTrue(any("hogging" in x for x in beam["required_classifications"]))
+        self.assertTrue(any("torsion" in x for x in beam["required_analysis_effects"]))
+        self.assertTrue(any("column strips and middle strips" in x for x in slabs["flat"]["required_classifications"]))
+        self.assertTrue(any("punching" in x.lower() for x in slabs["flat"]["required_analysis_effects"]))
+        self.assertTrue(any("topping" in x.lower() for x in slabs["waffle"]["required_source_inputs"]))
+        self.assertTrue(any("rib" in x.lower() for x in slabs["waffle"]["required_analysis_effects"]))
+        self.assertTrue(routes["policy"]["never_generate_or_assume_load_combination_factors"])
+
+    def test_member_design_route_tool_is_exposed_and_read_only(self):
+        program = MCP_PROGRAM.read_text(encoding="utf-8")
+        catalog = CATALOG.read_text(encoding="utf-8")
+        project = MCP_PROJECT.read_text(encoding="utf-8")
+        self.assertIn('name = "nextai.get_structural_member_design_route"', program)
+        self.assertIn("GetStructuralMemberDesignRoute", program)
+        self.assertIn("GetStructuralMemberDesignRoute", catalog)
+        self.assertIn("structural_member_design_routes.v1.json", project)
+
     def test_structural_playbook_keeps_calculation_and_approval_with_external_roles(self):
         structural = json.loads((PHASE3 / "NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json").read_text(encoding="utf-8"))
         local = " ".join(structural["local_model_responsibilities"]).lower()

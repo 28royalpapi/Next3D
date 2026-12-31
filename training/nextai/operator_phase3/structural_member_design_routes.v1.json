@@ -1,0 +1,341 @@
+{
+  "schema_version": "nextai.structural-member-design-routes.v1",
+  "ownership": "Next3D runtime rules shared by local and external reasoning models",
+  "status": "calculation_workflow_and_output_contracts_not_normative_formula_library",
+  "policy": {
+    "universal_code_default": null,
+    "exact_project_code_profile_and_edition_required": true,
+    "national_annex_or_local_adoption_required_when_applicable": true,
+    "exact_method_clause_and_source_hash_required": true,
+    "load_combination_factors_must_be_project_selected_source_bound_and_engineer_reviewed": true,
+    "never_generate_or_assume_load_combination_factors": true,
+    "no_mixing_code_generations_without_explicit_engineer_review": true,
+    "withdrawn_profiles_legacy_only": true,
+    "normative_formula_clause_table_pack_status": "not_installed"
+  },
+  "load_combination_rule": "Use only the project's selected, source-bound and engineer-reviewed combinations for the exact code edition. Never silently assume 1.4Gk + 1.6Qk or another default.",
+  "required_method_evidence": [
+    "exact structural standard title and edition",
+    "applicable National Annex or local adoption",
+    "exact clause/subclause and equation/table/figure reference for each governing check",
+    "source reference and SHA-256 for reviewed method bytes",
+    "method assumptions and applicability limits",
+    "load-combination IDs and explicit action factors",
+    "calculation engine identity, version and reproducible report"
+  ],
+  "routes": {
+    "column": {
+      "route_id": "rc-column-design.v1",
+      "required_source_inputs": [
+        "source-confirmed element ID, column mark, level and storey position",
+        "section geometry and measured dimensions",
+        "storey height and unbraced lengths about x and y",
+        "top and bottom restraints about both principal axes",
+        "connected beam, slab and wall member IDs",
+        "source-backed action cases and selected load combinations"
+      ],
+      "required_classifications": [
+        "short or slender about each principal axis using the selected code edition",
+        "braced or unbraced from the global frame stability analysis",
+        "axial-only, uniaxial x/y or biaxial bending from governing actions",
+        "critical storey position and section",
+        "second-order and minimum-eccentricity applicability"
+      ],
+      "required_analysis_effects": [
+        "NEd at each governing combination and critical section",
+        "MxEd and MyEd at top, base and intermediate critical sections",
+        "effective length and slenderness about x and y",
+        "first-order and required second-order moments",
+        "shear actions and support reactions"
+      ],
+      "required_design_checks": [
+        "axial resistance",
+        "uniaxial or biaxial axial-force/bending interaction",
+        "slenderness about both axes",
+        "second-order effects where required",
+        "minimum eccentricity where required",
+        "shear",
+        "longitudinal steel minimum/maximum and arrangement",
+        "link/tie spacing and confinement",
+        "cover, anchorage, laps and splices"
+      ],
+      "required_reinforcement_groups": [
+        "longitudinal bars around the column section with marks and coordinates",
+        "closed links/ties and cross-ties with zone-specific spacing",
+        "lap/splice and confinement zones by storey position"
+      ],
+      "required_diagrams": [
+        "N-Mx interaction diagram",
+        "N-My interaction diagram",
+        "biaxial interaction surface or selected-code verification",
+        "Mx/My moment diagrams over column height",
+        "column section reinforcement position diagram",
+        "link/tie spacing and lap-zone elevation"
+      ],
+      "native_drawing_outputs": [
+        "column layout by level",
+        "column schedule",
+        "column reinforcement cross-sections",
+        "column elevation and splice details",
+        "bar bending schedule"
+      ]
+    },
+    "beam": {
+      "route_id": "rc-beam-design.v1",
+      "required_source_inputs": [
+        "source-confirmed element ID, beam mark, grid, level and support IDs",
+        "measured clear/effective span using selected code definition",
+        "section geometry and material grades",
+        "simply-supported, continuous, frame-continuous or cantilever support classification",
+        "tributary loads and source-backed action cases",
+        "torsion relevance and load-path evidence",
+        "selected load-combination IDs"
+      ],
+      "required_classifications": [
+        "single-span or multi-span continuity",
+        "positive/sagging moment zones by span",
+        "negative/hogging moment zones over continuous supports",
+        "cantilever root and backspan where applicable",
+        "torsion required/not-required with load-path justification",
+        "critical support and span sections"
+      ],
+      "required_analysis_effects": [
+        "sagging MEd envelope and locations by span",
+        "hogging MEd envelope over each support",
+        "VEd envelope and critical sections",
+        "TEd where torsion is required",
+        "NEd where present",
+        "deflection/serviceability response"
+      ],
+      "required_design_checks": [
+        "positive and negative flexure in each governing zone",
+        "shear and shear-link design",
+        "torsion and combined shear/torsion where applicable",
+        "deflection/serviceability",
+        "crack control",
+        "anchorage, development, laps and curtailment",
+        "support-zone detailing"
+      ],
+      "required_reinforcement_groups": [
+        "bottom longitudinal span reinforcement",
+        "top longitudinal support/hogging reinforcement",
+        "closed shear links with zone-specific diameter and spacing",
+        "torsion reinforcement where required",
+        "anchorage, curtailment and lap zones"
+      ],
+      "required_diagrams": [
+        "bending moment diagram with sign convention",
+        "shear force diagram",
+        "torsion diagram where applicable",
+        "deflection diagram where applicable",
+        "beam elevation with top/bottom bars and link spacing zones",
+        "support/span cross-sections"
+      ],
+      "native_drawing_outputs": [
+        "beam framing plan",
+        "beam schedule",
+        "longitudinal reinforcement elevation",
+        "support and span cross-sections",
+        "bar bending schedule"
+      ]
+    },
+    "slab": {
+      "systems": {
+        "solid": {
+          "route_id": "rc-solid-slab-design.v1",
+          "required_source_inputs": [
+            "measured panel spans and physical support edge conditions",
+            "edge continuity/restraint, slab role and native level",
+            "source-backed loads and selected combinations"
+          ],
+          "required_classifications": [
+            "one-way, two-way or cantilever using selected code-specific classification method",
+            "main span and distribution directions",
+            "top/bottom support and span regions"
+          ],
+          "required_analysis_effects": [
+            "positive and negative moments required by classified behaviour",
+            "one-way/two-way shear as applicable",
+            "support reactions",
+            "deflection/serviceability"
+          ],
+          "required_design_checks": [
+            "flexure by required face/direction",
+            "shear",
+            "deflection/serviceability",
+            "crack control",
+            "cover, anchorage, laps and support detailing"
+          ],
+          "required_reinforcement_groups": [
+            "bottom main bars by required direction",
+            "top support bars where required",
+            "distribution bars",
+            "cantilever top main bars and backspan anchorage where applicable"
+          ],
+          "required_diagrams": [
+            "moment diagrams/contours in required plan axes",
+            "support-negative and span-positive regions",
+            "top/bottom reinforcement plans by direction",
+            "slab sections and bar schedule"
+          ],
+          "native_drawing_outputs": [
+            "slab reinforcement plan",
+            "slab sections",
+            "slab bar schedule"
+          ]
+        },
+        "flat": {
+          "route_id": "rc-flat-slab-design.v1",
+          "required_source_inputs": [
+            "column grid and column IDs/coordinates/section sizes",
+            "panel spans and perimeter/support conditions",
+            "drop panels/column capitals and measured extents or explicit absence",
+            "opening locations or explicit empty opening list",
+            "interior/edge/corner support classification",
+            "source-backed loads and selected combinations"
+          ],
+          "required_classifications": [
+            "column strips and middle strips in both directions using selected code edition",
+            "interior/edge/corner panel and column classification",
+            "direct-design/equivalent-frame/plate method and applicability",
+            "punching-shear critical perimeter at each relevant column",
+            "unbalanced moment transfer at slab-column joints"
+          ],
+          "required_analysis_effects": [
+            "positive/negative moments in column and middle strips in both axes",
+            "column reactions and unbalanced support moments",
+            "punching shear demand at interior/edge/corner columns",
+            "one-way shear",
+            "deflection/serviceability",
+            "gravity/lateral transfer at slab-column connections"
+          ],
+          "required_design_checks": [
+            "column-strip flexure",
+            "middle-strip flexure",
+            "punching shear at each relevant column",
+            "one-way shear",
+            "deflection/serviceability",
+            "crack control",
+            "integrity and slab-column connection detailing"
+          ],
+          "required_reinforcement_groups": [
+            "top/bottom column-strip bars in x and y",
+            "top/bottom middle-strip bars in x and y",
+            "punching reinforcement/studs where designed",
+            "integrity and local support-zone bars"
+          ],
+          "required_diagrams": [
+            "column/middle strip boundaries with method references",
+            "Mx/My strip moment diagrams by sign",
+            "punching perimeters for interior/edge/corner columns",
+            "top/bottom reinforcement plans and support sections"
+          ],
+          "native_drawing_outputs": [
+            "flat-slab strip plans",
+            "punching-shear details",
+            "flat-slab sections",
+            "reinforcement schedule"
+          ]
+        },
+        "waffle": {
+          "route_id": "rc-waffle-slab-design.v1",
+          "required_source_inputs": [
+            "topping thickness and material",
+            "rib width, overall depth and centre spacing in x and y",
+            "void-former geometry, material and dimensions",
+            "solid support zones at columns, edges and openings",
+            "column/support grid and panel support conditions",
+            "source-backed loads and selected combinations"
+          ],
+          "required_classifications": [
+            "two-way waffle/ribbed action using selected code method",
+            "effective topping flange and rib participation",
+            "solid support-zone and punching-shear regions",
+            "load distribution to ribs and supports"
+          ],
+          "required_analysis_effects": [
+            "topping flexure/distribution actions",
+            "rib MEd/VEd envelopes in x and y",
+            "support and solid-zone actions",
+            "punching shear at columns/support zones",
+            "deflection/serviceability and load transfer"
+          ],
+          "required_design_checks": [
+            "topping flexure and local shear",
+            "rib flexure and shear in both directions",
+            "punching and support-zone shear",
+            "deflection/serviceability and crack control",
+            "rib/topping interface",
+            "solid-zone, edge and opening effects"
+          ],
+          "required_reinforcement_groups": [
+            "topping mesh/distribution bars",
+            "rib bottom/span bars in x and y",
+            "rib top/support bars in x and y",
+            "rib shear links where required",
+            "support solid-zone and punching bars where required"
+          ],
+          "required_diagrams": [
+            "waffle rib layout and exact spacing/directions",
+            "topping/rib/void-former cross-sections",
+            "rib moment/shear diagrams by direction",
+            "solid support-zone and punching diagrams",
+            "top/bottom reinforcement plans and sections"
+          ],
+          "native_drawing_outputs": [
+            "waffle rib layout plan",
+            "topping/rib sections",
+            "support solid-zone details",
+            "reinforcement plans and bar schedule"
+          ]
+        },
+        "ribbed": {
+          "route_id": "rc-ribbed-slab-design.v1",
+          "required_source_inputs": [
+            "primary rib direction",
+            "topping thickness and material",
+            "rib width, depth and centre spacing",
+            "void-former geometry and extents",
+            "solid support zones",
+            "panel spans, openings and support geometry"
+          ],
+          "required_classifications": [
+            "one-way or other applicable ribbed action under selected code method",
+            "effective topping flange and rib participation",
+            "solid support-zone classification"
+          ],
+          "required_analysis_effects": [
+            "rib MEd/VEd envelope",
+            "topping distribution/flexural actions",
+            "support reactions/local shear",
+            "deflection/serviceability"
+          ],
+          "required_design_checks": [
+            "rib flexure and shear",
+            "topping flexure and local shear",
+            "deflection/serviceability and crack control",
+            "support/solid-zone detailing"
+          ],
+          "required_reinforcement_groups": [
+            "rib bottom/span bars",
+            "rib top/support bars where required",
+            "rib links where required",
+            "topping distribution reinforcement"
+          ],
+          "required_diagrams": [
+            "rib layout and spacing",
+            "rib moment/shear diagrams",
+            "topping/rib section",
+            "top/bottom reinforcement and support-zone details"
+          ],
+          "native_drawing_outputs": [
+            "ribbed slab layout",
+            "topping/rib sections",
+            "support-zone details",
+            "reinforcement schedule"
+          ]
+        }
+      }
+    }
+  }
+}

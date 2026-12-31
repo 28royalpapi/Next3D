@@ -22,6 +22,8 @@ internal static class EngineeringPlaybookCatalog
         "NextAI.McpServer.structural_code_profiles.v1.json";
     private const string NativeContractsResource =
         "NextAI.McpServer.nested_native_tool_contracts.v1.json";
+    private const string StructuralMemberRoutesResource =
+        "NextAI.McpServer.structural_member_design_routes.v1.json";
 
     private static readonly IReadOnlyDictionary<string, string> CrossDisciplineSections =
         new Dictionary<string, string>(StringComparer.Ordinal)
@@ -45,6 +47,7 @@ internal static class EngineeringPlaybookCatalog
         using JsonDocument codeProfiles = Load(CodeProfilesResource);
         using JsonDocument structuralCodeProfiles = Load(StructuralCodeProfilesResource);
         using JsonDocument nativeContracts = Load(NativeContractsResource);
+        using JsonDocument memberRoutes = Load(StructuralMemberRoutesResource);
 
         JsonElement crossRoot = cross.RootElement;
         JsonElement common = crossRoot.GetProperty("common_operator_contract").Clone();
@@ -79,11 +82,49 @@ internal static class EngineeringPlaybookCatalog
             shared_verification = verification,
             exact_project_selected_code_profiles = codeProfiles.RootElement.Clone(),
             structural_code_profile_registry = structuralCodeProfiles.RootElement.Clone(),
+            structural_member_design_routes = memberRoutes.RootElement.Clone(),
             nested_native_tool_contracts = nativeContracts.RootElement.Clone(),
             structural_boundary = key == "structural" || key == "all"
                 ? "NextAI identifies source context, prepares requests and validates result completeness. The selected external calculation model performs numerical design; an independent qualified engineer reviews it. NextAI does not calculate or self-approve."
                 : null,
             native_execution_boundary = "This resource is guidance, not execution authority. Discover exact live host tools and schemas, ask for missing critical inputs, obtain local user approval, then verify native read-back and persistence."
+        };
+    }
+
+    public static object GetStructuralMemberDesignRoute(string memberType, string slabSystemType)
+    {
+        string member = (memberType ?? string.Empty).Trim().ToLowerInvariant();
+        string slabSystem = (slabSystemType ?? string.Empty).Trim().ToLowerInvariant();
+        using JsonDocument registry = Load(StructuralMemberRoutesResource);
+        JsonElement routes = registry.RootElement.GetProperty("routes");
+        JsonElement selected;
+        if (member == "slab")
+        {
+            if (slabSystem is not ("solid" or "flat" or "waffle" or "ribbed"))
+                throw new InvalidDataException("slab_system_type must be solid, flat, waffle or ribbed.");
+            selected = routes.GetProperty("slab").GetProperty("systems").GetProperty(slabSystem);
+        }
+        else if (member is "column" or "beam")
+        {
+            if (!string.IsNullOrWhiteSpace(slabSystem))
+                throw new InvalidDataException("slab_system_type is only allowed for member_type slab.");
+            selected = routes.GetProperty(member);
+        }
+        else throw new InvalidDataException("member_type must be column, beam or slab.");
+
+        return new
+        {
+            schema_version = "nextai.structural-member-design-route.v1",
+            member_type = member,
+            slab_system_type = member == "slab" ? slabSystem : null,
+            registry_policy = registry.RootElement.GetProperty("policy").Clone(),
+            load_combination_rule = registry.RootElement.GetProperty("load_combination_rule").Clone(),
+            required_method_evidence = registry.RootElement.GetProperty("required_method_evidence").Clone(),
+            selected_route = selected.Clone(),
+            numerical_design_values_generated = false,
+            code_compliance_certified = false,
+            engineer_review_required = true,
+            native_mutation_permitted = false
         };
     }
 

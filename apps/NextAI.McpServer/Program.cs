@@ -136,7 +136,7 @@ internal static class Program
                     "For general geometry designs, call nextai.inspect_geometry_design after preparing the contract; it checks coordinate frames, references, assumptions and requested live capabilities without authorising writes. " +
                     "For general 3D primitive design tasks, call nextai.geometry_design_contract, prepare a complete nextai.geometry-design-intent.v1 document, call nextai.compile_geometry_design, then submit only its returned actions to nextai.request_native_action_sequence. " +
                     "Do not use the primitive compiler for unsupported curves, feature graphs, constraints or dimensions; report those limitations and use exact live native tools or ask for clarification. " +
-                    "For structural work, call nextai.structural_workflow_contract, validate the native building/design brief with nextai.validate_structural_design_brief, send only the user-consented context to the explicitly selected external model, validate its draft with nextai.validate_structural_calculation_candidate, then prepare the host-neutral 3D reinforcement/member intent with nextai.prepare_structural_drawing_intent and the sheet set with nextai.build_structural_sheet_register. Use only exact live host tools and submit any native drawing sequence through nextai.request_native_action_sequence for local Windows approval; the external model cannot approve itself. For construction sequencing, use nextai.build_4d_construction_schedule and preserve the native element IDs. " +
+                    "For structural work, retrieve nextai.structural_workflow_contract and nextai.get_structural_member_design_route for every column, beam and slab system. Follow the route's required source inputs, classifications, effects, checks, reinforcement groups and diagrams. Use only the exact project-selected code edition and source-reviewed load combinations; never assume or invent load factors. Keep external calculations draft until independent engineering review. " +
                     "For non-building CAD/product/part tasks, first call nextai.geometry_design_contract, decompose the concept into measurable primitives and ordered features, then inspect nextai.native_capability_catalog and use only exact live native tools. " +
                     "A preview is not a native drawing receipt. Native writes require explicit approval in the local NextAI Desktop application."
             });
@@ -649,6 +649,24 @@ internal static class Program
             },
             new
             {
+                name = "nextai.get_structural_member_design_route",
+                title = "Get the Next3D structural member design route",
+                description = "Returns the Next3D-owned calculation workflow for columns, beams, and solid/flat/waffle/ribbed slabs: required source inputs, classifications, analysis effects, design checks, reinforcement groups, diagrams and drawing outputs. It performs no numerical calculation, does not invent load factors and does not approve a design.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        member_type = new { type = "string", @enum = new[] { "column", "beam", "slab" } },
+                        slab_system_type = new { type = "string", @enum = new[] { "solid", "flat", "waffle", "ribbed" } }
+                    },
+                    required = new[] { "member_type" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.classify_slab_panel_behaviour",
                 title = "Classify a source-backed slab panel before structural calculation",
                 description = "Next3D deterministically classifies supported regular rectangular panels as one-way, two-way or cantilever from measured clear spans and all four source-backed edge conditions. Four-edge panels require an engineer-reviewed, source-hashed project-code ratio criterion. Panels with openings, irregular geometry, unknown supports or unsupported edge topology are blocked or escalated. Returns the exact moment regions, reinforcement groups and checks required by that classification. This tool performs no numerical structural design, code certification, engineering approval or native mutation.",
@@ -771,6 +789,8 @@ internal static class Program
                 GetInt(arguments, "limit", 10)),
             "nextai.get_engineering_playbook" => EngineeringPlaybookCatalog.Get(GetRequiredString(arguments, "discipline")),
             "nextai.structural_workflow_contract" => StructuralDesignContract.WorkflowContract(),
+            "nextai.get_structural_member_design_route" => EngineeringPlaybookCatalog.GetStructuralMemberDesignRoute(
+                GetRequiredString(arguments, "member_type"), GetString(arguments, "slab_system_type")),
             "nextai.classify_slab_panel_behaviour" => StructuralDesignContract.ClassifySlabPanelBehaviour(GetRequiredString(arguments, "panel_json")),
             "nextai.validate_structural_design_brief" => StructuralDesignContract.ValidateDesignBrief(GetRequiredString(arguments, "design_brief_json")),
             "nextai.validate_structural_calculation_candidate" => StructuralDesignContract.ValidateCalculationCandidate(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),

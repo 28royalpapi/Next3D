@@ -28,6 +28,8 @@
                       LogicalName="NextAI.McpServer.engineering_discipline_code_profiles.v1.json" />
     <EmbeddedResource Include="../../training/nextai/operator_phase3/structural_code_profiles.v1.json"
                       LogicalName="NextAI.McpServer.structural_code_profiles.v1.json" />
+    <EmbeddedResource Include="../../training/nextai/operator_phase3/structural_member_design_routes.v1.json"
+                      LogicalName="NextAI.McpServer.structural_member_design_routes.v1.json" />
     <EmbeddedResource Include="../../training/nextai/operator_phase3/nested_native_tool_contracts.v1.json"
                       LogicalName="NextAI.McpServer.nested_native_tool_contracts.v1.json" />
   </ItemGroup>
