@@ -61,6 +61,10 @@ def validate_structural_calculation_transmission(
     consent = request.get("data_sharing_consent") or {}
     if consent.get("status") != "not_granted" or consent.get("transmission_permitted") is not False:
         _fail("structural request draft must retain not_granted consent; use the separate authorization receipt")
+    if request.get("native_mutation_permitted") is not False:
+        _fail("structural calculation request must never permit native mutation")
+    if request.get("numerical_design_values_generated") is not False:
+        _fail("NextAI must not generate local numerical structural design values")
 
     provider = request.get("external_provider") or {}
     if provider.get("status") != "selected" or not provider.get("provider_id") or not provider.get("model_id"):
