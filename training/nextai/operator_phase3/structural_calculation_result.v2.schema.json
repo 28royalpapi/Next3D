@@ -237,6 +237,8 @@
               "additionalProperties": false,
               "required": [
                 "check_id",
+                "check_category",
+                "applicability",
                 "description",
                 "result_status",
                 "governing_combination",
@@ -247,6 +249,43 @@
               ],
               "properties": {
                 "check_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "check_category": {
+                  "enum": [
+                    "axial_resistance",
+                    "bending_interaction",
+                    "slenderness_x",
+                    "slenderness_y",
+                    "second_order_effects",
+                    "minimum_eccentricity",
+                    "flexural_resistance",
+                    "shear_resistance",
+                    "torsional_resistance",
+                    "deflection_serviceability",
+                    "crack_control",
+                    "longitudinal_steel",
+                    "transverse_reinforcement",
+                    "shear_link_spacing",
+                    "bar_clear_spacing",
+                    "cover_anchorage_laps",
+                    "flexural_resistance_x",
+                    "flexural_resistance_y",
+                    "punching_shear",
+                    "main_reinforcement",
+                    "distribution_reinforcement",
+                    "member_resistance",
+                    "serviceability"
+                  ]
+                },
+                "applicability": {
+                  "enum": [
+                    "applicable",
+                    "not_applicable"
+                  ]
+                },
+                "not_applicable_reason": {
                   "type": "string",
                   "minLength": 1
                 },
