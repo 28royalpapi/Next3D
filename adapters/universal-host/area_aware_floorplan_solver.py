@@ -577,16 +577,47 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
     access_width = _number(spec.get("minimum_shared_wall_for_access_mm", DEFAULT_MIN_ACCESS_MM),
                            "minimum_shared_wall_for_access_mm", minimum=1.0)
 
+    # Place each en-suite immediately after its served bedroom. This reserves
+    # the required shared wall and door corridor before unrelated rooms fragment
+    # the remaining floor plate. The alternatives below retain deterministic
+    # area/shape/reserve priorities for the other spaces.
+    ensuites_by_bedroom: dict[str, list[dict[str, Any]]] = {}
+    for item in items:
+        served_id = item.get("ensuite_for_room_id")
+        if served_id is not None:
+            ensuites_by_bedroom.setdefault(str(served_id), []).append(item)
+
+    def with_access_pairs(base_order: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        ordered: list[dict[str, Any]] = []
+        added: set[str] = set()
+        for item in base_order:
+            if item["id"] in added:
+                continue
+            ordered.append(item)
+            added.add(item["id"])
+            for ensuite in sorted(
+                ensuites_by_bedroom.get(item["id"], []),
+                key=lambda candidate: candidate["id"],
+            ):
+                if ensuite["id"] not in added:
+                    ordered.append(ensuite)
+                    added.add(ensuite["id"])
+        return ordered
+
     # Try several deterministic placement orders; select the best accessible result.
     orderings = [
-        sorted(items, key=lambda item: (item["id"] != entry_id, -item["area_m2"], item["id"])),
-        sorted(items, key=lambda item: (item["id"] != entry_id,
-                                       -max(item["base_width_mm"], item["base_depth_mm"]), item["id"])),
-        sorted(items, key=lambda item: (
+        with_access_pairs(sorted(items, key=lambda item: (item["id"] != entry_id, -item["area_m2"], item["id"]))),
+        with_access_pairs(sorted(items, key=lambda item: (
+            item["id"] != entry_id,
+            -max(item["base_width_mm"], item["base_depth_mm"]),
+            item["id"],
+        ))),
+        with_access_pairs(sorted(items, key=lambda item: (
             item["id"] != entry_id,
             0 if item["kind"] == "spatial_reserve" else 1,
-            -item["area_m2"], item["id"]
-        )),
+            -item["area_m2"],
+            item["id"],
+        ))),
     ]
     candidates = []
     for ordering in orderings:
