@@ -119,11 +119,20 @@ class RevitMEPNativeTopologyBridgeTests(unittest.TestCase):
 
     def test_rejects_non_tee_native_fitting_not_yet_supported(self):
         network = {
-            "routes": self.network["routes"],
+            "routes": [
+                {"route_id": "R1", "service": "plumbing", "system_id": "cold",
+                 "from_node_id": "source", "to_node_id": "tee"},
+                {"route_id": "R2", "service": "plumbing", "system_id": "cold",
+                 "from_node_id": "tee", "to_node_id": "bath"},
+            ],
             "junctions": [
-                dict(item, fitting_type="union", native_fitting_reference="union routing preference")
-                if item["node_id"] == "tee" else item
-                for item in self.network["junctions"]
+                {"node_id": "source", "service": "plumbing", "system_id": "cold",
+                 "fitting_type": "terminal", "source_reference": "pump connection"},
+                {"node_id": "tee", "service": "plumbing", "system_id": "cold",
+                 "fitting_type": "union", "native_fitting_reference": "union routing preference",
+                 "source_reference": "approved inline coupling detail"},
+                {"node_id": "bath", "service": "plumbing", "system_id": "cold",
+                 "fitting_type": "terminal", "source_reference": "bathroom fixture"},
             ],
         }
         with self.assertRaisesRegex(MEPNativeRouteBridgeError, "supports tee fittings only"):
@@ -198,8 +207,14 @@ class RevitMEPNativeTopologyBridgeTests(unittest.TestCase):
             )
 
     def test_allows_closed_verified_component_without_permitted_open_end_connectors(self):
+        closed_catalogue = dict(self.catalogue)
+        closed_catalogue["mep_connector_inventory"] = list(self.catalogue["mep_connector_inventory"]) + [{
+            "owner_element_id": "101", "owner_unique_id": "closed-route-101",
+            "connector_id": 1, "connector_type": "End", "domain": "DomainPiping",
+            "is_connected": True, "origin_mm": [0, 0, 0], "expected_basis_z": [0, 0, 1],
+        }]
         arguments = build_revit_mep_network_inspection_arguments(
-            revit_mep_catalogue=self.catalogue,
+            revit_mep_catalogue=closed_catalogue,
             route_creation_receipts=[{
                 "host_id": "revit", "host_version": "2027", "document_id": "revit-doc-1",
                 "status": "succeeded", "verified": True, "native_object_ids": ["101"],
