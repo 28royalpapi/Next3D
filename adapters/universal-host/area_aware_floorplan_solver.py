@@ -197,16 +197,36 @@ def _pack(
             for target_id in required_targets:
                 target = placed[target_id]
                 for candidate_width, candidate_depth, rotated in ((w, d, False), (d, w, True)):
-                    along_x = [
+                    along_x = {
                         target.x_mm,
                         target.right - candidate_width,
                         target.x_mm + (target.width_mm - candidate_width) / 2,
-                    ]
-                    along_y = [
+                        0.0,
+                        width - candidate_width,
+                    }
+                    along_y = {
                         target.y_mm,
                         target.top - candidate_depth,
                         target.y_mm + (target.depth_mm - candidate_depth) / 2,
-                    ]
+                        0.0,
+                        depth - candidate_depth,
+                    }
+                    # Add the edges of occupied and free rectangles as additional
+                    # deterministic alignments. This lets a constrained room use
+                    # the available part of a shared wall instead of only trying
+                    # left/centre/right on the target.
+                    for existing in placed.values():
+                        along_x.update({
+                            existing.x_mm, existing.right - candidate_width,
+                            existing.right, existing.x_mm - candidate_width,
+                        })
+                        along_y.update({
+                            existing.y_mm, existing.top - candidate_depth,
+                            existing.top, existing.y_mm - candidate_depth,
+                        })
+                    for free_area in free:
+                        along_x.update({free_area.x_mm, free_area.right - candidate_width})
+                        along_y.update({free_area.y_mm, free_area.top - candidate_depth})
                     positions = [
                         (x, target.top, candidate_width, candidate_depth)
                         for x in along_x
@@ -227,6 +247,13 @@ def _pack(
                             or candidate.y_mm < -EPSILON_MM
                             or candidate.right > width + EPSILON_MM
                             or candidate.top > depth + EPSILON_MM
+                            or not any(
+                                free_area.x_mm - EPSILON_MM <= candidate.x_mm
+                                and free_area.y_mm - EPSILON_MM <= candidate.y_mm
+                                and free_area.right + EPSILON_MM >= candidate.right
+                                and free_area.top + EPSILON_MM >= candidate.top
+                                for free_area in free
+                            )
                             or any(_intersects(candidate, existing) for existing in placed.values())
                         ):
                             continue
