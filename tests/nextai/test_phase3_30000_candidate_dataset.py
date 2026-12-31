@@ -18,8 +18,10 @@ from validate_action_plan_dataset import reference_bundle_sha256, requirements_s
 from validate_phase3_30000_candidate_dataset import (
     FAMILY_HOSTS,
     MANIFEST_SCHEMA_PATH,
+    RECORD_SCHEMA_PATH,
     _validate_architectural_edits,
     _validate_architectural_topology,
+    _validate_action_targets,
     _validate_edit_recovery,
     _validate_opening_inventory,
     _validate_structural_case,
@@ -578,6 +580,49 @@ class Phase3ThirtyThousandCandidateDatasetTests(unittest.TestCase):
         }]
         with self.assertRaisesRegex(ValueError, "same declared system_id"):
             _validate_system_graph(record, {"distribution_board", "lighting_fixture"}, "electrical")
+
+
+    def test_candidate_schema_never_allows_proposed_actions_to_authorize_mutation(self):
+        from jsonschema import Draft202012Validator
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            record = make_candidate_record(root, "autocad")
+            schema = json.loads(RECORD_SCHEMA_PATH.read_text(encoding="utf-8"))
+            Draft202012Validator.check_schema(schema)
+            self.assertFalse(list(Draft202012Validator(schema).iter_errors(record)))
+            record["planning_disposition"]["mutation_permitted"] = True
+            errors = list(Draft202012Validator(schema).iter_errors(record))
+            self.assertTrue(errors)
+
+    def test_action_plan_validator_keeps_mutation_false_even_when_actions_are_proposed(self):
+        record = {
+            "record_id": "PLAN-ONLY-001",
+            "planning_disposition": {
+                "status": "actions_proposed",
+                "mutation_permitted": True,
+                "clarification_questions": [],
+            },
+            "proposed_actions": [{
+                "action_id": "A1", "tool_id": "host.create",
+                "arguments": {"length": 1000}, "depends_on": [],
+                "expected_postconditions": ["source-confirmed object is proposed"],
+                "verification_method": "inspect the host object after explicit approval",
+            }],
+        }
+        tool_index = {
+            "host.create": {
+                "input_schema": {
+                    "type": "object",
+                    "properties": {"length": {"type": "number"}},
+                    "required": ["length"],
+                    "additionalProperties": False,
+                }
+            }
+        }
+        with self.assertRaisesRegex(ValueError, "must never authorize native mutation"):
+            _validate_action_targets(record, tool_index)
+        record["planning_disposition"]["mutation_permitted"] = False
+        self.assertIsNone(_validate_action_targets(record, tool_index))
 
 if __name__ == "__main__":
     unittest.main()
