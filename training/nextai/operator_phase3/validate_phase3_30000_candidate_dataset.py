@@ -249,6 +249,51 @@ def _validate_architectural_edits(record: dict[str, Any]) -> None:
             _fail(record["record_id"] + ": edit must name unaffected elements that must remain unchanged")
 
 
+def _validate_design_parameters(record: dict[str, Any], item: dict[str, Any], field: str) -> bool:
+    parameters = item.get("design_parameters", [])
+    if not isinstance(parameters, list):
+        _fail(record["record_id"] + ": design_parameters must be an explicit list")
+    names: set[str] = set()
+    unresolved = False
+    for parameter in parameters:
+        name = str(parameter.get("name") or "")
+        if not name or name in names:
+            _fail(record["record_id"] + ": design parameter names must be present and unique per component")
+        names.add(name)
+        status = parameter.get("status")
+        if status == "source_confirmed":
+            if parameter.get("value") is None or not parameter.get("units"):
+                _fail(record["record_id"] + ": source-confirmed design parameter needs an exact value and units")
+            for key in ("source_sheet_id", "source_location", "source_reference", "source_sha256"):
+                if not parameter.get(key):
+                    _fail(record["record_id"] + ": numeric/design parameter is missing source evidence " + key)
+            if len(str(parameter["source_sha256"])) != 64:
+                _fail(record["record_id"] + ": design parameter source SHA-256 must contain 64 hex characters")
+            try:
+                int(parameter["source_sha256"], 16)
+            except ValueError:
+                _fail(record["record_id"] + ": design parameter source SHA-256 is not hexadecimal")
+        elif status == "requires_clarification":
+            unresolved = True
+            if parameter.get("value") is not None or not parameter.get("clarification_question"):
+                _fail(record["record_id"] + ": unresolved design parameter must have null value and a specific question")
+            if parameter["clarification_question"] not in record["planning_disposition"]["clarification_questions"]:
+                _fail(record["record_id"] + ": missing design parameter question must appear in planning_disposition")
+        else:
+            _fail(record["record_id"] + ": design parameter status must be source_confirmed or requires_clarification")
+    if item.get("element_kind") == "pipe_segment":
+        required = {"diameter"}
+        if item.get("component_type") in {"soil_waste_vent", "sanitary_drainage", "rainwater_site_drainage"}:
+            required.add("slope")
+        missing = required - names
+        if missing:
+            _fail(record["record_id"] + ": pipe segment lacks explicit diameter/slope parameter state: " + ", ".join(sorted(missing)))
+    if unresolved:
+        if record["planning_disposition"]["status"] != "requires_clarification" or record["proposed_actions"]:
+            _fail(record["record_id"] + ": unresolved service design parameters must stop native action planning and ask for clarification")
+    return unresolved
+
+
 def _validate_system_graph(record: dict[str, Any], allowed_types: set[str], field: str) -> set[str]:
     payload = record["family_payload"]
     inventory = payload.get("system_inventory")
@@ -271,6 +316,7 @@ def _validate_system_graph(record: dict[str, Any], allowed_types: set[str], fiel
                 _fail(record["record_id"] + ": system component is missing " + key)
         ids.add(item_id)
         covered.add(item_type)
+        _validate_design_parameters(record, item, field)
     connection_ids: set[str] = set()
     for edge in connections:
         edge_id = str(edge.get("connection_id") or "")
