@@ -281,7 +281,7 @@ def build_candidate_completion(record: dict[str, Any]) -> str:
             "structural_native_drawing_plan": record["structural_native_drawing_plan"],
             "planning_disposition": record["planning_disposition"],
             "proposed_actions": [],
-            "external_submission_status": "ALREADY_TRANSMITTED_BY_SEPARATE_USER_AUTHORISED_WORKFLOW",
+            "external_submission_status": "PROVIDER_RESPONSE_RECEIVED_USER_AUTHORIZED",
             "engineering_review_status": "INDEPENDENT_HASH_BOUND_APPROVAL_PRESENT",
             "native_mutation_permitted": False,
             "native_execution_authorized": False,
