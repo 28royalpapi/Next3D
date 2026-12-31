@@ -176,6 +176,10 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
                 "height_mm": 1200, "sill_height_mm": 900,
             }],
         })
+        self.assertIn(
+            result["status"], {"PASS", "CONCEPT_LAYOUT_REQUIRES_REVIEW"},
+            json.dumps(result, indent=2),
+        )
         windows = [
             opening for opening in result["native_floor_plan_contract"]["openings"]
             if opening["kind"] == "window"
