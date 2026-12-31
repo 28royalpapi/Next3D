@@ -249,6 +249,15 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
         self.assertLess(finalize_at, publish_at)
         self.assertIn('public static string CanonicalJson(JsonElement value)', handoff)
         self.assertIn('public static string CanonicalJsonSha256(JsonElement value)', handoff)
+        self.assertIn('BuildFloorPlanRoomDiff(sourcePlan.RootElement, afterPlan.RootElement)', bridge)
+        self.assertIn('ROOM-LEVEL CHANGE SUMMARY:', bridge)
+        self.assertIn('ADDED ', bridge)
+        self.assertIn('UPDATED ', bridge)
+        self.assertIn('REMOVED ', bridge)
+        self.assertIn('RoomRectEquals(previous, room)', bridge)
+        self.assertIn('RoomOptionalNumberEquals(previous, room, "target_area_m2")', bridge)
+        self.assertIn('const int maximumDisplayedChanges = 12', bridge)
+        self.assertIn('Opening changes are represented by the before/after opening counts above.', bridge)
 
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
         plan = {
