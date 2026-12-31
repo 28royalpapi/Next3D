@@ -765,7 +765,8 @@ jobs:
             throw "CI setup failed to set the east support condition to unknown."
           }
           $unknownSupportPanelJson = ConvertTo-Json -InputObject $unknownSupportPanel -Depth 30 -Compress
-          if ($unknownSupportPanelJson -notmatch '"east":\{"condition":"unknown"') {
+          $serializedUnknownSupportPanel = $unknownSupportPanelJson | ConvertFrom-Json -AsHashtable
+          if ($serializedUnknownSupportPanel["support_edges"]["east"]["condition"] -ne "unknown") {
             throw "CI serialized the unknown support edge incorrectly: $unknownSupportPanelJson"
           }
           $slabPanels = @($twoWayPanel,$oneWayPanel,$cantileverPanel,$openingPanel,$unknownSupportPanel)
