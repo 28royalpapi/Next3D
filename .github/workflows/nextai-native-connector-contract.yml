@@ -591,10 +591,31 @@ jobs:
             params = @{ name = "nextai.build_4d_construction_schedule"; arguments = @{ schedule_json = $invalidProgressSchedule } }
           } | ConvertTo-Json -Depth 30 -Compress
           $messages += $invalidProgressScheduleCall
+
+          # An external reasoner may not invent a new slab panel or add moment
+          # regions that Next3D's source-backed classification does not require.
+          $inventedPanelCandidate = $structuralCandidate | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $inventedPanelCandidate.members[0].member_design_inputs.panel_id = "MODEL-INVENTED-PANEL"
+          $inventedPanelCandidateJson = ConvertTo-Json -InputObject $inventedPanelCandidate -Depth 40 -Compress
+          $inventedPanelCall = @{
+            jsonrpc = "2.0"; id = 32; method = "tools/call"
+            params = @{ name = "nextai.validate_structural_calculation_candidate"; arguments = @{ design_brief_json = $structuralBriefJson; candidate_json = $inventedPanelCandidateJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $inventedPanelCall
+
+          $inapplicableMomentCandidate = $structuralCandidate | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $inapplicableMomentCandidate.members[0].slab_moments.m_main_positive = @{ value = 99.0; unit = "kNm/m" }
+          $inapplicableMomentCandidateJson = ConvertTo-Json -InputObject $inapplicableMomentCandidate -Depth 40 -Compress
+          $inapplicableMomentCall = @{
+            jsonrpc = "2.0"; id = 33; method = "tools/call"
+            params = @{ name = "nextai.validate_structural_calculation_candidate"; arguments = @{ design_brief_json = $structuralBriefJson; candidate_json = $inapplicableMomentCandidateJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $inapplicableMomentCall
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 31) { throw "MCP stdio returned $($responses.Count) responses; expected 31 (notification has no response)." }
+          if ($responses.Count -ne 33) { throw "MCP stdio returned $($responses.Count) responses; expected 31 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -951,6 +972,16 @@ jobs:
           if ($responses[30].id -ne 31 -or $responses[30].result.isError -ne $true) {
             throw "NextAI accepted non-UTC construction progress timestamp."
           }
+          if ($responses[31].id -ne 32 -or $responses[31].result.structuredContent.status -ne "candidate_blocked" -or
+              -not (($responses[31].result.structuredContent.errors -join " ") -match "source-backed panel")) {
+            throw "NextAI accepted an externally invented slab panel outside the original design brief."
+          }
+          if ($responses[32].id -ne 33 -or $responses[32].result.structuredContent.status -ne "candidate_blocked" -or
+              -not (($responses[32].result.structuredContent.errors -join " ") -match "not applicable")) {
+            throw "NextAI accepted an inapplicable slab moment component."
+          }
+          Write-Host "NEXTAI_STRUCTURAL_EXTERNAL_PANEL_INVENTION_BLOCKED=PASS"
+          Write-Host "NEXTAI_STRUCTURAL_INAPPLICABLE_SLAB_MOMENTS_BLOCKED=PASS"
           Write-Host "NEXTAI_4D_PROGRESS_REQUIRES_EXPLICIT_UTC=PASS"
           Write-Host "NEXTAI_BUILDING_EXECUTION_PLAN_PREFLIGHT=PASS"
           Write-Host "NEXTAI_LOCAL_MCP_STDIO_SMOKE=PASS"
