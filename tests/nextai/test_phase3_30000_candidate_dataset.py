@@ -37,7 +37,7 @@ def make_candidate_record(root: Path, host: str, *, group_id: str = "shared-tool
     shared_hash = sha_bytes(shared_image.read_bytes())
 
     ui_image = root / f"{host}-toolbar.png"
-    Image.new("RGB", (64, 48), (20 + len(host), 90, 130)).save(ui_image, format="PNG")
+    Image.new("RGB", (64, 48), (20 + sum(ord(char) for char in host) % 200, 90, 130)).save(ui_image, format="PNG")
     ui_hash = sha_bytes(ui_image.read_bytes())
 
     rights_evidence = root / f"{host}-rights.txt"
