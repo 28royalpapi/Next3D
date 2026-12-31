@@ -172,11 +172,11 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("GetStructuralMemberDesignRoute", catalog)
         self.assertIn("structural_member_design_routes.v1.json", project)
         self.assertIn("structural_calculation_method_library.v1.json", project)
-        self.assertIn("StructuralCalculationMethodLibraryResource", source)
-        self.assertIn("GetStructuralCalculationMethodLibrary", source)
+        self.assertIn("StructuralCalculationMethodLibraryResource", catalog)
+        self.assertIn("GetStructuralCalculationMethodLibrary", catalog)
         self.assertIn('name = "nextai.get_structural_calculation_method_library"', program)
         self.assertIn('"nextai.get_structural_calculation_method_library" =>', program)
-        self.assertIn("structural_calculation_method_library", source)
+        self.assertIn("structural_calculation_method_library", catalog)
 
     def test_structural_playbook_keeps_calculation_and_approval_with_external_roles(self):
         structural = json.loads((PHASE3 / "NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json").read_text(encoding="utf-8"))
