@@ -37,6 +37,7 @@
         "drawing_bundle_sha256",
         "result_id",
         "result_sha256",
+        "transmission_receipt_sha256",
         "independent_review_status",
         "independent_review_artifact_sha256"
       ],
@@ -62,6 +63,10 @@
           "minLength": 1
         },
         "result_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "transmission_receipt_sha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
         },
