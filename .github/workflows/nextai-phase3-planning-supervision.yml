@@ -10,6 +10,7 @@ on:
       - "tests/nextai/test_phase3_structural_orchestration.py"
       - "tests/nextai/test_phase3_structural_calculation_result.py"
       - "tests/nextai/test_phase3_30000_candidate.py"
+      - "tests/nextai/test_phase3_30000_candidate_contract.py"
       - "tests/nextai/test_engineering_discipline_code_basis.py"
       - "tests/nextai/test_phase3_structural_native_drawing_plan.py"
       - "tests/nextai/test_phase3_cross_discipline_drawing_curriculum.py"
@@ -26,6 +27,7 @@ on:
       - "tests/nextai/test_phase3_structural_orchestration.py"
       - "tests/nextai/test_phase3_structural_calculation_result.py"
       - "tests/nextai/test_phase3_30000_candidate.py"
+      - "tests/nextai/test_phase3_30000_candidate_contract.py"
       - "tests/nextai/test_engineering_discipline_code_basis.py"
       - "tests/nextai/test_phase3_structural_native_drawing_plan.py"
       - "tests/nextai/test_phase3_cross_discipline_drawing_curriculum.py"
@@ -62,6 +64,7 @@ jobs:
             training/nextai/operator_phase3/validate_structural_calculation_result.py \
             training/nextai/operator_phase3/validate_engineering_discipline_code_basis.py \
             training/nextai/operator_phase3/validate_structural_native_drawing_plan.py \
+            training/nextai/operator_phase3/validate_phase3_30000_candidate_contract.py \
             training/nextai/operator_phase3/extract_amatect_plans.py
       - name: Recompute byte-level hashes of approved reference PNGs
         run: |
@@ -85,6 +88,11 @@ jobs:
           python -m unittest discover \
             -s tests/nextai \
             -p "test_phase3_30000_candidate.py" \
+            -v
+          python training/nextai/operator_phase3/validate_phase3_30000_candidate_contract.py --repo-root .
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_30000_candidate_contract.py" \
             -v
           python -m unittest discover \
             -s tests/nextai \
