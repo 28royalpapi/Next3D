@@ -651,7 +651,7 @@ class StructuralCalculationResultTests(unittest.TestCase):
             if not_applicable:
                 row["not_applicable_reason"] = "No column support perimeter exists in this source-confirmed panel."
             checks.append(row)
-        _validate_rc_design_check_coverage("suspended_floor_slab", "SLAB-01", checks)
+        _validate_rc_design_check_coverage("suspended_floor_slab", "SLAB-01", checks, "solid")
         no_flexure = [dict(row) for row in checks]
         for row in no_flexure:
             if row["check_category"] in {"flexural_resistance_x", "flexural_resistance_y"}:
@@ -662,10 +662,10 @@ class StructuralCalculationResultTests(unittest.TestCase):
                 row["capacity_value"] = 0.0
                 row["utilisation_ratio"] = None
         with self.assertRaisesRegex(ValueError, "governing principal flexural design direction"):
-            _validate_rc_design_check_coverage("suspended_floor_slab", "SLAB-01", no_flexure)
+            _validate_rc_design_check_coverage("suspended_floor_slab", "SLAB-01", no_flexure, "solid")
         incomplete = [row for row in checks if row["check_category"] != "flexural_resistance_y"]
         with self.assertRaisesRegex(ValueError, "slab design check coverage incomplete.*flexural_resistance_y"):
-            _validate_rc_design_check_coverage("suspended_floor_slab", "SLAB-01", incomplete)
+            _validate_rc_design_check_coverage("suspended_floor_slab", "SLAB-01", incomplete, "solid")
 
     def test_independent_engineer_approval_and_hash_are_mandatory(self):
         request = request_fixture()
