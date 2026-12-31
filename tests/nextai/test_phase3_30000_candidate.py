@@ -124,7 +124,7 @@ class Phase3ThirtyThousandCandidateTests(unittest.TestCase):
         self.assertIn("exact standard, edition, clause", policy["formula_rule"])
         self.assertEqual(
             self.candidate["implementation_readiness"]["30000_candidate_only"]["multi_discipline_code_basis_contract"],
-            "IMPLEMENTED_SCHEMA_REGISTRY_AND_VALIDATOR; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",
+            "SCHEMA_REGISTRY_VALIDATOR_AND_11_FAMILY_SFT_CONTEXT_INTEGRATION_IMPLEMENTED",
         )
 
     def test_candidate_links_roof_aware_structural_request_result_and_drawing_contracts(self):
