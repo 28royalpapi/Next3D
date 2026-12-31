@@ -3437,19 +3437,104 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         int requestedWindows = _brief.TryGetValue("window_count", out JsonElement windowsNode) &&
             windowsNode.TryGetInt32(out int windows) ? windows : 0;
         int actualDoors = 0, actualWindows = 0;
+        JsonElement envelope = plan.GetProperty("envelope");
+        double envelopeWidth = ReadNumber(envelope, "width_mm", 1500, 100000);
+        double envelopeDepth = ReadNumber(envelope, "depth_mm", 1500, 100000);
+        bool enforceResidentialWindowPolicy = string.Equals(
+            GetText("building_type").Trim(), "residential", StringComparison.OrdinalIgnoreCase);
+
+        var allowedPrivacyStrategies = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "high_sill",
+            "obscure_glazing",
+            "high_sill_and_obscure_glazing",
+            "external_privacy_screen"
+        };
+        var roomRects = new Dictionary<string, (double X, double Y, double Width, double Depth, string Name, string SpaceType)>(
+            StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement room in rooms.EnumerateArray())
+        {
+            string roomId = room.GetProperty("id").GetString() ?? "";
+            string roomName = room.GetProperty("name").GetString() ?? "";
+            JsonElement rect = room.GetProperty("rect");
+            roomRects[roomId] = (
+                ReadNumber(rect, "x_mm", 0, envelopeWidth),
+                ReadNumber(rect, "y_mm", 0, envelopeDepth),
+                ReadNumber(rect, "width_mm", 900, envelopeWidth),
+                ReadNumber(rect, "depth_mm", 900, envelopeDepth),
+                roomName,
+                room.TryGetProperty("space_type", out JsonElement spaceTypeNode) &&
+                    spaceTypeNode.ValueKind == JsonValueKind.String
+                        ? spaceTypeNode.GetString()?.Trim() ?? "room"
+                        : "room");
+        }
+
+        bool IsSanitaryRoom((double X, double Y, double Width, double Depth, string Name, string SpaceType) room)
+        {
+            string identity = (room.SpaceType + " " + room.Name).ToLowerInvariant();
+            return identity.Contains("bath") || identity.Contains("toilet") ||
+                identity.Contains("ensuite") || identity.Contains("en-suite") ||
+                identity.Contains(" wc") || identity.StartsWith("wc");
+        }
+
+        bool IsExcludedFromExteriorWindowPreference((double X, double Y, double Width, double Depth, string Name, string SpaceType) room)
+        {
+            string identity = (room.SpaceType + " " + room.Name).ToLowerInvariant();
+            return new[] { "void", "stair", "corridor", "circulation", "shaft", "storage", "store",
+                "plant", "service", "closet", "balcony", "terrace", "patio" }
+                .Any(token => identity.Contains(token));
+        }
+
+        bool HasConfirmedWindowException(string roomId, string roomName)
+        {
+            if (!_brief.TryGetValue("room_program", out JsonElement program) ||
+                program.ValueKind != JsonValueKind.Array)
+                return false;
+            foreach (JsonElement requestedRoom in program.EnumerateArray())
+            {
+                if (requestedRoom.ValueKind != JsonValueKind.Object) continue;
+                string requestedId = requestedRoom.TryGetProperty("id", out JsonElement idNode) &&
+                    idNode.ValueKind == JsonValueKind.String ? idNode.GetString()?.Trim() ?? "" : "";
+                string requestedName = requestedRoom.TryGetProperty("name", out JsonElement nameNode) &&
+                    nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString()?.Trim() ?? "" : "";
+                bool matches = (!string.IsNullOrWhiteSpace(requestedId) &&
+                    requestedId.Equals(roomId, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrWhiteSpace(requestedName) &&
+                    requestedName.Equals(roomName, StringComparison.OrdinalIgnoreCase));
+                if (!matches || !requestedRoom.TryGetProperty("window_exception", out JsonElement exception) ||
+                    exception.ValueKind != JsonValueKind.Object)
+                    continue;
+                bool approved = exception.TryGetProperty("explicit_user_approval", out JsonElement approval) &&
+                    approval.ValueKind == JsonValueKind.True;
+                string reason = exception.TryGetProperty("reason", out JsonElement reasonNode) &&
+                    reasonNode.ValueKind == JsonValueKind.String ? reasonNode.GetString()?.Trim() ?? "" : "";
+                string basis = exception.TryGetProperty("ventilation_or_daylight_basis_reference", out JsonElement basisNode) &&
+                    basisNode.ValueKind == JsonValueKind.String ? basisNode.GetString()?.Trim() ?? "" : "";
+                return approved && reason.Length >= 8 && basis.Length >= 3;
+            }
+            return false;
+        }
+
+        bool IsExteriorWall(
+            string wall,
+            (double X, double Y, double Width, double Depth, string Name, string SpaceType) room)
+        {
+            const double edgeToleranceMm = 1.0;
+            return wall switch
+            {
+                "south" => Math.Abs(room.Y) <= edgeToleranceMm,
+                "north" => Math.Abs(room.Y + room.Depth - envelopeDepth) <= edgeToleranceMm,
+                "west" => Math.Abs(room.X) <= edgeToleranceMm,
+                "east" => Math.Abs(room.X + room.Width - envelopeWidth) <= edgeToleranceMm,
+                _ => false
+            };
+        }
+
+        var exteriorWindowRoomIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (openings.ValueKind == JsonValueKind.Array)
         {
             if (openings.GetArrayLength() > 120)
                 throw new InvalidOperationException("The opening schedule exceeds 120 entries.");
-            var roomRects = new Dictionary<string, (double Width, double Depth)>(StringComparer.OrdinalIgnoreCase);
-            foreach (JsonElement room in rooms.EnumerateArray())
-            {
-                string roomId = room.GetProperty("id").GetString() ?? "";
-                JsonElement rect = room.GetProperty("rect");
-                roomRects[roomId] = (
-                    ReadNumber(rect, "width_mm", 900, 100000),
-                    ReadNumber(rect, "depth_mm", 900, 100000));
-            }
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var intervals = new List<(string Room, string Wall, double Start, double End, string Id)>();
             foreach (JsonElement opening in openings.EnumerateArray())
@@ -3458,16 +3543,18 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 string kind = opening.GetProperty("kind").GetString() ?? "";
                 string roomId = opening.GetProperty("room_id").GetString() ?? "";
                 string wall = opening.GetProperty("wall").GetString() ?? "";
+                string privacyStrategy = opening.TryGetProperty("privacy_strategy", out JsonElement privacyNode) &&
+                    privacyNode.ValueKind == JsonValueKind.String ? privacyNode.GetString()?.Trim() ?? "" : "";
                 if (string.IsNullOrWhiteSpace(id) || !ids.Add(id))
                     throw new InvalidOperationException("Every door/window needs a unique non-empty ID.");
                 if (kind == "door") actualDoors++;
                 else if (kind == "window") actualWindows++;
                 else throw new InvalidOperationException($"Opening '{id}' must be a door or window.");
-                if (!roomRects.TryGetValue(roomId, out var roomSize))
+                if (!roomRects.TryGetValue(roomId, out var room))
                     throw new InvalidOperationException($"Opening '{id}' references an unknown room ID.");
                 if (wall is not ("north" or "south" or "east" or "west"))
                     throw new InvalidOperationException($"Opening '{id}' has an invalid wall side.");
-                double wallLength = wall is "north" or "south" ? roomSize.Width : roomSize.Depth;
+                double wallLength = wall is "north" or "south" ? room.Width : room.Depth;
                 double offset = ReadNumber(opening, "offset_mm", 0, wallLength);
                 double width = ReadNumber(opening, "width_mm", 300, 4000);
                 double height = ReadNumber(opening, "height_mm", 300, wallHeightMm);
@@ -3476,6 +3563,23 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     throw new InvalidOperationException($"Opening '{id}' does not fit its selected room wall or wall height.");
                 if (kind == "door" && sill > 1e-6)
                     throw new InvalidOperationException($"Door '{id}' must have a zero sill height.");
+                if (kind == "door" && privacyStrategy.Length > 0)
+                    throw new InvalidOperationException($"Door '{id}' cannot have a window privacy strategy.");
+                if (privacyStrategy.Length > 0 && !allowedPrivacyStrategies.Contains(privacyStrategy))
+                    throw new InvalidOperationException(
+                        $"Window '{id}' has an unsupported privacy strategy. Select high_sill, obscure_glazing, high_sill_and_obscure_glazing or external_privacy_screen.");
+
+                bool exteriorWall = IsExteriorWall(wall, room);
+                if (kind == "window" && enforceResidentialWindowPolicy)
+                {
+                    if (exteriorWall)
+                        exteriorWindowRoomIds.Add(roomId);
+                    if (IsSanitaryRoom(room) && string.IsNullOrWhiteSpace(privacyStrategy))
+                        throw new InvalidOperationException(
+                            $"Bathroom/ensuite window '{id}' needs an explicit privacy_strategy before native modelling. " +
+                            "Window dimensions remain user-selected or governed by the verified local design requirements.");
+                }
+
                 foreach (var previous in intervals)
                     if (previous.Room.Equals(roomId, StringComparison.OrdinalIgnoreCase) &&
                         previous.Wall == wall &&
@@ -3487,6 +3591,23 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (actualDoors != requestedDoors || actualWindows != requestedWindows)
             throw new InvalidOperationException(
                 $"The proposed plan contains {actualDoors} doors and {actualWindows} windows, but the confirmed brief requires {requestedDoors} doors and {requestedWindows} windows.");
+
+        if (enforceResidentialWindowPolicy)
+        {
+            foreach (var roomEntry in roomRects)
+            {
+                string roomId = roomEntry.Key;
+                var room = roomEntry.Value;
+                if (IsExcludedFromExteriorWindowPreference(room))
+                    continue;
+                if (exteriorWindowRoomIds.Contains(roomId))
+                    continue;
+                if (HasConfirmedWindowException(roomId, room.Name))
+                    continue;
+                throw new InvalidOperationException(
+                    $"Residential room '{room.Name}' has no exterior window. Add a real exterior wall opening or obtain the user's explicit approval for a documented ventilation/daylight alternative before native modelling.");
+            }
+        }
     }
 
     private static double ReadNumber(JsonElement element, string property, double minimum, double maximum)
