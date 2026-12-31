@@ -272,11 +272,19 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
         if len(space_type) > 40:
             raise FloorPlanError(f"rooms[{index}].space_type must contain 1 to 40 characters.")
         ensuite_for_room_id = room.get("ensuite_for_room_id")
+        is_ensuite_room = (
+            space_type in {"ensuite", "ensuite_bathroom"}
+            or "ensuite" in name.casefold()
+        )
+        if is_ensuite_room and ensuite_for_room_id is None:
+            raise FloorPlanError(
+                f"En-suite '{name}' must explicitly identify its served bedroom."
+            )
         if ensuite_for_room_id is not None:
             ensuite_for_room_id = str(ensuite_for_room_id).strip()
             if not ensuite_for_room_id or ensuite_for_room_id == room_id:
                 raise FloorPlanError(f"rooms[{index}].ensuite_for_room_id must reference a different bedroom room ID.")
-            if space_type not in {"ensuite", "ensuite_bathroom"} and "ensuite" not in name.casefold():
+            if not is_ensuite_room:
                 raise FloorPlanError(f"rooms[{index}].ensuite_for_room_id is only valid on an en-suite room.")
         adjacent_to = room.get("adjacent_to", [])
         if not isinstance(adjacent_to, list) or any(not str(value).strip() for value in adjacent_to):

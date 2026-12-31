@@ -528,6 +528,12 @@ class FloorPlanContractTests(unittest.TestCase):
             }]
         return plan
 
+    def test_ensuite_requires_explicit_bedroom_relationship(self):
+        plan = self._plan_with_ensuite(True)
+        plan["rooms"][-1].pop("ensuite_for_room_id")
+        with self.assertRaisesRegex(FloorPlanError, "must explicitly identify its served bedroom"):
+            validate_floor_plan(plan)
+
     def test_ensuite_requires_real_door_to_its_linked_bedroom(self):
         with self.assertRaisesRegex(FloorPlanError, "requires a real internal door"):
             validate_floor_plan(self._plan_with_ensuite(False))
