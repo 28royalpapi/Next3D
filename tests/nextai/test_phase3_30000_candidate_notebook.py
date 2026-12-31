@@ -36,7 +36,7 @@ class Phase3ThirtyThousandCandidateNotebookTests(unittest.TestCase):
         self.assertGreaterEqual(compiled, 4)
 
     def test_notebook_is_pinned_to_separate_candidate_trainer_revision(self):
-        self.assertIn('SOURCE_COMMIT = "5d9f07239963ec9d13270e08e8e10adbd4382ef0"', self.cells[3])
+        self.assertIn('SOURCE_COMMIT = "288750ec5ebf22b74cac9f51cec6a5b59a0e18e8"', self.cells[3])
         self.assertIn("phase3_30000_training_gate.py", self.cells[3])
         self.assertIn("train_nextai.py", self.cells[3])
 
@@ -76,6 +76,42 @@ class Phase3ThirtyThousandCandidateNotebookTests(unittest.TestCase):
         self.assertEqual(self.notebook["metadata"]["kaggle"]["dataSources"], [
             {"sourceId": "habeeblateef/nextai-phase2-final-adapter-verified-20261228", "sourceType": "dataset"}
         ])
+
+    def test_training_notebook_verifies_checkpoint_tree_receipt_for_resume_and_output(self):
+        all_cells = "\\n".join(self.cells)
+        self.assertIn("verify_candidate_checkpoint_receipt", all_cells)
+        self.assertIn("PHASE3_30K_RESUME_CHECKPOINT_RECEIPT=PASS", all_cells)
+        self.assertIn("PHASE3_30K_CHECKPOINT_TREE_RECEIPT_NOT_PASS", all_cells)
+        self.assertIn("checkpoint_tree_sha256", all_cells)
+        self.assertIn("checkpoint_receipt_sha256", all_cells)
+        self.assertIn("adapter", all_cells)
+        self.assertIn("optimizer", all_cells)
+        self.assertIn("scheduler", all_cells)
+        self.assertIn("RNG", all_cells.upper())
+
+    def test_separate_preflight_notebook_is_cpu_only_and_never_submits_training(self):
+        preflight_path = ROOT / "training" / "nextai" / "kaggle-operator-phase3-30000" / "nextai_phase3_30000_preflight.ipynb"
+        metadata_path = preflight_path.with_name("kernel-metadata.json")
+        preflight = json.loads(preflight_path.read_text(encoding="utf-8"))
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        self.assertFalse(metadata["enable_gpu"])
+        self.assertTrue(metadata["is_private"])
+        self.assertEqual(preflight["metadata"]["kernelspec"]["name"], "python3")
+        sources = [source(cell) for cell in preflight["cells"]]
+        all_cells = "\\n".join(sources)
+        self.assertIn("training_submission_allowed': False", all_cells)
+        self.assertIn("'gpu_training_started': False", all_cells)
+        self.assertIn("optimizer_updates_added': 0", all_cells)
+        self.assertIn("candidate_dataset_manifest.json", all_cells)
+        self.assertIn("candidate_sft_manifest.json", all_cells)
+        self.assertIn("validate_candidate_training_inputs", all_cells)
+        self.assertIn("ACTIVE_6K_GUARD_CHANGED", all_cells)
+        self.assertNotIn("kaggle kernels push", all_cells.lower())
+        self.assertNotIn("torch.cuda", all_cells)
+        for index, cell in enumerate(preflight["cells"]):
+            if cell.get("cell_type") == "code":
+                code = source(cell)
+                compile(code, f"phase3-30000-preflight:cell-{index}", "exec")
 
     def test_readiness_does_not_conflate_notebook_with_dataset_publication(self):
         candidate = self.candidate["implementation_readiness"]["30000_candidate_only"]
