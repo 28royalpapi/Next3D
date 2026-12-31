@@ -614,6 +614,33 @@ internal static class Program
             },
             new
             {
+                name = "nextai.get_engineering_playbook",
+                title = "Get the shared Next3D engineering playbook",
+                description =
+                    "Return Next3D's installed, versioned engineering drawing principles for the selected discipline. " +
+                    "This resource belongs to the Next3D operator system, not to the downloadable NextAI model weights. " +
+                    "Any connected reasoning provider—including an external model when the local student is absent—can call this tool and receive the same architecture, structural, electrical, plumbing, HVAC/MEP or mechanical rules. " +
+                    "It includes source/uncertainty rules, exact project-selected code profiles, host-independent contracts and native execution boundaries. " +
+                    "The structural playbook deliberately assigns numerical design to the user-selected external calculation model and independent engineer review; NextAI does not calculate or self-approve. " +
+                    "This tool returns guidance only; it does not approve, transmit project data or mutate a native model.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        discipline = new
+                        {
+                            type = "string",
+                            @enum = new[] { "architecture", "structural", "electrical", "plumbing", "hvac_mep", "mechanical", "all" }
+                        }
+                    },
+                    required = new[] { "discipline" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.structural_workflow_contract",
                 title = "Get NextAI structural design structural design rules",
                 description = "Return the mandatory structural workflow, scope patterns, input requirements, reinforcement groups, code-profile selectors and four-host drawing boundary. It contains no design sizes or calculated values.",
@@ -728,6 +755,7 @@ internal static class Program
             "nextai.recent_native_receipts" => RecentNativeReceipts(
                 RequiredHost(arguments),
                 GetInt(arguments, "limit", 10)),
+            "nextai.get_engineering_playbook" => EngineeringPlaybookCatalog.Get(GetRequiredString(arguments, "discipline")),
             "nextai.structural_workflow_contract" => StructuralDesignContract.WorkflowContract(),
             "nextai.validate_structural_design_brief" => StructuralDesignContract.ValidateDesignBrief(GetRequiredString(arguments, "design_brief_json")),
             "nextai.validate_structural_calculation_candidate" => StructuralDesignContract.ValidateCalculationCandidate(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),
