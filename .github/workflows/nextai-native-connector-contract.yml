@@ -434,6 +434,33 @@ jobs:
             unit_system = "mm,kN"
           }
           $structuralDesignBasisJson = ConvertTo-Json -InputObject $structuralDesignBasis -Depth 12 -Compress
+          $structuralPanel = @{
+            panel_id = "P-01"; panel_shape = "regular_rectangular"
+            clear_span_x_mm = 5000; clear_span_y_mm = 4000
+            support_edges = @{
+              north = @{ condition = "simply_supported"; support_member_id = "BEAM-N"; source_reference = "CI fixture north edge" }
+              east = @{ condition = "simply_supported"; support_member_id = "BEAM-E"; source_reference = "CI fixture east edge" }
+              south = @{ condition = "simply_supported"; support_member_id = "BEAM-S"; source_reference = "CI fixture south edge" }
+              west = @{ condition = "simply_supported"; support_member_id = "BEAM-W"; source_reference = "CI fixture west edge" }
+            }
+            openings = @()
+            source_evidence = @{ drawing_sha256 = ("c" * 64); sheet_id = "S-201-CI-FIXTURE"; location = "CI synthetic panel P-01" }
+            code_basis = @{
+              selected_for_project = $true
+              code_profile_id = "eurocode2-2023"
+              standard_title = "BS EN 1992-1-1:2023"
+              edition = "BS EN 1992-1-1:2023"
+              national_annex_or_local_adoption = "NA-UK"
+              classification_method = @{
+                method_id = "CI_ONLY_TWO_WAY_RATIO_FIXTURE"
+                clause_reference = "CI fixture; no normative clause represented"
+                source_reference = "tests only; no production engineering reliance"
+                source_sha256 = ("d" * 64)
+                review_status = "engineer_reviewed"
+                two_way_span_ratio_limit = 2.0
+              }
+            }
+          }
           $structuralBrief = [ordered]@{
             request_id = "structural-ci-brief-1"
             project_id = "structural-ci-project"
@@ -442,6 +469,7 @@ jobs:
               structural_system = "reinforced_concrete_frame"
               intended_use = "residential"
               storey_count = 2
+              slab_panels = @($structuralPanel)
               native_model = @{
                 host_id = "revit"
                 host_version = "2027"
@@ -515,40 +543,10 @@ jobs:
               level_id = "level-ground"
               native_element_id = "floor-native-01"
               member_design_inputs = @{
-                panel_id = "P-01"; clear_spans_x_y = @{ x_mm = 5000; y_mm = 4000 }
-                support_edges = @("supported","supported","supported","supported")
-                continuity = "continuous"; slab_system = "two_way_slab"
+                panel_id = "P-01"
                 thickness = @{ value = 175; unit = "mm" }
                 loads = @(@{ id = "DL"; value = 5; unit = "kN/m2" }, @{ id = "LL"; value = 2; unit = "kN/m2" })
                 materials = @{ concrete = "C30/37"; reinforcement_steel = "B500B" }
-                openings = @()
-                slab_panel = @{
-                  panel_id = "P-01"; panel_shape = "regular_rectangular"
-                  clear_span_x_mm = 5000; clear_span_y_mm = 4000
-                  support_edges = @{
-                    north = @{ condition = "simply_supported"; support_member_id = "BEAM-N"; source_reference = "CI fixture north edge" }
-                    east = @{ condition = "simply_supported"; support_member_id = "BEAM-E"; source_reference = "CI fixture east edge" }
-                    south = @{ condition = "simply_supported"; support_member_id = "BEAM-S"; source_reference = "CI fixture south edge" }
-                    west = @{ condition = "simply_supported"; support_member_id = "BEAM-W"; source_reference = "CI fixture west edge" }
-                  }
-                  openings = @()
-                  source_evidence = @{ drawing_sha256 = ("c" * 64); sheet_id = "S-201-CI-FIXTURE"; location = "CI synthetic panel P-01" }
-                  code_basis = @{
-                    selected_for_project = $true
-                    code_profile_id = "eurocode2-2023-ci-fixture"
-                    standard_title = "CI fixture only — BS EN 1992-1-1:2023"
-                    edition = "CI synthetic test fixture; not a normative code source"
-                    national_annex_or_local_adoption = "CI synthetic fixture only"
-                    classification_method = @{
-                      method_id = "CI_ONLY_TWO_WAY_RATIO_FIXTURE"
-                      clause_reference = "CI fixture; no normative clause represented"
-                      source_reference = "tests only; no production engineering reliance"
-                      source_sha256 = ("d" * 64)
-                      review_status = "engineer_reviewed"
-                      two_way_span_ratio_limit = 2.0
-                    }
-                  }
-                }
               }
               analysis_effects = $structuralEffects
               reported_checks = $structuralChecks
