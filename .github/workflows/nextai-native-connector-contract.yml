@@ -427,11 +427,15 @@ jobs:
           $messages += $structuralScheduleCall
 
           $structuralDesignBasis = [ordered]@{
-            concrete_code_profile = "eurocode2-2023"
+            concrete_code_profile = "uk-eurocode2-second-generation"
             profile_selected_by_user = $true
             national_annex_id = "NA-UK"
-            jurisdiction = "UK"
+            national_annex_edition = "NA to BS EN 1992-1-1:2023:2026"
+            jurisdiction = "United Kingdom"
+            standard_title = "BS EN 1992-1-1"
             edition = "BS EN 1992-1-1:2023"
+            code_source_reference = "CI synthetic fixture; no normative standard bytes are supplied."
+            code_source_sha256 = ("e" * 64)
             load_standard_id = "BS EN 1991"
             load_combination_basis = "CI demonstration only"
             unit_system = "mm,kN"
@@ -450,8 +454,8 @@ jobs:
             source_evidence = @{ drawing_sha256 = ("c" * 64); sheet_id = "S-201-CI-FIXTURE"; location = "CI synthetic panel P-01" }
             code_basis = @{
               selected_for_project = $true
-              code_profile_id = "eurocode2-2023"
-              standard_title = "BS EN 1992-1-1:2023"
+              code_profile_id = "uk-eurocode2-second-generation"
+              standard_title = "BS EN 1992-1-1"
               edition = "BS EN 1992-1-1:2023"
               national_annex_or_local_adoption = "NA-UK"
               classification_method = @{
@@ -699,9 +703,9 @@ jobs:
           }
           $slabBasis = @{
             selected_for_project = $true
-            code_profile_id = "eurocode2-2023-ci-fixture"
-            standard_title = "CI fixture only — BS EN 1992-1-1:2023"
-            edition = "CI synthetic test fixture; not a normative code source"
+            code_profile_id = "uk-eurocode2-second-generation"
+            standard_title = "BS EN 1992-1-1"
+            edition = "BS EN 1992-1-1:2023"
             national_annex_or_local_adoption = "CI synthetic fixture only"
             classification_method = $slabCodeMethod
           }
