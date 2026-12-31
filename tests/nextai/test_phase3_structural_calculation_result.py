@@ -134,6 +134,36 @@ def transmission_receipt_fixture(request: dict, result: dict) -> dict:
 
 def member_result(calculation_id: str, element_id: str, element_type: str, level_id: str) -> dict:
     is_beam = element_type == "beam"
+    categories = (
+        [
+            "flexural_resistance", "shear_resistance", "torsional_resistance",
+            "deflection_serviceability", "crack_control", "longitudinal_steel",
+            "shear_link_spacing", "bar_clear_spacing", "cover_anchorage_laps",
+        ] if is_beam else [
+            "axial_resistance", "bending_interaction", "slenderness_x", "slenderness_y",
+            "second_order_effects", "minimum_eccentricity", "longitudinal_steel",
+            "transverse_reinforcement", "bar_clear_spacing", "cover_anchorage_laps",
+        ]
+    )
+    not_applicable = {"torsional_resistance"} if is_beam else {"second_order_effects"}
+    design_checks = [
+        {
+            "check_id": f"{category}-01",
+            "check_category": category,
+            "applicability": "not_applicable" if category in not_applicable else "applicable",
+            **({"not_applicable_reason": "Not required for this source-confirmed action case."}
+               if category in not_applicable else {}),
+            "description": category.replace("_", " ").title() + " verification",
+            "result_status": "not_evaluated" if category in not_applicable else "pass",
+            "governing_combination": "ULS-01",
+            "reference_clause": "Test standard clause 6.1",
+            "demand_value": 0.0 if category in not_applicable else 120.0,
+            "capacity_value": 0.0 if category in not_applicable else 150.0,
+            "units": "kN or kNm as applicable",
+            "utilisation_ratio": None if category in not_applicable else 0.8,
+        }
+        for category in categories
+    ]
     return {
         "calculation_id": calculation_id,
         "element_id": element_id,
@@ -147,19 +177,7 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
             if is_beam else
             ["column axial-flexural checks", "longitudinal bars", "column ties"]
         ),
-        "design_checks": [
-            {
-                "check_id": "ULS-01",
-                "description": "Ultimate limit state resistance check",
-                "result_status": "pass",
-                "governing_combination": "ULS-01",
-                "reference_clause": "Test standard clause 6.1",
-                "demand_value": 120.0,
-                "capacity_value": 150.0,
-                "units": "kN or kNm as applicable",
-                "utilisation_ratio": 0.8,
-            }
-        ],
+        "design_checks": design_checks,
         "reinforcement_detailing": {
             "main_bar_groups": [
                 {
@@ -249,6 +267,8 @@ def framed_roof_member_result() -> dict:
         "design_checks": [
             {
                 "check_id": "TR-ULS-01",
+                "check_category": "member_resistance",
+                "applicability": "applicable",
                 "description": "Truss member resistance and buckling stability check",
                 "result_status": "pass",
                 "governing_combination": "ULS-01",
@@ -260,6 +280,8 @@ def framed_roof_member_result() -> dict:
             },
             {
                 "check_id": "TR-SLS-01",
+                "check_category": "serviceability",
+                "applicability": "applicable",
                 "description": "Roof truss deflection and serviceability check",
                 "result_status": "pass",
                 "governing_combination": "SLS-01",
@@ -582,6 +604,30 @@ class StructuralCalculationResultTests(unittest.TestCase):
         slab["element_type"] = "suspended_floor_slab"
         slab["structural_role"] = "cantilever balcony"
         slab["provided_outputs"] = request["requested_calculations"][0]["required_outputs"]
+        slab_categories = [
+            "flexural_resistance_x", "flexural_resistance_y", "shear_resistance",
+            "punching_shear", "deflection_serviceability", "crack_control",
+            "main_reinforcement", "distribution_reinforcement", "bar_clear_spacing",
+            "cover_anchorage_laps",
+        ]
+        slab["design_checks"] = [
+            {
+                "check_id": f"{category}-SLAB-01",
+                "check_category": category,
+                "applicability": "not_applicable" if category in {"flexural_resistance_y", "punching_shear"} else "applicable",
+                **({"not_applicable_reason": "The source-confirmed cantilever panel has no action/support condition requiring this check."}
+                   if category in {"flexural_resistance_y", "punching_shear"} else {}),
+                "description": category.replace("_", " ").title(),
+                "result_status": "not_evaluated" if category in {"flexural_resistance_y", "punching_shear"} else "pass",
+                "governing_combination": "ULS-01",
+                "reference_clause": "Test standard clause 6.1",
+                "demand_value": 0.0 if category in {"flexural_resistance_y", "punching_shear"} else 120.0,
+                "capacity_value": 0.0 if category in {"flexural_resistance_y", "punching_shear"} else 150.0,
+                "units": "kN, kNm or mm as applicable",
+                "utilisation_ratio": None if category in {"flexural_resistance_y", "punching_shear"} else 0.8,
+            }
+            for category in slab_categories
+        ]
         slab["reinforcement_detailing"]["cantilever_detail"] = {
             "free_edge_reference": "Grid A/1 free edge",
             "support_condition": "continuous into backspan",
