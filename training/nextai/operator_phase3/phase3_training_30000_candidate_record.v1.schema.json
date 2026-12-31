@@ -484,7 +484,8 @@
         "status",
         "reviewer",
         "reviewed_at",
-        "review_artifact_sha256"
+        "review_artifact_sha256",
+        "review_artifact_path"
       ],
       "properties": {
         "status": {
@@ -501,6 +502,10 @@
         "review_artifact_sha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
+        },
+        "review_artifact_path": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
