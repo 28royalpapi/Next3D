@@ -3499,9 +3499,16 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         bool IsExcludedFromExteriorWindowPreference((double X, double Y, double Width, double Depth, string Name, string SpaceType) room)
         {
             string identity = (room.SpaceType + " " + room.Name).ToLowerInvariant();
-            return new[] { "void", "stair", "corridor", "circulation", "shaft", "storage", "store",
-                "plant", "service", "closet", "balcony", "terrace", "patio" }
-                .Any(token => identity.Contains(token));
+            var tokens = identity.Split(
+                new[] { ' ', '-', '_', '/', '(', ')', '[', ']' },
+                StringSplitOptions.RemoveEmptyEntries);
+            var excludedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "void", "stair", "stairs", "stairwell", "corridor", "circulation",
+                "shaft", "storage", "store", "plant", "service", "closet",
+                "balcony", "terrace", "patio"
+            };
+            return tokens.Any(excludedTypes.Contains);
         }
 
         bool IsConfirmedExceptionFor(JsonElement requestedRoom, string roomId, string roomName, bool requireStableRoomId)
