@@ -72,6 +72,18 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("ValidateStructuralCodeBasis", CATALOG.read_text(encoding="utf-8"))
         self.assertIn("code_source_sha256", CATALOG.read_text(encoding="utf-8"))
 
+    def test_solid_flat_waffle_and_ribbed_slab_systems_have_separate_source_rules(self):
+        contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
+        self.assertIn("ClassifySlabPanelDesignSystem", contract)
+        self.assertIn("slab_system_type must be an explicit solid, flat, waffle or ribbed selection", contract)
+        self.assertIn("column_strip_flexure", contract)
+        self.assertIn("punching_shear", contract)
+        self.assertIn("rib_layout_x", contract)
+        self.assertIn("rib_layout_y", contract)
+        self.assertIn("void_formers", contract)
+        self.assertIn("primary_rib_direction", contract)
+        self.assertIn("candidate slab_system_type differs from the source-confirmed project slab system", contract)
+
     def test_mcp_structural_brief_enforces_bungalow_and_upper_floor_slab_roles(self):
         contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
         self.assertIn("storeys_above_ground", contract)

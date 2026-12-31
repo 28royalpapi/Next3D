@@ -443,7 +443,7 @@ jobs:
           }
           $structuralDesignBasisJson = ConvertTo-Json -InputObject $structuralDesignBasis -Depth 12 -Compress
           $structuralPanel = @{
-            panel_id = "P-01"; slab_role = "suspended_floor_slab"; level_id = "level-first"
+            panel_id = "P-01"; slab_role = "suspended_floor_slab"; slab_system_type = "solid"; level_id = "level-first"
             native_element_id = "floor-native-01"
             panel_shape = "regular_rectangular"
             clear_span_x_mm = 5000; clear_span_y_mm = 4000
@@ -515,7 +515,48 @@ jobs:
               storey_count = 2
               storeys_above_ground = 1
               occupied_floor_level_ids = @("level-ground", "level-first")
-              slab_panels = @($structuralPanel)
+
+          $flatPanel = $structuralPanel | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $flatPanel["panel_id"] = "P-FLAT-01"
+          $flatPanel["native_element_id"] = "floor-flat-native-01"
+          $flatPanel["slab_system_type"] = "flat"
+          $flatPanel["system_definition"] = @{
+            analysis_method = "equivalent_frame_method"
+            column_supports = @(
+              @{ column_id = "FC1"; x_mm = 0; y_mm = 0; width_mm = 300; depth_mm = 450; support_position = "corner"; source_reference = "CI flat slab support grid" },
+              @{ column_id = "FC2"; x_mm = 5000; y_mm = 0; width_mm = 300; depth_mm = 450; support_position = "edge"; source_reference = "CI flat slab support grid" },
+              @{ column_id = "FC3"; x_mm = 0; y_mm = 4000; width_mm = 300; depth_mm = 450; support_position = "edge"; source_reference = "CI flat slab support grid" },
+              @{ column_id = "FC4"; x_mm = 5000; y_mm = 4000; width_mm = 300; depth_mm = 450; support_position = "interior"; source_reference = "CI flat slab support grid" }
+            )
+            drop_panels = @()
+          }
+          $wafflePanel = $structuralPanel | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $wafflePanel["panel_id"] = "P-WAFFLE-01"
+          $wafflePanel["native_element_id"] = "floor-waffle-native-01"
+          $wafflePanel["slab_system_type"] = "waffle"
+          $wafflePanel["system_definition"] = @{
+            topping_thickness_mm = 75
+            rib_layout_x = @{ rib_width_mm = 125; rib_overall_depth_mm = 350; rib_spacing_mm = 750; source_reference = "CI waffle ribs X" }
+            rib_layout_y = @{ rib_width_mm = 125; rib_overall_depth_mm = 350; rib_spacing_mm = 750; source_reference = "CI waffle ribs Y" }
+            void_formers = @(@{ width_mm = 625; depth_mm = 275; length_mm = 625; source_reference = "CI waffle void former" })
+            solid_support_zones = @(@{ zone_id = "W-SOLID-01"; source_reference = "CI waffle support zone" })
+            column_supports = @(
+              @{ column_id = "WC1"; x_mm = 0; y_mm = 0; width_mm = 300; depth_mm = 450; support_position = "corner"; source_reference = "CI waffle support grid" },
+              @{ column_id = "WC2"; x_mm = 5000; y_mm = 0; width_mm = 300; depth_mm = 450; support_position = "edge"; source_reference = "CI waffle support grid" }
+            )
+          }
+          $ribbedPanel = $structuralPanel | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $ribbedPanel["panel_id"] = "P-RIBBED-01"
+          $ribbedPanel["native_element_id"] = "floor-ribbed-native-01"
+          $ribbedPanel["slab_system_type"] = "ribbed"
+          $ribbedPanel["system_definition"] = @{
+            primary_rib_direction = "x"
+            topping_thickness_mm = 65
+            rib_layout_x = @{ rib_width_mm = 125; rib_overall_depth_mm = 300; rib_spacing_mm = 600; source_reference = "CI ribbed slab main ribs" }
+            void_formers = @(@{ width_mm = 475; depth_mm = 235; length_mm = 600; source_reference = "CI ribbed slab void former" })
+            solid_support_zones = @(@{ zone_id = "R-SOLID-01"; source_reference = "CI ribbed slab support zone" })
+          }
+              slab_panels = @($structuralPanel,$flatPanel,$wafflePanel,$ribbedPanel)
               structural_members = @($sourceColumn,$sourceBeam)
               native_model = @{
                 host_id = "revit"
@@ -613,6 +654,7 @@ jobs:
               native_element_id = "floor-native-01"
               member_design_inputs = @{
                 panel_id = "P-01"
+                slab_system_type = "solid"
                 thickness = @{ value = 175; unit = "mm" }
                 loads = @(@{ id = "DL"; value = 5; unit = "kN/m2" }, @{ id = "LL"; value = 2; unit = "kN/m2" })
                 materials = @{ concrete = "C30/37"; reinforcement_steel = "B500B" }
@@ -1051,6 +1093,21 @@ jobs:
           Write-Host "NEXTAI_BEAM_SAGGING_HOGGING_TORSION_ROUTE=PASS"
           Write-Host "NEXTAI_FLAT_SLAB_STRIPS_PUNCHING_ROUTE=PASS"
           Write-Host "NEXTAI_WAFFLE_SLAB_TOPPING_RIBS_ROUTE=PASS"
+          # Brief validation runs distinct source-backed solid/flat/waffle/ribbed classifiers.
+          $slabSystemBriefMessages = @(
+            (@{ jsonrpc = "2.0"; id = 90; method = "initialize"; params = @{ protocolVersion = "2025-11-25"; capabilities = @{}; clientInfo = @{ name = "nextai-slab-system-classifier-smoke"; version = "1.0" } } } | ConvertTo-Json -Depth 30 -Compress),
+            (@{ jsonrpc = "2.0"; method = "notifications/initialized" } | ConvertTo-Json -Depth 20 -Compress),
+            (@{ jsonrpc = "2.0"; id = 91; method = "tools/call"; params = @{ name = "nextai.validate_structural_design_brief"; arguments = @{ design_brief_json = $structuralBriefJson } } } | ConvertTo-Json -Depth 40 -Compress)
+          )
+          $slabSystemOutput = $slabSystemBriefMessages | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "Slab-family source brief MCP smoke failed." }
+          $slabSystemResponses = @($slabSystemOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($slabSystemResponses.Count -ne 2 -or $slabSystemResponses[1].id -ne 91 -or
+              $slabSystemResponses[1].result.structuredContent.status -ne "ready_for_external_reasoning") {
+            throw ("Next3D failed to classify source-confirmed solid/flat/waffle/ribbed slab systems. " +
+              ($slabSystemResponses[-1].result.structuredContent | ConvertTo-Json -Depth 25 -Compress))
+          }
+          Write-Host "NEXTAI_SOLID_FLAT_WAFFLE_RIBBED_SYSTEMS_VALIDATED=PASS"
           if ($responses[2].id -ne 3 -or $responses[2].result.structuredContent.schema_version -ne "1.0.0" -or $responses[2].result.structuredContent.units -ne "mm") {
             throw "MCP floor-plan contract response is invalid."
           }

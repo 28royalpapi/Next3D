@@ -630,5 +630,14 @@
     ],
     "code_registry": "The structural workflow contract returns the full application-installed structural code-profile registry; profile selection and exact-edition checks remain separate from access to the licensed normative text.",
     "status": "MCP role parity implemented; dedicated ground-bearing design method and full normative-code clause library remain outstanding"
+  },
+  "member_specific_calculation_contracts": {
+    "slab_families": {
+      "solid": "source-backed one-way/two-way/cantilever physical support classifier",
+      "flat": "source-backed panel, selected direct-design/equivalent-frame/plate method, column support positions and drop-panel inventory; require column/middle strip moments and punching shear",
+      "waffle": "source-backed topping, orthogonal x/y rib dimensions and spacing, void-former inventory, column supports and solid support zones; require rib/topping moments and shears",
+      "ribbed": "source-backed primary rib direction, topping thickness, primary rib dimensions/spacing, void formers and solid support zones; require main rib and topping actions",
+      "policy": "Source panel slab_system_type is user/project-selected and cannot be changed by an external result."
+    }
   }
 }

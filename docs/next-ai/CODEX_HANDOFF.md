@@ -1141,3 +1141,12 @@ Latest implementation commits include:
 - Every inventory member must provide a unique member ID and native element ID, live native level, confirmed source status, drawing SHA-256/sheet/location and all member-specific input facts required by its column or beam pattern.
 - Returned column/beam candidates are now rejected unless their member type, native element ID and level match the original project inventory and every required design input is semantically equal to the source-bound facts. This prevents the reasoning model from silently changing section dimensions, grid/span, supports/restraints, loads or continuity.
 - Slab candidates are now bound to the source panel's native element ID and level as well as the source panel ID. The MCP smoke fixture has been corrected so its slab candidate points to the actual First Floor panel level.
+
+## 2026-12-31 — Distinct source classifiers for concrete slab families
+
+- Slab source panels must now identify their project-selected family: `solid`, `flat`, `waffle` or `ribbed`. A candidate must repeat the same family; changing the family in the response is blocked.
+- Solid slab continues to use the one-way/two-way/cantilever support-edge classifier.
+- Flat slab has a separate source rule requiring its selected analysis method, source-confirmed column support positions and explicit drop-panel inventory. Its required checks include column-strip/middle-strip flexure and punching shear.
+- Waffle slab has a separate source rule requiring topping thickness, rib width/depth/spacing in both axes, void formers, column supports and solid support zones. It returns distinct x/y rib and topping moment requirements and checks.
+- Ribbed slab has a separate source rule requiring primary rib direction, topping, rib geometry, void formers and support zones.
+- These classifications still do not calculate the slab moments or reinforcement sizes. Normative formula/clause resolution and numerical result validation remain outstanding.
