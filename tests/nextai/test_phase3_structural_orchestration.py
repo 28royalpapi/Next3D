@@ -177,7 +177,8 @@ def base_request() -> dict:
                 ],
                 "required_outputs": [
                     "unit-bearing flexure/shear/torsion checks as applicable",
-                    "top/bottom longitudinal reinforcement and links/stirrups",
+                    "top/bottom longitudinal bars",
+                    "stirrups or shear links",
                     "anchorage/development and beam schedule",
                     "sections and bar schedule"
                 ],
