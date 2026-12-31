@@ -50,7 +50,7 @@ FAMILY_HOSTS = {
 }
 SPLITS = ("train", "validation", "test")
 REQUIRED_SHEET_TYPES = {
-    "tool_capability_grounding": {"host_tool_inventory_ui_capture"},
+    "tool_capability_grounding": set(),
     "architectural_building": {"ground_floor_architectural_plan", "upper_floor_architectural_plan"},
     "architectural_edit_building": {"ground_floor_architectural_plan", "native_application_state_snapshot"},
     "structural_calculation_request_building": {
@@ -73,7 +73,7 @@ REQUIRED_SHEET_TYPES = {
         "ground_floor_plumbing_plan", "upper_floor_plumbing_plan",
     },
     "mechanical_component_assembly": {"dimensioned_orthographic"},
-    "edit_recovery_planning": {"native_application_state_snapshot"},
+    "edit_recovery_planning": set(),
     "integrated_operator_planning": {
         "ground_floor_architectural_plan", "upper_floor_architectural_plan",
         "ground_floor_electrical_plan", "upper_floor_electrical_plan",
@@ -387,6 +387,30 @@ def validate_candidate_record(record: dict[str, Any], root: Path) -> dict[str, A
             _fail(rid + ": exact selected code profile missing for " + ", ".join(sorted(missing)))
 
     coverage = _validate_family_payload(record)
+    if family in {"tool_capability_grounding", "edit_recovery_planning"}:
+        observation = record.get("host_ui_observation")
+        if not isinstance(observation, dict):
+            _fail(rid + ": host-specific UI observation is required separately from the shared drawing bundle")
+        if observation["host"] != record["host"] or observation["application_version"] != catalogue["application_version"]:
+            _fail(rid + ": UI observation host/version differs from the active host catalogue")
+        if family == "tool_capability_grounding" and observation["snapshot_kind"] != "toolbar_or_workbench":
+            _fail(rid + ": tool grounding needs a toolbar/workbench/MCP inventory capture")
+        if family == "edit_recovery_planning" and observation["snapshot_kind"] != "active_document_state":
+            _fail(rid + ": edit recovery needs an active native document state snapshot")
+        _timestamp(observation["captured_at"], rid + ": host_ui_observation captured_at")
+        observation_path = root / observation["path"]
+        if not observation_path.is_file() or sha256_file(observation_path) != observation["sha256"]:
+            _fail(rid + ": host-specific UI observation image is missing or has the wrong SHA-256")
+        try:
+            with Image.open(observation_path) as im:
+                im.verify()
+        except Exception as exc:
+            _fail(rid + ": host UI observation is not a decodable image: " + str(exc))
+    elif record.get("host_ui_observation") is not None:
+        observation = record["host_ui_observation"]
+        if observation["host"] != record["host"] or observation["application_version"] != catalogue["application_version"]:
+            _fail(rid + ": optional UI observation host/version differs from record")
+
     if family == "structural_calculation_request_building":
         request = record.get("external_calculation_request")
         if not isinstance(request, dict):
@@ -496,6 +520,12 @@ def _validate_corpus(root: Path, *, require_full_coverage: bool) -> dict[str, An
                 prior = image_splits.setdefault(image_hash, split)
                 if prior != split:
                     _fail("reference image bytes leak across dataset splits: " + image_hash)
+            observation = record.get("host_ui_observation")
+            if observation:
+                observation_hash = observation["sha256"]
+                prior = image_splits.setdefault(observation_hash, split)
+                if prior != split:
+                    _fail("host UI observation bytes leak across dataset splits: " + observation_hash)
             identity = (
                 result["group_family"],
                 result["requirements_sha256"],
