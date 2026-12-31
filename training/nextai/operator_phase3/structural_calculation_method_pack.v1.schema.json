@@ -801,6 +801,86 @@
           "const": "approved"
         }
       }
+    },
+    "column_stability_rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "effective_length_factor_table",
+        "short_column_slenderness_limits"
+      ],
+      "properties": {
+        "effective_length_factor_table": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "axis",
+              "bracing_class",
+              "restraint_class_id",
+              "effective_length_factor",
+              "method_reference_id"
+            ],
+            "properties": {
+              "axis": {
+                "enum": [
+                  "x",
+                  "y"
+                ]
+              },
+              "bracing_class": {
+                "enum": [
+                  "braced",
+                  "unbraced"
+                ]
+              },
+              "restraint_class_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "effective_length_factor": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "method_reference_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "short_column_slenderness_limits": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "axis",
+              "maximum_slenderness",
+              "method_reference_id"
+            ],
+            "properties": {
+              "axis": {
+                "enum": [
+                  "x",
+                  "y"
+                ]
+              },
+              "maximum_slenderness": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "method_reference_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -872,7 +952,10 @@
               }
             }
           }
-        }
+        },
+        "required": [
+          "column_stability_rules"
+        ]
       },
       "else": {
         "properties": {
