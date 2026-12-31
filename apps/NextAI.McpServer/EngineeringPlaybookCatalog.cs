@@ -18,6 +18,8 @@ internal static class EngineeringPlaybookCatalog
         "NextAI.McpServer.NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json";
     private const string CodeProfilesResource =
         "NextAI.McpServer.engineering_discipline_code_profiles.v1.json";
+    private const string StructuralCodeProfilesResource =
+        "NextAI.McpServer.structural_code_profiles.v1.json";
     private const string NativeContractsResource =
         "NextAI.McpServer.nested_native_tool_contracts.v1.json";
 
@@ -41,6 +43,7 @@ internal static class EngineeringPlaybookCatalog
         using JsonDocument cross = Load(CrossDisciplineResource);
         using JsonDocument structural = Load(StructuralResource);
         using JsonDocument codeProfiles = Load(CodeProfilesResource);
+        using JsonDocument structuralCodeProfiles = Load(StructuralCodeProfilesResource);
         using JsonDocument nativeContracts = Load(NativeContractsResource);
 
         JsonElement crossRoot = cross.RootElement;
@@ -75,6 +78,7 @@ internal static class EngineeringPlaybookCatalog
             discipline_rules = disciplineRules,
             shared_verification = verification,
             exact_project_selected_code_profiles = codeProfiles.RootElement.Clone(),
+            structural_code_profile_registry = structuralCodeProfiles.RootElement.Clone(),
             nested_native_tool_contracts = nativeContracts.RootElement.Clone(),
             structural_boundary = key == "structural" || key == "all"
                 ? "NextAI identifies source context, prepares requests and validates result completeness. The selected external calculation model performs numerical design; an independent qualified engineer reviews it. NextAI does not calculate or self-approve."
