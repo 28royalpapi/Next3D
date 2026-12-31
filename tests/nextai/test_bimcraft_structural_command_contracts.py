@@ -54,8 +54,9 @@ class BimCraftStructuralCommandContractTests(unittest.TestCase):
 
     def test_live_execute_revalidates_structural_command_contract(self):
         self.assertIn("BimCraftStructuralCommandContracts.Validate(commandId, parameters, records[commandId])", self.service)
-        self.assertIn("return LiveContractCompatible(", self.contracts)
-        self.assertIn('registrationKind != "edit"', self.contracts)
+        self.assertIn("return LiveContractCompatible(ReadDescription(liveCommand), undoable, commandId);", self.contracts)
+        self.assertIn("if (!Supports(commandId) || !undoable", self.contracts)
+        self.assertIn("upstream Command record exposes undoable, not registration_kind", self.contracts)
 
     def test_readback_cross_checks_detail_sets_against_native_steel_list_ids(self):
         self.assertIn("VerifyBimCraftRebarDetailReadback", self.service)

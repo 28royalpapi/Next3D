@@ -43,14 +43,15 @@ public static class BimCraftStructuralCommandContracts
     {
         if (!Supports(commandId) || liveCommand.ValueKind != JsonValueKind.Object)
             return false;
-        string registration = ReadString(liveCommand, "registration_kind");
         bool undoable = liveCommand.TryGetProperty("undoable", out JsonElement flag) && flag.ValueKind == JsonValueKind.True;
-        return LiveContractCompatible(ReadDescription(liveCommand), registration, undoable, commandId);
+        return LiveContractCompatible(ReadDescription(liveCommand), undoable, commandId);
     }
 
-    public static bool LiveContractCompatible(string description, string registrationKind, bool undoable, string commandId)
+    public static bool LiveContractCompatible(string description, bool undoable, string commandId)
     {
-        if (!Supports(commandId) || registrationKind != "edit" || !undoable ||
+        // BIMCraft's upstream Command record exposes undoable, not registration_kind.
+        // Derive this local "edit" classification from the actual live field.
+        if (!Supports(commandId) || !undoable ||
             string.IsNullOrWhiteSpace(description))
             return false;
         foreach (string required in new[] { "host", "hosts", "stations", "scale", "list" })
