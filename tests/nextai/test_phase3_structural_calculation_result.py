@@ -186,6 +186,7 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
                     "bar_mark": "B1-L" if is_beam else "C1-T",
                     "bar_diameter_mm": 8,
                     "spacing_mm": 150,
+                    "quantity": 12 if is_beam else 20,
                     "link_type": "stirrup" if is_beam else "column_tie",
                     "zone": "end zones" if is_beam else "confinement zone",
                 }
