@@ -1068,7 +1068,7 @@ class StructuralCalculationResultTests(unittest.TestCase):
         request["element_inventory"][0]["slab_system_selection_basis"] = "user_selected"
         request["element_inventory"][0]["slab_behaviour"] = "cantilever"
         request["element_inventory"][0]["main_span_direction"] = "X"
-        request["element_inventory"][0]["cantilever_backspan_status"] = "none"
+        request["element_inventory"][0]["cantilever_backspan_status"] = "confirmed"
         request["load_basis"] = {"load_combinations": [{"combination_id": "ULS-01"}]}
         request["requested_calculations"][0]["required_outputs"] = [
             "cantilever geometry", "top reinforcement", "deflection check"
@@ -1105,20 +1105,67 @@ class StructuralCalculationResultTests(unittest.TestCase):
         ]
         for bar_group in slab["reinforcement_detailing"]["main_bar_groups"]:
             bar_group["direction"] = "X"
-        slab["slab_moment_results"] = [{
-            "component_id": "CANTILEVER-MX-NEG",
-            "direction": "X",
-            "moment_sign": "negative",
-            "analysis_region": "support",
-            "tension_face": "top",
-            "moment_value_kNm_per_m": 120.0,
-            "units": "kNm/m",
-            "governing_combination": "ULS-01",
-            "design_check_id": "flexural_resistance_x-SLAB-01",
-            "location_reference": "Cantilever root, Grid A/1",
-            "support_reference": "Grid A/1",
-            "reinforcement_bar_marks": ["B1-T"],
-        }]
+        slab["design_checks"] = [
+            check for check in slab["design_checks"]
+            if check["check_category"] != "flexural_resistance_x"
+        ]
+        slab["design_checks"].extend([
+            {
+                "check_id": "CANTILEVER-MX-POS-CHECK",
+                "check_category": "flexural_resistance_x",
+                "applicability": "applicable",
+                "description": "Positive backspan flexural resistance",
+                "result_status": "pass",
+                "governing_combination": "ULS-01",
+                "reference_clause": "Test standard clause 6.1",
+                "demand_value": 40.0,
+                "capacity_value": 50.0,
+                "units": "kNm/m",
+                "utilisation_ratio": 0.8,
+            },
+            {
+                "check_id": "CANTILEVER-MX-NEG-CHECK",
+                "check_category": "flexural_resistance_x",
+                "applicability": "applicable",
+                "description": "Negative cantilever root flexural resistance",
+                "result_status": "pass",
+                "governing_combination": "ULS-01",
+                "reference_clause": "Test standard clause 6.1",
+                "demand_value": 120.0,
+                "capacity_value": 150.0,
+                "units": "kNm/m",
+                "utilisation_ratio": 0.8,
+            },
+        ])
+        slab["slab_moment_results"] = [
+            {
+                "component_id": "CANTILEVER-MX-POS",
+                "direction": "X",
+                "moment_sign": "positive",
+                "analysis_region": "span",
+                "tension_face": "bottom",
+                "moment_value_kNm_per_m": 40.0,
+                "units": "kNm/m",
+                "governing_combination": "ULS-01",
+                "design_check_id": "CANTILEVER-MX-POS-CHECK",
+                "location_reference": "Backspan midspan behind Grid A/1",
+                "reinforcement_bar_marks": ["B1-B"],
+            },
+            {
+                "component_id": "CANTILEVER-MX-NEG",
+                "direction": "X",
+                "moment_sign": "negative",
+                "analysis_region": "support",
+                "tension_face": "top",
+                "moment_value_kNm_per_m": 120.0,
+                "units": "kNm/m",
+                "governing_combination": "ULS-01",
+                "design_check_id": "CANTILEVER-MX-NEG-CHECK",
+                "location_reference": "Cantilever root, Grid A/1",
+                "support_reference": "Grid A/1",
+                "reinforcement_bar_marks": ["B1-T"],
+            },
+        ]
         slab["reinforcement_detailing"]["cantilever_detail"] = {
             "free_edge_reference": "Grid A/1 free edge",
             "support_condition": "continuous into backspan",
