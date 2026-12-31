@@ -1,0 +1,299 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://next3d.local/schemas/phase3_training_30000_candidate_sft_manifest.v1.schema.json",
+  "title": "Immutable multimodal SFT package for the separate NextAI 30k candidate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "immutable",
+    "evidence_class",
+    "native_execution_claimed",
+    "candidate_training_authorized",
+    "source_candidate_manifest_sha256",
+    "candidate_contract_sha256",
+    "candidate_record_schema_sha256",
+    "sft_builder_sha256",
+    "source_split_sha256",
+    "split_sha256",
+    "split_record_counts",
+    "split_family_counts",
+    "split_host_counts",
+    "image_asset_count",
+    "data_fingerprint",
+    "created_at",
+    "multimodal_images_preserved",
+    "host_ui_observations_preserved",
+    "all_eleven_families_present",
+    "structural_request_rows_are_request_only",
+    "structural_detail_rows_are_proposal_only",
+    "no_local_structural_calculation",
+    "no_provider_transmission_by_training",
+    "native_execution_claimed_false",
+    "kaggle_submission_allowed"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.phase3.30000-candidate-sft-manifest.v1"
+    },
+    "status": {
+      "const": "PASS"
+    },
+    "immutable": {
+      "const": true
+    },
+    "evidence_class": {
+      "const": "planning_supervision"
+    },
+    "native_execution_claimed": {
+      "const": false
+    },
+    "candidate_training_authorized": {
+      "const": false
+    },
+    "source_candidate_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "candidate_contract_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "candidate_record_schema_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "sft_builder_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_split_sha256": {
+      "$ref": "#/$defs/split_hashes"
+    },
+    "split_sha256": {
+      "$ref": "#/$defs/split_hashes"
+    },
+    "split_record_counts": {
+      "$ref": "#/$defs/split_counts"
+    },
+    "split_family_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "train",
+        "validation",
+        "test"
+      ],
+      "properties": {
+        "train": {
+          "$ref": "#/$defs/family_counts"
+        },
+        "validation": {
+          "$ref": "#/$defs/family_counts"
+        },
+        "test": {
+          "$ref": "#/$defs/family_counts"
+        }
+      }
+    },
+    "split_host_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "train",
+        "validation",
+        "test"
+      ],
+      "properties": {
+        "train": {
+          "$ref": "#/$defs/host_counts"
+        },
+        "validation": {
+          "$ref": "#/$defs/host_counts"
+        },
+        "test": {
+          "$ref": "#/$defs/host_counts"
+        }
+      }
+    },
+    "image_asset_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "data_fingerprint": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "multimodal_images_preserved": {
+      "const": true
+    },
+    "host_ui_observations_preserved": {
+      "const": true
+    },
+    "all_eleven_families_present": {
+      "const": true
+    },
+    "structural_request_rows_are_request_only": {
+      "const": true
+    },
+    "structural_detail_rows_are_proposal_only": {
+      "const": true
+    },
+    "no_local_structural_calculation": {
+      "const": true
+    },
+    "no_provider_transmission_by_training": {
+      "const": true
+    },
+    "native_execution_claimed_false": {
+      "const": true
+    },
+    "kaggle_submission_allowed": {
+      "const": false
+    }
+  },
+  "$defs": {
+    "split_hashes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "train",
+        "validation",
+        "test"
+      ],
+      "properties": {
+        "train": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "validation": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "test": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "split_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "train",
+        "validation",
+        "test"
+      ],
+      "properties": {
+        "train": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "validation": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "test": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "family_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool_capability_grounding",
+        "architectural_building",
+        "architectural_edit_building",
+        "structural_calculation_request_building",
+        "structural_detailing_building",
+        "electrical_building",
+        "plumbing_building",
+        "coordinated_mep_building",
+        "mechanical_component_assembly",
+        "edit_recovery_planning",
+        "integrated_operator_planning"
+      ],
+      "properties": {
+        "tool_capability_grounding": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "architectural_building": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "architectural_edit_building": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "structural_calculation_request_building": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "structural_detailing_building": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "electrical_building": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "plumbing_building": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "coordinated_mep_building": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mechanical_component_assembly": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "edit_recovery_planning": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "integrated_operator_planning": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "host_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "properties": {
+        "autocad": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "revit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "freecad": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bimcraft": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}
