@@ -279,7 +279,14 @@
                     "main_reinforcement",
                     "distribution_reinforcement",
                     "member_resistance",
-                    "serviceability"
+                    "serviceability",
+                    "slab_column_integrity",
+                    "topping_flexure",
+                    "rib_flexure_x",
+                    "rib_flexure_y",
+                    "rib_shear_x",
+                    "rib_shear_y",
+                    "rib_topping_interface"
                   ]
                 },
                 "applicability": {
