@@ -48,7 +48,7 @@ internal static class StructuralDesignContract
             new[] { "global_stability", "load_path_continuity", "storey_drift", "robustness" },
             new[] { "global_analysis_report", "structural_framing_plans" }),
         ["slab"] = new(
-            new[] { "panel_id", "thickness", "loads", "materials" },
+            new[] { "panel_id", "slab_system_type", "thickness", "loads", "materials" },
             new[] { "shear_x", "shear_y", "deflection" },
             Array.Empty<(string, string)>(),
             new[] { "shear", "deflection", "crack_control" },
@@ -373,16 +373,214 @@ internal static class StructuralDesignContract
         return new(status, behaviour, mainDirection, ratio, moments, bars, checks, errors.ToArray(), methodId, Hash(RawJson(panel)));
     }
 
+    private static void ValidateSlabColumnSupportDefinitions(JsonElement supports, List<string> errors, string prefix)
+    {
+        if (supports.ValueKind != JsonValueKind.Array || supports.GetArrayLength() < 2)
+        {
+            errors.Add(prefix + "column_supports must contain at least two source-confirmed support locations.");
+            return;
+        }
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var support in supports.EnumerateArray())
+        {
+            string id = Text(support, "column_id");
+            if (string.IsNullOrWhiteSpace(id) || !ids.Add(id))
+                errors.Add(prefix + "column/support IDs must be unique and non-empty.");
+            if (!Number(support, "x_mm", out _) || !Number(support, "y_mm", out _))
+                errors.Add(prefix + id + ": measured finite x_mm and y_mm coordinates are required.");
+            foreach (var key in new[] { "width_mm", "depth_mm" })
+                if (!Number(support, key, out var size) || size <= 0)
+                    errors.Add(prefix + id + ": " + key + " must be positive.");
+            if (Text(support, "support_position") is not ("interior" or "edge" or "corner"))
+                errors.Add(prefix + id + ": support_position must be interior, edge or corner.");
+            if (string.IsNullOrWhiteSpace(Text(support, "source_reference")))
+                errors.Add(prefix + id + ": source_reference is required.");
+        }
+    }
+
+    private static void ValidateRibDefinition(JsonElement rib, double toppingThickness, List<string> errors, string prefix)
+    {
+        foreach (var key in new[] { "rib_width_mm", "rib_overall_depth_mm", "rib_spacing_mm" })
+            if (!Number(rib, key, out var value) || value <= 0)
+                errors.Add(prefix + key + " must be a finite positive measured dimension.");
+        if (string.IsNullOrWhiteSpace(Text(rib, "source_reference")))
+            errors.Add(prefix + "source_reference is required.");
+        if (Number(rib, "rib_overall_depth_mm", out var depth) && toppingThickness > 0 && depth <= toppingThickness)
+            errors.Add(prefix + "rib_overall_depth_mm must exceed topping_thickness_mm.");
+        if (Number(rib, "rib_width_mm", out var width) &&
+            Number(rib, "rib_spacing_mm", out var spacing) && spacing <= width)
+            errors.Add(prefix + "rib_spacing_mm must exceed rib_width_mm to preserve a positive clear rib gap.");
+    }
+
+    private static void ValidateVoidFormerDefinitions(JsonElement voidFormers, List<string> errors, string prefix)
+    {
+        if (voidFormers.ValueKind != JsonValueKind.Array || voidFormers.GetArrayLength() == 0)
+        {
+            errors.Add(prefix + "void_formers must describe source-confirmed former geometry and extents.");
+            return;
+        }
+        int index = 0;
+        foreach (var former in voidFormers.EnumerateArray())
+        {
+            foreach (var key in new[] { "width_mm", "depth_mm", "length_mm" })
+                if (!Number(former, key, out var value) || value <= 0)
+                    errors.Add(prefix + "void_formers[" + index + "]." + key + " must be positive.");
+            if (string.IsNullOrWhiteSpace(Text(former, "source_reference")))
+                errors.Add(prefix + "void_formers[" + index + "].source_reference is required.");
+            index++;
+        }
+    }
+
+    private static void ValidateSolidSupportZones(JsonElement zones, List<string> errors, string prefix)
+    {
+        if (zones.ValueKind != JsonValueKind.Array || zones.GetArrayLength() == 0)
+        {
+            errors.Add(prefix + "solid_support_zones must explicitly locate solid zones around supports/edges.");
+            return;
+        }
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var zone in zones.EnumerateArray())
+        {
+            string id = Text(zone, "zone_id");
+            if (string.IsNullOrWhiteSpace(id) || !ids.Add(id))
+                errors.Add(prefix + "solid support zone IDs must be unique and non-empty.");
+            if (string.IsNullOrWhiteSpace(Text(zone, "source_reference")))
+                errors.Add(prefix + id + ": solid support zone source_reference is required.");
+        }
+    }
+
+    private static SlabPanelClassification ClassifySlabPanelDesignSystem(JsonElement panel)
+    {
+        string system = Text(panel, "slab_system_type");
+        if (string.IsNullOrWhiteSpace(system) || system == "solid")
+            return ClassifySlabPanel(panel);
+        if (system is not ("flat" or "waffle" or "ribbed"))
+        {
+            return new("unsupported_topology", "unknown", null, null, Array.Empty<string>(),
+                Array.Empty<(string, string)>(), Array.Empty<string>(),
+                new[] { "slab_system_type must be solid, flat, waffle or ribbed." },
+                "", Hash(RawJson(panel)));
+        }
+
+        var errors = new List<string>();
+        string role = Text(panel, "slab_role");
+        if (role is not ("suspended_floor_slab" or "roof_slab"))
+            errors.Add("Flat/waffle/ribbed design routes require a suspended_floor_slab or roof_slab; ground-bearing needs a separate subgrade method.");
+        if (Text(panel, "panel_shape") != "regular_rectangular")
+            errors.Add(system + " slab v1 requires source-confirmed regular rectangular panel geometry.");
+        if (!Number(panel, "clear_span_x_mm", out var spanX) || spanX <= 0 ||
+            !Number(panel, "clear_span_y_mm", out var spanY) || spanY <= 0)
+            errors.Add(system + " slab requires positive source-measured clear spans in both directions.");
+        var openings = Child(panel, "openings");
+        if (openings.ValueKind != JsonValueKind.Array || openings.GetArrayLength() != 0)
+            errors.Add(system + " slab v1 requires an explicit empty openings array; opening effects are not yet validated.");
+
+        var basis = Child(panel, "code_basis");
+        if (Child(basis, "selected_for_project").ValueKind != JsonValueKind.True)
+            errors.Add(system + " slab code basis must be explicitly selected for this project.");
+        foreach (var key in new[] { "code_profile_id", "standard_title", "edition", "national_annex_or_local_adoption" })
+            if (string.IsNullOrWhiteSpace(Text(basis, key)))
+                errors.Add(system + " slab code_basis." + key + " is required.");
+        var method = Child(basis, "classification_method");
+        string methodId = Text(method, "method_id");
+        foreach (var key in new[] { "method_id", "clause_reference", "source_reference" })
+            if (string.IsNullOrWhiteSpace(Text(method, key)))
+                errors.Add(system + " slab classification method " + key + " is required.");
+        if (!IsHash(Text(method, "source_sha256")))
+            errors.Add(system + " slab classification method requires a lowercase SHA-256 source hash.");
+        if (Text(method, "review_status") != "engineer_reviewed")
+            errors.Add(system + " slab classification method must be engineer_reviewed.");
+
+        var definition = Child(panel, "system_definition");
+        var moments = Array.Empty<string>();
+        var bars = Array.Empty<(string Face, string Direction)>();
+        var checks = Array.Empty<string>();
+        string? mainDirection = null;
+
+        if (system == "flat")
+        {
+            if (Text(definition, "analysis_method") is not ("direct_design_method" or "equivalent_frame_method" or "source_selected_plate_analysis"))
+                errors.Add("Flat slab requires an explicit direct-design, equivalent-frame or source-selected plate analysis method.");
+            ValidateSlabColumnSupportDefinitions(Child(definition, "column_supports"), errors, "flat_slab.system_definition.");
+            var drops = Child(definition, "drop_panels");
+            if (drops.ValueKind != JsonValueKind.Array)
+                errors.Add("Flat slab must explicitly list drop_panels, including an empty array when none exist.");
+            else foreach (var drop in drops.EnumerateArray())
+            {
+                foreach (var key in new[] { "width_mm", "depth_mm", "thickness_mm" })
+                    if (!Number(drop, key, out var dimension) || dimension <= 0)
+                        errors.Add("Flat-slab drop-panel " + key + " must be a positive measured dimension.");
+                if (string.IsNullOrWhiteSpace(Text(drop, "source_reference")))
+                    errors.Add("Flat-slab drop-panel source_reference is required.");
+            }
+            moments = new[]
+            {
+                "m_column_strip_x_positive", "m_column_strip_x_negative",
+                "m_middle_strip_x_positive", "m_middle_strip_x_negative",
+                "m_column_strip_y_positive", "m_column_strip_y_negative",
+                "m_middle_strip_y_positive", "m_middle_strip_y_negative"
+            };
+            bars = new[] { ("top", "x"), ("bottom", "x"), ("top", "y"), ("bottom", "y") };
+            checks = new[] { "column_strip_flexure", "middle_strip_flexure", "punching_shear", "one_way_shear", "deflection", "crack_control", "slab_column_integrity" };
+        }
+        else if (system == "waffle")
+        {
+            if (!Number(definition, "topping_thickness_mm", out var topping) || topping <= 0)
+                errors.Add("Waffle slab topping_thickness_mm must be positive and source-confirmed.");
+            else
+            {
+                ValidateRibDefinition(Child(definition, "rib_layout_x"), topping, errors, "waffle.rib_layout_x.");
+                ValidateRibDefinition(Child(definition, "rib_layout_y"), topping, errors, "waffle.rib_layout_y.");
+            }
+            ValidateVoidFormerDefinitions(Child(definition, "void_formers"), errors, "waffle.");
+            ValidateSolidSupportZones(Child(definition, "solid_support_zones"), errors, "waffle.");
+            ValidateSlabColumnSupportDefinitions(Child(definition, "column_supports"), errors, "waffle.");
+            moments = new[]
+            {
+                "m_rib_x_positive", "m_rib_x_negative", "m_rib_y_positive", "m_rib_y_negative",
+                "m_topping_x", "m_topping_y"
+            };
+            bars = new[] { ("top", "x"), ("bottom", "x"), ("top", "y"), ("bottom", "y") };
+            checks = new[] { "topping_flexure", "rib_flexure_x", "rib_flexure_y", "rib_shear_x", "rib_shear_y", "punching_shear", "deflection", "crack_control", "rib_topping_interface" };
+        }
+        else
+        {
+            string direction = Text(definition, "primary_rib_direction");
+            if (direction is not ("x" or "y"))
+                errors.Add("Ribbed slab primary_rib_direction must be x or y.");
+            else
+                mainDirection = direction;
+            if (!Number(definition, "topping_thickness_mm", out var topping) || topping <= 0)
+                errors.Add("Ribbed slab topping_thickness_mm must be positive and source-confirmed.");
+            else
+                ValidateRibDefinition(Child(definition, direction == "y" ? "rib_layout_y" : "rib_layout_x"),
+                    topping, errors, "ribbed.primary_rib_layout.");
+            ValidateVoidFormerDefinitions(Child(definition, "void_formers"), errors, "ribbed.");
+            ValidateSolidSupportZones(Child(definition, "solid_support_zones"), errors, "ribbed.");
+            moments = new[] { "m_rib_main_positive", "m_rib_main_negative", "m_topping_distribution" };
+            string distributionDirection = direction == "x" ? "y" : "x";
+            bars = new[] { ("bottom", direction), ("top", direction), ("bottom", distributionDirection), ("top", distributionDirection) };
+            checks = new[] { "rib_flexure", "rib_shear", "topping_flexure", "deflection", "crack_control", "support_zone_detailing" };
+        }
+
+        string status = errors.Count == 0 ? "classified" : "blocked_missing_or_invalid_inputs";
+        return new(status, system + "_slab", mainDirection,
+            Number(panel, "clear_span_x_mm", out var sx) && Number(panel, "clear_span_y_mm", out var sy) && Math.Min(sx, sy) > 0
+                ? Math.Max(sx, sy) / Math.Min(sx, sy) : null,
+            moments, bars, checks, errors.ToArray(), methodId, Hash(RawJson(panel)));
+    }
+
     public static object ClassifySlabPanelBehaviour(string json)
     {
         using var doc = JsonDocument.Parse(json);
         var panel = doc.RootElement;
-        var result = ClassifySlabPanel(panel);
+        var result = ClassifySlabPanelDesignSystem(panel);
         return new
         {
             schema_version = "nextai.slab-panel-classification.v1",
             panel_id = Text(panel, "panel_id"),
             slab_role = Text(panel, "slab_role"),
+            slab_system_type = Text(panel, "slab_system_type").Length == 0 ? "solid" : Text(panel, "slab_system_type"),
             level_id = Text(panel, "level_id"),
             classification_status = result.Status,
             behaviour = result.Behaviour,
@@ -696,6 +894,9 @@ internal static class StructuralDesignContract
                     }
                 }
 
+                var slabSystemType = Text(panel, "slab_system_type");
+                if (slabSystemType is not ("solid" or "flat" or "waffle" or "ribbed"))
+                    errors.Add(panelId + ": slab_system_type must be an explicit solid, flat, waffle or ribbed selection.");
                 var panelBasis = Child(panel, "code_basis");
                 if (Text(panelBasis, "code_profile_id") != code ||
                     Text(panelBasis, "edition") != Text(basis, "edition"))
@@ -705,7 +906,7 @@ internal static class StructuralDesignContract
                     Text(panelBasis, "national_annex_or_local_adoption") != projectNa)
                     errors.Add(panelId + ": slab classification National Annex/local adoption must match the project design basis.");
 
-                var classification = ClassifySlabPanel(panel);
+                var classification = ClassifySlabPanelDesignSystem(panel);
                 if (classification.Status != "classified")
                     errors.Add(panelId + ": Next3D slab classification is " + classification.Status + "; " +
                         string.Join(" ", classification.Errors));
@@ -1046,7 +1247,9 @@ internal static class StructuralDesignContract
                         errors.Add(id + ": candidate slab level_id differs from the source panel level.");
                     if (Text(sourcePanel, "native_element_id") != Text(member, "native_element_id"))
                         errors.Add(id + ": candidate native_element_id differs from the source-confirmed slab panel.");
-                    slabClassification = ClassifySlabPanel(sourcePanel);
+                    if (Text(inputs, "slab_system_type") != Text(sourcePanel, "slab_system_type"))
+                        errors.Add(id + ": candidate slab_system_type differs from the source-confirmed project slab system.");
+                    slabClassification = ClassifySlabPanelDesignSystem(sourcePanel);
                     if (slabClassification.Status != "classified")
                         errors.Add(id + ": source slab panel classification is " + slabClassification.Status + "; " +
                             string.Join(" ", slabClassification.Errors));
