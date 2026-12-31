@@ -845,6 +845,10 @@ class StructuralCalculationResultTests(unittest.TestCase):
         source={"element_type":"suspended_floor_slab","slab_system_type":"solid",
                 "slab_behaviour":"one_way","main_span_direction":"Y"}
         member["slab_moment_results"]=[row for row in member["slab_moment_results"] if row["direction"]=="Y"]
+        member["design_checks"]=[
+            check for check in member["design_checks"]
+            if check["check_category"]!="flexural_resistance_x"
+        ]
         member["design_checks"].append({
             "check_id":"CK-FLEX-X-NA","check_category":"flexural_resistance_x",
             "applicability":"not_applicable","not_applicable_reason":"Source-confirmed support conditions.",
@@ -853,6 +857,38 @@ class StructuralCalculationResultTests(unittest.TestCase):
             "demand_value":0,"capacity_value":0,"units":"kNm/m","utilisation_ratio":None,
         })
         _validate_slab_moment_results(source,member,request)
+
+
+
+    def test_cantilever_without_backspan_requires_negative_root_moment_only(self):
+        source, member, request = self._two_way_slab_moment_fixture()
+        source = {
+            "element_type": "suspended_floor_slab",
+            "slab_system_type": "solid",
+            "slab_behaviour": "cantilever",
+            "main_span_direction": "X",
+            "cantilever_backspan_status": "none",
+        }
+        member["slab_moment_results"] = [
+            row for row in member["slab_moment_results"]
+            if row["direction"] == "X" and row["moment_sign"] == "negative"
+        ]
+        member["design_checks"] = [
+            check for check in member["design_checks"]
+            if check["check_category"] != "flexural_resistance_y"
+        ]
+        member["design_checks"].append({
+            "check_id":"CK-FLEX-Y-NA","check_category":"flexural_resistance_y",
+            "applicability":"not_applicable","not_applicable_reason":"Source-confirmed one-way cantilever.",
+            "description":"Orthogonal flexure not applicable","result_status":"not_evaluated",
+            "governing_combination":"ULS-01","reference_clause":"Test-only clause",
+            "demand_value":0,"capacity_value":0,"units":"kNm/m","utilisation_ratio":None,
+        })
+        _validate_slab_moment_results(source, member, request)
+
+        source["cantilever_backspan_status"] = "confirmed"
+        with self.assertRaisesRegex(ValueError, "x_positive"):
+            _validate_slab_moment_results(source, member, request)
 
     def _rib_layout_fixture(self, system="waffle", primary_direction="X"):
         directions = ["X", "Y"] if system == "waffle" else [primary_direction]
@@ -1030,6 +1066,10 @@ class StructuralCalculationResultTests(unittest.TestCase):
         request["element_inventory"][0]["element_type"] = "suspended_floor_slab"
         request["element_inventory"][0]["slab_system_type"] = "solid"
         request["element_inventory"][0]["slab_system_selection_basis"] = "user_selected"
+        request["element_inventory"][0]["slab_behaviour"] = "cantilever"
+        request["element_inventory"][0]["main_span_direction"] = "X"
+        request["element_inventory"][0]["cantilever_backspan_status"] = "none"
+        request["load_basis"] = {"load_combinations": [{"combination_id": "ULS-01"}]}
         request["requested_calculations"][0]["required_outputs"] = [
             "cantilever geometry", "top reinforcement", "deflection check"
         ]
@@ -1063,6 +1103,22 @@ class StructuralCalculationResultTests(unittest.TestCase):
             }
             for category in slab_categories
         ]
+        for bar_group in slab["reinforcement_detailing"]["main_bar_groups"]:
+            bar_group["direction"] = "X"
+        slab["slab_moment_results"] = [{
+            "component_id": "CANTILEVER-MX-NEG",
+            "direction": "X",
+            "moment_sign": "negative",
+            "analysis_region": "support",
+            "tension_face": "top",
+            "moment_value_kNm_per_m": 120.0,
+            "units": "kNm/m",
+            "governing_combination": "ULS-01",
+            "design_check_id": "flexural_resistance_x-SLAB-01",
+            "location_reference": "Cantilever root, Grid A/1",
+            "support_reference": "Grid A/1",
+            "reinforcement_bar_marks": ["B1-T"],
+        }]
         slab["reinforcement_detailing"]["cantilever_detail"] = {
             "free_edge_reference": "Grid A/1 free edge",
             "support_condition": "continuous into backspan",

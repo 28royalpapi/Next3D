@@ -275,6 +275,14 @@
               "Y"
             ],
             "description": "Required for one-way/cantilever panels; must agree with measured main-span/support geometry."
+          },
+          "cantilever_backspan_status": {
+            "enum": [
+              "none",
+              "confirmed",
+              "requires_clarification"
+            ],
+            "description": "Source-confirmed status of a cantilever backspan. A positive backspan moment component is required only when confirmed."
           }
         },
         "allOf": [
@@ -349,6 +357,23 @@
             "then": {
               "required": [
                 "main_span_direction"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "slab_behaviour": {
+                  "const": "cantilever"
+                }
+              },
+              "required": [
+                "slab_behaviour"
+              ]
+            },
+            "then": {
+              "required": [
+                "cantilever_backspan_status"
               ]
             }
           }

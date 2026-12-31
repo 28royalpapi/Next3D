@@ -221,7 +221,13 @@ def _validate_slab_moment_results(
         _fail("slab result must include explicit signed slab_moment_results: " + member["element_id"])
 
     directions = {"X", "Y"} if behaviour == "two_way" else {main_direction}
-    required_pairs = {(direction, sign) for direction in directions for sign in ("positive", "negative")}
+    required_signs = {"positive", "negative"}
+    if behaviour == "cantilever":
+        backspan_status = source_element.get("cantilever_backspan_status")
+        if backspan_status not in {"none", "confirmed"}:
+            _fail("cantilever slab must resolve whether a backspan exists from source evidence: " + member["element_id"])
+        required_signs = {"positive", "negative"} if backspan_status == "confirmed" else {"negative"}
+    required_pairs = {(direction, sign) for direction in directions for sign in required_signs}
     observed_pairs: set[tuple[str, str]] = set()
     component_ids: set[str] = set()
     location_keys: set[tuple[str, str, str, str, str]] = set()
@@ -299,7 +305,7 @@ def _validate_slab_moment_results(
 
     missing = required_pairs - observed_pairs
     if missing:
-        labels = ", ".join(direction + "_" + sign for direction, sign in sorted(missing))
+        labels = ", ".join(direction.lower() + "_" + sign for direction, sign in sorted(missing))
         _fail("slab moment result matrix is incomplete for " + member["element_id"] + ": " + labels)
 
     if behaviour in {"one_way", "cantilever"}:
