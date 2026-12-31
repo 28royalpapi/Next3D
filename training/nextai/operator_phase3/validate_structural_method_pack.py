@@ -442,8 +442,22 @@ def validate_structural_method_pack(
     if hashlib.sha256(review_bytes).hexdigest() != review["review_artifact_sha256"]:
         raise ValueError("independent engineer review artifact SHA-256 mismatch.")
 
+    # Synthetic fixtures may exercise every structural/provenance check, but they
+    # must never receive the same status as an admissible engineering method.
+    # Detect the marker from the pack itself so a test-only source cannot be
+    # relabelled by changing only the caller or receipt.
+    test_only = (
+        "TEST_ONLY" in set(pack["limit_states"])
+        or "TEST FIXTURE ONLY" in _text(pack.get("method_title")).upper()
+        or any(
+            "TEST ONLY" in _text(document.get("publisher")).upper()
+            or "TEST FIXTURE ONLY" in _text(document.get("rights_record_reference")).upper()
+            for document in source_docs
+        )
+    )
     return {
-        "status": "VERIFIED_METHOD_PACK",
+        "status": "TEST_ONLY_VALIDATION" if test_only else "VERIFIED_METHOD_PACK",
+        "admission_eligible": not test_only,
         "method_pack_id": pack["method_pack_id"],
         "code_profile_id": basis["code_profile_id"],
         "standard_title": basis["standard_title"],
