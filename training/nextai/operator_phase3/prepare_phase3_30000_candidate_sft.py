@@ -547,14 +547,167 @@ def prepare_candidate_sft(source_root: Path, output_root: Path) -> dict[str, Any
         manifest_path.unlink(missing_ok=True)
         raise
     shutil.copy2(source_manifest_path, output_root / "source_candidate_dataset_manifest.json")
+    verified = verify_candidate_sft_manifest(output_root)
     return {
         "status": "PASS",
+        "verification": verified,
         "sft_manifest_sha256": digest,
         "source_candidate_manifest_sha256": source_manifest_sha,
         "split_record_counts": split_counts,
         "split_family_counts": payload["split_family_counts"],
         "split_host_counts": payload["split_host_counts"],
         "image_asset_count": len(copied_images),
+        "kaggle_submission_allowed": False,
+        "candidate_training_authorized": False,
+    }
+
+
+def verify_candidate_sft_manifest(output_root: Path) -> dict[str, Any]:
+    """Re-read and verify the immutable SFT package after conversion or before handoff."""
+    root = output_root.resolve()
+    manifest_path = root / "candidate_sft_manifest.json"
+    sidecar_path = root / "candidate_sft_manifest.sha256"
+    source_manifest_path = root / "source_candidate_dataset_manifest.json"
+    if not manifest_path.is_file() or not sidecar_path.is_file() or not source_manifest_path.is_file():
+        _fail("SFT manifest, sidecar and source-corpus manifest copy are all required")
+    manifest_bytes = manifest_path.read_bytes()
+    actual_manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
+    if sidecar_path.read_text(encoding="ascii").strip().lower() != actual_manifest_sha:
+        _fail("SFT manifest sidecar SHA-256 mismatch")
+    manifest = _read_json(manifest_path)
+    schema = _read_json(OUTPUT_MANIFEST_SCHEMA)
+    Draft202012Validator.check_schema(schema)
+    errors = list(Draft202012Validator(
+        schema, format_checker=Draft202012Validator.FORMAT_CHECKER
+    ).iter_errors(manifest))
+    if errors:
+        _fail("SFT manifest schema failed: " + "; ".join(error.message for error in errors[:10]))
+    if sha256_file(source_manifest_path) != manifest["source_candidate_manifest_sha256"]:
+        _fail("copied source candidate manifest hash differs from SFT manifest")
+    expected_hashes = {
+        "candidate_contract_sha256": CANDIDATE_PATH,
+        "candidate_record_schema_sha256": SOURCE_RECORD_SCHEMA,
+        "source_candidate_manifest_schema_sha256": SOURCE_MANIFEST_SCHEMA,
+        "sft_manifest_schema_sha256": OUTPUT_MANIFEST_SCHEMA,
+        "nested_contract_registry_sha256": NESTED_CONTRACTS_PATH,
+        "engineering_code_profile_registry_sha256": CODE_PROFILE_REGISTRY_PATH,
+        "sft_builder_sha256": Path(__file__),
+    }
+    for key, path in expected_hashes.items():
+        if manifest[key] != sha256_file(path):
+            _fail("SFT manifest code/schema provenance mismatch: " + key)
+
+    family_counts = {split: Counter() for split in SPLITS}
+    host_counts = {split: Counter() for split in SPLITS}
+    split_counts = {split: 0 for split in SPLITS}
+    group_split: dict[str, str] = {}
+    asset_split: dict[str, str] = {}
+    observed_assets: set[str] = set()
+    structural_request_rows = 0
+    structural_detail_rows = 0
+    for split in SPLITS:
+        path = root / f"{split}.jsonl"
+        if not path.is_file() or sha256_file(path) != manifest["split_sha256"][split]:
+            _fail(split + ".jsonl is missing or differs from SFT manifest SHA-256")
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as exc:
+                _fail(f"{split}.jsonl:{line_number}: invalid SFT JSON: {exc}")
+            rid = row.get("record_id", "<missing>")
+            if row.get("split") != split or row.get("evidence_class") != "planning_supervision":
+                _fail(rid + ": SFT split/evidence class mismatch")
+            if row.get("native_execution_claimed") is not False or row.get("provider_transmission_occurred_during_training") is not False:
+                _fail(rid + ": SFT row must never claim native execution or transmit data during training")
+            if row.get("curriculum_stage") != FAMILY_STAGE.get(row.get("task_family")):
+                _fail(rid + ": SFT curriculum stage differs from the candidate task family")
+            group = row.get("split_group")
+            prior = group_split.setdefault(group, split)
+            if prior != split:
+                _fail("SFT reference group leaked across splits: " + str(group))
+            images = row.get("images")
+            metadata = row.get("image_metadata")
+            roles = row.get("image_roles")
+            if not isinstance(images, list) or not images or len(images) != len(metadata) or len(images) != len(roles):
+                _fail(rid + ": SFT image refs, roles and metadata counts differ")
+            messages = row.get("messages")
+            if not isinstance(messages, list) or len(messages) != 3 or messages[1].get("role") != "user":
+                _fail(rid + ": SFT messages must be system/user/assistant")
+            user_content = messages[1].get("content")
+            image_parts = [part for part in user_content if part.get("type") == "image"]
+            text_parts = [part for part in user_content if part.get("type") == "text"]
+            if len(image_parts) != len(images) or len(text_parts) != 1:
+                _fail(rid + ": SFT user message does not align one-to-one with ordered image refs")
+            for index, (image_ref, item, role) in enumerate(zip(images, metadata, roles), 1):
+                if item.get("order") != index or item.get("path") != image_ref or item.get("role") != role:
+                    _fail(rid + ": SFT image order/role/path metadata mismatch")
+                image_path = (root / image_ref).resolve()
+                try:
+                    image_path.relative_to(root)
+                except ValueError:
+                    _fail(rid + ": SFT image path escapes output directory")
+                if not image_path.is_file() or sha256_file(image_path) != item.get("sha256"):
+                    _fail(rid + ": SFT image content missing or hash mismatch")
+                digest = item["sha256"]
+                prior_asset_split = asset_split.setdefault(digest, split)
+                if prior_asset_split != split:
+                    _fail("SFT image asset leaked across splits: " + digest)
+                observed_assets.add(digest)
+            try:
+                completion = json.loads(messages[2]["content"])
+            except (KeyError, json.JSONDecodeError):
+                _fail(rid + ": assistant SFT completion must be valid JSON")
+            family = row["task_family"]
+            if family == "structural_calculation_request_building":
+                structural_request_rows += 1
+                if completion.get("external_submission_status") != "NOT_SUBMITTED_PLANNING_ONLY":
+                    _fail(rid + ": structural request completion must remain unsubmitted")
+                if completion.get("data_sharing_consent") != "NOT_GRANTED" or completion.get("proposed_actions") != []:
+                    _fail(rid + ": structural request completion must preserve ungranted consent and no native actions")
+                if completion.get("native_mutation_permitted") is not False or completion.get("numerical_design_values_generated") is not False:
+                    _fail(rid + ": structural request completion enables local calculation or native mutation")
+                if any(key in completion for key in ("external_calculation_result", "transmission_receipt", "structural_native_drawing_plan")):
+                    _fail(rid + ": structural request completion must not contain an external result or drawing plan")
+            elif family == "structural_detailing_building":
+                structural_detail_rows += 1
+                if completion.get("external_submission_status") != "PROVIDER_RESPONSE_RECEIVED_USER_AUTHORIZED":
+                    _fail(rid + ": structural detail completion must carry an authorised received response")
+                if not all(key in completion for key in ("transmission_receipt", "external_calculation_result", "structural_native_drawing_plan")):
+                    _fail(rid + ": structural detailing completion omits receipt, result or native drawing proposal")
+                if completion.get("native_mutation_permitted") is not False or completion.get("native_execution_authorized") is not False or completion.get("proposed_actions") != []:
+                    _fail(rid + ": structural detailing completion cannot authorize native mutation/execution")
+            else:
+                if completion.get("execution_status") != "NOT_EXECUTED_PLANNING_ONLY":
+                    _fail(rid + ": generic SFT completion must remain planning-only")
+            split_counts[split] += 1
+            family_counts[split][family] += 1
+            host_counts[split][row["host_scope"][0]] += 1
+
+    if split_counts != manifest["split_record_counts"]:
+        _fail("SFT split record counts differ from manifest")
+    if len(observed_assets) != manifest["image_asset_count"]:
+        _fail("SFT image asset count differs from manifest")
+    for split in SPLITS:
+        actual_families = {family: int(family_counts[split].get(family, 0)) for family in FAMILIES}
+        actual_hosts = {host: int(host_counts[split].get(host, 0)) for host in HOSTS}
+        if actual_families != manifest["split_family_counts"][split]:
+            _fail(split + ": SFT family distribution differs from manifest")
+        if actual_hosts != manifest["split_host_counts"][split]:
+            _fail(split + ": SFT host distribution differs from manifest")
+        if set(family for family, count in actual_families.items() if count > 0) != set(FAMILIES):
+            _fail(split + ": SFT output is missing one or more candidate task families")
+    if structural_request_rows == 0 or structural_detail_rows == 0:
+        _fail("SFT package must contain both structural request and reviewed-detail proposal examples")
+    return {
+        "status": "PASS",
+        "sft_manifest_sha256": actual_manifest_sha,
+        "split_record_counts": split_counts,
+        "image_asset_count": len(observed_assets),
+        "structural_request_rows": structural_request_rows,
+        "structural_detailing_rows": structural_detail_rows,
+        "native_execution_claimed": False,
         "kaggle_submission_allowed": False,
         "candidate_training_authorized": False,
     }
