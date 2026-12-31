@@ -103,6 +103,7 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
 
     def test_schema_requires_reinforcement_and_drawing_outputs_and_human_review(self):
         self.assertIn("reinforcement_outputs", self.schema["required"])
+        self.assertIn("required_column_cage_fields", self.schema["properties"]["reinforcement_outputs"]["required"])
         self.assertIn("drawing_outputs", self.schema["required"])
         self.assertIn("independent_review", self.schema["required"])
         self.assertEqual(
@@ -209,7 +210,12 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
             }],
             "reinforcement_outputs": {
                 "required_bar_groups": ["test-only-bar-group"],
-                "required_group_fields": ["bar_diameter_mm", "face", "direction", "zone", "cover_mm", "anchorage_requirements", "lap_requirements", "quantity"],
+                "required_group_fields": ["bar_mark", "bar_diameter_mm", "face", "direction", "zone", "cover_mm", "anchorage_requirements", "lap_requirements", "quantity", "spacing_mm"],
+                "required_column_cage_fields": [
+                    "section_shape", "section_width_mm", "section_depth_mm", "bar_positions_mm",
+                    "tie_centerline_path_mm", "transverse_leg_count", "cross_tie_count",
+                    "tie_zone_start_end_mm",
+                ],
                 "detailing_zones": ["test-only-zone"],
             },
             "drawing_outputs": ["TEST ONLY — NO DRAWING"],
@@ -274,6 +280,18 @@ class StructuralCalculationMethodLibraryTests(unittest.TestCase):
         pack = self._synthetic_test_pack()
         pack["independent_review"]["approval_status"] = "pending"
         with self.assertRaisesRegex(ValueError, "schema failed"):
+            self._validate_synthetic(pack)
+
+    def test_column_method_must_require_bar_coordinates_and_tie_layout_outputs(self):
+        pack = self._synthetic_test_pack()
+        pack["reinforcement_outputs"]["required_column_cage_fields"].remove("bar_positions_mm")
+        with self.assertRaisesRegex(ValueError, "column method pack omits cage geometry"):
+            self._validate_synthetic(pack)
+
+    def test_reinforcement_contract_requires_both_quantity_and_spacing(self):
+        pack = self._synthetic_test_pack()
+        pack["reinforcement_outputs"]["required_group_fields"].remove("spacing_mm")
+        with self.assertRaisesRegex(ValueError, "reinforcement output contract must specify both"):
             self._validate_synthetic(pack)
 
     def test_reinforcement_contract_must_include_anchorage_laps_and_bar_geometry(self):

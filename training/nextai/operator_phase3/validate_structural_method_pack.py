@@ -268,13 +268,24 @@ def validate_structural_method_pack(
 
     required_group_fields = set(pack["reinforcement_outputs"]["required_group_fields"])
     mandatory_fields = {
-        "bar_diameter_mm", "face", "direction", "zone", "cover_mm",
-        "anchorage_requirements", "lap_requirements",
+        "bar_mark", "bar_diameter_mm", "face", "direction", "zone", "cover_mm",
+        "anchorage_requirements", "lap_requirements", "quantity", "spacing_mm",
     }
     if not mandatory_fields.issubset(required_group_fields):
         raise ValueError("reinforcement output contract omits required bar identity/anchorage/lap fields.")
-    if not ({"quantity", "spacing_mm"} & required_group_fields):
-        raise ValueError("reinforcement output contract must specify quantity or spacing.")
+    if not {"quantity", "spacing_mm"}.issubset(required_group_fields):
+        raise ValueError("reinforcement output contract must specify both bar quantity and spacing.")
+    required_column_fields = set(pack["reinforcement_outputs"]["required_column_cage_fields"])
+    column_cage_fields = {
+        "section_shape", "section_width_mm", "section_depth_mm", "bar_positions_mm",
+        "tie_centerline_path_mm", "transverse_leg_count", "cross_tie_count",
+        "tie_zone_start_end_mm",
+    }
+    if pack["member_family"] == "column":
+        if not column_cage_fields.issubset(required_column_fields):
+            raise ValueError("column method pack omits cage geometry and tie detailing outputs.")
+    elif required_column_fields:
+        raise ValueError("non-column method pack must not declare column-only cage fields.")
     if not pack["reinforcement_outputs"]["required_bar_groups"]:
         raise ValueError("reinforcement output contract contains no required bar groups.")
     if not pack["drawing_outputs"]:
