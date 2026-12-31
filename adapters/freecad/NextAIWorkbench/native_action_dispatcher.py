@@ -214,6 +214,29 @@ def build_live_tools() -> list[dict[str, Any]]:
         ],
         "additionalProperties": False
     }
+    mep_route_clearance_schema = {
+        "type": "object",
+        "properties": {
+            "route_id": {"type": "string", "minLength": 1, "maxLength": 120},
+            "units": {"type": "string", "enum": ["mm"]},
+            "coordinate_system": {"type": "string", "enum": ["document_world"]},
+            "start_mm": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "end_mm": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "profile_width_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 10000},
+            "profile_depth_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 10000},
+            "additional_clearance_mm": {"type": "number", "minimum": 0, "maximum": 500},
+            "allowed_endpoint_object_names": {
+                "type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 256},
+                "minItems": 0, "maxItems": 2
+            }
+        },
+        "required": [
+            "route_id", "units", "coordinate_system", "start_mm", "end_mm",
+            "profile_width_mm", "profile_depth_mm", "additional_clearance_mm",
+            "allowed_endpoint_object_names"
+        ],
+        "additionalProperties": False
+    }
     primitive_solid_schema = {
         "type": "object",
         "properties": {
@@ -259,6 +282,7 @@ def build_live_tools() -> list[dict[str, Any]]:
         _tool("freecad.create_multistorey_mep_sheets", multi_storey_mep_schema, read_only=False),
         _tool("freecad.create_mechanical_part", mechanical_part_schema, read_only=False),
         _tool("freecad.create_mep_route_3d", mep_route_3d_schema, read_only=False),
+        _tool("freecad.inspect_mep_route_clearance", mep_route_clearance_schema, read_only=True),
         _tool("freecad.create_primitive_solid", primitive_solid_schema, read_only=False),
         _tool("freecad.apply_part_feature", part_feature_schema, read_only=False),
         _tool("freecad.undo_native_action", undo_schema, read_only=False),
@@ -786,6 +810,141 @@ def execute_native_action(App, envelope: Mapping[str, Any]) -> dict[str, Any]:
                 "native_object_read_back": True, "shape_valid": True,
                 "positive_volume": True, "positive_extents": True
             },
+            "saved": False, "save_reopen": "not_performed",
+        }
+
+    if tool_id == "freecad.inspect_mep_route_clearance":
+        import Part
+        if arguments.get("units") != "mm" or arguments.get("coordinate_system") != "document_world":
+            raise ValueError("FreeCAD route clearance inspection requires millimetres in document-world coordinates.")
+        route_id = str(arguments.get("route_id") or "").strip()
+        if not route_id or len(route_id) > 120:
+            raise ValueError("FreeCAD route clearance inspection requires a stable route_id.")
+        start = _point(App.Vector, arguments.get("start_mm"))
+        end = _point(App.Vector, arguments.get("end_mm"))
+        if abs(start.x - end.x) > 0.1 or abs(start.y - end.y) > 0.1 or end.z <= start.z + 0.1:
+            raise ValueError("FreeCAD route clearance currently inspects ascending, vertically aligned risers only.")
+
+        def positive(name: str, minimum: float = 0.0, maximum: float = 10000.0) -> float:
+            raw = arguments.get(name)
+            if isinstance(raw, bool):
+                raise ValueError(name + " must be a finite number.")
+            try:
+                value = float(raw)
+            except (TypeError, ValueError):
+                raise ValueError(name + " must be a finite number.")
+            if not math.isfinite(value) or value <= minimum or value > maximum:
+                raise ValueError(name + " is outside its permitted finite range.")
+            return value
+
+        width = positive("profile_width_mm")
+        depth = positive("profile_depth_mm")
+        raw_clearance = arguments.get("additional_clearance_mm")
+        if isinstance(raw_clearance, bool):
+            raise ValueError("additional_clearance_mm must be finite.")
+        try:
+            additional_clearance = float(raw_clearance)
+        except (TypeError, ValueError):
+            raise ValueError("additional_clearance_mm must be finite.")
+        if not math.isfinite(additional_clearance) or additional_clearance < 0 or additional_clearance > 500:
+            raise ValueError("additional_clearance_mm must be between 0 and 500 mm.")
+
+        raw_allowed = arguments.get("allowed_endpoint_object_names")
+        if not isinstance(raw_allowed, list) or len(raw_allowed) > 2:
+            raise ValueError("Allowed endpoint objects must contain at most two exact native object names.")
+        allowed_names = [str(value).strip() for value in raw_allowed]
+        if any(not name for name in allowed_names) or len(set(allowed_names)) != len(allowed_names):
+            raise ValueError("Allowed endpoint object names must be unique and non-empty.")
+        for name in allowed_names:
+            if doc.getObject(name) is None:
+                raise ValueError("An allowed FreeCAD endpoint object is absent from the active document: " + name)
+
+        half_width = width / 2.0 + additional_clearance
+        half_depth = depth / 2.0 + additional_clearance
+        scan_origin = App.Vector(start.x - half_width, start.y - half_depth, start.z)
+        envelope = Part.makeBox(width + 2.0 * additional_clearance,
+                                depth + 2.0 * additional_clearance,
+                                end.z - start.z, scan_origin)
+        if envelope.isNull() or not envelope.isValid() or not envelope.Solids or float(envelope.Volume) <= 0:
+            raise RuntimeError("FreeCAD could not create a valid route-envelope solid.")
+
+        all_objects = sorted(list(doc.Objects), key=lambda item: str(getattr(item, "Name", "")))
+        scan_limit = 5000
+        truncated = len(all_objects) > scan_limit
+        scanned_objects = all_objects[:scan_limit]
+        allowed_rows, linked_objects, obstructions, inspection_errors = [], [], [], []
+        candidate_shape_count = 0
+        for obj in scanned_objects:
+            name = str(getattr(obj, "Name", ""))
+            type_id = str(getattr(obj, "TypeId", ""))
+            if name in allowed_names:
+                allowed_rows.append({"name": name, "label": str(getattr(obj, "Label", "")), "type_id": type_id})
+                continue
+            if type_id.startswith("App::Link") or hasattr(obj, "LinkedObject"):
+                linked_objects.append({"name": name, "label": str(getattr(obj, "Label", "")), "type_id": type_id})
+                continue
+            shape = getattr(obj, "Shape", None)
+            if shape is None:
+                continue
+            try:
+                if shape.isNull():
+                    continue
+                if not shape.isValid():
+                    inspection_errors.append({"object_name": name, "type_id": type_id,
+                        "error": "Source document shape is invalid; inspection is incomplete."})
+                    continue
+                candidate_shape_count += 1
+                bounds = shape.BoundBox
+                if (bounds.XMax < scan_origin.x or bounds.XMin > scan_origin.x + width + 2 * additional_clearance or
+                    bounds.YMax < scan_origin.y or bounds.YMin > scan_origin.y + depth + 2 * additional_clearance or
+                    bounds.ZMax < start.z or bounds.ZMin > end.z):
+                    continue
+                common = shape.common(envelope)
+                if common is None or common.isNull():
+                    continue
+                if not common.isValid():
+                    inspection_errors.append({"object_name": name, "type_id": type_id,
+                        "error": "Boolean intersection returned invalid geometry; inspection is incomplete."})
+                    continue
+                common_volume = float(common.Volume)
+                common_area = float(common.Area)
+                if not math.isfinite(common_volume) or not math.isfinite(common_area):
+                    inspection_errors.append({"object_name": name, "type_id": type_id,
+                        "error": "Boolean intersection returned non-finite measures; inspection is incomplete."})
+                    continue
+                if common_volume > 1e-6 or common_area > 1e-4:
+                    obstructions.append({
+                        "object_name": name, "label": str(getattr(obj, "Label", "")), "type_id": type_id,
+                        "intersection_volume_mm3": common_volume, "intersection_area_mm2": common_area,
+                    })
+            except Exception as exc:
+                inspection_errors.append({"object_name": name, "type_id": type_id,
+                    "error": "Native B-rep intersection failed: " + str(exc)[:500]})
+
+        clear = not obstructions and not inspection_errors and not linked_objects and not truncated
+        return {
+            "request_id": request_id, "operation_id": operation_id,
+            "host_id": "freecad", "host_version": ".".join(str(part) for part in App.Version()),
+            "document_id": doc.Name, "tool_id": tool_id,
+            "status": "clear" if clear else "obstructed_or_incomplete",
+            "verified": bool(clear), "read_only": True,
+            "inspection_method": "FreeCAD Part.Shape.common against a conservative vertical route-envelope solid",
+            "route_id": route_id,
+            "start_mm": [start.x, start.y, start.z], "end_mm": [end.x, end.y, end.z],
+            "profile_width_mm": width, "profile_depth_mm": depth,
+            "additional_clearance_mm": additional_clearance,
+            "allowed_endpoint_object_names": allowed_names, "allowed_endpoint_objects": allowed_rows,
+            "candidate_shape_count": candidate_shape_count,
+            "obstruction_count": len(obstructions), "obstructions": obstructions,
+            "inspection_error_count": len(inspection_errors), "inspection_errors": inspection_errors,
+            "linked_object_count": len(linked_objects), "linked_objects": linked_objects,
+            "object_inventory_truncated": truncated, "object_inventory_count": len(all_objects),
+            "scan_limit": scan_limit, "full_building_clash_detection_performed": False,
+            "limitations": [
+                "Only B-rep shapes in the active FreeCAD document are inspected; external linked documents are not resolved.",
+                "This checks one conservative vertical route envelope, not every fitting, support, access zone or full-building clash.",
+                "It does not create MEP connector networks, calculate flow/pressure or verify code compliance."
+            ],
             "saved": False, "save_reopen": "not_performed",
         }
 

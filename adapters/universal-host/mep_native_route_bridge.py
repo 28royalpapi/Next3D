@@ -362,6 +362,140 @@ def _require_live_tool(
     return tool
 
 
+def _require_exact_host_clearance_receipt(
+    host_context: Mapping[str, Any],
+    *,
+    host_id: str,
+    host_version: str,
+    document_id: str,
+    route_id: str,
+    start: Sequence[float],
+    end: Sequence[float],
+    profile_width_mm: float,
+    profile_depth_mm: float,
+    additional_clearance_mm: float,
+    allowed_endpoint_object_names: Sequence[str] = (),
+) -> Mapping[str, Any]:
+    receipts = host_context.get("route_clearance_receipts_by_route_id")
+    if not isinstance(receipts, Mapping) or route_id not in receipts:
+        raise MEPNativeRouteBridgeError(
+            f"{host_id} route '{route_id}' requires a current native geometry-clearance receipt from its active document."
+        )
+    receipt = receipts[route_id]
+    if (not isinstance(receipt, Mapping) or receipt.get("host_id") != host_id
+            or receipt.get("host_version") != host_version or receipt.get("document_id") != document_id
+            or receipt.get("route_id") != route_id or receipt.get("status") != "clear"
+            or receipt.get("verified") is not True or receipt.get("read_only") is not True):
+        raise MEPNativeRouteBridgeError(
+            f"{host_id} route '{route_id}' clearance receipt is not a verified clear inspection from the exact active document/version."
+        )
+    if (receipt.get("obstruction_count") != 0 or receipt.get("inspection_error_count", 0) != 0
+            or receipt.get("object_inventory_truncated") is not False
+            or receipt.get("linked_object_count") != 0):
+        raise MEPNativeRouteBridgeError(
+            f"{host_id} route '{route_id}' clearance receipt contains clashes, errors, truncation or unresolved links."
+        )
+    for field, expected in (
+        ("start_mm", start), ("end_mm", end), ("profile_width_mm", profile_width_mm),
+        ("profile_depth_mm", profile_depth_mm), ("additional_clearance_mm", additional_clearance_mm),
+    ):
+        actual = receipt.get(field)
+        if isinstance(expected, (list, tuple)):
+            actual_point = _point(actual, f"{host_id}.{route_id}.{field}")
+            if any(abs(actual_point[i] - float(expected[i])) > 0.001 for i in range(3)):
+                raise MEPNativeRouteBridgeError(
+                    f"{host_id} route '{route_id}' clearance receipt {field} does not match the requested native route."
+                )
+        elif isinstance(actual, bool) or not isinstance(actual, (int, float)) or not math.isfinite(float(actual)) or abs(float(actual) - float(expected)) > 0.001:
+            raise MEPNativeRouteBridgeError(
+                f"{host_id} route '{route_id}' clearance receipt {field} does not match the requested native route."
+            )
+    if list(receipt.get("allowed_endpoint_object_names", [])) != list(allowed_endpoint_object_names):
+        raise MEPNativeRouteBridgeError(
+            f"{host_id} route '{route_id}' clearance receipt excluded different endpoint objects than the approved route binding."
+        )
+    return receipt
+
+
+def build_freecad_mep_route_clearance_inspection_requests(
+    building_stack: Mapping[str, Any],
+    riser_routes: Sequence[Mapping[str, Any]],
+    *,
+    host_context: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Build read-only FreeCAD Part-boolean inspection requests before route creation."""
+    if not isinstance(host_context, Mapping) or host_context.get("host_id") != "freecad":
+        raise MEPNativeRouteBridgeError("A live FreeCAD host context is required to build route clearance requests.")
+    host_version = str(host_context.get("host_version", "")).strip()
+    document_id = str(host_context.get("document_id", "")).strip()
+    if not host_version or not document_id or host_context.get("read_only") is not True:
+        raise MEPNativeRouteBridgeError("The FreeCAD clearance request requires an identified read-only active document.")
+    validate_mep_riser_routes(building_stack, riser_routes)
+    bindings = host_context.get("route_bindings_by_route_id")
+    route_ids = {str(route.get("route_id", "")) for route in riser_routes}
+    if not isinstance(bindings, Mapping) or set(bindings) != route_ids:
+        raise MEPNativeRouteBridgeError("FreeCAD clearance request requires exactly one route binding per submitted riser.")
+    tools = host_context.get("live_tools")
+    matches = [item for item in tools or [] if isinstance(item, Mapping)
+        and item.get("tool_id") == "freecad.inspect_mep_route_clearance"]
+    if len(matches) != 1:
+        raise MEPNativeRouteBridgeError("The active FreeCAD tool catalogue must advertise exactly one route clearance inspector.")
+    tool = matches[0]
+    schema = tool.get("schema")
+    digest = str(tool.get("schema_sha256", "")).strip().lower()
+    if (tool.get("read_only") is not True or not isinstance(schema, Mapping) or schema.get("type") != "object"
+            or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest)):
+        raise MEPNativeRouteBridgeError("The live FreeCAD route-clearance inspector is not a complete read-only typed tool.")
+    required = {"route_id", "units", "coordinate_system", "start_mm", "end_mm",
+        "profile_width_mm", "profile_depth_mm", "additional_clearance_mm", "allowed_endpoint_object_names"}
+    props = schema.get("properties", {})
+    if not isinstance(props, Mapping) or not required.issubset(props):
+        raise MEPNativeRouteBridgeError("The live FreeCAD route-clearance schema does not match the reviewed contract.")
+    matrix = _rigid_xy_transform(host_context.get("coordinate_transform_matrix_mm"))
+    requests = []
+    for route in riser_routes:
+        route_id = str(route["route_id"])
+        service = str(route["service"]).casefold()
+        binding = bindings[route_id]
+        kind = str(binding.get("route_kind", "")).casefold()
+        if kind not in _ROUTE_KIND_BY_SERVICE.get(service, set()) or kind not in {"pipe", "duct"}:
+            raise MEPNativeRouteBridgeError(f"FreeCAD route '{route_id}' requires a compatible pipe or duct route kind.")
+        if kind == "pipe":
+            width = depth = _finite(binding.get("outer_diameter_mm"), route_id + ".outer_diameter_mm")
+            if not 10 <= width <= 2000:
+                raise MEPNativeRouteBridgeError("FreeCAD pipe diameter must be between 10 and 2000 mm.")
+        else:
+            width = _finite(binding.get("duct_width_mm"), route_id + ".duct_width_mm")
+            depth = _finite(binding.get("duct_height_mm"), route_id + ".duct_height_mm")
+            if not 50 <= width <= 4000 or not 50 <= depth <= 4000:
+                raise MEPNativeRouteBridgeError("FreeCAD duct dimensions must each be between 50 and 4000 mm.")
+        clearance = _finite(binding.get("additional_clearance_mm", 0.0), route_id + ".additional_clearance_mm")
+        if not 0 <= clearance <= 500:
+            raise MEPNativeRouteBridgeError("FreeCAD additional clearance must be between 0 and 500 mm.")
+        allowed = binding.get("allowed_endpoint_object_names", [])
+        if not isinstance(allowed, list) or len(allowed) > 2 or any(not isinstance(x, str) or not x.strip() for x in allowed) or len(set(allowed)) != len(allowed):
+            raise MEPNativeRouteBridgeError("FreeCAD endpoint object names must be at most two unique exact document names.")
+        start = _transform(route["start_point_mm"], matrix)
+        end = _transform(route["end_point_mm"], matrix)
+        requests.append({
+            "tool_id": "freecad.inspect_mep_route_clearance", "schema_sha256": digest,
+            "host_id": "freecad", "host_version": host_version, "document_id": document_id,
+            "read_only": True,
+            "arguments": {
+                "route_id": route_id, "units": "mm", "coordinate_system": "document_world",
+                "start_mm": start, "end_mm": end, "profile_width_mm": width,
+                "profile_depth_mm": depth, "additional_clearance_mm": clearance,
+                "allowed_endpoint_object_names": list(allowed),
+            },
+        })
+    return {
+        "schema_version": "1.0.0", "status": "ready_for_read_only_host_inspection",
+        "host_id": "freecad", "host_version": host_version, "document_id": document_id,
+        "request_count": len(requests), "requests": requests,
+        "native_mutation_performed": False, "clearance_verified": False,
+    }
+
+
 def compile_host_mep_riser_geometry_actions(
     building_stack: Mapping[str, Any],
     riser_routes: Sequence[Mapping[str, Any]],
@@ -461,12 +595,26 @@ def compile_host_mep_riser_geometry_actions(
                 if not 10 <= size <= 2000:
                     raise MEPNativeRouteBridgeError("FreeCAD pipe outer diameter must be between 10 and 2000 mm.")
                 args["outer_diameter_mm"] = size
+                profile_width = profile_depth = size
             else:
                 width = _finite(binding.get("duct_width_mm"), route_id + ".duct_width_mm")
                 height = _finite(binding.get("duct_height_mm"), route_id + ".duct_height_mm")
                 if not 50 <= width <= 4000 or not 50 <= height <= 4000:
                     raise MEPNativeRouteBridgeError("FreeCAD duct dimensions must each be between 50 and 4000 mm.")
                 args.update({"duct_width_mm": width, "duct_height_mm": height})
+                profile_width, profile_depth = width, height
+            additional_clearance = _finite(binding.get("additional_clearance_mm", 0.0), route_id + ".additional_clearance_mm")
+            if not 0 <= additional_clearance <= 500:
+                raise MEPNativeRouteBridgeError("FreeCAD additional clearance must be between 0 and 500 mm.")
+            allowed_endpoint_names = binding.get("allowed_endpoint_object_names", [])
+            if not isinstance(allowed_endpoint_names, list) or len(allowed_endpoint_names) > 2 or any(not isinstance(name, str) or not name.strip() for name in allowed_endpoint_names) or len(set(allowed_endpoint_names)) != len(allowed_endpoint_names):
+                raise MEPNativeRouteBridgeError("FreeCAD endpoint object bindings must be zero to two unique exact active-document object names.")
+            _require_exact_host_clearance_receipt(
+                host_context, host_id=host, host_version=host_version, document_id=document_id,
+                route_id=route_id, start=start, end=end, profile_width_mm=profile_width,
+                profile_depth_mm=profile_depth, additional_clearance_mm=additional_clearance,
+                allowed_endpoint_object_names=allowed_endpoint_names,
+            )
             level_id = str(binding.get("level_id", "")).strip()
             if level_id:
                 args["level_id"] = level_id

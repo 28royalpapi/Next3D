@@ -65,6 +65,28 @@ class FreeCADMepRoute3DTests(unittest.TestCase):
         self.assertIn("expected_total_volume", implementation)
         self.assertIn("len(persisted.Shape.Solids) != len(segment_shapes)", implementation)
 
+    def test_read_only_native_part_clearance_inspector_is_registered_and_complete(self):
+        tools = build_live_tools()
+        matches = [item for item in tools if item["tool_id"] == "freecad.inspect_mep_route_clearance"]
+        self.assertEqual(len(matches), 1)
+        tool = matches[0]
+        self.assertTrue(tool["read_only"])
+        for key in ("route_id", "units", "coordinate_system", "start_mm", "end_mm",
+                    "profile_width_mm", "profile_depth_mm", "additional_clearance_mm",
+                    "allowed_endpoint_object_names"):
+            self.assertIn(key, tool["schema"]["properties"])
+            self.assertIn(key, tool["schema"]["required"])
+
+    def test_clearance_inspector_uses_native_part_boolean_and_fails_closed_on_unresolved_shapes(self):
+        start = self.dispatcher.index('if tool_id == "freecad.inspect_mep_route_clearance":')
+        end = self.dispatcher.index('if tool_id == "freecad.create_mep_route_3d":', start)
+        implementation = self.dispatcher[start:end]
+        for evidence in ("Part.makeBox", "doc.Objects", "shape.common(envelope)", "shape.isValid()",
+                         "common.isValid()", "object_inventory_truncated", "linked_object_count",
+                         "inspection_error_count", 'status": "clear" if clear else "obstructed_or_incomplete"'):
+            self.assertIn(evidence, implementation)
+        self.assertIn("full_building_clash_detection_performed", implementation)
+
     def test_network_and_engineering_limits_are_explicit_and_route_is_undoable(self):
         self.assertIn("no verified network connectivity", self.dispatcher)
         self.assertIn("hydraulic/airflow/electrical sizing", self.dispatcher)

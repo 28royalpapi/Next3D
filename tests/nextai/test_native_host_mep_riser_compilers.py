@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "adapters" / "universal-host"))
 from building_level_stack import assemble_level_stack
 from mep_native_route_bridge import (
     MEPNativeRouteBridgeError,
+    build_freecad_mep_route_clearance_inspection_requests,
     compile_host_mep_riser_geometry_actions,
 )
 
@@ -84,6 +85,23 @@ class NativeHostRiserGeometryCompilerTests(unittest.TestCase):
             "wall_thickness_mm": 5, "level_id": "Ground",
             "system_ref": "cold-water",
         })
+        inspect_tool = self.tool("freecad", "freecad.inspect_mep_route_clearance", {
+            "route_id": {"type": "string"}, "units": {"type": "string"},
+            "coordinate_system": {"type": "string"}, "start_mm": {"type": "array"},
+            "end_mm": {"type": "array"}, "profile_width_mm": {"type": "number"},
+            "profile_depth_mm": {"type": "number"}, "additional_clearance_mm": {"type": "number"},
+            "allowed_endpoint_object_names": {"type": "array"},
+        }, "document_world")
+        inspect_tool["read_only"] = True
+        context["live_tools"].append(inspect_tool)
+        context["route_clearance_receipts_by_route_id"] = {
+            "R-PL-01": {"host_id": "freecad", "host_version": "2027", "document_id": "freecad-doc-1",
+                "route_id": "R-PL-01", "status": "clear", "verified": True, "read_only": True,
+                "start_mm": [5100, 6200, 0], "end_mm": [5100, 6200, 4200],
+                "profile_width_mm": 100, "profile_depth_mm": 100, "additional_clearance_mm": 0,
+                "allowed_endpoint_object_names": [], "obstruction_count": 0, "inspection_error_count": 0,
+                "object_inventory_truncated": False, "linked_object_count": 0}
+        }
         result = compile_host_mep_riser_geometry_actions(
             self.stack, [self.route], host_id="freecad", host_context=context,
         )
@@ -94,6 +112,32 @@ class NativeHostRiserGeometryCompilerTests(unittest.TestCase):
         self.assertEqual(args["outer_diameter_mm"], 100)
         self.assertFalse(result["network_connectivity_verified"])
 
+    def test_builds_freecad_clearance_request_and_compiler_rejects_stale_receipt(self):
+        create_tool = self.tool("freecad", "freecad.create_mep_route_3d", {
+            "route_kind": {"type": "string", "enum": ["pipe", "duct"]}, "points_mm": {"type": "array"},
+            "wall_thickness_mm": {"type": "number"}, "units": {"type": "string"},
+            "label": {"type": "string"},
+        }, "document_world")
+        inspect_tool = self.tool("freecad", "freecad.inspect_mep_route_clearance", {
+            "route_id": {"type": "string"}, "units": {"type": "string"},
+            "coordinate_system": {"type": "string"}, "start_mm": {"type": "array"},
+            "end_mm": {"type": "array"}, "profile_width_mm": {"type": "number"},
+            "profile_depth_mm": {"type": "number"}, "additional_clearance_mm": {"type": "number"},
+            "allowed_endpoint_object_names": {"type": "array"},
+        }, "document_world")
+        inspect_tool["read_only"] = True
+        context = self.context("freecad", create_tool, {"route_kind": "pipe", "outer_diameter_mm": 100, "wall_thickness_mm": 5})
+        context["live_tools"].append(inspect_tool)
+        request = build_freecad_mep_route_clearance_inspection_requests(
+            self.stack, [self.route], host_context=context
+        )["requests"][0]
+        self.assertEqual(request["tool_id"], "freecad.inspect_mep_route_clearance")
+        self.assertTrue(request["read_only"])
+        self.assertEqual(request["arguments"]["start_mm"], [5100, 6200, 0])
+        self.assertEqual(request["arguments"]["profile_width_mm"], 100)
+        self.assertFalse(build_freecad_mep_route_clearance_inspection_requests(
+            self.stack, [self.route], host_context=context
+        )["clearance_verified"])
     def test_compiles_autocad_riser_to_new_native_hollow_3d_solid_tool(self):
         props = {
             "route_kind": {"type": "string", "enum": ["pipe", "duct", "conduit"]},

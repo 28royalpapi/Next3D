@@ -356,6 +356,17 @@ class MultiStoreyMEPTests(unittest.TestCase):
                 "label": {"type": "string"},
             }},
         }
+        inspect_tool = {
+            "host": "freecad", "tool_id": "freecad.inspect_mep_route_clearance",
+            "read_only": True, "schema_sha256": "b" * 64,
+            "schema": {"type": "object", "properties": {
+                "route_id": {"type": "string"}, "units": {"type": "string"},
+                "coordinate_system": {"type": "string"}, "start_mm": {"type": "array"},
+                "end_mm": {"type": "array"}, "profile_width_mm": {"type": "number"},
+                "profile_depth_mm": {"type": "number"}, "additional_clearance_mm": {"type": "number"},
+                "allowed_endpoint_object_names": {"type": "array"},
+            }},
+        }
         native_context = {
             "freecad": {
                 "host_id": "freecad", "host_version": "0.21", "document_id": "house-model",
@@ -363,10 +374,18 @@ class MultiStoreyMEPTests(unittest.TestCase):
                 "coordinate_transform_matrix_mm": [
                     [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1],
                 ],
-                "live_tools": [live_tool],
+                "live_tools": [live_tool, inspect_tool],
                 "route_bindings_by_route_id": {
                     "PL-RISER-01": {"route_kind": "pipe", "outer_diameter_mm": 100,
                                     "wall_thickness_mm": 5},
+                },
+                "route_clearance_receipts_by_route_id": {
+                    "PL-RISER-01": {"host_id": "freecad", "host_version": "0.21", "document_id": "house-model",
+                        "route_id": "PL-RISER-01", "status": "clear", "verified": True, "read_only": True,
+                        "start_mm": [5000, 6000, 0], "end_mm": [5000, 6000, 4200],
+                        "profile_width_mm": 100, "profile_depth_mm": 100, "additional_clearance_mm": 0,
+                        "allowed_endpoint_object_names": [], "obstruction_count": 0, "inspection_error_count": 0,
+                        "object_inventory_truncated": False, "linked_object_count": 0}
                 },
             },
         }
