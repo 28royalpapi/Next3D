@@ -187,6 +187,8 @@ internal static class StructuralDesignContract
                 if (condition == "unknown")
                 {
                     unresolvedEdge = true;
+                    errors.Add("support_edges." + edgeName +
+                        " is unknown; confirm the physical support condition from source evidence before slab behaviour classification.");
                     continue;
                 }
                 if (condition == "free")
