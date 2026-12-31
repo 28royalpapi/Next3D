@@ -297,6 +297,62 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
             "residential_window_policy_reviewed",
         )
 
+    def test_global_window_exception_register_survives_floor_plan_normalization(self):
+        spec = self.plan([])
+        spec["window_exceptions"] = [{
+            "room_id": "living",
+            "room_name": "Living Room",
+            "explicit_user_approval": True,
+            "reason": "The owner approved a documented mechanical ventilation alternative.",
+            "ventilation_or_daylight_basis_reference": "MEP-VENT-001",
+        }]
+        plan = validate_floor_plan(spec)
+        policy = plan["residential_window_policy"]
+        self.assertEqual(
+            [item["room_id"] for item in policy["approved_no_window_exceptions"]],
+            ["living"],
+        )
+        self.assertEqual(
+            [item["room_id"] for item in policy["habitable_and_enclosed_rooms_missing_exterior_windows"]],
+            ["kitchen"],
+        )
+        self.assertEqual(plan["window_exceptions"][0]["ventilation_or_daylight_basis_reference"], "MEP-VENT-001")
+
+    def test_global_window_exception_requires_approval_and_evidence(self):
+        spec = self.plan([])
+        spec["window_exceptions"] = [{
+            "room_id": "living",
+            "explicit_user_approval": False,
+            "reason": "No window requested.",
+            "ventilation_or_daylight_basis_reference": "MEP-VENT-001",
+        }]
+        with self.assertRaisesRegex(FloorPlanError, "explicit_user_approval=true"):
+            validate_floor_plan(spec)
+
+    def test_window_exception_room_name_must_resolve_unambiguously(self):
+        spec = self.plan([])
+        spec["rooms"].append({
+            "id": "living-copy", "name": "Living Room",
+            "rect": {"x_mm": 0, "y_mm": 5000, "width_mm": 6000, "depth_mm": 4000},
+        })
+        spec["window_exceptions"] = [{
+            "room_name": "Living Room",
+            "explicit_user_approval": True,
+            "reason": "The owner approved a documented alternative.",
+            "ventilation_or_daylight_basis_reference": "MEP-VENT-001",
+        }]
+        with self.assertRaisesRegex(FloorPlanError, "exactly one room"):
+            validate_floor_plan(spec)
+
+    def test_mixed_use_plan_applies_the_residential_window_policy(self):
+        spec = self.plan([])
+        spec["building_type"] = "mixed_use"
+        plan = validate_floor_plan(spec)
+        self.assertEqual(
+            plan["residential_window_policy"]["status"],
+            "requires_window_or_exception_resolution",
+        )
+
     def test_no_window_exception_requires_user_approval_and_basis_reference(self):
         spec = self.plan([])
         spec["rooms"][0]["window_exception"] = {
