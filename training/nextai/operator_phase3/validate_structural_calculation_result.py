@@ -35,7 +35,7 @@ def _fail(message: str) -> None:
 REQUIRED_RC_CHECKS: dict[str, set[str]] = {
     "column": {
         "axial_resistance", "bending_interaction", "slenderness_x", "slenderness_y",
-        "second_order_effects", "minimum_eccentricity", "longitudinal_steel",
+        "second_order_effects", "minimum_eccentricity", "shear_resistance", "longitudinal_steel",
         "transverse_reinforcement", "transverse_bar_diameter", "tie_spacing_confinement",
         "bar_clear_spacing", "cover_anchorage_laps",
     },
@@ -68,7 +68,7 @@ REQUIRED_RC_CHECKS: dict[str, set[str]] = {
 NON_OPTIONAL_RC_CHECKS: dict[str, set[str]] = {
     "column": {
         "axial_resistance", "bending_interaction", "slenderness_x", "slenderness_y",
-        "minimum_eccentricity", "longitudinal_steel", "transverse_reinforcement",
+        "minimum_eccentricity", "shear_resistance", "longitudinal_steel", "transverse_reinforcement",
         "transverse_bar_diameter", "tie_spacing_confinement", "bar_clear_spacing",
         "cover_anchorage_laps",
     },
