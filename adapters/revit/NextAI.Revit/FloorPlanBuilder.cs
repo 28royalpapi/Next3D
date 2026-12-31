@@ -142,6 +142,8 @@ public static class FloorPlanBuilder
         var wallSegments = new List<(Segment Segment, Wall Wall)>();
         var createdRooms = new List<KeyValuePair<RoomSpec, Room>>();
         var roomAreas = new Dictionary<string, double>(StringComparer.Ordinal);
+        var roomAreasById = new Dictionary<string, double>(StringComparer.Ordinal);
+        var roomAreaMeasurements = new List<Dictionary<string, object>>();
         var roomTagIds = new List<string>();
         var roomAreaAnnotationIds = new List<string>();
         var warnings = new List<string>();
@@ -175,8 +177,47 @@ public static class FloorPlanBuilder
                     if (room.Area <= 1e-8)
                         throw new InvalidOperationException(
                             $"Room '{roomSpec.Name}' has no valid closed room boundary in Revit. The transaction will be rolled back.");
-                    roomIds.Add(room.Id.ToString());
-                    roomAreas[roomSpec.Name] = Math.Round(UnitUtils.ConvertFromInternalUnits(room.Area, UnitTypeId.SquareMeters), 3);
+
+                    // Read the host-computed Room.Area only after Revit has
+                    // regenerated its actual spatial boundary. Keep it separate
+                    // from the rectangular room-program allocation area.
+                    IList<IList<BoundarySegment>> boundaryLoops =
+                        room.GetBoundarySegments(new SpatialElementBoundaryOptions());
+                    if (boundaryLoops == null || boundaryLoops.Count == 0 ||
+                        boundaryLoops.Any(loop => loop == null || loop.Count < 3))
+                        throw new InvalidOperationException(
+                            $"Room '{roomSpec.Name}' has no readable closed native boundary loops. The transaction will be rolled back.");
+
+                    double nativeAreaM2 = UnitUtils.ConvertFromInternalUnits(room.Area, UnitTypeId.SquareMeters);
+                    double allocatedAreaM2 = roomSpec.WidthMm * roomSpec.DepthMm / 1_000_000.0;
+                    string roomElementId = room.Id.ToString();
+                    string measuredAreaText = nativeAreaM2.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
+                    string allocatedAreaText = allocatedAreaM2.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
+                    string measurementReference = "Revit Room.Area after Regenerate with closed SpatialElementBoundaryOptions loops";
+                    var boundaryElementIds = boundaryLoops
+                        .SelectMany(loop => loop)
+                        .Select(segment => segment.ElementId.ToString())
+                        .Distinct(StringComparer.Ordinal)
+                        .ToArray();
+
+                    roomIds.Add(roomElementId);
+                    roomAreas[roomSpec.Name] = Math.Round(nativeAreaM2, 3);
+                    roomAreasById[roomSpec.Id] = Math.Round(nativeAreaM2, 3);
+                    roomAreaMeasurements.Add(new Dictionary<string, object>
+                    {
+                        ["room_id"] = roomSpec.Id,
+                        ["room_element_id"] = roomElementId,
+                        ["allocated_rectangle_area_m2"] = Math.Round(allocatedAreaM2, 3),
+                        ["native_net_area_m2"] = Math.Round(nativeAreaM2, 3),
+                        ["native_net_area_status"] = "verified_from_native_host",
+                        ["measurement_basis"] = "native_revit_room_area_from_closed_room_boundaries",
+                        ["boundary_loop_count"] = boundaryLoops.Count,
+                        ["boundary_segment_count"] = boundaryLoops.Sum(loop => loop.Count),
+                        ["boundary_element_ids"] = boundaryElementIds,
+                        ["measurement_reference"] = measurementReference,
+                        ["native_area_value"] = measuredAreaText,
+                        ["allocated_area_value"] = allocatedAreaText
+                    });
                     createdRooms.Add(new KeyValuePair<RoomSpec, Room>(roomSpec, room));
                 }
 
@@ -288,7 +329,14 @@ public static class FloorPlanBuilder
             ["room_tag_element_ids"] = roomTagIds,
             ["room_area_annotation_element_ids"] = roomAreaAnnotationIds,
             ["room_areas_m2"] = roomAreas,
+            ["allocated_room_areas_m2"] = spec.Rooms.ToDictionary(
+                room => room.Id,
+                room => Math.Round(room.WidthMm * room.DepthMm / 1_000_000.0, 3),
+                StringComparer.Ordinal),
+            ["room_areas_m2_by_room_id"] = roomAreasById,
+            ["room_area_measurements"] = roomAreaMeasurements,
             ["room_area_measurement_basis"] = "native_revit_room_area_from_closed_room_boundaries",
+            ["room_area_measurement_status"] = "verified_from_native_host",
             ["room_count"] = roomIds.Count,
             ["warnings"] = warnings,
             ["wall_type"] = wallType.Name,
