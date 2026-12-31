@@ -3504,17 +3504,18 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 .Any(token => identity.Contains(token));
         }
 
-        bool IsConfirmedExceptionFor(JsonElement requestedRoom, string roomId, string roomName)
+        bool IsConfirmedExceptionFor(JsonElement requestedRoom, string roomId, string roomName, bool requireStableRoomId)
         {
             if (requestedRoom.ValueKind != JsonValueKind.Object) return false;
             string requestedId = requestedRoom.TryGetProperty("id", out JsonElement idNode) &&
                 idNode.ValueKind == JsonValueKind.String ? idNode.GetString()?.Trim() ?? "" : "";
             string requestedName = requestedRoom.TryGetProperty("name", out JsonElement nameNode) &&
                 nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString()?.Trim() ?? "" : "";
-            bool matches = (!string.IsNullOrWhiteSpace(requestedId) &&
-                requestedId.Equals(roomId, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(requestedName) &&
-                requestedName.Equals(roomName, StringComparison.OrdinalIgnoreCase));
+            bool idMatches = !string.IsNullOrWhiteSpace(requestedId) &&
+                requestedId.Equals(roomId, StringComparison.OrdinalIgnoreCase);
+            bool nameMatches = !string.IsNullOrWhiteSpace(requestedName) &&
+                requestedName.Equals(roomName, StringComparison.OrdinalIgnoreCase);
+            bool matches = requireStableRoomId ? idMatches : idMatches || nameMatches;
             if (!matches || !requestedRoom.TryGetProperty("window_exception", out JsonElement exception) ||
                 exception.ValueKind != JsonValueKind.Object)
                 return false;
@@ -3531,7 +3532,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         {
             if (_brief.TryGetValue("room_program", out JsonElement program) &&
                 program.ValueKind == JsonValueKind.Array &&
-                program.EnumerateArray().Any(item => IsConfirmedExceptionFor(item, roomId, roomName)))
+                program.EnumerateArray().Any(item => IsConfirmedExceptionFor(item, roomId, roomName, requireStableRoomId: false)))
                 return true;
 
             if (_brief.TryGetValue("level_room_programs", out JsonElement levels) &&
@@ -3542,7 +3543,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     if (!level.TryGetProperty("rooms", out JsonElement levelRooms) ||
                         levelRooms.ValueKind != JsonValueKind.Array)
                         continue;
-                    if (levelRooms.EnumerateArray().Any(item => IsConfirmedExceptionFor(item, roomId, roomName)))
+                    if (levelRooms.EnumerateArray().Any(item => IsConfirmedExceptionFor(item, roomId, roomName, requireStableRoomId: true)))
                         return true;
                 }
             }
