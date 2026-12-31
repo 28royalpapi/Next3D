@@ -505,17 +505,6 @@ jobs:
               continuity = "continuous"
             }
           }
-          $structuralBrief = [ordered]@{
-            request_id = "structural-ci-brief-1"
-            project_id = "structural-ci-project"
-            project = @{
-              building_type = "multi_storey_residential"
-              structural_system = "reinforced_concrete_frame"
-              intended_use = "residential"
-              storey_count = 2
-              storeys_above_ground = 1
-              occupied_floor_level_ids = @("level-ground", "level-first")
-
           $flatPanel = $structuralPanel | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
           $flatPanel["panel_id"] = "P-FLAT-01"
           $flatPanel["native_element_id"] = "floor-flat-native-01"
@@ -556,6 +545,18 @@ jobs:
             void_formers = @(@{ width_mm = 475; depth_mm = 235; length_mm = 600; source_reference = "CI ribbed slab void former" })
             solid_support_zones = @(@{ zone_id = "R-SOLID-01"; source_reference = "CI ribbed slab support zone" })
           }
+
+          $structuralBrief = [ordered]@{
+            request_id = "structural-ci-brief-1"
+            project_id = "structural-ci-project"
+            project = @{
+              building_type = "multi_storey_residential"
+              structural_system = "reinforced_concrete_frame"
+              intended_use = "residential"
+              storey_count = 2
+              storeys_above_ground = 1
+              occupied_floor_level_ids = @("level-ground", "level-first")
+
               slab_panels = @($structuralPanel,$flatPanel,$wafflePanel,$ribbedPanel)
               structural_members = @($sourceColumn,$sourceBeam)
               native_model = @{

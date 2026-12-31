@@ -1150,3 +1150,10 @@ Latest implementation commits include:
 - Waffle slab has a separate source rule requiring topping thickness, rib width/depth/spacing in both axes, void formers, column supports and solid support zones. It returns distinct x/y rib and topping moment requirements and checks.
 - Ribbed slab has a separate source rule requiring primary rib direction, topping, rib geometry, void formers and support zones.
 - These classifications still do not calculate the slab moments or reinforcement sizes. Normative formula/clause resolution and numerical result validation remain outstanding.
+
+## 31 December — repair Windows structural fixture ordering
+
+- The latest PR-head native connector run `52942920992` failed in its Windows PowerShell integration script before the structural MCP validation. The exact error was `A null key is not allowed in a hash literal` at the first flat-slab fixture assignment.
+- Root cause: flat/waffle/ribbed test fixture assignments were placed after opening the `$structuralBrief` hashtable but before completing it. PowerShell interpreted those assignments as hashtable keys.
+- Moved the three slab-system fixture constructions before the structural brief declaration. The brief still receives the four-panel list, while production code and validation strictness are unchanged.
+- Awaiting rerun; this repair is not yet claimed green. No numerical solver, normative formula pack or interactive desktop acceptance is claimed.
