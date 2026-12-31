@@ -141,7 +141,7 @@ def member_result(calculation_id: str, element_id: str, element_type: str, level
             "shear_link_diameter", "shear_link_spacing", "bar_clear_spacing", "cover_anchorage_laps",
         ] if is_beam else [
             "axial_resistance", "bending_interaction", "slenderness_x", "slenderness_y",
-            "second_order_effects", "minimum_eccentricity", "longitudinal_steel",
+            "second_order_effects", "minimum_eccentricity", "shear_resistance", "longitudinal_steel",
             "transverse_reinforcement", "transverse_bar_diameter", "tie_spacing_confinement",
             "bar_clear_spacing", "cover_anchorage_laps",
         ]
