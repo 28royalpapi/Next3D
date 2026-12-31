@@ -167,6 +167,34 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
                 "height_mm": 2100, "sill_height_mm": 100,
             }]))
 
+    def test_windows_desktop_approval_gate_enforces_per_room_exterior_windows_and_privacy(self):
+        source = (
+            ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "ValidateOpeningSchedule(plan, rooms",
+            "IsExteriorWall(",
+            "exteriorWindowRoomIds",
+            "HasConfirmedWindowException",
+            "IsSanitaryRoom(",
+            "privacy_strategy",
+            "Residential room",
+            "Bathroom/ensuite window",
+            "requireStableRoomId: true",
+            "ventilation_or_daylight_basis_reference",
+        ):
+            self.assertIn(token, source)
+        self.assertIn("Window dimensions remain user-selected or governed by the verified local design requirements.", source)
+
+    def test_windows_desktop_brief_schema_only_accepts_explicitly_approved_window_exceptions(self):
+        source = (
+            ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs"
+        ).read_text(encoding="utf-8")
+        self.assertIn('"explicit_user_approval": { "const": true }', source)
+        self.assertIn('"reason": { "type": "string", "minLength": 8', source)
+        self.assertIn('"ventilation_or_daylight_basis_reference"', source)
+        self.assertIn('"privacy_strategy": { "enum": ["high_sill"', source)
+
     def test_residential_policy_reports_rooms_missing_exterior_windows(self):
         plan = validate_floor_plan(self.plan([]))
         policy = plan["residential_window_policy"]
