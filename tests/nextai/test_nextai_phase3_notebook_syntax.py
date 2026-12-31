@@ -13,7 +13,7 @@ NOTEBOOK = (
     / "kaggle-operator-phase3-6000"
     / "nextai_phase3_native_operator_6000.ipynb"
 )
-EXPECTED_SOURCE_COMMIT = "28b1e6731436028d6e4c696cd7caaf8d7d1e28de"
+EXPECTED_SOURCE_COMMIT = "5d9f07239963ec9d13270e08e8e10adbd4382ef0"
 
 
 def cell_source(notebook: dict, index: int) -> str:

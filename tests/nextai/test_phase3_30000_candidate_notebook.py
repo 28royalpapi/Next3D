@@ -64,12 +64,14 @@ class Phase3ThirtyThousandCandidateNotebookTests(unittest.TestCase):
         self.assertIn("candidate_dataset_manifest.json", all_cells)
         self.assertIn("candidate_sft_manifest.json", all_cells)
         self.assertIn("validate_candidate_training_inputs", all_cells)
-        self.assertIn("15,000-reference-group", self.cells[0])
+        self.assertIn("3,915-reference-group", self.cells[0])
 
     def test_t4_metadata_attaches_the_verified_phase2_lineage_privately(self):
         self.assertTrue(self.metadata["is_private"])
         self.assertTrue(self.metadata["enable_gpu"])
         self.assertEqual(self.metadata["machine_shape"], "NvidiaTeslaT4")
+        self.assertTrue(self.notebook["metadata"]["kaggle"]["enableGpu"])
+        self.assertEqual(self.notebook["metadata"]["kaggle"]["accelerator"], "gpu")
         self.assertEqual(self.metadata["dataset_sources"], ["habeeblateef/nextai-phase2-final-adapter-verified-20261228"])
         self.assertEqual(self.notebook["metadata"]["kaggle"]["dataSources"], [
             {"sourceId": "habeeblateef/nextai-phase2-final-adapter-verified-20261228", "sourceType": "dataset"}

@@ -63,7 +63,6 @@ class Phase3ThirtyThousandCandidateContractTests(unittest.TestCase):
         self.assertEqual(
             set(receipt["not_yet_implemented_workstreams"]),
             {
-                "candidate_kaggle_notebook_and_resume_receipt",
                 "reviewed_source_records_and_images",
             },
         )
