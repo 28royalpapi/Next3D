@@ -162,6 +162,31 @@ def validate_structural_method_pack(
             raise ValueError("method reference points to a source document absent from the pack.")
         refs_by_id[ref_id] = ref
 
+    if pack["member_family"] == "column":
+        stability_rules = pack["column_stability_rules"]
+        factor_keys: set[tuple[str, str, str]] = set()
+        factor_axes: set[str] = set()
+        for row in stability_rules["effective_length_factor_table"]:
+            key = (row["axis"], row["bracing_class"], row["restraint_class_id"])
+            if key in factor_keys:
+                raise ValueError("column effective-length factor rows must be unique by axis/bracing/restraint class.")
+            factor_keys.add(key)
+            factor_axes.add(row["axis"])
+            if row["method_reference_id"] not in refs_by_id:
+                raise ValueError("column effective-length factor must resolve to an exact method reference.")
+        limits_by_axis: dict[str, dict[str, Any]] = {}
+        for row in stability_rules["short_column_slenderness_limits"]:
+            axis = row["axis"]
+            if axis in limits_by_axis:
+                raise ValueError("column short/slender limits must contain exactly one limit per principal axis.")
+            if row["method_reference_id"] not in refs_by_id:
+                raise ValueError("column short/slender limit must resolve to an exact method reference.")
+            limits_by_axis[axis] = row
+        if set(limits_by_axis) != {"x", "y"}:
+            raise ValueError("column stability pack must provide separate short/slender limits for both axes.")
+        if factor_axes != {"x", "y"}:
+            raise ValueError("column effective-length table must cover both principal axes.")
+
     variables = {item["variable_id"]: item for item in pack["inputs"]}
     if len(variables) != len(pack["inputs"]):
         raise ValueError("input variable_id values must be unique.")
