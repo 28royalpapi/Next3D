@@ -32,7 +32,9 @@
         "storey height and unbraced lengths about x and y",
         "top and bottom restraints about both principal axes",
         "connected beam, slab and wall member IDs",
-        "source-backed action cases and selected load combinations"
+        "source-backed action cases and selected load combinations",
+        "source-backed effective length factor or verified end-restraint method input for each principal axis",
+        "global frame sway/stability evidence or explicit engineer-reviewed braced/unbraced classification"
       ],
       "required_classifications": [
         "short or slender about each principal axis using the selected code edition",
@@ -119,6 +121,11 @@
         "tie-zone lengths and spacing by confinement/lap region",
         "cover, anchorage, lap and splice details",
         "column section, elevation and bar bending schedule"
+      ],
+      "classification_evidence_requirements": [
+        "Short/slender classification must use source-measured section dimensions, radius of gyration and effective length about each principal axis from the selected verified code method.",
+        "Braced/unbraced classification must come from a source-bound global frame stability analysis or engineer-reviewed structural-system evidence; architectural plan appearance or absence of a visible brace is not proof.",
+        "If the drawing lacks restraint, unsupported-length or global stability information, return requires_clarification rather than guessing."
       ]
     },
     "beam": {
@@ -213,6 +220,11 @@
         "shear-link diameter, closed shape, spacing and zone-by-zone station limits",
         "torsion longitudinal bars and closed links where torsion is required",
         "bar clear-spacing checks, cover, laps, curtailment and bar bending schedule"
+      ],
+      "classification_evidence_requirements": [
+        "Continuity must be established from actual shared physical supports and span connectivity, not from beam mark similarity.",
+        "Sagging/hogging zones must follow the selected analysis sign convention and exact span/support stations.",
+        "Torsion applicability must follow the load path and structural restraint evidence; absence of a torsion value is not proof torsion is irrelevant."
       ]
     },
     "slab": {
@@ -220,6 +232,7 @@
         "solid": {
           "route_id": "rc-solid-slab-design.v1",
           "required_source_inputs": [
+            "source-confirmed slab role and family or an explicit user-selected family; unresolved family requires clarification",
             "measured panel spans and physical support edge conditions",
             "edge continuity/restraint, slab role and native level",
             "source-backed loads and selected combinations"
@@ -278,11 +291,16 @@
             "bar extent, anchorage, laps and local support detail",
             "bar clear spacing and cover",
             "section/detail callouts and bar bending schedule"
+          ],
+          "classification_evidence_requirements": [
+            "Do not infer slab family from an architectural ceiling/finish plan alone when structural section or framing evidence is missing.",
+            "Confirm uniform solid slab section without rib voids or waffle former geometry; ground-bearing slabs require a separate source-backed subgrade support method."
           ]
         },
         "flat": {
           "route_id": "rc-flat-slab-design.v1",
           "required_source_inputs": [
+            "source-confirmed slab role and family or an explicit user-selected family; unresolved family requires clarification",
             "column grid and column IDs/coordinates/section sizes",
             "panel spans and perimeter/support conditions",
             "drop panels/column capitals and measured extents or explicit absence",
@@ -363,11 +381,17 @@
             "bar_clear_spacing",
             "cover_anchorage_laps",
             "slab_column_integrity"
+          ],
+          "classification_evidence_requirements": [
+            "Do not infer slab family from an architectural ceiling/finish plan alone when structural section or framing evidence is missing.",
+            "Direct column support positions and source-confirmed absence of supporting beams within the flat-slab panel system are required; no visible beam line on an architectural plan alone is insufficient.",
+            "Identify interior, edge and corner columns, drop panels/capitals where present, and punching-shear critical perimeters."
           ]
         },
         "waffle": {
           "route_id": "rc-waffle-slab-design.v1",
           "required_source_inputs": [
+            "source-confirmed slab role and family or an explicit user-selected family; unresolved family requires clarification",
             "topping thickness and material",
             "rib width, overall depth and centre spacing in x and y",
             "void-former geometry, material and dimensions",
@@ -441,11 +465,16 @@
             "bar extent, anchorage, laps and local support detail",
             "bar clear spacing and cover",
             "section/detail callouts and bar bending schedule"
+          ],
+          "classification_evidence_requirements": [
+            "Do not infer slab family from an architectural ceiling/finish plan alone when structural section or framing evidence is missing.",
+            "Require source-confirmed rib geometry in both orthogonal directions and void-former layout; a two-way moment classification alone does not make a slab a waffle slab."
           ]
         },
         "ribbed": {
           "route_id": "rc-ribbed-slab-design.v1",
           "required_source_inputs": [
+            "source-confirmed slab role and family or an explicit user-selected family; unresolved family requires clarification",
             "primary rib direction",
             "topping thickness and material",
             "rib width, depth and centre spacing",
@@ -510,6 +539,10 @@
             "bar extent, anchorage, laps and local support detail",
             "bar clear spacing and cover",
             "section/detail callouts and bar bending schedule"
+          ],
+          "classification_evidence_requirements": [
+            "Do not infer slab family from an architectural ceiling/finish plan alone when structural section or framing evidence is missing.",
+            "Require source-confirmed primary rib direction and topping/rib cross-section; a single-direction rib layout must not be labelled waffle."
           ]
         }
       }
