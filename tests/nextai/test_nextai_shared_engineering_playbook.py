@@ -52,7 +52,7 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         local = " ".join(structural["local_model_responsibilities"]).lower()
         external = " ".join(structural["external_model_responsibilities"]).lower()
         self.assertIn("external calculation requests", local)
-        self.assertIn("independent engineer review", local)
+        self.assertIn("independent engineering review", local)
         self.assertIn("perform requested structural analysis/calculation", external)
         self.assertIn("never self-approve", external)
         self.assertIn("do not train it to calculate", structural["training_role"].lower())
