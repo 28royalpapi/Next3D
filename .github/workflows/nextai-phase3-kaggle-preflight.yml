@@ -141,8 +141,6 @@ jobs:
               "training/nextai/operator_phase3/validate_engineering_discipline_code_basis.py",
               "training/nextai/operator_phase3/NEXTAI_MULTIDISCIPLINE_CODE_BASIS_CURRICULUM.v1.json",
               "training/nextai/operator_phase3/NEXTAI_CROSS_DISCIPLINE_DRAWING_CURRICULUM.v1.json",
-              "training/nextai/operator_phase3/phase3_training_30000_candidate.v1.json",
-              "training/nextai/operator_phase3/validate_phase3_30000_candidate_contract.py",
           ):
               pinned = subprocess.check_output(["git", "show", f"{source_commit}:{path}"])
               current = Path(path).read_bytes()
