@@ -14,6 +14,7 @@ if str(PHASE3) not in sys.path:
 from structural_reinforcement_selector import (
     ReinforcementSelectionError,
     bar_area_mm2,
+    select_beam_longitudinal_reinforcement,
     select_column_perimeter_reinforcement,
     select_distributed_reinforcement,
     select_transverse_reinforcement,
