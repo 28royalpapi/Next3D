@@ -96,6 +96,8 @@ def validate_structural_calculation_transmission(
     provider_response_sha = result.get("provider_run", {}).get("response_sha256")
     if not provider_response_sha or transmission["provider_response_sha256"] != provider_response_sha:
         _fail("transmission receipt response hash does not match the external calculation result")
+    if transmission["normalized_result_sha256"] != _sha(result):
+        _fail("transmission receipt normalized-result hash does not match the exact structural result package")
     if receipt["native_mutation_permitted"] is not False:
         _fail("external calculation transmission receipt cannot authorize native mutation")
     if receipt["local_numerical_design_performed"] is not False:
