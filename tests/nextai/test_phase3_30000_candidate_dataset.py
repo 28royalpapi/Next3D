@@ -208,7 +208,7 @@ class Phase3ThirtyThousandCandidateDatasetTests(unittest.TestCase):
             records = [make_candidate_record(root, host) for host in ("autocad", "revit", "freecad", "bimcraft")]
             for split in ("train", "validation", "test"):
                 (root / f"{split}.jsonl").write_text(
-                    "".join(json.dumps(record) + "\\n" for record in records) if split == "train" else "",
+                    "".join(json.dumps(record) + "\n" for record in records) if split == "train" else "",
                     encoding="utf-8",
                 )
             receipt = validate_candidate_dataset(root, require_full_coverage=False)
