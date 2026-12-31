@@ -688,6 +688,20 @@ internal static class Program
             },
             new
             {
+                name = "nextai.classify_column_action_state",
+                title = "Classify source-bound axial and biaxial column actions",
+                description = "Reads numerical NEd/MxEd/MyEd action results by exact load combination, section and station, with source-bound axis conventions and tolerances. It distinguishes concurrent biaxial actions from separate X/Y uniaxial states at different combinations or stations. It does not infer numerical moments from an image, solve the column or size reinforcement.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new { column_actions_json = new { type = "string", minLength = 2, maxLength = 65536 } },
+                    required = new[] { "column_actions_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.classify_slab_panel_behaviour",
                 title = "Classify a source-backed slab panel before structural calculation",
                 description = "Next3D deterministically classifies supported regular rectangular panels as one-way, two-way or cantilever from measured clear spans and all four source-backed edge conditions. Four-edge panels require an engineer-reviewed, source-hashed project-code ratio criterion. Panels with openings, irregular geometry, unknown supports or unsupported edge topology are blocked or escalated. Returns the exact moment regions, reinforcement groups and checks required by that classification. This tool performs no numerical structural design, code certification, engineering approval or native mutation.",
@@ -818,6 +832,7 @@ internal static class Program
                 GetString(arguments, "national_annex_id"),
                 GetString(arguments, "national_annex_edition"),
                 GetString(arguments, "member_family")),
+            "nextai.classify_column_action_state" => StructuralDesignContract.ClassifyColumnActionState(GetRequiredString(arguments, "column_actions_json")),
             "nextai.classify_slab_panel_behaviour" => StructuralDesignContract.ClassifySlabPanelBehaviour(GetRequiredString(arguments, "panel_json")),
             "nextai.validate_structural_design_brief" => StructuralDesignContract.ValidateDesignBrief(GetRequiredString(arguments, "design_brief_json")),
             "nextai.validate_structural_calculation_candidate" => StructuralDesignContract.ValidateCalculationCandidate(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),

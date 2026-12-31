@@ -39,6 +39,19 @@ internal static class StructuralDesignContract
         string MethodId,
         string ClassificationSha256);
 
+    private sealed record ColumnActionClassificationRow(
+        string CombinationId,
+        string SectionId,
+        string StationId,
+        double PositionMm,
+        double NEdKN,
+        double MxEdKNm,
+        double MyEdKNm,
+        string Classification,
+        bool AxialActive,
+        bool MxActive,
+        bool MyActive);
+
     private static readonly Dictionary<string, Pattern> Patterns = new(StringComparer.Ordinal)
     {
         ["global_frame"] = new(
@@ -568,6 +581,232 @@ internal static class StructuralDesignContract
             Number(panel, "clear_span_x_mm", out var sx) && Number(panel, "clear_span_y_mm", out var sy) && Math.Min(sx, sy) > 0
                 ? Math.Max(sx, sy) / Math.Min(sx, sy) : null,
             moments, bars, checks, errors.ToArray(), methodId, Hash(RawJson(panel)));
+    }
+
+    /// <summary>
+    /// Classifies concurrent axial-force and biaxial-moment actions at each actual
+    /// analysis section/station. It does not infer actions from pixels and performs
+    /// no resistance, slenderness or reinforcement calculation.
+    /// </summary>
+    public static object ClassifyColumnActionState(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        var errors = new List<string>();
+
+        if (Text(root, "schema_version") != "nextai.column-action-envelope.v1")
+            errors.Add("schema_version must be nextai.column-action-envelope.v1.");
+        string memberId = Text(root, "member_id");
+        string nativeElementId = Text(root, "native_element_id");
+        if (string.IsNullOrWhiteSpace(memberId)) errors.Add("member_id is required.");
+        if (string.IsNullOrWhiteSpace(nativeElementId)) errors.Add("native_element_id is required.");
+
+        var codeBasis = Child(root, "project_code_basis");
+        errors.AddRange(EngineeringPlaybookCatalog.ValidateStructuralCodeBasis(codeBasis));
+        if (Child(codeBasis, "profile_selected_by_user").ValueKind != JsonValueKind.True)
+            errors.Add("The project structural code basis must be explicitly selected by the user/authority.");
+
+        var source = Child(root, "source_evidence");
+        if (!IsHash(Text(source, "drawing_sha256")))
+            errors.Add("source_evidence.drawing_sha256 must be a lowercase SHA-256.");
+        if (string.IsNullOrWhiteSpace(Text(source, "sheet_id")) ||
+            string.IsNullOrWhiteSpace(Text(source, "location")))
+            errors.Add("source_evidence.sheet_id and location are required.");
+        if (Text(source, "native_element_id") != nativeElementId)
+            errors.Add("source_evidence.native_element_id must match the requested native column element.");
+
+        var analysis = Child(root, "analysis");
+        foreach (var key in new[] { "analysis_run_id", "solver_or_calculation_engine", "version", "result_reference" })
+            if (string.IsNullOrWhiteSpace(Text(analysis, key)))
+                errors.Add("analysis." + key + " is required.");
+        if (!IsHash(Text(analysis, "result_sha256")))
+            errors.Add("analysis.result_sha256 must bind the numerical analysis result bytes.");
+
+        var axes = Child(root, "axis_convention");
+        if (Text(axes, "coordinate_system") != "member_local_principal_axes")
+            errors.Add("axis_convention.coordinate_system must be member_local_principal_axes.");
+        foreach (var key in new[] { "x_axis_definition", "y_axis_definition", "positive_moment_convention", "axial_force_sign_convention" })
+            if (string.IsNullOrWhiteSpace(Text(axes, key)))
+                errors.Add("axis_convention." + key + " is required.");
+
+        var tolerances = Child(root, "classification_tolerances");
+        bool hasNTol = Number(tolerances, "n_ed_kN", out double nTolerance) && nTolerance >= 0;
+        bool hasMxTol = Number(tolerances, "mx_ed_kNm", out double mxTolerance) && mxTolerance >= 0;
+        bool hasMyTol = Number(tolerances, "my_ed_kNm", out double myTolerance) && myTolerance >= 0;
+        if (!hasNTol || !hasMxTol || !hasMyTol)
+            errors.Add("Classification tolerances for NEd, MxEd and MyEd must be finite and non-negative.");
+        foreach (var key in new[] { "basis", "source_reference" })
+            if (string.IsNullOrWhiteSpace(Text(tolerances, key)))
+                errors.Add("classification_tolerances." + key + " is required.");
+        if (!IsHash(Text(tolerances, "source_sha256")))
+            errors.Add("classification_tolerances.source_sha256 must be a lowercase SHA-256.");
+
+        string selectedProfile = Text(codeBasis, "concrete_code_profile");
+        string selectedTitle = Text(codeBasis, "standard_title");
+        string selectedEdition = Text(codeBasis, "edition");
+        string selectedAnnex = Text(codeBasis, "national_annex_id");
+        string selectedAnnexEdition = Text(codeBasis, "national_annex_edition");
+
+        var comboSources = Child(root, "load_combination_sources");
+        var knownCombinations = new HashSet<string>(StringComparer.Ordinal);
+        if (comboSources.ValueKind != JsonValueKind.Array || comboSources.GetArrayLength() == 0)
+            errors.Add("load_combination_sources must contain the explicit source-bound combinations represented by the analysis records.");
+        else
+        {
+            foreach (var combo in comboSources.EnumerateArray())
+            {
+                string comboId = Text(combo, "combination_id");
+                if (string.IsNullOrWhiteSpace(comboId) || !knownCombinations.Add(comboId))
+                    errors.Add("load-combination source IDs must be unique and non-empty.");
+                foreach (var key in new[] { "concrete_code_profile", "standard_title", "edition", "source_reference" })
+                    if (string.IsNullOrWhiteSpace(Text(combo, key)))
+                        errors.Add("load_combination_sources." + key + " is required.");
+                if (Text(combo, "concrete_code_profile") != selectedProfile ||
+                    Text(combo, "standard_title") != selectedTitle ||
+                    Text(combo, "edition") != selectedEdition ||
+                    Text(combo, "national_annex_id") != selectedAnnex ||
+                    Text(combo, "national_annex_edition") != selectedAnnexEdition)
+                    errors.Add("Load combination " + comboId + " is not from the exact selected project code edition and National Annex.");
+                if (!IsHash(Text(combo, "source_sha256")))
+                    errors.Add("Load combination " + comboId + " needs a source SHA-256.");
+            }
+        }
+
+        var records = Child(root, "action_records");
+        var outputRecords = new List<ColumnActionClassificationRow>();
+        var recordKeys = new HashSet<string>(StringComparer.Ordinal);
+        bool anyX = false;
+        bool anyY = false;
+        int simultaneousBiaxialCount = 0;
+        int axialOnlyCount = 0;
+        int axialUniaxialXCount = 0;
+        int axialUniaxialYCount = 0;
+        int inactiveRecordCount = 0;
+        bool anyAxial = false;
+        if (records.ValueKind != JsonValueKind.Array || records.GetArrayLength() == 0)
+            errors.Add("action_records must contain numerical NEd/MxEd/MyEd rows from structural analysis; image-only interpretation is not accepted.");
+        else
+        {
+            foreach (var action in records.EnumerateArray())
+            {
+                string combinationId = Text(action, "combination_id");
+                string sectionId = Text(action, "section_id");
+                string stationId = Text(action, "station_id");
+                string key = combinationId + "|" + sectionId + "|" + stationId;
+                if (string.IsNullOrWhiteSpace(combinationId) || !knownCombinations.Contains(combinationId))
+                    errors.Add("Every action record must reference a declared source-bound load combination.");
+                if (string.IsNullOrWhiteSpace(sectionId) || string.IsNullOrWhiteSpace(stationId) || !recordKeys.Add(key))
+                    errors.Add("Each action record needs a unique combination/section/station identity.");
+                if (!Number(action, "position_mm", out double position) || position < 0)
+                    errors.Add("action_records.position_mm must be finite and non-negative.");
+                bool hasN = Number(action, "n_ed_kN", out double n);
+                bool hasMx = Number(action, "mx_ed_kNm", out double mx);
+                bool hasMy = Number(action, "my_ed_kNm", out double my);
+                if (!hasN || !hasMx || !hasMy)
+                {
+                    errors.Add("Each action record must provide finite NEd, MxEd and MyEd values, including explicit zeroes.");
+                    continue;
+                }
+                if (!hasNTol || !hasMxTol || !hasMyTol) continue;
+
+                bool axialActive = Math.Abs(n) > nTolerance;
+                bool mxActive = Math.Abs(mx) > mxTolerance;
+                bool myActive = Math.Abs(my) > myTolerance;
+                anyAxial |= axialActive;
+                anyX |= mxActive;
+                anyY |= myActive;
+                string classification;
+                if (!axialActive && !mxActive && !myActive)
+                {
+                    classification = "no_design_action";
+                    inactiveRecordCount++;
+                }
+                else if (mxActive && myActive)
+                {
+                    classification = axialActive ? "axial_biaxial" : "biaxial_bending_without_axial";
+                    simultaneousBiaxialCount++;
+                }
+                else if (mxActive)
+                {
+                    classification = axialActive ? "axial_uniaxial_x" : "uniaxial_x_bending_without_axial";
+                    if (axialActive) axialUniaxialXCount++;
+                }
+                else if (myActive)
+                {
+                    classification = axialActive ? "axial_uniaxial_y" : "uniaxial_y_bending_without_axial";
+                    if (axialActive) axialUniaxialYCount++;
+                }
+                else
+                {
+                    classification = "axial_only";
+                    axialOnlyCount++;
+                }
+                outputRecords.Add(new(
+                    combinationId, sectionId, stationId, position, n, mx, my,
+                    classification, axialActive, mxActive, myActive));
+            }
+        }
+
+        string overall;
+        if (simultaneousBiaxialCount > 0)
+            overall = "biaxial";
+        else if (anyX && anyY)
+            overall = "separate_uniaxial_axes_across_combinations_or_stations";
+        else if (anyX)
+            overall = "uniaxial_x";
+        else if (anyY)
+            overall = "uniaxial_y";
+        else if (anyAxial)
+            overall = "axial_only";
+        else
+            overall = "blocked_zero_action_envelope";
+
+        if (overall == "blocked_zero_action_envelope")
+            errors.Add("No non-zero design action remains after applying the source-backed classification tolerances.");
+
+        bool biaxial = overall == "biaxial";
+        string status = errors.Count == 0 ? "classified" : "blocked_missing_or_invalid_inputs";
+        object? methodLibrary = null;
+        if (status == "classified" && !string.IsNullOrWhiteSpace(selectedProfile) && !string.IsNullOrWhiteSpace(selectedEdition))
+        {
+            methodLibrary = EngineeringPlaybookCatalog.GetStructuralCalculationMethodLibrary(
+                selectedProfile, selectedEdition, selectedAnnex, selectedAnnexEdition, "column");
+        }
+
+        return new
+        {
+            schema_version = "nextai.column-action-classification.v1",
+            status,
+            member_id = memberId,
+            native_element_id = nativeElementId,
+            action_classification = overall,
+            concurrent_biaxial_action_present = biaxial,
+            biaxial_interaction_required = biaxial,
+            simultaneous_biaxial_record_count = simultaneousBiaxialCount,
+            axial_only_record_count = axialOnlyCount,
+            axial_uniaxial_x_record_count = axialUniaxialXCount,
+            axial_uniaxial_y_record_count = axialUniaxialYCount,
+            inactive_record_count = inactiveRecordCount,
+            has_axial_force_anywhere = anyAxial,
+            has_moment_about_x_anywhere = anyX,
+            has_moment_about_y_anywhere = anyY,
+            records = outputRecords,
+            physical_column_design_count = 1,
+            reinforcement_cage_rule = biaxial
+                ? "One physical column and one reinforcement cage are checked for the concurrent NEd/MxEd/MyEd action state using the selected code's biaxial interaction method. Do not design two separate columns or add two independent steel quantities."
+                : overall == "separate_uniaxial_axes_across_combinations_or_stations"
+                    ? "Retain each combination/section/station as a separate action state. The presence of X and Y moments at different states does not by itself prove simultaneous biaxial loading."
+                    : "Retain the source-bound combination/section/station action state and use the selected code method; this classifier does not size reinforcement.",
+            short_or_slender_status = "not_evaluated_requires_selected_code_method_and_member_stability_inputs",
+            braced_or_unbraced_status = "not_evaluated_requires_global_frame_stability_analysis",
+            numerical_design_values_generated = false,
+            reinforcement_sizing_permitted = false,
+            code_verified_calculation_permitted = false,
+            selected_column_method_library = methodLibrary,
+            errors,
+            independent_engineer_review_required = true,
+            native_mutation_permitted = false
+        };
     }
 
     public static object ClassifySlabPanelBehaviour(string json)

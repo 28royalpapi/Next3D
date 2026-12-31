@@ -39,14 +39,16 @@
         "braced or unbraced from the global frame stability analysis",
         "axial-only, uniaxial x/y or biaxial bending from governing actions",
         "critical storey position and section",
-        "second-order and minimum-eccentricity applicability"
+        "second-order and minimum-eccentricity applicability",
+        "simultaneous MxEd and MyEd must be identified at the same load combination, section and station; moments from different action states must not be combined as concurrent biaxial loading"
       ],
       "required_analysis_effects": [
         "NEd at each governing combination and critical section",
         "MxEd and MyEd at top, base and intermediate critical sections",
         "effective length and slenderness about x and y",
         "first-order and required second-order moments",
-        "shear actions and support reactions"
+        "shear actions and support reactions",
+        "source-bound numerical NEd/MxEd/MyEd envelopes by load combination, section and analysis station with explicit local-axis/sign conventions"
       ],
       "required_design_checks": [
         "axial resistance",
@@ -57,7 +59,8 @@
         "shear",
         "longitudinal steel minimum/maximum and arrangement",
         "link/tie spacing and confinement",
-        "cover, anchorage, laps and splices"
+        "cover, anchorage, laps and splices",
+        "selected-edition biaxial N-Mx-My interaction when concurrent two-axis actions are present"
       ],
       "required_reinforcement_groups": [
         "longitudinal bars around the column section with marks and coordinates",
@@ -70,7 +73,8 @@
         "biaxial interaction surface or selected-code verification",
         "Mx/My moment diagrams over column height",
         "column section reinforcement position diagram",
-        "link/tie spacing and lap-zone elevation"
+        "link/tie spacing and lap-zone elevation",
+        "concurrent NEd/MxEd/MyEd action envelope with exact combination and section/station identity"
       ],
       "native_drawing_outputs": [
         "column layout by level",

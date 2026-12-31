@@ -163,6 +163,19 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("utilization does not reconcile", contract)
         self.assertIn("source_bytes_not_resolved", contract)
 
+    def test_column_action_classifier_is_next3d_owned_and_separates_concurrent_biaxial_from_uniaxial_envelopes(self):
+        program = MCP_PROGRAM.read_text(encoding="utf-8")
+        contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
+        route = json.loads((PHASE3 / "structural_member_design_routes.v1.json").read_text(encoding="utf-8"))
+        self.assertIn('name = "nextai.classify_column_action_state"', program)
+        self.assertIn('"nextai.classify_column_action_state" => StructuralDesignContract.ClassifyColumnActionState', program)
+        self.assertIn("simultaneousBiaxialCount", contract)
+        self.assertIn("combination/section/station", contract)
+        self.assertIn("One physical column and one reinforcement cage", contract)
+        self.assertIn("selected-edition biaxial N-Mx-My interaction", " ".join(route["routes"]["column"]["required_design_checks"]))
+        self.assertIn("global_frame_stability_analysis", contract)
+        self.assertFalse("reinforcement_sizing_permitted = true" in contract)
+
     def test_member_design_route_tool_is_exposed_and_read_only(self):
         program = MCP_PROGRAM.read_text(encoding="utf-8")
         catalog = CATALOG.read_text(encoding="utf-8")
