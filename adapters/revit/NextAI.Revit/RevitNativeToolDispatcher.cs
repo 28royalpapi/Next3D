@@ -138,6 +138,93 @@ internal static class RevitNativeToolDispatcher
             """{"type":"object","properties":{"target_request_id":{"type":"string","minLength":32,"maxLength":32,"pattern":"^[0-9a-f]{32}$"}},"required":["target_request_id"],"additionalProperties":false}""");
         using JsonDocument inspectSchema = JsonDocument.Parse(
             """{"type":"object","properties":{},"additionalProperties":false}""");
+        using JsonDocument inspectMepOpeningsSchema = JsonDocument.Parse(
+            """{"type":"object","properties":{},"additionalProperties":false}""");
+
+        using JsonDocument mepTeeSchema = JsonDocument.Parse("""
+        {
+          "type":"object",
+          "properties":{
+            "route_kind":{"type":"string","enum":["pipe","duct"]},
+            "run_start":{"type":"object","properties":{
+              "element_id":{"type":"string","pattern":"^[0-9]+$"},
+              "element_unique_id":{"type":"string","minLength":1,"maxLength":512},
+              "connector_id":{"type":"integer","minimum":0},
+              "expected_origin_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+              "expected_basis_z":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}
+            },"required":["element_id","element_unique_id","connector_id","expected_origin_mm","expected_basis_z"],"additionalProperties":false},
+            "run_end":{"type":"object","properties":{
+              "element_id":{"type":"string","pattern":"^[0-9]+$"},
+              "element_unique_id":{"type":"string","minLength":1,"maxLength":512},
+              "connector_id":{"type":"integer","minimum":0},
+              "expected_origin_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+              "expected_basis_z":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}
+            },"required":["element_id","element_unique_id","connector_id","expected_origin_mm","expected_basis_z"],"additionalProperties":false},
+            "branch":{"type":"object","properties":{
+              "element_id":{"type":"string","pattern":"^[0-9]+$"},
+              "element_unique_id":{"type":"string","minLength":1,"maxLength":512},
+              "connector_id":{"type":"integer","minimum":0},
+              "expected_origin_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+              "expected_basis_z":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}
+            },"required":["element_id","element_unique_id","connector_id","expected_origin_mm","expected_basis_z"],"additionalProperties":false},
+            "units":{"type":"string","enum":["mm"]}
+          },
+          "required":["route_kind","run_start","run_end","branch","units"],
+          "additionalProperties":false
+        }
+        """);
+        using JsonDocument inspectMepNetworkSchema = JsonDocument.Parse("""
+        {
+          "type":"object",
+          "properties":{
+            "seed_element_ids":{"type":"array","items":{"type":"string","pattern":"^[0-9]+$"},"minItems":1,"maxItems":100},
+            "expected_component_element_ids":{"type":"array","items":{"type":"string","pattern":"^[0-9]+$"},"minItems":1,"maxItems":5000},
+            "permitted_open_end_connectors":{"type":"array","items":{
+              "type":"object",
+              "properties":{
+                "element_id":{"type":"string","pattern":"^[0-9]+$"},
+                "element_unique_id":{"type":"string","minLength":1,"maxLength":512},
+                "connector_id":{"type":"integer","minimum":0}
+              },
+              "required":["element_id","element_unique_id","connector_id"],
+              "additionalProperties":false
+            },"maxItems":500}
+          },
+          "required":["seed_element_ids","expected_component_element_ids","permitted_open_end_connectors"],
+          "additionalProperties":false
+        }
+        """);
+        using JsonDocument inspectMepRouteClearanceSchema = JsonDocument.Parse("""
+        {
+          "type":"object",
+          "properties":{
+            "routes":{"type":"array","items":{
+              "type":"object",
+              "properties":{
+                "route_id":{"type":"string","minLength":1,"maxLength":120},
+                "start_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+                "end_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+                "profile_width_mm":{"type":"number","minimum":1,"maximum":10000},
+                "profile_depth_mm":{"type":"number","minimum":1,"maximum":10000},
+                "additional_clearance_mm":{"type":"number","minimum":0,"maximum":500},
+                "allowed_endpoint_elements":{"type":"array","items":{
+                  "type":"object",
+                  "properties":{
+                    "element_id":{"type":"string","pattern":"^[0-9]+$"},
+                    "element_unique_id":{"type":"string","minLength":1,"maxLength":512}
+                  },
+                  "required":["element_id","element_unique_id"],
+                  "additionalProperties":false
+                },"minItems":0,"maxItems":2}
+              },
+              "required":["route_id","start_mm","end_mm","profile_width_mm","profile_depth_mm","additional_clearance_mm","allowed_endpoint_elements"],
+              "additionalProperties":false
+            },"minItems":1,"maxItems":50}
+          },
+          "required":["routes"],
+          "additionalProperties":false
+        }
+        """);
         using JsonDocument selectSchema = JsonDocument.Parse(
             """{"type":"object","properties":{"element_ids":{"type":"array","items":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[0-9]+$"},"minItems":1,"maxItems":500}},"required":["element_ids"],"additionalProperties":false}""");
         using JsonDocument solidFeatureSchema = JsonDocument.Parse("""
@@ -191,6 +278,10 @@ internal static class RevitNativeToolDispatcher
             DescribeTool("revit.create_mep_segment", mepSegmentSchema.RootElement, false),
             DescribeTool("revit.create_mep_route", mepRouteSchema.RootElement, false),
             DescribeTool("revit.inspect_mep_types", inspectSchema.RootElement, true),
+            DescribeTool("revit.inspect_mep_openings", inspectMepOpeningsSchema.RootElement, true),
+            DescribeTool("revit.inspect_mep_route_clearance", inspectMepRouteClearanceSchema.RootElement, true),
+            DescribeTool("revit.create_mep_tee", mepTeeSchema.RootElement, false),
+            DescribeTool("revit.inspect_mep_network", inspectMepNetworkSchema.RootElement, true),
             DescribeTool("revit.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("revit.undo_native_action", undoSchema.RootElement, false),
             DescribeTool("revit.inspect_project", inspectSchema.RootElement, true),
@@ -232,6 +323,10 @@ internal static class RevitNativeToolDispatcher
             "revit.create_mep_segment" => CreateMepSegment(uiapp, document, requestId, operationId, arguments),
             "revit.create_mep_route" => CreateMepRoute(uiapp, document, requestId, operationId, arguments),
             "revit.inspect_mep_types" => InspectMepTypes(uiapp, document, requestId, operationId),
+            "revit.inspect_mep_openings" => InspectMepOpenings(uiapp, document, requestId, operationId),
+            "revit.inspect_mep_route_clearance" => InspectMepRouteClearance(uiapp, document, requestId, operationId, arguments),
+            "revit.create_mep_tee" => CreateMepTee(uiapp, document, requestId, operationId, arguments),
+            "revit.inspect_mep_network" => InspectMepNetwork(uiapp, document, requestId, operationId, arguments),
             "revit.create_mep_schematic" => CreateMepSchematic(uiapp, document, requestId, operationId, arguments),
             "revit.undo_native_action" => UndoNativeAction(uiapp, document, requestId, operationId, arguments),
             "revit.inspect_project" => InspectProject(uiapp, document, requestId, operationId),
@@ -1077,6 +1172,280 @@ internal static class RevitNativeToolDispatcher
         });
     }
 
+    private static string InspectMepOpenings(
+        UIApplication uiapp, Document document, string requestId, string operationId)
+    {
+        const int inventoryLimit = 5000;
+
+        static double ToMillimetres(double value) =>
+            UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters);
+
+        static object? BoundingBoxMillimetres(Element element)
+        {
+            BoundingBoxXYZ? box = element.get_BoundingBox(null);
+            if (box is null) return null;
+            XYZ[] localCorners =
+            {
+                new(box.Min.X, box.Min.Y, box.Min.Z), new(box.Min.X, box.Min.Y, box.Max.Z),
+                new(box.Min.X, box.Max.Y, box.Min.Z), new(box.Min.X, box.Max.Y, box.Max.Z),
+                new(box.Max.X, box.Min.Y, box.Min.Z), new(box.Max.X, box.Min.Y, box.Max.Z),
+                new(box.Max.X, box.Max.Y, box.Min.Z), new(box.Max.X, box.Max.Y, box.Max.Z)
+            };
+            XYZ[] worldCorners = localCorners.Select(box.Transform.OfPoint).ToArray();
+            return new
+            {
+                min_mm = new[] {
+                    ToMillimetres(worldCorners.Min(point => point.X)),
+                    ToMillimetres(worldCorners.Min(point => point.Y)),
+                    ToMillimetres(worldCorners.Min(point => point.Z))
+                },
+                max_mm = new[] {
+                    ToMillimetres(worldCorners.Max(point => point.X)),
+                    ToMillimetres(worldCorners.Max(point => point.Y)),
+                    ToMillimetres(worldCorners.Max(point => point.Z))
+                }
+            };
+        }
+
+        static object BoundaryPointsMillimetres(Opening opening)
+        {
+            var points = new List<XYZ>();
+            if (opening.IsRectBoundary)
+            {
+                IList<XYZ>? rectangle = opening.BoundaryRect;
+                if (rectangle is not null && rectangle.Count >= 2)
+                {
+                    XYZ first = rectangle[0];
+                    XYZ second = rectangle[1];
+                    double minX = Math.Min(first.X, second.X);
+                    double maxX = Math.Max(first.X, second.X);
+                    double minY = Math.Min(first.Y, second.Y);
+                    double maxY = Math.Max(first.Y, second.Y);
+                    points.Add(new XYZ(minX, minY, first.Z));
+                    points.Add(new XYZ(maxX, minY, first.Z));
+                    points.Add(new XYZ(maxX, maxY, first.Z));
+                    points.Add(new XYZ(minX, maxY, first.Z));
+                }
+            }
+            else
+            {
+                CurveArray? curves = opening.BoundaryCurves;
+                if (curves is not null)
+                {
+                    foreach (Curve curve in curves.Cast<Curve>())
+                    {
+                        foreach (XYZ point in curve.Tessellate())
+                        {
+                            if (points.Count == 0 || points[points.Count - 1].DistanceTo(point) >
+                                UnitUtils.ConvertToInternalUnits(0.01, UnitTypeId.Millimeters))
+                                points.Add(point);
+                        }
+                    }
+                }
+            }
+            return points.Select(point => new[]
+            {
+                ToMillimetres(point.X), ToMillimetres(point.Y)
+            }).ToArray();
+        }
+
+        var openingRows = new FilteredElementCollector(document)
+            .OfClass(typeof(Opening)).Cast<Opening>()
+            .OrderBy(item => item.Id.ToString(), StringComparer.Ordinal)
+            .Take(inventoryLimit + 1).ToList();
+        bool openingsTruncated = openingRows.Count > inventoryLimit;
+        var openings = openingRows.Take(inventoryLimit).Select(opening =>
+        {
+            Element? host = null;
+            try { host = opening.Host; } catch { }
+            return new
+            {
+                element_id = opening.Id.ToString(),
+                unique_id = opening.UniqueId,
+                name = opening.Name,
+                level_id = opening.LevelId.ToString(),
+                host_element_id = host?.Id.ToString() ?? string.Empty,
+                host_unique_id = host?.UniqueId ?? string.Empty,
+                host_category = host?.Category?.Name ?? string.Empty,
+                bounding_box_mm = BoundingBoxMillimetres(opening),
+                boundary_points_mm = BoundaryPointsMillimetres(opening)
+            };
+        }).ToArray();
+
+        var floorRows = new FilteredElementCollector(document)
+            .OfClass(typeof(Floor)).Cast<Floor>()
+            .OrderBy(item => item.Id.ToString(), StringComparer.Ordinal)
+            .Take(inventoryLimit + 1).ToList();
+        bool floorsTruncated = floorRows.Count > inventoryLimit;
+        var floors = floorRows.Take(inventoryLimit).Select(floor => new
+        {
+            element_id = floor.Id.ToString(),
+            unique_id = floor.UniqueId,
+            name = floor.Name,
+            level_id = floor.LevelId.ToString(),
+            bounding_box_mm = BoundingBoxMillimetres(floor)
+        }).ToArray();
+
+        int linkedModelCount = new FilteredElementCollector(document)
+            .OfClass(typeof(RevitLinkInstance)).GetElementCount();
+
+        return JsonSerializer.Serialize(new
+        {
+            schema_version = "nextai.revit-mep-opening-inventory.v1",
+            request_id = requestId,
+            operation_id = operationId,
+            host_id = "revit",
+            host_version = uiapp.Application.VersionNumber,
+            document_id = ActiveDocumentId(document),
+            read_only = true,
+            openings,
+            floors,
+            openings_truncated = openingsTruncated,
+            floors_truncated = floorsTruncated,
+            inventory_limit = inventoryLimit,
+            linked_model_count = linkedModelCount,
+            linked_model_geometry_inspected = false,
+            note = "Opening boundaries, host identities, floor bounds and link count are read from the active Revit document. A caller must prove each intersected slab has its own exact hosted Opening; a bounding box alone is not clearance evidence. Linked-model geometry is not transformed or inspected by this tool."
+        });
+    }
+
+    private static string InspectMepRouteClearance(
+        UIApplication uiapp, Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        if (!arguments.TryGetProperty("routes", out JsonElement rawRoutes) ||
+            rawRoutes.ValueKind != JsonValueKind.Array || rawRoutes.GetArrayLength() is < 1 or > 50)
+            throw new InvalidDataException("Revit MEP clearance inspection requires 1 to 50 explicit vertical route envelopes.");
+
+        int linkedModelCount = new FilteredElementCollector(document)
+            .OfClass(typeof(RevitLinkInstance)).GetElementCount();
+        var routeResults = new List<object>();
+        bool everyRouteClear = linkedModelCount == 0;
+        foreach (JsonElement rawRoute in rawRoutes.EnumerateArray())
+        {
+            string routeId = ReadString(rawRoute, "route_id");
+            if (string.IsNullOrWhiteSpace(routeId))
+                throw new InvalidDataException("Every MEP clearance route requires a non-empty route_id.");
+            XYZ startMm = ReadPoint(rawRoute.GetProperty("start_mm"));
+            XYZ endMm = ReadPoint(rawRoute.GetProperty("end_mm"));
+            if (Math.Abs(startMm.X - endMm.X) > 0.1 ||
+                Math.Abs(startMm.Y - endMm.Y) > 0.1 ||
+                endMm.Z <= startMm.Z + 0.1)
+                throw new InvalidDataException("Revit clearance envelopes currently require ascending, vertically aligned risers.");
+            double widthMm = RequiredFinite(rawRoute, "profile_width_mm", 1, 10000);
+            double depthMm = RequiredFinite(rawRoute, "profile_depth_mm", 1, 10000);
+            double clearanceMm = RequiredFinite(rawRoute, "additional_clearance_mm", 0, 500);
+            double halfWidth = UnitUtils.ConvertToInternalUnits(widthMm / 2.0 + clearanceMm, UnitTypeId.Millimeters);
+            double halfDepth = UnitUtils.ConvertToInternalUnits(depthMm / 2.0 + clearanceMm, UnitTypeId.Millimeters);
+            XYZ start = ToInternal(startMm);
+            XYZ end = ToInternal(endMm);
+
+            var loop = new CurveLoop();
+            XYZ p1 = new(start.X - halfWidth, start.Y - halfDepth, start.Z);
+            XYZ p2 = new(start.X + halfWidth, start.Y - halfDepth, start.Z);
+            XYZ p3 = new(start.X + halfWidth, start.Y + halfDepth, start.Z);
+            XYZ p4 = new(start.X - halfWidth, start.Y + halfDepth, start.Z);
+            loop.Append(Line.CreateBound(p1, p2));
+            loop.Append(Line.CreateBound(p2, p3));
+            loop.Append(Line.CreateBound(p3, p4));
+            loop.Append(Line.CreateBound(p4, p1));
+            Solid envelope = GeometryCreationUtilities.CreateExtrusionGeometry(
+                new List<CurveLoop> { loop }, XYZ.BasisZ, end.Z - start.Z);
+            if (envelope is null || envelope.Faces.Size == 0 || envelope.Volume <= 0)
+                throw new InvalidOperationException("Revit could not construct the conservative MEP clearance envelope.");
+
+            var allowedEndpointIds = new HashSet<ElementId>();
+            var allowedEndpointReceipts = new List<string>();
+            if (!rawRoute.TryGetProperty("allowed_endpoint_elements", out JsonElement rawAllowed) ||
+                rawAllowed.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("A clearance route must explicitly list its exact allowed endpoint elements.");
+            foreach (JsonElement endpoint in rawAllowed.EnumerateArray())
+            {
+                string elementIdText = ReadString(endpoint, "element_id");
+                string uniqueId = ReadString(endpoint, "element_unique_id");
+                if (!long.TryParse(elementIdText, NumberStyles.None, CultureInfo.InvariantCulture, out long numericId) ||
+                    string.IsNullOrWhiteSpace(uniqueId))
+                    throw new InvalidDataException("Allowed endpoint elements require exact active-project ElementId and UniqueId values.");
+                ElementId elementId = CreateElementId(numericId);
+                Element owner = document.GetElement(elementId)
+                    ?? throw new InvalidOperationException("An allowed MEP endpoint owner is absent from the active Revit document.");
+                if (!string.Equals(owner.UniqueId, uniqueId, StringComparison.Ordinal))
+                    throw new InvalidOperationException("An allowed MEP endpoint owner's UniqueId changed; refresh the live inventory.");
+                if (!allowedEndpointIds.Add(elementId))
+                    throw new InvalidDataException("Allowed MEP endpoint elements must be unique.");
+                allowedEndpointReceipts.Add(owner.Id.ToString());
+            }
+
+            const int obstructionLimit = 500;
+            List<Element> intersecting = new FilteredElementCollector(document)
+                .WhereElementIsNotElementType()
+                .WherePasses(new ElementIntersectsSolidFilter(envelope))
+                .OrderBy(item => item.Id.ToString(), StringComparer.Ordinal)
+                .Take(obstructionLimit + 1).ToList();
+            bool truncated = intersecting.Count > obstructionLimit;
+            var obstacles = intersecting.Take(obstructionLimit)
+                .Where(item => !allowedEndpointIds.Contains(item.Id))
+                .Select(item =>
+                {
+                    BoundingBoxXYZ? box = item.get_BoundingBox(null);
+                    return new
+                    {
+                        element_id = item.Id.ToString(),
+                        unique_id = item.UniqueId,
+                        category = item.Category?.Name ?? string.Empty,
+                        name = item.Name,
+                        bounding_box_mm = box is null ? null : new
+                        {
+                            min_mm = new[] {
+                                UnitUtils.ConvertFromInternalUnits(box.Min.X, UnitTypeId.Millimeters),
+                                UnitUtils.ConvertFromInternalUnits(box.Min.Y, UnitTypeId.Millimeters),
+                                UnitUtils.ConvertFromInternalUnits(box.Min.Z, UnitTypeId.Millimeters)
+                            },
+                            max_mm = new[] {
+                                UnitUtils.ConvertFromInternalUnits(box.Max.X, UnitTypeId.Millimeters),
+                                UnitUtils.ConvertFromInternalUnits(box.Max.Y, UnitTypeId.Millimeters),
+                                UnitUtils.ConvertFromInternalUnits(box.Max.Z, UnitTypeId.Millimeters)
+                            }
+                        }
+                    };
+                }).ToArray();
+            bool routeClear = obstacles.Length == 0 && !truncated && linkedModelCount == 0;
+            everyRouteClear = everyRouteClear && routeClear;
+            routeResults.Add(new
+            {
+                route_id = routeId,
+                start_mm = new[] { startMm.X, startMm.Y, startMm.Z },
+                end_mm = new[] { endMm.X, endMm.Y, endMm.Z },
+                profile_width_mm = widthMm,
+                profile_depth_mm = depthMm,
+                additional_clearance_mm = clearanceMm,
+                status = routeClear ? "clear" : "obstructed_or_incomplete",
+                obstruction_count = obstacles.Length,
+                obstruction_inventory_truncated = truncated,
+                obstacles,
+                ignored_endpoint_element_ids = allowedEndpointReceipts
+            });
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            schema_version = "nextai.revit-mep-route-clearance.v1",
+            request_id = requestId,
+            operation_id = operationId,
+            host_id = "revit",
+            host_version = uiapp.Application.VersionNumber,
+            document_id = ActiveDocumentId(document),
+            read_only = true,
+            inspection_method = "Autodesk.Revit.DB.ElementIntersectsSolidFilter against conservative vertical route envelope solids",
+            status = everyRouteClear ? "clear" : "obstructed_or_incomplete",
+            route_count = routeResults.Count,
+            routes = routeResults,
+            linked_model_count = linkedModelCount,
+            linked_model_geometry_inspected = false,
+            full_building_clash_detection_performed = false,
+            note = "This checks solid intersections in the active Revit document only. Only the two exact connector-owner elements for each route may be excluded. Linked models, non-solid clearance rules, fire separation, access/maintenance zones, hydraulic/airflow design and code compliance are not covered."
+        });
+    }
+
     private static ConnectorManager? GetMepConnectorManager(Element owner)
     {
         if (owner is MEPCurve curve) return curve.ConnectorManager;
@@ -1138,6 +1507,47 @@ internal static class RevitNativeToolDispatcher
         XYZ routeDirection = (routeInterior - routeEndpoint).Normalize();
         if (actualBasisZ.DotProduct(routeDirection) < 0.98)
             throw new InvalidOperationException("The MEP route endpoint direction does not align with the selected equipment connector's outward axis.");
+        return connector;
+    }
+
+    private static Connector ResolveMepTeeConnector(
+        Document document, JsonElement descriptor, string routeKind, bool requireUnconnected)
+    {
+        string elementText = ReadString(descriptor, "element_id");
+        string expectedUniqueId = ReadString(descriptor, "element_unique_id");
+        if (!long.TryParse(elementText, NumberStyles.None, CultureInfo.InvariantCulture, out long numericId) ||
+            string.IsNullOrWhiteSpace(expectedUniqueId))
+            throw new InvalidDataException("A Revit tee connector requires exact ElementId and UniqueId values.");
+        Element owner = document.GetElement(CreateElementId(numericId))
+            ?? throw new InvalidOperationException("A Revit tee connector owner no longer exists.");
+        if (!string.Equals(owner.UniqueId, expectedUniqueId, StringComparison.Ordinal))
+            throw new InvalidOperationException("A Revit tee connector owner UniqueId changed; refresh the live connector catalogue.");
+        if (routeKind == "pipe" && owner is not Pipe || routeKind == "duct" && owner is not Duct)
+            throw new InvalidDataException("A Revit native tee accepts only the requested Pipe or Duct curve owners.");
+        ConnectorManager manager = GetMepConnectorManager(owner)
+            ?? throw new InvalidOperationException("The selected Revit tee owner has no MEP ConnectorManager.");
+        if (!descriptor.TryGetProperty("connector_id", out JsonElement connectorNode) ||
+            connectorNode.ValueKind != JsonValueKind.Number || !connectorNode.TryGetInt32(out int connectorId) || connectorId < 0)
+            throw new InvalidDataException("A Revit tee connector_id must be an exact non-negative connector ID.");
+        Connector connector = manager.Connectors.Cast<Connector>()
+            .FirstOrDefault(item => item.Id == connectorId)
+            ?? throw new InvalidOperationException("The selected Revit tee connector ID is no longer present.");
+        if (connector.ConnectorType != ConnectorType.End ||
+            connector.Domain != RequiredMepConnectorDomain(routeKind))
+            throw new InvalidOperationException("A Revit tee requires a physical end connector in the selected Pipe/Duct domain.");
+        if (requireUnconnected && connector.IsConnected)
+            throw new InvalidOperationException("A Revit tee input connector is already connected; it cannot be reused.");
+        if (!requireUnconnected && !connector.IsConnected)
+            throw new InvalidOperationException("A committed Revit tee connector is no longer connected.");
+        XYZ expectedOrigin = ToInternal(ReadPoint(descriptor.GetProperty("expected_origin_mm")));
+        XYZ expectedBasis = ReadPoint(descriptor.GetProperty("expected_basis_z"));
+        if (expectedBasis.GetLength() < 0.999 || expectedBasis.GetLength() > 1.001)
+            throw new InvalidDataException("A Revit tee expected_basis_z must be a unit vector.");
+        expectedBasis = expectedBasis.Normalize();
+        if (connector.Origin.DistanceTo(expectedOrigin) >
+            UnitUtils.ConvertToInternalUnits(2.0, UnitTypeId.Millimeters) ||
+            connector.CoordinateSystem.BasisZ.Normalize().DotProduct(expectedBasis) < 0.999)
+            throw new InvalidOperationException("A Revit tee connector origin/orientation changed since the live inventory was inspected.");
         return connector;
     }
 
@@ -1748,6 +2158,322 @@ internal static class RevitNativeToolDispatcher
         }
     }
 
+    private static string CreateMepTee(
+        UIApplication uiapp, Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "units") != "mm")
+            throw new InvalidDataException("Revit MEP tee connector coordinates must use millimetres.");
+        string routeKind = ReadString(arguments, "route_kind");
+        if (routeKind is not ("pipe" or "duct"))
+            throw new InvalidDataException("Revit native tee fittings currently support Pipe or Duct connectors only.");
+
+        Connector Resolve(string name) =>
+            ResolveMepTeeConnector(document, arguments.GetProperty(name), routeKind, requireUnconnected: true);
+
+        Connector runStart = Resolve("run_start");
+        Connector runEnd = Resolve("run_end");
+        Connector branch = Resolve("branch");
+        var sourceOwners = new[] { runStart.Owner.Id, runEnd.Owner.Id, branch.Owner.Id };
+        if (sourceOwners.Distinct().Count() != 3)
+            throw new InvalidDataException("A Revit native tee requires three distinct Pipe/Duct owner elements.");
+        double originTolerance = UnitUtils.ConvertToInternalUnits(2.0, UnitTypeId.Millimeters);
+        if (runStart.Origin.DistanceTo(runEnd.Origin) > originTolerance ||
+            runStart.Origin.DistanceTo(branch.Origin) > originTolerance ||
+            runEnd.Origin.DistanceTo(branch.Origin) > originTolerance)
+            throw new InvalidDataException("The three Revit tee connector origins must converge within 2 mm.");
+        XYZ runAxis = runStart.CoordinateSystem.BasisZ.Normalize();
+        XYZ oppositeRunAxis = runEnd.CoordinateSystem.BasisZ.Normalize();
+        XYZ branchAxis = branch.CoordinateSystem.BasisZ.Normalize();
+        if (runAxis.DotProduct(oppositeRunAxis) > -0.90 ||
+            Math.Abs(runAxis.DotProduct(branchAxis)) > 0.98)
+            throw new InvalidDataException("Revit tee inputs must provide opposed main-run directions and a distinct branch direction.");
+
+        ElementId fittingId;
+        string fittingUniqueId;
+        using (Transaction transaction = new Transaction(document, "NextAI: create native Revit MEP tee fitting"))
+        {
+            transaction.Start();
+            try
+            {
+                FamilyInstance fitting = document.Create.NewTeeFitting(runStart, runEnd, branch);
+                if (fitting is null)
+                    throw new InvalidOperationException("Revit did not create the native tee fitting.");
+                document.Regenerate();
+                fittingId = fitting.Id;
+                fittingUniqueId = fitting.UniqueId;
+                ConnectorManager? fittingManager = fitting.MEPModel?.ConnectorManager;
+                if (fittingManager is null || fittingManager.Connectors.Size != 3 ||
+                    fittingManager.Connectors.Cast<Connector>().Count(item => item.IsConnected) != 3)
+                    throw new InvalidOperationException("The newly created Revit tee must expose three connected physical fitting connectors.");
+                foreach (Connector input in new[] { runStart, runEnd, branch })
+                {
+                    bool reciprocal = fittingManager.Connectors.Cast<Connector>().Any(fittingConnector =>
+                        fittingConnector.AllRefs.Cast<Connector>().Any(reference =>
+                            reference.Owner.Id.Equals(input.Owner.Id) && reference.Id == input.Id));
+                    if (!input.IsConnected || !reciprocal)
+                        throw new InvalidOperationException("The Revit tee did not establish reciprocal links to all three exact source connectors.");
+                }
+                transaction.Commit();
+            }
+            catch
+            {
+                if (transaction.GetStatus() == TransactionStatus.Started)
+                    transaction.RollBack();
+                throw;
+            }
+        }
+
+        try
+        {
+            Element persistedElement = document.GetElement(fittingId)
+                ?? throw new InvalidOperationException("The committed Revit tee fitting is missing.");
+            if (!string.Equals(persistedElement.UniqueId, fittingUniqueId, StringComparison.Ordinal) ||
+                persistedElement is not FamilyInstance persistedFitting ||
+                persistedFitting.MEPModel?.ConnectorManager.Connectors.Size != 3)
+                throw new InvalidOperationException("The committed Revit tee fitting failed exact native identity/read-back.");
+            Connector persistedStart = ResolveMepTeeConnector(
+                document, arguments.GetProperty("run_start"), routeKind, requireUnconnected: false);
+            Connector persistedEnd = ResolveMepTeeConnector(
+                document, arguments.GetProperty("run_end"), routeKind, requireUnconnected: false);
+            Connector persistedBranch = ResolveMepTeeConnector(
+                document, arguments.GetProperty("branch"), routeKind, requireUnconnected: false);
+            Connector[] inputs = { persistedStart, persistedEnd, persistedBranch };
+            Connector[] fittingConnectors = persistedFitting.MEPModel!.ConnectorManager.Connectors
+                .Cast<Connector>().ToArray();
+            foreach (Connector input in inputs)
+            {
+                if (!input.IsConnected || !fittingConnectors.Any(fittingConnector =>
+                    fittingConnector.AllRefs.Cast<Connector>().Any(reference =>
+                        reference.Owner.Id.Equals(input.Owner.Id) && reference.Id == input.Id)))
+                    throw new InvalidOperationException("The committed Revit tee connector graph failed reciprocal post-commit verification.");
+            }
+            return JsonSerializer.Serialize(new
+            {
+                request_id = requestId, operation_id = operationId,
+                host_id = "revit", host_version = uiapp.Application.VersionNumber,
+                document_id = ActiveDocumentId(document), tool_id = "revit.create_mep_tee",
+                status = "succeeded", verified = true,
+                native_operation = "Autodesk.Revit.Creation.Document.NewTeeFitting with three physical Pipe/Duct connectors",
+                native_object_ids = new[] { fittingId.ToString() },
+                native_fitting_element_ids = new[] { fittingId.ToString() },
+                native_unique_ids = new[] { fittingUniqueId },
+                connectivity = new
+                {
+                    route_kind = routeKind,
+                    source_connector_count = 3,
+                    fitting_connector_count = 3,
+                    all_source_connectors_connected = true,
+                    reciprocal_connector_references_read_back = true,
+                    native_fitting_identity_read_back = true,
+                    whole_network_graph_verified = false
+                },
+                verification = new
+                {
+                    fitting_is_native_family_instance = true,
+                    fitting_has_three_connectors = true,
+                    all_three_source_connectors_connected = true,
+                    all_three_reciprocal_references_present = true
+                },
+                limitations = new[] {
+                    "This verifies one native tee and its three exact connector links, not the complete connected building system graph.",
+                    "Only Revit Pipe and Duct tee fittings are supported by this action. Electrical cable-tray/conduit branches require distinct host-supported fittings.",
+                    "Fitting family availability and connector compatibility remain Revit-project dependent.",
+                    "Hydraulic/airflow sizing, pressure loss, clash analysis, access zones, code compliance and save/close/reopen are not performed."
+                },
+                saved = false, save_reopen = "not_performed"
+            });
+        }
+        catch (Exception verificationError)
+        {
+            try
+            {
+                using Transaction cleanup = new Transaction(document, "NextAI: remove unverified Revit MEP tee fitting");
+                cleanup.Start();
+                if (document.GetElement(fittingId) is not null) document.Delete(fittingId);
+                cleanup.Commit();
+                if (document.GetElement(fittingId) is not null)
+                    throw new InvalidOperationException("The unverified Revit tee fitting could not be removed.");
+            }
+            catch (Exception cleanupError)
+            {
+                throw new InvalidOperationException(
+                    "Revit tee verification failed and native cleanup could not be confirmed: " +
+                    verificationError.Message + " / " + cleanupError.Message, verificationError);
+            }
+            throw new InvalidOperationException(
+                "Revit tee verification failed; the newly created fitting was removed: " + verificationError.Message,
+                verificationError);
+        }
+    }
+
+    private static string InspectMepNetwork(
+        UIApplication uiapp, Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        JsonElement seedNodes = arguments.GetProperty("seed_element_ids");
+        JsonElement expectedNodes = arguments.GetProperty("expected_component_element_ids");
+        JsonElement permittedOpenNodes = arguments.GetProperty("permitted_open_end_connectors");
+        var seeds = new HashSet<ElementId>();
+        var expected = new HashSet<ElementId>();
+        foreach (JsonElement value in seedNodes.EnumerateArray())
+        {
+            if (!long.TryParse(value.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out long raw))
+                throw new InvalidDataException("Network seed element IDs must be decimal Revit ElementIds.");
+            ElementId id = CreateElementId(raw);
+            if (document.GetElement(id) is null || !seeds.Add(id))
+                throw new InvalidOperationException("Network seed IDs must resolve uniquely in the active Revit project.");
+        }
+        foreach (JsonElement value in expectedNodes.EnumerateArray())
+        {
+            if (!long.TryParse(value.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out long raw))
+                throw new InvalidDataException("Expected network element IDs must be decimal Revit ElementIds.");
+            ElementId id = CreateElementId(raw);
+            if (document.GetElement(id) is null || !expected.Add(id))
+                throw new InvalidOperationException("Expected network element IDs must resolve uniquely in the active Revit project.");
+        }
+        if (!seeds.IsSubsetOf(expected))
+            throw new InvalidDataException("Every Revit network seed must belong to the expected connected component.");
+
+        var permittedOpen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (JsonElement value in permittedOpenNodes.EnumerateArray())
+        {
+            string elementId = ReadString(value, "element_id");
+            string uniqueId = ReadString(value, "element_unique_id");
+            if (!int.TryParse(ReadString(value, "connector_id"), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out int connectorId))
+            {
+                if (!value.TryGetProperty("connector_id", out JsonElement connectorNode) ||
+                    !connectorNode.TryGetInt32(out connectorId) || connectorId < 0)
+                    throw new InvalidDataException("Permitted open-end connector IDs must be exact non-negative integers.");
+            }
+            Element owner = document.GetElement(CreateElementId(
+                long.Parse(elementId, CultureInfo.InvariantCulture)))
+                ?? throw new InvalidOperationException("A permitted open connector owner is missing.");
+            if (!string.Equals(owner.UniqueId, uniqueId, StringComparison.Ordinal))
+                throw new InvalidOperationException("A permitted open connector owner UniqueId changed.");
+            string key = elementId + "|" + uniqueId + "|" + connectorId.ToString(CultureInfo.InvariantCulture);
+            if (!permittedOpen.Add(key))
+                throw new InvalidDataException("Permitted open-end connector identities must be unique.");
+        }
+
+        const int elementLimit = 2000;
+        const int connectorLimit = 10000;
+        var queue = new Queue<ElementId>(seeds);
+        var discovered = new HashSet<ElementId>();
+        var elementRows = new List<object>();
+        var edges = new HashSet<string>(StringComparer.Ordinal);
+        var edgeRows = new List<object>();
+        var openConnectors = new List<string>();
+        var unexpectedOpenConnectors = new List<string>();
+        int inspectedConnectorCount = 0;
+        bool truncated = false;
+        while (queue.Count > 0)
+        {
+            ElementId currentId = queue.Dequeue();
+            if (!discovered.Add(currentId)) continue;
+            if (discovered.Count > elementLimit)
+            {
+                truncated = true;
+                break;
+            }
+            Element owner = document.GetElement(currentId)
+                ?? throw new InvalidOperationException("A connected Revit MEP element disappeared during graph inspection.");
+            ConnectorManager? manager = GetMepConnectorManager(owner);
+            if (manager is null)
+                throw new InvalidOperationException("A connected network element has no supported MEP ConnectorManager.");
+            int total = 0, connected = 0;
+            foreach (Connector connector in manager.Connectors.Cast<Connector>()
+                .Where(item => item.ConnectorType == ConnectorType.End)
+                .Where(item => item.Domain is Domain.DomainPiping or Domain.DomainHvac or Domain.DomainCableTrayConduit))
+            {
+                inspectedConnectorCount++;
+                if (inspectedConnectorCount > connectorLimit)
+                {
+                    truncated = true;
+                    break;
+                }
+                total++;
+                string connectorKey = owner.Id.ToString() + "|" + owner.UniqueId + "|" +
+                    connector.Id.ToString(CultureInfo.InvariantCulture);
+                if (!connector.IsConnected)
+                {
+                    openConnectors.Add(connectorKey);
+                    if (!permittedOpen.Contains(connectorKey)) unexpectedOpenConnectors.Add(connectorKey);
+                    continue;
+                }
+                connected++;
+                foreach (Connector reference in connector.AllRefs.Cast<Connector>()
+                    .Where(item => item.ConnectorType == ConnectorType.End &&
+                        item.Domain == connector.Domain && !item.Owner.Id.Equals(owner.Id)))
+                {
+                    string otherKey = reference.Owner.Id.ToString() + "|" + reference.Id.ToString(CultureInfo.InvariantCulture);
+                    string edgeKey = string.CompareOrdinal(connectorKey, otherKey) <= 0
+                        ? connectorKey + "<->" + otherKey : otherKey + "<->" + connectorKey;
+                    if (edges.Add(edgeKey))
+                    {
+                        edgeRows.Add(new
+                        {
+                            from_element_id = owner.Id.ToString(),
+                            from_element_unique_id = owner.UniqueId,
+                            from_connector_id = connector.Id,
+                            to_element_id = reference.Owner.Id.ToString(),
+                            to_element_unique_id = reference.Owner.UniqueId,
+                            to_connector_id = reference.Id
+                        });
+                    }
+                    if (!discovered.Contains(reference.Owner.Id))
+                        queue.Enqueue(reference.Owner.Id);
+                }
+            }
+            if (truncated) break;
+            elementRows.Add(new
+            {
+                element_id = owner.Id.ToString(),
+                unique_id = owner.UniqueId,
+                category = owner.Category?.Name ?? string.Empty,
+                name = owner.Name,
+                physical_end_connector_count = total,
+                connected_physical_end_connector_count = connected
+            });
+        }
+
+        bool expectedMatches = !truncated && discovered.SetEquals(expected);
+        bool everyOpenIsPermitted = unexpectedOpenConnectors.Count == 0 &&
+            openConnectors.All(permittedOpen.Contains) &&
+            permittedOpen.All(key => openConnectors.Contains(key, StringComparer.Ordinal));
+        bool graphVerified = expectedMatches && everyOpenIsPermitted && edges.Count > 0;
+        return JsonSerializer.Serialize(new
+        {
+            schema_version = "nextai.revit-mep-network-audit.v1",
+            request_id = requestId, operation_id = operationId,
+            host_id = "revit", host_version = uiapp.Application.VersionNumber,
+            document_id = ActiveDocumentId(document), tool_id = "revit.inspect_mep_network",
+            status = graphVerified ? "connected_component_verified" : "connected_component_incomplete",
+            verified = graphVerified, read_only = true,
+            seed_element_ids = seeds.Select(id => id.ToString()).ToArray(),
+            expected_component_element_ids = expected.Select(id => id.ToString()).ToArray(),
+            discovered_component_element_ids = discovered.Select(id => id.ToString()).ToArray(),
+            elements = elementRows, edges = edgeRows,
+            open_end_connectors = openConnectors,
+            unexpected_open_end_connectors = unexpectedOpenConnectors,
+            permitted_open_end_connectors = permittedOpen.ToArray(),
+            connector_count_inspected = inspectedConnectorCount,
+            connected_edge_count = edges.Count,
+            inventory_truncated = truncated,
+            verification = new
+            {
+                expected_component_identity_matches = expectedMatches,
+                no_unapproved_open_physical_end_connectors = everyOpenIsPermitted,
+                connected_edges_present = edges.Count > 0,
+                traversal_within_limits = !truncated
+            },
+            limitations = new[] {
+                "This verifies the connected physical MEP component reachable from the supplied seeds in the active Revit document only.",
+                "The caller must supply the complete expected element ID set and explicitly enumerate legitimate open terminal connectors.",
+                "Linked-model systems, electrical logical circuit graphs, equipment schedules, hydraulic/airflow sizing, code compliance and save/close/reopen are not verified."
+            }
+        });
+    }
+
     private static string CreateMepSegment(UIApplication uiapp, Document document,
         string requestId, string operationId, JsonElement arguments)
     {
@@ -2334,7 +3060,7 @@ internal static class RevitNativeToolDispatcher
                 restoredLocation.Curve.GetEndPoint(1).DistanceTo(end) > 1e-7)
                 throw new InvalidOperationException("Revit could not verify restoration of the original ModelCurve geometry.");
         }
-        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan" or "revit.create_mep_schematic" or "revit.create_stair" or "revit.create_primitive_solid" or "revit.apply_solid_feature" or "revit.create_mep_segment" or "revit.create_mep_route")
+        else if (targetTool is "revit.create_model_curve" or "revit.create_floor_plan" or "revit.create_mep_schematic" or "revit.create_stair" or "revit.create_primitive_solid" or "revit.apply_solid_feature" or "revit.create_mep_segment" or "revit.create_mep_route" or "revit.create_mep_tee")
         {
             var elementIds = new List<ElementId>();
             foreach (string value in ids)

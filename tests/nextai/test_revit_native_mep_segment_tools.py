@@ -206,6 +206,86 @@ class RevitNativeMepSegmentToolTests(unittest.TestCase):
         self.assertEqual(level_ids["maxItems"], 49)
         self.assertNotIn("segment_level_ids", schema["required"])
 
+    def test_revit_route_clearance_tool_uses_native_solid_intersection_and_live_document_identity(self):
+        self.assertIn('DescribeTool("revit.inspect_mep_route_clearance", inspectMepRouteClearanceSchema.RootElement, true)', self.dispatcher)
+        self.assertIn('"revit.inspect_mep_route_clearance" => InspectMepRouteClearance', self.dispatcher)
+        start = self.dispatcher.index("private static string InspectMepRouteClearance")
+        end = self.dispatcher.index("private static ConnectorManager? GetMepConnectorManager", start)
+        implementation = self.dispatcher[start:end]
+        for evidence in (
+            "GeometryCreationUtilities.CreateExtrusionGeometry",
+            "ElementIntersectsSolidFilter(envelope)",
+            "WhereElementIsNotElementType()",
+            "allowed_endpoint_element_ids",
+            "owner.UniqueId",
+            "obstruction_inventory_truncated",
+            "RevitLinkInstance",
+            'status = everyRouteClear ? "clear" : "obstructed_or_incomplete"',
+            "ActiveDocumentId(document)",
+            "read_only = true",
+        ):
+            self.assertIn(evidence, implementation)
+        schema_start = self.dispatcher.index("using JsonDocument inspectMepRouteClearanceSchema")
+        schema_end = self.dispatcher.index("using JsonDocument undoSchema", schema_start)
+        self.assertIn('"profile_width_mm"', self.dispatcher[schema_start:schema_end])
+        self.assertIn('"profile_depth_mm"', self.dispatcher[schema_start:schema_end])
+        self.assertIn('"allowed_endpoint_elements"', self.dispatcher[schema_start:schema_end])
+
+    def test_revit_opening_inventory_exposes_exact_hosted_opening_boundary_and_floor_identity(self):
+        self.assertIn('DescribeTool("revit.inspect_mep_openings", inspectMepOpeningsSchema.RootElement, true)', self.dispatcher)
+        start = self.dispatcher.index("private static string InspectMepOpenings")
+        end = self.dispatcher.index("private static string InspectMepRouteClearance", start)
+        implementation = self.dispatcher[start:end]
+        for evidence in (
+            "typeof(Opening)", "typeof(Floor)", "opening.Host",
+            "opening.BoundaryRect", "opening.BoundaryCurves",
+            "host_element_id", "host_unique_id",
+            "openings_truncated", "floors_truncated",
+            "linked_model_count",
+        ):
+            self.assertIn(evidence, implementation)
+
+    def test_native_tee_action_uses_three_exact_pipe_or_duct_connectors_and_reciprocal_readback(self):
+        self.assertIn('DescribeTool("revit.create_mep_tee", mepTeeSchema.RootElement, false)', self.dispatcher)
+        self.assertIn('"revit.create_mep_tee" => CreateMepTee', self.dispatcher)
+        start = self.dispatcher.index("private static string CreateMepTee")
+        end = self.dispatcher.index("private static string InspectMepNetwork", start)
+        implementation = self.dispatcher[start:end]
+        for evidence in (
+            "document.Create.NewTeeFitting(runStart, runEnd, branch)",
+            "ResolveMepTeeConnector",
+            "Distinct().Count() != 3",
+            "runStart.Origin.DistanceTo(branch.Origin)",
+            "fittingManager.Connectors.Size != 3",
+            "input.IsConnected",
+            "reference.Owner.Id.Equals(input.Owner.Id)",
+            "transaction.RollBack()",
+            "remove unverified Revit MEP tee fitting",
+            "document.Delete(fittingId)",
+            "all_three_reciprocal_references_present = true",
+        ):
+            self.assertIn(evidence, implementation)
+        undo = self.dispatcher[self.dispatcher.index("private static string UndoNativeAction"):]
+        self.assertIn('"revit.create_mep_tee"', undo)
+
+    def test_native_network_audit_traverses_physical_connector_allrefs_and_checks_expected_component(self):
+        self.assertIn('DescribeTool("revit.inspect_mep_network", inspectMepNetworkSchema.RootElement, true)', self.dispatcher)
+        self.assertIn('"revit.inspect_mep_network" => InspectMepNetwork', self.dispatcher)
+        start = self.dispatcher.index("private static string InspectMepNetwork")
+        end = self.dispatcher.index("private static string CreateMepSegment", start)
+        implementation = self.dispatcher[start:end]
+        for evidence in (
+            "GetMepConnectorManager(owner)",
+            "connector.AllRefs.Cast<Connector>()",
+            "connector.IsConnected",
+            "discovered.SetEquals(expected)",
+            "unexpectedOpenConnectors",
+            "permittedOpen.Contains",
+            "inventory_truncated = truncated",
+            'status = graphVerified ? "connected_component_verified" : "connected_component_incomplete"',
+        ):
+            self.assertIn(evidence, implementation)
+
     def test_limits_avoid_claiming_connected_or_engineering_verified_systems(self):
         start = self.dispatcher.index("private static string CreateMepSegment")
         end = self.dispatcher.index("private static string CreateMepSchematic", start)

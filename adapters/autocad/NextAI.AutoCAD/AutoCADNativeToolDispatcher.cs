@@ -102,6 +102,30 @@ internal static class AutoCADNativeToolDispatcher
          "required":["mep_drawing_json"],"additionalProperties":false}
         """);
         using JsonDocument mechanicalPartSchema = JsonDocument.Parse("""
+        using JsonDocument mepRiserSolidSchema = JsonDocument.Parse("""
+        {
+          "type":"object",
+          "properties":{
+            "route_kind":{"type":"string","enum":["pipe","duct","conduit"]},
+            "start_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "end_mm":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+            "outer_diameter_mm":{"type":"number","minimum":10,"maximum":2000},
+            "duct_width_mm":{"type":"number","minimum":50,"maximum":5000},
+            "duct_height_mm":{"type":"number","minimum":50,"maximum":5000},
+            "wall_thickness_mm":{"type":"number","minimum":0.5,"maximum":100},
+            "units":{"type":"string","enum":["mm"]},
+            "coordinate_system":{"type":"string","enum":["world"]},
+            "label":{"type":"string","minLength":1,"maxLength":120}
+          },
+          "required":["route_kind","start_mm","end_mm","wall_thickness_mm","units","coordinate_system","label"],
+          "allOf":[
+            {"if":{"properties":{"route_kind":{"const":"pipe"}},"required":["route_kind"]},"then":{"required":["outer_diameter_mm"]}},
+            {"if":{"properties":{"route_kind":{"const":"conduit"}},"required":["route_kind"]},"then":{"required":["outer_diameter_mm"]}},
+            {"if":{"properties":{"route_kind":{"const":"duct"}},"required":["route_kind"]},"then":{"required":["duct_width_mm","duct_height_mm"]}}
+          ],
+          "additionalProperties":false
+        }
+        """);
         {"type":"object","properties":{"part_spec_json":{"type":"string","minLength":20,"maxLength":100000}},
          "required":["part_spec_json"],"additionalProperties":false}
         """);
@@ -193,6 +217,7 @@ internal static class AutoCADNativeToolDispatcher
             DescribeTool("autocad.create_mep_schematic", mepSchema.RootElement, false),
             DescribeTool("autocad.create_mechanical_part", mechanicalPartSchema.RootElement, false),
             DescribeTool("autocad.create_primitive_solid", primitiveSolidSchema.RootElement, false),
+            DescribeTool("autocad.create_mep_riser_solid", mepRiserSolidSchema.RootElement, false),
             DescribeTool("autocad.apply_solid_feature", solidFeatureSchema.RootElement, false),
             DescribeTool("autocad.create_stair", stairSchema.RootElement, false),
             DescribeTool("autocad.undo_native_action", undoSchema.RootElement, false),
@@ -236,6 +261,7 @@ internal static class AutoCADNativeToolDispatcher
             "autocad.create_mep_schematic" => CreateMepSchematic(document, requestId, operationId, arguments),
             "autocad.create_mechanical_part" => CreateMechanicalPart(document, requestId, operationId, arguments),
             "autocad.create_primitive_solid" => CreatePrimitiveSolid(document, requestId, operationId, arguments),
+            "autocad.create_mep_riser_solid" => CreateMepRiserSolid(document, requestId, operationId, arguments),
             "autocad.apply_solid_feature" => ApplySolidFeature(document, requestId, operationId, arguments),
             "autocad.create_stair" => CreateStair(document, requestId, operationId, arguments),
             "autocad.undo_native_action" => UndoNativeAction(document, requestId, operationId, arguments),
@@ -355,7 +381,7 @@ internal static class AutoCADNativeToolDispatcher
         }
         else if (targetTool is "autocad.create_line" or "autocad.create_polyline" or "autocad.create_circle" or
                  "autocad.create_arc" or "autocad.create_floor_plan" or "autocad.create_mep_schematic" or
-                 "autocad.create_mechanical_part" or "autocad.create_primitive_solid" or "autocad.apply_solid_feature" or "autocad.create_stair")
+                 "autocad.create_mechanical_part" or "autocad.create_primitive_solid" or "autocad.create_mep_riser_solid" or "autocad.apply_solid_feature" or "autocad.create_stair")
         {
             var ids = new List<ObjectId>();
             foreach (string handleText in handles)
@@ -987,6 +1013,185 @@ internal static class AutoCADNativeToolDispatcher
             {
                 try { result.Dispose(); } catch { }
             }
+        }
+    }
+
+    private static string CreateMepRiserSolid(Document document, string requestId, string operationId, JsonElement arguments)
+    {
+        if (ReadString(arguments, "units") != "mm" || ReadString(arguments, "coordinate_system") != "world")
+            throw new InvalidDataException("AutoCAD native MEP riser solids require millimetres in world coordinates.");
+        string routeKind = ReadString(arguments, "route_kind");
+        if (routeKind is not ("pipe" or "duct" or "conduit"))
+            throw new InvalidDataException("AutoCAD MEP riser solid supports pipe, duct or conduit geometry only.");
+        double scale = UnitScaleToDrawing(document.Database, "mm");
+        if (!IsFinite(scale) || scale <= 0)
+            throw new InvalidOperationException("The active AutoCAD drawing has no valid millimetre conversion.");
+
+        Point3d start = ReadPoint(arguments.GetProperty("start_mm"), scale);
+        Point3d end = ReadPoint(arguments.GetProperty("end_mm"), scale);
+        double startX = arguments.GetProperty("start_mm")[0].GetDouble();
+        double startY = arguments.GetProperty("start_mm")[1].GetDouble();
+        double endX = arguments.GetProperty("end_mm")[0].GetDouble();
+        double endY = arguments.GetProperty("end_mm")[1].GetDouble();
+        double heightMm = arguments.GetProperty("end_mm")[2].GetDouble() -
+            arguments.GetProperty("start_mm")[2].GetDouble();
+        if (!IsFinite(heightMm) || heightMm <= 10 ||
+            Math.Abs(startX - endX) > 0.1 || Math.Abs(startY - endY) > 0.1)
+            throw new InvalidDataException("AutoCAD MEP riser solids currently require an ascending vertical route longer than 10 mm.");
+
+        double wall = PositiveSpecNumber(arguments, "wall_thickness_mm");
+        if (wall < 0.5 || wall > 100)
+            throw new InvalidDataException("AutoCAD MEP riser wall thickness must be between 0.5 and 100 mm.");
+        double expectedVolumeMm3;
+        double outerWidthMm;
+        double outerDepthMm;
+        double innerWidthMm;
+        double innerDepthMm;
+        if (routeKind is "pipe" or "conduit")
+        {
+            double outerDiameter = PositiveSpecNumber(arguments, "outer_diameter_mm");
+            if (outerDiameter < 10 || outerDiameter > 2000)
+                throw new InvalidDataException("AutoCAD pipe/conduit outer diameter must be between 10 and 2000 mm.");
+            double innerDiameter = outerDiameter - 2 * wall;
+            if (innerDiameter <= 0)
+                throw new InvalidDataException("AutoCAD pipe/conduit wall thickness leaves no positive internal diameter.");
+            outerWidthMm = outerDepthMm = outerDiameter;
+            innerWidthMm = innerDepthMm = innerDiameter;
+            expectedVolumeMm3 = Math.PI * (outerDiameter * outerDiameter - innerDiameter * innerDiameter) *
+                heightMm / 4.0;
+        }
+        else
+        {
+            outerWidthMm = PositiveSpecNumber(arguments, "duct_width_mm");
+            outerDepthMm = PositiveSpecNumber(arguments, "duct_height_mm");
+            if (outerWidthMm < 50 || outerWidthMm > 5000 ||
+                outerDepthMm < 50 || outerDepthMm > 5000)
+                throw new InvalidDataException("AutoCAD duct width and height must each be between 50 and 5000 mm.");
+            innerWidthMm = outerWidthMm - 2 * wall;
+            innerDepthMm = outerDepthMm - 2 * wall;
+            if (innerWidthMm <= 0 || innerDepthMm <= 0)
+                throw new InvalidDataException("AutoCAD duct wall thickness leaves no positive internal opening.");
+            expectedVolumeMm3 = (outerWidthMm * outerDepthMm - innerWidthMm * innerDepthMm) * heightMm;
+        }
+
+        const double throughExtensionMm = 2.0;
+        Point3d centre = start + Vector3d.ZAxis * (heightMm * scale / 2.0);
+        Solid3d outer = new Solid3d();
+        using Solid3d inner = new Solid3d();
+        bool appended = false;
+        try
+        {
+            if (routeKind is "pipe" or "conduit")
+            {
+                outer.CreateFrustum(heightMm * scale,
+                    outerWidthMm * scale / 2.0, outerWidthMm * scale / 2.0, outerWidthMm * scale / 2.0);
+                inner.CreateFrustum((heightMm + 2 * throughExtensionMm) * scale,
+                    innerWidthMm * scale / 2.0, innerWidthMm * scale / 2.0, innerWidthMm * scale / 2.0);
+                OrientSolidAlongAxis(outer, Vector3d.ZAxis);
+                OrientSolidAlongAxis(inner, Vector3d.ZAxis);
+            }
+            else
+            {
+                outer.CreateBox(outerWidthMm * scale, outerDepthMm * scale, heightMm * scale);
+                inner.CreateBox(innerWidthMm * scale, innerDepthMm * scale,
+                    (heightMm + 2 * throughExtensionMm) * scale);
+                Point3d outerBase = new(
+                    start.X - outerWidthMm * scale / 2.0,
+                    start.Y - outerDepthMm * scale / 2.0,
+                    start.Z);
+                Point3d innerBase = new(
+                    start.X - innerWidthMm * scale / 2.0,
+                    start.Y - innerDepthMm * scale / 2.0,
+                    start.Z - throughExtensionMm * scale);
+                outer.TransformBy(Matrix3d.Displacement(outerBase - Point3d.Origin));
+                inner.TransformBy(Matrix3d.Displacement(innerBase - Point3d.Origin));
+            }
+            if (routeKind is "pipe" or "conduit")
+            {
+                outer.TransformBy(Matrix3d.Displacement(centre - Point3d.Origin));
+                inner.TransformBy(Matrix3d.Displacement(centre - Point3d.Origin));
+            }
+            outer.BooleanOperation(BooleanOperationType.BoolSubtract, inner);
+            double inMemoryVolumeMm3 = outer.MassProperties.Volume / Math.Pow(scale, 3);
+            if (!IsFinite(inMemoryVolumeMm3) ||
+                Math.Abs(inMemoryVolumeMm3 - expectedVolumeMm3) > Math.Max(0.01, expectedVolumeMm3 * 1e-5))
+                throw new InvalidOperationException("AutoCAD hollow MEP riser in-memory volume failed its analytic check.");
+
+            Extents3d inMemoryExtents = outer.GeometricExtents;
+            if (inMemoryExtents.MaxPoint.Z <= inMemoryExtents.MinPoint.Z)
+                throw new InvalidOperationException("AutoCAD hollow MEP riser returned non-positive vertical extents.");
+
+            ObjectId id = AppendNativeEntity(document, outer, "NEXTAI-MEP-RISER");
+            appended = true;
+            try
+            {
+                double persistedVolumeMm3;
+                Extents3d persistedExtents;
+                using (Transaction verify = document.Database.TransactionManager.StartTransaction())
+                {
+                    if (verify.GetObject(id, OpenMode.ForRead, false) is not Solid3d persisted)
+                        throw new InvalidOperationException("AutoCAD could not read back the hollow MEP riser 3DSOLID.");
+                    persistedVolumeMm3 = persisted.MassProperties.Volume / Math.Pow(scale, 3);
+                    persistedExtents = persisted.GeometricExtents;
+                    verify.Commit();
+                }
+                if (!IsFinite(persistedVolumeMm3) ||
+                    Math.Abs(persistedVolumeMm3 - expectedVolumeMm3) > Math.Max(0.01, expectedVolumeMm3 * 1e-5))
+                    throw new InvalidOperationException("Persisted AutoCAD hollow MEP riser volume failed its analytic check.");
+                double[] boundsMm = {
+                    (persistedExtents.MaxPoint.X - persistedExtents.MinPoint.X) / scale,
+                    (persistedExtents.MaxPoint.Y - persistedExtents.MinPoint.Y) / scale,
+                    (persistedExtents.MaxPoint.Z - persistedExtents.MinPoint.Z) / scale
+                };
+                if (boundsMm.Any(value => !IsFinite(value) || value <= 0))
+                    throw new InvalidOperationException("Persisted AutoCAD hollow MEP riser has invalid bounds.");
+                return JsonSerializer.Serialize(new
+                {
+                    request_id = requestId, operation_id = operationId,
+                    host_id = "autocad", host_version = HostInfo.Version(),
+                    document_id = document.Name, tool_id = "autocad.create_mep_riser_solid",
+                    status = "succeeded", verified = true,
+                    native_operation = "AutoCAD DatabaseServices.Solid3d outer primitive plus BooleanOperation BoolSubtract inner core",
+                    native_object_ids = new[] { id.Handle.ToString() },
+                    geometry = new {
+                        route_kind = routeKind, units = "mm",
+                        start_mm = new[] { startX, startY, start.Z / scale },
+                        end_mm = new[] { endX, endY, end.Z / scale },
+                        outer_profile_mm = new[] { outerWidthMm, outerDepthMm },
+                        inner_profile_mm = new[] { innerWidthMm, innerDepthMm },
+                        wall_thickness_mm = wall, volume_mm3 = persistedVolumeMm3,
+                        bounding_box_mm = new { x = boundsMm[0], y = boundsMm[1], z = boundsMm[2] }
+                    },
+                    verification = new {
+                        native_solid_read_back = true, hollow_profile_boolean_verified = true,
+                        analytic_volume_match = true, persisted_positive_extents = true
+                    },
+                    network_connectivity_verified = false,
+                    clash_detection_verified = false,
+                    limitations = new[] {
+                        "This is one editable hollow AutoCAD 3DSOLID, not an AutoCAD MEP system object with native connectors.",
+                        "It does not create tees, elbows, branches, cross-host connections, hangers or equipment.",
+                        "It does not perform service sizing, cross-discipline clearance, clash detection or code compliance."
+                    },
+                    saved = false, save_reopen = "not_performed"
+                });
+            }
+            catch
+            {
+                using Transaction cleanup = document.Database.TransactionManager.StartTransaction();
+                DBObject? failed = cleanup.GetObject(id, OpenMode.ForWrite, false);
+                failed?.Erase();
+                cleanup.Commit();
+                throw;
+            }
+        }
+        catch
+        {
+            throw;
+        }
+        finally
+        {
+            if (!appended) outer.Dispose();
         }
     }
 

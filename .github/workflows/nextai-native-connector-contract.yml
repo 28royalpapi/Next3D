@@ -7,6 +7,10 @@ on:
       - nextai-phase3-action-planning-20261228
     paths:
       - "adapters/universal-host/host_handoff.py"
+      - "adapters/universal-host/mep_riser_contract.py"
+      - "adapters/universal-host/mep_native_route_bridge.py"
+      - "adapters/universal-host/mep_network_coordination.py"
+      - "adapters/universal-host/multistorey_mep.py"
       - "adapters/universal-host/floorplan_contract.py"
       - "adapters/universal-host/building_model_intent.py"
       - "adapters/universal-host/building-model-intent.schema.v1.json"
@@ -62,6 +66,11 @@ on:
       - "tests/nextai/test_freecad_multistorey_mep_native_tool.py"
       - "tests/nextai/test_revit_solid_feature_tools.py"
       - "tests/nextai/test_revit_native_mep_segment_tools.py"
+      - "tests/nextai/test_revit_riser_bridge.py"
+      - "tests/nextai/test_native_host_mep_riser_compilers.py"
+      - "tests/nextai/test_revit_mep_topology_native_bridge.py"
+      - "tests/universal-host/test_mep_network_coordination.py"
+      - "tests/universal-host/test_multistorey_mep.py"
       - "tests/nextai/test_autocad_solid_feature_tools.py"
       - "tests/nextai/test_autocad_stair_tools.py"
       - "tests/nextai/test_freecad_primitive_solid_tools.py"
@@ -85,6 +94,10 @@ on:
   pull_request:
     paths:
       - "adapters/universal-host/host_handoff.py"
+      - "adapters/universal-host/mep_riser_contract.py"
+      - "adapters/universal-host/mep_native_route_bridge.py"
+      - "adapters/universal-host/mep_network_coordination.py"
+      - "adapters/universal-host/multistorey_mep.py"
       - "adapters/universal-host/floorplan_contract.py"
       - "adapters/universal-host/sketch-observation.schema.v1.json"
       - "adapters/universal-host/building_model_intent.py"
@@ -129,6 +142,9 @@ on:
       - "tests/nextai/test_freecad_multistorey_mep_native_tool.py"
       - "tests/nextai/test_revit_solid_feature_tools.py"
       - "tests/nextai/test_revit_native_mep_segment_tools.py"
+      - "tests/nextai/test_revit_riser_bridge.py"
+      - "tests/universal-host/test_mep_network_coordination.py"
+      - "tests/universal-host/test_multistorey_mep.py"
       - "tests/nextai/test_autocad_solid_feature_tools.py"
       - "tests/nextai/test_autocad_stair_tools.py"
       - "tests/nextai/test_freecad_primitive_solid_tools.py"
@@ -188,6 +204,11 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_revit_stair_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_revit_solid_feature_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_revit_native_mep_segment_tools.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_revit_riser_bridge.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_native_host_mep_riser_compilers.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_revit_mep_topology_native_bridge.py' -v
+          python -m unittest discover -s tests/universal-host -p 'test_mep_network_coordination.py' -v
+          python -m unittest discover -s tests/universal-host -p 'test_multistorey_mep.py' -v
           python -m unittest discover -s tests/nextai -p 'test_autocad_solid_feature_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_autocad_stair_tools.py' -v
           python -m unittest discover -s tests/nextai -p 'test_freecad_primitive_solid_tools.py' -v
@@ -223,7 +244,11 @@ jobs:
             adapters/freecad/NextAIWorkbench/native_action_dispatcher.py \
             adapters/freecad/NextAIWorkbench/floorplan_builder.py \
             adapters/freecad/NextAIWorkbench/mep_native_builder.py \
-            adapters/universal-host/staircase_design.py
+            adapters/universal-host/staircase_design.py \
+            adapters/universal-host/mep_riser_contract.py \
+            adapters/universal-host/mep_native_route_bridge.py \
+            adapters/universal-host/mep_network_coordination.py \
+            adapters/universal-host/multistorey_mep.py
           python -c "import py_compile; py_compile.compile('scripts/accept_nextai_freecad_native_line.FCMacro', cfile='/tmp/nextai_freecad_acceptance.pyc', doraise=True)"
           python -m py_compile scripts/validate_nextai_native_connector_acceptance.py
           python -m py_compile apps/NextAI/4d/build_4d_scene.py

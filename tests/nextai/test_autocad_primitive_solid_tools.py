@@ -49,6 +49,35 @@ class AutoCADPrimitiveSolidToolTests(unittest.TestCase):
         self.assertIn("entity.Erase()", self.dispatcher)
         self.assertIn("solid.Dispose()", self.dispatcher)
 
+    def test_native_hollow_mep_riser_solid_action_is_registered_and_not_mislabeled_as_network(self):
+        self.assertIn('DescribeTool("autocad.create_mep_riser_solid", mepRiserSolidSchema.RootElement, false)', self.dispatcher)
+        self.assertIn('"autocad.create_mep_riser_solid" => CreateMepRiserSolid', self.dispatcher)
+        schema_start = self.dispatcher.index('using JsonDocument mepRiserSolidSchema')
+        schema_end = self.dispatcher.index('using JsonDocument mechanicalPartSchema', schema_start)
+        schema = self.dispatcher[schema_start:schema_end]
+        for key in ('"route_kind"', '"start_mm"', '"end_mm"', '"outer_diameter_mm"',
+                    '"duct_width_mm"', '"duct_height_mm"', '"wall_thickness_mm"'):
+            self.assertIn(key, schema)
+        start = self.dispatcher.index("private static string CreateMepRiserSolid")
+        end = self.dispatcher.index("private static string CreatePrimitiveSolid", start)
+        implementation = self.dispatcher[start:end]
+        for evidence in (
+            "new Solid3d()",
+            "BooleanOperationType.BoolSubtract",
+            "MassProperties.Volume",
+            "expectedVolumeMm3",
+            'AppendNativeEntity(document, outer, "NEXTAI-MEP-RISER")',
+            "persisted.MassProperties.Volume",
+            "native_solid_read_back = true",
+            "hollow_profile_boolean_verified = true",
+            "network_connectivity_verified = false",
+            "clash_detection_verified = false",
+            "finally",
+        ):
+            self.assertIn(evidence, implementation)
+        undo = self.dispatcher[self.dispatcher.index("private static string UndoNativeAction"):]
+        self.assertIn('"autocad.create_mep_riser_solid"', undo)
+
     def test_native_selection_parses_hex_handle_to_sdk_numeric_id(self):
         start = self.dispatcher.index("private static string SelectObject")
         end = self.dispatcher.index("private static string", start + len("private static string SelectObject"))
