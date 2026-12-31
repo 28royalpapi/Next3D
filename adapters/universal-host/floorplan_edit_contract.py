@@ -14,7 +14,7 @@ import math
 from typing import Any, Iterable, Mapping
 
 try:
-    from floorplan_contract import FloorPlanError, build_wall_segments, validate_floor_plan
+    from floorplan_contract import FloorPlanError, validate_floor_plan, wall_segments
 except ImportError:  # package import from the adapters namespace
     from .floorplan_contract import FloorPlanError, build_wall_segments, validate_floor_plan
 
@@ -300,7 +300,7 @@ def preview_floorplan_edit(
         operation_receipts.append(_apply_operation(proposed, operation))
     try:
         validated = validate_floor_plan(proposed)
-        walls = build_wall_segments(validated)
+        walls = wall_segments(validated)
     except FloorPlanError as exc:
         raise FloorPlanEditError("Edited floor plan violates wall, room, opening or adjacency constraints: " + str(exc)) from exc
 
