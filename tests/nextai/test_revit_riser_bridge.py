@@ -252,6 +252,7 @@ class RevitRiserBridgeTests(unittest.TestCase):
                     [1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1],
                 ],
                 opening_inventory=self.openings,
+                route_clearance_scan=self.clearance_scan,
             )
 
 
