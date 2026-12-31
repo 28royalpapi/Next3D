@@ -444,6 +444,7 @@ jobs:
           $structuralDesignBasisJson = ConvertTo-Json -InputObject $structuralDesignBasis -Depth 12 -Compress
           $structuralPanel = @{
             panel_id = "P-01"; slab_role = "suspended_floor_slab"; level_id = "level-first"
+            native_element_id = "floor-native-01"
             panel_shape = "regular_rectangular"
             clear_span_x_mm = 5000; clear_span_y_mm = 4000
             support_edges = @{
@@ -573,7 +574,7 @@ jobs:
             members = @(@{
               member_id = "SLAB-L1-01"
               member_type = "slab"
-              level_id = "level-ground"
+              level_id = "level-first"
               native_element_id = "floor-native-01"
               member_design_inputs = @{
                 panel_id = "P-01"

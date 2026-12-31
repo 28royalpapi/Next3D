@@ -118,6 +118,15 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertTrue(any("rib" in x.lower() for x in slabs["waffle"]["required_analysis_effects"]))
         self.assertTrue(routes["policy"]["never_generate_or_assume_load_combination_factors"])
 
+    def test_structural_member_candidates_are_bound_to_source_confirmed_native_inventory(self):
+        contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
+        self.assertIn("project.structural_members", contract)
+        self.assertIn("FindProjectStructuralMember", contract)
+        self.assertIn("JsonEquivalent", contract)
+        self.assertIn("model-invented columns/beams are not accepted", contract)
+        self.assertIn("differs from the source-confirmed native project facts", contract)
+        self.assertIn("candidate slab level_id differs from the source panel level", contract)
+
     def test_structural_candidate_gate_requires_clause_linked_check_and_factor_receipts(self):
         contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
         self.assertIn("load_combination_factor_receipts", contract)

@@ -1134,3 +1134,10 @@ Latest implementation commits include:
 - The calculation candidate must return exact factor receipts for every selected combination. Any changed, omitted, duplicated or unrequested factor blocks the candidate. The validator does not create load combinations or default to `1.4Gk + 1.6Qk`.
 - A reported PASS now requires the selected code profile/title/edition, exact method clause reference, source reference/hash metadata, selected governing combination, demand, resistance-or-limit, utilization ratio, unit and evidence reference. Utilization must reconcile to demand divided by resistance/limit and remain at or below unity.
 - This is evidence-shape and factor-consistency validation. Method source bytes are not yet resolved against a trusted normative clause registry, and the external solver's arithmetic is not independently reproduced. The candidate remains a draft pending qualified independent engineering review.
+
+## 2026-12-31 — Source-bound column and beam candidate identity
+
+- The structural brief now supports `project.structural_members` as the source-confirmed column/beam inventory. Column/beam scopes require their requested member classes in this inventory.
+- Every inventory member must provide a unique member ID and native element ID, live native level, confirmed source status, drawing SHA-256/sheet/location and all member-specific input facts required by its column or beam pattern.
+- Returned column/beam candidates are now rejected unless their member type, native element ID and level match the original project inventory and every required design input is semantically equal to the source-bound facts. This prevents the reasoning model from silently changing section dimensions, grid/span, supports/restraints, loads or continuity.
+- Slab candidates are now bound to the source panel's native element ID and level as well as the source panel ID. The MCP smoke fixture has been corrected so its slab candidate points to the actual First Floor panel level.

@@ -119,6 +119,58 @@ internal static class StructuralDesignContract
     private static bool IsHash(string value) =>
         value.Length == 64 && value.All(Uri.IsHexDigit) && value == value.ToLowerInvariant();
 
+    private static bool JsonEquivalent(JsonElement left, JsonElement right)
+    {
+        if (left.ValueKind != right.ValueKind) return false;
+        switch (left.ValueKind)
+        {
+            case JsonValueKind.Object:
+            {
+                var leftProperties = left.EnumerateObject().ToArray();
+                var rightProperties = right.EnumerateObject().ToArray();
+                if (leftProperties.Length != rightProperties.Length) return false;
+                foreach (var property in leftProperties)
+                {
+                    if (!right.TryGetProperty(property.Name, out var other) ||
+                        !JsonEquivalent(property.Value, other))
+                        return false;
+                }
+                return true;
+            }
+            case JsonValueKind.Array:
+            {
+                if (left.GetArrayLength() != right.GetArrayLength()) return false;
+                for (int i = 0; i < left.GetArrayLength(); i++)
+                    if (!JsonEquivalent(left[i], right[i])) return false;
+                return true;
+            }
+            case JsonValueKind.String:
+                return left.GetString() == right.GetString();
+            case JsonValueKind.Number:
+                return left.TryGetDouble(out var leftNumber) &&
+                       right.TryGetDouble(out var rightNumber) &&
+                       double.IsFinite(leftNumber) && double.IsFinite(rightNumber) &&
+                       Math.Abs(leftNumber - rightNumber) <= 1e-9 * Math.Max(1.0, Math.Max(Math.Abs(leftNumber), Math.Abs(rightNumber)));
+            case JsonValueKind.True:
+            case JsonValueKind.False:
+                return left.GetBoolean() == right.GetBoolean();
+            case JsonValueKind.Null:
+            case JsonValueKind.Undefined:
+                return true;
+            default:
+                return left.GetRawText() == right.GetRawText();
+        }
+    }
+
+    private static JsonElement FindProjectStructuralMember(JsonElement brief, string memberId)
+    {
+        var members = Child(Child(brief, "project"), "structural_members");
+        if (members.ValueKind != JsonValueKind.Array) return default;
+        foreach (var member in members.EnumerateArray())
+            if (Text(member, "member_id") == memberId) return member;
+        return default;
+    }
+
     private static SlabPanelClassification ClassifySlabPanel(JsonElement panel)
     {
         var errors = new List<string>();
@@ -509,6 +561,61 @@ internal static class StructuralDesignContract
             }
         }
 
+        bool needsColumn = scopes.ValueKind == JsonValueKind.Array &&
+            scopes.EnumerateArray().Any(x => x.ValueKind == JsonValueKind.String && x.GetString() == "column");
+        bool needsBeam = scopes.ValueKind == JsonValueKind.Array &&
+            scopes.EnumerateArray().Any(x => x.ValueKind == JsonValueKind.String && x.GetString() == "beam");
+        var structuralMemberInventory = Child(project, "structural_members");
+        var structuralMemberIds = new HashSet<string>(StringComparer.Ordinal);
+        var structuralNativeIds = new HashSet<string>(StringComparer.Ordinal);
+        var structuralTypes = new HashSet<string>(StringComparer.Ordinal);
+        if ((needsColumn || needsBeam) &&
+            (structuralMemberInventory.ValueKind != JsonValueKind.Array || structuralMemberInventory.GetArrayLength() == 0))
+            errors.Add("Column/beam requests require source-confirmed project.structural_members in the original Next3D brief; external candidates may not invent member geometry, supports or loads.");
+
+        if (structuralMemberInventory.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var sourceMember in structuralMemberInventory.EnumerateArray())
+            {
+                var memberId = Text(sourceMember, "member_id");
+                var memberType = Text(sourceMember, "member_type");
+                var nativeElementId = Text(sourceMember, "native_element_id");
+                var levelId = Text(sourceMember, "level_id");
+                if (string.IsNullOrWhiteSpace(memberId) || !structuralMemberIds.Add(memberId))
+                    errors.Add("project.structural_members member IDs must be unique and non-empty.");
+                if (memberType is not ("column" or "beam"))
+                    errors.Add(memberId + ": source structural member type must be column or beam.");
+                else structuralTypes.Add(memberType);
+                if (string.IsNullOrWhiteSpace(nativeElementId) || !structuralNativeIds.Add(nativeElementId))
+                    errors.Add(memberId + ": source structural native_element_id must be unique and non-empty.");
+                if (!nativeLevelIds.Contains(levelId))
+                    errors.Add(memberId + ": source structural level_id must match a live native model level.");
+                if (Text(sourceMember, "identification_status") != "confirmed_from_source")
+                    errors.Add(memberId + ": structural member must be confirmed_from_source before external calculation.");
+                var evidence = Child(sourceMember, "source_evidence");
+                if (!IsHash(Text(evidence, "drawing_sha256")))
+                    errors.Add(memberId + ": source_evidence.drawing_sha256 must be a lowercase SHA-256.");
+                foreach (var key in new[] { "sheet_id", "location" })
+                    if (string.IsNullOrWhiteSpace(Text(evidence, key)))
+                        errors.Add(memberId + ": source_evidence." + key + " is required.");
+                var designInputs = Child(sourceMember, "design_inputs");
+                if (!Patterns.TryGetValue(memberType, out var sourcePattern))
+                {
+                    errors.Add(memberId + ": no source input pattern is registered for member type " + memberType + ".");
+                    continue;
+                }
+                foreach (var input in sourcePattern.Inputs)
+                    if (Child(designInputs, input).ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+                        errors.Add(memberId + ": source design_inputs." + input + " is required.");
+                if (Text(designInputs, "member_id") != memberId)
+                    errors.Add(memberId + ": source design_inputs.member_id must match the inventory member_id.");
+            }
+        }
+        if (needsColumn && !structuralTypes.Contains("column"))
+            errors.Add("Column scope has no source-confirmed column in project.structural_members.");
+        if (needsBeam && !structuralTypes.Contains("beam"))
+            errors.Add("Beam scope has no source-confirmed beam in project.structural_members.");
+
         var basis = Child(root, "design_basis");
         var code = Text(basis, "concrete_code_profile");
         errors.AddRange(EngineeringPlaybookCatalog.ValidateStructuralCodeBasis(basis));
@@ -551,6 +658,9 @@ internal static class StructuralDesignContract
                 foreach (var key in new[] { "sheet_id", "location" })
                     if (string.IsNullOrWhiteSpace(Text(sourceEvidence, key)))
                         errors.Add(panelId + ": source_evidence." + key + " is required.");
+
+                if (string.IsNullOrWhiteSpace(Text(panel, "native_element_id")))
+                    errors.Add(panelId + ": native_element_id must bind the source panel to its exact native structural element.");
 
                 if (role == "ground_bearing_slab")
                 {
@@ -899,6 +1009,28 @@ internal static class StructuralDesignContract
                 if (Child(inputs, input).ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
                     errors.Add(id + ": missing required member input " + input);
 
+            if (type is "column" or "beam")
+            {
+                var sourceMember = FindProjectStructuralMember(brief, id);
+                if (sourceMember.ValueKind != JsonValueKind.Object)
+                {
+                    errors.Add(id + ": candidate member must reference a source-confirmed member in project.structural_members; model-invented columns/beams are not accepted.");
+                }
+                else
+                {
+                    if (Text(sourceMember, "member_type") != type)
+                        errors.Add(id + ": candidate member_type differs from the source-confirmed structural inventory.");
+                    if (Text(sourceMember, "native_element_id") != Text(member, "native_element_id"))
+                        errors.Add(id + ": candidate native_element_id differs from the source-confirmed structural inventory.");
+                    if (Text(sourceMember, "level_id") != Text(member, "level_id"))
+                        errors.Add(id + ": candidate level_id differs from the source-confirmed structural inventory.");
+                    var sourceInputs = Child(sourceMember, "design_inputs");
+                    foreach (var input in pattern.Inputs)
+                        if (!JsonEquivalent(Child(sourceInputs, input), Child(inputs, input)))
+                            errors.Add(id + ": member_design_inputs." + input + " differs from the source-confirmed native project facts; external model cannot alter source geometry, restraints, support or loads.");
+                }
+            }
+
             var memberPattern = pattern;
             var requiredChecks = pattern.Checks.ToList();
             SlabPanelClassification? slabClassification = null;
@@ -910,6 +1042,10 @@ internal static class StructuralDesignContract
                     errors.Add(id + ": panel_id must reference a source-backed panel in the original Next3D design brief.");
                 else
                 {
+                    if (Text(sourcePanel, "level_id") != Text(member, "level_id"))
+                        errors.Add(id + ": candidate slab level_id differs from the source panel level.");
+                    if (Text(sourcePanel, "native_element_id") != Text(member, "native_element_id"))
+                        errors.Add(id + ": candidate native_element_id differs from the source-confirmed slab panel.");
                     slabClassification = ClassifySlabPanel(sourcePanel);
                     if (slabClassification.Status != "classified")
                         errors.Add(id + ": source slab panel classification is " + slabClassification.Status + "; " +
