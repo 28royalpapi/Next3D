@@ -50,6 +50,15 @@ class Phase3ThirtyThousandCandidateContractTests(unittest.TestCase):
         self.assertFalse(receipt["all_family_sft_complete"])
         self.assertFalse(receipt["reviewed_dataset_present"])
         self.assertFalse(receipt["kaggle_launch_authorized"])
+        self.assertEqual(
+            set(receipt["not_yet_implemented_workstreams"]),
+            {
+                "candidate_specific_dataset_validator",
+                "candidate_specific_sft_builder_for_all_11_task_families",
+                "candidate_kaggle_notebook_and_resume_receipt",
+                "reviewed_source_records_and_images",
+            },
+        )
 
     def test_stage_host_allocation_must_sum_to_stage_optimizer_steps(self):
         def mutate(candidate):
