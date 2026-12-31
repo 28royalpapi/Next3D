@@ -15,13 +15,17 @@
     "require user selection of the external provider/model and explicit consent before transmitting project data",
     "validate returned member coverage, units, effects, check dispositions and reinforcement completeness; reject failed, unchecked, incomplete or contradictory results",
     "prepare native structural drawing intent only after validation, independent engineering review, exact live host schemas, local approval and verified receipts",
-    "prepare structural sheet registers and construction activity links without claiming design approval or construction issue"
+    "prepare structural sheet registers and construction activity links without claiming design approval or construction issue",
+    "classify each source-confirmed regular rectangular slab panel in Next3D from its measured clear spans and four physical support-edge conditions before asking an external model for calculations; distinguish one-way, two-way and cantilever moment regions, and block unknown or unsupported topology",
+    "keep slab panel classification inputs bound to drawing SHA-256, selected project code edition/authority, method citation and engineer review provenance; do not let the reasoning model invent the method or assume every slab is two-way"
   ],
   "external_model_responsibilities": [
     "perform requested structural analysis/calculation using the user-selected method, exact code edition/National Annex and confirmed inputs",
     "return unit-bearing member effects/checks and member-specific reinforcement/detailing with calculation provenance",
     "never self-approve, certify or mark the design issue-for-construction",
-    "return complete level-by-level drawing schedules and reinforcement outputs for every requested member, including cantilever-specific checks and anchorage where applicable"
+    "return complete level-by-level drawing schedules and reinforcement outputs for every requested member, including cantilever-specific checks and anchorage where applicable",
+    "calculate only the moment regions and member effects requested by Next3D's panel classification; return unit-bearing positive/negative moments, shear, deflection and the relevant flexural/anchorage checks for the classified behaviour",
+    "propose user-selected reinforcement diameters and spacing with the required area, detailing, clear-spacing, cover, anchorage, lap, crack-control and congestion evidence; Next3D must validate the selected layout and an independent engineer must review it before reinforcement is approved"
   ],
   "never_train_as_ground_truth_without_independent_review": [
     "unverified LLM calculations",
@@ -544,5 +548,52 @@
     "schema": "training/nextai/operator_phase3/engineering_discipline_code_basis.v1.schema.json",
     "validator": "training/nextai/operator_phase3/validate_engineering_discipline_code_basis.py",
     "rule": "Structural requests must use the same project-wide jurisdiction, authority and exact code edition/selection provenance as architecture, electrical, plumbing and mechanical services; structural selection may not silently override project basis."
+  },
+  "slab_panel_behaviour_classification": {
+    "owner": "Next3D application rule engine; not Qwen model weights",
+    "mcp_tool": "nextai.classify_slab_panel_behaviour",
+    "purpose": "Classify a source-backed slab panel before an external calculation request and return the behaviour-specific moment regions, reinforcement groups and checks required.",
+    "supported_v1": {
+      "geometry": "regular rectangular panels only",
+      "required_support_edges": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ],
+      "behaviours": [
+        "one_way",
+        "two_way",
+        "cantilever"
+      ],
+      "panel_openings": "non-empty opening list is blocked pending explicit local opening-effect modelling",
+      "unsupported_topology": "blocked; no model-generated guess",
+      "unknown_support": "requires clarification"
+    },
+    "inputs": [
+      "panel identity and shape",
+      "measured clear spans in x and y",
+      "physical support condition and supporting member ID for each edge",
+      "source drawing hash, sheet and location",
+      "project-selected code title, exact edition, National Annex/local adoption",
+      "source-hashed classification method and engineer-review provenance",
+      "explicit openings array"
+    ],
+    "outputs": [
+      "classification status and behaviour",
+      "main span direction and measured aspect ratio where applicable",
+      "only the moment components applicable to that classification",
+      "reinforcement face/direction groups",
+      "required checks",
+      "classification input hash"
+    ],
+    "boundaries": [
+      "The classifier performs no structural analysis, moment calculation, reinforcement sizing, code certification or professional approval.",
+      "The returned moment regions are a calculation request contract, not calculated values.",
+      "The v1 four-edge decision needs an explicit project-selected classification method; no universal code threshold is silently assumed.",
+      "A cantilever requires a fixed root, three free edges and source-backed positive projection/backspan data.",
+      "Irregular panels, panels with openings and unsupported support layouts remain blocked until their own validated methods exist."
+    ],
+    "status": "initial_rule_engine_contract_implemented; full code-method registry and independent review binding remain outstanding"
   }
 }
