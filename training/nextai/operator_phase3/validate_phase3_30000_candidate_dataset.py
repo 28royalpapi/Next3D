@@ -460,6 +460,7 @@ def _validate_family_payload(record: dict[str, Any]) -> set[str]:
         request = record.get("external_calculation_request")
         if not isinstance(request, dict):
             _fail(record["record_id"] + ": structural case needs source-bound external calculation request")
+        validate_structural_calculation_request(request, record=record)
         coverage = _validate_structural_case(record, request)
     elif family == "integrated_operator_planning":
         required = {"architecture", "structural", "electrical", "plumbing", "hvac", "mechanical_building_services"}
@@ -785,6 +786,19 @@ def _validate_corpus(root: Path, *, require_full_coverage: bool) -> dict[str, An
         "record_total": len(record_ids),
         "reference_group_total": len(groups),
         "corpus_coverage": {family: sorted(values) for family, values in system_coverage.items()},
+        "structural_case_counts": {
+            split: {
+                family: {
+                    "bungalow": stats["bungalow"],
+                    "multi_storey": stats["multi_storey"],
+                    "cantilever": stats["cantilever"],
+                    "storeys_above_ground": sorted(stats["storeys_above_ground"]),
+                    "roof_systems": sorted(stats["roof_systems"]),
+                }
+                for family, stats in structural_counts[split].items()
+            }
+            for split in SPLITS
+        },
     }
 
 
