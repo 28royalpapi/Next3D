@@ -165,6 +165,13 @@ internal static class EngineeringPlaybookCatalog
         return errors;
     }
 
+    private static JsonElement Child(JsonElement parent, string property)
+    {
+        return parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(property, out var value)
+            ? value
+            : default;
+    }
+
     private static string ReadString(JsonElement parent, string property)
     {
         var value = Child(parent, property);
