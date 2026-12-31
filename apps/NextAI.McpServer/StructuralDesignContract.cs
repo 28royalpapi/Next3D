@@ -48,7 +48,7 @@ internal static class StructuralDesignContract
             new[] { "global_stability", "load_path_continuity", "storey_drift", "robustness" },
             new[] { "global_analysis_report", "structural_framing_plans" }),
         ["slab"] = new(
-            new[] { "panel_id", "slab_classification_sha256", "thickness", "loads", "materials" },
+            new[] { "panel_id", "thickness", "loads", "materials" },
             new[] { "shear_x", "shear_y", "deflection" },
             Array.Empty<(string, string)>(),
             new[] { "shear", "deflection", "crack_control" },
@@ -679,9 +679,6 @@ internal static class StructuralDesignContract
                             string.Join(" ", slabClassification.Errors));
                     else
                     {
-                        var suppliedClassificationHash = Text(inputs, "slab_classification_sha256");
-                        if (suppliedClassificationHash != slabClassification.ClassificationSha256)
-                            errors.Add(id + ": external calculation must bind to Next3D's exact slab classification SHA-256.");
                         requiredChecks.AddRange(slabClassification.RequiredChecks);
                         memberPattern = pattern with { Bars = slabClassification.RequiredReinforcementGroups };
                     }
@@ -729,6 +726,11 @@ internal static class StructuralDesignContract
                         errors.Add(id + ": classified " + slabClassification.Behaviour +
                             " slab requires unit-bearing moment component " + moment + ".");
                 }
+                if (moments.ValueKind == JsonValueKind.Object)
+                    foreach (var supplied in moments.EnumerateObject())
+                        if (!slabClassification.RequiredMomentComponents.Contains(supplied.Name, StringComparer.Ordinal))
+                            errors.Add(id + ": moment component " + supplied.Name +
+                                " is not applicable to the Next3D-classified " + slabClassification.Behaviour + " panel.");
                 errors.AddRange(ValidateRebar(member, memberPattern).Select(e => id + ": " + e));
             }
             else if (type != "slab" && pattern.Bars.Length > 0)
