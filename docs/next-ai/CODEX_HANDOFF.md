@@ -960,3 +960,9 @@ No GPU quota was consumed by these code changes. No 30k training was submitted. 
 - The current 6k private Kaggle dataset is still absent from the authenticated private dataset list; no 6k or 30k training may be submitted on this evidence.
 - Revit compile result is pending at this checkpoint. Installed-host GUI acceptance and real create/edit/undo/save/reopen receipts remain separate and unproven.
 - No GPU quota was used by these changes.
+
+
+### Windows compile completion — 31 December 2026
+- The Windows NextAI desktop + AutoCAD/Revit adapter job in run attempt 2 completed **successfully**: https://github.com/28royalpapi/Next3D/actions/runs/52901448941/job/163777529047.
+- Verified steps: standalone NextAI desktop/shared gateway build, local NextAI MCP server build, MCP stdio initialization and tool discovery smoke, AutoCAD 2027 adapter compilation, and Revit 2021–2027 adapter compilation. This is compile/smoke evidence, not installed AutoCAD/Revit GUI acceptance or native drawing acceptance.
+- The typed host action handoff + FreeCAD syntax job was cancelled by concurrency despite its test steps completing successfully. It has been explicitly rerun in attempt 3 (job ID `163778102337`) and was queued at this update. Wait for its actual conclusion before reporting the overall native connector workflow green.
