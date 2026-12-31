@@ -852,6 +852,7 @@ jobs:
             "nextai.structural_workflow_contract",
             "nextai.get_structural_member_design_route",
             "nextai.get_structural_calculation_method_library",
+            "nextai.classify_column_stability",
             "nextai.classify_column_action_state",
             "nextai.classify_beam_action_envelope",
             "nextai.classify_slab_panel_behaviour",
@@ -863,7 +864,7 @@ jobs:
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 32 -or $missingTools.Count -gt 0) {
+          if ($tools.Count -ne 33 -or $missingTools.Count -gt 0) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
           }
 
@@ -965,6 +966,56 @@ jobs:
             @{ combination_id = "ULS-Y-CI"; section_id = "COL-SEC-01"; station_id = "BASE"; position_mm = 0; n_ed_kN = 1000; mx_ed_kNm = 0; my_ed_kNm = 75 }
           )
           $columnUniaxialYJson = ConvertTo-Json -InputObject $columnEnvelope -Depth 40 -Compress
+          $columnStabilityAssessment = [ordered]@{
+            schema_version = "nextai.column-stability-assessment.v1"
+            member_id = "C-GF-01"
+            native_element_id = "column-native-01"
+            level_id = "level-ground"
+            source_evidence = @{
+              drawing_sha256 = ("c" * 64); sheet_id = "S-201-CI-FIXTURE"
+              location = "Grid A/1 Ground Floor"; native_element_id = "column-native-01"
+            }
+            section = @{ shape = "rectangular"; width_mm = 300; depth_mm = 450 }
+            axis_convention = @{
+              coordinate_system = "member_local_principal_axes"
+              x_axis_definition = "Local horizontal axis through centroid"
+              y_axis_definition = "Local vertical axis through centroid"
+            }
+            unbraced_lengths_mm = @{ x = 3000; y = 3000 }
+            end_restraints = @{
+              x = @{ top = "restrained"; bottom = "restrained"; restraint_class_id = "CI-RESTRAINT-X" }
+              y = @{ top = "restrained"; bottom = "restrained"; restraint_class_id = "CI-RESTRAINT-Y" }
+            }
+            global_frame_stability = @{
+              review_status = "engineer_reviewed"
+              analysis_run_id = "CI-GLOBAL-FRAME-RUN-01"
+              solver_or_calculation_engine = "CI synthetic frame stability fixture"
+              version = "test-only"
+              result_reference = "CI fixture result; not engineering evidence"
+              result_sha256 = ("a" * 64)
+              source_reference = "CI fixture frame source"
+              source_sha256 = ("b" * 64)
+              reviewer_reference = "CI-only synthetic reviewer"
+              review_artifact_sha256 = ("d" * 64)
+              axis_x = @{ classification = "braced"; source_reference = "CI X stability"; source_sha256 = ("e" * 64) }
+              axis_y = @{ classification = "unbraced"; source_reference = "CI Y stability"; source_sha256 = ("f" * 64) }
+            }
+            project_code_basis = @{
+              concrete_code_profile = "uk-eurocode2-second-generation"
+              profile_selected_by_user = $true
+              national_annex_id = "NA-UK"
+              national_annex_edition = "NA to BS EN 1992-1-1:2023:2026"
+              jurisdiction = "United Kingdom"
+              standard_title = "BS EN 1992-1-1"
+              edition = "BS EN 1992-1-1:2023"
+              project_authority_reference = "CI-only synthetic authority"
+              project_specification_reference = "CI-only synthetic project specification"
+              legacy_project_justification = ""
+              code_source_reference = "CI synthetic fixture; no normative standard bytes are supplied."
+              code_source_sha256 = ("e" * 64)
+            }
+          }
+          $columnStabilityJson = ConvertTo-Json -InputObject $columnStabilityAssessment -Depth 40 -Compress
           $columnActionMessages = @(
             (@{
               jsonrpc = "2.0"; id = 60; method = "initialize"
@@ -990,21 +1041,33 @@ jobs:
             (@{
               jsonrpc = "2.0"; id = 65; method = "tools/call"
               params = @{ name = "nextai.classify_column_action_state"; arguments = @{ column_actions_json = $columnUniaxialYJson } }
+            } | ConvertTo-Json -Depth 50 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 66; method = "tools/call"
+              params = @{ name = "nextai.classify_column_stability"; arguments = @{ column_stability_json = $columnStabilityJson } }
             } | ConvertTo-Json -Depth 50 -Compress)
           )
           $columnActionOutput = $columnActionMessages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "Column action-state classifier MCP smoke exited with code $LASTEXITCODE." }
           $columnActionResponses = @($columnActionOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($columnActionResponses.Count -ne 6 -or
-              @($columnActionResponses[1..5] | Where-Object { $_.result.isError -eq $true }).Count -ne 0 -or
-              (@($columnActionResponses[1..5] | ForEach-Object { [string]$_.id }) -join ",") -ne "61,62,63,64,65") {
-            throw "Column action-state classifier did not return all five expected classified action envelopes."
+          if ($columnActionResponses.Count -ne 7 -or
+              @($columnActionResponses[1..6] | Where-Object { $_.result.isError -eq $true }).Count -ne 0 -or
+              (@($columnActionResponses[1..6] | ForEach-Object { [string]$_.id }) -join ",") -ne "61,62,63,64,65,66") {
+            throw "Column action/stability classifiers did not return all expected typed envelopes."
           }
           $biaxialColumn = $columnActionResponses[1].result.structuredContent
           $separateAxisColumn = $columnActionResponses[2].result.structuredContent
           $axialOnlyColumn = $columnActionResponses[3].result.structuredContent
           $uniaxialXColumn = $columnActionResponses[4].result.structuredContent
           $uniaxialYColumn = $columnActionResponses[5].result.structuredContent
+          $columnStabilityResult = $columnActionResponses[6].result.structuredContent
+          if ($columnStabilityResult.status -ne "requires_verified_method_pack" -or
+              $columnStabilityResult.frame_stability_classification.x -ne "braced" -or
+              $columnStabilityResult.frame_stability_classification.y -ne "unbraced" -or
+              $columnStabilityResult.short_slender_classification_permitted -ne $false -or
+              @($columnStabilityResult.axis_assessments | Where-Object { $_.status -ne "not_calculated_no_verified_method_pack" }).Count -ne 0) {
+            throw "Column stability must preserve reviewed bracing states but block short/slender labels until an exact verified method pack exists."
+          }
           if ($biaxialColumn.status -ne "classified" -or
               $biaxialColumn.action_classification -ne "biaxial" -or
               $biaxialColumn.biaxial_interaction_required -ne $true -or
