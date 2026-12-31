@@ -885,3 +885,45 @@ No 30k training, GPU quota consumption, structural design approval or native str
 6. Obtain the exact candidate dataset's independent Kaggle preflight PASS before any explicitly authorised launch.
 
 No training was submitted, no GPU hours were consumed by this work, no numerical structural calculation was generated, and no native structural reinforcement drawing was executed or accepted.
+
+
+## Addendum — 31 December 2026, 30k candidate SFT and 6k preflight boundary repair
+
+### Exact implementation checkpoint
+- Branch: `nextai-phase3-action-planning-20261228`; PR #25 remains open and draft.
+- Latest implementation commit at this addendum: `28b1e6731436028d6e4c696cd7caaf8d7d1e28de`.
+- The earlier handoff list saying the 30k dataset validator and all-family SFT builder were not implemented is stale. They now exist:
+  - `validate_phase3_30000_candidate_dataset.py` with a dedicated candidate record schema, manifest schema, source-rights/review checks, reference-group host pairing and split isolation, family-specific topology/system/structural checks, code-basis checks, and immutable manifest verification.
+  - `prepare_phase3_30000_candidate_sft.py` with a separate multimodal SFT conversion for all eleven task families, preservation of reference drawing images and host UI observations, and a separate immutable SFT manifest. It revalidates the complete source manifest before conversion.
+  - Tests: `test_phase3_30000_candidate_dataset.py` and `test_phase3_30000_candidate_sft.py`.
+- This is implementation, not a populated corpus. The 15,000 reviewed records and 3,915 groups are still not assembled; no full candidate dataset/SFT PASS receipt exists.
+
+### Latest CI failures inspected and code changes made
+- Planning run on `8baae4af53a5d9b58cf20b505c7dc61f03802a41`: https://github.com/28royalpapi/Next3D/actions/runs/52901155036 — **failure** in the SFT test group. The 19 candidate-dataset tests passed. The SFT test group had two fixture errors:
+  1. structural-detail prompt fixture only supplied a request ID, while the prompt builder correctly requires the full v3 structural request context;
+  2. one manifest-precondition test placed its output directory inside the source directory, so the builder correctly rejected overlapping paths before reaching the missing-manifest assertion.
+- Fixed the structural-detail fixture to carry the required project, source, slab, roof, code, load, site and provider context; corrected the source/output test paths to be disjoint.
+- Added `_validate_sft_row_safety` and tests so every serialized SFT row must have structural request/detail flags matching its family. Structural requests must stay unsubmitted and consent-not-granted with no calculation results/actions; structural-detail rows must retain the user-authorised receipt, external result, independent-review status and proposal-only execution boundary. Non-structural families cannot carry structural result/receipt/plan artifacts.
+- Follow-up commits: `6de976cbc637bfa3ae86ceb289db58be32a2dd2c`, `cb48c9ddc6225f01540c802f805b6099db0e48c0`, `5ff3f9036817ce7a970696c84498203be66b1da9`.
+
+### Kaggle preflight pin correction
+- The no-submit 6k Kaggle preflight on head `8baae4a...`: https://github.com/28royalpapi/Next3D/actions/runs/52901164650 — **failure before Kaggle authentication/dataset inspection**.
+- Exact cause from the job log: `PINNED_PHASE3_SOURCE_FILE_CHANGED: training/nextai/operator_phase3/phase3_training_30000_candidate.v1.json`. The active 6k notebook pins an older immutable source commit; the newly added 30k candidate is not an input to that 6k notebook and must not be compared as if it were part of the older pinned snapshot.
+- Removed only the 30k candidate JSON and its candidate-contract validator from the 6k notebook's immutable source-file comparison. The 6k notebook's own training code, 6k budget, source/adapter lineage, and required pinned files remain checked. The separate 30k candidate contract and dataset/SFT validators remain separate gates; this is not a training-budget relaxation.
+- Workflow change commit: `28b1e6731436028d6e4c696cd7caaf8d7d1e28de`.
+- Re-run the no-submit preflight and inspect its receipt. Until the private dataset lookup and full manifest check pass, Kaggle remains blocked and no training may be submitted.
+
+### Native/Windows evidence at the prior exact head
+- On head `8baae4a...`, typed host-action handoff + FreeCAD adapter syntax job passed: https://github.com/28royalpapi/Next3D/actions/runs/52901164663/job/163776326588.
+- Windows NextAI desktop + AutoCAD/Revit compilation was cancelled before compilation completed: https://github.com/28royalpapi/Next3D/actions/runs/52901164663/job/163776326274. Do not report Windows/native compilation as green from this run.
+- Read-only UI capture contract passed on Windows and Ubuntu; the buildingSMART Duplex four-model audit passed; source audits and other native jobs were queued/in progress. These do not constitute installed-host GUI acceptance.
+- No live BIMCraft reinforcement/rebar execution or native structural drawing receipt is claimed. `StructuralDesignContract.PrepareNativeDrawingIntent` still returns a proposal with `native_mutation_permitted=false`; exact live host tools and real native read-back remain required.
+
+### Current next gates
+1. Confirm the rerun planning-supervision workflow passes after the SFT fixture and row-safety fixes.
+2. Confirm the rerun 6k Kaggle preflight proceeds beyond the stale-candidate pin check; read its actual private dataset and manifest receipt. Do not push a kernel or start training.
+3. Re-run Windows desktop/MCP and AutoCAD/Revit compilation to replace the cancelled job with an actual result.
+4. Continue host-specific structural detailing from exact live tool schemas, beginning with BIMCraft command catalogue discovery and semantic rebar mapping; keep the mutation gate closed until local approval and native read-back are implemented.
+5. Keep the 30k corpus targets distinct from records actually collected. No training readiness claim until 15,000 reviewed records / 3,915 groups validate and the separate 30k SFT package verifies.
+
+No GPU quota was consumed by these code changes. No 30k training was submitted. The active 6k guard remains unchanged.
