@@ -26,7 +26,7 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("shared_verification", cross)
         self.assertIn("local_model_responsibilities", structural)
         self.assertIn("external_model_responsibilities", structural)
-        self.assertIn("profiles", codes)
+        self.assertIn("supported_disciplines", codes)
         self.assertIn("contracts", native)
 
     def test_mcp_resource_is_independent_of_model_weights_and_exposed_to_any_reasoner(self):
