@@ -243,5 +243,46 @@ class MultiStoreyMEPTests(unittest.TestCase):
             )
 
 
+    def test_integrates_explicit_vertical_riser_proposal_into_multistorey_package(self):
+        stack, plans, approvals, briefs = self.inputs()
+        riser = {
+            "route_id": "R-PL-01",
+            "service": "plumbing",
+            "system_id": "soil-stack-01",
+            "shaft_id": "bathroom-shaft-01",
+            "from_level_id": "ground",
+            "to_level_id": "first",
+            "start_point_mm": [5000, 6000, 0],
+            "end_point_mm": [5000, 6000, 4200],
+            "source_reference": "approved architectural shaft GA-01",
+        }
+        result = generate_multistorey_mep_auto_layout(
+            stack, architectural_plans_by_level=plans,
+            architectural_approvals_by_level=approvals,
+            requested_services=["plumbing"], briefs_by_level=briefs,
+            riser_routes=[riser],
+        )
+        self.assertEqual(result["riser_coordination"]["status"], "geometry_continuity_verified")
+        self.assertEqual(result["riser_coordination"]["route_count"], 1)
+        self.assertFalse(result["riser_coordination"]["engineering_design_performed"])
+
+    def test_rejects_invalid_riser_instead_of_silently_ignoring_it(self):
+        stack, plans, approvals, briefs = self.inputs()
+        riser = {
+            "route_id": "R-PL-01", "service": "plumbing",
+            "system_id": "soil-stack-01", "shaft_id": "bathroom-shaft-01",
+            "from_level_id": "ground", "to_level_id": "first",
+            "start_point_mm": [5000, 6000, 0],
+            "end_point_mm": [5100, 6000, 4200],
+            "source_reference": "approved architectural shaft GA-01",
+        }
+        with self.assertRaisesRegex(MultiStoreyMEPError, "not vertically aligned"):
+            generate_multistorey_mep_auto_layout(
+                stack, architectural_plans_by_level=plans,
+                architectural_approvals_by_level=approvals,
+                requested_services=["plumbing"], briefs_by_level=briefs,
+                riser_routes=[riser],
+            )
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
