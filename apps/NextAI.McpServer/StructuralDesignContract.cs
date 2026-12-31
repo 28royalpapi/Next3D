@@ -589,6 +589,264 @@ internal static class StructuralDesignContract
     }
 
     /// <summary>
+    /// Separates source-reviewed global bracing state from code-bound short/slender
+    /// classification. No structural stability state is inferred from an architectural
+    /// drawing. Slenderness is computed only with a verified exact-edition method pack.
+    /// </summary>
+    public static object ClassifyColumnStability(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        var errors = new List<string>();
+        if (Text(root, "schema_version") != "nextai.column-stability-assessment.v1")
+            errors.Add("schema_version must be nextai.column-stability-assessment.v1.");
+
+        string memberId = Text(root, "member_id");
+        string nativeElementId = Text(root, "native_element_id");
+        string levelId = Text(root, "level_id");
+        foreach (var pair in new[] { ("member_id", memberId), ("native_element_id", nativeElementId), ("level_id", levelId) })
+            if (string.IsNullOrWhiteSpace(pair.Item2)) errors.Add(pair.Item1 + " is required.");
+
+        var source = Child(root, "source_evidence");
+        if (!IsHash(Text(source, "drawing_sha256")))
+            errors.Add("source_evidence.drawing_sha256 must be a lowercase SHA-256.");
+        if (Text(source, "native_element_id") != nativeElementId)
+            errors.Add("source_evidence.native_element_id must match the requested native column.");
+        foreach (var key in new[] { "sheet_id", "location" })
+            if (string.IsNullOrWhiteSpace(Text(source, key)))
+                errors.Add("source_evidence." + key + " is required.");
+
+        var basis = Child(root, "project_code_basis");
+        errors.AddRange(EngineeringPlaybookCatalog.ValidateStructuralCodeBasis(basis));
+        if (Child(basis, "profile_selected_by_user").ValueKind != JsonValueKind.True)
+            errors.Add("The exact project code edition must be selected by the user/authority.");
+        string profileId = Text(basis, "concrete_code_profile");
+        string edition = Text(basis, "edition");
+        string annexId = Text(basis, "national_annex_id");
+        string annexEdition = Text(basis, "national_annex_edition");
+
+        var section = Child(root, "section");
+        if (Text(section, "shape") != "rectangular")
+            errors.Add("Column stability v1 requires source-confirmed rectangular section geometry.");
+        bool hasWidth = Number(section, "width_mm", out double width) && width > 0;
+        bool hasDepth = Number(section, "depth_mm", out double depth) && depth > 0;
+        if (!hasWidth || !hasDepth)
+            errors.Add("Positive source-measured section.width_mm and section.depth_mm are required.");
+        var axes = Child(root, "axis_convention");
+        if (Text(axes, "coordinate_system") != "member_local_principal_axes" ||
+            string.IsNullOrWhiteSpace(Text(axes, "x_axis_definition")) ||
+            string.IsNullOrWhiteSpace(Text(axes, "y_axis_definition")))
+            errors.Add("axis_convention must explicitly define the column's local principal X and Y axes.");
+
+        var lengths = Child(root, "unbraced_lengths_mm");
+        bool hasLengthX = Number(lengths, "x", out double unbracedX) && unbracedX > 0;
+        bool hasLengthY = Number(lengths, "y", out double unbracedY) && unbracedY > 0;
+        if (!hasLengthX || !hasLengthY)
+            errors.Add("Positive source-backed unbraced_lengths_mm.x and .y are required.");
+
+        var restraints = Child(root, "end_restraints");
+        foreach (var axis in new[] { "x", "y" })
+        {
+            var end = Child(restraints, axis);
+            if (string.IsNullOrWhiteSpace(Text(end, "top")) ||
+                string.IsNullOrWhiteSpace(Text(end, "bottom")) ||
+                string.IsNullOrWhiteSpace(Text(end, "restraint_class_id")))
+                errors.Add("end_restraints." + axis + " requires top, bottom and method-mappable restraint_class_id.");
+        }
+
+        var frame = Child(root, "global_frame_stability");
+        string globalReview = Text(frame, "review_status");
+        if (globalReview != "engineer_reviewed")
+            errors.Add("braced/unbraced classification requires an engineer-reviewed global frame stability analysis.");
+        foreach (var key in new[] { "analysis_run_id", "solver_or_calculation_engine", "version", "result_reference", "reviewer_reference" })
+            if (string.IsNullOrWhiteSpace(Text(frame, key)))
+                errors.Add("global_frame_stability." + key + " is required.");
+        foreach (var key in new[] { "result_sha256", "source_sha256", "review_artifact_sha256" })
+            if (!IsHash(Text(frame, key)))
+                errors.Add("global_frame_stability." + key + " must be a lowercase SHA-256.");
+        var frameX = Child(frame, "axis_x");
+        var frameY = Child(frame, "axis_y");
+        string braceX = Text(frameX, "classification");
+        string braceY = Text(frameY, "classification");
+        if (braceX is not ("braced" or "unbraced") || braceY is not ("braced" or "unbraced"))
+            errors.Add("global_frame_stability must provide separate braced/unbraced classifications for both principal axes.");
+        foreach (var axis in new[] { ("x", frameX), ("y", frameY) })
+        {
+            if (string.IsNullOrWhiteSpace(Text(axis.Item2, "source_reference")) ||
+                !IsHash(Text(axis.Item2, "source_sha256")))
+                errors.Add("global_frame_stability.axis_" + axis.Item1 + " requires source_reference and source_sha256.");
+        }
+
+        if (errors.Count > 0)
+            return new
+            {
+                schema_version = "nextai.column-stability-assessment-result.v1",
+                status = "requires_clarification",
+                member_id = memberId,
+                native_element_id = nativeElementId,
+                errors,
+                short_slender_classification_permitted = false,
+                code_verified_calculation_permitted = false,
+                native_mutation_permitted = false
+            };
+
+        object libraryResponse = EngineeringPlaybookCatalog.GetStructuralCalculationMethodLibrary(
+            profileId, edition, annexId, annexEdition, "column");
+        using JsonDocument library = JsonDocument.Parse(JsonSerializer.Serialize(libraryResponse));
+        var libraryRoot = library.RootElement;
+        var packs = Child(libraryRoot, "method_packs");
+        int packCount = packs.ValueKind == JsonValueKind.Array ? packs.GetArrayLength() : 0;
+        if (Text(libraryRoot, "status") != "verified_methods_available" || packCount == 0)
+        {
+            return new
+            {
+                schema_version = "nextai.column-stability-assessment-result.v1",
+                status = "requires_verified_method_pack",
+                member_id = memberId,
+                native_element_id = nativeElementId,
+                level_id = levelId,
+                frame_stability_classification = new { x = braceX, y = braceY },
+                axis_assessments = new[]
+                {
+                    new { axis = "x", status = "not_calculated_no_verified_method_pack" },
+                    new { axis = "y", status = "not_calculated_no_verified_method_pack" }
+                },
+                method_library_status = Text(libraryRoot, "status"),
+                verified_method_pack_count = packCount,
+                code_verified_calculation_permitted = false,
+                short_slender_classification_permitted = false,
+                independent_engineer_review_required = true,
+                native_mutation_permitted = false,
+                message = "Bracing state is reported only from the reviewed global frame analysis. Short/slender classification is blocked until a verified column method pack for the exact project code edition is admitted."
+            };
+        }
+
+        string requestedPackId = Text(root, "method_pack_id");
+        var matchingPacks = packs.EnumerateArray()
+            .Where(pack => string.IsNullOrWhiteSpace(requestedPackId) || Text(pack, "method_pack_id") == requestedPackId)
+            .ToArray();
+        if (matchingPacks.Length != 1)
+        {
+            return new
+            {
+                schema_version = "nextai.column-stability-assessment-result.v1",
+                status = "requires_method_pack_selection",
+                member_id = memberId,
+                native_element_id = nativeElementId,
+                frame_stability_classification = new { x = braceX, y = braceY },
+                available_method_pack_ids = packs.EnumerateArray().Select(pack => Text(pack, "method_pack_id")).ToArray(),
+                errors = new[] { "Select exactly one verified column method pack for the project code edition." },
+                short_slender_classification_permitted = false,
+                native_mutation_permitted = false
+            };
+        }
+
+        var selectedPack = matchingPacks[0];
+        var stabilityRules = Child(selectedPack, "column_stability_rules");
+        var factorRows = Child(stabilityRules, "effective_length_factor_table");
+        var limitRows = Child(stabilityRules, "short_column_slenderness_limits");
+        if (factorRows.ValueKind != JsonValueKind.Array || limitRows.ValueKind != JsonValueKind.Array)
+        {
+            return new
+            {
+                schema_version = "nextai.column-stability-assessment-result.v1",
+                status = "verified_pack_missing_column_stability_rules",
+                member_id = memberId,
+                native_element_id = nativeElementId,
+                method_pack_id = Text(selectedPack, "method_pack_id"),
+                short_slender_classification_permitted = false,
+                native_mutation_permitted = false
+            };
+        }
+
+        var methodRefs = new HashSet<string>(
+            Child(selectedPack, "method_references").EnumerateArray()
+                .Select(reference => Text(reference, "method_reference_id")),
+            StringComparer.Ordinal);
+        var axisResults = new List<object>();
+        foreach (var axis in new[] { "x", "y" })
+        {
+            string bracing = axis == "x" ? braceX : braceY;
+            string restraintClass = Text(Child(restraints, axis), "restraint_class_id");
+            var factorMatches = factorRows.EnumerateArray().Where(row =>
+                Text(row, "axis") == axis &&
+                Text(row, "bracing_class") == bracing &&
+                Text(row, "restraint_class_id") == restraintClass).ToArray();
+            var limitMatches = limitRows.EnumerateArray().Where(row => Text(row, "axis") == axis).ToArray();
+            if (factorMatches.Length != 1 || limitMatches.Length != 1)
+            {
+                errors.Add("The verified column method pack has no unique effective-length factor/short-column limit for axis " + axis + ", bracing " + bracing + " and restraint " + restraintClass + ".");
+                continue;
+            }
+            var factorRow = factorMatches[0];
+            var limitRow = limitMatches[0];
+            string factorRef = Text(factorRow, "method_reference_id");
+            string limitRef = Text(limitRow, "method_reference_id");
+            if (!methodRefs.Contains(factorRef) || !methodRefs.Contains(limitRef))
+            {
+                errors.Add("Column stability factors and limits must resolve to exact admitted method references for axis " + axis + ".");
+                continue;
+            }
+            if (!Number(factorRow, "effective_length_factor", out double factor) || factor <= 0 ||
+                !Number(limitRow, "maximum_slenderness", out double maxSlenderness) || maxSlenderness <= 0)
+            {
+                errors.Add("Column stability factor/limit must be finite and positive for axis " + axis + ".");
+                continue;
+            }
+            double unbracedLength = axis == "x" ? unbracedX : unbracedY;
+            double radius = (axis == "x" ? depth : width) / Math.Sqrt(12.0);
+            double effectiveLength = factor * unbracedLength;
+            double slenderness = effectiveLength / radius;
+            axisResults.Add(new
+            {
+                axis,
+                bracing_class = bracing,
+                restraint_class_id = restraintClass,
+                unbraced_length_mm = unbracedLength,
+                effective_length_factor = factor,
+                effective_length_mm = effectiveLength,
+                radius_of_gyration_mm = radius,
+                slenderness_ratio = slenderness,
+                short_column_slenderness_limit = maxSlenderness,
+                short_or_slender = slenderness <= maxSlenderness ? "short" : "slender",
+                effective_length_method_reference_id = factorRef,
+                slenderness_limit_method_reference_id = limitRef
+            });
+        }
+        if (errors.Count > 0 || axisResults.Count != 2)
+            return new
+            {
+                schema_version = "nextai.column-stability-assessment-result.v1",
+                status = "requires_clarification",
+                member_id = memberId,
+                native_element_id = nativeElementId,
+                frame_stability_classification = new { x = braceX, y = braceY },
+                errors = errors.Count > 0 ? errors.ToArray() : new[] { "Both principal axes must be classified." },
+                short_slender_classification_permitted = false,
+                native_mutation_permitted = false
+            };
+
+        return new
+        {
+            schema_version = "nextai.column-stability-assessment-result.v1",
+            status = "classified",
+            member_id = memberId,
+            native_element_id = nativeElementId,
+            level_id = levelId,
+            code_profile_id = profileId,
+            code_edition = edition,
+            national_annex_id = annexId,
+            method_pack_id = Text(selectedPack, "method_pack_id"),
+            method_pack_sha256 = Hash(RawJson(selectedPack)),
+            frame_stability_classification = new { x = braceX, y = braceY },
+            axis_assessments = axisResults,
+            numerical_resistance_or_reinforcement_generated = false,
+            independent_engineer_review_required = true,
+            native_mutation_permitted = false
+        };
+    }
+
+    /// <summary>
     /// Classifies concurrent axial-force and biaxial-moment actions at each actual
     /// analysis section/station. It does not infer actions from pixels and performs
     /// no resistance, slenderness or reinforcement calculation.
