@@ -25,6 +25,16 @@ class Phase3ThirtyThousandTrainingModeTests(unittest.TestCase):
     def test_fresh_first_window_is_exactly_twenty_thousand_global_steps(self):
         self.assertEqual(validate_candidate_step_window(20000, None), "first_window_20000")
 
+    def test_timed_pilot_is_exactly_one_hundred_updates_and_counts_inside_first_window(self):
+        self.assertEqual(
+            validate_candidate_step_window(100, None, benchmark_pilot=True),
+            "benchmark_pilot_100",
+        )
+        with self.assertRaisesRegex(ValueError, "exactly 100"):
+            validate_candidate_step_window(200, None, benchmark_pilot=True)
+        with self.assertRaisesRegex(ValueError, "cannot be used when resuming"):
+            validate_candidate_step_window(100, 50, benchmark_pilot=True)
+
     def test_interrupted_first_window_resumes_to_same_global_target(self):
         self.assertEqual(validate_candidate_step_window(20000, 13700), "resume_first_window_to_20000")
 
@@ -47,6 +57,7 @@ class Phase3ThirtyThousandTrainingModeTests(unittest.TestCase):
         self.assertIn('"--phase3-30000-candidate"', self.trainer_source)
         self.assertIn('"--source-candidate-data-dir"', self.trainer_source)
         self.assertIn('"--authorize-30k-candidate-training"', self.trainer_source)
+        self.assertIn('"--candidate-throughput-pilot"', self.trainer_source)
         self.assertIn("if args.phase3_30000_candidate and not args.authorize_30k_candidate_training:", self.trainer_source)
         self.assertIn("validate_candidate_training_inputs(", self.trainer_source)
 

@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
 
 HERE = Path(__file__).resolve().parent
+NEXTAI_DIR = str(HERE.parent)
+if NEXTAI_DIR not in sys.path:
+    sys.path.insert(0, NEXTAI_DIR)
 CANDIDATE_PATH = HERE / "phase3_training_30000_candidate.v1.json"
 
 
@@ -30,8 +34,13 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def validate_candidate_step_window(max_steps: int, resume_checkpoint_step: int | None) -> str:
-    """Return the approved target window; max_steps is HF Trainer's absolute global-step target."""
+def validate_candidate_step_window(
+    max_steps: int,
+    resume_checkpoint_step: int | None,
+    *,
+    benchmark_pilot: bool = False,
+) -> str:
+    """Return a permitted target; max_steps is HF Trainer's absolute global-step target."""
     candidate = _read_json(CANDIDATE_PATH)
     total = int(candidate["model"]["planned_phase3_additional_steps"])
     first_window = int(candidate["quota_plan"]["desired_split"]["current_window_step_target"])
@@ -39,9 +48,15 @@ def validate_candidate_step_window(max_steps: int, resume_checkpoint_step: int |
     if first_window + second_window != total:
         raise ValueError("candidate quota windows do not add to the exact 30,000-step target")
     if resume_checkpoint_step is None:
+        if benchmark_pilot:
+            if max_steps != 100:
+                raise ValueError("the timed throughput pilot must target exactly 100 optimizer updates")
+            return "benchmark_pilot_100"
         if max_steps != first_window:
             raise ValueError(f"a fresh candidate run must target exactly {first_window:,} global steps")
         return "first_window_20000"
+    if benchmark_pilot:
+        raise ValueError("the timed throughput pilot cannot be used when resuming a checkpoint")
     if resume_checkpoint_step < 1:
         raise ValueError("resume checkpoint must contain a positive global_step")
     if resume_checkpoint_step < first_window:

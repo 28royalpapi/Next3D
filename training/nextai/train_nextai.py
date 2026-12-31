@@ -1639,6 +1639,8 @@ def main() -> int:
                         help="Original 15,000-record/3,915-group candidate dataset used to prepare --data-dir.")
     parser.add_argument("--authorize-30k-candidate-training", action="store_true",
                         help="Explicitly authorize this 30k candidate training process after all external launch gates have passed.")
+    parser.add_argument("--candidate-throughput-pilot", action="store_true",
+                        help="Run only the first 100 optimizer updates to measure the real multimodal T4 throughput; resume that same run to 20,000.")
     parser.add_argument("--phase2-final-receipt", type=Path,
                         help="Verified Phase 2 10,000-step Kaggle receipt required to initialize a new Phase 3 run.")
     parser.add_argument("--native-acceptance-gate", type=Path,
@@ -1697,6 +1699,10 @@ def main() -> int:
         parser.error("The 30k candidate is not authorized by dataset readiness; pass --authorize-30k-candidate-training only after every launch gate and explicit approval.")
     if not args.phase3_30000_candidate and args.authorize_30k_candidate_training:
         parser.error("--authorize-30k-candidate-training is only valid with --phase3-30000-candidate.")
+    if args.candidate_throughput_pilot and not args.phase3_30000_candidate:
+        parser.error("--candidate-throughput-pilot is only valid with --phase3-30000-candidate.")
+    if args.phase3_30000_candidate and args.max_steps == PHASE3_30000_CANDIDATE_STEPS and args.skip_evaluation:
+        parser.error("The final 30k window must run the complete held-out validation sweep.")
     if args.phase3_30000_candidate and (args.native_acceptance_gate is not None or args.multistorey_building_acceptance_gate is not None):
         parser.error("The 30k planning-supervision candidate must not claim native desktop execution acceptance.")
     if args.phase3_planning and args.native_acceptance_gate is not None:
@@ -1789,6 +1795,7 @@ def main() -> int:
             candidate_window_name = validate_candidate_step_window(
                 args.max_steps,
                 resume_checkpoint_step if args.resume_from_checkpoint is not None else None,
+                benchmark_pilot=args.candidate_throughput_pilot,
             )
         except (ImportError, ValueError) as exc:
             parser.error(f"30k candidate checkpoint window rejected: {exc}")
