@@ -360,6 +360,7 @@ def authorize_floorplan_edit(
         "host_id": preview["host_id"],
         "document_id": preview["document_id"],
         "base_revision_sha256": preview["base_revision_sha256"],
+        "before_plan_sha256": preview["before_plan_sha256"],
         "after_plan_sha256": preview["after_plan_sha256"],
         "explicit_user_approval": True,
     }
@@ -385,6 +386,10 @@ def validate_floorplan_edit_receipt(
         raise FloorPlanEditError("Native edit receipt belongs to a different document.")
     if str(receipt.get("before_revision_sha256") or "").casefold() != str(permit.get("base_revision_sha256") or "").casefold():
         raise FloorPlanEditError("Native edit receipt does not match the approved base revision.")
+    if str(receipt.get("before_plan_sha256") or "").casefold() != str(permit.get("before_plan_sha256") or "").casefold():
+        raise FloorPlanEditError("Native edit receipt does not match the exact previewed before-plan hash.")
+    if str(receipt.get("resulting_plan_sha256") or "").casefold() != str(permit.get("after_plan_sha256") or "").casefold():
+        raise FloorPlanEditError("Native edit receipt does not match the exact approved after-plan hash.")
     after_revision = str(receipt.get("after_revision_sha256") or "").casefold()
     if len(after_revision) != 64 or after_revision == str(permit.get("base_revision_sha256") or "").casefold():
         raise FloorPlanEditError("Native edit receipt must provide a new 64-character document revision hash.")

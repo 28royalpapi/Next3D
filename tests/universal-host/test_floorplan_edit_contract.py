@@ -109,12 +109,23 @@ class FloorPlanEditContractTests(unittest.TestCase):
             active_document_id=self.document_id,current_revision_sha256=self.revision)
         receipt={
             "transaction_status":"committed","transaction_id":"TX-77","document_id":self.document_id,
-            "before_revision_sha256":self.revision,"after_revision_sha256":"d"*64,
+            "before_revision_sha256":self.revision,
+            "before_plan_sha256":permit["before_plan_sha256"],
+            "resulting_plan_sha256":permit["after_plan_sha256"],
+            "after_revision_sha256":"d"*64,
             "rollback_performed":False,"native_object_ids":["Wall:11","Room:12"]
         }
         verified=validate_floorplan_edit_receipt(permit,receipt)
         self.assertEqual(verified["status"],"native_edit_committed")
         receipt["after_revision_sha256"]=self.revision
         with self.assertRaisesRegex(FloorPlanEditError,"new 64-character"):
+            validate_floorplan_edit_receipt(permit,receipt)
+        receipt["after_revision_sha256"]="d"*64
+        receipt["resulting_plan_sha256"]="e"*64
+        with self.assertRaisesRegex(FloorPlanEditError,"exact approved after-plan hash"):
+            validate_floorplan_edit_receipt(permit,receipt)
+        receipt["resulting_plan_sha256"]=permit["after_plan_sha256"]
+        receipt["before_plan_sha256"]="f"*64
+        with self.assertRaisesRegex(FloorPlanEditError,"exact previewed before-plan hash"):
             validate_floorplan_edit_receipt(permit,receipt)
 
