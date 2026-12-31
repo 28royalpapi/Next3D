@@ -11,6 +11,7 @@ on:
       - "tests/nextai/test_phase3_action_plan_dataset.py"
       - "tests/nextai/test_phase3_structural_orchestration.py"
       - "tests/nextai/test_phase3_structural_calculation_result.py"
+      - "tests/nextai/test_structural_reinforcement_selector.py"
       - "tests/nextai/test_phase3_structural_bimcraft_reinforcement_layout.py"
       - "tests/nextai/test_phase3_30000_candidate.py"
       - "tests/nextai/test_phase3_30000_candidate_contract.py"
@@ -42,6 +43,7 @@ on:
       - "tests/nextai/test_phase3_action_plan_dataset.py"
       - "tests/nextai/test_phase3_structural_orchestration.py"
       - "tests/nextai/test_phase3_structural_calculation_result.py"
+      - "tests/nextai/test_structural_reinforcement_selector.py"
       - "tests/nextai/test_phase3_structural_bimcraft_reinforcement_layout.py"
       - "tests/nextai/test_phase3_30000_candidate.py"
       - "tests/nextai/test_phase3_30000_candidate_contract.py"
@@ -118,6 +120,10 @@ jobs:
           python -m unittest discover \
             -s tests/nextai \
             -p "test_phase3_structural_calculation_result.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_structural_reinforcement_selector.py" \
             -v
           python -m unittest discover \
             -s tests/nextai \
