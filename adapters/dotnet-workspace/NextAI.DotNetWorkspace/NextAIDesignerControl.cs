@@ -736,6 +736,16 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                             "id": { "type": "string", "minLength": 1, "maxLength": 100 },
                             "name": { "type": "string", "minLength": 1, "maxLength": 100 },
                             "space_type": { "type": "string", "minLength": 1, "maxLength": 40 },
+                            "window_exception": {
+                              "type": "object",
+                              "properties": {
+                                "explicit_user_approval": { "const": true },
+                                "reason": { "type": "string", "minLength": 8, "maxLength": 1000 },
+                                "ventilation_or_daylight_basis_reference": { "type": "string", "minLength": 3, "maxLength": 200 }
+                              },
+                              "required": ["explicit_user_approval", "reason", "ventilation_or_daylight_basis_reference"],
+                              "additionalProperties": false
+                            },
                             "adjacent_to": { "type": "array", "uniqueItems": true, "maxItems": 500, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
                             "target_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
                             "min_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
