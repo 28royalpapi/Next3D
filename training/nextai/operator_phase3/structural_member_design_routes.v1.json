@@ -82,6 +82,43 @@
         "column reinforcement cross-sections",
         "column elevation and splice details",
         "bar bending schedule"
+      ],
+      "required_result_check_categories": [
+        "axial_resistance",
+        "bending_interaction",
+        "slenderness_x",
+        "slenderness_y",
+        "second_order_effects",
+        "minimum_eccentricity",
+        "shear_resistance",
+        "longitudinal_steel",
+        "transverse_reinforcement",
+        "transverse_bar_diameter",
+        "tie_spacing_confinement",
+        "bar_clear_spacing",
+        "cover_anchorage_laps"
+      ],
+      "non_waivable_result_check_categories": [
+        "axial_resistance",
+        "slenderness_x",
+        "slenderness_y",
+        "longitudinal_steel",
+        "transverse_reinforcement",
+        "transverse_bar_diameter",
+        "tie_spacing_confinement",
+        "bar_clear_spacing",
+        "cover_anchorage_laps"
+      ],
+      "not_applicable_policy": "Only checks explicitly identified as conditional by the verified method pack may be marked not_applicable, with a source/method-based reason. Short/slender about both axes, braced/unbraced global stability evidence, axial resistance, applicable interaction, longitudinal steel, tie diameter and tie-zone spacing may not be omitted.",
+      "required_reinforcement_outputs": [
+        "required and provided longitudinal steel area with units",
+        "bar diameter selected by the user or explicitly proposed for approval",
+        "bar count and coordinates around the section",
+        "clear spacing between every adjacent longitudinal bar",
+        "tie/link diameter and closed tie/cross-tie geometry",
+        "tie-zone lengths and spacing by confinement/lap region",
+        "cover, anchorage, lap and splice details",
+        "column section, elevation and bar bending schedule"
       ]
     },
     "beam": {
@@ -145,6 +182,37 @@
         "longitudinal reinforcement elevation",
         "support and span cross-sections",
         "bar bending schedule"
+      ],
+      "required_result_check_categories": [
+        "flexural_resistance",
+        "shear_resistance",
+        "torsional_resistance",
+        "deflection_serviceability",
+        "crack_control",
+        "longitudinal_steel",
+        "shear_link_diameter",
+        "shear_link_spacing",
+        "bar_clear_spacing",
+        "cover_anchorage_laps"
+      ],
+      "non_waivable_result_check_categories": [
+        "flexural_resistance",
+        "shear_resistance",
+        "deflection_serviceability",
+        "longitudinal_steel",
+        "shear_link_diameter",
+        "shear_link_spacing",
+        "bar_clear_spacing",
+        "cover_anchorage_laps"
+      ],
+      "not_applicable_policy": "Torsion may be not_applicable only when the selected method and source-confirmed load path justify it. Flexure, shear, deflection/serviceability, longitudinal reinforcement, link diameter and link spacing must not be omitted.",
+      "required_reinforcement_outputs": [
+        "top support bars over each governing hogging zone",
+        "bottom span bars in each governing sagging zone",
+        "bar marks, diameter, quantity, start/end stations and anchorage",
+        "shear-link diameter, closed shape, spacing and zone-by-zone station limits",
+        "torsion longitudinal bars and closed links where torsion is required",
+        "bar clear-spacing checks, cover, laps, curtailment and bar bending schedule"
       ]
     },
     "slab": {
@@ -190,6 +258,26 @@
             "slab reinforcement plan",
             "slab sections",
             "slab bar schedule"
+          ],
+          "required_result_check_categories": [
+            "flexural_resistance_x",
+            "flexural_resistance_y",
+            "shear_resistance",
+            "punching_shear",
+            "deflection_serviceability",
+            "crack_control",
+            "main_reinforcement",
+            "distribution_reinforcement",
+            "bar_clear_spacing",
+            "cover_anchorage_laps"
+          ],
+          "not_applicable_policy": "Each principal direction must be explicitly designed or justified not_applicable by the selected code method and source-confirmed boundary conditions. At least one principal flexural direction must be applicable. Punching shear may only be waived where no relevant column/support perimeter exists and the reason is source-backed.",
+          "required_reinforcement_outputs": [
+            "bar diameter, quantity or spacing and required/provided steel area",
+            "face (top/bottom), direction (X/Y), zone/strip/rib and bar mark",
+            "bar extent, anchorage, laps and local support detail",
+            "bar clear spacing and cover",
+            "section/detail callouts and bar bending schedule"
           ]
         },
         "flat": {
@@ -243,6 +331,38 @@
             "punching-shear details",
             "flat-slab sections",
             "reinforcement schedule"
+          ],
+          "required_result_check_categories": [
+            "flexural_resistance_x",
+            "flexural_resistance_y",
+            "shear_resistance",
+            "punching_shear",
+            "deflection_serviceability",
+            "crack_control",
+            "main_reinforcement",
+            "distribution_reinforcement",
+            "bar_clear_spacing",
+            "cover_anchorage_laps",
+            "slab_column_integrity"
+          ],
+          "not_applicable_policy": "Each principal direction must be explicitly designed or justified not_applicable by the selected code method and source-confirmed boundary conditions. At least one principal flexural direction must be applicable. Punching shear may only be waived where no relevant column/support perimeter exists and the reason is source-backed.",
+          "required_reinforcement_outputs": [
+            "bar diameter, quantity or spacing and required/provided steel area",
+            "face (top/bottom), direction (X/Y), zone/strip/rib and bar mark",
+            "bar extent, anchorage, laps and local support detail",
+            "bar clear spacing and cover",
+            "section/detail callouts and bar bending schedule"
+          ],
+          "non_waivable_result_check_categories": [
+            "flexural_resistance_x",
+            "flexural_resistance_y",
+            "punching_shear",
+            "deflection_serviceability",
+            "main_reinforcement",
+            "distribution_reinforcement",
+            "bar_clear_spacing",
+            "cover_anchorage_laps",
+            "slab_column_integrity"
           ]
         },
         "waffle": {
@@ -295,6 +415,32 @@
             "topping/rib sections",
             "support solid-zone details",
             "reinforcement plans and bar schedule"
+          ],
+          "required_result_check_categories": [
+            "flexural_resistance_x",
+            "flexural_resistance_y",
+            "shear_resistance",
+            "punching_shear",
+            "deflection_serviceability",
+            "crack_control",
+            "main_reinforcement",
+            "distribution_reinforcement",
+            "bar_clear_spacing",
+            "cover_anchorage_laps",
+            "topping_flexure",
+            "rib_flexure_x",
+            "rib_flexure_y",
+            "rib_shear_x",
+            "rib_shear_y",
+            "rib_topping_interface"
+          ],
+          "not_applicable_policy": "Each principal direction must be explicitly designed or justified not_applicable by the selected code method and source-confirmed boundary conditions. At least one principal flexural direction must be applicable. Punching shear may only be waived where no relevant column/support perimeter exists and the reason is source-backed.",
+          "required_reinforcement_outputs": [
+            "bar diameter, quantity or spacing and required/provided steel area",
+            "face (top/bottom), direction (X/Y), zone/strip/rib and bar mark",
+            "bar extent, anchorage, laps and local support detail",
+            "bar clear spacing and cover",
+            "section/detail callouts and bar bending schedule"
           ]
         },
         "ribbed": {
@@ -341,6 +487,29 @@
             "topping/rib sections",
             "support-zone details",
             "reinforcement schedule"
+          ],
+          "required_result_check_categories": [
+            "flexural_resistance_x",
+            "flexural_resistance_y",
+            "shear_resistance",
+            "punching_shear",
+            "deflection_serviceability",
+            "crack_control",
+            "main_reinforcement",
+            "distribution_reinforcement",
+            "bar_clear_spacing",
+            "cover_anchorage_laps",
+            "topping_flexure",
+            "rib_flexure_x",
+            "rib_shear_x"
+          ],
+          "not_applicable_policy": "Each principal direction must be explicitly designed or justified not_applicable by the selected code method and source-confirmed boundary conditions. At least one principal flexural direction must be applicable. Punching shear may only be waived where no relevant column/support perimeter exists and the reason is source-backed.",
+          "required_reinforcement_outputs": [
+            "bar diameter, quantity or spacing and required/provided steel area",
+            "face (top/bottom), direction (X/Y), zone/strip/rib and bar mark",
+            "bar extent, anchorage, laps and local support detail",
+            "bar clear spacing and cover",
+            "section/detail callouts and bar bending schedule"
           ]
         }
       }
