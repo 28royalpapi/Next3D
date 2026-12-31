@@ -110,6 +110,32 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
                 },
             ]))
 
+    def test_rejects_door_window_collision_described_from_opposite_sides_of_shared_wall(self):
+        # Living Room east and Kitchen west are the same physical partition.
+        # Room-local offsets overlap even though the room IDs differ.
+        with self.assertRaisesRegex(FloorPlanError, "same physical wall"):
+            validate_floor_plan(self.plan([
+                {
+                    "id": "living-door",
+                    "kind": "door",
+                    "room_id": "living",
+                    "wall": "east",
+                    "offset_mm": 1000,
+                    "width_mm": 1000,
+                    "height_mm": 2100,
+                },
+                {
+                    "id": "kitchen-window",
+                    "kind": "window",
+                    "room_id": "kitchen",
+                    "wall": "west",
+                    "offset_mm": 1500,
+                    "width_mm": 1200,
+                    "height_mm": 1200,
+                    "sill_height_mm": 900,
+                },
+            ]))
+
     def test_requires_window_sill_height_and_explicit_opening_height(self):
         with self.assertRaisesRegex(FloorPlanError, "sill_height_mm is required"):
             validate_floor_plan(self.plan([{
