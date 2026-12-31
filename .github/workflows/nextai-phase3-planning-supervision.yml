@@ -22,6 +22,12 @@ on:
       - "tests/nextai/test_phase3_structural_native_drawing_plan.py"
       - "tests/nextai/test_phase3_cross_discipline_drawing_curriculum.py"
       - "tests/nextai/test_phase3_amatect_plan_extraction.py"
+      - "tests/nextai/test_structural_calculation_method_library.py"
+      - "tests/nextai/test_nextai_shared_engineering_playbook.py"
+      - "tests/nextai/test_area_aware_floorplan_solver.py"
+      - "tests/universal-host/test_design_intake_and_floorplan.py"
+      - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/universal-host/area_aware_floorplan_solver.py"
       - ".github/workflows/nextai-phase3-planning-supervision.yml"
   push:
     branches:
@@ -45,6 +51,12 @@ on:
       - "tests/nextai/test_phase3_structural_native_drawing_plan.py"
       - "tests/nextai/test_phase3_cross_discipline_drawing_curriculum.py"
       - "tests/nextai/test_phase3_amatect_plan_extraction.py"
+      - "tests/nextai/test_structural_calculation_method_library.py"
+      - "tests/nextai/test_nextai_shared_engineering_playbook.py"
+      - "tests/nextai/test_area_aware_floorplan_solver.py"
+      - "tests/universal-host/test_design_intake_and_floorplan.py"
+      - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/universal-host/area_aware_floorplan_solver.py"
       - ".github/workflows/nextai-phase3-planning-supervision.yml"
   workflow_dispatch:
 
@@ -82,7 +94,8 @@ jobs:
             training/nextai/operator_phase3/validate_phase3_30000_candidate_contract.py \
             training/nextai/operator_phase3/validate_phase3_30000_candidate_dataset.py \
             training/nextai/operator_phase3/prepare_phase3_30000_candidate_sft.py \
-            training/nextai/operator_phase3/extract_amatect_plans.py
+            training/nextai/operator_phase3/extract_amatect_plans.py \
+            training/nextai/operator_phase3/validate_structural_method_pack.py
       - name: Recompute byte-level hashes of approved reference PNGs
         run: |
           python training/nextai/operator_phase3/audit_approved_reference_image_hashes.py \
@@ -154,6 +167,22 @@ jobs:
           python -m unittest discover \
             -s tests/nextai \
             -p "test_phase3_multimodal_smoke_gate.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_structural_calculation_method_library.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_nextai_shared_engineering_playbook.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_area_aware_floorplan_solver.py" \
+            -v
+          python -m unittest discover \
+            -s tests/universal-host \
+            -p "test_design_intake_and_floorplan.py" \
             -v
       - name: Upload approved-reference image hash audit
         if: always()
