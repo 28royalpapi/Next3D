@@ -12,6 +12,7 @@ from typing import Any, Mapping, Sequence
 from floorplan_contract import FloorPlanError, validate_floor_plan
 from mep_auto_layout import MEPAutoLayoutError, generate_mep_auto_layout
 from mep_drawing_generator import render_mep_svg
+from mep_riser_contract import MEPRiserError, validate_mep_riser_routes
 
 
 class MultiStoreyMEPError(ValueError):
@@ -44,6 +45,7 @@ def generate_multistorey_mep_auto_layout(
     architectural_approvals_by_level: Mapping[str, bool],
     requested_services: Sequence[str],
     briefs_by_level: Mapping[str, Mapping[str, Any]],
+    riser_routes: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Generate separate proposed MEP sheets for every approved building level.
 
@@ -98,6 +100,24 @@ def generate_multistorey_mep_auto_layout(
         raise MultiStoreyMEPError("Choose one or more of electrical, mechanical or plumbing.")
     if not isinstance(building_stack.get("plot"), Mapping):
         raise MultiStoreyMEPError("The building stack is missing its plot dimensions.")
+
+    try:
+        riser_coordination = (
+            validate_mep_riser_routes(building_stack, riser_routes)
+            if riser_routes is not None
+            else {
+                "schema_version": "1.0.0",
+                "status": "no_risers_submitted",
+                "route_count": 0,
+                "routes": [],
+                "engineering_design_performed": False,
+                "clash_detection_performed": False,
+                "native_host_execution_performed": False,
+                "construction_approved": False,
+            }
+        )
+    except MEPRiserError as exc:
+        raise MultiStoreyMEPError(f"Inter-storey MEP riser proposal is invalid: {exc}") from exc
 
     sheets: list[dict[str, Any]] = []
     drawings_by_level: list[dict[str, Any]] = []
@@ -230,6 +250,7 @@ def generate_multistorey_mep_auto_layout(
         "construction_approved": False,
         "engineering_compliance_certified": False,
         "engineering_validation": "not_performed",
+        "riser_coordination": riser_coordination,
         "coordination_limits": [
             "Each drawing is a floor-local schematic and is labelled with its own level and discipline.",
             "Floor plate offsets and finished-floor elevations are retained as metadata; drawings are not silently overlaid.",
