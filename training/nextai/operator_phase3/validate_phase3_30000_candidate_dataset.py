@@ -667,6 +667,12 @@ def _read_records(root: Path) -> dict[str, list[dict[str, Any]]]:
 
 def _validate_corpus(root: Path, *, require_full_coverage: bool) -> dict[str, Any]:
     candidate = _read_json(CANDIDATE_PATH)
+    configured_hosts = candidate["data_coverage"]["reference_group_family_hosts"]
+    normalized_hosts = {family: set(hosts) for family, hosts in configured_hosts.items()}
+    if normalized_hosts != FAMILY_HOSTS:
+        _fail("candidate record validator host pairing map differs from the committed 30k candidate contract")
+    if set(candidate["data_coverage"]["family_group_targets"]["train"]) != set(FAMILY_HOSTS):
+        _fail("candidate record validator family set differs from the committed 30k family quotas")
     records_by_split = _read_records(root)
     record_ids: set[str] = set()
     group_splits: dict[str, str] = {}
