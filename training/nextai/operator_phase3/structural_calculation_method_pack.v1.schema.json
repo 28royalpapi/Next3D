@@ -739,90 +739,90 @@
           "const": "approved"
         }
       }
-    },
-    "allOf": [
-      {
-        "if": {
-          "properties": {
-            "member_family": {
-              "const": "column"
-            }
-          },
-          "required": [
-            "member_family"
-          ]
-        },
-        "then": {
-          "properties": {
-            "reinforcement_outputs": {
-              "properties": {
-                "required_column_cage_fields": {
-                  "minItems": 8,
-                  "allOf": [
-                    {
-                      "contains": {
-                        "const": "section_shape"
-                      }
-                    },
-                    {
-                      "contains": {
-                        "const": "section_width_mm"
-                      }
-                    },
-                    {
-                      "contains": {
-                        "const": "section_depth_mm"
-                      }
-                    },
-                    {
-                      "contains": {
-                        "const": "bar_positions_mm"
-                      }
-                    },
-                    {
-                      "contains": {
-                        "const": "tie_centerline_path_mm"
-                      }
-                    },
-                    {
-                      "contains": {
-                        "const": "transverse_leg_count"
-                      }
-                    },
-                    {
-                      "contains": {
-                        "const": "cross_tie_count"
-                      }
-                    },
-                    {
-                      "contains": {
-                        "const": "tie_zone_start_end_mm"
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "else": {
-          "properties": {
-            "reinforcement_outputs": {
-              "properties": {
-                "required_column_cage_fields": {
-                  "maxItems": 0
-                }
-              }
-            }
-          }
-        }
-      }
-    ]
+    }
   },
   "$defs": {
     "sha256": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "member_family": {
+            "const": "column"
+          }
+        },
+        "required": [
+          "member_family"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reinforcement_outputs": {
+            "properties": {
+              "required_column_cage_fields": {
+                "minItems": 8,
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "section_shape"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "const": "section_width_mm"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "const": "section_depth_mm"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "const": "bar_positions_mm"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "const": "tie_centerline_path_mm"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "const": "transverse_leg_count"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "const": "cross_tie_count"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "const": "tie_zone_start_end_mm"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reinforcement_outputs": {
+            "properties": {
+              "required_column_cage_fields": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
