@@ -180,12 +180,14 @@ def _validate_action_targets(record: dict[str, Any], tool_index: dict[str, dict[
     rid = record["record_id"]
     actions = record["proposed_actions"]
     disposition = record["planning_disposition"]
+    if disposition["mutation_permitted"] is not False:
+        _fail(f"{rid}: planning-supervision records must never authorize native mutation")
     if actions:
-        if disposition["status"] != "actions_proposed" or disposition["mutation_permitted"] is not True:
-            _fail(f"{rid}: non-empty proposed_actions require actions_proposed and mutation_permitted=true")
+        if disposition["status"] != "actions_proposed":
+            _fail(f"{rid}: non-empty proposed_actions require actions_proposed disposition")
     else:
-        if disposition["status"] != "requires_clarification" or disposition["mutation_permitted"] is not False:
-            _fail(f"{rid}: empty proposed_actions require requires_clarification and mutation_permitted=false")
+        if disposition["status"] != "requires_clarification":
+            _fail(f"{rid}: empty proposed_actions require requires_clarification disposition")
         if not record["interpretation"]["unknowns"] or not disposition["clarification_questions"]:
             _fail(f"{rid}: clarification-only record must state unknowns and specific questions")
         return
