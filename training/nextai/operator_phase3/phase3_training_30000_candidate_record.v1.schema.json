@@ -24,7 +24,8 @@
     "proposed_actions",
     "verification_plan",
     "review",
-    "family_payload"
+    "family_payload",
+    "source_rights"
   ],
   "properties": {
     "schema_version": {
@@ -482,7 +483,8 @@
       "required": [
         "status",
         "reviewer",
-        "reviewed_at"
+        "reviewed_at",
+        "review_artifact_sha256"
       ],
       "properties": {
         "status": {
@@ -569,6 +571,60 @@
         },
         "source_type": {
           "const": "native_application_state_snapshot"
+        }
+      }
+    },
+    "source_rights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_reference",
+        "license_name",
+        "terms_reference",
+        "source_sha256",
+        "training_use_authorized",
+        "authorization_evidence_sha256",
+        "reviewed_by",
+        "reviewed_at",
+        "conditions"
+      ],
+      "properties": {
+        "source_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "terms_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "training_use_authorized": {
+          "const": true
+        },
+        "authorization_evidence_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "reviewed_by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     }
