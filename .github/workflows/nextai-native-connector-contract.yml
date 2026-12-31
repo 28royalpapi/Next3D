@@ -849,6 +849,7 @@ jobs:
             "nextai.get_engineering_playbook",
             "nextai.structural_workflow_contract",
             "nextai.get_structural_member_design_route",
+            "nextai.get_structural_calculation_method_library",
             "nextai.classify_slab_panel_behaviour",
             "nextai.validate_structural_design_brief",
             "nextai.validate_structural_calculation_candidate",
@@ -858,7 +859,7 @@ jobs:
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 29 -or $missingTools.Count -gt 0) {
+          if ($tools.Count -ne 30 -or $missingTools.Count -gt 0) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
           }
 
