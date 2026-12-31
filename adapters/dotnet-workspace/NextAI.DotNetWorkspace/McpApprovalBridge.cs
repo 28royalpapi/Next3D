@@ -335,13 +335,15 @@ public static class McpApprovalBridge
         int rooms = afterPlan.RootElement.GetProperty("rooms").GetArrayLength();
         int openings = afterPlan.RootElement.TryGetProperty("openings", out JsonElement openingList) &&
             openingList.ValueKind == JsonValueKind.Array ? openingList.GetArrayLength() : 0;
+        string roomDiffText = BuildFloorPlanRoomDiff(sourcePlan.RootElement, afterPlan.RootElement);
         string reviewText =
             "SOURCE RECEIPT: " + targetRequestId + "\n" +
             "PREVIEW ID: " + previewId + "\n" +
             "FLOOR PLATE: " + width.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
             " × " + depth.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " mm\n" +
-            "ROOMS: " + rooms.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" +
-            "OPENINGS: " + openings.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" +
+            "ROOMS AFTER EDIT: " + rooms.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" +
+            "OPENINGS AFTER EDIT: " + openings.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n\n" +
+            "ROOM-LEVEL CHANGE SUMMARY:\n" + roomDiffText + "\n\n" +
             "BEFORE PLAN SHA-256: " + beforePlanHash + "\n" +
             "AFTER PLAN SHA-256: " + afterPlanHash;
 
@@ -352,6 +354,139 @@ public static class McpApprovalBridge
             ReviewText = reviewText
         };
     }
+
+    private static string BuildFloorPlanRoomDiff(JsonElement beforePlan, JsonElement afterPlan)
+    {
+        if (!beforePlan.TryGetProperty("rooms", out JsonElement beforeRooms) ||
+            beforeRooms.ValueKind != JsonValueKind.Array ||
+            !afterPlan.TryGetProperty("rooms", out JsonElement afterRooms) ||
+            afterRooms.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Both approved floor-plan versions must contain room arrays.");
+
+        var beforeById = beforeRooms.EnumerateArray().ToDictionary(
+            room => RequiredString(room, "id"), room => room, StringComparer.Ordinal);
+        var afterById = afterRooms.EnumerateArray().ToDictionary(
+            room => RequiredString(room, "id"), room => room, StringComparer.Ordinal);
+        var changes = new List<string>();
+        int added = 0, removed = 0, updated = 0;
+
+        foreach (JsonElement room in afterRooms.EnumerateArray())
+        {
+            string id = RequiredString(room, "id");
+            string name = OptionalString(room, "name");
+            string displayName = string.IsNullOrWhiteSpace(name) ? id : name;
+            if (!beforeById.TryGetValue(id, out JsonElement previous))
+            {
+                added++;
+                changes.Add("ADDED " + displayName + " [" + id + "] — " + DescribeRoomRect(room));
+                continue;
+            }
+
+            var details = new List<string>();
+            string oldName = OptionalString(previous, "name");
+            if (!string.Equals(oldName, name, StringComparison.Ordinal))
+                details.Add("name " + Quote(oldName) + " → " + Quote(name));
+            string oldType = OptionalString(previous, "space_type");
+            string newType = OptionalString(room, "space_type");
+            if (!string.Equals(oldType, newType, StringComparison.Ordinal))
+                details.Add("function " + Quote(oldType) + " → " + Quote(newType));
+            if (!RoomRectEquals(previous, room))
+                details.Add("bounds " + DescribeRoomRect(previous) + " → " + DescribeRoomRect(room));
+            if (!RoomOptionalNumberEquals(previous, room, "target_area_m2"))
+                details.Add("target area " + DescribeOptionalRoomNumber(previous, "target_area_m2") +
+                    " → " + DescribeOptionalRoomNumber(room, "target_area_m2"));
+            if (details.Count > 0)
+            {
+                updated++;
+                changes.Add("UPDATED " + displayName + " [" + id + "] — " + string.Join("; ", details));
+            }
+        }
+
+        foreach (JsonElement room in beforeRooms.EnumerateArray())
+        {
+            string id = RequiredString(room, "id");
+            if (!afterById.ContainsKey(id))
+            {
+                removed++;
+                string name = OptionalString(room, "name");
+                changes.Add("REMOVED " + (string.IsNullOrWhiteSpace(name) ? id : name) + " [" + id + "]");
+            }
+        }
+
+        string summary = "Added: " + added.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+            ", removed: " + removed.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+            ", updated: " + updated.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".";
+        if (changes.Count == 0)
+            return summary + "\nNo room identity, function, target-area or rectangular-bound changes detected. Opening changes are represented by the before/after opening counts above.";
+
+        const int maximumDisplayedChanges = 12;
+        string visible = string.Join("\n", changes.Take(maximumDisplayedChanges));
+        int remaining = changes.Count - maximumDisplayedChanges;
+        if (remaining > 0)
+            visible += "\n…and " + remaining.ToString(System.Globalization.CultureInfo.InvariantCulture) + " more room changes.";
+        return summary + "\n" + visible + "\nOpening changes are represented by the before/after opening counts above.";
+    }
+
+    private static bool RoomRectEquals(JsonElement first, JsonElement second)
+    {
+        if (!first.TryGetProperty("rect", out JsonElement firstRect) ||
+            firstRect.ValueKind != JsonValueKind.Object ||
+            !second.TryGetProperty("rect", out JsonElement secondRect) ||
+            secondRect.ValueKind != JsonValueKind.Object)
+            return false;
+        foreach (string property in new[] { "x_mm", "y_mm", "width_mm", "depth_mm" })
+        {
+            if (!firstRect.TryGetProperty(property, out JsonElement firstValue) ||
+                !firstValue.TryGetDouble(out double firstNumber) ||
+                !secondRect.TryGetProperty(property, out JsonElement secondValue) ||
+                !secondValue.TryGetDouble(out double secondNumber) ||
+                double.IsNaN(firstNumber) || double.IsInfinity(firstNumber) ||
+                double.IsNaN(secondNumber) || double.IsInfinity(secondNumber) ||
+                Math.Abs(firstNumber - secondNumber) > 0.001)
+                return false;
+        }
+        return true;
+    }
+
+    private static bool RoomOptionalNumberEquals(JsonElement first, JsonElement second, string property)
+    {
+        bool firstHas = first.TryGetProperty(property, out JsonElement firstValue) && firstValue.ValueKind == JsonValueKind.Number;
+        bool secondHas = second.TryGetProperty(property, out JsonElement secondValue) && secondValue.ValueKind == JsonValueKind.Number;
+        if (firstHas != secondHas) return false;
+        if (!firstHas) return true;
+        return firstValue.TryGetDouble(out double firstNumber) && secondValue.TryGetDouble(out double secondNumber) &&
+            !double.IsNaN(firstNumber) && !double.IsInfinity(firstNumber) &&
+            !double.IsNaN(secondNumber) && !double.IsInfinity(secondNumber) &&
+            Math.Abs(firstNumber - secondNumber) <= 0.001;
+    }
+
+    private static string DescribeRoomRect(JsonElement room)
+    {
+        if (!room.TryGetProperty("rect", out JsonElement rect) || rect.ValueKind != JsonValueKind.Object)
+            return "bounds unavailable";
+        string[] fields = { "x_mm", "y_mm", "width_mm", "depth_mm" };
+        var values = new List<string>();
+        foreach (string field in fields)
+        {
+            if (!rect.TryGetProperty(field, out JsonElement value) ||
+                !value.TryGetDouble(out double number) ||
+                double.IsNaN(number) || double.IsInfinity(number))
+                return "bounds unavailable";
+            values.Add(number.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return "x=" + values[0] + ", y=" + values[1] + ", w=" + values[2] + ", d=" + values[3] + " mm";
+    }
+
+    private static string DescribeOptionalRoomNumber(JsonElement room, string property)
+    {
+        if (!room.TryGetProperty(property, out JsonElement value) || value.ValueKind == JsonValueKind.Null)
+            return "not specified";
+        if (!value.TryGetDouble(out double number) || double.IsNaN(number) || double.IsInfinity(number))
+            return "invalid";
+        return number.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " m²";
+    }
+
+    private static string Quote(string value) => string.IsNullOrWhiteSpace(value) ? "(blank)" : "'" + value + "'";
 
     private static string FinalizeFloorPlanEditArguments(FloorPlanEditApprovalContext context)
     {
