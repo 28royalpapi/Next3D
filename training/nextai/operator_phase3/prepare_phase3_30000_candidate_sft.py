@@ -163,6 +163,25 @@ def _ordered_images(
     return refs, metadata
 
 
+def _nested_contracts_for_record(record: dict[str, Any]) -> dict[str, Any]:
+    registry = _read_json(NESTED_CONTRACTS_PATH)
+    family = record["task_family"]
+    selected: list[str] = []
+    if family in {"architectural_building", "architectural_edit_building"}:
+        selected = ["single_floor_plan", "multi_storey_building"]
+    elif family == "coordinated_mep_building":
+        selected = ["single_floor_plan", "multi_storey_building", "mep_drawing_scope"]
+    elif family == "integrated_operator_planning":
+        selected = ["single_floor_plan", "multi_storey_building", "mep_drawing_scope"]
+    elif family == "mechanical_component_assembly":
+        selected = ["controlled_mechanical_part_seed"]
+    return {
+        "registry_schema_version": registry["schema_version"],
+        "registry_sha256": sha256_file(NESTED_CONTRACTS_PATH),
+        "contracts": {key: registry["contracts"][key] for key in selected},
+    }
+
+
 def build_candidate_prompt(record: dict[str, Any]) -> str:
     family = record["task_family"]
     host = record["host"]
@@ -191,6 +210,8 @@ def build_candidate_prompt(record: dict[str, Any]) -> str:
         })
     catalogue = record["host_capability_catalogue"]
     rights = record["source_rights"]
+    nested = _nested_contracts_for_record(record)
+    code_registry = _read_json(CODE_PROFILE_REGISTRY_PATH)
     blocks = [
         "You are NextAI, the native CAD/BIM engineering operator's planning system.",
         "This is a multimodal Phase 3 planning-supervision example, not an execution trace. You must not claim that a native operation ran, create invented object IDs, fabricate an application receipt, or treat a proposal as saved geometry.",
@@ -215,6 +236,10 @@ def build_candidate_prompt(record: dict[str, Any]) -> str:
         json.dumps(record["family_payload"], ensure_ascii=False, indent=2),
         "Project-selected discipline code basis. Do not substitute a remembered or universal code edition:",
         json.dumps(record.get("discipline_code_basis"), ensure_ascii=False, indent=2),
+        "Code-profile registry rules and jurisdiction/discipline scope:",
+        json.dumps(code_registry, ensure_ascii=False, indent=2),
+        "Relevant nested native drawing/MEP/mechanical-part contracts and host-specific limits:",
+        json.dumps(nested, ensure_ascii=False, indent=2),
         "Source-use provenance (already reviewed for this record; do not infer additional usage rights):",
         json.dumps({
             "source_reference": rights["source_reference"],
@@ -381,6 +406,9 @@ def prepare_candidate_sft(source_root: Path, output_root: Path) -> dict[str, Any
                     "images": images,
                     "image_roles": [item["role"] for item in image_metadata],
                     "image_metadata": image_metadata,
+                    "nested_contracts": _nested_contracts_for_record(record),
+                    "nested_contract_registry_sha256": sha256_file(NESTED_CONTRACTS_PATH),
+                    "engineering_code_profile_registry_sha256": sha256_file(CODE_PROFILE_REGISTRY_PATH),
                     "messages": [
                         {
                             "role": "system",
@@ -434,6 +462,8 @@ def prepare_candidate_sft(source_root: Path, output_root: Path) -> dict[str, Any
         "source_candidate_manifest_sha256": source_manifest_sha,
         "candidate_contract_sha256": sha256_file(CANDIDATE_PATH),
         "candidate_record_schema_sha256": sha256_file(SOURCE_RECORD_SCHEMA),
+        "nested_contract_registry_sha256": sha256_file(NESTED_CONTRACTS_PATH),
+        "engineering_code_profile_registry_sha256": sha256_file(CODE_PROFILE_REGISTRY_PATH),
         "sft_builder_sha256": sha256_file(Path(__file__)),
         "source_split_sha256": source_split_hashes,
         "split_sha256": {split: artifact_info[split]["sha256"] for split in SPLITS},
