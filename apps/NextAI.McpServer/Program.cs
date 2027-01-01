@@ -425,6 +425,51 @@ internal static class Program
             },
             new
             {
+                name = "nextai.publish_architectural_workspace_model_v2",
+                title = "Build and publish a validated building model into the Next3D workspace",
+                description =
+                    "Validate and publish the supplied v2 building model into Next3D's own local architectural workspace. Creates a hash-pinned project revision and a semantic scene index for the internal renderer. This operation does not call AutoCAD, Revit, FreeCAD or BIMCraft, does not export a file, and does not certify code compliance or professional approval. Every published revision remains a review candidate with native_application_commands_used=false.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        building_model_json = new { type = "string", minLength = 2, maxLength = 16777216 }
+                    },
+                    required = new[] { "building_model_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.get_architectural_workspace_project",
+                title = "Load a Next3D architectural workspace project or revision",
+                description =
+                    "Read the current or selected historical revision of a Next3D-local architectural workspace project, including its original v2 semantic model, geometry validation result and internal scene index. No external application is contacted.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        project_id = new { type = "string", minLength = 1, maxLength = 80, pattern = "^[A-Za-z0-9_-]+$" },
+                        revision = new { type = "integer", minimum = 1 }
+                    },
+                    required = new[] { "project_id" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.list_architectural_workspace_projects",
+                title = "List local Next3D architectural workspace projects",
+                description = "List Next3D-local architecture projects and their current revision hashes. This does not enumerate or open external CAD/BIM documents.",
+                inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.architectural_building_model_v2_contract",
                 title = "Get the semantic architectural building model v2 contract",
                 description =
@@ -1046,6 +1091,11 @@ internal static class Program
             "nextai.compile_geometry_design" => CompileGeometryDesign(arguments),
             "nextai.validate_architectural_building_model_v2" => ArchitecturalBuildingModelV2Validator.Validate(
                 GetRequiredString(arguments, "building_model_json")),
+            "nextai.publish_architectural_workspace_model_v2" => ArchitecturalWorkspaceProjectStore.Publish(
+                GetRequiredString(arguments, "building_model_json")),
+            "nextai.get_architectural_workspace_project" => ArchitecturalWorkspaceProjectStore.GetProject(
+                GetRequiredString(arguments, "project_id"), GetInt(arguments, "revision", 0)),
+            "nextai.list_architectural_workspace_projects" => ArchitecturalWorkspaceProjectStore.ListProjects(),
             "nextai.get_architectural_space_profiles" => ArchitecturalSpaceProgramCatalog.GetCatalogue(),
             "nextai.get_architectural_space_profile" => ArchitecturalSpaceProgramCatalog.GetProfile(
                 GetRequiredString(arguments, "profile_id")),
