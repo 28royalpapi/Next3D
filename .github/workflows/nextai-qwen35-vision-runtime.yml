@@ -15,6 +15,7 @@ on:
     paths:
       - training/nextai/operator_phase3/verify_qwen35_vision_runtime.py
       - training/nextai/operator_phase3/evaluate_written_brief_to_plan.py
+      - training/nextai/operator_phase3/quantize_qwen35_phase2_adapter_int4.py
       - training/nextai/operator_phase3/phase2_final_adapter_provenance.v1.json
       - adapters/nextcad-ai/NextAI/next_ai/ui.py
       - adapters/nextcad-ai/NextAI/next_ai/tool_registry.py
@@ -72,6 +73,27 @@ jobs:
             --output written-brief-to-plan-20-case-receipt.json \
             --limit 20 \
             --max-new-tokens 6144
+      - name: Install pinned TorchAO int4 runtime
+        run: |
+          python -m pip install --disable-pip-version-check torchao==0.15.0
+      - name: Quantize, save, reload and image-test the recovered Phase 2 model
+        run: |
+          python training/nextai/operator_phase3/quantize_qwen35_phase2_adapter_int4.py \
+            --adapter-dir phase2-recovery/adapter \
+            --image training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png \
+            --output-dir artifacts/nextai-qwen35-phase2-int4-cpu \
+            --receipt qwen35-phase2-int4-package-receipt.json
+      - name: Upload INT4 model package and measured receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-qwen35-phase2-int4-cpu
+          path: |
+            qwen35-phase2-int4-package-receipt.json
+            artifacts/nextai-qwen35-phase2-int4-cpu/
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Upload image and written-brief acceptance receipts
         if: always()
         uses: actions/upload-artifact@v4
