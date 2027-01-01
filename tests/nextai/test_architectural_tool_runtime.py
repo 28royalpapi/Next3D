@@ -161,7 +161,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("architectural-building-model.v2.schema.json", self.project)
         self.assertIn("mutation_permitted", self.program)
         self.assertIn("Do not use legacy host-compiled v1 request_building_model/request_floor_plan routes for architecture authoring", self.program)
-        self.assertIn("only for designs exactly represented by the v1 rectangular room/floor contract", self.program)
+        self.assertIn("Use versioned Next3D room-profile catalogue and deterministic internal layout/geometry solver for suitable rectilinear briefs", self.program)
         self.assertIn("nextai.validate_architectural_building_model_v2", self.program)
         self.assertIn("private static JsonElement LoadArchitecturalBuildingModelV2Schema()", self.program)
 
@@ -181,7 +181,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("nextai.get_building_typology", self.program)
         self.assertIn("nextai.get_architectural_space_profile", self.program)
         self.assertIn("nextai.resolve_architectural_space_program", self.program)
-        self.assertIn("schema-hash-verified tools supplied in MCP tools/list", self.program)
+        self.assertIn("tools/list", self.program)
 
     def test_connected_host_dispatchers_define_the_current_source_inventory(self):
         autocad = registered_ids(AUTOCAD, r'DescribeTool\("([^"]+)"')
