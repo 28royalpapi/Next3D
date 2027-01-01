@@ -159,6 +159,8 @@ def build_prompt(record: dict[str, Any]) -> str:
         f"Confirmed requirements: {json.dumps(record['confirmed_requirements'], ensure_ascii=False, indent=2)}\n\n"
         "Reference image order and sheet identities (the image payloads are supplied separately in this order):\n"
         f"{json.dumps(image_index, ensure_ascii=False, indent=2)}\n\n"
+        "Typed architectural geometry labels (walls, rooms, openings, stairs, dimensions, connectivity, source evidence and confidence). Preserve unknowns; do not invent scale, dimensions or structural load-bearing status:\n"
+        f"{json.dumps(record.get('architectural_geometry', {}), ensure_ascii=False, indent=2)}\n\n"
         f"Record discipline/level: {record['discipline']} / {record['level']}\n"
         "Drawing-grounded interpretation (observations, exact dimension text and locations, room/space identity, "
         "wall/opening relationships, symbols, annotations, confidence, explicit unknowns and assumptions):\n"
@@ -224,6 +226,9 @@ def build_completion(record: dict[str, Any]) -> str:
         },
         "clarifications_required": interpretation.get("unknowns", []),
         "assumptions": interpretation.get("assumptions", []),
+        **({"architectural_geometry": record["architectural_geometry"]}
+           if record.get("task_family") == "architectural_plan_interpretation"
+           and isinstance(record.get("architectural_geometry"), dict) else {}),
         "planning_disposition": record["planning_disposition"],
         "proposed_actions": record["proposed_actions"],
         "verification_plan": record.get("verification_plan", [

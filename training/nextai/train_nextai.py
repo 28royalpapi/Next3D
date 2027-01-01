@@ -36,6 +36,7 @@ PHASE2_MIN_STAIR_REFERENCE_PLANS = int(TRAINING_PROFILE.get("min_stair_reference
 PHASE2_REQUIRED_FOOTPRINT_SHAPES = set(TRAINING_PROFILE["required_footprint_shapes"])
 
 PHASE3_PROFILE_PATH = Path(__file__).with_name("operator_phase3") / "phase3_training_budget.v1.json"
+PHASE3_ARCHITECTURE_PROFILE_PATH = Path(__file__).with_name("operator_phase3") / "architecture_operator_profile.v1.json"
 PHASE3_TRAINING_PROFILE = json.loads(PHASE3_PROFILE_PATH.read_text(encoding="utf-8"))
 PHASE3_OPERATOR_STEPS = int(PHASE3_TRAINING_PROFILE["optimizer_steps"]["planned_additional_steps"])
 PHASE3_MINIMUM_RECORDS = PHASE3_TRAINING_PROFILE["data_collection"]["minimums_for_full_6000_step_run"]
@@ -1630,9 +1631,13 @@ def main() -> int:
     parser.add_argument("--phase3", action="store_true",
                         help="Run Phase 3 from actual native-execution traces; the four-host desktop gate remains mandatory.")
     parser.add_argument("--phase3-planning", action="store_true",
-                        help="Run the separate 6,000-step reviewed drawing-to-native-action-plan supervision path.")
+                        help="Run the existing 6,000-step multi-family drawing-to-native-action-plan supervision path.")
     parser.add_argument("--source-planning-data-dir", type=Path,
-                        help="Original 6k planning_supervision dataset used to prepare the multimodal SFT --data-dir.")
+                        help="Original multi-family planning_supervision dataset used to prepare the multimodal SFT --data-dir.")
+    parser.add_argument("--phase3-architecture-only", action="store_true",
+                        help="Run the isolated 6,000-step architecture-only multimodal operator curriculum; excludes MEP, mechanical and structural tasks.")
+    parser.add_argument("--source-architecture-data-dir", type=Path,
+                        help="Original rights-approved architecture-only four-host dataset; requires its own PASS manifest.")
     parser.add_argument("--phase3-30000-candidate", action="store_true",
                         help="Run the separately validated 30,000-step candidate; requires its own corpus, SFT package and explicit launch approval.")
     parser.add_argument("--source-candidate-data-dir", type=Path,
@@ -1681,6 +1686,16 @@ def main() -> int:
     parser.add_argument("--save-merged-model", action="store_true",
                         help="Save a temporary merged 16-bit checkpoint for vision-projector Q8 export.")
     args = parser.parse_args()
+    explicit_multi_family_planning = bool(args.phase3_planning)
+    if args.phase3_architecture_only:
+        if explicit_multi_family_planning or args.source_planning_data_dir is not None:
+            parser.error("--phase3-architecture-only is a separate curriculum; do not combine it with --phase3-planning or --source-planning-data-dir.")
+        if args.source_architecture_data_dir is None:
+            parser.error("--phase3-architecture-only requires --source-architecture-data-dir.")
+        args.phase3_planning = True
+        args.source_planning_data_dir = args.source_architecture_data_dir
+    elif args.source_architecture_data_dir is not None:
+        parser.error("--source-architecture-data-dir is only valid with --phase3-architecture-only.")
     selected_phase3_modes = sum(bool(value) for value in (
         args.phase3, args.phase3_planning, args.phase3_30000_candidate
     ))
@@ -1717,9 +1732,11 @@ def main() -> int:
     phase2_manifest_sha256 = None
     phase3_manifest = None
     phase3_manifest_sha256 = None
-    phase3_profile_sha256 = hashlib.sha256(
-        (PHASE3_30000_CANDIDATE_PATH if args.phase3_30000_candidate else PHASE3_PROFILE_PATH).read_bytes()
-    ).hexdigest()
+    selected_phase3_profile = (
+        PHASE3_30000_CANDIDATE_PATH if args.phase3_30000_candidate
+        else (PHASE3_ARCHITECTURE_PROFILE_PATH if args.phase3_architecture_only else PHASE3_PROFILE_PATH)
+    )
+    phase3_profile_sha256 = hashlib.sha256(selected_phase3_profile.read_bytes()).hexdigest()
     phase2_final_receipt = None
     phase2_final_receipt_sha256 = None
     phase2_final_steps_completed = None
@@ -1779,7 +1796,9 @@ def main() -> int:
     )
     is_phase3_planning_resume = bool(
         resume_previous_config
-        and resume_previous_config.get("phase") == "operator_phase3_planning"
+        and resume_previous_config.get("phase") in {
+            "operator_phase3_planning", "operator_phase3_architecture_only"
+        }
     )
     is_phase3_30000_candidate_resume = bool(
         resume_previous_config
@@ -1867,11 +1886,19 @@ def main() -> int:
                 phase3_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
                 phase3_manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
                 if args.phase3_planning:
+                    if args.phase3_architecture_only:
+                        from operator_phase3.architecture_operator_dataset import validate_architecture_operator_dataset
+                        validate_architecture_operator_dataset(
+                            args.source_architecture_data_dir,
+                            require_full_training_coverage=True,
+                            require_passing_manifest=True,
+                        )
                     validate_operator_phase3_planning_manifest(
                         phase3_manifest,
                         data_dir=args.data_dir,
                         source_data_dir=args.source_planning_data_dir,
                         max_steps=args.max_steps,
+                        enforce_full_training_coverage=not args.phase3_architecture_only,
                     )
                 else:
                     validate_operator_phase3_manifest(
@@ -2181,11 +2208,13 @@ def main() -> int:
     is_phase2_run = (not is_phase3_run) and (args.initial_adapter is not None or is_phase2_resume)
     phase3_phase_name = (
         "operator_phase3_30000_candidate" if args.phase3_30000_candidate
-        else ("operator_phase3_planning" if args.phase3_planning else "operator_phase3")
+        else ("operator_phase3_architecture_only" if args.phase3_architecture_only
+              else ("operator_phase3_planning" if args.phase3_planning else "operator_phase3"))
     )
     phase3_training_mode_name = (
         "candidate_30000_planning_supervision" if args.phase3_30000_candidate
-        else ("planning_supervision" if args.phase3_planning else ("native_execution_trace" if args.phase3 else None))
+        else ("architecture_only_planning_supervision" if args.phase3_architecture_only
+              else ("planning_supervision" if args.phase3_planning else ("native_execution_trace" if args.phase3 else None)))
     )
     phase3_resume = is_phase3_resume or is_phase3_planning_resume or is_phase3_30000_candidate_resume
     candidate_resume_smoke = (

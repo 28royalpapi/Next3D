@@ -1,0 +1,108 @@
+{
+  "schema_version": "nextai.phase3.architecture-operator-profile.v1",
+  "phase": "operator_phase3_architecture_only",
+  "status": "TARGET_PROFILE_DATASET_NOT_YET_ASSEMBLED",
+  "purpose": "Train NextAI exclusively on architectural drawing interpretation, raster-to-vector semantic reconstruction, and host-specific architectural action planning. Excludes MEP, mechanical part design, and structural design.",
+  "model": {
+    "base_model": "Qwen/Qwen3.5-0.8B",
+    "multimodal_image_input_required": true,
+    "vision_projector_required": true,
+    "initialization": "receipt-verified Phase 2 final adapter only",
+    "additional_optimizer_steps": 6000,
+    "target_cumulative_optimizer_step": 22000
+  },
+  "training": {
+    "effective_batch_size": 2,
+    "planned_train_records": 2400,
+    "planned_validation_records": 300,
+    "planned_test_records": 300,
+    "train_reference_groups": 600,
+    "validation_reference_groups": 75,
+    "test_reference_groups": 75,
+    "hosts": [
+      "autocad",
+      "revit",
+      "freecad",
+      "bimcraft"
+    ],
+    "records_per_reference_group": 4,
+    "training_examples_per_step_exposure": 2,
+    "expected_train_exposures": 12000,
+    "approximate_training_passes": 5,
+    "test_split_gradient_updates": false,
+    "resumable_checkpoint_required": true
+  },
+  "evidence_class": "planning_supervision",
+  "task_family": "architectural_plan_interpretation",
+  "reference_group_family": "architectural_building",
+  "excluded_task_families": [
+    "coordinated_mep_plan_interpretation",
+    "mechanical_part_assembly_interpretation",
+    "structural_design_orchestration"
+  ],
+  "required_architectural_labels": {
+    "walls": [
+      "external_perimeter",
+      "internal_partition",
+      "structural_symbol_unknown",
+      "uncertain"
+    ],
+    "rooms": [
+      "bedroom",
+      "master_bedroom",
+      "bathroom",
+      "ensuite",
+      "kitchen",
+      "living_room",
+      "dining_room",
+      "corridor",
+      "lobby",
+      "store",
+      "utility_room",
+      "staircase",
+      "landing",
+      "other",
+      "unknown"
+    ],
+    "openings": [
+      "door",
+      "window",
+      "other_opening"
+    ],
+    "stairs": [
+      "straight",
+      "dog_leg",
+      "half_turn",
+      "spiral",
+      "other",
+      "unknown"
+    ],
+    "geometry": [
+      "coordinate_reference",
+      "wall_polylines",
+      "room_polygons",
+      "door_window_openings",
+      "stair_flights_and_landings",
+      "dimension_evidence",
+      "room_adjacency",
+      "circulation_graph",
+      "confidence_and_unknowns"
+    ]
+  },
+  "acceptance": {
+    "each_reference_group_has_exactly_one_record_per_host": true,
+    "same_source_images_requirements_and_architectural_geometry_across_hosts": true,
+    "independent_host_specific_tool_catalogues_and_action_plans": true,
+    "source_rights_must_be_explicitly_approved": true,
+    "split_by_building_and_source_project": true,
+    "duplicate_source_image_across_splits_forbidden": true,
+    "native_execution_must_not_be_claimed_by_planning_records": true
+  },
+  "readiness": {
+    "dataset_manifest_schema": "nextai.phase3.drawing-to-native-action-plan.v2",
+    "architecture_profile_schema": "nextai.phase3.architecture-operator-profile.v1",
+    "expected_dataset_status": "PASS",
+    "current_dataset_status": "BLOCKED_NO_APPROVED_COMPLETE_CORPUS",
+    "training_submission_allowed": false
+  }
+}
