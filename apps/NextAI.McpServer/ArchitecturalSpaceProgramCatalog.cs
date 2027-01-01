@@ -138,12 +138,6 @@ internal static class ArchitecturalSpaceProgramCatalog
                     profiledRoomCount++;
                 }
             }
-            /* profile resolution is complete above */
-            if (false)
-            {
-                }
-            }
-
             double area;
             string areaSource;
             if (room.TryGetProperty("target_area_m2", out JsonElement suppliedArea) &&
