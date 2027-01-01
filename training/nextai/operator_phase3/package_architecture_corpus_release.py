@@ -325,6 +325,9 @@ def main() -> int:
         if not source_path.is_file():
             fail(f"Release source file is missing: {source_path}")
     file_hashes = {arc: sha256_file(path) for path, arc in files}
+    # The human-readable release README is also a packaged file and must be
+    # covered by the independent clean-extraction SHA-256 audit.
+    file_hashes["README.md"] = hashlib.sha256(README.encode("utf-8")).hexdigest()
 
     if output.exists():
         output.unlink()
