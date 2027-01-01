@@ -38,7 +38,6 @@ internal static class ArchitecturalGovernanceCatalog
 
     public static object GetGovernance()
     {
-        using JsonDocument framework = JsonDocument.Parse("{}");
         using JsonDocument registry = LoadJson(RulebookRegistryResource);
         using JsonDocument typologies = LoadJson(TypologyCatalogueResource);
         using JsonDocument core = LoadJson(CoreRulesResource);
