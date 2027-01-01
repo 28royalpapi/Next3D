@@ -130,9 +130,11 @@ internal static class Program
                 capabilities = new { tools = new { listChanged = false } },
                 serverInfo = new { name = ServerName, version = ServerVersion },
                 instructions =
-                    "NextAI is a local-first Windows CAD/BIM operator. Use exact live host tools only. " +
-                    "For every architectural task, retrieve nextai.get_architectural_governance, the applicable nextai.get_architectural_rulebook modules, and nextai.get_building_typology for the building use. Then inspect nextai.native_capability_catalog and nextai.list_native_tools for the active host. Use only the exact live, fresh, schema-hash-verified tools supplied in MCP tools/list; never invent or substitute host commands. The live host dispatcher is authoritative; static catalogues and toolbar observations are not callable permissions. " +
-                    "Follow mandatory architectural rules as non-compensatory gates. Keep unknowns unresolved, ask for missing safety-critical inputs, and do not claim compliance from a model response or geometry preview. Use the shared building model and the host's real floor-plan/edit/stair/geometry tools; do not reduce irregular or complex designs to rectangular templates. For irregular polygons, multipolygons, holes, curved boundaries, rational NURBS or multi-wing geometry, call nextai.architectural_building_model_v2_contract, prepare the v2 semantic project representation, and call nextai.validate_architectural_building_model_v2 with that JSON. Repair every geometry/semantic FAIL before presenting the candidate. A geometry/semantic PASS is not code, life-safety or architectural-quality approval; those remain governed by applicable rulebooks and professional review. Never send v2 data to the v1 nextai.request_building_model or nextai.request_floor_plan routes. v2 native compilation is not yet accepted, so keep the design review-only and mutation_permitted=false until a supported host compiler and native acceptance path exist. This active workstream is architecture only. Do not initiate structural design/calculation/reinforcement workflows or call structural design tools unless the user explicitly opens the structural phase after architectural acceptance. " +
+                    "Next3D is its own local-first architectural design and geometry workspace. The canonical building model, walls, spaces, openings, stairs, levels, grids and 3D geometry are created and stored inside Next3D. AutoCAD, Revit, FreeCAD and BIMCraft are not the construction workspace and must not receive drawing commands in this architecture workflow. Their registered object types and modelling concepts inform Next3D's export/interoperability mappings later. " +
+                    "For every architectural task, retrieve nextai.get_architectural_governance, the applicable nextai.get_architectural_rulebook modules, nextai.get_building_typology, and the relevant nextai.get_architectural_space_profile or nextai.get_architectural_space_profiles. Resolve the room/space programme with nextai.resolve_architectural_space_program before geometric synthesis. Preserve each room's function, target square metres, soft area band, furniture/fixtures, clearances, privacy, adjacencies, openings and service requirements. Explicit user/project areas override draft room-profile recommendations. Any draft suggested area or external-access assumption must remain proposed until confirmed. " +
+                    "Follow mandatory architectural rules as non-compensatory gates. Keep unknowns unresolved and ask focused questions. Build one host-independent semantic building model with exact millimetre geometry. Use nextai.architectural_building_model_v2_contract for polygonal, curved, multi-building or complex geometry, then call nextai.validate_architectural_building_model_v2. Repair every geometry/semantic FAIL before publishing. A geometry PASS is not code, life-safety or architectural-quality approval; those remain separate rulebook and professional-review gates. " +
+                    "Publish validated candidates to nextai.publish_architectural_workspace_model_v2 and inspect them through nextai.get_architectural_workspace_project. This writes a reviewable revision into the Next3D workspace only. Do not call nextai.native_capability_catalog, nextai.list_native_tools, nextai.request_building_model, nextai.request_floor_plan or native host action tools to construct architecture. Export to CAD/BIM formats is a later, separately verified exchange stage. " +
+                    "This active workstream is architecture only. Do not initiate structural design/calculation/reinforcement workflows or structural tools until the user explicitly opens the structural phase after architectural acceptance. No Kaggle/model training is required for this architecture execution path. " +
                     "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
                     "When FreeCAD is connected, call nextai.get_native_view_snapshot to inspect the actual current viewport before and after geometry work; compare the image with measured dimensions and verified native receipts before proposing corrections. " +
                     "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview and resolve its warnings and assumptions. Use nextai.building-model-intent.v1 and nextai.inspect_building_execution_plan/request_building_model only for designs exactly represented by the v1 rectangular room/floor contract and the active host compiler. For irregular, curved or multipolygon semantic spaces, use the separate v2 contract and keep the design review-only until a v2 runtime validator and native host compiler are released. " +
@@ -372,6 +374,51 @@ internal static class Program
                         geometry_design_json = new { type = "string", minLength = 2, maxLength = 524288 }
                     },
                     required = new[] { "host", "geometry_design_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.get_architectural_space_profiles",
+                title = "Get Next3D room and space function guidelines",
+                description =
+                    "Return the versioned library of 25 draft architectural space profiles. Each profile describes its room function, suggested m² target and soft range, preferred proportions, furniture/fixtures, layout guidance, clearances, privacy, adjacency, openings, services and quality checks. Numeric areas are non-statutory Next3D design recommendations, not building-code minima, and must be confirmed or overridden for each project.",
+                inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.get_architectural_space_profile",
+                title = "Get one named Next3D space profile",
+                description =
+                    "Resolve an exact profile_id or documented alias such as master_bedroom, ensuite_bathroom, external_access_bathroom, kitchen or dining_room. Returns the profile's proposed function, m² guidance, equipment, clearance, relationship, opening and service requirements. The profile is guidance, not statutory approval.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        profile_id = new { type = "string", minLength = 1, maxLength = 100 }
+                    },
+                    required = new[] { "profile_id" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.resolve_architectural_space_program",
+                title = "Resolve and validate a building's room-by-room space programme",
+                description =
+                    "Accept a level-specific schedule of uniquely identified spaces and resolve each room against the NextAI profile library. Uses explicit user m² values first; otherwise surfaces a draft profile suggestion and returns REQUIRES_USER_CONFIRMATION. Checks profile identity, en-suite bedroom links, externally accessed bathroom confirmation, area bands and total room area. It does not place geometry, assert code compliance or authorise mutation.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        request_json = new { type = "string", minLength = 2, maxLength = 2097152 }
+                    },
+                    required = new[] { "request_json" },
                     additionalProperties = false
                 },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
@@ -999,6 +1046,11 @@ internal static class Program
             "nextai.compile_geometry_design" => CompileGeometryDesign(arguments),
             "nextai.validate_architectural_building_model_v2" => ArchitecturalBuildingModelV2Validator.Validate(
                 GetRequiredString(arguments, "building_model_json")),
+            "nextai.get_architectural_space_profiles" => ArchitecturalSpaceProgramCatalog.GetCatalogue(),
+            "nextai.get_architectural_space_profile" => ArchitecturalSpaceProgramCatalog.GetProfile(
+                GetRequiredString(arguments, "profile_id")),
+            "nextai.resolve_architectural_space_program" => ArchitecturalSpaceProgramCatalog.ResolveProgram(
+                GetRequiredString(arguments, "request_json")),
             "nextai.architectural_building_model_v2_contract" => LoadArchitecturalBuildingModelV2Schema(),
             "nextai.building_model_contract" => BuildingModelContract(),
             "nextai.get_native_view_snapshot" => throw new InvalidOperationException("Native viewport snapshots must use the MCP image content route."),
