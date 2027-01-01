@@ -31,7 +31,7 @@ class ArchitectureKagglePreflightTests(unittest.TestCase):
         finally:
             temp.cleanup()
 
-    def test_source_register_has_no_implicit_admission(self):
+    def test_source_register_only_admits_the_hash_pinned_msd_source(self):
         register = json.loads(REGISTER.read_text(encoding="utf-8"))
         admitted = [
             x for x in register["sources"]
@@ -39,7 +39,22 @@ class ArchitectureKagglePreflightTests(unittest.TestCase):
             and x.get("training_allowed") is True
             and x.get("approved_source_files")
         ]
-        self.assertEqual(admitted, [])
+        self.assertEqual([x["id"] for x in admitted], ["modified-swiss-dwellings-enriched"])
+        source = admitted[0]
+        self.assertEqual(source["revision"], "fcf10091b7f8133a984cd5eb7778d48579f87673")
+        self.assertEqual(source["approved_license_spdx"], "CC-BY-4.0")
+        self.assertEqual(len(source["approved_source_files"]), 6)
+        for item in source["approved_source_files"]:
+            self.assertEqual(item["source_project_id"], "philippds/modified-swiss-dwellings-enriched")
+            self.assertEqual(item["source_version"], source["revision"])
+            self.assertTrue(item["source_file_path"].startswith("source_files/"))
+            digest = item["source_file_sha256"]
+            self.assertEqual(len(digest), 64)
+            self.assertTrue(all(character in "0123456789abcdef" for character in digest))
+        for candidate in register["sources"]:
+            if candidate["id"] != source["id"]:
+                self.assertFalse(candidate.get("training_allowed", False), candidate["id"])
+                self.assertNotEqual(candidate.get("admission_status"), "APPROVED_FOR_TRAINING")
 
     def test_preflight_workflow_contains_no_kaggle_kernel_submission_command(self):
         workflow = (ROOT / ".github" / "workflows" / "nextai-phase3-architecture-kaggle-preflight.yml").read_text(encoding="utf-8")
