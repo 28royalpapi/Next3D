@@ -35,7 +35,7 @@ def _components(mask: np.ndarray, probability: np.ndarray) -> tuple[np.ndarray, 
         raise ValueError("Each class mask and probability map must be equal-sized 2D arrays.")
     if not np.isfinite(scores).all() or np.any(scores < 0.0) or np.any(scores > 1.0):
         raise ValueError("Probability maps must contain finite values in [0, 1].")
-    labels, count = ndimage.label(binary, structure=np.ones((3, 3), dtype=np.uint8))
+    labels, count = ndimage.label(binary, structure=ndimage.generate_binary_structure(2, 1))
     height, width = binary.shape
     rows: list[dict[str, Any]] = []
     for component_id in range(1, count + 1):
@@ -173,8 +173,8 @@ def _opening_associations(
             and len(significant) == 1
             and median_distance <= max_distance_px
         ):
-            status = "ASSIGNED_TO_PREDICTED_WALL_COMPONENT"
-            assigned_id: int | None = int(best_id)
+            status = "NEAREST_WALL_COMPONENT_CANDIDATE_NOT_VERIFIED_HOST_WALL"
+            assigned_id: int | None = None
         elif not ordered or median_distance > max_distance_px:
             status = "UNCERTAIN_NO_WALL_WITHIN_DISTANCE"
             assigned_id = None
@@ -185,6 +185,7 @@ def _opening_associations(
             **item,
             "host_wall_status": status,
             "host_wall_component_id": assigned_id,
+            "nearest_wall_component_candidate_id": int(best_id) if best_id is not None else None,
             "host_wall_association_dominant_share": round(float(dominant_share), 6),
             "median_nearest_wall_distance_px": (
                 None if not np.isfinite(median_distance) else round(median_distance, 3)
@@ -256,7 +257,7 @@ def interpret_topology(
         },
         "doors": {
             "components": door_associations,
-            "host_wall_relation": "PREDICTED_COMPONENT_PROXIMITY_ONLY; UNRESOLVED CASES REMAIN UNCERTAIN",
+            "host_wall_relation": "NEAREST_COMPONENT_CANDIDATE_ONLY; NO SOURCE OR NATIVE HOST-WALL ID IS CLAIMED",
         },
         "windows": {
             "components": window_associations,
