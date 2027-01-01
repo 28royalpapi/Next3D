@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+PROGRAM = ROOT / "apps" / "NextAI.McpServer" / "Program.cs"
+PROJECT = ROOT / "apps" / "NextAI.McpServer" / "NextAI.McpServer.csproj"
+GOVERNANCE_RUNTIME = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalGovernanceCatalog.cs"
+RULEBOOK_REGISTRY = ROOT / "architecture" / "rulebooks" / "registry.v1.json"
+CORE_RULES = ROOT / "architecture" / "rulebooks" / "core-invariants.v1.json"
+TYPOLOGIES = ROOT / "architecture" / "building-types" / "catalogue.v1.json"
+AUTOCAD = ROOT / "adapters" / "autocad" / "NextAI.AutoCAD" / "AutoCADNativeToolDispatcher.cs"
+REVIT = ROOT / "adapters" / "revit" / "NextAI.Revit" / "RevitNativeToolDispatcher.cs"
+FREECAD = ROOT / "adapters" / "freecad" / "NextAIWorkbench" / "native_action_dispatcher.py"
+BIMCRAFT = ROOT / "apps" / "NextAI.Desktop" / "BIMCraftMcpService.cs"
+
+
+def registered_ids(path: Path, pattern: str) -> set[str]:
+    source = path.read_text(encoding="utf-8")
+    return set(re.findall(pattern, source))
+
+
+class ArchitecturalToolRuntimeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.program = PROGRAM.read_text(encoding="utf-8")
+        cls.project = PROJECT.read_text(encoding="utf-8")
+        cls.runtime = GOVERNANCE_RUNTIME.read_text(encoding="utf-8")
+        cls.registry = json.loads(RULEBOOK_REGISTRY.read_text(encoding="utf-8"))
+        cls.core = json.loads(CORE_RULES.read_text(encoding="utf-8"))
+        cls.typologies = json.loads(TYPOLOGIES.read_text(encoding="utf-8"))
+
+    def test_architectural_governance_rulebook_and_typology_are_mcp_tools(self):
+        for name in (
+            "nextai.get_architectural_governance",
+            "nextai.get_architectural_rulebook",
+            "nextai.get_building_typology",
+        ):
+            self.assertIn(f'name = "{name}"', self.program)
+            self.assertIn(f'"{name}" =>', self.program)
+        self.assertIn("ArchitecturalGovernanceCatalog.GetGovernance()", self.program)
+        self.assertIn("ArchitecturalGovernanceCatalog.GetRulebook(", self.program)
+        self.assertIn("ArchitecturalGovernanceCatalog.GetBuildingTypology(", self.program)
+
+    def test_architecture_resources_are_embedded_in_the_installed_mcp_server(self):
+        for resource in (
+            "ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+            "nextai-architectural-rule.v1.schema.json",
+            "architectural-rulebook-registry.v1.json",
+            "architectural-core-invariants.v1.json",
+            "building-typology-catalogue.v1.json",
+        ):
+            self.assertIn(resource, self.project)
+            self.assertIn(resource, self.runtime)
+        self.assertIn("GetManifestResourceStream", self.runtime)
+        self.assertIn("reasoning_mode_independent = true", self.runtime)
+        self.assertIn("requires_nextai_model_weights = false", self.runtime)
+
+    def test_governance_catalogue_is_model_independent_and_status_honest(self):
+        self.assertEqual(len(self.registry["rulebooks"]), 24)
+        self.assertEqual(len(self.typologies["types"]), 25)
+        self.assertEqual(len(self.core["rules"]), 20)
+        self.assertTrue(all(rule["lifecycle"]["status"] == "draft" for rule in self.core["rules"]))
+        self.assertTrue(all(rule["review"]["technical_status"] == "not_reviewed"
+                            for rule in self.core["rules"]))
+        self.assertIn("not a complete specialist pack", self.runtime)
+        self.assertIn("draft", self.runtime)
+
+    def test_mcp_server_instructions_require_governance_typology_and_live_tools(self):
+        self.assertIn("retrieve nextai.get_architectural_governance", self.program)
+        self.assertIn("nextai.get_architectural_rulebook", self.program)
+        self.assertIn("nextai.get_building_typology", self.program)
+        self.assertIn("nextai.native_capability_catalog", self.program)
+        self.assertIn("schema-hash-verified tools supplied in MCP tools/list", self.program)
+
+    def test_connected_host_dispatchers_define_the_current_source_inventory(self):
+        autocad = registered_ids(AUTOCAD, r'DescribeTool\("([^"]+)"')
+        revit = registered_ids(REVIT, r'DescribeTool\("([^"]+)"')
+        freecad = registered_ids(FREECAD, r'_tool\("([^"]+)"')
+        self.assertEqual(len(autocad), 17)
+        self.assertEqual(len(revit), 18)
+        self.assertEqual(len(freecad), 17)
+        for host, ids in (("autocad", autocad), ("revit", revit), ("freecad", freecad)):
+            self.assertTrue(ids)
+            self.assertTrue(all(item.startswith(host + ".") for item in ids))
+            self.assertIn(host + ".create_floor_plan", ids)
+            self.assertIn(host + ".undo_native_action", ids)
+
+    def test_bimcraft_is_discovered_from_runtime_mcp_and_command_catalogues(self):
+        source = BIMCRAFT.read_text(encoding="utf-8")
+        self.assertIn("tools/list", source)
+        self.assertIn("list_commands", source)
+        self.assertNotIn("static readonly string[] BimCraftCommands", source)
+
+    def test_mcp_adds_every_verified_live_tool_and_routes_calls_back_to_that_host(self):
+        self.assertIn("foreach (NativeToolInfo tool in ReadLiveNativeTools())", self.program)
+        self.assertIn("private static List<NativeToolInfo> ReadLiveNativeTools", self.program)
+        self.assertIn("HostHandoffStore.ReadConnectorStatus(host, maxAgeSeconds: 30)", self.program)
+        self.assertIn("HostHandoffStore.ComputeSchemaHash(schema)", self.program)
+        self.assertIn("callable_via_mcp_tools_list = true", self.program)
+        self.assertIn("private static object CallDiscoveredNativeTool", self.program)
+        self.assertIn("RequestNativeAction(wrapper.RootElement)", self.program)
+        self.assertIn("The live schema hash changed. Refresh capabilities and plan again.", self.program)
+
+    def test_static_toolbar_observations_are_never_mutation_tools(self):
+        self.assertIn("execution_eligible = false", self.program)
+        self.assertIn("not callable MCP tools", self.program)
+        self.assertIn("NativeToolGuidance(tool.ToolId)", self.program)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
