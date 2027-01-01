@@ -902,11 +902,13 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
     requested_wall_sides: dict[str, set[str]] = {
         room["id"]: set(room.get("wall_sides") or []) for room in rooms
     }
+    opening_wall_sides: dict[str, set[str]] = {room["id"]: set() for room in rooms}
     for opening in plan.get("openings", []):
         room_id = str(opening.get("room_id") or "")
         side = str(opening.get("wall") or "").casefold()
         if room_id in requested_wall_sides and side in {"north", "south", "east", "west"}:
             requested_wall_sides[room_id].add(side)
+            opening_wall_sides[room_id].add(side)
 
     def edge_for(room: Mapping[str, Any], side: str) -> tuple[tuple[float, float], tuple[float, float]]:
         rect = room["rect"]
@@ -934,8 +936,10 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
     # Explicit room wall sides may also define a wall where no neighbouring
     # named space is present (for example, a room facing an unprogrammed lobby).
     for room in rooms:
-        if room.get("wall_sides") is not None:
-            for side in sorted(requested_wall_sides[room["id"]]):
+        explicit_sides = set(room.get("wall_sides") or [])
+        required_sides = explicit_sides | opening_wall_sides[room["id"]]
+        for side in sorted(required_sides):
+            if room.get("wall_sides") is not None or side in opening_wall_sides[room["id"]]:
                 add_internal_edge(room, side)
 
     # Derive the shared portions of adjacent spaces, not the unused remainder
