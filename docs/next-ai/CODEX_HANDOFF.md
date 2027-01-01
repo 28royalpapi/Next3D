@@ -1612,3 +1612,17 @@ After the checkpoint above, native connector workflow [53093755395](https://gith
 The source-audit runs [53093755401](https://github.com/28royalpapi/Next3D/actions/runs/53093755401), [53093755390](https://github.com/28royalpapi/Next3D/actions/runs/53093755390), [53093755422](https://github.com/28royalpapi/Next3D/actions/runs/53093755422), and [53093755404](https://github.com/28royalpapi/Next3D/actions/runs/53093755404) were still in progress at the subsequent check. Recheck them before reporting source-audit completion.
 
 The handoff-only documentation commit following the code head is `f2e755d06b5ef98116aff5139bf26824b964868d`; no application source code changed in that documentation commit.
+
+
+## 1 January 2027 — transient VTT source-read failure investigation
+
+Checkpoint before this fix: d3e08b8459ed1f5c7cfd1b35baf0c68938934529 on nextai-phase3-action-planning-20261228; PR #25 remains open and draft.
+
+- Exact PR-head Windows/native connector run [53093947661](https://github.com/28royalpapi/Next3D/actions/runs/53093947661): **PASS**, including Windows standalone desktop/shared gateway, local MCP server and stdio discovery, AutoCAD 2027 adapter compilation, Revit 2021–2027 adapter compilation, typed host handoff and FreeCAD syntax checks.
+- Exact PR-head planning-supervision run [53093947769](https://github.com/28royalpapi/Next3D/actions/runs/53093947769): **PASS**.
+- VTT BIM4LCA archive-index run [53093947620](https://github.com/28royalpapi/Next3D/actions/runs/53093947620): **FAIL only at the remote HTTP range-read step**. The parser's three unit tests passed. The HTTPS connection to the VTT archive origin was reset during a tail-range request (ConnectionResetError: [Errno 104] Connection reset by peer). The failure is a transient source transport failure, not evidence that the archive contents or ZIP parser are invalid.
+- The VTT indexer now retries only bounded transient URL/connection failures and temporary HTTP statuses (408/425/429/500/502/503/504), with exponential backoff and four maximum attempts. Invalid Content-Range, non-206 responses, mismatched ranges, changed archive sizes, malformed ZIP structures and short reads remain hard failures. Regression tests cover recovery after a TLS reset, non-retryable transport errors and the retry ceiling.
+- Kaggle no-submit preflight run [53093947562](https://github.com/28royalpapi/Next3D/actions/runs/53093947562) completed and uploaded receipt [18383636559](https://github.com/28royalpapi/Next3D/actions/runs/53093947562/artifacts/18383636559). The receipt is **BLOCKED**: authentication succeeded, but habeeblateef/nextai-phase3-planning-supervision-6000 was not found in the account's private dataset list; no dataset download, manifest inspection, kernel push or GPU training occurred. Required budget remains 6,000 additional updates / 22,000 cumulative with 2,400 / 298 / 298 splits.
+- Kaggle's published staff guidance says the weekly GPU quota resets Saturday 00:00 UTC (01:00 WAT). Actual account quota/reset countdown must still be read from the signed-in Kaggle account page; this repository cannot infer the account's remaining hours from a CI authentication result.
+
+This checkpoint records the cause and the implementation change; rerun the affected workflow and verify its exact-head result before marking the VTT archive index green. No Kaggle training was submitted.

@@ -5,7 +5,10 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import socket
 import struct
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -23,6 +26,22 @@ ARCHIVE_URLS = {
     "HVAC": "https://www.nordicsustainableconstruction.com/Media/638596535832776143/HVAC.zip",
 }
 
+# The VTT origin has intermittently reset HTTPS range requests. Retry only
+# temporary transport/server failures; malformed ranges and changed archives
+# remain hard failures and are never retried as if they were valid source data.
+MAX_RANGE_ATTEMPTS = 4
+RETRY_BACKOFF_SECONDS = 1.0
+RETRYABLE_HTTP_STATUS = {408, 425, 429, 500, 502, 503, 504}
+
+
+def _retryable_url_error(error: urllib.error.URLError) -> bool:
+    reason = error.reason
+    return isinstance(reason, (TimeoutError, ConnectionError, socket.timeout, OSError))
+
+
+def _pause_before_retry(attempt: int) -> None:
+    time.sleep(min(RETRY_BACKOFF_SECONDS * (2 ** attempt), 8.0))
+
 
 def fetch_range(url: str, start: int, end: int, expected_total: int | None = None) -> tuple[bytes, int]:
     request = urllib.request.Request(
@@ -32,22 +51,37 @@ def fetch_range(url: str, start: int, end: int, expected_total: int | None = Non
             "User-Agent": "NextAI-Phase3-VTT-Archive-Inspector/1.0",
         },
     )
-    with urllib.request.urlopen(request, timeout=120) as response:
-        if response.status != 206:
-            raise RuntimeError(f"Expected HTTP 206 byte range, got {response.status} for {url}")
-        content_range = response.headers.get("Content-Range", "")
-        match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", content_range)
-        if not match:
-            raise RuntimeError(f"Missing/invalid Content-Range: {content_range!r}")
-        got_start, got_end, total = map(int, match.groups())
-        if got_start != start or got_end != end:
-            raise RuntimeError(f"Range mismatch: requested {start}-{end}, got {got_start}-{got_end}")
-        if expected_total is not None and total != expected_total:
-            raise RuntimeError(f"Archive size changed: expected {expected_total}, received {total}")
-        data = response.read()
-    if len(data) != end - start + 1:
-        raise RuntimeError(f"Short byte-range read: {len(data)} bytes, expected {end-start+1}")
-    return data, total
+    for attempt in range(MAX_RANGE_ATTEMPTS):
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                if response.status != 206:
+                    raise RuntimeError(f"Expected HTTP 206 byte range, got {response.status} for {url}")
+                content_range = response.headers.get("Content-Range", "")
+                match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", content_range)
+                if not match:
+                    raise RuntimeError(f"Missing/invalid Content-Range: {content_range!r}")
+                got_start, got_end, total = map(int, match.groups())
+                if got_start != start or got_end != end:
+                    raise RuntimeError(f"Range mismatch: requested {start}-{end}, got {got_start}-{got_end}")
+                if expected_total is not None and total != expected_total:
+                    raise RuntimeError(f"Archive size changed: expected {expected_total}, received {total}")
+                data = response.read()
+            if len(data) != end - start + 1:
+                raise RuntimeError(f"Short byte-range read: {len(data)} bytes, expected {end-start+1}")
+            return data, total
+        except urllib.error.HTTPError as error:
+            if error.code not in RETRYABLE_HTTP_STATUS or attempt + 1 >= MAX_RANGE_ATTEMPTS:
+                raise
+            error.close()
+        except urllib.error.URLError as error:
+            if not _retryable_url_error(error) or attempt + 1 >= MAX_RANGE_ATTEMPTS:
+                raise
+        except (TimeoutError, ConnectionError, socket.timeout):
+            if attempt + 1 >= MAX_RANGE_ATTEMPTS:
+                raise
+        _pause_before_retry(attempt)
+
+    raise AssertionError("Unreachable: range retry loop exhausted without returning or raising")
 
 
 def inspect_zip(url: str) -> dict:

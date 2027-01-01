@@ -5,12 +5,28 @@ from io import BytesIO
 from pathlib import Path
 import struct
 import unittest
+import urllib.error
 import zipfile
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[2] / "training/nextai/operator_phase3/inspect_vtt_bim4lca_archives.py"
 SPEC = importlib.util.spec_from_file_location("phase3_vtt_zip_indexer", SCRIPT)
 INSPECT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(INSPECT)
+
+
+class _RangeResponse(BytesIO):
+    def __init__(self, body: bytes, start: int, end: int, total: int):
+        super().__init__(body)
+        self.status = 206
+        self.headers = {"Content-Range": f"bytes {start}-{end}/{total}"}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        self.close()
+        return False
 
 
 class VTTBIM4LCAArchiveInspectorTests(unittest.TestCase):
@@ -78,6 +94,39 @@ class VTTBIM4LCAArchiveInspectorTests(unittest.TestCase):
             "025e33fb0c0ce3b7a869f4177a0862918cc987408f4cd34e58a0eabd8d9917c4",
         )
 
+    def test_transient_tls_connection_reset_retries_the_same_range(self):
+        payload = b"P"
+        response = _RangeResponse(payload, start=0, end=0, total=123)
+        reset = urllib.error.URLError(ConnectionResetError("TLS peer reset the connection"))
+        with patch.object(INSPECT.urllib.request, "urlopen", side_effect=[reset, response]) as open_range:
+            with patch.object(INSPECT.time, "sleep") as sleep:
+                data, total = INSPECT.fetch_range("https://example.invalid/archive.zip", 0, 0)
+
+        self.assertEqual((data, total), (payload, 123))
+        self.assertEqual(open_range.call_count, 2)
+        sleep.assert_called_once_with(1.0)
+        request = open_range.call_args_list[0].args[0]
+        self.assertEqual(request.get_header("Range"), "bytes=0-0")
+
+    def test_non_retryable_transport_error_is_not_retried(self):
+        failure = urllib.error.URLError(ValueError("invalid URL"))
+        with patch.object(INSPECT.urllib.request, "urlopen", side_effect=failure) as open_range:
+            with patch.object(INSPECT.time, "sleep") as sleep:
+                with self.assertRaises(urllib.error.URLError):
+                    INSPECT.fetch_range("https://example.invalid/archive.zip", 0, 0)
+
+        open_range.assert_called_once()
+        sleep.assert_not_called()
+
+    def test_transient_transport_failure_stops_after_bounded_attempts(self):
+        failure = urllib.error.URLError(ConnectionResetError("connection reset"))
+        with patch.object(INSPECT.urllib.request, "urlopen", side_effect=failure) as open_range:
+            with patch.object(INSPECT.time, "sleep") as sleep:
+                with self.assertRaises(urllib.error.URLError):
+                    INSPECT.fetch_range("https://example.invalid/archive.zip", 0, 0)
+
+        self.assertEqual(open_range.call_count, INSPECT.MAX_RANGE_ATTEMPTS)
+        self.assertEqual(sleep.call_count, INSPECT.MAX_RANGE_ATTEMPTS - 1)
 
 
 if __name__ == "__main__":
