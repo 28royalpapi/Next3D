@@ -1250,26 +1250,20 @@ def next_required_question(brief: Mapping[str, Any]) -> dict[str, str] | None:
                     "do not copy the ground floor unless you explicitly want it repeated."
                 )}
 
-    # Every storey gets its own local grid and room-box schedule. The grid
-    # origin is the lower-left of that storey's own floor plate; never reuse
-    # ground-floor coordinates for a smaller/setback upper floor by accident.
-    if storeys > 1 and not _valid_level_grid_layouts(brief):
-        if layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"}:
-            question_text = (
+    # An explicit site grid is optional. In room_by_room mode, the model proposes
+    # the actual room rectangles from the per-level programme and area constraints;
+    # the user is not forced to predefine grid axes or cell allocations.
+    if storeys > 1 and layout_mode in {"grid", "grid_based", "site_grid", "grid_allocation"} and not _valid_level_grid_layouts(brief):
+        return {
+            "field": "level_grid_layouts",
+            "question": (
                 "Define a separate grid and room-box allocation for every storey using its confirmed level ID. "
                 "Each level needs its own X/Y axes from 0,0 to that floor plate's width/depth, and every named "
                 "room must be assigned to start/end axes. Never reuse ground-floor grid coordinates for a smaller upper floor."
-            )
-        else:
-            question_text = (
-                "For each storey, give the requested room sizes in square metres and any exact width/depth dimensions "
-                "you already know. I will derive a separate, floor-local room-box layout and check room areas, non-overlap, "
-                "adjacency and remaining area before showing the plan for approval. These room-boxes are space allocations, "
-                "not separate closed wall boxes. The floor plate has one four-sided external perimeter; adjoining rooms "
-                "share one internal partition, drawn only once. Never draw nested room rectangles inside the outer boundary. "
-                "The upper floor may have a smaller footprint and a different layout."
-            )
-        return {"field": "level_grid_layouts", "question": question_text}
+            ),
+        }
+    # For room_by_room, dimensions/areas in the room programmes are constraints,
+    # not coordinates. The operator must generate each level's own room geometry.
 
     # Openings are scheduled explicitly by count. Proposed positions/dimensions
     # require the user's permission; exact schedules are checked before native creation.
@@ -1414,6 +1408,54 @@ def _compare_rooms_to_schedule(
             for key in ("x_mm", "y_mm", "width_mm", "depth_mm"):
                 if not _same_number(actual_rect.get(key), expected_rect.get(key)):
                     return f"Room '{expected_name}' does not occupy its confirmed grid box."
+
+        # Area targets remain requirements even when room positions are model-derived.
+        # They must not disappear simply because room_by_room mode does not use a grid.
+        area_constraints = {
+            key: expected.get(key)
+            for key in ("target_area_m2", "min_area_m2", "max_area_m2")
+            if expected.get(key) is not None
+        }
+        if area_constraints:
+            actual_rect = _rect_from_grid_reference(actual, grid)
+            if actual_rect is None:
+                return f"Room '{expected_name}' has area constraints but no generated rectangle."
+            try:
+                width = float(actual_rect["width_mm"])
+                depth = float(actual_rect["depth_mm"])
+            except (KeyError, TypeError, ValueError):
+                return f"Room '{expected_name}' has invalid generated dimensions."
+            if not all(math.isfinite(value) and value > 0 for value in (width, depth)):
+                return f"Room '{expected_name}' has non-positive or non-finite dimensions."
+            actual_area = width * depth / 1_000_000.0
+            for key, actual_key, operator in (
+                ("min_area_m2", "minimum", "min"),
+                ("max_area_m2", "maximum", "max"),
+            ):
+                if key not in area_constraints:
+                    continue
+                try:
+                    bound = float(area_constraints[key])
+                except (TypeError, ValueError):
+                    return f"Room '{expected_name}' has an invalid {actual_key} area constraint."
+                if not math.isfinite(bound) or bound <= 0:
+                    return f"Room '{expected_name}' has an invalid {actual_key} area constraint."
+                if operator == "min" and actual_area + 1e-6 < bound:
+                    return f"Room '{expected_name}' is below its minimum area of {bound:g} m²."
+                if operator == "max" and actual_area - 1e-6 > bound:
+                    return f"Room '{expected_name}' exceeds its maximum area of {bound:g} m²."
+            if "target_area_m2" in area_constraints:
+                try:
+                    target = float(area_constraints["target_area_m2"])
+                except (TypeError, ValueError):
+                    return f"Room '{expected_name}' has an invalid target area."
+                if not math.isfinite(target) or target <= 0:
+                    return f"Room '{expected_name}' has an invalid target area."
+                if abs(actual_area - target) > max(0.25, target * 0.05):
+                    return (
+                        f"Room '{expected_name}' area {actual_area:.2f} m² differs from "
+                        f"its target {target:.2f} m² beyond the permitted 5%/0.25 m² tolerance."
+                    )
     return None
 
 
