@@ -680,9 +680,7 @@
         }
       ],
       "relationships": {
-        "must": [
-          "pantry_optional"
-        ],
+        "must": [],
         "preferred": [
           "dining_room",
           "service_yard",
@@ -1274,7 +1272,6 @@
       "aliases": [
         "home_office",
         "home office",
-        "private office",
         "work room"
       ],
       "applicable_building_uses": [
