@@ -165,18 +165,30 @@ def combined_loss(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
     return nn.functional.binary_cross_entropy_with_logits(logits, targets) + dice_loss(logits, targets)
 
 
-def collect_samples(dataset_root: Path, mask_root: Path) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
+def collect_samples(dataset_root: Path, drawing_root: Path, mask_root: Path) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
     dataset_manifest = load_json(dataset_root / "manifest.json")
+    drawing_manifest_path = drawing_root / "architectural_drawing_manifest.json"
+    drawing_manifest = load_json(drawing_manifest_path)
     mask_manifest_path = mask_root / "semantic_masks" / "manifest.json"
     mask_manifest = load_json(mask_manifest_path)
     if dataset_manifest.get("status") != "PASS" or dataset_manifest.get("building_group_count") != 750:
         raise ValueError("Dataset manifest is not the independently validated 750-building corpus.")
+    if drawing_manifest.get("status") != "PASS" or drawing_manifest.get("plan_image_count") != 1525:
+        raise ValueError("Architectural drawing manifest is not the complete 1,525-plan rendered package.")
+    if drawing_manifest.get("semantic_room_output_used_as_input") is not False or drawing_manifest.get("structural_input_used_as_input") is not False:
+        raise ValueError("Semantic target or structural skeleton leaked into the rendered architecture drawing inputs.")
+    if drawing_manifest.get("source_corpus_manifest_sha256") != sha256_file(dataset_root / "manifest.json"):
+        raise ValueError("Architectural drawing manifest does not bind to this exact source corpus.")
     if mask_manifest.get("status") != "PASS" or tuple(mask_manifest.get("class_order", [])) != CLASSES:
         raise ValueError("Semantic masks are not the current six-class geometry-derived output.")
     if mask_manifest.get("source_corpus_manifest_sha256") != sha256_file(dataset_root / "manifest.json"):
         raise ValueError("Semantic masks do not identify this exact corpus manifest.")
     if mask_manifest.get("source_records_sha256") != dataset_manifest["record_sha256"]:
         raise ValueError("Semantic masks do not bind to this exact records.jsonl file.")
+    if mask_manifest.get("source_drawing_manifest_sha256") != sha256_file(drawing_manifest_path):
+        raise ValueError("Semantic masks do not bind to this exact rendered-drawing manifest.")
+    if mask_manifest.get("renderer_source_sha256") != drawing_manifest.get("renderer_source_sha256"):
+        raise ValueError("Renderer source hash differs between drawing and label manifests.")
 
     groups_by_split = {
         split: set(dataset_manifest["group_ids_by_split"][split]) for split in SPLITS
@@ -186,16 +198,25 @@ def collect_samples(dataset_root: Path, mask_root: Path) -> tuple[dict[str, list
             if groups_by_split[first] & groups_by_split[second]:
                 raise ValueError(f"Building-group split leakage detected: {first} / {second}.")
 
-    mask_by_image = {}
+    mask_by_plan = {}
     for item in mask_manifest["masks"]:
-        if not str(item["source_image_path"]).endswith("_semantic_room_output.tiff"):
-            raise ValueError("Perception masks must align to the complete semantic-room-output plan raster.")
-        if item["source_image_path"] in mask_by_image:
-            raise ValueError("Duplicate full-plan semantic image in semantic mask manifest.")
+        key = (str(item["group_id"]), str(item["plan_id"]))
+        if key in mask_by_plan:
+            raise ValueError(f"Duplicate semantic mask identity: {key}")
+        if not str(item["source_image_path"]).endswith("_architectural_drawing.png"):
+            raise ValueError("Perception labels must align to an independent CAD-style architectural drawing.")
         mask_path = mask_root / item["mask_path"]
         if not mask_path.is_file() or sha256_file(mask_path) != item["mask_sha256"]:
             raise ValueError(f"Semantic mask file is absent or hash-mismatched: {item['mask_path']}")
-        mask_by_image[item["source_image_path"]] = item
+        mask_by_plan[key] = item
+    drawing_by_plan = {}
+    for item in drawing_manifest["rendered_images"]:
+        key = (str(item["group_id"]), str(item["plan_id"]))
+        if key in drawing_by_plan:
+            raise ValueError(f"Duplicate rendered drawing identity: {key}")
+        drawing_by_plan[key] = item
+    if set(mask_by_plan) != set(drawing_by_plan):
+        raise ValueError("Rendered drawing and semantic-mask plan identities do not match exactly.")
 
     samples: dict[str, list[dict[str, Any]]] = {split: [] for split in SPLITS}
     seen_group_plan: set[tuple[str, str]] = set()
@@ -215,27 +236,31 @@ def collect_samples(dataset_root: Path, mask_root: Path) -> tuple[dict[str, list
                 if identity in seen_group_plan:
                     raise ValueError(f"Duplicate building/plan identity: {identity}")
                 seen_group_plan.add(identity)
-                image = plan["images"]["full_out"]
-                if not str(image.get("path", "")).endswith("_semantic_room_output.tiff"):
-                    raise ValueError(f"Perception input is not a full-plan raster for {identity}.")
-                mask_item = mask_by_image.pop(image["path"], None)
-                if mask_item is None:
-                    raise ValueError(f"Missing mask for full-plan semantic image {image['path']}.")
-                image_path = dataset_root / image["path"]
-                if not image_path.is_file() or sha256_file(image_path) != image["sha256"]:
-                    raise ValueError(f"Full-plan semantic image hash mismatch: {image['path']}.")
-                if mask_item["group_id"] != group_id or mask_item["split"] != split or str(mask_item["plan_id"]) != plan_id:
-                    raise ValueError(f"Image/label building identity mismatch for {identity}.")
+                drawing = drawing_by_plan.pop(identity, None)
+                mask_item = mask_by_plan.pop(identity, None)
+                if drawing is None or mask_item is None:
+                    raise ValueError(f"Missing rendered drawing or geometry mask for {identity}.")
+                if drawing["split"] != split or mask_item["split"] != split:
+                    raise ValueError(f"Drawing/label split mismatch for {identity}.")
+                if drawing.get("semantic_room_output_used_as_input") is not False or drawing.get("structural_input_used_as_input") is not False:
+                    raise ValueError(f"Forbidden raster input provenance for {identity}.")
+                if mask_item["source_image_path"] != drawing["path"] or mask_item["source_image_sha256"] != drawing["sha256"]:
+                    raise ValueError(f"Drawing/label source hash mismatch for {identity}.")
+                image_path = drawing_root / drawing["path"]
+                if not image_path.is_file() or sha256_file(image_path) != drawing["sha256"]:
+                    raise ValueError(f"Rendered architectural drawing hash mismatch: {drawing['path']}.")
                 samples[split].append({
                     "group_id": group_id,
                     "plan_id": plan_id,
                     "image_path": image_path,
-                    "image_sha256": image["sha256"],
+                    "image_sha256": drawing["sha256"],
+                    "source_floor_id": drawing.get("source_floor_id"),
+                    "source_elevation_m": drawing.get("source_elevation_m"),
                     "mask_path": mask_root / mask_item["mask_path"],
                     "mask_sha256": mask_item["mask_sha256"],
                 })
-    if mask_by_image:
-        raise ValueError(f"{len(mask_by_image)} semantic mask records do not match the source corpus.")
+    if mask_by_plan or drawing_by_plan:
+        raise ValueError(f"Unpaired drawings or semantic masks remain: masks={len(mask_by_plan)}, drawings={len(drawing_by_plan)}.")
     expected_groups = {"train": 600, "validation": 75, "test": 75}
     expected_plans = {"train": 1234, "validation": 149, "test": 142}
     for split in SPLITS:
@@ -250,11 +275,13 @@ def collect_samples(dataset_root: Path, mask_root: Path) -> tuple[dict[str, list
         "dataset_manifest_sha256": sha256_file(dataset_root / "manifest.json"),
         "records_sha256": dataset_manifest["record_sha256"],
         "mask_manifest_sha256": sha256_file(mask_manifest_path),
+        "drawing_manifest_sha256": sha256_file(drawing_manifest_path),
+        "renderer_source_sha256": drawing_manifest["renderer_source_sha256"],
         "building_groups_by_split": expected_groups,
         "plan_records_by_split": expected_plans,
         "class_order": list(CLASSES),
-        "input_image_type": "full_plan_semantic_room_output_raster",
-        "input_palette_policy": "per-plan randomized grayscale fills; black linework and white page preserved",
+        "input_image_type": "fresh_monochrome_cad_style_architectural_drawing_rendered_from_audited_wkt",
+        "input_palette_policy": "black CAD linework and room-type labels on a white page; semantic target and structural skeleton excluded",
     }
 
 
@@ -383,6 +410,7 @@ def evaluate(
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset-root", required=True, type=Path)
+    parser.add_argument("--drawing-root", required=True, type=Path)
     parser.add_argument("--mask-root", required=True, type=Path)
     parser.add_argument("--output-root", required=True, type=Path)
     parser.add_argument("--epochs", type=int, default=6)
@@ -402,7 +430,7 @@ def main() -> int:
     device = torch.device("cpu")
     output = args.output_root.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    samples, provenance = collect_samples(args.dataset_root.resolve(), args.mask_root.resolve())
+    samples, provenance = collect_samples(args.dataset_root.resolve(), args.drawing_root.resolve(), args.mask_root.resolve())
     train_data = PlanDataset(samples["train"], args.image_size, augment=True)
     val_data = PlanDataset(samples["validation"], args.image_size, augment=False)
     train_loader = DataLoader(
@@ -493,7 +521,7 @@ def main() -> int:
         "pipeline_status": "PASS",
         "model_quality_status": "PASS" if quality_pass else "NOT_YET_PASSED",
         "model": {
-            "architecture": "six-channel U-Net from 1-channel complete floor-plan raster",
+            "architecture": "six-channel U-Net from 1-channel monochrome CAD-style plan drawing render",
             "parameter_count": sum(parameter.numel() for parameter in model.parameters()),
             "checkpoint_sha256": sha256_file(best_path),
             "best_epoch": best_epoch,
@@ -521,7 +549,7 @@ def main() -> int:
             for name in CLASSES
         },
         "data_limitations": [
-            "Inputs are complete 512x512 semantic-room-output floor-plan rasters rendered from source vector geometry, not architect-authored scans; palette fills are randomized to avoid fixed semantic-colour shortcuts.",
+            "Inputs are monochrome CAD-style architectural plan drawings rendered from audited source WKT, not architect-authored scans; semantic-room-output and structural-input rasters are excluded from model inputs.",
             "Staircase annotations identify staircase areas only; flight, riser, tread and landing geometry are not supplied.",
             "Source openings do not include explicit host-wall IDs; this task predicts opening pixels, not the verified host-wall relationship.",
             "The source corpus is predominantly Swiss residential multi-apartment buildings; wider jurisdiction/building-type generalisation needs additional sources.",
