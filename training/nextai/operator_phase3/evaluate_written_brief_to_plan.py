@@ -643,6 +643,18 @@ def main() -> int:
         "case_count": len(records),
         "accepted_case_count": pass_count,
         "acceptance_rate": pass_count / len(records) if records else 0.0,
+        "svg_artifact_count": sum(
+            1 for item in records for artifact in item.get("svg_artifacts", [])
+            if artifact.get("path") and artifact.get("sha256")
+        ),
+        "svg_artifact_status": (
+            "PASS" if all(
+                item["validation"].get("floor_contract_valid")
+                and item.get("svg_artifacts")
+                and all(artifact.get("sha256") for artifact in item["svg_artifacts"])
+                for item in records if item["validation"].get("semantic_plan_valid")
+            ) else "NOT_YET_PASSED"
+        ),
         "case_mix": {
             "single_storey": sum(1 for item in records if item["building_class"] == "single_storey"),
             "two_storey": sum(1 for item in records if item["building_class"] == "two_storey"),
