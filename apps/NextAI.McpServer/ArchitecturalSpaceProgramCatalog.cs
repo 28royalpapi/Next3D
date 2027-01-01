@@ -112,8 +112,11 @@ internal static class ArchitecturalSpaceProgramCatalog
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var resolved = new List<object>();
         var areaByRoom = new Dictionary<string, double>(StringComparer.Ordinal);
+        var profileIdByRoom = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var adjacencyByRoom = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         var unresolved = new List<string>();
         var warnings = new List<string>();
+        var relationshipChecks = new List<object>();
         double totalArea = 0;
         int profileDefaults = 0;
         int profiledRoomCount = 0;
@@ -138,6 +141,28 @@ internal static class ArchitecturalSpaceProgramCatalog
                     profiledRoomCount++;
                 }
             }
+            profileIdByRoom[id] = profileId;
+            var requestedAdjacency = new HashSet<string>(StringComparer.Ordinal);
+            if (room.TryGetProperty("adjacent_to", out JsonElement adjacency))
+            {
+                Require(adjacency.ValueKind == JsonValueKind.Array,
+                    id + ".adjacent_to must be an array of room IDs.");
+                foreach (JsonElement target in adjacency.EnumerateArray())
+                {
+                    Require(target.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(target.GetString()),
+                        id + ".adjacent_to contains an invalid room ID.");
+                    string targetId = target.GetString()!;
+                    Require(targetId != id, id + " cannot be adjacent to itself.");
+                    requestedAdjacency.Add(targetId);
+                }
+            }
+            adjacencyByRoom[id] = requestedAdjacency;
+
+            double? requestedMinimum = OptionalPositiveNumber(room, "min_area_m2", id + ".min_area_m2");
+            double? requestedMaximum = OptionalPositiveNumber(room, "max_area_m2", id + ".max_area_m2");
+            if (requestedMinimum.HasValue && requestedMaximum.HasValue && requestedMinimum.Value > requestedMaximum.Value)
+                unresolved.Add(id + ": the requested minimum area exceeds the requested maximum area.");
+
             double area;
             string areaSource;
             if (room.TryGetProperty("target_area_m2", out JsonElement suppliedArea) &&
@@ -181,6 +206,12 @@ internal static class ArchitecturalSpaceProgramCatalog
             {
                 totalArea += area;
                 areaByRoom[id] = area;
+                if (requestedMinimum.HasValue && area < requestedMinimum.Value)
+                    unresolved.Add(id + ": target area " + area.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) +
+                        " m² is below the user/project minimum " + requestedMinimum.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " m².");
+                if (requestedMaximum.HasValue && area > requestedMaximum.Value)
+                    unresolved.Add(id + ": target area " + area.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) +
+                        " m² exceeds the user/project maximum " + requestedMaximum.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " m².");
             }
 
             string? servedBedroom = OptionalText(room, "ensuite_for_room_id");
@@ -227,6 +258,9 @@ internal static class ArchitecturalSpaceProgramCatalog
                 name,
                 profile_id = profileId,
                 target_area_m2 = area > 0 ? area : (double?)null,
+                requested_min_area_m2 = requestedMinimum,
+                requested_max_area_m2 = requestedMaximum,
+                adjacent_to = requestedAdjacency.OrderBy(value => value, StringComparer.Ordinal).ToArray(),
                 area_source = areaSource,
                 dimension_status = areaSource == "user_or_project_supplied" ? "proposed_until_dimensions_confirmed" : "proposed",
                 profile_guidance = profileGuidance,
@@ -234,6 +268,63 @@ internal static class ArchitecturalSpaceProgramCatalog
                 external_access_confirmed = room.TryGetProperty("external_access_confirmed", out JsonElement ext) &&
                     ext.ValueKind == JsonValueKind.True
             });
+        }
+
+        foreach (var pair in adjacencyByRoom)
+        {
+            foreach (string targetId in pair.Value)
+            {
+                if (!ids.Contains(targetId))
+                {
+                    unresolved.Add(pair.Key + ": requested adjacent space '" + targetId + "' does not exist in this level programme.");
+                    relationshipChecks.Add(new { from_space_id = pair.Key, to_space_id = targetId, status = "UNRESOLVED_TARGET" });
+                }
+                else
+                {
+                    bool reciprocal = adjacencyByRoom.TryGetValue(targetId, out HashSet<string>? reverse) && reverse.Contains(pair.Key);
+                    relationshipChecks.Add(new
+                    {
+                        from_space_id = pair.Key,
+                        to_space_id = targetId,
+                        status = reciprocal ? "RECIPROCAL_ADJACENCY_REQUESTED" : "ONE_WAY_ADJACENCY_REQUESTED",
+                        geometry_must_still_prove_shared_boundary = true
+                    });
+                    if (!reciprocal)
+                        warnings.Add(pair.Key + " requests adjacency to " + targetId + " but the relationship is not reciprocal; confirm whether a shared boundary is intended.");
+                }
+            }
+        }
+
+        foreach (JsonElement room in rooms.EnumerateArray())
+        {
+            string id = RequiredText(room, "id");
+            string? profileId = profileIdByRoom.GetValueOrDefault(id);
+            if (profileId is null || !profileById.TryGetValue(profileId, out JsonElement profile))
+                continue;
+            if (!profile.TryGetProperty("relationships", out JsonElement relationships))
+                continue;
+            if (relationships.TryGetProperty("must", out JsonElement must) && must.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement requiredProfile in must.EnumerateArray())
+                {
+                    string requiredId = requiredProfile.GetString() ?? string.Empty;
+                    bool present = profileIdByRoom.Values.Any(value => value == requiredId);
+                    if (!present)
+                        unresolved.Add(id + ": profile '" + profileId + "' requires a related '" + requiredId + "' space in the programme.");
+                }
+            }
+            if (relationships.TryGetProperty("separate_from", out JsonElement separate) && separate.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement separatedProfile in separate.EnumerateArray())
+                {
+                    string separatedId = separatedProfile.GetString() ?? string.Empty;
+                    foreach (string adjacentId in adjacencyByRoom[id])
+                    {
+                        if (profileIdByRoom.TryGetValue(adjacentId, out string? adjacentProfile) && adjacentProfile == separatedId)
+                            unresolved.Add(id + ": profile '" + profileId + "' must be separated from '" + separatedId + "', but direct adjacency was requested.");
+                    }
+                }
+            }
         }
 
         bool clarification = unresolved.Count > 0;
@@ -250,6 +341,7 @@ internal static class ArchitecturalSpaceProgramCatalog
             profile_default_area_count = profileDefaults,
             total_target_room_area_m2 = Math.Round(totalArea, 3),
             target_areas_by_room_id = areaByRoom,
+            requested_relationship_checks = relationshipChecks,
             rooms = resolved,
             unresolved_items = unresolved,
             design_guideline_warnings = warnings,
@@ -289,6 +381,14 @@ internal static class ArchitecturalSpaceProgramCatalog
     {
         Require(double.IsFinite(value) && value > 0, label + " must be a positive finite number.");
         return value;
+    }
+
+    private static double? OptionalPositiveNumber(JsonElement value, string key, string label)
+    {
+        if (!value.TryGetProperty(key, out JsonElement item) || item.ValueKind == JsonValueKind.Null)
+            return null;
+        Require(item.ValueKind == JsonValueKind.Number, label + " must be a number.");
+        return Positive(item.GetDouble(), label);
     }
 
     private static void Require(bool condition, string message)
