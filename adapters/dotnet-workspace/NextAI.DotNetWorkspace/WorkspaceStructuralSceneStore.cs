@@ -19,6 +19,8 @@ public static class WorkspaceStructuralSceneStore
     private const int MaximumBarPaths = 20000;
     private const int MaximumVerticesPerBar = 4096;
     private const int MaximumTotalVertices = 200000;
+    private const int MaximumConceptGeometryVertices = 200000;
+    private const int MaximumConceptGeometryEdges = 400000;
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public static string ScenePath =>
@@ -114,6 +116,8 @@ public static class WorkspaceStructuralSceneStore
         var sceneFootprint = ReadPolygon2(envelope.GetProperty("footprint_vertices_mm"), "project_envelope.footprint_vertices_mm");
         var sceneMembers = new List<object>();
         int geometricMemberCount = 0;
+        int totalGeometryVertices = 0;
+        int totalGeometryEdges = 0;
 
         foreach (JsonElement member in members.EnumerateArray())
         {
@@ -144,6 +148,10 @@ public static class WorkspaceStructuralSceneStore
 
             if (mesh.vertices.Any(point => !PointInsidePolygon(point[0], point[1], sceneFootprint)))
                 throw new InvalidDataException(memberId + ": the proposed member section/solid extends outside the source project footprint.");
+            totalGeometryVertices = checked(totalGeometryVertices + mesh.vertices.Count);
+            totalGeometryEdges = checked(totalGeometryEdges + mesh.edges.Count);
+            if (totalGeometryVertices > MaximumConceptGeometryVertices || totalGeometryEdges > MaximumConceptGeometryEdges)
+                throw new InvalidDataException("The proposed structural concept exceeds the aggregate local wireframe geometry limits.");
 
             sceneMembers.Add(new
             {
@@ -721,6 +729,8 @@ public static class WorkspaceStructuralSceneStore
                 throw new InvalidDataException("Structural member IDs, member types and source level IDs must be unique and non-empty.");
         }
 
+        int totalGeometryVertices = 0;
+        int totalGeometryEdges = 0;
         foreach (JsonElement member in members.EnumerateArray())
         {
             if (!member.TryGetProperty("geometry_3d", out JsonElement geometry)) continue;
@@ -732,6 +742,10 @@ public static class WorkspaceStructuralSceneStore
                 !geometry.TryGetProperty("edges", out JsonElement edges) ||
                 edges.ValueKind != JsonValueKind.Array || edges.GetArrayLength() < 6 || edges.GetArrayLength() > 1024)
                 throw new InvalidDataException("Workspace member wireframe geometry is malformed or outside its bounded mesh limits.");
+            totalGeometryVertices = checked(totalGeometryVertices + vertices.GetArrayLength());
+            totalGeometryEdges = checked(totalGeometryEdges + edges.GetArrayLength());
+            if (totalGeometryVertices > MaximumConceptGeometryVertices || totalGeometryEdges > MaximumConceptGeometryEdges)
+                throw new InvalidDataException("Persisted workspace concept exceeds the aggregate local wireframe geometry limits.");
             foreach (JsonElement vertex in vertices.EnumerateArray())
                 _ = ReadVector3(vertex, "member.geometry_3d.vertices");
             foreach (JsonElement edge in edges.EnumerateArray())

@@ -118,6 +118,11 @@ class WorkspaceStructuralSceneTests(unittest.TestCase):
         self.assertIn("issue_for_construction = false", self.store)
         self.assertIn("native_mutation_permitted = false", self.store)
 
+    def test_concept_scene_has_aggregate_geometry_budgets(self):
+        self.assertIn("MaximumConceptGeometryVertices = 200000", self.store)
+        self.assertIn("MaximumConceptGeometryEdges = 400000", self.store)
+        self.assertIn("aggregate local wireframe geometry limits", self.store)
+
     def test_blank_project_concept_has_a_separate_workspace_only_mcp_route(self):
         self.assertIn("nextai.publish_workspace_structural_concept", self.mcp)
         self.assertIn("WorkspaceStructuralSceneStore.PublishConcept", self.mcp)
