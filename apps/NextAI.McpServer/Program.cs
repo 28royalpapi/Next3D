@@ -690,7 +690,7 @@ internal static class Program
             {
                 name = "nextai.get_structural_calculation_method_library",
                 title = "Look up verified structural calculation methods for the selected code edition",
-                description = "Returns only method packs admitted by Next3D for the exact selected code profile, edition and National Annex/local adoption. Each pack must bind clauses, equations, tables, applicability, input units/ranges, load factors, calculation steps, independent verification examples, reinforcement groups and drawing outputs. An empty result means no code-verified method is installed; it is not permission to invent formulas or factors.",
+                description = "Returns only method packs admitted by Next3D for the exact selected code profile, concrete standard title, edition, National Annex/local adoption and member family. For generic national-implementation or project-selected profiles, supply the exact project-authority standard_title. Each pack must bind clauses, equations, tables, applicability, input units/ranges, load factors, calculation steps, independent verification examples, reinforcement groups and drawing outputs. An empty result means no code-verified method is installed; it is not permission to invent formulas or factors.",
                 inputSchema = new
                 {
                     type = "object",
@@ -700,7 +700,8 @@ internal static class Program
                         edition = new { type = "string", minLength = 1 },
                         national_annex_id = new { type = "string" },
                         national_annex_edition = new { type = "string" },
-                        member_family = new { type = "string", @enum = new[] { "column", "beam", "solid_slab", "flat_slab", "waffle_slab", "ribbed_slab" } }
+                        member_family = new { type = "string", @enum = new[] { "column", "beam", "solid_slab", "flat_slab", "waffle_slab", "ribbed_slab" } },
+                        standard_title = new { type = "string", minLength = 1 }
                     },
                     required = new[] { "code_profile_id", "edition" },
                     additionalProperties = false
@@ -877,7 +878,8 @@ internal static class Program
                 GetRequiredString(arguments, "edition"),
                 GetString(arguments, "national_annex_id"),
                 GetString(arguments, "national_annex_edition"),
-                GetString(arguments, "member_family")),
+                GetString(arguments, "member_family"),
+                GetString(arguments, "standard_title")),
             "nextai.classify_column_stability" => StructuralDesignContract.ClassifyColumnStability(GetRequiredString(arguments, "column_stability_json")),
             "nextai.classify_column_action_state" => StructuralDesignContract.ClassifyColumnActionState(GetRequiredString(arguments, "column_actions_json")),
             "nextai.classify_beam_action_envelope" => StructuralDesignContract.ClassifyBeamActionEnvelope(GetRequiredString(arguments, "beam_actions_json")),

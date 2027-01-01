@@ -139,13 +139,15 @@ internal static class EngineeringPlaybookCatalog
         string edition,
         string nationalAnnexId,
         string nationalAnnexEdition,
-        string memberFamily)
+        string memberFamily,
+        string standardTitle = "")
     {
         string profileId = (codeProfileId ?? string.Empty).Trim();
         string selectedEdition = (edition ?? string.Empty).Trim();
         string annexId = (nationalAnnexId ?? string.Empty).Trim();
         string annexEdition = (nationalAnnexEdition ?? string.Empty).Trim();
         string family = (memberFamily ?? string.Empty).Trim().ToLowerInvariant();
+        string requestedStandardTitle = (standardTitle ?? string.Empty).Trim();
 
         using JsonDocument profiles = Load(StructuralCodeProfilesResource);
         JsonElement selectedProfile = default;
@@ -175,10 +177,33 @@ internal static class EngineeringPlaybookCatalog
 
         var errors = new List<string>();
         string registeredEdition = ReadString(selectedProfile, "edition");
+        bool projectSelectedEdition = registeredEdition.Contains("exact ", StringComparison.OrdinalIgnoreCase);
         if (string.IsNullOrWhiteSpace(selectedEdition) ||
             selectedEdition.Contains("exact ", StringComparison.OrdinalIgnoreCase) ||
-            selectedEdition != registeredEdition)
-            errors.Add("The requested edition must exactly match a concrete edition registered for this code profile.");
+            (!projectSelectedEdition && selectedEdition != registeredEdition))
+            errors.Add(projectSelectedEdition
+                ? "This project-selected code profile requires a concrete exact edition from the project authority; registry placeholder text is not an edition."
+                : "The requested edition must exactly match the concrete edition registered for this code profile.");
+
+        string registeredTitle = ReadString(selectedProfile, "standard_title");
+        bool projectSelectedTitle =
+            registeredTitle.Contains("Project-selected", StringComparison.OrdinalIgnoreCase) ||
+            registeredTitle.Contains("National implementation", StringComparison.OrdinalIgnoreCase) ||
+            registeredTitle.Contains("Project/authority-selected", StringComparison.OrdinalIgnoreCase);
+        if (projectSelectedTitle)
+        {
+            if (string.IsNullOrWhiteSpace(requestedStandardTitle) ||
+                requestedStandardTitle.Contains("exact ", StringComparison.OrdinalIgnoreCase) ||
+                requestedStandardTitle.Contains("Project-selected", StringComparison.OrdinalIgnoreCase))
+                errors.Add("This generic code profile requires the concrete project/authority-selected standard title.");
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(requestedStandardTitle))
+                requestedStandardTitle = registeredTitle;
+            else if (requestedStandardTitle != registeredTitle)
+                errors.Add("standard_title must match the exact standard registered for this code profile.");
+        }
 
         bool annexRequired = Child(selectedProfile, "national_annex_required").ValueKind == JsonValueKind.True;
         if (annexRequired && (string.IsNullOrWhiteSpace(annexId) || string.IsNullOrWhiteSpace(annexEdition)))
@@ -201,7 +226,7 @@ internal static class EngineeringPlaybookCatalog
                 JsonElement basis = Child(pack, "code_basis");
                 if (ReadString(pack, "admission_status") == "verified" &&
                     ReadString(basis, "code_profile_id") == profileId &&
-                    ReadString(basis, "standard_title") == ReadString(selectedProfile, "standard_title") &&
+                    ReadString(basis, "standard_title") == requestedStandardTitle &&
                     ReadString(basis, "edition") == selectedEdition &&
                     ReadString(basis, "national_annex_id") == annexId &&
                     ReadString(basis, "national_annex_edition") == annexEdition &&
@@ -217,7 +242,7 @@ internal static class EngineeringPlaybookCatalog
                 matching.Count > 0 ? "verified_methods_available" : "no_verified_method_pack_installed",
             library_status = ReadString(library.RootElement, "status"),
             code_profile_id = profileId,
-            standard_title = ReadString(selectedProfile, "standard_title"),
+            standard_title = requestedStandardTitle,
             edition = selectedEdition,
             national_annex_id = annexId,
             national_annex_edition = annexEdition,

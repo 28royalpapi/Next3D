@@ -166,6 +166,20 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("method_pack_sha256 = Convert.ToHexString", lookup)
         self.assertIn("SHA256.HashData(Encoding.UTF8.GetBytes(pack.GetRawText()))", lookup)
 
+    def test_project_selected_code_profiles_require_concrete_title_edition_and_exact_pack_binding(self):
+        catalog = (ROOT / "apps" / "NextAI.McpServer" / "EngineeringPlaybookCatalog.cs").read_text(encoding="utf-8")
+        start = catalog.index("public static object GetStructuralCalculationMethodLibrary")
+        end = catalog.index("public static JsonElement GetStructuralCodeProfiles", start)
+        lookup = catalog[start:end]
+        self.assertIn('bool projectSelectedEdition = registeredEdition.Contains("exact "', lookup)
+        self.assertIn('bool projectSelectedTitle =', lookup)
+        self.assertIn("concrete project/authority-selected standard title", lookup)
+        self.assertIn('ReadString(basis, "standard_title") == requestedStandardTitle', lookup)
+        self.assertIn('ReadString(basis, "national_annex_edition") == annexEdition', lookup)
+        program = (ROOT / "apps" / "NextAI.McpServer" / "Program.cs").read_text(encoding="utf-8")
+        self.assertIn('standard_title = new { type = "string", minLength = 1 }', program)
+        self.assertIn('GetString(arguments, "standard_title")', program)
+
     def test_structural_candidate_gate_requires_clause_linked_check_and_factor_receipts(self):
         contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
         self.assertIn("load_combination_factor_receipts", contract)
