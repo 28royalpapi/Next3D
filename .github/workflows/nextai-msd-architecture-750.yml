@@ -5,6 +5,7 @@ on:
     branches: [nextai-phase3-action-planning-20261228]
     paths:
       - "training/nextai/operator_phase3/acquire_msd_architecture_750.py"
+      - "training/nextai/operator_phase3/build_architecture_semantic_masks.py"
       - ".github/workflows/nextai-msd-architecture-750.yml"
   workflow_dispatch:
 
@@ -71,6 +72,40 @@ jobs:
               "record_sha256_verified": True,
           }, indent=2))
           PY
+
+      - name: Build five-class geometry-aligned semantic masks
+        run: |
+          python training/nextai/operator_phase3/build_architecture_semantic_masks.py \
+            --dataset-root artifacts/nextai-msd-architecture-750 \
+            --output-root artifacts/nextai-msd-architecture-semantic-masks
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+
+          root = Path("artifacts/nextai-msd-architecture-semantic-masks")
+          manifest = json.loads((root / "semantic_masks" / "manifest.json").read_text())
+          assert manifest["status"] == "PASS"
+          assert manifest["plan_masks"] == 1525, manifest["plan_masks"]
+          assert manifest["building_groups_by_split"] == {"train": 600, "validation": 75, "test": 75}
+          for item in manifest["masks"]:
+              path = root / item["mask_path"]
+              assert path.is_file(), item["mask_path"]
+              assert hashlib.sha256(path.read_bytes()).hexdigest() == item["mask_sha256"]
+          print(json.dumps({
+              "status": "PASS",
+              "plan_masks": manifest["plan_masks"],
+              "classes": manifest["class_order"],
+              "building_groups_by_split": manifest["building_groups_by_split"],
+          }, indent=2))
+          PY
+
+      - name: Upload geometry-aligned semantic masks
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-msd-architecture-semantic-masks
+          path: artifacts/nextai-msd-architecture-semantic-masks/semantic_masks/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload the reproducible 750-building corpus
         uses: actions/upload-artifact@v4
