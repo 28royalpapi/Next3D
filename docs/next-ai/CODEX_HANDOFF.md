@@ -1661,3 +1661,15 @@ Keep the approved training configuration at 6,000 additional updates / 22,000 cu
 ### Verification note
 
 After the latest scene-store and project-brief updates, re-run the exact-branch Windows/MCP connector workflow and inspect its job logs. A workflow marked green may still contain a blocked Kaggle preflight receipt; inspect the artifact contents and training permission fields separately. Preserve the draft status of PR #25; do not merge or mark ready without user direction.
+
+
+## 2027-01-01 — architecture-only Phase 3 training track
+
+- Commit \`7427ef042500da1dfabb8583400625f31e9ccc44\` introduced a separate architecture-only profile, source-rights register, semantic geometry validator and SFT wrapper. It is an implementation path, not a completed dataset or trained operator.
+- The architecture curriculum target is 6,000 additional optimizer steps / 22,000 cumulative, with 2,400 train, 300 validation and 300 held-out test records. This is 600/75/75 independent source-building groups, each paired across AutoCAD, Revit, FreeCAD and BIMCraft.
+- The exact student is Qwen/Qwen3.5-0.8B with image-input support and a Q8 vision projector. Training must still pass the image-conditioned forward/backward smoke gate.
+- Semantic records explicitly encode external perimeter vs internal partition, room classes, openings/host walls/connectivity, stairs/flights/landings, dimension evidence, scale status, confidence and unknowns. Visual wall interpretation must never assert load-bearing status.
+- Source register candidates are not yet admitted. The small CC-BY-4.0 floor-plan/DXF sample and CC0 Innerscene previews remain candidates pending source ownership, original-byte, semantic-label and four-host review. Amatect CC-BY-SA 3.0 remains under page/coordinate/semantic review. CubiCasa5K and FloorPlanCAD are non-commercial; Structured3D and RPLAN need access/terms review; ResPlan has conflicting license metadata; AntPlan is non-commercial.
+- Do not build a PASS manifest, attach a private Kaggle dataset, submit a kernel or start GPU training while no source is APPROVED_FOR_TRAINING and no complete paired architecture corpus exists.
+- The existing mixed-domain Phase 3 path and separate 30k candidate remain unchanged. The new explicit CLI mode is \`--phase3-architecture-only\` and binds to its own source dataset and profile hash.
+- Existing native UI evidence is narrow: FreeCAD Draft Rectangle and BIMCraft Door/Wall examples have controlled receipts; these are not end-to-end reference-plan reconstructions. AutoCAD and Revit do not yet have matching accepted full-plan reconstruction evidence. No four-host architectural reference redraw acceptance is claimed.

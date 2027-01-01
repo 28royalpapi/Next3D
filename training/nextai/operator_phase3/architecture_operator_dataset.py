@@ -134,7 +134,8 @@ def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) ->
         require(wall_id and wall_id not in wall_ids, f"{label} has a missing or duplicate id")
         wall_ids.add(wall_id)
         require(wall.get("classification") in WALL_CLASSES, f"{label} has an unsupported wall classification")
-        require("load_bearing" not in str(wall.get("classification", "")).lower(),
+        require("load_bearing" not in str(wall.get("classification", "")).lower()
+                and wall.get("load_bearing") is not True,
                 f"{label}: visual interpretation must not assert structural load-bearing")
         _points(wall.get("polyline"), label + ".polyline", 2)
         require(wall.get("evidence_status") in {"directly_observed", "inferred", "unknown"},
@@ -309,8 +310,22 @@ def validate_architecture_record(record: dict[str, Any], root: Path, source_regi
     require(license_id in ALLOWED_LICENSES, f"{rid}: license is not admitted for architecture training")
     require(license_id == source.get("approved_license_spdx"),
             f"{rid}: record licence does not match the approved source register")
-    require(rights.get("license_evidence_url", "").startswith("https://"),
+    require(str(rights.get("license_evidence_url") or "").startswith("https://"),
             f"{rid}: a public HTTPS licence/permission evidence URL is required")
+    source_sha = str(rights.get("source_file_sha256") or "").lower()
+    require(len(source_sha) == 64 and all(char in "0123456789abcdef" for char in source_sha),
+            f"{rid}: original source file SHA-256 must be a valid 64-character digest")
+    source_rel = Path(str(rights.get("source_file_path") or ""))
+    require(source_rel.parts and not source_rel.is_absolute() and ".." not in source_rel.parts,
+            f"{rid}: source_file_path must be a safe relative path")
+    source_path = (root / source_rel).resolve()
+    try:
+        source_path.relative_to(root.resolve())
+    except ValueError as exc:
+        raise ValueError(f"{rid}: source_file_path escapes the dataset root") from exc
+    require(source_path.is_file(), f"{rid}: original source file is missing: {source_rel}")
+    require(sha256_file(source_path) == source_sha,
+            f"{rid}: original source file SHA-256 mismatch")
     require(str(rights.get("source_project_id") or "").strip(),
             f"{rid}: source_project_id is required for split leakage protection")
     require(str(rights.get("source_version") or "").strip(),
@@ -337,6 +352,7 @@ def validate_architecture_record(record: dict[str, Any], root: Path, source_regi
         "source_project_id": rights["source_project_id"],
         "source_id": source_id,
         "source_file_sha256": rights["source_file_sha256"],
+        "source_file_path": rights["source_file_path"],
         "geometry_sha256": sha256_bytes(canonical_json(record["architectural_geometry"]).encode("utf-8")),
         "rights_sha256": sha256_bytes(canonical_json(rights).encode("utf-8")),
         **geometry_summary,
@@ -360,6 +376,8 @@ def validate_architecture_operator_dataset(
     require(manifest.get("architecture_profile_sha256") == profile_sha,
             "Architecture-only profile hash mismatch")
     register, register_sha = load_source_register(root)
+    require(register_sha == sha256_file(SOURCE_REGISTER_PATH),
+            "Dataset rights register does not match the exact reviewed repository source register")
     require(manifest.get("source_register_sha256") == register_sha,
             "Architecture source-rights register hash mismatch")
     if require_passing_manifest:
@@ -400,7 +418,7 @@ def validate_architecture_operator_dataset(
                 f"{group_id}: all four independent host records are required")
         first = members[0]
         for member in members[1:]:
-            for key in ("split", "source_project_id", "source_id", "source_file_sha256", "geometry_sha256", "rights_sha256"):
+            for key in ("split", "source_project_id", "source_id", "source_file_sha256", "source_file_path", "geometry_sha256", "rights_sha256"):
                 require(member[key] == first[key], f"{group_id}: host records disagree on {key}")
 
     split_counts = {split: sum(1 for item in records if item["split"] == split) for split in SPLITS}

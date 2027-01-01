@@ -9,6 +9,7 @@ on:
       - "training/nextai/operator_phase3/**"
       - "training/nextai/operator_phase2/operator_step_curriculum.v1.json"
       - "tests/nextai/test_phase3_action_plan_dataset.py"
+      - "tests/nextai/test_phase3_architecture_operator_dataset.py"
       - "tests/nextai/test_phase3_structural_orchestration.py"
       - "tests/nextai/test_phase3_structural_calculation_result.py"
       - "tests/nextai/test_structural_reinforcement_selector.py"
@@ -41,6 +42,7 @@ on:
       - "training/nextai/operator_phase3/**"
       - "training/nextai/operator_phase2/operator_step_curriculum.v1.json"
       - "tests/nextai/test_phase3_action_plan_dataset.py"
+      - "tests/nextai/test_phase3_architecture_operator_dataset.py"
       - "tests/nextai/test_phase3_structural_orchestration.py"
       - "tests/nextai/test_phase3_structural_calculation_result.py"
       - "tests/nextai/test_structural_reinforcement_selector.py"
@@ -91,6 +93,8 @@ jobs:
             training/nextai/operator_phase3/phase3_30000_training_gate.py \
             training/nextai/operator_phase3/validate_action_plan_dataset.py \
             training/nextai/operator_phase3/prepare_action_plan_sft.py \
+            training/nextai/operator_phase3/architecture_operator_dataset.py \
+            training/nextai/operator_phase3/prepare_architecture_operator_sft.py \
             training/nextai/operator_phase3/build_action_plan_dataset_manifest.py \
             training/nextai/operator_phase3/validate_structural_orchestration.py \
             training/nextai/operator_phase3/validate_structural_calculation_result.py \
@@ -112,6 +116,10 @@ jobs:
           python -m unittest discover \
             -s tests/nextai \
             -p "test_phase3_action_plan_dataset.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_architecture_operator_dataset.py" \
             -v
           python -m unittest discover \
             -s tests/nextai \
