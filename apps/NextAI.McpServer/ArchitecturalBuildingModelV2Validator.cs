@@ -1,0 +1,1080 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+
+namespace NextAI.McpServer;
+
+/// <summary>
+/// Runtime, host-independent validation for architectural building-model v2.
+/// It validates geometry and semantic relationships only. It does not prove
+/// statutory compliance, architectural quality, structural adequacy or host
+/// compilation. Every result keeps native mutation disabled.
+/// </summary>
+internal static class ArchitecturalBuildingModelV2Validator
+{
+    private const string SchemaVersion = "nextai.architectural-building-model.v2";
+    private const double Eps = 1e-8;
+    private const int MaxCurveSegments = 10000;
+    private const int MaxFlattenedPoints = 20000;
+    private const int MaxObjectsPerCollection = 100000;
+
+    private readonly record struct P2(double X, double Y)
+    {
+        public static P2 operator +(P2 a, P2 b) => new(a.X + b.X, a.Y + b.Y);
+        public static P2 operator -(P2 a, P2 b) => new(a.X - b.X, a.Y - b.Y);
+        public static P2 operator *(P2 a, double s) => new(a.X * s, a.Y * s);
+    }
+
+    private sealed record PolygonComponent(List<P2> Outer, List<List<P2>> Holes, double Area);
+    private sealed record GridGeometry(string Id, string Kind, List<JsonElement> Axes);
+    private sealed record WallGeometry(string Id, double Height, double Length, List<P2> Path, HashSet<string> HostSpaces);
+    private sealed record LevelGeometry(string Id, double Elevation, List<PolygonComponent> Plate, Dictionary<string, PolygonComponent[]> Spaces, Dictionary<string, WallGeometry> Walls);
+    private sealed record Frame(string Id, string? Parent, double[]? Matrix);
+
+    private sealed class ValidationContext
+    {
+        public double Tolerance { get; init; }
+        public string SiteId { get; init; } = "";
+        public string SiteFrameId { get; init; } = "";
+        public Dictionary<string, Frame> Frames { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> ObjectIds { get; } = new(StringComparer.Ordinal);
+        public List<string> Warnings { get; } = new();
+        public int PolygonCount { get; set; }
+        public int SpaceCount { get; set; }
+        public int WallCount { get; set; }
+        public int OpeningCount { get; set; }
+        public int VoidCount { get; set; }
+        public int GridCount { get; set; }
+    }
+
+    public static object Validate(string rawJson)
+    {
+        var errors = new List<string>();
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(rawJson);
+            JsonElement root = document.RootElement;
+            var context = ValidateRoot(root);
+            var summary = BuildSummary(root, context);
+            return new
+            {
+                schema_version = SchemaVersion,
+                validation_status = "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT",
+                validation_scope = "runtime_geometry_and_semantic_relationships",
+                project_id = summary.ProjectId,
+                site_id = summary.SiteId,
+                building_count = summary.BuildingCount,
+                level_count = summary.LevelCount,
+                space_count = context.SpaceCount,
+                wall_count = context.WallCount,
+                opening_count = context.OpeningCount,
+                void_count = context.VoidCount,
+                grid_count = context.GridCount,
+                polygon_component_count = context.PolygonCount,
+                geometry_tolerance_mm = context.Tolerance,
+                warnings = context.Warnings,
+                code_compliance_status = "NOT_ASSESSED",
+                planning_permission_status = "NOT_ASSESSED",
+                accessibility_status = "NOT_ASSESSED",
+                fire_life_safety_status = "NOT_ASSESSED",
+                environmental_performance_status = "NOT_ASSESSED",
+                structural_adequacy_status = "NOT_IN_SCOPE",
+                native_execution_status = "NOT_EXECUTED",
+                mutation_permitted = false,
+                professional_approval = "NOT_PROVIDED",
+                acceptance_note = "A geometry/semantic PASS is not architectural quality approval, code compliance, professional certification or proof of native CAD/BIM execution."
+            };
+        }
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or FormatException or ArgumentException or OverflowException)
+        {
+            errors.Add(ex.Message);
+            return new
+            {
+                schema_version = SchemaVersion,
+                validation_status = "FAIL",
+                validation_scope = "runtime_geometry_and_semantic_relationships",
+                errors,
+                code_compliance_status = "NOT_ASSESSED",
+                native_execution_status = "NOT_EXECUTED",
+                mutation_permitted = false
+            };
+        }
+    }
+
+    private static ValidationContext ValidateRoot(JsonElement root)
+    {
+        Require(root.ValueKind == JsonValueKind.Object, "The v2 model root must be an object.");
+        Require(GetString(root, "schema_version") == SchemaVersion, $"schema_version must be {SchemaVersion}.");
+        Require(GetString(root, "units") == "mm", "v2 coordinates must use millimetres.");
+        Require(root.TryGetProperty("mutation_permitted", out JsonElement mutation) &&
+                mutation.ValueKind == JsonValueKind.False,
+            "Architectural design intent must set mutation_permitted=false.");
+        JsonElement project = RequiredObject(root, "project");
+        NonEmpty(project, "id", "project.id");
+        NonEmpty(project, "name", "project.name");
+        string jurisdictionStatus = GetString(project, "jurisdiction_status");
+        Require(jurisdictionStatus is "confirmed" or "proposed" or "unknown",
+            "project.jurisdiction_status must be confirmed, proposed or unknown.");
+        double tolerance = Number(root, "geometry_tolerance_mm", positive: true);
+        var context = new ValidationContext { Tolerance = tolerance };
+
+        JsonElement site = RequiredObject(root, "site");
+        context.SiteId = NonEmpty(site, "id", "site.id");
+        AddId(context, context.SiteId, "site.id");
+        context.SiteFrameId = NonEmpty(site, "coordinate_frame_id", "site.coordinate_frame_id");
+
+        JsonElement frameArray = RequiredArray(root, "coordinate_frames");
+        Require(frameArray.GetArrayLength() > 0, "coordinate_frames must contain a site frame.");
+        foreach (JsonElement item in frameArray.EnumerateArray())
+        {
+            string id = NonEmpty(item, "id", "coordinate_frame.id");
+            Require(!context.Frames.ContainsKey(id), $"Duplicate coordinate frame ID '{id}'.");
+            double[]? matrix = null;
+            string? parent = null;
+            if (item.TryGetProperty("parent_frame_id", out JsonElement parentValue) &&
+                parentValue.ValueKind == JsonValueKind.String)
+            {
+                parent = parentValue.GetString();
+            }
+            if (item.TryGetProperty("transform_to_parent", out JsonElement transform) &&
+                transform.ValueKind == JsonValueKind.Array)
+            {
+                matrix = ReadNumbers(transform, 16, "coordinate_frame.transform_to_parent");
+                ValidateRigidMatrix(matrix, $"coordinate_frame[{id}].transform_to_parent");
+            }
+            ValidateFrameAxes(item, id);
+            context.Frames.Add(id, new Frame(id, parent, matrix));
+        }
+
+        Require(context.Frames.ContainsKey(context.SiteFrameId),
+            "site.coordinate_frame_id must reference a declared frame.");
+        Frame siteFrame = context.Frames[context.SiteFrameId];
+        Require(siteFrame.Parent is null && siteFrame.Matrix is null,
+            "The site coordinate frame must be the root frame and must not have a parent transform.");
+        foreach (string frameId in context.Frames.Keys)
+            _ = FrameChain(context, frameId);
+
+        List<PolygonComponent> siteGeometry = GeometryToSite(
+            RequiredObject(site, "boundary"), context, context.SiteFrameId, "site.boundary");
+        AddId(context, context.SiteId, "site.id");
+
+        JsonElement buildings = RequiredArray(root, "buildings");
+        Require(buildings.GetArrayLength() > 0, "At least one building is required.");
+        Require(buildings.GetArrayLength() <= 1000, "The building count exceeds the v2 runtime limit.");
+        foreach (JsonElement building in buildings.EnumerateArray())
+            ValidateBuilding(building, siteGeometry, context);
+
+        ValidateUncertainty(root);
+        return context;
+    }
+
+    private static void ValidateBuilding(
+        JsonElement building,
+        List<PolygonComponent> siteGeometry,
+        ValidationContext context)
+    {
+        string buildingId = NonEmpty(building, "id", "building.id");
+        AddId(context, buildingId, "building.id");
+        NonEmpty(building, "name", "building.name");
+        Require(GetString(building, "site_id") == context.SiteId,
+            $"Building '{buildingId}' references an unknown site.");
+        string buildingFrame = NonEmpty(building, "coordinate_frame_id", "building.coordinate_frame_id");
+        List<PolygonComponent> footprint = GeometryToSite(
+            RequiredObject(building, "footprint"), context, buildingFrame, $"building[{buildingId}].footprint");
+        Require(ContainedBy(siteGeometry, footprint, context.Tolerance),
+            $"Building '{buildingId}' footprint is outside the site boundary.");
+
+        ValidateGrids(building, context, buildingId);
+        JsonElement levels = RequiredArray(building, "levels");
+        Require(levels.GetArrayLength() > 0, $"Building '{buildingId}' requires at least one level.");
+        Require(levels.GetArrayLength() <= 1000, $"Building '{buildingId}' has too many levels.");
+
+        var levelLookup = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        var levelStates = new Dictionary<string, LevelGeometry>(StringComparer.Ordinal);
+        var previousElevations = new List<double>();
+
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            string levelId = NonEmpty(level, "id", "level.id");
+            AddId(context, levelId, "level.id");
+            Require(!levelLookup.ContainsKey(levelId), $"Building '{buildingId}' has duplicate level '{levelId}'.");
+            double elevation = Number(level, "elevation_mm");
+            if (previousElevations.Count > 0)
+                Require(elevation > previousElevations[^1] + context.Tolerance,
+                    $"Building '{buildingId}' levels must be strictly ordered by increasing elevation.");
+            previousElevations.Add(elevation);
+            levelLookup.Add(levelId, level);
+            string frameId = NonEmpty(level, "coordinate_frame_id", "level.coordinate_frame_id");
+            List<PolygonComponent> plate = GeometryToSite(
+                RequiredObject(level, "floor_plate"), context, frameId, $"level[{levelId}].floor_plate");
+            Require(ContainedBy(footprint, plate, context.Tolerance),
+                $"Level '{levelId}' floor plate is outside the building footprint.");
+            levelStates.Add(levelId, new LevelGeometry(levelId, elevation, plate,
+                new Dictionary<string, PolygonComponent[]>(StringComparer.Ordinal),
+                new Dictionary<string, WallGeometry>(StringComparer.Ordinal)));
+        }
+
+        // First pass creates all level semantics and wall IDs.
+        foreach (JsonElement level in levels.EnumerateArray())
+            ValidateLevel(level, levelStates[GetString(level, "id")], context);
+
+        // Second pass validates cross-level route/void references after every level is known.
+        var buildingVoidIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            foreach (JsonElement item in RequiredArray(level, "voids").EnumerateArray())
+                buildingVoidIds.Add(GetString(item, "id"));
+        }
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            string levelId = GetString(level, "id");
+            foreach (JsonElement route in RequiredArray(level, "vertical_routes").EnumerateArray())
+            {
+                string routeId = NonEmpty(route, "id", "vertical_route.id");
+                AddId(context, routeId, "vertical_route.id");
+                string lowerId = NonEmpty(route, "lower_level_id", "vertical_route.lower_level_id");
+                string upperId = NonEmpty(route, "upper_level_id", "vertical_route.upper_level_id");
+                Require(levelLookup.ContainsKey(lowerId) && levelLookup.ContainsKey(upperId),
+                    $"Vertical route '{routeId}' must reference two levels in its building.");
+                Require(levelStates[lowerId].Elevation < levelStates[upperId].Elevation,
+                    $"Vertical route '{routeId}' lower level must be below its upper level.");
+                string? voidId = OptionalString(route, "stairwell_void_id");
+                if (voidId is not null)
+                    Require(buildingVoidIds.Contains(voidId),
+                        $"Vertical route '{routeId}' references a void that is not present in its building.");
+                string routeFrame = GetString(levelLookup[lowerId], "coordinate_frame_id");
+                List<PolygonComponent> routeFootprint = GeometryToSite(
+                    RequiredObject(route, "footprint"), context, routeFrame, $"vertical_route[{routeId}].footprint");
+                Require(ContainedBy(levelStates[lowerId].Plate, routeFootprint, context.Tolerance),
+                    $"Vertical route '{routeId}' footprint is outside its lower level.");
+                Require(ContainedBy(levelStates[upperId].Plate, routeFootprint, context.Tolerance),
+                    $"Vertical route '{routeId}' footprint is outside its upper level.");
+                _ = Number(route, "clear_width_mm", positive: true);
+            }
+        }
+    }
+
+    private static void ValidateLevel(JsonElement level, LevelGeometry state, ValidationContext context)
+    {
+        string levelId = state.Id;
+        string frameId = GetString(level, "coordinate_frame_id");
+        JsonElement spaces = RequiredArray(level, "spaces");
+        JsonElement walls = RequiredArray(level, "walls");
+        JsonElement openings = RequiredArray(level, "openings");
+        JsonElement voids = RequiredArray(level, "voids");
+        JsonElement routes = RequiredArray(level, "vertical_routes");
+        CheckArrayLimit(spaces, "spaces");
+        CheckArrayLimit(walls, "walls");
+        CheckArrayLimit(openings, "openings");
+        CheckArrayLimit(voids, "voids");
+        CheckArrayLimit(routes, "vertical_routes");
+
+        foreach (JsonElement space in spaces.EnumerateArray())
+        {
+            string id = NonEmpty(space, "id", "space.id");
+            AddId(context, id, "space.id");
+            List<PolygonComponent> geometry = GeometryToSite(
+                RequiredObject(space, "geometry"), context, frameId, $"space[{id}].geometry");
+            Require(ContainedBy(state.Plate, geometry, context.Tolerance),
+                $"Space '{id}' is outside level '{levelId}'.");
+            foreach (var existing in state.Spaces)
+                Require(!Overlaps(existing.Value, geometry, context.Tolerance),
+                    $"Spaces '{existing.Key}' and '{id}' overlap on level '{levelId}'.");
+            double areaM2 = geometry.Sum(component => component.Area) / 1_000_000.0;
+            if (space.TryGetProperty("minimum_area_m2", out JsonElement minimum) && minimum.ValueKind == JsonValueKind.Number)
+                Require(areaM2 + 1e-7 >= minimum.GetDouble(), $"Space '{id}' is below its minimum area.");
+            if (space.TryGetProperty("maximum_area_m2", out JsonElement maximum) && maximum.ValueKind == JsonValueKind.Number)
+                Require(areaM2 - 1e-7 <= maximum.GetDouble(), $"Space '{id}' exceeds its maximum area.");
+            if (space.TryGetProperty("target_area_m2", out JsonElement target) && target.ValueKind == JsonValueKind.Number)
+            {
+                double desired = target.GetDouble();
+                Require(desired > 0 && Math.Abs(areaM2 - desired) <= Math.Max(0.05, desired * 0.05),
+                    $"Space '{id}' is outside its target-area tolerance.");
+            }
+            state.Spaces.Add(id, geometry.ToArray());
+            context.SpaceCount++;
+        }
+
+        foreach (JsonElement wall in walls.EnumerateArray())
+        {
+            string id = NonEmpty(wall, "id", "wall.id");
+            AddId(context, id, "wall.id");
+            List<P2> path = FlattenPath(RequiredObject(wall, "geometry"), context.Tolerance, $"wall[{id}].geometry");
+            List<P2> pathSite = path.Select(point => TransformToSite(context, frameId, point)).ToList();
+            foreach (P2 point in pathSite)
+                Require(PointInGeometry(point, state.Plate, context.Tolerance),
+                    $"Wall '{id}' extends outside level '{levelId}'.");
+            JsonElement hostSpacesElement = wall.TryGetProperty("host_space_ids", out JsonElement hs) ? hs : default;
+            var hostSpaces = new HashSet<string>(StringComparer.Ordinal);
+            if (hostSpacesElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement item in hostSpacesElement.EnumerateArray())
+                {
+                    string host = item.GetString() ?? "";
+                    Require(state.Spaces.ContainsKey(host), $"Wall '{id}' references an unknown host space '{host}'.");
+                    hostSpaces.Add(host);
+                }
+            }
+            state.Walls.Add(id, new WallGeometry(
+                id, Number(wall, "height_mm", positive: true), PathLength(pathSite), pathSite, hostSpaces));
+            context.WallCount++;
+        }
+
+        // Verify room boundary wall references and actual adjacency/separation.
+        foreach (JsonElement space in spaces.EnumerateArray())
+        {
+            string id = GetString(space, "id");
+            foreach (string wallId in ReadStringArray(space, "boundary_wall_ids"))
+                Require(state.Walls.ContainsKey(wallId),
+                    $"Space '{id}' references unknown boundary wall '{wallId}'.");
+            foreach (string adjacent in ReadStringArray(space, "adjacent_to"))
+            {
+                Require(state.Spaces.ContainsKey(adjacent), $"Space '{id}' references unknown adjacent space '{adjacent}'.");
+                Require(SharedBoundaryLength(state.Spaces[id], state.Spaces[adjacent], context.Tolerance) > context.Tolerance,
+                    $"Space '{id}' declares adjacency to '{adjacent}' without a shared physical boundary.");
+            }
+            foreach (string separated in ReadStringArray(space, "separated_from"))
+            {
+                Require(state.Spaces.ContainsKey(separated), $"Space '{id}' references unknown separated space '{separated}'.");
+                Require(SharedBoundaryLength(state.Spaces[id], state.Spaces[separated], context.Tolerance) <= context.Tolerance,
+                    $"Space '{id}' declares separation from '{separated}' but shares a physical boundary.");
+            }
+        }
+
+        // Reciprocal relation declarations.
+        foreach (JsonElement space in spaces.EnumerateArray())
+        {
+            string id = GetString(space, "id");
+            foreach (string adjacent in ReadStringArray(space, "adjacent_to"))
+                Require(ReadStringArray(spaces.EnumerateArray().First(x => GetString(x, "id") == adjacent), "adjacent_to").Contains(id),
+                    $"Adjacency '{id}' -> '{adjacent}' must be reciprocal.");
+            foreach (string separated in ReadStringArray(space, "separated_from"))
+                Require(ReadStringArray(spaces.EnumerateArray().First(x => GetString(x, "id") == separated), "separated_from").Contains(id),
+                    $"Separation '{id}' -> '{separated}' must be reciprocal.");
+        }
+
+        var openingIntervals = new Dictionary<string, List<(double Start, double End, string Id)>>(StringComparer.Ordinal);
+        foreach (JsonElement opening in openings.EnumerateArray())
+        {
+            string id = NonEmpty(opening, "id", "opening.id");
+            AddId(context, id, "opening.id");
+            string hostId = NonEmpty(opening, "host_wall_id", "opening.host_wall_id");
+            Require(state.Walls.TryGetValue(hostId, out WallGeometry? wall),
+                $"Opening '{id}' references an unknown host wall '{hostId}' on level '{levelId}'.");
+            double station = Number(opening, "station_mm", minimum: 0);
+            double width = Number(opening, "width_mm", positive: true);
+            Require(station + width <= wall!.Length + context.Tolerance,
+                $"Opening '{id}' extends beyond its host wall.");
+            if (!openingIntervals.TryGetValue(hostId, out var intervals))
+                openingIntervals[hostId] = intervals = new List<(double, double, string)>();
+            intervals.Add((station, station + width, id));
+            double height = Number(opening, "height_mm", positive: true);
+            if (GetString(opening, "kind") == "window")
+            {
+                double sill = Number(opening, "sill_height_mm", minimum: 0);
+                Require(sill + height <= wall.Height + context.Tolerance,
+                    $"Window '{id}' exceeds its host wall height.");
+            }
+            context.OpeningCount++;
+        }
+        foreach (var entry in openingIntervals)
+        {
+            var ordered = entry.Value.OrderBy(x => x.Start).ToArray();
+            for (int i = 1; i < ordered.Length; i++)
+                Require(ordered[i].Start >= ordered[i - 1].End - context.Tolerance,
+                    $"Openings '{ordered[i - 1].Id}' and '{ordered[i].Id}' overlap on wall '{entry.Key}'.");
+        }
+
+        var voidGeometries = new Dictionary<string, List<PolygonComponent>[]>(StringComparer.Ordinal);
+        foreach (JsonElement item in voids.EnumerateArray())
+        {
+            string id = NonEmpty(item, "id", "void.id");
+            AddId(context, id, "void.id");
+            List<PolygonComponent> geometry = GeometryToSite(
+                RequiredObject(item, "geometry"), context, frameId, $"void[{id}].geometry");
+            Require(ContainedBy(state.Plate, geometry, context.Tolerance), $"Void '{id}' is outside level '{levelId}'.");
+            foreach (var space in state.Spaces)
+                Require(!Overlaps(geometry, space.Value, context.Tolerance),
+                    $"Void '{id}' overlaps occupied space '{space.Key}'.");
+            voidGeometries[id] = geometry.ToArray();
+            context.VoidCount++;
+        }
+
+        foreach (JsonElement route in routes.EnumerateArray())
+            _ = Number(route, "clear_width_mm", positive: true);
+    }
+
+    private static void ValidateGrids(JsonElement building, ValidationContext context, string buildingId)
+    {
+        JsonElement grids = RequiredArray(building, "grids");
+        foreach (JsonElement grid in grids.EnumerateArray())
+        {
+            string id = NonEmpty(grid, "id", "grid.id");
+            string kind = GetString(grid, "kind");
+            string frameId = NonEmpty(grid, "coordinate_frame_id", "grid.coordinate_frame_id");
+            Require(context.Frames.ContainsKey(frameId), $"Grid '{id}' references an unknown coordinate frame.");
+            _ = ReadPoint(RequiredProperty(grid, "origin_mm"), $"grid[{id}].origin_mm");
+            JsonElement axes = RequiredArray(grid, "axes");
+            var axisIds = new HashSet<string>(StringComparer.Ordinal);
+            var kinds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonElement axis in axes.EnumerateArray())
+            {
+                string axisId = NonEmpty(axis, "id", "grid.axis.id");
+                Require(axisIds.Add(axisId), $"Grid '{id}' contains duplicate axis '{axisId}'.");
+                string axisKind = GetString(axis, "axis_kind");
+                kinds.Add(axisKind);
+                _ = Number(axis, "coordinate");
+            }
+            if (kind == "radial")
+                Require(kinds.Contains("radial_angle") && kinds.Contains("radial_radius"),
+                    $"Radial grid '{id}' must define both angular and radial axes.");
+            if (kind is "orthogonal" or "rotated" or "skewed")
+            {
+                P2 x = ReadPoint(RequiredProperty(grid, "x_axis_vector"), $"grid[{id}].x_axis_vector");
+                P2 y = ReadPoint(RequiredProperty(grid, "y_axis_vector"), $"grid[{id}].y_axis_vector");
+                Require(Length(x) > Eps && Length(y) > Eps, $"Grid '{id}' axes must be non-zero.");
+                double cross = x.X * y.Y - x.Y * y.X;
+                Require(Math.Abs(cross) > Eps, $"Grid '{id}' axes must not be parallel.");
+                if (kind is "orthogonal" or "rotated")
+                    Require(Math.Abs(Dot(x, y)) <= 1e-6 * Length(x) * Length(y),
+                        $"Grid '{id}' requires perpendicular axes.");
+            }
+            context.GridCount++;
+        }
+    }
+
+    private static List<PolygonComponent> GeometryToSite(
+        JsonElement geometry, ValidationContext context, string frameId, string label)
+    {
+        Require(context.Frames.ContainsKey(frameId), $"{label} references unknown coordinate frame '{frameId}'.");
+        List<PolygonComponent> local = ParseGeometry(geometry, context.Tolerance, label);
+        return local.Select(component => new PolygonComponent(
+            component.Outer.Select(p => TransformToSite(context, frameId, p)).ToList(),
+            component.Holes.Select(h => h.Select(p => TransformToSite(context, frameId, p)).ToList()).ToList(),
+            0)).Select(component => component with
+            {
+                Area = Math.Abs(SignedArea(component.Outer)) -
+                    component.Holes.Sum(h => Math.Abs(SignedArea(h)))
+            }).ToList();
+    }
+
+    private static List<PolygonComponent> ParseGeometry(JsonElement geometry, double tolerance, string label)
+    {
+        Require(geometry.ValueKind == JsonValueKind.Object, $"{label} must be a geometry object.");
+        string kind = GetString(geometry, "kind");
+        JsonElement components = RequiredArray(geometry, "components");
+        Require(components.GetArrayLength() > 0, $"{label} requires at least one polygon component.");
+        Require(kind == "multipolygon" || (kind == "polygon" && components.GetArrayLength() == 1),
+            $"{label}.kind must be polygon (one component) or multipolygon.");
+        var result = new List<PolygonComponent>();
+        foreach (JsonElement item in components.EnumerateArray())
+        {
+            List<P2> outer = FlattenRing(RequiredObject(item, "outer_ring"), tolerance, label + ".outer_ring");
+            JsonElement holesArray = RequiredArray(item, "holes");
+            var holes = new List<List<P2>>();
+            foreach (JsonElement holeJson in holesArray.EnumerateArray())
+            {
+                List<P2> hole = FlattenRing(holeJson, tolerance, label + ".hole");
+                Require(!RingsIntersect(outer, hole, tolerance) && PointLocation(hole[0], outer, tolerance) == 1,
+                    $"{label} contains a hole outside or touching its outer boundary.");
+                foreach (List<P2> previous in holes)
+                    Require(!RingsIntersect(previous, hole, tolerance) &&
+                            PointLocation(previous[0], hole, tolerance) < 0 &&
+                            PointLocation(hole[0], previous, tolerance) < 0,
+                        $"{label} contains overlapping or nested holes.");
+                holes.Add(hole);
+            }
+            double area = Math.Abs(SignedArea(outer)) - holes.Sum(h => Math.Abs(SignedArea(h)));
+            Require(area > tolerance * tolerance, $"{label} has no positive net area.");
+            result.Add(new PolygonComponent(outer, holes, area));
+        }
+        for (int i = 0; i < result.Count; i++)
+        for (int j = i + 1; j < result.Count; j++)
+        {
+            Require(!Overlaps(new[] { result[i] }, new[] { result[j] }, tolerance),
+                $"{label} has overlapping polygon components.");
+        }
+        return result;
+    }
+
+    private static List<P2> FlattenRing(JsonElement ring, double tolerance, string label)
+    {
+        string kind = GetString(ring, "kind");
+        List<P2> points;
+        if (kind == "linear")
+        {
+            JsonElement raw = RequiredArray(ring, "points");
+            Require(raw.GetArrayLength() >= 3 && raw.GetArrayLength() <= MaxFlattenedPoints,
+                $"{label}.points must have 3 to {MaxFlattenedPoints} points.");
+            points = raw.EnumerateArray().Select(x => ReadPoint(x, label + ".point")).ToList();
+        }
+        else if (kind == "curve_chain")
+        {
+            JsonElement segments = RequiredArray(ring, "segments");
+            Require(segments.GetArrayLength() > 0 && segments.GetArrayLength() <= MaxCurveSegments,
+                $"{label}.segments count is invalid.");
+            points = FlattenSegments(segments, tolerance, label);
+        }
+        else
+            throw new InvalidDataException($"{label}.kind must be linear or curve_chain.");
+
+        if (Distance(points[0], points[^1]) > tolerance)
+            points.Add(points[0]);
+        else
+            points[^1] = points[0];
+        Require(points.Count >= 4, $"{label} requires at least three distinct vertices.");
+        for (int i = 1; i < points.Count; i++)
+            Require(Distance(points[i - 1], points[i]) > Eps, $"{label} contains a zero-length edge.");
+        Require(!SelfIntersects(points, tolerance), $"{label} self-intersects.");
+        return points;
+    }
+
+    private static List<P2> FlattenSegments(JsonElement segments, double tolerance, string label)
+    {
+        var output = new List<P2>();
+        foreach (JsonElement segment in segments.EnumerateArray())
+        {
+            List<P2> part = FlattenSegment(segment, tolerance, label + ".segment");
+            if (output.Count > 0)
+            {
+                Require(Distance(output[^1], part[0]) <= tolerance, $"{label} curve segments are disconnected.");
+                output.AddRange(part.Skip(1));
+            }
+            else output.AddRange(part);
+            Require(output.Count <= MaxFlattenedPoints, $"{label} exceeds the flattened point limit.");
+        }
+        Require(Distance(output[0], output[^1]) <= tolerance, $"{label} curve chain must close.");
+        output[^1] = output[0];
+        return output;
+    }
+
+    private static List<P2> FlattenSegment(JsonElement segment, double tolerance, string label)
+    {
+        string kind = GetString(segment, "kind");
+        if (kind == "line")
+        {
+            P2 a = ReadPoint(RequiredProperty(segment, "start_mm"), label + ".start_mm");
+            P2 b = ReadPoint(RequiredProperty(segment, "end_mm"), label + ".end_mm");
+            Require(Distance(a, b) > Eps, $"{label} is a zero-length line.");
+            return new List<P2> { a, b };
+        }
+        if (kind == "arc")
+        {
+            P2 center = ReadPoint(RequiredProperty(segment, "center_mm"), label + ".center_mm");
+            double radius = Number(segment, "radius_mm", positive: true);
+            double start = DegreesToRadians(Number(segment, "start_angle_degrees"));
+            double sweep = DegreesToRadians(Number(segment, "sweep_angle_degrees"));
+            Require(Math.Abs(sweep) > Eps && Math.Abs(sweep) <= 2 * Math.PI + Eps,
+                $"{label} arc sweep must be non-zero and at most 360 degrees.");
+            double maxStep = tolerance >= 2 * radius
+                ? Math.PI
+                : 2 * Math.Acos(Math.Clamp(1 - tolerance / radius, -1, 1));
+            Require(maxStep > Eps, $"{label} arc tolerance is too small for the runtime sampler.");
+            int count = Math.Max(1, (int)Math.Ceiling(Math.Abs(sweep) / maxStep));
+            Require(count <= MaxFlattenedPoints, $"{label} arc requires too many samples.");
+            return Enumerable.Range(0, count + 1)
+                .Select(i =>
+                {
+                    double angle = start + sweep * i / count;
+                    return new P2(center.X + radius * Math.Cos(angle), center.Y + radius * Math.Sin(angle));
+                }).ToList();
+        }
+        if (kind == "cubic_bezier")
+        {
+            JsonElement cp = RequiredArray(segment, "control_points_mm");
+            Require(cp.GetArrayLength() == 4, $"{label} Bezier requires four control points.");
+            P2[] points = cp.EnumerateArray().Select(x => ReadPoint(x, label + ".control_point")).ToArray();
+            var result = new List<P2> { points[0] };
+            FlattenBezier(points[0], points[1], points[2], points[3], tolerance, result, 0);
+            return result;
+        }
+        if (kind == "nurbs")
+            return FlattenNurbs(segment, tolerance, label);
+        throw new InvalidDataException($"{label} curve type '{kind}' is not supported.");
+    }
+
+    private static void FlattenBezier(P2 p0, P2 p1, P2 p2, P2 p3, double tolerance, List<P2> output, int depth)
+    {
+        double flatness = Math.Max(PointLineDistance(p1, p0, p3), PointLineDistance(p2, p0, p3));
+        if (flatness <= tolerance || depth >= 22)
+        {
+            output.Add(p3);
+            return;
+        }
+        P2 p01 = Mid(p0, p1), p12 = Mid(p1, p2), p23 = Mid(p2, p3);
+        P2 p012 = Mid(p01, p12), p123 = Mid(p12, p23), mid = Mid(p012, p123);
+        FlattenBezier(p0, p01, p012, mid, tolerance, output, depth + 1);
+        FlattenBezier(mid, p123, p23, p3, tolerance, output, depth + 1);
+    }
+
+    private static List<P2> FlattenNurbs(JsonElement segment, double tolerance, string label)
+    {
+        int degree = (int)Number(segment, "degree", minimum: 1, maximum: 15);
+        JsonElement cp = RequiredArray(segment, "control_points_mm");
+        var controls = cp.EnumerateArray().Select(x => ReadPoint(x, label + ".control_point")).ToArray();
+        Require(controls.Length >= degree + 1, $"{label} NURBS needs at least degree+1 control points.");
+        double[] knots = ReadNumbers(RequiredArray(segment, "knots"), controls.Length + degree + 1, label + ".knots");
+        for (int i = 1; i < knots.Length; i++)
+            Require(knots[i] >= knots[i - 1], $"{label} NURBS knots must be non-decreasing.");
+        double[] weights;
+        if (segment.TryGetProperty("weights", out JsonElement weightArray) && weightArray.ValueKind == JsonValueKind.Array)
+            weights = ReadNumbers(weightArray, controls.Length, label + ".weights");
+        else weights = Enumerable.Repeat(1.0, controls.Length).ToArray();
+        Require(weights.All(w => w > 0 && double.IsFinite(w)), $"{label} NURBS weights must be positive.");
+        double start = knots[degree], end = knots[controls.Length];
+        Require(end > start, $"{label} NURBS domain is empty.");
+        double EvalParameter(double u, out P2 p) => NURBSEvaluate(u, degree, controls, knots, weights, out p);
+        var breaks = knots.Skip(degree + 1).Take(controls.Length - degree - 1)
+            .Where(k => k > start && k < end).Append(start).Append(end).Distinct().OrderBy(x => x).ToArray();
+        var output = new List<P2>();
+        P2 first; EvalParameter(breaks[0], out first); output.Add(first);
+        for (int i = 0; i < breaks.Length - 1; i++)
+        {
+            P2 a, b; EvalParameter(breaks[i], out a); EvalParameter(breaks[i + 1], out b);
+            Require(Distance(output[^1], a) <= tolerance, $"{label} NURBS knot spans are disconnected.");
+            SubdivideNurbs(breaks[i], a, breaks[i + 1], b, degree, controls, knots, weights, tolerance, output, 0);
+        }
+        return output;
+    }
+
+    private static void SubdivideNurbs(double u0, P2 p0, double u1, P2 p1, int degree,
+        P2[] controls, double[] knots, double[] weights, double tolerance, List<P2> output, int depth)
+    {
+        P2 q1, mid, q3;
+        NURBSEvaluate(u0 + (u1 - u0) * 0.25, degree, controls, knots, weights, out q1);
+        NURBSEvaluate((u0 + u1) * 0.5, degree, controls, knots, weights, out mid);
+        NURBSEvaluate(u0 + (u1 - u0) * 0.75, degree, controls, knots, weights, out q3);
+        double flatness = Math.Max(PointLineDistance(q1, p0, p1),
+            Math.Max(PointLineDistance(mid, p0, p1), PointLineDistance(q3, p0, p1)));
+        if (flatness <= tolerance || depth >= 22)
+        {
+            output.Add(p1);
+            return;
+        }
+        SubdivideNurbs(u0, p0, (u0 + u1) * 0.5, mid, degree, controls, knots, weights, tolerance, output, depth + 1);
+        SubdivideNurbs((u0 + u1) * 0.5, mid, u1, p1, degree, controls, knots, weights, tolerance, output, depth + 1);
+    }
+
+    private static double NURBSEvaluate(double u, int degree, P2[] points, double[] knots, double[] weights, out P2 result)
+    {
+        int n = points.Length - 1;
+        int span;
+        if (u >= knots[n + 1]) span = n;
+        else if (u <= knots[degree]) span = degree;
+        else
+        {
+            int low = degree, high = n + 1;
+            span = (low + high) / 2;
+            while (u < knots[span] || u >= knots[span + 1])
+            {
+                if (u < knots[span]) high = span;
+                else low = span;
+                span = (low + high) / 2;
+            }
+        }
+        var work = new (double X, double Y, double W)[degree + 1];
+        for (int j = 0; j <= degree; j++)
+        {
+            int index = span - degree + j;
+            work[j] = (points[index].X * weights[index], points[index].Y * weights[index], weights[index]);
+        }
+        for (int r = 1; r <= degree; r++)
+        {
+            for (int j = degree; j >= r; j--)
+            {
+                int i = span - degree + j;
+                double denominator = knots[i + degree + 1 - r] - knots[i];
+                double alpha = Math.Abs(denominator) <= Eps ? 0 : (u - knots[i]) / denominator;
+                var previous = work[j - 1];
+                var current = work[j];
+                work[j] = (
+                    (1 - alpha) * previous.X + alpha * current.X,
+                    (1 - alpha) * previous.Y + alpha * current.Y,
+                    (1 - alpha) * previous.W + alpha * current.W
+                );
+            }
+        }
+        var value = work[degree];
+        Require(value.W > Eps, "NURBS evaluation produced zero rational weight.");
+        result = new P2(value.X / value.W, value.Y / value.W);
+        return value.W;
+    }
+
+    private static List<P2> FlattenPath(JsonElement path, double tolerance, string label)
+    {
+        JsonElement segments = RequiredArray(path, "segments");
+        var points = FlattenSegments(segments, tolerance, label);
+        bool closed = GetBoolean(path, "closed");
+        if (closed)
+            Require(Distance(points[0], points[^1]) <= tolerance, $"{label} is marked closed but is open.");
+        else
+            Require(Distance(points[0], points[^1]) > tolerance, $"{label} is marked open but is closed.");
+        return points;
+    }
+
+    private static bool ContainedBy(List<PolygonComponent> outer, List<PolygonComponent> inner, double tolerance)
+    {
+        foreach (PolygonComponent part in inner)
+        {
+            bool found = false;
+            foreach (PolygonComponent parent in outer)
+            {
+                bool vertices = part.Outer.Take(part.Outer.Count - 1).All(p => PointLocation(p, parent.Outer, tolerance) >= 0);
+                bool edges = part.Outer.Zip(part.Outer.Skip(1), (a, b) => Mid(a, b))
+                    .All(p => PointLocation(p, parent.Outer, tolerance) >= 0);
+                bool noCross = !RingsProperlyCross(part.Outer, parent.Outer, tolerance);
+                bool holes = parent.Holes.All(h => part.Outer.Take(part.Outer.Count - 1).All(p => PointLocation(p, h, tolerance) == -1) && !RingsIntersect(part.Outer, h, tolerance));
+                if (vertices && edges && noCross && holes) { found = true; break; }
+            }
+            if (!found) return false;
+        }
+        return true;
+    }
+
+    private static bool PointInGeometry(P2 point, List<PolygonComponent> components, double tolerance) =>
+        components.Any(p => PointLocation(point, p.Outer, tolerance) >= 0 &&
+            p.Holes.All(h => PointLocation(point, h, tolerance) < 0));
+
+    private static bool Overlaps(IReadOnlyList<PolygonComponent> a, IReadOnlyList<PolygonComponent> b, double tolerance)
+    {
+        foreach (PolygonComponent x in a)
+        foreach (PolygonComponent y in b)
+        {
+            if (RingsProperlyCross(x.Outer, y.Outer, tolerance)) return true;
+            if (InteriorSamples(x.Outer).Any(p => PointLocation(p, y.Outer, tolerance) == 1 && y.Holes.All(h => PointLocation(p, h, tolerance) < 0))) return true;
+            if (InteriorSamples(y.Outer).Any(p => PointLocation(p, x.Outer, tolerance) == 1 && x.Holes.All(h => PointLocation(p, h, tolerance) < 0))) return true;
+        }
+        return false;
+    }
+
+    private static IEnumerable<P2> InteriorSamples(List<P2> ring)
+    {
+        double x = ring.Take(ring.Count - 1).Average(p => p.X);
+        double y = ring.Take(ring.Count - 1).Average(p => p.Y);
+        yield return new P2(x, y);
+        for (int i = 0; i < ring.Count - 1; i++)
+            yield return Mid(ring[i], ring[i + 1]) * 0.999999 + new P2(x, y) * 0.000001;
+    }
+
+    private static double SharedBoundaryLength(IReadOnlyList<PolygonComponent> a, IReadOnlyList<PolygonComponent> b, double tolerance)
+    {
+        double total = 0;
+        foreach (PolygonComponent x in a)
+        foreach (PolygonComponent y in b)
+        for (int i = 0; i < x.Outer.Count - 1; i++)
+        for (int j = 0; j < y.Outer.Count - 1; j++)
+        {
+            P2 p = x.Outer[i], q = x.Outer[i + 1], r = y.Outer[j], s = y.Outer[j + 1];
+            P2 d = q - p;
+            double length = Length(d);
+            if (length <= tolerance || Math.Abs(Cross(d, r - p)) > tolerance * length ||
+                Math.Abs(Cross(d, s - p)) > tolerance * length) continue;
+            P2 unit = d * (1.0 / length);
+            double r0 = Dot(r - p, unit), s0 = Dot(s - p, unit);
+            double overlap = Math.Min(length, Math.Max(r0, s0)) - Math.Max(0, Math.Min(r0, s0));
+            if (overlap > tolerance) total += overlap;
+        }
+        return total;
+    }
+
+    private static double PathLength(List<P2> path) =>
+        path.Zip(path.Skip(1), (a, b) => Distance(a, b)).Sum();
+
+    private static bool SelfIntersects(List<P2> ring, double tolerance)
+    {
+        for (int i = 0; i < ring.Count - 1; i++)
+        for (int j = i + 1; j < ring.Count - 1; j++)
+        {
+            if (j == i + 1 || (i == 0 && j == ring.Count - 2)) continue;
+            if (SegmentsIntersect(ring[i], ring[i + 1], ring[j], ring[j + 1], tolerance))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool RingsIntersect(List<P2> a, List<P2> b, double tolerance)
+    {
+        for (int i = 0; i < a.Count - 1; i++)
+        for (int j = 0; j < b.Count - 1; j++)
+            if (SegmentsIntersect(a[i], a[i + 1], b[j], b[j + 1], tolerance)) return true;
+        return false;
+    }
+
+    private static bool RingsProperlyCross(List<P2> a, List<P2> b, double tolerance)
+    {
+        for (int i = 0; i < a.Count - 1; i++)
+        for (int j = 0; j < b.Count - 1; j++)
+            if (ProperSegmentsCross(a[i], a[i + 1], b[j], b[j + 1], tolerance)) return true;
+        return false;
+    }
+
+    private static bool SegmentsIntersect(P2 a, P2 b, P2 c, P2 d, double tolerance)
+    {
+        double o1 = Cross(b - a, c - a), o2 = Cross(b - a, d - a);
+        double o3 = Cross(d - c, a - c), o4 = Cross(d - c, b - c);
+        double threshold = tolerance * Math.Max(1, Math.Max(Distance(a, b), Distance(c, d)));
+        bool proper = ((o1 > threshold && o2 < -threshold) || (o1 < -threshold && o2 > threshold)) &&
+                      ((o3 > threshold && o4 < -threshold) || (o3 < -threshold && o4 > threshold));
+        return proper || (Math.Abs(o1) <= threshold && OnSegment(c, a, b, tolerance)) ||
+               (Math.Abs(o2) <= threshold && OnSegment(d, a, b, tolerance)) ||
+               (Math.Abs(o3) <= threshold && OnSegment(a, c, d, tolerance)) ||
+               (Math.Abs(o4) <= threshold && OnSegment(b, c, d, tolerance));
+    }
+
+    private static bool ProperSegmentsCross(P2 a, P2 b, P2 c, P2 d, double tolerance)
+    {
+        double o1 = Cross(b - a, c - a), o2 = Cross(b - a, d - a);
+        double o3 = Cross(d - c, a - c), o4 = Cross(d - c, b - c);
+        double threshold = tolerance * Math.Max(1, Math.Max(Distance(a, b), Distance(c, d)));
+        return ((o1 > threshold && o2 < -threshold) || (o1 < -threshold && o2 > threshold)) &&
+               ((o3 > threshold && o4 < -threshold) || (o3 < -threshold && o4 > threshold));
+    }
+
+    private static bool OnSegment(P2 p, P2 a, P2 b, double tolerance)
+    {
+        P2 d = b - a;
+        return p.X >= Math.Min(a.X, b.X) - tolerance && p.X <= Math.Max(a.X, b.X) + tolerance &&
+               p.Y >= Math.Min(a.Y, b.Y) - tolerance && p.Y <= Math.Max(a.Y, b.Y) + tolerance &&
+               Math.Abs(Cross(d, p - a)) <= tolerance * Math.Max(1, Length(d));
+    }
+
+    // 1=inside, 0=boundary, -1=outside.
+    private static int PointLocation(P2 p, List<P2> ring, double tolerance)
+    {
+        bool inside = false;
+        for (int i = 0; i < ring.Count - 1; i++)
+        {
+            P2 a = ring[i], b = ring[i + 1];
+            if (OnSegment(p, a, b, tolerance)) return 0;
+            if ((a.Y > p.Y) != (b.Y > p.Y))
+            {
+                double x = (b.X - a.X) * (p.Y - a.Y) / (b.Y - a.Y) + a.X;
+                if (p.X < x) inside = !inside;
+            }
+        }
+        return inside ? 1 : -1;
+    }
+
+    private static double SignedArea(List<P2> points)
+    {
+        double area = 0;
+        for (int i = 0; i < points.Count - 1; i++)
+            area += points[i].X * points[i + 1].Y - points[i + 1].X * points[i].Y;
+        return area / 2.0;
+    }
+
+    private static List<double[]> FrameChain(ValidationContext context, string frameId)
+    {
+        var chain = new List<double[]>();
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        string current = frameId;
+        while (current != context.SiteFrameId)
+        {
+            Require(visited.Add(current), $"Coordinate-frame parent cycle at '{current}'.");
+            Require(context.Frames.TryGetValue(current, out Frame? frame),
+                $"Unknown coordinate frame '{current}'.");
+            Require(frame!.Parent is not null && frame.Matrix is not null,
+                $"Coordinate frame '{current}' does not connect to the site frame.");
+            chain.Add(frame.Matrix);
+            current = frame.Parent!;
+        }
+        return chain;
+    }
+
+    private static P2 TransformToSite(ValidationContext context, string frameId, P2 point)
+    {
+        double x = point.X, y = point.Y, z = 0;
+        foreach (double[] m in FrameChain(context, frameId))
+        {
+            double nx = m[0] * x + m[1] * y + m[2] * z + m[3];
+            double ny = m[4] * x + m[5] * y + m[6] * z + m[7];
+            double nz = m[8] * x + m[9] * y + m[10] * z + m[11];
+            x = nx; y = ny; z = nz;
+        }
+        return new P2(x, y);
+    }
+
+    private static void ValidateFrameAxes(JsonElement frame, string id)
+    {
+        var axes = new List<double[]>();
+        foreach (string name in new[] { "x_axis", "y_axis", "z_axis" })
+        {
+            double[] axis = ReadNumbers(RequiredArray(frame, name), 3, $"coordinate_frame[{id}].{name}");
+            Require(Math.Abs(Math.Sqrt(axis.Sum(v => v * v)) - 1) <= 1e-6,
+                $"Coordinate frame '{id}' axes must be unit vectors.");
+            axes.Add(axis);
+        }
+        for (int i = 0; i < 3; i++)
+        for (int j = i + 1; j < 3; j++)
+            Require(Math.Abs(Enumerable.Range(0, 3).Sum(k => axes[i][k] * axes[j][k])) <= 1e-6,
+                $"Coordinate frame '{id}' axes must be orthogonal.");
+    }
+
+    private static void ValidateRigidMatrix(double[] m, string label)
+    {
+        Require(m.Length == 16 && Math.Abs(m[12]) <= 1e-8 && Math.Abs(m[13]) <= 1e-8 &&
+                Math.Abs(m[14]) <= 1e-8 && Math.Abs(m[15] - 1) <= 1e-8,
+            $"{label} must be a 4x4 affine homogeneous transform.");
+        var columns = new[]
+        {
+            new[] { m[0], m[4], m[8] },
+            new[] { m[1], m[5], m[9] },
+            new[] { m[2], m[6], m[10] }
+        };
+        for (int i = 0; i < 3; i++)
+        {
+            Require(Math.Abs(Math.Sqrt(columns[i].Sum(v => v * v)) - 1) <= 1e-6,
+                $"{label} must not scale coordinates.");
+            for (int j = i + 1; j < 3; j++)
+                Require(Math.Abs(Enumerable.Range(0, 3).Sum(k => columns[i][k] * columns[j][k])) <= 1e-6,
+                    $"{label} must not shear coordinates.");
+        }
+    }
+
+    private static void ValidateUncertainty(JsonElement root)
+    {
+        JsonElement items = RequiredArray(root, "uncertainty_register");
+        bool unresolved = items.EnumerateArray().Any(item =>
+        {
+            string status = GetString(item, "status");
+            return status is "unknown" or "assumed";
+        });
+        string disposition = GetString(root, "planning_disposition");
+        Require(unresolved ? disposition == "requires_clarification" : disposition == "actions_proposed",
+            "Unknown/assumed inputs must produce requires_clarification; a proposal requires a resolved uncertainty register.");
+    }
+
+    private sealed record Summary(string ProjectId, string SiteId, int BuildingCount, int LevelCount);
+
+    private static Summary BuildSummary(JsonElement root, ValidationContext context)
+    {
+        int levels = RequiredArray(root, "buildings").EnumerateArray()
+            .Sum(building => RequiredArray(building, "levels").GetArrayLength());
+        return new Summary(GetString(RequiredObject(root, "project"), "id"), context.SiteId,
+            RequiredArray(root, "buildings").GetArrayLength(), levels);
+    }
+
+    private static P2 ReadPoint(JsonElement point, string label)
+    {
+        Require(point.ValueKind == JsonValueKind.Array && point.GetArrayLength() == 2, $"{label} must be a 2D point.");
+        return new P2(Finite(point[0], label + "[0]"), Finite(point[1], label + "[1]"));
+    }
+
+    private static double[] ReadNumbers(JsonElement array, int count, string label)
+    {
+        Require(array.ValueKind == JsonValueKind.Array && array.GetArrayLength() == count,
+            $"{label} must contain {count} numbers.");
+        return array.EnumerateArray().Select((item, index) => Finite(item, $"{label}[{index}]")).ToArray();
+    }
+
+    private static JsonElement RequiredObject(JsonElement value, string key)
+    {
+        Require(value.ValueKind == JsonValueKind.Object &&
+                value.TryGetProperty(key, out JsonElement item) && item.ValueKind == JsonValueKind.Object,
+            $"{key} must be an object.");
+        return value.GetProperty(key);
+    }
+
+    private static JsonElement RequiredArray(JsonElement value, string key)
+    {
+        Require(value.ValueKind == JsonValueKind.Object &&
+                value.TryGetProperty(key, out JsonElement item) && item.ValueKind == JsonValueKind.Array,
+            $"{key} must be an array.");
+        return value.GetProperty(key);
+    }
+
+    private static JsonElement RequiredProperty(JsonElement value, string key)
+    {
+        Require(value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out _),
+            $"{key} is required.");
+        return value.GetProperty(key);
+    }
+
+    private static string NonEmpty(JsonElement value, string key, string label)
+    {
+        string result = GetString(value, key);
+        Require(!string.IsNullOrWhiteSpace(result), $"{label} must be non-empty.");
+        return result;
+    }
+
+    private static string GetString(JsonElement value, string key)
+    {
+        Require(value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out JsonElement item) &&
+                item.ValueKind == JsonValueKind.String, $"{key} must be a string.");
+        return value.GetProperty(key).GetString() ?? "";
+    }
+
+    private static string? OptionalString(JsonElement value, string key)
+    {
+        if (!value.TryGetProperty(key, out JsonElement item) || item.ValueKind == JsonValueKind.Null)
+            return null;
+        Require(item.ValueKind == JsonValueKind.String, $"{key} must be a string or null.");
+        return item.GetString();
+    }
+
+    private static bool GetBoolean(JsonElement value, string key)
+    {
+        Require(value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out JsonElement item) &&
+                (item.ValueKind == JsonValueKind.True || item.ValueKind == JsonValueKind.False),
+            $"{key} must be boolean.");
+        return value.GetProperty(key).GetBoolean();
+    }
+
+    private static double Number(JsonElement value, string key, bool positive = false,
+        double? minimum = null, double? maximum = null)
+    {
+        double result = Finite(RequiredProperty(value, key), key);
+        Require(!positive || result > 0, $"{key} must be positive.");
+        Require(!minimum.HasValue || result >= minimum.Value, $"{key} must be at least {minimum.Value}.");
+        Require(!maximum.HasValue || result <= maximum.Value, $"{key} must be at most {maximum.Value}.");
+        return result;
+    }
+
+    private static double Finite(JsonElement value, string label)
+    {
+        Require(value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double number) &&
+                double.IsFinite(number), $"{label} must be a finite number.");
+        return value.GetDouble();
+    }
+
+    private static List<string> ReadStringArray(JsonElement value, string key)
+    {
+        if (!value.TryGetProperty(key, out JsonElement array) || array.ValueKind == JsonValueKind.Null)
+            return new List<string>();
+        Require(array.ValueKind == JsonValueKind.Array, $"{key} must be an array.");
+        return array.EnumerateArray().Select(item =>
+        {
+            Require(item.ValueKind == JsonValueKind.String, $"{key} entries must be strings.");
+            return item.GetString() ?? "";
+        }).ToList();
+    }
+
+    private static void CheckArrayLimit(JsonElement array, string name) =>
+        Require(array.GetArrayLength() <= MaxObjectsPerCollection, $"{name} exceeds the runtime object limit.");
+
+    private static void AddId(ValidationContext context, string id, string label) =>
+        Require(context.ObjectIds.Add(id), $"{label} duplicates stable object ID '{id}'.");
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidDataException(message);
+    }
+
+    private static P2 Mid(P2 a, P2 b) => (a + b) * 0.5;
+    private static double Distance(P2 a, P2 b) => Length(a - b);
+    private static double Length(P2 a) => Math.Sqrt(a.X * a.X + a.Y * a.Y);
+    private static double Dot(P2 a, P2 b) => a.X * b.X + a.Y * b.Y;
+    private static double Cross(P2 a, P2 b) => a.X * b.Y - a.Y * b.X;
+    private static double DegreesToRadians(double value) => value * Math.PI / 180.0;
+
+    private static double PointLineDistance(P2 point, P2 a, P2 b)
+    {
+        P2 d = b - a;
+        double length2 = Dot(d, d);
+        if (length2 <= Eps) return Distance(point, a);
+        double t = Math.Clamp(Dot(point - a, d) / length2, 0, 1);
+        return Distance(point, a + d * t);
+    }
+}
