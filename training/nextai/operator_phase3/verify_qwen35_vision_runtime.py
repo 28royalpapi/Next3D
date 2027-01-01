@@ -17,7 +17,8 @@ import torch
 from PIL import Image, ImageOps
 
 from architecture_vision_output import (
-    ARCHITECTURE_VISION_PROMPT,
+    ARCHITECTURE_VISION_RESPONSE_PREFIX,
+    build_architecture_vision_messages,
     validate_architecture_vision_response,
 )
 import transformers
@@ -148,22 +149,12 @@ def main() -> int:
             f"vision={len(vision_trainable)}, language={len(language_trainable)}"
         )
 
-    messages = [{
-        "role": "user",
-        "content": [
-            {"type": "image", "image": image},
-            {
-                "type": "text",
-                "text": (
-                    ARCHITECTURE_VISION_PROMPT
-                ),
-            },
-        ],
-    }]
+    messages = build_architecture_vision_messages(image)
     encoded = processor.apply_chat_template(
         messages,
         tokenize=True,
-        add_generation_prompt=True,
+        add_generation_prompt=False,
+        continue_final_message=True,
         return_tensors="pt",
         return_dict=True,
     )
@@ -233,14 +224,15 @@ def main() -> int:
     model.config.use_cache = True
 
     with torch.inference_mode():
-        output_ids = model.generate(**model_inputs, max_new_tokens=768, do_sample=False)
+        output_ids = model.generate(**model_inputs, max_new_tokens=192, do_sample=False)
     if output_ids.ndim != 2 or output_ids.shape[0] != 1:
         raise RuntimeError(f"Unexpected generation output shape: {tuple(output_ids.shape)}")
-    generated = processor.batch_decode(
+    generated_continuation = processor.batch_decode(
         output_ids[:, input_ids.shape[1]:],
         skip_special_tokens=True,
         clean_up_tokenization_spaces=False,
-    )[0].strip()
+    )[0]
+    generated = ARCHITECTURE_VISION_RESPONSE_PREFIX + generated_continuation
     if len(generated) < 3:
         raise RuntimeError("Image-conditioned model returned an empty or trivial response.")
     try:
