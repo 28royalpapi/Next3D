@@ -123,6 +123,17 @@ class WorkspaceStructuralSceneTests(unittest.TestCase):
         self.assertIn("MaximumConceptGeometryEdges = 400000", self.store)
         self.assertIn("aggregate local wireframe geometry limits", self.store)
 
+    def test_project_preparation_returns_hash_after_complete_brief_validation(self):
+        self.assertIn("PrepareProject(string projectJson)", self.store)
+        self.assertIn('Text(project, "schema_version") != "nextai.workspace-structural-project.v1"', self.store)
+        self.assertIn("ValidateSimplePolygon(footprint", self.store)
+        self.assertIn("levels must be ordered by strictly increasing elevation", self.store)
+        self.assertIn("Explicit user data-sharing consent is required", self.store)
+        self.assertIn("project_json_sha256 = Sha256(projectJson)", self.store)
+        self.assertIn("nextai.prepare_workspace_structural_project", self.mcp)
+        self.assertIn("WorkspaceStructuralSceneStore.PrepareProject", self.mcp)
+        self.assertIn("Never ask the model to guess or calculate the hash", self.mcp)
+
     def test_blank_project_concept_has_a_separate_workspace_only_mcp_route(self):
         self.assertIn("nextai.publish_workspace_structural_concept", self.mcp)
         self.assertIn("WorkspaceStructuralSceneStore.PublishConcept", self.mcp)

@@ -68,6 +68,13 @@ level elevations, a jurisdiction/code/edition, structural system, chosen
 external provider/model and explicit data-sharing consent. The proposal is
 bound to the exact brief SHA-256 and the selected provider/model identity.
 
+Before the model proposal, NextAI calls
+`nextai.prepare_workspace_structural_project`. That tool validates the brief
+and returns the exact `project_json_sha256`, accepted footprint/levels and
+selected provider/model identity. NextAI gives those returned values and the
+same unmodified brief to the selected model; the concept must echo them. The
+publish operation rechecks the binding before storing any geometry.
+
 Next3D checks the proposed beam/column centre-lines, rectangular sections,
 column level-to-level continuity, slab polygons, footprint containment and
 finite coordinate/size limits before building bounded wireframe meshes in the

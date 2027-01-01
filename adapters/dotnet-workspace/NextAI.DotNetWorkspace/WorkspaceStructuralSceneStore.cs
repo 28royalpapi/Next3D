@@ -99,6 +99,101 @@ public static class WorkspaceStructuralSceneStore
     /// Stores a source-brief-bound structural layout proposal for visual review only.
     /// It does not run structural calculations or create native host objects.
     /// </summary>
+    /// <summary>
+    /// Validates a user-supplied conceptual structural project brief and returns
+    /// the exact hash the selected external reasoning model must bind its proposal to.
+    /// </summary>
+    public static object PrepareProject(string projectJson)
+    {
+        if (string.IsNullOrWhiteSpace(projectJson) ||
+            Encoding.UTF8.GetByteCount(projectJson) > 2 * 1024 * 1024)
+            throw new InvalidDataException("Workspace structural project brief is empty or exceeds 2 MiB.");
+
+        using JsonDocument projectDocument = JsonDocument.Parse(projectJson);
+        JsonElement project = projectDocument.RootElement;
+        if (Text(project, "schema_version") != "nextai.workspace-structural-project.v1")
+            throw new InvalidDataException("Workspace structural project schema version is invalid.");
+
+        string requestId = Text(project, "request_id");
+        string projectId = Text(project, "project_id");
+        if (string.IsNullOrWhiteSpace(requestId) || string.IsNullOrWhiteSpace(projectId))
+            throw new InvalidDataException("Workspace structural project request_id and project_id are required.");
+
+        JsonElement coordinateSystem = project.GetProperty("coordinate_system");
+        if (Text(coordinateSystem, "units") != "mm" ||
+            string.IsNullOrWhiteSpace(Text(coordinateSystem, "coordinate_system_id")))
+            throw new InvalidDataException("Workspace structural project requires an identified millimetre coordinate system.");
+
+        JsonElement basis = project.GetProperty("design_basis");
+        foreach (string key in new[] { "jurisdiction", "code_id", "edition" })
+            if (string.IsNullOrWhiteSpace(Text(basis, key)))
+                throw new InvalidDataException("Workspace structural project requires jurisdiction, code_id and code edition.");
+
+        string structuralSystem = Text(project, "structural_system");
+        if (structuralSystem is not ("reinforced_concrete_frame" or "reinforced_concrete_wall" or "steel_frame" or "composite_frame"))
+            throw new InvalidDataException("Workspace structural project requires one supported explicit structural system.");
+
+        JsonElement external = project.GetProperty("external_reasoning");
+        if (!Bool(external, "data_sharing_consent"))
+            throw new InvalidDataException("Explicit user data-sharing consent is required before an external model can receive this project brief.");
+        string providerId = Text(external, "provider_id");
+        string modelId = Text(external, "model_id");
+        if (string.IsNullOrWhiteSpace(providerId) || string.IsNullOrWhiteSpace(modelId))
+            throw new InvalidDataException("Workspace structural project must identify the user-selected external provider and model.");
+
+        JsonElement envelope = project.GetProperty("project_envelope");
+        var footprint = ReadPolygon2(envelope.GetProperty("footprint_vertices_mm"), "project_envelope.footprint_vertices_mm");
+        ValidateSimplePolygon(footprint, "project_envelope.footprint_vertices_mm");
+        if (Math.Abs(PolygonArea(footprint)) < 10000)
+            throw new InvalidDataException("The source project footprint must define a non-degenerate area of at least 0.01 m².");
+
+        JsonElement levelsNode = envelope.GetProperty("levels");
+        if (levelsNode.ValueKind != JsonValueKind.Array || levelsNode.GetArrayLength() is < 1 or > 100)
+            throw new InvalidDataException("Workspace structural project requires 1–100 explicit floor/roof level elevations.");
+        var levels = new List<object>();
+        var levelIds = new HashSet<string>(StringComparer.Ordinal);
+        double? previousElevation = null;
+        foreach (JsonElement level in levelsNode.EnumerateArray())
+        {
+            string levelId = Text(level, "level_id");
+            if (string.IsNullOrWhiteSpace(levelId) || !levelIds.Add(levelId) ||
+                !Number(level, "elevation_mm", out double elevation))
+                throw new InvalidDataException("Building level IDs must be unique and each elevation_mm must be finite.");
+            if (previousElevation.HasValue && elevation <= previousElevation.Value)
+                throw new InvalidDataException("Building levels must be ordered by strictly increasing elevation.");
+            levels.Add(new { level_id = levelId, elevation_mm = elevation, label = Text(level, "label") });
+            previousElevation = elevation;
+        }
+
+        return new
+        {
+            status = "workspace_structural_project_prepared",
+            schema_version = "nextai.workspace-structural-project.v1",
+            request_id = requestId,
+            project_id = projectId,
+            project_json_sha256 = Sha256(projectJson),
+            coordinate_system_id = Text(coordinateSystem, "coordinate_system_id"),
+            units = "mm",
+            footprint_vertices_mm = footprint,
+            levels,
+            design_basis = new
+            {
+                jurisdiction = Text(basis, "jurisdiction"),
+                code_id = Text(basis, "code_id"),
+                edition = Text(basis, "edition"),
+                national_annex = Text(basis, "national_annex")
+            },
+            structural_system = structuralSystem,
+            external_provider_id = providerId,
+            external_provider_model_id = modelId,
+            data_sharing_consent_verified = true,
+            workspace_only = true,
+            calculation_verified = false,
+            engineering_design_approved = false,
+            native_mutation_permitted = false
+        };
+    }
+
     public static object PublishConcept(string projectJson, string conceptJson)
     {
         if (string.IsNullOrWhiteSpace(projectJson) || string.IsNullOrWhiteSpace(conceptJson) ||
