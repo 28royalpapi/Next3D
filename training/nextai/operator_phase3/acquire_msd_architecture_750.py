@@ -539,6 +539,29 @@ def main() -> int:
         rows, assignments, geometry_by_plan, output,
         source_hashes, selection_summary, geometry_summary
     )
+
+    # Preserve the exact six source Parquet files inside the distributable corpus.
+    # This makes the output independently auditable and lets downstream rights
+    # checks verify the file path, immutable source revision and byte hash.
+    packaged_source_files = {}
+    for relative, metadata in sorted(source_hashes.items()):
+        source_path = work / relative
+        packaged_relative = f"source_files/{relative}"
+        destination = output / packaged_relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_path, destination)
+        actual_sha = sha256_file(destination)
+        if actual_sha != metadata["sha256"] or destination.stat().st_size != metadata["bytes"]:
+            raise RuntimeError(f"Packaged source file integrity check failed: {relative}")
+        packaged_source_files[packaged_relative] = {
+            **metadata,
+            "path": packaged_relative,
+            "source_dataset": DATASET_ID,
+            "source_revision": DATASET_REVISION,
+        }
+    manifest["source_files"] = packaged_source_files
+    write_json(output / "manifest.json", manifest)
+
     archive = output.with_suffix(".zip")
     archive.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
