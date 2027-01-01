@@ -1563,3 +1563,44 @@ The MCP structural calculation candidate validator now consults the actual metho
 - The latest no-submit preflight [53092400584](https://github.com/28royalpapi/Next3D/actions/runs/53092400584) completed as a workflow but its receipt remains `BLOCKED`: authenticated Kaggle account does not list `habeeblateef/nextai-phase3-planning-supervision-6000`; manifest inspection, download, kernel push and GPU training all remain false. No GPU run has started.
 
 The overall release boundary, native host GUI acceptance limitations, incomplete reviewed paired corpus, empty method registry, workspace viewport limitations, and deferred native structural scope from the previous handoff remain in force.
+
+## 1 January 2027 — refreshed exact-head checkpoint
+
+Checkpoint inspected at 06:22 WAT: `fefad5cb3a1a4a15d242d2c57ff4feaa65c23b70` on `nextai-phase3-action-planning-20261228`; PR #25 remains open and draft. No merge or training submission was performed.
+
+### Product boundary confirmation
+
+- README, Windows desktop README, capability inventory and MCP server instructions consistently place structural workflow in the standalone NextAI workspace and retain AutoCAD, Revit, FreeCAD and BIMCraft as architecture-only native integrations for this release.
+- Native structural-member writes, structural drawing mutation and reinforcement/rebar edits remain disabled/deferred in all four hosts.
+- The current desktop's black central viewport is still explicitly a shell/read-only native-geometry projection; it is not a completed standalone CAD/BIM geometry modeller. Do not claim arbitrary standalone building/structural modelling is finished.
+- Structural numerical design remains blocked until verified normative method packs are admitted; current registry has zero verified packs.
+
+### Exact-head CI recheck
+
+For `fefad5cb3a1a4a15d242d2c57ff4feaa65c23b70`:
+
+- Planning-supervision and trainer curriculum workflow [53093755393](https://github.com/28royalpapi/Next3D/actions/runs/53093755393): **PASS**.
+- Typed host action handoff + FreeCAD adapter syntax job in native connector workflow [53093755395](https://github.com/28royalpapi/Next3D/actions/runs/53093755395): **PASS**.
+- Windows desktop/shared gateway and MCP build + stdio discovery steps in [53093755395](https://github.com/28royalpapi/Next3D/actions/runs/53093755395): **PASS**. AutoCAD 2027 compilation had started and Revit 2021–2027 adapter compilation was still in progress at the last observation. Do not mark the complete native connector workflow green until both finish.
+- BIMpedia Clinic [53093755468](https://github.com/28royalpapi/Next3D/actions/runs/53093755468), buildingSMART Duplex four-model audit [53093755517](https://github.com/28royalpapi/Next3D/actions/runs/53093755517), live UI capture contract [53093755392](https://github.com/28royalpapi/Next3D/actions/runs/53093755392), and VTT BIM4LCA archive index [53093755394](https://github.com/28royalpapi/Next3D/actions/runs/53093755394): **PASS**.
+- Pinned IFC audit [53093755401](https://github.com/28royalpapi/Next3D/actions/runs/53093755401), WBDG MEP views [53093755390](https://github.com/28royalpapi/Next3D/actions/runs/53093755390), Duplex discipline views [53093755422](https://github.com/28royalpapi/Next3D/actions/runs/53093755422), and West Riverside views [53093755404](https://github.com/28royalpapi/Next3D/actions/runs/53093755404): **in progress** at last observation.
+
+### Kaggle preflight receipt — actual artifact inspected
+
+Workflow [53093755399](https://github.com/28royalpapi/Next3D/actions/runs/53093755399) completed its no-submit preflight job successfully and uploaded artifact [18383128673](https://github.com/28royalpapi/Next3D/actions/runs/53093755399/artifacts/18383128673). The downloaded JSON receipt says:
+
+- `status=BLOCKED`; `training_submission_allowed=false`.
+- Kaggle authentication succeeded, but the private Phase 3 dataset was not found in the account's private dataset list.
+- No dataset download or manifest inspection occurred.
+- No training-kernel push was attempted and GPU training did not start.
+- Required training target remains 6,000 updates, 22,000 cumulative optimizer steps, with 2,400 / 298 / 298 train/validation/test split counts.
+- Exact blockers: `PHASE3_DATASET_NOT_FOUND_IN_KAGGLE_MYPRIVATE_LIST` and `PHASE3_DATASET_NOT_VERIFIED_AS_PUBLISHED_AND_PRIVATE`.
+
+A successful no-submit workflow is not a training pass. Do not submit the kernel or consume GPU quota until the complete reviewed corpus is built, privately published, downloaded and manifest-verified, and a fresh preflight explicitly allows submission.
+
+### Next implementation focus
+
+1. Build out the standalone workspace's own geometry/model representation and reviewable preview/execution path; do not send structural writes to native hosts.
+2. Continue architecture-only native integration work and obtain actual installed-host acceptance receipts, not just compilation.
+3. Complete the human-reviewed, source-grounded Phase 3 planning corpus and Kaggle publication/preflight.
+4. Keep the verified structural method-pack admission gate fail-closed until normative methods and independent benchmarks are admitted.
