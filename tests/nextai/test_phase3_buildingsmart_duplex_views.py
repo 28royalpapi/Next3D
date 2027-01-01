@@ -49,6 +49,7 @@ class BuildingSmartDuplexDisciplineViewTests(unittest.TestCase):
         self.assertEqual(label["bbox_extent_x_m"], 5.2)
         self.assertEqual(label["bbox_extent_y_m"], 3.6)
         self.assertIn("IFC bbox", label["display_label"])
+        self.assertIn("\nIFC bbox", label["display_label"])
         self.assertIn("not a drawing dimension", label["display_label"])
 
     def test_marker_types_are_limited_to_door_window_and_stair(self):

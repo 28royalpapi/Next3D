@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import sys
 from collections import Counter, defaultdict
@@ -145,7 +146,7 @@ def format_space_extent_label(label):
     name = str(label.get("name") or "Unlabelled space")
     return {
         **label,
-        "display_label": f"{name}\\nIFC bbox {width:.2f} x {height:.2f} m (not a drawing dimension)",
+        "display_label": f"{name}\nIFC bbox {width:.2f} x {height:.2f} m (not a drawing dimension)",
         "bbox_extent_x_m": width,
         "bbox_extent_y_m": height,
         "extent_basis": "IFC_SPACE_GEOMETRY_XY_BOUNDING_BOX",
