@@ -489,29 +489,94 @@ def tool_plan_validation(
             for level in step["args"]["building_spec"]["levels"]
         ]
     floor_results = []
+    clean_floors = []
+    actual_bedrooms = 0
+    actual_bathrooms = 0
     for index, floor in enumerate(floors):
+        level_id = expected["expected_levels"][index]
         try:
             clean = validate_floor_plan(floor)
+            clean_floors.append(clean)
+            names = [
+                (str(room.get("id", "")) + " " + str(room.get("name", ""))).casefold()
+                for room in clean["rooms"]
+            ]
+            actual_bedrooms += sum(1 for name in names if "bedroom" in name)
+            actual_bathrooms += sum(1 for name in names if "bathroom" in name or "bath room" in name)
+            actual_doors = sum(1 for opening in clean["openings"] if opening.get("kind") == "door")
+            actual_windows = sum(1 for opening in clean["openings"] if opening.get("kind") == "window")
+            expected_openings = expected.get("expected_openings_by_level", {}).get(level_id, {})
+            opening_counts_match = (
+                actual_doors == expected_openings.get("doors", actual_doors)
+                and actual_windows == expected_openings.get("windows", actual_windows)
+            )
             floor_results.append({
-                "level": expected["expected_levels"][index],
+                "level": level_id,
                 "valid": True,
                 "room_count": len(clean["rooms"]),
                 "opening_count": len(clean["openings"]),
+                "door_count": actual_doors,
+                "window_count": actual_windows,
+                "opening_counts_match": opening_counts_match,
+                "room_names": [room.get("name", room.get("id")) for room in clean["rooms"]],
             })
         except Exception as exc:
+            clean_floors.append(None)
             floor_results.append({
-                "level": expected["expected_levels"][index],
+                "level": level_id,
                 "valid": False,
                 "reason": f"{type(exc).__name__}: {exc}",
             })
-    passed = all(item["valid"] for item in floor_results)
+    actual_rooms = sum(len(clean["rooms"]) for clean in clean_floors if clean is not None)
+    room_count_match = actual_rooms == expected.get("expected_rooms")
+    bedroom_count_match = actual_bedrooms == expected.get("expected_bedrooms")
+    bathroom_count_match = actual_bathrooms == expected.get("expected_bathrooms")
+    opening_count_match = all(
+        item.get("opening_counts_match", False)
+        for item in floor_results if item.get("valid")
+    ) and all(item.get("valid") for item in floor_results)
+    passed = (
+        all(item["valid"] for item in floor_results)
+        and room_count_match
+        and bedroom_count_match
+        and bathroom_count_match
+        and opening_count_match
+        and len(floors) == expected["expected_storeys"]
+    )
+    failed_checks = []
+    if not room_count_match:
+        failed_checks.append(f"room_count expected {expected.get('expected_rooms')} got {actual_rooms}")
+    if not bedroom_count_match:
+        failed_checks.append(f"bedroom_count expected {expected.get('expected_bedrooms')} got {actual_bedrooms}")
+    if not bathroom_count_match:
+        failed_checks.append(f"bathroom_count expected {expected.get('expected_bathrooms')} got {actual_bathrooms}")
+    if not opening_count_match:
+        failed_checks.append("one or more level-specific door/window counts differ from the brief")
     return {
         "brief_complete": True,
         "missing_question": None,
         "semantic_plan_valid": True,
         "floor_contract_valid": passed,
-        "reason": None if passed else "One or more native floor-plan contracts rejected the model plan.",
+        "reason": None if passed else "; ".join(failed_checks) or "One or more native floor-plan contracts rejected the model plan.",
         "floor_results": floor_results,
+        "actual_counts": {
+            "storeys": len(floors),
+            "rooms": actual_rooms,
+            "bedrooms": actual_bedrooms,
+            "bathrooms": actual_bathrooms,
+        },
+        "expected_counts": {
+            "storeys": expected["expected_storeys"],
+            "rooms": expected.get("expected_rooms"),
+            "bedrooms": expected.get("expected_bedrooms"),
+            "bathrooms": expected.get("expected_bathrooms"),
+        },
+        "count_checks": {
+            "rooms": room_count_match,
+            "bedrooms": bedroom_count_match,
+            "bathrooms": bathroom_count_match,
+            "level_openings": opening_count_match,
+        },
         "confirmed_brief": brief,
     }
 
