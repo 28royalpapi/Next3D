@@ -1757,3 +1757,30 @@ All marker positions are IFC geometry bounding-box centres, not drawn door/windo
 
 Next work remains architectural: inspect the rerendered stair/door/window views, prepare genuine source-backed geometry annotations and four independent host action plans for rights-cleared sources, then build the full held-out dataset before any GPU submission. Structural scope remains deferred until architecture acceptance.
 
+
+
+## 2027-01-01 — Final portrait Duplex diagnostic render and footer verification
+
+Code head for this checkpoint: `8d78b7a831ad6c84de1d0de7be45d1709389acc9` (PR #25 still draft; handoff update commit follows).
+
+- `bf4c62243da9cc477e41475c52d0ab6fe5245b5b`: fixed the architecture view title to use a real line break and changed the sheets to portrait layout; added a regression test.
+- `8d78b7a831ad6c84de1d0de7be45d1709389acc9`: split the provenance/count footer into three lines and added a test that checks the warning, exact source hash, stair counts and “not drawing dimensions” text remain present.
+- Final portrait render: [push run 53120442700](https://github.com/28royalpapi/Next3D/actions/runs/53120442700) — passed; artifact ID `18393603902`, SHA-256 `36346bfa338fb25c9d35c2453a6089e92f41793100a9a240c83af31d675168b9`. The images were downloaded and visually inspected. Both are 1800 × 2520 px, titles are correct and the provenance footer is fully visible.
+- Final Level 1 output: 856 segments, 37 tessellated products, 103 assigned products; 6 door bbox-centre locators, 4 window locators, 2 actual `IfcStairFlight` bbox-centre locators, 10 room bbox extents. PNG SHA-256 `cbd019112d3c0975e5725f189bb11be102512d3d919ffd448616fa87c4d7c331`.
+- Final Level 2 output: 1,316 segments, 45 tessellated products, 103 assigned products; 8 door locators, 18 window locators, zero stair flights assigned to that storey, 10 room bbox extents. PNG SHA-256 `98b70a8589790c72936fee040f4d388da0ea377cbab80c428af345846d028499`.
+- The Level 1 stair locators are sourced from the actual aggregated `IfcStairFlight` child geometry. The unrenderable parent `IfcStair` objects remain in the skipped record. Level 2's zero stair-flight count is a storey-assignment observation, not evidence of absent stair connectivity.
+- Some Level 1 room annotations remain visually crowded. There are still no source-authored dimensions, conventional opening swing arcs or complete annotated stair construction details. These remain diagnostic model projections, not construction drawings and not positive raster-to-vector training examples.
+
+### Verification on code head `8d78b7a`
+
+- Planning-supervision + trainer tests, push run [53120442616](https://github.com/28royalpapi/Next3D/actions/runs/53120442616) and PR run [53120446732](https://github.com/28royalpapi/Next3D/actions/runs/53120446732): passed.
+- Mixed Phase 3 no-submit preflight, push run [53120442581](https://github.com/28royalpapi/Next3D/actions/runs/53120442581): workflow passed, but its receipt blocks because the private mixed-domain dataset is not visible.
+- Architecture-only no-submit preflight, PR run [53120446786](https://github.com/28royalpapi/Next3D/actions/runs/53120446786): workflow passed, but the receipt is **BLOCKED**: Kaggle auth passed, no explicit source approvals, no private architecture dataset, `training_submission_allowed=false`, `gpu_training_started=false`.
+- UI capture contract, PR run [53120446764](https://github.com/28royalpapi/Next3D/actions/runs/53120446764): Windows and Ubuntu passed.
+- Native connector, PR run [53120446731](https://github.com/28royalpapi/Next3D/actions/runs/53120446731): typed host-action/FreeCAD checks passed; Windows standalone NextAI desktop plus AutoCAD 2027 and Revit 2021–2027 adapter compilation passed.
+- buildingSMART Duplex original four-model source audit, PR run [53120446738](https://github.com/28royalpapi/Next3D/actions/runs/53120446738): passed.
+- WBDG and West Riverside follow-on reviews were still running at handoff; do not count them as completed/approved sources unless their artifacts are inspected.
+
+### Training and acceptance status does not change
+
+The source register still contains 10 candidates and zero production-training-approved source files. The buildingSMART Duplex candidate remains `CANDIDATE_REVIEW_REQUIRED` and `training_allowed=false`. No Phase 3 dataset was published, no Kaggle kernel was pushed for training, no GPU run started, and no architecture weights were produced. No live reference redraw/edit/undo/save/close/reopen acceptance has been completed in AutoCAD, Revit, FreeCAD or BIMCraft. Adapter compilation is not live host acceptance.

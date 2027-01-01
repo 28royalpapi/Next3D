@@ -44,3 +44,19 @@ However:
 Before training use, the project still needs independent human review, verified IFC-to-image object and coordinate correspondence, a richer view renderer or genuine source-authored floor-plan sheets, and separate reviewed AutoCAD, Revit, FreeCAD and BIMCraft action plans. This is one source-building group, not a meaningful fraction of the 750-building-group target. The attribution and CC BY 4.0 obligations must travel with any redistributed derivative asset.
 
 No source file is approved for training by this inspection. No architecture dataset or model weights were produced by this workflow.
+
+
+## Final portrait renderer inspection — 2027-01-01
+
+The corrected renderer output was produced by [workflow run 53120442700](https://github.com/28royalpapi/Next3D/actions/runs/53120442700), artifact `nextai-phase3-buildingsmart-duplex-discipline-review` (artifact ID `18393603902`; artifact SHA-256 `36346bfa338fb25c9d35c2453a6089e92f41793100a9a240c83af31d675168b9`). Both images are portrait PNGs at 1800 × 2520 px. The title now separates the source-model title and storey/elevation on two lines; the three-line footer fully displays the non-construction warning, source IFC hash and model-marker counts.
+
+| Level | Elevation | Segments | Geometry successes | Assigned products | Doors | Windows | Stair-flight markers | Room bbox labels | PNG SHA-256 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Level 1 | 0.000 m | 856 | 37 | 103 | 6 | 4 | 2 | 10 | `cbd019112d3c0975e5725f189bb11be102512d3d919ffd448616fa87c4d7c331` |
+| Level 2 | 3.100 m | 1316 | 45 | 103 | 8 | 18 | 0 | 10 | `98b70a8589790c72936fee040f4d388da0ea377cbab80c428af345846d028499` |
+
+The two Level 1 stair markers come from the actual aggregated `IfcStairFlight` child geometries. The parent `IfcStair` objects have no tessellatable representation and remain in the skipped-geometry record. Level 2 has no `IfcStairFlight` assigned to the view's storey; do not interpret that as a missing inter-storey stair in the source model.
+
+The final sheets are clearer in portrait orientation and their provenance footer is no longer clipped. Some room labels/bbox text remain crowded in Level 1 areas. They still do not contain source-authored dimension strings, conventional door-swing arcs or complete annotated stair construction details. Keep them as model-derived geometry cross-checks only—not as positive standalone raster-to-vector training examples.
+
+Training admission remains closed: `CANDIDATE_REVIEW_REQUIRED`, `training_allowed=false`. The image-level inspection is not independent human approval.

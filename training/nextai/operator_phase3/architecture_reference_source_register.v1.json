@@ -190,47 +190,66 @@
         "This is one building group only and cannot satisfy the 750-building-group training target.",
         "Preserve the required BSI (2020) attribution, CC BY 4.0 licence link and change notices in every redistributed source-derived dataset or asset.",
         "Independent human review of the rendered views remains outstanding; this assistant preliminary visual inspection is not a human approval.",
-        "The current projections are too sparse for standalone construction-drawing/raster-to-vector supervision: they lack readable dimension annotations and clearly rendered conventional opening/stair symbols. A richer view renderer or genuine source-authored floor-plan sheets are required."
+        "The final rendered projections remain model-derived diagnostic views, with some crowded room annotations; they do not contain source-authored dimension strings, conventional opening swing arcs or complete annotated stair construction details.",
+        "Independent human approval and four-host action-plan review are still required; the assistant image inspection does not constitute source-owner or training approval."
       ],
       "visual_review": {
-        "status": "ASSISTANT_PRELIMINARY_VISUAL_REVIEW_ONLY",
-        "reviewer_scope": "Image-level inspection of the generated PNG outputs; not independent human review or training approval.",
-        "source_view_workflow_run": 53118603012,
-        "source_view_artifact_id": 18392444145,
-        "source_audit_workflow_run": 53118603000,
-        "source_audit_artifact_id": 18393172911,
+        "status": "ASSISTANT_PRELIMINARY_VISUAL_REVIEW_WITH_FINAL_RENDER_INSPECTION",
+        "reviewer_scope": "Image-level inspection of generated PNGs by the assistant. Not independent human approval, source-owner approval or training clearance.",
+        "source_view_workflow_run": 53120442700,
+        "source_view_artifact_id": 18393603902,
+        "source_audit_workflow_run": 53120446738,
+        "source_audit_artifact_id": 18393572884,
         "views": [
           {
             "level": "Level 1",
             "elevation_m": 0,
             "png": "architecture-level-1.png",
-            "width_px": 2520,
-            "height_px": 1800,
-            "sha256": "a1c4de3aa76b1f89ccae1f6d43fdb942ec157c458b1e14e64588c3f802fa2622",
+            "width_px": 1800,
+            "height_px": 2520,
+            "sha256": "cbd019112d3c0975e5725f189bb11be102512d3d919ffd448616fa87c4d7c331",
             "segment_count": 856,
             "geometry_success_count": 37,
-            "assigned_product_count": 103
+            "assigned_product_count": 103,
+            "door_marker_count": 6,
+            "window_marker_count": 4,
+            "stair_marker_count": 2,
+            "space_bbox_annotation_count": 10
           },
           {
             "level": "Level 2",
             "elevation_m": 3.1,
             "png": "architecture-level-2.png",
-            "width_px": 2520,
-            "height_px": 1800,
-            "sha256": "5bed54be1e14b1716bcbf6eeb2887d8a7f700274b6a1ea49b9b76e978cf3c8b5",
+            "width_px": 1800,
+            "height_px": 2520,
+            "sha256": "98b70a8589790c72936fee040f4d388da0ea377cbab80c428af345846d028499",
             "segment_count": 1316,
             "geometry_success_count": 45,
-            "assigned_product_count": 103
+            "assigned_product_count": 103,
+            "door_marker_count": 8,
+            "window_marker_count": 18,
+            "stair_marker_count": 0,
+            "space_bbox_annotation_count": 10
           }
         ],
         "findings": [
-          "Both projections show wall-line geometry and room labels; the Level 1 view includes living, kitchen, foyer, bathroom and stair labels, while Level 2 shows bedrooms, bathrooms, utility and hallways.",
-          "The projections are sparse model-derived views, not authored architectural sheets. No readable dimension strings or conventional dimension annotations are present.",
-          "Door/window objects are counted in the IFC, but their conventional 2D symbols and door-swing arcs are not clearly represented in these projections.",
-          "The stair geometry is not legible as a complete annotated dog-leg/half-turn stair drawing from the PNGs alone, despite two IfcStair/IfcStairFlight objects in the source model.",
-          "The PNGs visibly label themselves as model-derived review views and not construction drawings."
+          "Both final portrait projections show IFC-derived wall linework, room labels and bounding-box centres for the IFC door/window objects.",
+          "Level 1 includes two actual IfcStairFlight child-geometry markers. The two parent IfcStair records have no representation and remain explicitly recorded in semantic_marker_skipped.",
+          "Level 2 contains no assigned IfcStairFlight marker; this reflects the source model's storey assignment and is not evidence that no stair connects the levels.",
+          "The page title and three-line provenance footer are visible in the final portrait render. The footer includes the original IFC SHA-256 and explicitly says the view is not a construction drawing.",
+          "Room labels and bbox text remain crowded in a few Level 1 locations; the plots remain diagnostic model projections rather than polished authored floor-plan sheets.",
+          "No source-authored dimension strings, conventional door swing arcs, or full annotated stair construction details are established by these views."
         ],
-        "decision": "Keep as an IFC-derived geometry cross-check candidate. Do not use these two PNGs as standalone positive raster-to-vector training inputs or as proof of a dimensioned architectural drawing."
+        "decision": "Keep as an IFC-derived multi-storey geometry cross-check candidate. Do not use these PNGs as standalone positive raster-to-vector training examples or as proof of a dimensioned architectural drawing.",
+        "latest_render": {
+          "workflow_run": 53120442700,
+          "artifact_id": 18393603902,
+          "artifact_name": "nextai-phase3-buildingsmart-duplex-discipline-review",
+          "artifact_sha256": "36346bfa338fb25c9d35c2453a6089e92f41793100a9a240c83af31d675168b9",
+          "renderer_source_commit": "8d78b7a831ad6c84de1d0de7be45d1709389acc9",
+          "format": "portrait PNG and SVG",
+          "footer_status": "source SHA-256, marker counts and non-construction warning visible on all final portrait views"
+        }
       }
     }
   ],

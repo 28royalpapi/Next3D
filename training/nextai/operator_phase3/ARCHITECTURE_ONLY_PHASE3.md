@@ -65,3 +65,8 @@ Do not run training until:
 The Kaggle preflight workflow never pushes a kernel and never starts GPU work. A blocked result is expected until the rights-approved corpus and private dataset exist.
 
 - The architecture-only SFT converter is isolated in `prepare_architecture_operator_sft_impl.py`; the shared mixed-domain `prepare_action_plan_sft.py` remains pinned to its original immutable contents.
+
+
+## 2027-01-01 final renderer checkpoint
+
+The buildingSMART Duplex model-derived architecture diagnostic views were rerendered in portrait format by workflow [53120442700](https://github.com/28royalpapi/Next3D/actions/runs/53120442700). The view titles and provenance footer are now fully visible. Level 1 displays 6 door, 4 window and 2 `IfcStairFlight` geometry-centre markers; Level 2 displays 8 door and 18 window markers with no stair-flight assigned to that level. Room extents remain explicitly labelled IFC bounding boxes, not construction dimensions. The images are diagnostic cross-checks only and remain excluded from positive raster-to-vector training use. Candidate `buildingsmart-duplex-architecture-ifc` remains `CANDIDATE_REVIEW_REQUIRED`, `training_allowed=false`.
