@@ -264,7 +264,7 @@ def main() -> int:
             ),
         }
         output_path.write_text(
-            json.dumps(diagnostic, indent=2, ensure_ascii=False) + "\\n",
+            json.dumps(diagnostic, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
         print(json.dumps(diagnostic, indent=2, ensure_ascii=False))
