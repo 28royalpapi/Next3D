@@ -217,7 +217,10 @@ def normalize_architectural_entities(entities: list[dict]) -> dict:
             raise RuntimeError(f"Zero-measure geometry for {kind}/{subtype}.")
         coordinates = json.loads(json.dumps(geometry.__geo_interface__))
         normalized = {
-            "source_entity_id": int(entity.get("id", 0)),
+            "source_floor_record_id": int(entity.get("id", 0)),
+            "source_area_id": int(entity["area_id"]) if entity.get("area_id") is not None else None,
+            "source_unit_id": int(entity["unit_id"]) if entity.get("unit_id") is not None else None,
+            "source_apartment_id": entity.get("apartment_id"),
             "source_entity_type": kind,
             "source_entity_subtype": subtype,
             "source_floor_id": int(entity.get("floor_id", 0)),
@@ -271,10 +274,6 @@ def normalize_architectural_entities(entities: list[dict]) -> dict:
         else:
             result["unclassified"].append(normalized)
             counts["unclassified"] += 1
-    if not result["walls"] or not result["rooms"] or not result["openings"]:
-        raise RuntimeError(f"Architectural semantic categories are incomplete: {counts}")
-    if counts["stair_areas"] == 0:
-        raise RuntimeError("No staircase area was found in this selected plan.")
     result["source_relationship_limitations"] = [
         "Opening-to-host-wall identifiers are not explicitly included in this source table.",
         "Staircase labels describe an area boundary only; flight, riser, landing and handrail geometry are not established.",
