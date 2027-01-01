@@ -1,0 +1,1129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/28royalpapi/Next3D/blob/main/adapters/universal-host/architectural-building-model.v2.schema.json",
+  "title": "NextAI Architectural Building Model v2",
+  "description": "Host-independent architectural semantic model with polygonal and curved spaces, multi-building sites, coordinate frames, grids, wall paths and hosted openings. Schema conformance alone does not guarantee geometric validity, code compliance or host support.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "units",
+    "project",
+    "site",
+    "coordinate_frames",
+    "buildings",
+    "uncertainty_register",
+    "planning_disposition",
+    "mutation_permitted"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.architectural-building-model.v2"
+    },
+    "units": {
+      "const": "mm"
+    },
+    "project": {
+      "$ref": "#/$defs/project"
+    },
+    "site": {
+      "$ref": "#/$defs/site"
+    },
+    "coordinate_frames": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/$defs/coordinateFrame"
+      }
+    },
+    "buildings": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/$defs/building"
+      }
+    },
+    "uncertainty_register": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/uncertainty"
+      }
+    },
+    "planning_disposition": {
+      "enum": [
+        "actions_proposed",
+        "requires_clarification"
+      ]
+    },
+    "mutation_permitted": {
+      "const": false
+    }
+  },
+  "$defs": {
+    "point2": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "point3": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "items": false,
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "vector3": {
+      "$ref": "#/$defs/point3"
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "design_stage",
+        "jurisdiction_status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "design_stage": {
+          "enum": [
+            "concept",
+            "schematic",
+            "developed_design",
+            "detailed_design",
+            "construction_documentation",
+            "as_built",
+            "renovation",
+            "demolition"
+          ]
+        },
+        "jurisdiction": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "authority": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "code_basis_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "jurisdiction_status": {
+          "enum": [
+            "confirmed",
+            "proposed",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "coordinateFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "origin_mm",
+        "x_axis",
+        "y_axis",
+        "z_axis"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "kind": {
+          "enum": [
+            "site",
+            "building",
+            "building_wing",
+            "level",
+            "local_component",
+            "survey",
+            "georeferenced"
+          ]
+        },
+        "origin_mm": {
+          "$ref": "#/$defs/point3"
+        },
+        "x_axis": {
+          "$ref": "#/$defs/vector3"
+        },
+        "y_axis": {
+          "$ref": "#/$defs/vector3"
+        },
+        "z_axis": {
+          "$ref": "#/$defs/vector3"
+        },
+        "parent_frame_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "transform_to_parent": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "minItems": 16,
+          "maxItems": 16,
+          "items": {
+            "type": "number"
+          }
+        },
+        "units": {
+          "const": "mm"
+        }
+      }
+    },
+    "ring": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "points"
+          ],
+          "properties": {
+            "kind": {
+              "const": "linear"
+            },
+            "points": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 100000,
+              "items": {
+                "$ref": "#/$defs/point2"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "segments"
+          ],
+          "properties": {
+            "kind": {
+              "const": "curve_chain"
+            },
+            "segments": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100000,
+              "items": {
+                "$ref": "#/$defs/curveSegment"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "curveSegment": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "start_mm",
+            "end_mm"
+          ],
+          "properties": {
+            "kind": {
+              "const": "line"
+            },
+            "start_mm": {
+              "$ref": "#/$defs/point2"
+            },
+            "end_mm": {
+              "$ref": "#/$defs/point2"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "center_mm",
+            "radius_mm",
+            "start_angle_degrees",
+            "sweep_angle_degrees"
+          ],
+          "properties": {
+            "kind": {
+              "const": "arc"
+            },
+            "center_mm": {
+              "$ref": "#/$defs/point2"
+            },
+            "radius_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "start_angle_degrees": {
+              "type": "number"
+            },
+            "sweep_angle_degrees": {
+              "type": "number",
+              "not": {
+                "const": 0
+              },
+              "minimum": -360,
+              "maximum": 360
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "control_points_mm"
+          ],
+          "properties": {
+            "kind": {
+              "const": "cubic_bezier"
+            },
+            "control_points_mm": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/point2"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "polygonComponent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outer_ring",
+        "holes"
+      ],
+      "properties": {
+        "outer_ring": {
+          "$ref": "#/$defs/ring"
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ring"
+          },
+          "maxItems": 10000
+        }
+      }
+    },
+    "geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "components"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "polygon",
+            "multipolygon"
+          ]
+        },
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10000,
+          "items": {
+            "$ref": "#/$defs/polygonComponent"
+          }
+        },
+        "source_tolerance_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "geometry_kernel": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        }
+      }
+    },
+    "grid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "coordinate_frame_id",
+        "origin_mm",
+        "axes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "kind": {
+          "enum": [
+            "orthogonal",
+            "rotated",
+            "skewed",
+            "radial",
+            "freeform"
+          ]
+        },
+        "coordinate_frame_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "origin_mm": {
+          "$ref": "#/$defs/point2"
+        },
+        "x_axis_vector": {
+          "$ref": "#/$defs/point2"
+        },
+        "y_axis_vector": {
+          "$ref": "#/$defs/point2"
+        },
+        "axes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gridAxis"
+          },
+          "maxItems": 10000
+        }
+      }
+    },
+    "gridAxis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "axis_kind",
+        "coordinate"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "axis_kind": {
+          "enum": [
+            "x",
+            "y",
+            "radial_angle",
+            "radial_radius",
+            "freeform_curve"
+          ]
+        },
+        "coordinate": {
+          "type": "number"
+        },
+        "geometry": {
+          "$ref": "#/$defs/ring"
+        }
+      }
+    },
+    "building": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "site_id",
+        "coordinate_frame_id",
+        "footprint",
+        "grids",
+        "levels"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "site_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "coordinate_frame_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "usage_zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/usageZone"
+          },
+          "maxItems": 10000
+        },
+        "footprint": {
+          "$ref": "#/$defs/geometry"
+        },
+        "grids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/grid"
+          },
+          "maxItems": 1000
+        },
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/level"
+          }
+        }
+      }
+    },
+    "usageZone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "building_use",
+        "occupancy_status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "building_use": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "occupancy_class": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "occupancy_status": {
+          "enum": [
+            "confirmed",
+            "proposed",
+            "unknown"
+          ]
+        },
+        "area_geometry": {
+          "$ref": "#/$defs/geometry"
+        }
+      }
+    },
+    "level": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "elevation_mm",
+        "coordinate_frame_id",
+        "floor_plate",
+        "spaces",
+        "walls",
+        "openings",
+        "voids",
+        "vertical_routes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "elevation_mm": {
+          "type": "number"
+        },
+        "coordinate_frame_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "floor_plate": {
+          "$ref": "#/$defs/geometry"
+        },
+        "floor_to_floor_height_mm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "clear_ceiling_height_mm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "slab_thickness_mm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "spaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/space"
+          },
+          "maxItems": 100000
+        },
+        "walls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/wall"
+          },
+          "maxItems": 100000
+        },
+        "openings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/opening"
+          },
+          "maxItems": 100000
+        },
+        "voids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/void"
+          },
+          "maxItems": 100000
+        },
+        "vertical_routes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/verticalRoute"
+          },
+          "maxItems": 10000
+        }
+      }
+    },
+    "space": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "space_type",
+        "geometry",
+        "dimension_status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "space_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "geometry": {
+          "$ref": "#/$defs/geometry"
+        },
+        "target_area_m2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "minimum_area_m2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "maximum_area_m2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "adjacent_to": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "separated_from": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "boundary_wall_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "dimension_status": {
+          "enum": [
+            "confirmed",
+            "measured",
+            "derived",
+            "proposed",
+            "assumed",
+            "unknown"
+          ]
+        },
+        "occupancy": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "wall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "wall_type",
+        "geometry",
+        "thickness_mm",
+        "height_mm"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "wall_type": {
+          "enum": [
+            "external",
+            "internal",
+            "party",
+            "compartment",
+            "curtain_wall",
+            "retaining_interface",
+            "screen",
+            "other"
+          ]
+        },
+        "geometry": {
+          "$ref": "#/$defs/curvePath"
+        },
+        "thickness_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "host_space_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "material_assembly_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        }
+      }
+    },
+    "curvePath": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "segments",
+        "closed"
+      ],
+      "properties": {
+        "segments": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100000,
+          "items": {
+            "$ref": "#/$defs/curveSegment"
+          }
+        },
+        "closed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "opening": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "host_wall_id",
+        "station_mm",
+        "width_mm",
+        "height_mm",
+        "dimension_status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "kind": {
+          "enum": [
+            "door",
+            "window",
+            "other"
+          ]
+        },
+        "host_wall_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "station_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sill_height_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "head_height_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "leaf_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "swing": {
+          "enum": [
+            "inward",
+            "outward",
+            "sliding",
+            "folding",
+            "revolving",
+            "none"
+          ]
+        },
+        "handing": {
+          "enum": [
+            "left",
+            "right",
+            "double_active",
+            "double_inactive",
+            "not_applicable"
+          ]
+        },
+        "fire_rating": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        },
+        "glazing_specification_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "dimension_status": {
+          "enum": [
+            "confirmed",
+            "measured",
+            "derived",
+            "proposed",
+            "assumed",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "void": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "geometry"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "kind": {
+          "enum": [
+            "stairwell",
+            "atrium",
+            "shaft",
+            "lightwell",
+            "open_to_below",
+            "other"
+          ]
+        },
+        "geometry": {
+          "$ref": "#/$defs/geometry"
+        },
+        "extends_to_level_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "verticalRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "lower_level_id",
+        "upper_level_id",
+        "footprint",
+        "clear_width_mm"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "kind": {
+          "enum": [
+            "stair",
+            "lift",
+            "ramp",
+            "escalator",
+            "other"
+          ]
+        },
+        "lower_level_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "upper_level_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "footprint": {
+          "$ref": "#/$defs/geometry"
+        },
+        "clear_width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "stair_shape": {
+          "enum": [
+            "straight",
+            "l",
+            "dog_leg",
+            "half_turn",
+            "spiral",
+            "helical",
+            "other"
+          ]
+        },
+        "stairwell_void_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "flight_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "coordinate_frame_id",
+        "boundary"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "coordinate_frame_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "boundary": {
+          "$ref": "#/$defs/geometry"
+        },
+        "topography_surface_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "north_rotation_degrees": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "uncertainty": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "status",
+        "source",
+        "confidence"
+      ],
+      "properties": {
+        "field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "status": {
+          "enum": [
+            "confirmed",
+            "measured",
+            "derived",
+            "proposed",
+            "assumed",
+            "unknown"
+          ]
+        },
+        "value": {},
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "question": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        }
+      }
+    }
+  }
+}
