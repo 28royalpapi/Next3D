@@ -76,5 +76,6 @@ jobs:
           path: |
             qwen35-vision-runtime-receipt.json
             written-brief-to-plan-20-case-receipt.json
+            written-brief-to-plan-20-case-receipt_plans/
           if-no-files-found: warn
           retention-days: 30
