@@ -6,6 +6,8 @@ on:
     paths:
       - "training/nextai/operator_phase3/acquire_msd_architecture_750.py"
       - "training/nextai/operator_phase3/build_architecture_semantic_masks.py"
+      - "training/nextai/operator_phase3/train_architecture_perception.py"
+      - "training/nextai/operator_phase3/infer_architecture_perception.py"
       - ".github/workflows/nextai-msd-architecture-750.yml"
   workflow_dispatch:
 
@@ -106,6 +108,10 @@ jobs:
 
       - name: Train six-class architecture perception model and evaluate held-out buildings
         run: |
+          python -m py_compile \
+            training/nextai/operator_phase3/build_architecture_semantic_masks.py \
+            training/nextai/operator_phase3/train_architecture_perception.py \
+            training/nextai/operator_phase3/infer_architecture_perception.py
           python training/nextai/operator_phase3/train_architecture_perception.py \
             --dataset-root artifacts/nextai-msd-architecture-750 \
             --mask-root artifacts/nextai-msd-architecture-semantic-masks \
@@ -115,6 +121,24 @@ jobs:
             --image-size 384 \
             --width 16 \
             --threads 2
+          TEST_IMAGE="$(python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("artifacts/nextai-msd-architecture-750")
+          with (root / "records.jsonl").open(encoding="utf-8") as handle:
+              for line in handle:
+                  building = json.loads(line)
+                  if building["split"] == "test":
+                      print(root / building["plans"][0]["images"]["struct_in"]["path"])
+                      break
+              else:
+                  raise SystemExit("No held-out architectural image was found.")
+          PY
+          )"
+          python training/nextai/operator_phase3/infer_architecture_perception.py \
+            --checkpoint artifacts/nextai-architecture-perception/best_architecture_unet.pt \
+            --image "$TEST_IMAGE" \
+            --output-dir artifacts/nextai-architecture-perception/sample-inference
           python - <<'PY'
           import hashlib, json
           from pathlib import Path
