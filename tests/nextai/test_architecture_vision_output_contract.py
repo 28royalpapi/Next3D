@@ -35,11 +35,23 @@ class ArchitectureVisionOutputContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "production language/trace"):
             validate_architecture_vision_response('{"status":"ok"}')
 
-    def test_rejects_trace_without_measurable_evidence(self):
+    def test_accepts_uncertain_dimensions_without_inventing_measurements(self):
         response = (
-            '{"language":"nlp","trace":"Walls, rooms, doors, windows and stairs are visible."}'
+            '{"language":"nlp","trace":"Walls: perimeter visible. Rooms: room cells visible. '
+            'Doors/openings: some openings visible. Windows/glazing: visible on outer walls. '
+            'Staircase area: stair region visible. Dimensions: not discernible in this image."}'
         )
-        with self.assertRaisesRegex(ValueError, "lacks measurable"):
+        _structured, report = validate_architecture_vision_response(response)
+        self.assertEqual(report["dimensions_status"], "EXPLICITLY_UNCERTAIN")
+        self.assertTrue(report["dimensions_explicitly_uncertain"])
+        self.assertFalse(report["measurement_unit_present"])
+
+    def test_rejects_trace_without_dimension_section_or_uncertainty(self):
+        response = (
+            '{"language":"nlp","trace":"Walls: visible. Rooms: visible. Doors: visible. '
+            'Windows: visible. Staircase: visible."}'
+        )
+        with self.assertRaisesRegex(ValueError, "did not explicitly mark"):
             validate_architecture_vision_response(response)
 
 
