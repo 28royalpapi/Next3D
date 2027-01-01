@@ -22,17 +22,21 @@ A new architecture rulebook schema, registry, typology catalogue, core-invariant
 
 ## Product scope
 
-This repository contains the continuing Next3D / NextAI programme. Keep both delivery tracks active:
+This repository contains the continuing Next3D / NextAI programme.
 
-1. The Windows standalone NextAI engineering workspace and its native connectors.
-2. The separate Phase 3 Kaggle multimodal planning-supervision training programme, preserving the verified Phase 2 adapter lineage and the exact 6,000-step Phase 3 planning-training target.
-3. NextAI structural design and 4D construction, built into the NextAI workspace and MCP system. There is no separate structural-design product, app, model or top-level module. Do not create/train a second large structural foundation model: the user-selected external reasoning model returns a structured candidate; NextAI enforces input/output patterns, validates completeness/provenance and method-pack admission, publishes reviewable workspace-only structural geometry, and manages construction-linked 4D scheduling and visualization. Native structural member/rebar actions are prohibited in all four host applications for this release.
+1. **Current active workstream — architecture-first:** model-independent architectural governance, source-bound rulebooks, building-type/occupancy packs, a universal host-independent architectural building model, spatial/geometric planning and optimisation, and safe live design editing.
+2. **Preserved product infrastructure:** the Windows standalone workspace and the AutoCAD, Revit, FreeCAD and BIMCraft connectors remain important product assets. They are not the immediate packaging/release priority; improve them only when required by the architectural operator workflow and verify actual host behaviour.
+3. **Preserved model and data assets:** keep existing model weights, Phase 2 adapters, perception models, datasets, training notebooks and Kaggle artefacts. Do not delete them. Do not submit new Kaggle training, spend GPU quota, or make model training a prerequisite for architectural rulebook/solver work unless the user explicitly reopens that decision.
+4. **Deferred structural work:** preserve structural schemas, contracts and prior research, but do not expand structural design implementation until the architectural foundation has passed its agreed acceptance review. Architecture and structural calculation/approval remain separate responsibilities.
 
-The target native applications for this NextAI operator work are **AutoCAD, Revit, FreeCAD and BIMCraft**. Do not substitute a separate CAD engine for the native host applications. The host application remains authoritative for the drawing/model it creates and stores.
+The reasoning model is replaceable. It interprets user requests, reads drawings, asks focused questions, proposes structured design intent and explains trade-offs. Next3D supplies the architectural rules, deterministic geometry/spatial solvers, validators, project state, exact live native tools and approval/evidence controls. Do not train a foundation model to memorise CAD commands as a substitute for this system.
 
-The product goal has two execution boundaries. For architecture, model reasoning -> structured design/geometry intent -> validated host-specific action plan -> explicit local approval -> native AutoCAD/Revit/FreeCAD/BIMCraft execution -> read-back/visual inspection -> receipt, undo/edit and save/reopen verification. For structural design, the user-selected external reasoning model may return a structured candidate, but Next3D validates it and stores reviewable geometry only in the standalone workspace; no structural action enters a native-host queue. A text answer, simulated drawing, source-code implementation or green CI job is not proof of native application acceptance.
+The only native host applications in the current scope are **AutoCAD, Revit, FreeCAD and BIMCraft**. The host application remains authoritative for its native document. Never substitute a guessed or generic host command for a live tool advertised by that host.
 
-For a new building started from a blank project, NextAI may request a conceptual beam/column/slab layout from the user-selected external model and publish it through `nextai.publish_workspace_structural_concept` only after the user brief supplies a millimetre footprint, ordered level elevations, selected design-code basis, structural system, chosen provider/model and explicit data-sharing consent. The candidate must be bound to the exact project-brief SHA-256. Next3D must validate footprint containment, member geometry and explicit level relationships before drawing a wireframe preview in the standalone workspace. This is conceptual geometry only—not numerical analysis, code compliance, rebar design, approval or construction information. The verified method-pack gate remains separate and mandatory for calculation candidates.
+The architectural execution boundary is:
+project brief and evidence -> applicable typology/rulebooks -> shared building model -> spatial/geometric planning -> deterministic validation -> approved candidate -> exact live host tool/schema -> explicit local approval -> native execution -> read-back/independent validation -> receipt, undo/edit and save/reopen evidence.
+
+Structural design remains deferred in this workstream. Do not route structural member/reinforcement actions into the architecture-native host queues.
 
 ## Mandatory starting procedure for every Codex task
 
@@ -53,14 +57,20 @@ For a new building started from a blank project, NextAI may request a conceptual
 
 ## Engineering priorities
 
-Keep the work directed toward:
-- General design/geometry intent and host-specific compilation for curves, profiles, surfaces, solids, constraints, dimensions, transforms and feature operations.
-- Visual feedback from actual native geometry and measurements, plus correction/retry cycles.
-- Complete native 3D staircase implementation and coordinated multi-storey MEP in the host APIs, without relabelling schematic 2D output as connected 3D services.
-- Real native selection and persistent geometry across all four applications.
-- Complete, source-provenanced, independently reviewed Phase 3 architecture/MEP/mechanical reference groups and action plans.
-- Immutable 2,400 / 298 / 298 planning corpus, independent verification, Kaggle publication/preflight and the Phase 2-lineage 6,000-step Phase 3 run.
-- NextAI structural-design patterns for slab/beam/column/foundation/stair/retaining wall/connection, explicit top/bottom and directional reinforcement, source-bound geotechnical inputs, user-selected code editions, external-provider consent, a standalone source-bound structural geometry/model representation, verified method-pack admission and 4D scene generation from source-verified geometry. Do not add structural drawing/receipt routes to the four native hosts; those integrations remain architecture-only.
+Work in this order unless the user explicitly changes priorities:
+
+1. Complete architectural governance and the source-bound rulebook lifecycle; make the MCP runtime expose those resources independently of the model weights.
+2. Build specialist building-type and occupancy rule-pack contracts, with explicit unresolved status where a specialist pack is incomplete.
+3. Generalise the host-independent building model beyond rectangular residential floor plans: arbitrary polygons, curves, topology, non-orthogonal grids, coordinate frames, multiple buildings, levels, large sites and complex spatial relationships.
+4. Implement deterministic geometry and spatial planning/optimisation with non-compensatory hard-rule gates and explainable quality metrics.
+5. Bind model proposals to the same persistent project revision and support safe semantic selection, edits, constraint preservation, diffs, undo and verification.
+6. Ensure the actual host-dispatcher tools are dynamically exposed to MCP from fresh connector heartbeats with exact schemas and hashes. The model must use only those exact tools.
+7. Expand architecture-native capabilities only where a required architectural operation is missing; compile, run unit/contract tests, then capture real installed-host receipts separately.
+8. Develop CAD/BIM export/interoperability after the shared model and architecture rules are stable. Verify each application/version and report semantic loss.
+9. Complete blind architectural acceptance across typologies, jurisdictions, geometry families and the four native hosts.
+10. Open structural design only after architectural acceptance is reviewed and deliberately closed.
+
+Do not regress to rectangular room boxes as a universal layout model. Do not let a static tool reference override a connected host's live descriptor. Never infer a callable tool from a toolbar label or from a native application's general feature list. A code/source dispatcher may document intended capabilities, but only a connected host's current schema-hash-verified inventory authorises a call.
 
 ## Working safely with long Codex conversations
 
