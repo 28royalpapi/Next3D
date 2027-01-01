@@ -61,6 +61,16 @@ class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
         )
         self.assertNotIn("PrepareNativeDrawingIntent", self.program)
 
+    def test_structural_runtime_requires_exact_admitted_method_pack_before_drawing_intent(self):
+        self.assertIn("LoadMethodPackRegistry()", self.contract)
+        self.assertIn("FindAdmittedMethodPack", self.contract)
+        self.assertIn("method_pack_sha256", self.contract)
+        self.assertIn("MethodCheckResolvesToPack", self.contract)
+        self.assertIn("structural_drawing_intent_permitted = errors.Count == 0", self.contract)
+        self.assertIn("method_library = MethodLibrarySummary()", self.contract)
+        self.assertEqual(self.method_library["method_packs"], [])
+        self.assertIn("no admitted verified normative method pack", self.contract.lower())
+
     def test_workspace_intent_cannot_authorize_native_structural_mutation(self):
         self.assertIn("workspace_structural_drawing_intent_prepared", self.contract)
         self.assertIn('target_surface = "nextai_standalone_workspace"', self.contract)

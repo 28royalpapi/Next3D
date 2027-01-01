@@ -1548,9 +1548,12 @@ jobs:
           if ($responses[24].id -ne 25 -or $responses[24].result.structuredContent.status -ne "ready_for_external_reasoning") {
             throw "NEXTAI_STRUCTURAL did not accept a complete, explicit structural design brief."
           }
-          if ($responses[25].id -ne 26 -or $responses[25].result.structuredContent.status -ne "candidate_structure_valid" -or
-              $responses[25].result.structuredContent.issue_for_construction -ne $false) {
-            throw "NEXTAI_STRUCTURAL did not validate the complete four-moment/two-face/two-direction slab candidate as an unapproved draft."
+          if ($responses[25].id -ne 26 -or $responses[25].result.structuredContent.status -ne "candidate_blocked" -or
+              $responses[25].result.structuredContent.draft_drawing_plan_allowed -ne $false -or
+              $responses[25].result.structuredContent.structural_drawing_intent_permitted -ne $false -or
+              $responses[25].result.structuredContent.verified_method_pack_count -ne 0 -or
+              -not (($responses[25].result.structuredContent.errors -join " ") -match "no admitted verified normative method pack")) {
+            throw "NEXTAI_STRUCTURAL allowed a numerical slab candidate without an admitted code/edition-bound method pack."
           }
           $structuralDrawingIntent = $responses[26].result.structuredContent
           $structuralDrawingIntentSummary = @{
@@ -1569,22 +1572,18 @@ jobs:
           } | ConvertTo-Json -Depth 8 -Compress
           Write-Host "NEXTAI_STRUCTURAL_DRAWING_INTENT_DIAGNOSTIC=$structuralDrawingIntentSummary"
           if ($responses[26].id -ne 27 -or $responses[26].result.isError -eq $true -or
-              $structuralDrawingIntent.status -ne "workspace_structural_drawing_intent_prepared" -or
-              $structuralDrawingIntent.target_surface -ne "nextai_standalone_workspace" -or
-              $structuralDrawingIntent.native_host_execution_available -ne $false -or
-              @($structuralDrawingIntent.deferred_native_structural_execution_hosts).Count -ne 4 -or
-              $structuralDrawingIntent.workspace_output_permitted -ne $true -or
-              @($structuralDrawingIntent.reinforcement_bar_paths).Count -ne 4 -or
+              $structuralDrawingIntent.status -ne "blocked" -or
+              $structuralDrawingIntent.workspace_output_permitted -ne $false -or
               $structuralDrawingIntent.native_mutation_permitted -ne $false -or
-              $structuralDrawingIntent.issue_for_construction -ne $false) {
-            throw "NEXTAI_STRUCTURAL drawing intent response failed contract: $structuralDrawingIntentSummary"
+              $structuralDrawingIntent.validation.status -ne "candidate_blocked") {
+            throw "NEXTAI_STRUCTURAL prepared drawing intent without an admitted normative method pack: $structuralDrawingIntentSummary"
           }
           $structuralRegister = $responses[27].result.structuredContent
           if ($responses[27].id -ne 28 -or $structuralRegister.status -ne "draft_sheet_register_created" -or
               $structuralRegister.sheets.Count -ne 9 -or $structuralRegister.generation_status -ne "not_generated") {
             throw "NEXTAI_STRUCTURAL did not create the two-level slab sheet register as a draft."
           }
-          Write-Host "NEXTAI_STRUCTURAL_VALID_STRUCTURAL_BRIEF_FOUR_WAY_SLAB_AND_WORKSPACE_INTENT=PASS"
+          Write-Host "NEXTAI_STRUCTURAL_NO_VERIFIED_METHOD_PACK_BLOCKS_NUMERICAL_DRAWING_INTENT=PASS"
           Write-Host "NEXTAI_STRUCTURAL_MCP_STRUCTURAL_AND_4D_CONTRACT=PASS"
           if ($responses[28].id -ne 29 -or $responses[28].result.structuredContent.status -ne "candidate_blocked" -or
               $responses[28].result.structuredContent.draft_drawing_plan_allowed -ne $false -or

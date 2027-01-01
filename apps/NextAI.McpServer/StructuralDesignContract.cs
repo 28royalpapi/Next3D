@@ -137,6 +137,226 @@ internal static class StructuralDesignContract
     private static bool IsHash(string value) =>
         value.Length == 64 && value.All(Uri.IsHexDigit) && value == value.ToLowerInvariant();
 
+    private sealed record MethodPackRegistrySnapshot(
+        string Status,
+        string? Error,
+        JsonElement[] VerifiedPacks);
+
+    private static MethodPackRegistrySnapshot LoadMethodPackRegistry()
+    {
+        try
+        {
+            using var stream = typeof(StructuralDesignContract).Assembly.GetManifestResourceStream(
+                "NextAI.McpServer.structural_calculation_method_library.v1.json");
+            if (stream is null)
+                return new MethodPackRegistrySnapshot("registry_missing", "Embedded structural method library resource is missing.", Array.Empty<JsonElement>());
+
+            using var document = JsonDocument.Parse(stream);
+            var root = document.RootElement;
+            var status = Text(root, "status");
+            var packs = Child(root, "method_packs");
+            if (packs.ValueKind != JsonValueKind.Array)
+                return new MethodPackRegistrySnapshot("registry_invalid", "method_packs must be an array.", Array.Empty<JsonElement>());
+
+            var verified = packs.EnumerateArray()
+                .Where(pack => Text(pack, "admission_status") == "verified")
+                .Select(pack => pack.Clone())
+                .ToArray();
+            if (verified.Length == 0 && string.IsNullOrWhiteSpace(status))
+                status = "registry_empty_or_unclassified";
+            return new MethodPackRegistrySnapshot(status, null, verified);
+        }
+        catch (Exception error) when (error is JsonException or IOException or InvalidOperationException)
+        {
+            return new MethodPackRegistrySnapshot(
+                "registry_unavailable",
+                "Could not load the embedded structural method library: " + error.Message,
+                Array.Empty<JsonElement>());
+        }
+    }
+
+    private static object MethodLibrarySummary()
+    {
+        var registry = LoadMethodPackRegistry();
+        return new
+        {
+            status = registry.Status,
+            error = registry.Error,
+            verified_method_pack_count = registry.VerifiedPacks.Length,
+            numeric_structural_design_permitted = registry.VerifiedPacks.Length > 0,
+            method_pack_selection_requires_exact_profile_edition_family_and_hash = true,
+            verified_method_packs = registry.VerifiedPacks.Select(pack => new
+            {
+                method_pack_id = Text(pack, "method_pack_id"),
+                method_pack_sha256 = Hash(pack.GetRawText()),
+                member_family = Text(pack, "member_family"),
+                code_profile_id = Text(Child(pack, "code_basis"), "code_profile_id"),
+                standard_title = Text(Child(pack, "code_basis"), "standard_title"),
+                edition = Text(Child(pack, "code_basis"), "edition"),
+                national_annex_id = Text(Child(pack, "code_basis"), "national_annex_id"),
+                national_annex_edition = Text(Child(pack, "code_basis"), "national_annex_edition")
+            }).ToArray()
+        };
+    }
+
+    private static string ResolveMethodFamily(JsonElement member)
+    {
+        var type = Text(member, "member_type");
+        if (type != "slab") return type;
+        return Text(Child(member, "member_design_inputs"), "slab_system_type") switch
+        {
+            "solid" => "solid_slab",
+            "flat" => "flat_slab",
+            "waffle" => "waffle_slab",
+            "ribbed" => "ribbed_slab",
+            _ => ""
+        };
+    }
+
+    private static JsonElement FindAdmittedMethodPack(
+        MethodPackRegistrySnapshot registry,
+        string methodPackId,
+        string methodPackSha256,
+        string memberFamily,
+        JsonElement designBasis)
+    {
+        if (string.IsNullOrWhiteSpace(methodPackId) || !IsHash(methodPackSha256))
+            return default;
+
+        foreach (var pack in registry.VerifiedPacks)
+        {
+            var basis = Child(pack, "code_basis");
+            if (Text(pack, "method_pack_id") != methodPackId ||
+                Text(pack, "member_family") != memberFamily ||
+                !string.Equals(Hash(pack.GetRawText()), methodPackSha256, StringComparison.Ordinal) ||
+                Text(basis, "code_profile_id") != Text(designBasis, "concrete_code_profile") ||
+                Text(basis, "standard_title") != Text(designBasis, "standard_title") ||
+                Text(basis, "edition") != Text(designBasis, "edition") ||
+                Text(basis, "national_annex_id") != Text(designBasis, "national_annex_id") ||
+                Text(basis, "national_annex_edition") != Text(designBasis, "national_annex_edition"))
+                continue;
+            return pack;
+        }
+        return default;
+    }
+
+    private static bool MethodCheckResolvesToPack(
+        JsonElement check,
+        JsonElement pack,
+        out string reason)
+    {
+        reason = "";
+        var referenceId = Text(check, "method_reference_id");
+        var clauseReference = Text(check, "method_clause_reference");
+        var sourceReference = Text(check, "method_source_reference");
+        var sourceSha = Text(check, "method_source_sha256");
+        if (string.IsNullOrWhiteSpace(referenceId) || string.IsNullOrWhiteSpace(clauseReference) ||
+            string.IsNullOrWhiteSpace(sourceReference) || !IsHash(sourceSha))
+        {
+            reason = "reported PASS must include method_reference_id, exact method_clause_reference, method_source_reference and method_source_sha256.";
+            return false;
+        }
+
+        var refs = Child(pack, "method_references");
+        if (refs.ValueKind != JsonValueKind.Array)
+        {
+            reason = "admitted method pack has no method_references array.";
+            return false;
+        }
+
+        foreach (var reference in refs.EnumerateArray())
+        {
+            if (Text(reference, "method_reference_id") != referenceId)
+                continue;
+            var clause = Text(reference, "clause");
+            var subclause = Text(reference, "subclause");
+            var expectedClause = string.IsNullOrWhiteSpace(subclause) ? clause : clause + "." + subclause;
+            if (clauseReference != clause && clauseReference != expectedClause)
+                continue;
+
+            var sourceId = Text(reference, "source_document_id");
+            var sourceDocs = Child(pack, "source_documents");
+            if (sourceDocs.ValueKind != JsonValueKind.Array)
+                break;
+            foreach (var source in sourceDocs.EnumerateArray())
+            {
+                if (Text(source, "source_document_id") != sourceId)
+                    continue;
+                if (Text(source, "source_reference") == sourceReference &&
+                    Text(source, "source_sha256") == sourceSha)
+                    return true;
+                reason = "reported PASS source reference/hash does not match the source document bound to its exact method clause.";
+                return false;
+            }
+        }
+        reason = "reported PASS clause/reference ID does not resolve inside the selected admitted method pack.";
+        return false;
+    }
+
+    private static void ValidateMemberMethodPack(
+        JsonElement member,
+        JsonElement designBasis,
+        MethodPackRegistrySnapshot registry,
+        List<string> errors)
+    {
+        var family = ResolveMethodFamily(member);
+        if (string.IsNullOrWhiteSpace(family))
+        {
+            errors.Add(Text(member, "member_id") + ": member family has no verified structural method-pack route.");
+            return;
+        }
+
+        if (registry.Error is not null)
+        {
+            errors.Add(Text(member, "member_id") + ": " + registry.Error + " Numerical design and drawing intent are blocked.");
+            return;
+        }
+
+        var checks = Child(member, "reported_checks");
+        JsonElement? matchedPack = null;
+        if (checks.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in checks.EnumerateObject())
+            {
+                var check = property.Value;
+                if (Text(check, "status") != "reported_pass")
+                    continue;
+                var pack = FindAdmittedMethodPack(
+                    registry,
+                    Text(check, "method_pack_id"),
+                    Text(check, "method_pack_sha256"),
+                    family,
+                    designBasis);
+                if (pack.ValueKind == JsonValueKind.Object)
+                {
+                    matchedPack = pack;
+                    break;
+                }
+            }
+        }
+
+        if (matchedPack is null)
+        {
+            errors.Add(Text(member, "member_id") + ": no admitted verified normative method pack matches the selected project code profile, exact edition, National Annex and member family '" + family + "'. Numerical design checks and structural drawing intent are blocked.");
+            return;
+        }
+
+        foreach (var property in checks.EnumerateObject())
+        {
+            var check = property.Value;
+            if (Text(check, "status") != "reported_pass")
+                continue;
+            if (Text(check, "method_pack_id") != Text(matchedPack.Value, "method_pack_id") ||
+                Text(check, "method_pack_sha256") != Hash(matchedPack.Value.GetRawText()))
+            {
+                errors.Add(Text(member, "member_id") + ": reported PASS check " + property.Name + " is not bound to the exact admitted method pack.");
+                continue;
+            }
+            if (!MethodCheckResolvesToPack(check, matchedPack.Value, out var reason))
+                errors.Add(Text(member, "member_id") + ": reported PASS check " + property.Name + ": " + reason);
+        }
+    }
+
     private static bool JsonEquivalent(JsonElement left, JsonElement right)
     {
         if (left.ValueKind != right.ValueKind) return false;
@@ -1349,7 +1569,8 @@ internal static class StructuralDesignContract
         architectural_native_integrations = new[] { "autocad", "revit", "freecad", "bimcraft" },
         structural_native_host_execution_available = false,
         deferred_native_structural_execution_hosts = new[] { "autocad", "revit", "freecad", "bimcraft" },
-        workspace_structural_outputs = new[] { "design_briefs", "validated_calculation_candidates", "member_and_reinforcement_geometry_intent", "draft_sheet_registers", "calculation_and_review_reports" },
+        workspace_structural_outputs = new[] { "design_briefs", "candidate_completeness_validation", "reviewable_preliminary_layout_intent", "draft_sheet_registers", "calculation_and_review_reports" },
+        method_library = MethodLibrarySummary(),
         building_types = BuildingTypes.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
         supported_structural_systems_v1 = new[] { "reinforced_concrete_frame", "reinforced_concrete_wall" },
         rule = "A bungalow, mansion or commercial label never selects member sizes. Use measured spans, grids, levels, supports, loads, structural system and the user-selected design basis.",
@@ -1382,7 +1603,7 @@ internal static class StructuralDesignContract
         code_profile_registry = EngineeringPlaybookCatalog.GetStructuralCodeProfileRegistry(),
         geotechnical_rule = "Foundation and retaining-wall scopes require an engineer-reviewed soil report. Each extracted value retains report SHA-256, page, unit and test method.",
         crew_roles = CrewRoles.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
-        native_drawing_rule = "Discover exact live tool IDs and schemas. Unsupported native structural/rebar capabilities block drawing; never fall back to decorative generic linework.",
+        native_drawing_rule = "Structural member and reinforcement drawing intent is available only when every member has an exact admitted method pack matching the project code profile, edition, National Annex and member family. A source hash or external-model clause string alone is not sufficient. Unsupported native structural/rebar capabilities block native execution; never fall back to decorative generic linework.",
         status = "workflow_contract_only_no_structural_solver_or_native_rebar_generator"
     };
 
@@ -1866,6 +2087,9 @@ internal static class StructuralDesignContract
             Child(candidate, "professional_certification").ValueKind == JsonValueKind.True)
             errors.Add("An external model cannot self-approve or certify a design.");
 
+        var methodRegistry = LoadMethodPackRegistry();
+        if (methodRegistry.Error is not null)
+            errors.Add(methodRegistry.Error);
         var analysis = Child(candidate, "analysis");
         foreach (var key in new[] { "method", "solver_or_calculation_engine", "version", "model_sha256" })
             if (string.IsNullOrWhiteSpace(Text(analysis, key))) errors.Add("analysis." + key + " is required.");
@@ -2005,6 +2229,8 @@ internal static class StructuralDesignContract
                 }
             }
 
+            ValidateMemberMethodPack(member, Child(brief, "design_basis"), methodRegistry, errors);
+
             var effects = Child(member, "analysis_effects");
             foreach (var effect in pattern.Effects)
             {
@@ -2134,8 +2360,13 @@ internal static class StructuralDesignContract
             panel_classifications = panelClassifications,
             validation_level = "STRUCTURE_AND_EVIDENCE_METADATA_NOT_ENGINEERING_VERIFICATION",
             load_combination_factor_receipts_match_brief = loadCombinationFactorReceiptsMatchBrief,
-            method_source_provenance_status = "clause_and_source_hash_metadata_checked_but_source_bytes_not_resolved_to_a_trusted_normative_method_registry",
+            method_source_provenance_status = errors.Count == 0
+                ? "all_reported_pass_checks_resolve_to_exact_admitted_method_pack_clause_and_source_hash"
+                : "one_or_more_method_pack_or_source_bindings_missing_or_unresolved",
+            method_library_status = methodRegistry.Status,
+            verified_method_pack_count = methodRegistry.VerifiedPacks.Length,
             draft_drawing_plan_allowed = errors.Count == 0,
+            structural_drawing_intent_permitted = errors.Count == 0,
             issue_for_construction = false,
             engineering_design_approved = false,
             local_native_approval_still_required = true,
