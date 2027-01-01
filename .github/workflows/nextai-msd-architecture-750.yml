@@ -89,10 +89,16 @@ jobs:
           assert manifest["status"] == "PASS"
           assert manifest["plan_masks"] == 1525, manifest["plan_masks"]
           assert manifest["building_groups_by_split"] == {"train": 600, "validation": 75, "test": 75}
+          assert manifest["rasterization"]["image_frame"].startswith("512x512 semantic_room_output raster")
+          dataset_root = Path("artifacts/nextai-msd-architecture-750")
           for item in manifest["masks"]:
               path = root / item["mask_path"]
               assert path.is_file(), item["mask_path"]
               assert hashlib.sha256(path.read_bytes()).hexdigest() == item["mask_sha256"]
+              source = dataset_root / item["source_image_path"]
+              assert item["source_image_path"].endswith("_semantic_room_output.tiff")
+              assert source.is_file(), item["source_image_path"]
+              assert hashlib.sha256(source.read_bytes()).hexdigest() == item["source_image_sha256"]
           print(json.dumps({
               "status": "PASS",
               "plan_masks": manifest["plan_masks"],
@@ -129,7 +135,7 @@ jobs:
               for line in handle:
                   building = json.loads(line)
                   if building["split"] == "test":
-                      print(root / building["plans"][0]["images"]["struct_in"]["path"])
+                      print(root / building["plans"][0]["images"]["full_out"]["path"])
                       break
               else:
                   raise SystemExit("No held-out architectural image was found.")

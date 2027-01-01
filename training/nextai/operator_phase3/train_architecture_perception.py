@@ -35,6 +35,36 @@ def load_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def monochrome_full_plan_image(source: Image.Image, seed: int) -> Image.Image:
+    """Convert a semantic palette rendering into a per-plan monochrome drawing.
+
+    Black linework and the white page remain black/white. Filled semantic regions
+    receive independent, deterministic light-grey values so fixed palette colours
+    cannot be used as class labels by the perception network.
+    """
+    if source.mode != "P":
+        return source.convert("L")
+    palette_values = source.getpalette()
+    if not palette_values or len(palette_values) < 768:
+        raise ValueError("Semantic output raster has no complete 256-colour palette.")
+    palette = np.asarray(palette_values[:768], dtype=np.uint8).reshape(256, 3)
+    indices = np.asarray(source, dtype=np.uint8)
+    lookup = np.full(256, 255, dtype=np.uint8)
+    rng = np.random.default_rng(seed)
+    used_indices = np.unique(indices)
+    for palette_index in used_indices:
+        rgb = palette[int(palette_index)].astype(np.float32)
+        luminance = float(rgb @ np.asarray([0.2126, 0.7152, 0.0722], dtype=np.float32))
+        if luminance <= 18.0:
+            value = 0
+        elif luminance >= 245.0:
+            value = 255
+        else:
+            value = int(rng.integers(112, 236))
+        lookup[int(palette_index)] = value
+    return Image.fromarray(lookup[indices], mode="L")
+
+
 class PlanDataset(Dataset):
     def __init__(self, samples: list[dict[str, Any]], image_size: int, augment: bool):
         self.samples = samples
@@ -46,8 +76,11 @@ class PlanDataset(Dataset):
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor]:
         item = self.samples[index]
+        image_seed = int(hashlib.sha256(f"{item['group_id']}:{item['plan_id']}".encode("utf-8")).hexdigest()[:16], 16)
+        if self.augment:
+            image_seed = random.getrandbits(64)
         with Image.open(item["image_path"]) as source:
-            image = source.convert("L").resize(
+            image = monochrome_full_plan_image(source, image_seed).resize(
                 (self.image_size, self.image_size), Image.Resampling.BILINEAR
             )
         x = np.asarray(image, dtype=np.float32)[None, ...] / 255.0
@@ -155,8 +188,10 @@ def collect_samples(dataset_root: Path, mask_root: Path) -> tuple[dict[str, list
 
     mask_by_image = {}
     for item in mask_manifest["masks"]:
+        if not str(item["source_image_path"]).endswith("_semantic_room_output.tiff"):
+            raise ValueError("Perception masks must align to the complete semantic-room-output plan raster.")
         if item["source_image_path"] in mask_by_image:
-            raise ValueError("Duplicate structural input image in semantic mask manifest.")
+            raise ValueError("Duplicate full-plan semantic image in semantic mask manifest.")
         mask_path = mask_root / item["mask_path"]
         if not mask_path.is_file() or sha256_file(mask_path) != item["mask_sha256"]:
             raise ValueError(f"Semantic mask file is absent or hash-mismatched: {item['mask_path']}")
@@ -180,13 +215,15 @@ def collect_samples(dataset_root: Path, mask_root: Path) -> tuple[dict[str, list
                 if identity in seen_group_plan:
                     raise ValueError(f"Duplicate building/plan identity: {identity}")
                 seen_group_plan.add(identity)
-                image = plan["images"]["struct_in"]
+                image = plan["images"]["full_out"]
+                if not str(image.get("path", "")).endswith("_semantic_room_output.tiff"):
+                    raise ValueError(f"Perception input is not a full-plan raster for {identity}.")
                 mask_item = mask_by_image.pop(image["path"], None)
                 if mask_item is None:
-                    raise ValueError(f"Missing mask for structural input {image['path']}.")
+                    raise ValueError(f"Missing mask for full-plan semantic image {image['path']}.")
                 image_path = dataset_root / image["path"]
                 if not image_path.is_file() or sha256_file(image_path) != image["sha256"]:
-                    raise ValueError(f"Structural input image hash mismatch: {image['path']}.")
+                    raise ValueError(f"Full-plan semantic image hash mismatch: {image['path']}.")
                 if mask_item["group_id"] != group_id or mask_item["split"] != split or str(mask_item["plan_id"]) != plan_id:
                     raise ValueError(f"Image/label building identity mismatch for {identity}.")
                 samples[split].append({
@@ -216,6 +253,8 @@ def collect_samples(dataset_root: Path, mask_root: Path) -> tuple[dict[str, list
         "building_groups_by_split": expected_groups,
         "plan_records_by_split": expected_plans,
         "class_order": list(CLASSES),
+        "input_image_type": "full_plan_semantic_room_output_raster",
+        "input_palette_policy": "per-plan randomized grayscale fills; black linework and white page preserved",
     }
 
 
@@ -454,7 +493,7 @@ def main() -> int:
         "pipeline_status": "PASS",
         "model_quality_status": "PASS" if quality_pass else "NOT_YET_PASSED",
         "model": {
-            "architecture": "six-channel U-Net from 1-channel structural raster",
+            "architecture": "six-channel U-Net from 1-channel complete floor-plan raster",
             "parameter_count": sum(parameter.numel() for parameter in model.parameters()),
             "checkpoint_sha256": sha256_file(best_path),
             "best_epoch": best_epoch,
@@ -482,7 +521,7 @@ def main() -> int:
             for name in CLASSES
         },
         "data_limitations": [
-            "Images are 512x512 structural rasters rendered from source vector geometry, not scanned author drawings.",
+            "Inputs are complete 512x512 semantic-room-output floor-plan rasters rendered from source vector geometry, not architect-authored scans; palette fills are randomized to avoid fixed semantic-colour shortcuts.",
             "Staircase annotations identify staircase areas only; flight, riser, tread and landing geometry are not supplied.",
             "Source openings do not include explicit host-wall IDs; this task predicts opening pixels, not the verified host-wall relationship.",
             "The source corpus is predominantly Swiss residential multi-apartment buildings; wider jurisdiction/building-type generalisation needs additional sources.",

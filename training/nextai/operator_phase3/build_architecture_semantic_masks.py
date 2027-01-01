@@ -129,20 +129,23 @@ def class_entities(semantic: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
 
 
 def build_one(plan: dict[str, Any], package_root: Path, output_root: Path) -> dict[str, Any]:
-    axes = plan.get("raster_coordinate_axes", {}).get("structural_input")
+    axes = plan.get("raster_coordinate_axes", {}).get("semantic_room_output")
     if not isinstance(axes, dict):
-        raise ValueError(f"Plan {plan.get('plan_id')} has no structural-input coordinate axes.")
+        raise ValueError(f"Plan {plan.get('plan_id')} has no full-plan semantic-output coordinate axes.")
     x_axis = load_axis(axes, "x")
     y_axis = load_axis(axes, "y")
     if axes.get("image_width_px") != WIDTH or axes.get("image_height_px") != HEIGHT:
         raise ValueError("Only the pinned 512x512 raster coordinate frame is supported.")
 
-    image_path = package_root / plan["images"]["struct_in"]["path"]
+    full_plan_image = plan.get("images", {}).get("full_out")
+    if not isinstance(full_plan_image, dict) or not str(full_plan_image.get("path", "")).endswith("_semantic_room_output.tiff"):
+        raise ValueError(f"Plan {plan.get('plan_id')} has no pinned full-plan semantic output raster.")
+    image_path = package_root / full_plan_image["path"]
     if not image_path.is_file():
         raise FileNotFoundError(image_path)
     image_hash = sha256_file(image_path)
-    if image_hash != plan["images"]["struct_in"]["sha256"]:
-        raise ValueError(f"Structural input image hash mismatch: {image_path}")
+    if image_hash != full_plan_image["sha256"]:
+        raise ValueError(f"Full-plan semantic output image hash mismatch: {image_path}")
 
     planes: list[Image.Image] = []
     instance_counts: dict[str, int] = {}
@@ -182,7 +185,7 @@ def build_one(plan: dict[str, Any], package_root: Path, output_root: Path) -> di
         "split": split,
         "plan_id": plan_id,
         "source_row_id": plan.get("source_row_id"),
-        "source_image_path": plan["images"]["struct_in"]["path"],
+        "source_image_path": full_plan_image["path"],
         "source_image_sha256": image_hash,
         "mask_path": relative.as_posix(),
         "mask_sha256": sha256_file(destination),
@@ -247,7 +250,7 @@ def main() -> int:
         "rasterization": {
             "source_geometry_units": "m",
             "output": "six independent 8-bit binary masks per plan in one compressed NPZ",
-            "image_frame": "512x512 structural_input raster, x axis maps to columns, increasing y maps to rows",
+            "image_frame": "512x512 semantic_room_output raster, x axis maps to columns, increasing y maps to rows",
             "pixel_mapping": "nearest source coordinate-axis sample",
             "host_wall_assignment": "not inferred; opening geometry is a separate class",
             "stair_semantics": "explicit staircase areas plus source Stairs room polygons; not stair-flight or landing geometry",
