@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import platform
+import re
 import resource
 import time
 import traceback
@@ -182,6 +183,10 @@ def main() -> int:
         }
 
         del model, base_model
+        reloaded_processor = AutoProcessor.from_pretrained(
+            str(output_dir),
+            trust_remote_code=False,
+        )
         reloaded = AutoModelForImageTextToText.from_pretrained(
             str(output_dir),
             torch_dtype=torch.bfloat16,
@@ -212,26 +217,56 @@ def main() -> int:
                 },
             ],
         }]
-        model_inputs = processor.apply_chat_template(
+        model_inputs = reloaded_processor.apply_chat_template(
             messages,
             tokenize=True,
             add_generation_prompt=True,
             return_tensors="pt",
             return_dict=True,
         )
+        if "pixel_values" not in model_inputs:
+            raise RuntimeError("Reloaded package processor did not produce pixel_values.")
+        pixel_values = model_inputs["pixel_values"]
+        if not isinstance(pixel_values, torch.Tensor) or pixel_values.numel() == 0:
+            raise RuntimeError("Reloaded package processor produced empty pixel_values.")
+        if not torch.isfinite(pixel_values).all():
+            raise RuntimeError("Reloaded package processor produced non-finite pixel_values.")
+        input_ids = model_inputs.get("input_ids")
+        image_token_id = getattr(reloaded.config, "image_token_id", None)
+        if input_ids is None or input_ids.ndim != 2 or image_token_id is None:
+            raise RuntimeError("Reloaded image processor/model token contract is incomplete.")
+        if not torch.any(input_ids == int(image_token_id)):
+            raise RuntimeError("Reloaded processor prompt contains no model image token.")
         with torch.inference_mode():
             output_ids = reloaded.generate(
                 **model_inputs,
                 max_new_tokens=96,
                 do_sample=False,
             )
-        generated = processor.batch_decode(
-            output_ids[:, model_inputs["input_ids"].shape[1]:],
+        if output_ids.ndim != 2 or output_ids.shape[0] != 1:
+            raise RuntimeError("Reloaded model returned an unexpected generation shape.")
+        generated = reloaded_processor.batch_decode(
+            output_ids[:, input_ids.shape[1]:],
             skip_special_tokens=True,
             clean_up_tokenization_spaces=False,
         )[0].strip()
         if len(generated) < 3:
             raise RuntimeError("Quantized image-conditioned model returned an empty response.")
+        decoder = json.JSONDecoder()
+        generated_json = None
+        for match in re.finditer(r"\{", generated):
+            try:
+                candidate, _end = decoder.raw_decode(generated[match.start():])
+            except json.JSONDecodeError:
+                continue
+            if isinstance(candidate, dict):
+                generated_json = candidate
+                break
+        expected_fields = {"walls", "rooms", "doors", "windows", "staircase_areas"}
+        if not isinstance(generated_json, dict) or not expected_fields.issubset(generated_json):
+            raise RuntimeError("Reloaded INT4 model did not return the required parseable JSON fields.")
+        if any(generated_json[key] not in (True, False, None) for key in expected_fields):
+            raise RuntimeError("Reloaded INT4 JSON fields must be true, false or null.")
         after_reload_files = directory_inventory(output_dir)
         after_reload_bytes = sum(item["bytes"] for item in after_reload_files)
         saved_inventory = [
@@ -246,6 +281,11 @@ def main() -> int:
         receipt["reload_and_image_inference"] = {
             "status": "PASS",
             "generated_text": generated,
+            "generated_json": generated_json,
+            "generated_json_valid": True,
+            "processor_class_after_reload": type(reloaded_processor).__name__,
+            "pixel_values_finite_after_reload": True,
+            "image_token_present_after_reload": True,
             "input_image_sha256": sha256_file(image_path),
             "input_image_dimensions_px": list(image.size),
             "package_bytes_after_reload": after_reload_bytes,
