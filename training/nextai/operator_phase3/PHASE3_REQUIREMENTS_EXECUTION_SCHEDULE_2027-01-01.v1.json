@@ -18,7 +18,7 @@
     "repository": "https://github.com/28royalpapi/Next3D",
     "pull_request": 25,
     "branch": "nextai-phase3-action-planning-20261228",
-    "last_verified_commit": "69a4df1772759f53fa18138145350fa612fa10c4",
+    "last_verified_commit": "7478159b849e170363c5e5b3ad461e9e9412d0df",
     "phase2_lineage_target": "verified Phase 2 final adapter at cumulative step 16000",
     "phase3_training_target": {
       "additional_optimizer_steps": 6000,
@@ -49,7 +49,7 @@
       "source_target_raster_images": 3050,
       "approved_source_parquet_files": 6,
       "source_files_bundle": "nextai-msd-architecture-acquisition-evidence",
-      "core_package_status": "ACQUIRED_AND_HASH_VERIFIED",
+      "core_package_status": "ACQUIRED_AND_HASH_VERIFIED_IN_ACTIVE_CI_RUN; ARTIFACT_UPLOAD_AND_CLEAN_EXTRACTION_PENDING",
       "limitations": [
         "Geometry-rendered plans, not scanned authored sheets.",
         "Swiss residential multi-apartment typology bias.",
@@ -85,7 +85,7 @@
       "depends_on": [
         "G0"
       ],
-      "status": "COMPLETE",
+      "status": "IN_PROGRESS",
       "deliverables": [
         "750 unique building groups with 600/75/75 building-level splits",
         "Original source image bytes and paired geometry/semantic outputs",
@@ -102,12 +102,16 @@
         "Rendered-from-geometry references are explicitly identified as such and are not misrepresented as authored drawing scans"
       ],
       "exit_evidence": [
-        "750 unique building groups verified from the pinned MSD source revision.",
-        "Building-level split isolation: 600 train, 75 validation and 75 test groups.",
-        "1,525 source plans: 1,234 train, 149 validation and 142 test; 3,050 raster source/target images.",
-        "Six original Parquet shards are present in the companion source-evidence bundle with exact byte sizes and SHA-256.",
-        "Source register admits only the exact pinned CC BY 4.0 MSD files; all other candidates remain unapproved.",
-        "Rendered-from-geometry inputs and Swiss residential scope limitations are explicitly disclosed."
+        "Pinned MSD acquisition, building-group split, source-file byte/hash checks and raster hash checks completed successfully in GitHub Actions run 53141806702 (job 164561463761).",
+        "The run selected 750 unique site/building groups with 600 train, 75 validation and 75 test; 1,525 plans are retained as 1,234/149/142.",
+        "The independent monochrome renderer completed for all 1,525 plan images and the six geometry-derived mask build completed for all 1,525 plans.",
+        "The full corpus, source-shard bundle, render bundle and mask bundle have not yet been uploaded by the active workflow; artifact IDs and downloadable ZIP are pending.",
+        "Independent clean-extraction verification of the uploaded corpus and source-bundle hash sidecars is still required before G1 is COMPLETE."
+      ],
+      "pending_evidence": [
+        "Successful completion of held-out perception evaluation and artifact upload in run 53141806702.",
+        "Download and clean extract the corpus ZIP; independently recompute records/image/source Parquet hashes and 600/75/75 split isolation.",
+        "Check the image and semantic-mask totals and verify that all retained source files and generated outputs match their manifests."
       ]
     },
     {
