@@ -1,0 +1,68 @@
+name: NextAI real-model clarification acceptance
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - training/nextai/operator_phase3/evaluate_written_brief_clarifications.py
+      - .github/workflows/nextai-qwen35-clarification-acceptance.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nextai-qwen35-clarification-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  real-model-clarifications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nextai-phase3-action-planning-20261228
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned multimodal model runtime
+        run: |
+          python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1
+          python -m pip install --disable-pip-version-check "transformers @ git+https://github.com/huggingface/transformers.git@bca8e2bce57fcb10b418a54c37b8585d35449c16" peft==0.22.0 accelerate safetensors sentencepiece pillow tiktoken einops
+
+      - name: Recover and verify the exact Phase 2 adapter
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --location --fail --silent --show-error \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/28royalpapi/Next3D/actions/artifacts/17927949245/zip \
+            --output nextai-phase2-output.zip
+          echo "241bb6598f5f67f370da7bbdba6f8cfbaa2ad004a0fd3626cf88cbdaa5c9c0d6  nextai-phase2-output.zip" | sha256sum --check
+          python scripts/export_nextai_phase2_local_model.py \
+            --artifact-zip nextai-phase2-output.zip \
+            --output-dir phase2-recovery
+
+      - name: Run real-model missing and contradictory brief cases
+        run: |
+          python -m py_compile training/nextai/operator_phase3/evaluate_written_brief_clarifications.py
+          python training/nextai/operator_phase3/evaluate_written_brief_clarifications.py \
+            --repo-root . \
+            --adapter-dir phase2-recovery/adapter \
+            --output written-brief-clarification-receipt.json \
+            --max-new-tokens 512
+
+      - name: Upload measured clarification acceptance receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-qwen35-written-brief-clarification-receipt
+          path: written-brief-clarification-receipt.json
+          if-no-files-found: warn
+          retention-days: 30
