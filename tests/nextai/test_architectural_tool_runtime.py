@@ -76,6 +76,16 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
             1,
         )
 
+    def test_mcp_smoke_executes_v2_fixture_and_asserts_geometry_only_result(self):
+        workflow = (ROOT / ".github" / "workflows" / "nextai-native-connector-contract.yml").read_text(encoding="utf-8")
+        self.assertIn("tests/fixtures/architectural-building-model-v2-smoke.json", workflow)
+        self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
+        self.assertIn("PASS_GEOMETRY_AND_SEMANTIC_CONTRACT", workflow)
+        self.assertIn('code_compliance_status -ne "NOT_ASSESSED"', workflow)
+        self.assertIn('native_execution_status -ne "NOT_EXECUTED"', workflow)
+        self.assertIn('mutation_permitted -ne $false', workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 40", workflow)
+
     def test_semantic_building_model_v2_runtime_validator_is_read_only_and_exposed(self):
         self.assertIn('name = "nextai.validate_architectural_building_model_v2"', self.program)
         self.assertIn('"nextai.validate_architectural_building_model_v2" => ArchitecturalBuildingModelV2Validator.Validate(', self.program)
