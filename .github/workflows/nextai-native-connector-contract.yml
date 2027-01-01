@@ -913,13 +913,25 @@ jobs:
               params = @{ name = "nextai.get_structural_calculation_method_library"; arguments = @{
                 code_profile_id = "uk-bs8110-legacy"; edition = "BS 8110-1:1997"; member_family = "column"
               } }
+            } | ConvertTo-Json -Depth 30 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 43; method = "tools/call"
+              params = @{ name = "nextai.get_structural_calculation_method_library"; arguments = @{
+                code_profile_id = "eurocode2-national-implementation"
+                standard_title = "Smoke-test national implementation of EN 1992-1-1"
+                edition = "Smoke-test exact national edition"
+                national_annex_id = "SMOKE-TEST-NA"
+                national_annex_edition = "SMOKE-TEST-NA-EDITION"
+                member_family = "column"
+              } }
             } | ConvertTo-Json -Depth 30 -Compress)
           )
           $playbookOutput = $playbookMessages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "Shared engineering playbook MCP call exited with code $LASTEXITCODE." }
           $playbookResponses = @($playbookOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($playbookResponses.Count -ne 3 -or $playbookResponses[1].id -ne 41 -or $playbookResponses[1].result.isError -eq $true -or
-              $playbookResponses[2].id -ne 42 -or $playbookResponses[2].result.isError -eq $true) {
+          if ($playbookResponses.Count -ne 4 -or $playbookResponses[1].id -ne 41 -or $playbookResponses[1].result.isError -eq $true -or
+              $playbookResponses[2].id -ne 42 -or $playbookResponses[2].result.isError -eq $true -or
+              $playbookResponses[3].id -ne 43 -or $playbookResponses[3].result.isError -eq $true) {
             throw "External reasoning client could not retrieve the structural playbook and exact-edition method-library status."
           }
           $structuralPlaybook = $playbookResponses[1].result.structuredContent
@@ -928,6 +940,18 @@ jobs:
               $columnMethodLibrary.verified_method_pack_count -ne 0 -or
               $columnMethodLibrary.code_verified_calculation_permitted -ne $false) {
             throw "The empty BS 8110 method library did not fail closed."
+          }
+          $projectSelectedMethodLibrary = $playbookResponses[3].result.structuredContent
+          if ($projectSelectedMethodLibrary.status -ne "no_verified_method_pack_installed" -or
+              $projectSelectedMethodLibrary.code_profile_id -ne "eurocode2-national-implementation" -or
+              $projectSelectedMethodLibrary.standard_title -ne "Smoke-test national implementation of EN 1992-1-1" -or
+              $projectSelectedMethodLibrary.edition -ne "Smoke-test exact national edition" -or
+              $projectSelectedMethodLibrary.national_annex_id -ne "SMOKE-TEST-NA" -or
+              $projectSelectedMethodLibrary.national_annex_edition -ne "SMOKE-TEST-NA-EDITION" -or
+              $projectSelectedMethodLibrary.verified_method_pack_count -ne 0 -or
+              $projectSelectedMethodLibrary.code_verified_calculation_permitted -ne $false -or
+              @($projectSelectedMethodLibrary.errors).Count -ne 0) {
+            throw "Project-selected national implementation lookup rejected its exact title/edition/annex or permitted an unverified design."
           }
           if ($structuralPlaybook.schema_version -ne "nextai.shared-engineering-playbook.v1" -or
               $structuralPlaybook.reasoning_mode_independent -ne $true -or
