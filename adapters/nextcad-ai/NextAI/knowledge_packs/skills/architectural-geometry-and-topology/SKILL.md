@@ -29,6 +29,10 @@ Do not assume every architectural boundary is axis-aligned or rectangular. The t
 
 These are target capabilities, not a claim that every v1 contract or native host currently accepts them.
 
+## Semantic v2 geometry types
+
+The v2 schema and validator support polygon and multipolygon components, holes, line/arc/cubic-Bezier/rational-NURBS boundary segments, site/building/level coordinate frames, skewed and radial grids, semantic spaces, walls, hosted openings, voids and vertical routes. Declare `geometry_tolerance_mm`; curved areas are calculated from tolerance-based curve flattening, not represented as exact analytic area. The validator is currently repository/CI only. Native v2 compilation and four-host acceptance remain outstanding.
+
 ## Geometry invariants
 
 For every polygon or curve boundary:
