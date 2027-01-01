@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Rasterize audited MSD architectural geometry into aligned multilabel masks."""
+from __future__ import annotations
+
+import argparse
+import bisect
+import hashlib
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from PIL import Image, ImageDraw
+from shapely import wkt as shapely_wkt
+
+CLASSES = ("wall", "room", "door", "window", "staircase_area")
+WIDTH = 512
+HEIGHT = 512
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def load_axis(container: dict[str, Any], key: str) -> list[float]:
+    axis = container.get(key, {})
+    values = axis.get("coordinates")
+    if not isinstance(values, list) or len(values) != WIDTH:
+        raise ValueError(f"{key} axis must contain exactly {WIDTH} coordinates.")
+    coordinates = [float(value) for value in values]
+    if not all(math.isfinite(value) for value in coordinates):
+        raise ValueError(f"{key} axis contains a non-finite coordinate.")
+    differences = [b - a for a, b in zip(coordinates, coordinates[1:])]
+    if not (all(value > 0 for value in differences) or all(value < 0 for value in differences)):
+        raise ValueError(f"{key} axis must be strictly monotonic.")
+    if axis.get("sample_count") != WIDTH:
+        raise ValueError(f"{key} axis sample_count metadata is inconsistent.")
+    return coordinates
+
+
+def axis_index(value: float, coordinates: list[float]) -> int:
+    """Map a world coordinate to the nearest pixel-axis sample, including descending axes."""
+    ascending = coordinates[0] < coordinates[-1]
+    axis = coordinates if ascending else list(reversed(coordinates))
+    target = float(value)
+    index = bisect.bisect_left(axis, target)
+    if index <= 0:
+        position = 0
+    elif index >= len(axis):
+        position = len(axis) - 1
+    else:
+        low, high = axis[index - 1], axis[index]
+        fraction = (target - low) / (high - low)
+        position = index - 1 if fraction < 0.5 else index
+    return position if ascending else len(axis) - 1 - position
+
+
+def pixel(point: tuple[float, float], x_axis: list[float], y_axis: list[float]) -> tuple[int, int]:
+    # The source axes are ordered as image columns and rows; y increases down the raster.
+    return axis_index(point[0], x_axis), axis_index(point[1], y_axis)
+
+
+def draw_polygon(draw: ImageDraw.ImageDraw, polygon: Any, x_axis: list[float], y_axis: list[float]) -> None:
+    exterior = [pixel((x, y), x_axis, y_axis) for x, y in polygon.exterior.coords]
+    if len(exterior) >= 3:
+        draw.polygon(exterior, fill=255)
+    for ring in polygon.interiors:
+        hole = [pixel((x, y), x_axis, y_axis) for x, y in ring.coords]
+        if len(hole) >= 3:
+            draw.polygon(hole, fill=0)
+
+
+def draw_geometry(draw: ImageDraw.ImageDraw, geometry: Any, x_axis: list[float], y_axis: list[float]) -> None:
+    kind = geometry.geom_type
+    if kind == "Polygon":
+        draw_polygon(draw, geometry, x_axis, y_axis)
+    elif kind == "MultiPolygon":
+        for item in geometry.geoms:
+            draw_polygon(draw, item, x_axis, y_axis)
+    elif kind == "LineString":
+        points = [pixel((x, y), x_axis, y_axis) for x, y in geometry.coords]
+        if len(points) >= 2:
+            draw.line(points, fill=255, width=2)
+    elif kind == "MultiLineString":
+        for item in geometry.geoms:
+            points = [pixel((x, y), x_axis, y_axis) for x, y in item.coords]
+            if len(points) >= 2:
+                draw.line(points, fill=255, width=2)
+    else:
+        raise ValueError(f"Unsupported rasterization geometry type: {kind}")
+
+
+def class_entities(semantic: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    openings = semantic.get("openings", [])
+    return {
+        "wall": semantic.get("walls", []),
+        "room": semantic.get("rooms", []),
+        "door": [item for item in openings if item.get("semantic_class") in {"door", "entrance_door"}],
+        "window": [item for item in openings if item.get("semantic_class") == "window"],
+        "staircase_area": semantic.get("stair_areas", []),
+    }
+
+
+def build_one(plan: dict[str, Any], package_root: Path, output_root: Path) -> dict[str, Any]:
+    axes = plan.get("raster_coordinate_axes", {}).get("structural_input")
+    if not isinstance(axes, dict):
+        raise ValueError(f"Plan {plan.get('plan_id')} has no structural-input coordinate axes.")
+    x_axis = load_axis(axes, "x")
+    y_axis = load_axis(axes, "y")
+    if axes.get("image_width_px") != WIDTH or axes.get("image_height_px") != HEIGHT:
+        raise ValueError("Only the pinned 512x512 raster coordinate frame is supported.")
+
+    image_path = package_root / plan["images"]["struct_in"]["path"]
+    if not image_path.is_file():
+        raise FileNotFoundError(image_path)
+    image_hash = sha256_file(image_path)
+    if image_hash != plan["images"]["struct_in"]["sha256"]:
+        raise ValueError(f"Structural input image hash mismatch: {image_path}")
+
+    planes: list[Image.Image] = []
+    instance_counts: dict[str, int] = {}
+    pixel_counts: dict[str, int] = {}
+    semantic = plan["semantic_geometry"]
+    for class_name in CLASSES:
+        plane = Image.new("L", (WIDTH, HEIGHT), 0)
+        draw = ImageDraw.Draw(plane)
+        entities = class_entities(semantic)[class_name]
+        for entity in entities:
+            geometry = shapely_wkt.loads(entity["source_wkt"])
+            if geometry.is_empty or not geometry.is_valid:
+                raise ValueError(f"Invalid {class_name} geometry in plan {plan['plan_id']}.")
+            draw_geometry(draw, geometry, x_axis, y_axis)
+        pixels = np.asarray(plane, dtype=np.uint8)
+        planes.append(plane)
+        instance_counts[class_name] = len(entities)
+        pixel_counts[class_name] = int(np.count_nonzero(pixels))
+
+    mask_array = np.stack([np.asarray(plane, dtype=np.uint8) for plane in planes], axis=0)
+    if mask_array.shape != (len(CLASSES), HEIGHT, WIDTH):
+        raise ValueError(f"Unexpected mask shape: {mask_array.shape}")
+    split = str(plan["_split"])
+    group_id = str(plan["_group_id"])
+    plan_id = str(plan["plan_id"])
+    relative = Path("semantic_masks") / split / f"{group_id}_plan-{plan_id}.npz"
+    destination = output_root / relative
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        destination,
+        masks=mask_array,
+        class_names=np.asarray(CLASSES),
+        units=np.asarray("binary_8bit"),
+    )
+    return {
+        "group_id": group_id,
+        "split": split,
+        "plan_id": plan_id,
+        "source_row_id": plan.get("source_row_id"),
+        "source_image_path": plan["images"]["struct_in"]["path"],
+        "source_image_sha256": image_hash,
+        "mask_path": relative.as_posix(),
+        "mask_sha256": sha256_file(destination),
+        "mask_shape": list(mask_array.shape),
+        "class_instance_counts": instance_counts,
+        "class_positive_pixel_counts": pixel_counts,
+        "stair_flight_geometry_available": False,
+        "opening_host_wall_ids_available": False,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset-root", required=True, type=Path)
+    parser.add_argument("--output-root", type=Path)
+    args = parser.parse_args()
+    root = args.dataset_root.resolve()
+    output = (args.output_root or root).resolve()
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("status") != "PASS" or manifest.get("building_group_count") != 750:
+        raise ValueError("Input corpus is not the pinned 750-building PASS package.")
+    records_path = root / "records.jsonl"
+    if sha256_file(records_path) != manifest["record_sha256"]:
+        raise ValueError("records.jsonl hash does not match the source corpus manifest.")
+
+    expected_groups = manifest["group_ids_by_split"]
+    group_sets = {split: set(values) for split, values in expected_groups.items()}
+    if {key: len(value) for key, value in group_sets.items()} != manifest["split_counts"]:
+        raise ValueError("Building-group split counts disagree with the corpus manifest.")
+    if (group_sets["train"] & group_sets["validation"] or
+            group_sets["train"] & group_sets["test"] or
+            group_sets["validation"] & group_sets["test"]):
+        raise ValueError("Building-group leakage detected before mask generation.")
+
+    outputs: list[dict[str, Any]] = []
+    seen_plans: set[tuple[str, str]] = set()
+    with records_path.open("r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, 1):
+            building = json.loads(line)
+            group_id = str(building["group_id"])
+            split = str(building["split"])
+            if group_id not in group_sets[split]:
+                raise ValueError(f"Unexpected building group {group_id} in {split} split.")
+            for source_plan in building.get("plans", []):
+                plan = dict(source_plan)
+                plan["_split"] = split
+                plan["_group_id"] = group_id
+                identity = (group_id, str(plan["plan_id"]))
+                if identity in seen_plans:
+                    raise ValueError(f"Duplicate building/plan identity: {identity}")
+                seen_plans.add(identity)
+                outputs.append(build_one(plan, root, output))
+
+    manifest_out = {
+        "schema_version": "nextai.architecture-semantic-mask-manifest.v1",
+        "status": "PASS",
+        "source_corpus_manifest_sha256": sha256_file(root / "manifest.json"),
+        "source_records_sha256": manifest["record_sha256"],
+        "building_groups_by_split": {key: len(value) for key, value in group_sets.items()},
+        "plan_masks": len(outputs),
+        "class_order": list(CLASSES),
+        "rasterization": {
+            "source_geometry_units": "m",
+            "output": "five independent 8-bit binary masks per plan in one compressed NPZ",
+            "image_frame": "512x512 structural_input raster, x axis maps to columns, increasing y maps to rows",
+            "pixel_mapping": "nearest source coordinate-axis sample",
+            "host_wall_assignment": "not inferred; opening geometry is a separate class",
+            "stair_semantics": "staircase area only, not stair-flight or landing geometry",
+        },
+        "masks": outputs,
+    }
+    manifest_out["manifest_sha256_excludes_self"] = True
+    manifest_path = output / "semantic_masks" / "manifest.json"
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest_out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "status": "PASS",
+        "plan_masks": len(outputs),
+        "building_groups_by_split": manifest_out["building_groups_by_split"],
+        "mask_manifest": str(manifest_path),
+        "class_order": CLASSES,
+    }, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
