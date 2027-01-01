@@ -14,6 +14,8 @@ on:
       - nextai-phase3-action-planning-20261228
     paths:
       - training/nextai/operator_phase3/verify_qwen35_vision_runtime.py
+      - training/nextai/operator_phase3/architecture_vision_output.py
+      - tests/nextai/test_architecture_vision_output_contract.py
       - training/nextai/operator_phase3/evaluate_written_brief_to_plan.py
       - training/nextai/operator_phase3/evaluate_written_brief_clarifications.py
       - training/nextai/operator_phase3/phase2_final_adapter_provenance.v1.json
@@ -52,6 +54,9 @@ jobs:
           python scripts/export_nextai_phase2_local_model.py \
             --artifact-zip nextai-phase2-output.zip \
             --output-dir phase2-recovery
+      - name: Test image-conditioned architecture trace output contract
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_architecture_vision_output_contract.py" -v
       - name: Run image-conditioned Phase 2 adapter smoke
         run: |
           python training/nextai/operator_phase3/verify_qwen35_vision_runtime.py \
@@ -62,6 +67,7 @@ jobs:
         run: |
           python -m py_compile \
             training/nextai/operator_phase3/verify_qwen35_vision_runtime.py \
+            training/nextai/operator_phase3/architecture_vision_output.py \
             training/nextai/operator_phase3/evaluate_written_brief_to_plan.py \
             training/nextai/operator_phase3/evaluate_written_brief_clarifications.py \
             training/nextai/operator_phase3/quantize_qwen35_phase2_adapter_int4.py \
