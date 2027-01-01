@@ -276,6 +276,124 @@ def make_cases() -> list[dict[str, Any]]:
     return cases
 
 
+def write_floor_svg(
+    raw_floor: dict[str, Any],
+    output_path: Path,
+    *,
+    plot_width_mm: float,
+    plot_depth_mm: float,
+    plate_x_mm: float = 0.0,
+    plate_y_mm: float = 0.0,
+    stairwell_rect: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Render a scale-proportional, host-neutral drawing of validated plan geometry."""
+    from html import escape
+    from floorplan_contract import validate_floor_plan, wall_segments
+
+    clean = validate_floor_plan(raw_floor)
+    envelope = clean["envelope"]
+    width = float(envelope["width_mm"])
+    depth = float(envelope["depth_mm"])
+    if min(width, depth, plot_width_mm, plot_depth_mm) <= 0:
+        raise ValueError("SVG plot and floor dimensions must be positive.")
+    if plate_x_mm < 0 or plate_y_mm < 0 or plate_x_mm + width > plot_width_mm + 1e-6 or plate_y_mm + depth > plot_depth_mm + 1e-6:
+        raise ValueError("Validated floor plate falls outside the SVG plot boundary.")
+
+    elements = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 {plot_width_mm:g} {plot_depth_mm:g}">',
+        '<rect x="0" y="0" width="100%" height="100%" fill="#ffffff"/>',
+        f'<rect x="0" y="0" width="{plot_width_mm:g}" height="{plot_depth_mm:g}" fill="none" stroke="#6b7280" stroke-width="45" stroke-dasharray="180 110"/>',
+        f'<g transform="translate({plate_x_mm:g},{plate_y_mm:g})">',
+        f'<rect x="0" y="0" width="{width:g}" height="{depth:g}" fill="#f8fafc" stroke="#111827" stroke-width="10"/>',
+    ]
+    fills = ["#e0f2fe", "#fef3c7", "#dcfce7", "#fce7f3", "#ede9fe", "#ffedd5"]
+    for index, room in enumerate(clean["rooms"]):
+        rect = room["rect"]
+        rx, ry = float(rect["x_mm"]), float(rect["y_mm"])
+        rw, rd = float(rect["width_mm"]), float(rect["depth_mm"])
+        label = escape(str(room.get("name") or room["id"]))
+        area = escape(str(room.get("area_label_text") or ""))
+        elements.append(
+            f'<rect x="{rx:g}" y="{ry:g}" width="{rw:g}" height="{rd:g}" '
+            f'fill="{fills[index % len(fills)]}" fill-opacity="0.55" stroke="none"/>'
+        )
+        elements.append(
+            f'<text x="{rx + rw/2:g}" y="{ry + rd/2:g}" text-anchor="middle" '
+            f'font-family="sans-serif" font-size="{max(120,min(260,min(rw,rd)/9)):g}" '
+            f'fill="#111827">{label}</text>'
+        )
+        if area:
+            elements.append(
+                f'<text x="{rx + rw/2:g}" y="{ry + rd/2 + 230:g}" text-anchor="middle" '
+                f'font-family="sans-serif" font-size="115" fill="#374151">{area}</text>'
+            )
+
+    for wall in wall_segments(clean):
+        start, end = wall["start_mm"], wall["end_mm"]
+        stroke_width = 170 if wall["kind"] == "exterior" else 105
+        elements.append(
+            f'<line x1="{start[0]:g}" y1="{start[1]:g}" x2="{end[0]:g}" y2="{end[1]:g}" '
+            f'stroke="#111827" stroke-width="{stroke_width}" stroke-linecap="square"/>'
+        )
+
+    room_by_id = {room["id"]: room for room in clean["rooms"]}
+    for opening in clean["openings"]:
+        room = room_by_id[opening["room_id"]]
+        rect = room["rect"]
+        x, y = float(rect["x_mm"]), float(rect["y_mm"])
+        w, d = float(rect["width_mm"]), float(rect["depth_mm"])
+        offset, span = float(opening["offset_mm"]), float(opening["width_mm"])
+        if opening["wall"] == "south":
+            x1, y1, x2, y2 = x + offset, y, x + offset + span, y
+        elif opening["wall"] == "north":
+            x1, y1, x2, y2 = x + offset, y + d, x + offset + span, y + d
+        elif opening["wall"] == "west":
+            x1, y1, x2, y2 = x, y + offset, x, y + offset + span
+        else:
+            x1, y1, x2, y2 = x + w, y + offset, x + w, y + offset + span
+        color = "#dc2626" if opening["kind"] == "door" else "#0284c7"
+        elements.append(
+            f'<line x1="{x1:g}" y1="{y1:g}" x2="{x2:g}" y2="{y2:g}" '
+            f'stroke="{color}" stroke-width="135" stroke-linecap="butt"/>'
+        )
+
+    if stairwell_rect:
+        sx = float(stairwell_rect["x_mm"])
+        sy = float(stairwell_rect["y_mm"])
+        sw = float(stairwell_rect["width_mm"])
+        sd = float(stairwell_rect["depth_mm"])
+        if sx >= 0 and sy >= 0 and sx + sw <= width and sy + sd <= depth:
+            elements.append(
+                f'<rect x="{sx:g}" y="{sy:g}" width="{sw:g}" height="{sd:g}" '
+                'fill="#fef08a" fill-opacity="0.28" stroke="#a16207" '
+                'stroke-width="85" stroke-dasharray="180 90"/>'
+            )
+            elements.append(
+                f'<text x="{sx + sw/2:g}" y="{sy + sd/2:g}" text-anchor="middle" '
+                'font-family="sans-serif" font-size="160" fill="#854d0e">PROPOSED STAIR CORE</text>'
+            )
+    elements.append("</g>")
+    elements.append(
+        f'<text x="120" y="{max(250, plot_depth_mm - 160):g}" font-family="sans-serif" '
+        'font-size="130" fill="#4b5563">Red = door • Blue = window • dashed border = plot • schematic output, verify dimensions</text>'
+    )
+    elements.append("</svg>")
+    svg = "\n".join(elements) + "\n"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(svg, encoding="utf-8")
+    import hashlib
+    digest = hashlib.sha256(svg.encode("utf-8")).hexdigest()
+    return {
+        "path": str(output_path),
+        "sha256": digest,
+        "plot_mm": {"width": plot_width_mm, "depth": plot_depth_mm},
+        "floor_plate_offset_mm": {"x": plate_x_mm, "y": plate_y_mm},
+        "room_count": len(clean["rooms"]),
+        "opening_count": len(clean["openings"]),
+        "wall_segment_count": len(wall_segments(clean)),
+    }
+
+
 def tool_plan_validation(
     updates: dict[str, Any],
     plan: Any,
@@ -458,12 +576,55 @@ def main() -> int:
                 "floor_contract_valid": False,
                 "reason": f"{type(exc).__name__}: {exc}",
             }
+        svg_artifacts = []
+        if validation.get("floor_contract_valid") and isinstance(plan, list) and plan:
+            try:
+                from floorplan_contract import validate_floor_plan
+                step = plan[0]
+                case_output_dir = args.output.resolve().parent / (args.output.stem + "_plans")
+                if case["expected_storeys"] == 1:
+                    floor_items = [{
+                        "level_id": "ground",
+                        "floor_plan": step["args"]["floor_plan"],
+                        "plot": step["args"]["floor_plan"]["plot"],
+                        "floor_plate": step["args"]["floor_plan"]["floor_plate"],
+                        "stairwell_rect": None,
+                    }]
+                else:
+                    building = step["args"]["building_spec"]
+                    floor_items = []
+                    for level in building["levels"]:
+                        floor_items.append({
+                            "level_id": str(level["level_id"]),
+                            "floor_plan": level["floor_plan"],
+                            "plot": building["plot"],
+                            "floor_plate": level["floor_plate"],
+                            "stairwell_rect": (
+                                building.get("staircases", [{}])[0].get("stairwell_rect")
+                                if building.get("staircases") else None
+                            ),
+                        })
+                for item in floor_items:
+                    plate = item["floor_plate"]
+                    svg_path = case_output_dir / f"{case['case_id']}-{item['level_id']}.svg"
+                    svg_artifacts.append(write_floor_svg(
+                        item["floor_plan"],
+                        svg_path,
+                        plot_width_mm=float(item["plot"]["width_mm"]),
+                        plot_depth_mm=float(item["plot"]["depth_mm"]),
+                        plate_x_mm=float(plate.get("x_mm", 0)),
+                        plate_y_mm=float(plate.get("y_mm", 0)),
+                        stairwell_rect=item["stairwell_rect"],
+                    ))
+            except Exception as exc:
+                svg_artifacts = [{"status": "NOT_WRITTEN", "error": f"{type(exc).__name__}: {exc}"}]
         records.append({
             **case,
             "response": response,
             "raw_model_response": generated,
             "parse_error": parse_error,
             "validation": validation,
+            "svg_artifacts": svg_artifacts,
             "elapsed_seconds": round(time.time() - case_started, 3),
         })
     pass_count = sum(
