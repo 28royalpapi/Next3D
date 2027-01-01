@@ -916,10 +916,52 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $workspaceListCall
 
+          # Model-facing room profile lookup.
+          $masterProfileCall = @{
+            jsonrpc = "2.0"; id = 45; method = "tools/call"
+            params = @{ name = "nextai.get_architectural_space_profile"; arguments = @{ profile_id = "master_bedroom" } }
+          } | ConvertTo-Json -Depth 20 -Compress
+          $messages += $masterProfileCall
+
+          # Fully specified room programme: user areas override draft defaults.
+          $resolvedProgram = @{
+            schema_version = "nextai.architectural-space-program-request.v1"
+            project_id = "runtime-smoke-project"
+            building_id = "runtime-smoke-building"
+            level_id = "ground"
+            building_use = "residential"
+            rooms = @(
+              @{ id = "master"; name = "Master Bedroom"; profile_id = "master_bedroom"; target_area_m2 = 24.0 },
+              @{ id = "master-ensuite"; name = "Master Ensuite"; profile_id = "ensuite_bathroom"; ensuite_for_room_id = "master"; target_area_m2 = 6.0 },
+              @{ id = "external-bath"; name = "External Access Bathroom"; profile_id = "external_access_bathroom"; external_access_confirmed = $true; target_area_m2 = 4.5 }
+            )
+          } | ConvertTo-Json -Depth 20 -Compress
+          $resolvedProgramCall = @{
+            jsonrpc = "2.0"; id = 46; method = "tools/call"
+            params = @{ name = "nextai.resolve_architectural_space_program"; arguments = @{ request_json = $resolvedProgram } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $resolvedProgramCall
+
+          # Omitted area must remain a proposed 21 m² guideline suggestion and block
+          # the programme from silently moving into spatial planning.
+          $suggestedProgram = @{
+            schema_version = "nextai.architectural-space-program-request.v1"
+            project_id = "runtime-smoke-project"
+            building_id = "runtime-smoke-building"
+            level_id = "ground"
+            building_use = "residential"
+            rooms = @(@{ id = "master"; name = "Master Bedroom"; profile_id = "master_bedroom" })
+          } | ConvertTo-Json -Depth 20 -Compress
+          $suggestedProgramCall = @{
+            jsonrpc = "2.0"; id = 47; method = "tools/call"
+            params = @{ name = "nextai.resolve_architectural_space_program"; arguments = @{ request_json = $suggestedProgram } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $suggestedProgramCall
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 44) { throw "MCP stdio returned $($responses.Count) responses; expected 44 (notification has no response)." }
+          if ($responses.Count -ne 47) { throw "MCP stdio returned $($responses.Count) responses; expected 47 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1048,6 +1090,38 @@ jobs:
           }
           Write-Host "NEXT3D_ARCHITECTURAL_WORKSPACE_PUBLISH=PASS"
           Write-Host "NEXT3D_ARCHITECTURAL_WORKSPACE_READBACK=PASS"
+          $masterProfileResponse = $responses | Where-Object { $_.id -eq 45 } | Select-Object -First 1
+          $masterProfile = $masterProfileResponse.result.structuredContent.profile
+          if ($null -eq $masterProfileResponse -or
+              $masterProfile.profile_id -ne "master_bedroom" -or
+              [Math]::Abs([double]$masterProfile.default_target_area_m2 - 21.0) -gt 0.001 -or
+              $masterProfile.statutory -ne $false) {
+            throw ("Master bedroom room-profile lookup failed: " + ($masterProfile | ConvertTo-Json -Depth 40 -Compress))
+          }
+          $resolvedResponse = $responses | Where-Object { $_.id -eq 46 } | Select-Object -First 1
+          $resolved = $resolvedResponse.result.structuredContent
+          if ($null -eq $resolvedResponse -or
+              $resolved.status -ne "PROGRAM_READY_FOR_SPATIAL_PLANNING" -or
+              $resolved.room_count -ne 3 -or
+              [Math]::Abs([double]$resolved.total_target_room_area_m2 - 34.5) -gt 0.001 -or
+              $resolved.rooms[0].area_source -ne "user_or_project_supplied" -or
+              $resolved.rooms[1].profile_guidance.profile_id -ne "ensuite_bathroom" -or
+              $resolved.rooms[2].external_access_confirmed -ne $true) {
+            throw ("Explicit architectural room-program resolution failed: " + ($resolved | ConvertTo-Json -Depth 50 -Compress))
+          }
+          $suggestedResponse = $responses | Where-Object { $_.id -eq 47 } | Select-Object -First 1
+          $suggested = $suggestedResponse.result.structuredContent
+          if ($null -eq $suggestedResponse -or
+              $suggested.status -ne "REQUIRES_USER_CONFIRMATION" -or
+              [Math]::Abs([double]$suggested.rooms[0].target_area_m2 - 21.0) -gt 0.001 -or
+              $suggested.rooms[0].area_source -ne "next3d_draft_profile_suggestion_unconfirmed" -or
+              $suggested.solver_may_proceed -ne $false) {
+            throw ("Unconfirmed master-bedroom profile area was not held for user confirmation: " +
+              ($suggested | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_MASTER_BEDROOM_PROFILE_LOOKUP=PASS"
+          Write-Host "NEXT3D_ARCHITECTURAL_SPACE_PROGRAM_EXPLICIT_AREAS=PASS"
+          Write-Host "NEXT3D_ARCHITECTURAL_SPACE_PROGRAM_SUGGESTION_CONFIRMATION=PASS"
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_MCP_RUNTIME=PASS"
 
           # External reasoning clients retrieve the same versioned Next3D playbook
