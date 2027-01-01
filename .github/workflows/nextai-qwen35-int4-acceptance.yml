@@ -1,0 +1,79 @@
+name: NextAI Qwen35 INT4 model package acceptance
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - .github/workflows/nextai-qwen35-int4-acceptance.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nextai-qwen35-int4-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quantize-reload-image-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nextai-phase3-action-planning-20261228
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned CPU multimodal runtime
+        run: |
+          python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1
+          python -m pip install --disable-pip-version-check "transformers @ git+https://github.com/huggingface/transformers.git@bca8e2bce57fcb10b418a54c37b8585d35449c16" peft==0.22.0 accelerate safetensors sentencepiece pillow tiktoken einops
+          python -m pip install --disable-pip-version-check torchao==0.15.0
+
+      - name: Recover and hash-verify the exact Phase 2 adapter
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --location --fail --silent --show-error \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/28royalpapi/Next3D/actions/artifacts/17927949245/zip \
+            --output nextai-phase2-output.zip
+          echo "241bb6598f5f67f370da7bbdba6f8cfbaa2ad004a0fd3626cf88cbdaa5c9c0d6  nextai-phase2-output.zip" | sha256sum --check
+          python scripts/export_nextai_phase2_local_model.py \
+            --artifact-zip nextai-phase2-output.zip \
+            --output-dir phase2-recovery
+
+      - name: Quantize, save, reload and image-test INT4 model
+        run: |
+          python -m py_compile training/nextai/operator_phase3/quantize_qwen35_phase2_adapter_int4.py
+          python training/nextai/operator_phase3/quantize_qwen35_phase2_adapter_int4.py \
+            --adapter-dir phase2-recovery/adapter \
+            --image training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png \
+            --output-dir artifacts/nextai-qwen35-phase2-int4-cpu \
+            --receipt qwen35-phase2-int4-package-receipt.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          receipt = json.loads(Path("qwen35-phase2-int4-package-receipt.json").read_text())
+          assert receipt["status"] == "PASS", receipt
+          assert receipt["package"]["total_bytes"] <= 800 * 1024 * 1024, receipt["package"]
+          assert receipt["reload_and_image_inference"]["status"] == "PASS", receipt
+          assert receipt["quantization"]["status"] == "PASS", receipt
+          PY
+
+      - name: Upload verified INT4 package and acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-qwen35-phase2-int4-acceptance
+          path: |
+            qwen35-phase2-int4-package-receipt.json
+            artifacts/nextai-qwen35-phase2-int4-cpu/
+          if-no-files-found: warn
+          retention-days: 30
