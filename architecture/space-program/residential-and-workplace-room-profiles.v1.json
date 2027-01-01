@@ -1,0 +1,1880 @@
+{
+  "schema_version": "nextai.architectural-space-program-catalogue.v1",
+  "catalogue_status": "draft_design_guideline_library",
+  "area_values_policy": "Indicative Next3D design-starting recommendations only. They are not statutory minimums, not universal code limits, and not a substitute for a client brief or a source-verified jurisdictional rule. Explicit user/project areas always override these recommendations.",
+  "numeric_review_status": "not_independently_reviewed",
+  "profile_count": 25,
+  "profiles": [
+    {
+      "profile_id": "master_bedroom",
+      "label": "Master bedroom",
+      "aliases": [
+        "master",
+        "master suite",
+        "primary bedroom",
+        "master bedroom"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "private",
+      "privacy": "high",
+      "default_target_area_m2": 21,
+      "recommended_area_range_m2": [
+        18,
+        26
+      ],
+      "preferred_aspect_ratio": 1.25,
+      "preferred_clear_dimensions_mm": {
+        "width": 4000,
+        "depth": 4800
+      },
+      "furniture_equipment": [
+        "king_or_queen_bed",
+        "two_bedside_tables",
+        "full_height_wardrobe_or_dressing_wall",
+        "dresser_or_desk",
+        "optional_lounge_chair"
+      ],
+      "layout_guidance": [
+        "Place the bed on a deliberate focal wall with a clear approach from the entry.",
+        "Keep wardrobe doors and drawers operable without blocking the bed route.",
+        "Reserve a distinct dressing path; add a walk-in dressing room only when separately programmed.",
+        "Provide a clear route from bedroom to its associated ensuite when one is required."
+      ],
+      "clearance_targets": [
+        {
+          "item": "bed_side_access",
+          "preferred_mm": 900
+        },
+        {
+          "item": "bed_foot_access",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "wardrobe_operating_zone",
+          "preferred_mm": 1000
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "ensuite_bathroom",
+          "walk_in_wardrobe"
+        ],
+        "separate_from": [
+          "guest_wc",
+          "kitchen",
+          "public_entry"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "operable_window_preferred": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "power",
+        "lighting",
+        "data_optional",
+        "cooling_optional"
+      ],
+      "quality_checks": [
+        "bed_and_wardrobe_fit",
+        "both_bed_sides_accessible_where_layout_allows",
+        "door_swing_clear",
+        "window_not_blocked_by_wardrobe"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "bedroom_standard",
+      "label": "Standard bedroom",
+      "aliases": [
+        "bedroom",
+        "standard bedroom",
+        "secondary bedroom"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "private",
+      "privacy": "high",
+      "default_target_area_m2": 13.5,
+      "recommended_area_range_m2": [
+        11,
+        16
+      ],
+      "preferred_aspect_ratio": 1.25,
+      "preferred_clear_dimensions_mm": {
+        "width": 3100,
+        "depth": 3500
+      },
+      "furniture_equipment": [
+        "double_or_queen_bed",
+        "one_or_two_bedside_tables",
+        "wardrobe",
+        "optional_study_desk"
+      ],
+      "layout_guidance": [
+        "Keep a practical bed approach and an uninterrupted route to the door.",
+        "Locate wardrobe on a wall that does not obstruct the window or door.",
+        "Do not reduce the room to a bed-sized box; include the working clearance around furniture."
+      ],
+      "clearance_targets": [
+        {
+          "item": "bed_side_access",
+          "preferred_mm": 750
+        },
+        {
+          "item": "bed_foot_access",
+          "preferred_mm": 900
+        },
+        {
+          "item": "wardrobe_operating_zone",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "shared_bathroom",
+          "family_lounge"
+        ],
+        "separate_from": [
+          "kitchen",
+          "service_yard"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "operable_window_preferred": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "power",
+        "lighting",
+        "data_optional"
+      ],
+      "quality_checks": [
+        "bed_and_wardrobe_fit",
+        "door_swing_clear",
+        "daylight_opening_available"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "guest_bedroom",
+      "label": "Guest bedroom",
+      "aliases": [
+        "guest room",
+        "visitors room",
+        "guest bedroom"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "private",
+      "privacy": "high",
+      "default_target_area_m2": 13,
+      "recommended_area_range_m2": [
+        11,
+        16
+      ],
+      "preferred_aspect_ratio": 1.25,
+      "preferred_clear_dimensions_mm": {
+        "width": 3000,
+        "depth": 3500
+      },
+      "furniture_equipment": [
+        "double_or_queen_bed",
+        "bedside_table_or_tables",
+        "wardrobe",
+        "luggage_surface"
+      ],
+      "layout_guidance": [
+        "Keep guest storage and luggage placement clear of the entry route.",
+        "Prefer convenient access to a shared bathroom without routing visitors through private bedroom zones."
+      ],
+      "clearance_targets": [
+        {
+          "item": "bed_side_access",
+          "preferred_mm": 750
+        },
+        {
+          "item": "bed_foot_access",
+          "preferred_mm": 900
+        },
+        {
+          "item": "wardrobe_operating_zone",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "shared_bathroom",
+          "guest_lounge"
+        ],
+        "separate_from": [
+          "private_master_dressing"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "operable_window_preferred": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "power",
+        "lighting"
+      ],
+      "quality_checks": [
+        "guest_storage",
+        "bathroom_route",
+        "door_swing_clear"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "child_bedroom",
+      "label": "Child bedroom",
+      "aliases": [
+        "child room",
+        "children bedroom",
+        "kids room",
+        "child bedroom"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "private",
+      "privacy": "high",
+      "default_target_area_m2": 12.5,
+      "recommended_area_range_m2": [
+        10.5,
+        15
+      ],
+      "preferred_aspect_ratio": 1.25,
+      "preferred_clear_dimensions_mm": {
+        "width": 3000,
+        "depth": 3400
+      },
+      "furniture_equipment": [
+        "single_or_double_bed",
+        "wardrobe",
+        "study_desk",
+        "safe_storage"
+      ],
+      "layout_guidance": [
+        "Reserve a usable study/play area without blocking the bed or door.",
+        "Keep furniture away from unsafe window access and preserve safe supervision routes."
+      ],
+      "clearance_targets": [
+        {
+          "item": "bed_access",
+          "preferred_mm": 750
+        },
+        {
+          "item": "desk_chair_use",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "shared_bathroom",
+          "family_lounge"
+        ],
+        "separate_from": [
+          "garage",
+          "plant_room"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "operable_window_preferred": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "power",
+        "lighting",
+        "data_optional"
+      ],
+      "quality_checks": [
+        "bed_desk_storage_fit",
+        "safe_window_access",
+        "clear_exit_route"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "living_room",
+      "label": "Main living room",
+      "aliases": [
+        "living",
+        "living room",
+        "sitting room",
+        "main lounge"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "public",
+      "privacy": "medium",
+      "default_target_area_m2": 30,
+      "recommended_area_range_m2": [
+        24,
+        40
+      ],
+      "preferred_aspect_ratio": 1.55,
+      "preferred_clear_dimensions_mm": {
+        "width": 4200,
+        "depth": 5600
+      },
+      "furniture_equipment": [
+        "three_to_five_seat_sofa_group",
+        "coffee_table",
+        "media_or_feature_wall",
+        "side_tables",
+        "optional_accent_chairs"
+      ],
+      "layout_guidance": [
+        "Organise seating around a clear social focal point; do not simply place one sofa rectangle in an empty room.",
+        "Preserve a route from entrance to the rest of the home that does not cut through the seating group.",
+        "Coordinate media wall, daylight glare and window views."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_walkway",
+          "preferred_mm": 1100
+        },
+        {
+          "item": "sofa_to_coffee_table",
+          "preferred_mm": 450
+        },
+        {
+          "item": "circulation_behind_seating",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "foyer",
+          "dining_room",
+          "verandah"
+        ],
+        "separate_from": [
+          "private_bedroom",
+          "laundry"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "view_preferred": true,
+        "operable_window_preferred": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "power",
+        "lighting",
+        "data",
+        "cooling_optional"
+      ],
+      "quality_checks": [
+        "seating_group_fits",
+        "entry_route_preserved",
+        "media_wall_not_blocking_glazing",
+        "daylight_glare_review"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "formal_sitting_room",
+      "label": "Formal sitting room",
+      "aliases": [
+        "formal sitting",
+        "formal lounge",
+        "parlour",
+        "salon"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "public",
+      "privacy": "medium",
+      "default_target_area_m2": 25,
+      "recommended_area_range_m2": [
+        20,
+        34
+      ],
+      "preferred_aspect_ratio": 1.5,
+      "preferred_clear_dimensions_mm": {
+        "width": 4000,
+        "depth": 5200
+      },
+      "furniture_equipment": [
+        "formal_sofa_group",
+        "coffee_table",
+        "accent_chairs",
+        "feature_wall"
+      ],
+      "layout_guidance": [
+        "Create a balanced conversation layout with an obvious focal wall.",
+        "Keep formal guest access near the entrance while maintaining separation from private family spaces."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_walkway",
+          "preferred_mm": 1100
+        },
+        {
+          "item": "seating_clearance",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "foyer",
+          "guest_wc",
+          "dining_room"
+        ],
+        "separate_from": [
+          "private_bedroom",
+          "laundry"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "power",
+        "lighting"
+      ],
+      "quality_checks": [
+        "conversation_layout",
+        "guest_route",
+        "public_private_separation"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "family_lounge",
+      "label": "Family lounge",
+      "aliases": [
+        "family room",
+        "family lounge",
+        "tv lounge"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "semi_private",
+      "privacy": "medium",
+      "default_target_area_m2": 22,
+      "recommended_area_range_m2": [
+        18,
+        30
+      ],
+      "preferred_aspect_ratio": 1.45,
+      "preferred_clear_dimensions_mm": {
+        "width": 3800,
+        "depth": 4800
+      },
+      "furniture_equipment": [
+        "family_sofa_group",
+        "media_wall",
+        "storage",
+        "optional_game_or_work_surface"
+      ],
+      "layout_guidance": [
+        "Allow informal seating, media and family circulation without blocking routes.",
+        "Connect conveniently to private bedrooms while maintaining a distinct social zone."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_walkway",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "seating_clearance",
+          "preferred_mm": 850
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "bedroom_standard",
+          "child_bedroom",
+          "dining_room"
+        ],
+        "separate_from": [
+          "guest_entry",
+          "service_yard"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "operable_window_preferred": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "power",
+        "data",
+        "lighting",
+        "cooling_optional"
+      ],
+      "quality_checks": [
+        "seating_and_media_fit",
+        "bedroom_access",
+        "circulation_clear"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "dining_room",
+      "label": "Dining room",
+      "aliases": [
+        "dining",
+        "dining room",
+        "dining area"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "public",
+      "privacy": "low",
+      "default_target_area_m2": 16,
+      "recommended_area_range_m2": [
+        12,
+        22
+      ],
+      "preferred_aspect_ratio": 1.4,
+      "preferred_clear_dimensions_mm": {
+        "width": 3400,
+        "depth": 4300
+      },
+      "furniture_equipment": [
+        "six_seat_dining_table_or_user_selected_size",
+        "dining_chairs",
+        "sideboard_optional"
+      ],
+      "layout_guidance": [
+        "Size the table to the stated household/occupancy rather than assuming six seats.",
+        "Keep chair pull-back and serving routes clear.",
+        "Use a clear relationship to kitchen and living spaces without forcing a through-route between chairs."
+      ],
+      "clearance_targets": [
+        {
+          "item": "chair_pullback",
+          "preferred_mm": 900
+        },
+        {
+          "item": "serving_route",
+          "preferred_mm": 1000
+        }
+      ],
+      "relationships": {
+        "must": [
+          "kitchen"
+        ],
+        "preferred": [
+          "living_room",
+          "formal_sitting_room"
+        ],
+        "separate_from": [
+          "guest_wc_door_direct_view"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "lighting",
+        "power_optional"
+      ],
+      "quality_checks": [
+        "table_capacity_matches_occupancy",
+        "chair_clearance",
+        "kitchen_service_route"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "kitchen",
+      "label": "Main kitchen",
+      "aliases": [
+        "kitchen",
+        "main kitchen",
+        "cooking area"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "service",
+      "privacy": "medium",
+      "default_target_area_m2": 14,
+      "recommended_area_range_m2": [
+        11,
+        19
+      ],
+      "preferred_aspect_ratio": 1.4,
+      "preferred_clear_dimensions_mm": {
+        "width": 3300,
+        "depth": 4200
+      },
+      "furniture_equipment": [
+        "refrigerator",
+        "sink",
+        "hob_or_cooker",
+        "oven_optional",
+        "continuous_worktop",
+        "base_and_wall_cabinets",
+        "waste_and_recycling"
+      ],
+      "layout_guidance": [
+        "Arrange refrigerator, sink and cooking zones as a coordinated work sequence.",
+        "Provide continuous preparation surface between or adjacent to major work zones.",
+        "Keep door and circulation paths outside the active cooking/work triangle.",
+        "Do not put the kitchen behind a bathroom or route the main entry through the cooking work zone."
+      ],
+      "clearance_targets": [
+        {
+          "item": "main_work_aisle",
+          "preferred_mm": 1100
+        },
+        {
+          "item": "two_cook_aisle",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "worktop_depth",
+          "preferred_mm": 600
+        }
+      ],
+      "relationships": {
+        "must": [
+          "pantry_optional"
+        ],
+        "preferred": [
+          "dining_room",
+          "service_yard",
+          "utility"
+        ],
+        "separate_from": [
+          "bedroom_standard",
+          "guest_bedroom"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "mechanical_extract_required_by_project": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "water",
+        "waste",
+        "cooker_power_or_gas",
+        "refrigeration_power",
+        "extract_ventilation"
+      ],
+      "quality_checks": [
+        "work_sequence",
+        "worktop_continuity",
+        "appliance_door_clearance",
+        "ventilation_route",
+        "wet_services_coordinated"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "pantry",
+      "label": "Pantry",
+      "aliases": [
+        "pantry",
+        "food store"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "service",
+      "privacy": "low",
+      "default_target_area_m2": 4.5,
+      "recommended_area_range_m2": [
+        3,
+        7
+      ],
+      "preferred_aspect_ratio": 1.2,
+      "preferred_clear_dimensions_mm": {
+        "width": 1800,
+        "depth": 2500
+      },
+      "furniture_equipment": [
+        "adjustable_shelving",
+        "bulk_storage",
+        "optional_freezer"
+      ],
+      "layout_guidance": [
+        "Keep shelf depth and aisle width coordinated; avoid a deep unusable store.",
+        "Place close to kitchen but do not obstruct the main cooking route."
+      ],
+      "clearance_targets": [
+        {
+          "item": "shelf_access_aisle",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "must": [
+          "kitchen"
+        ],
+        "separate_from": [
+          "bathroom",
+          "laundry_wet_zone"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": false,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "lighting",
+        "ventilation"
+      ],
+      "quality_checks": [
+        "shelf_access",
+        "door_clearance",
+        "kitchen_proximity"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "ensuite_bathroom",
+      "label": "En-suite bathroom",
+      "aliases": [
+        "ensuite",
+        "en suite",
+        "master ensuite",
+        "master bathroom",
+        "ensuite bathroom"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "private_service",
+      "privacy": "high",
+      "default_target_area_m2": 5.5,
+      "recommended_area_range_m2": [
+        4.5,
+        8
+      ],
+      "preferred_aspect_ratio": 1.05,
+      "preferred_clear_dimensions_mm": {
+        "width": 2200,
+        "depth": 2600
+      },
+      "furniture_equipment": [
+        "wc",
+        "wash_hand_basin_or_vanity",
+        "shower_enclosure",
+        "mirror_and_accessories",
+        "optional_bath"
+      ],
+      "layout_guidance": [
+        "Must serve one identified bedroom; do not infer which bedroom.",
+        "Arrange WC, basin and shower as separate usable fixture zones with door approach and dry circulation.",
+        "Keep the bathroom door from opening directly into the main living or dining area.",
+        "Group wet services efficiently where this does not compromise room layout."
+      ],
+      "clearance_targets": [
+        {
+          "item": "shower_internal",
+          "preferred_mm": 900
+        },
+        {
+          "item": "wc_front_clearance",
+          "preferred_mm": 700
+        },
+        {
+          "item": "basin_use_zone",
+          "preferred_mm": 700
+        },
+        {
+          "item": "door_approach",
+          "preferred_mm": 800
+        }
+      ],
+      "relationships": {
+        "must": [
+          "served_bedroom"
+        ],
+        "preferred": [
+          "wardrobe_or_dressing"
+        ],
+        "separate_from": [
+          "kitchen",
+          "dining_room"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "high",
+        "high_sill_or_obscure_glazing_preferred": true
+      },
+      "service_requirements": [
+        "hot_and_cold_water",
+        "soil_and_waste",
+        "extract_ventilation",
+        "waterproofing_zone",
+        "lighting"
+      ],
+      "quality_checks": [
+        "served_bedroom_identity",
+        "fixture_clearances",
+        "door_swing",
+        "privacy",
+        "wet_zone_waterproofing",
+        "ventilation"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "shared_bathroom",
+      "label": "Shared bathroom",
+      "aliases": [
+        "shared bathroom",
+        "common bathroom",
+        "family bathroom",
+        "bathroom"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "private_service",
+      "privacy": "high",
+      "default_target_area_m2": 5,
+      "recommended_area_range_m2": [
+        4,
+        7.5
+      ],
+      "preferred_aspect_ratio": 1.05,
+      "preferred_clear_dimensions_mm": {
+        "width": 2100,
+        "depth": 2500
+      },
+      "furniture_equipment": [
+        "wc",
+        "wash_hand_basin",
+        "shower_or_bath_shower",
+        "towel_and_storage"
+      ],
+      "layout_guidance": [
+        "Serve the intended bedrooms or shared zone without requiring entry through another bedroom.",
+        "Separate wet and dry fixture use where the brief requires simultaneous use.",
+        "Preserve approach, door swing and maintenance access."
+      ],
+      "clearance_targets": [
+        {
+          "item": "shower_internal",
+          "preferred_mm": 900
+        },
+        {
+          "item": "wc_front_clearance",
+          "preferred_mm": 700
+        },
+        {
+          "item": "basin_use_zone",
+          "preferred_mm": 700
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "bedroom_standard",
+          "guest_bedroom",
+          "hallway"
+        ],
+        "separate_from": [
+          "kitchen",
+          "dining_room"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "high",
+        "high_sill_or_obscure_glazing_preferred": true
+      },
+      "service_requirements": [
+        "hot_and_cold_water",
+        "soil_and_waste",
+        "extract_ventilation",
+        "waterproofing_zone"
+      ],
+      "quality_checks": [
+        "fixture_clearances",
+        "shared_access",
+        "privacy",
+        "ventilation"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "external_access_bathroom",
+      "label": "Externally accessed bathroom",
+      "aliases": [
+        "external bathroom",
+        "outside bathroom",
+        "external access bathroom",
+        "bathroom with outside access"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "service",
+      "privacy": "high",
+      "default_target_area_m2": 4.5,
+      "recommended_area_range_m2": [
+        3.5,
+        6.5
+      ],
+      "preferred_aspect_ratio": 1.05,
+      "preferred_clear_dimensions_mm": {
+        "width": 1900,
+        "depth": 2400
+      },
+      "furniture_equipment": [
+        "wc",
+        "wash_hand_basin",
+        "shower_optional"
+      ],
+      "layout_guidance": [
+        "This profile means a bathroom with a separate external/courtyard approach, not an en-suite and not a bathroom placed outside the building without weather protection.",
+        "Confirm the exact external approach and whether access is from a courtyard, service yard or other protected route.",
+        "Protect privacy and provide a weather-protected threshold; keep the route separate from private bedroom circulation."
+      ],
+      "clearance_targets": [
+        {
+          "item": "wc_front_clearance",
+          "preferred_mm": 700
+        },
+        {
+          "item": "basin_use_zone",
+          "preferred_mm": 700
+        },
+        {
+          "item": "shower_internal",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "service_yard",
+          "courtyard",
+          "external_entry"
+        ],
+        "separate_from": [
+          "master_bedroom_private_dressing"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "high",
+        "high_sill_or_obscure_glazing_preferred": true
+      },
+      "service_requirements": [
+        "hot_and_cold_water",
+        "soil_and_waste",
+        "extract_ventilation",
+        "waterproofing_zone"
+      ],
+      "quality_checks": [
+        "external_route_confirmed",
+        "weather_protected_access",
+        "privacy",
+        "ventilation",
+        "drainage"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "guest_wc",
+      "label": "Guest toilet",
+      "aliases": [
+        "guest wc",
+        "visitors toilet",
+        "powder room",
+        "cloakroom"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality",
+        "office"
+      ],
+      "zone": "public_service",
+      "privacy": "high",
+      "default_target_area_m2": 2.5,
+      "recommended_area_range_m2": [
+        2,
+        3.5
+      ],
+      "preferred_aspect_ratio": 1,
+      "preferred_clear_dimensions_mm": {
+        "width": 1200,
+        "depth": 2000
+      },
+      "furniture_equipment": [
+        "wc",
+        "small_hand_wash_basin",
+        "mirror"
+      ],
+      "layout_guidance": [
+        "Place conveniently for guests but avoid a direct view from dining or living seating.",
+        "Provide usable basin and WC approach, ventilation and door clearance."
+      ],
+      "clearance_targets": [
+        {
+          "item": "wc_front_clearance",
+          "preferred_mm": 700
+        },
+        {
+          "item": "basin_use_zone",
+          "preferred_mm": 650
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "foyer",
+          "living_room",
+          "formal_sitting_room"
+        ],
+        "separate_from": [
+          "kitchen",
+          "dining_room_direct_view"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": false,
+        "mechanical_extract_preferred": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "water",
+        "soil_and_waste",
+        "extract_ventilation"
+      ],
+      "quality_checks": [
+        "guest_access",
+        "privacy",
+        "ventilation",
+        "door_swing"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "laundry",
+      "label": "Laundry and utility",
+      "aliases": [
+        "laundry",
+        "utility room",
+        "washing room"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "service",
+      "privacy": "low",
+      "default_target_area_m2": 5.5,
+      "recommended_area_range_m2": [
+        4,
+        8
+      ],
+      "preferred_aspect_ratio": 1.25,
+      "preferred_clear_dimensions_mm": {
+        "width": 2200,
+        "depth": 2600
+      },
+      "furniture_equipment": [
+        "washing_machine",
+        "dryer_or_drying_zone",
+        "laundry_sink",
+        "sorting_surface",
+        "storage"
+      ],
+      "layout_guidance": [
+        "Allow appliance door swing and service access.",
+        "Separate wet appliance zones from dry storage.",
+        "Provide a practical route to drying yard or service balcony where included."
+      ],
+      "clearance_targets": [
+        {
+          "item": "appliance_front_access",
+          "preferred_mm": 900
+        },
+        {
+          "item": "service_aisle",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "service_yard",
+          "kitchen",
+          "external_drying_area"
+        ],
+        "separate_from": [
+          "formal_sitting_room",
+          "guest_bedroom"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "water",
+        "waste",
+        "electrical",
+        "drainage",
+        "ventilation"
+      ],
+      "quality_checks": [
+        "appliance_access",
+        "drainage",
+        "ventilation",
+        "service_route"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "study",
+      "label": "Study",
+      "aliases": [
+        "study",
+        "reading room",
+        "home library"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "office"
+      ],
+      "zone": "quiet_private",
+      "privacy": "high",
+      "default_target_area_m2": 10,
+      "recommended_area_range_m2": [
+        8,
+        14
+      ],
+      "preferred_aspect_ratio": 1.3,
+      "preferred_clear_dimensions_mm": {
+        "width": 2800,
+        "depth": 3300
+      },
+      "furniture_equipment": [
+        "desk",
+        "task_chair",
+        "book_storage",
+        "task_lighting"
+      ],
+      "layout_guidance": [
+        "Place the desk to manage daylight and screen glare.",
+        "Keep a quiet, closable location away from noisy service zones."
+      ],
+      "clearance_targets": [
+        {
+          "item": "desk_chair_pullback",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "book_storage_access",
+          "preferred_mm": 800
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "bedroom_standard",
+          "master_bedroom"
+        ],
+        "separate_from": [
+          "kitchen",
+          "laundry",
+          "tv_lounge"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "power",
+        "data",
+        "task_lighting"
+      ],
+      "quality_checks": [
+        "desk_and_storage_fit",
+        "screen_glare",
+        "quiet_zone"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "home_office",
+      "label": "Home office",
+      "aliases": [
+        "home office",
+        "private office",
+        "work room"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "quiet_private",
+      "privacy": "high",
+      "default_target_area_m2": 12,
+      "recommended_area_range_m2": [
+        9,
+        16
+      ],
+      "preferred_aspect_ratio": 1.35,
+      "preferred_clear_dimensions_mm": {
+        "width": 3000,
+        "depth": 3600
+      },
+      "furniture_equipment": [
+        "desk",
+        "ergonomic_chair",
+        "storage",
+        "video_call_background",
+        "task_lighting"
+      ],
+      "layout_guidance": [
+        "Provide working wall and camera/background position.",
+        "Separate from noisy living and kitchen circulation where possible."
+      ],
+      "clearance_targets": [
+        {
+          "item": "chair_pullback",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "visitor_clearance",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "foyer",
+          "study"
+        ],
+        "separate_from": [
+          "kitchen",
+          "laundry",
+          "tv_lounge"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "power",
+        "data",
+        "lighting",
+        "cooling_optional"
+      ],
+      "quality_checks": [
+        "desk_clearance",
+        "data_access",
+        "acoustic_privacy",
+        "screen_glare"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "foyer",
+      "label": "Entrance foyer",
+      "aliases": [
+        "foyer",
+        "entrance hall",
+        "entry hall",
+        "entrance"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "office",
+        "hospitality"
+      ],
+      "zone": "public",
+      "privacy": "low",
+      "default_target_area_m2": 6.5,
+      "recommended_area_range_m2": [
+        5,
+        10
+      ],
+      "preferred_aspect_ratio": 1.4,
+      "preferred_clear_dimensions_mm": {
+        "width": 2200,
+        "depth": 3000
+      },
+      "furniture_equipment": [
+        "console_or_drop_zone",
+        "shoe_storage_optional",
+        "coat_storage_optional"
+      ],
+      "layout_guidance": [
+        "Establish a clear arrival and distribution space; do not make the foyer a narrow residual gap.",
+        "Keep the front door swing clear and allow a readable route to public rooms and stairs."
+      ],
+      "clearance_targets": [
+        {
+          "item": "entry_clear_route",
+          "preferred_mm": 1100
+        },
+        {
+          "item": "door_approach",
+          "preferred_mm": 1000
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "living_room",
+          "formal_sitting_room",
+          "stairwell",
+          "guest_wc"
+        ],
+        "separate_from": [
+          "private_bedroom_direct_view"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "lighting",
+        "power_optional"
+      ],
+      "quality_checks": [
+        "door_swing",
+        "arrival_space",
+        "public_private_transition",
+        "route_to_stairs"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "store_room",
+      "label": "General store",
+      "aliases": [
+        "store",
+        "store room",
+        "storage room"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "office"
+      ],
+      "zone": "service",
+      "privacy": "low",
+      "default_target_area_m2": 3.5,
+      "recommended_area_range_m2": [
+        2.5,
+        6
+      ],
+      "preferred_aspect_ratio": 1.1,
+      "preferred_clear_dimensions_mm": {
+        "width": 1500,
+        "depth": 2100
+      },
+      "furniture_equipment": [
+        "adjustable_shelving",
+        "bulk_storage"
+      ],
+      "layout_guidance": [
+        "Size shelving and aisle to the actual stored items; avoid inaccessible deep corners.",
+        "Do not count built-in cupboards as a separate room unless the brief requires one."
+      ],
+      "clearance_targets": [
+        {
+          "item": "shelf_access_aisle",
+          "preferred_mm": 800
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "kitchen",
+          "laundry",
+          "garage"
+        ],
+        "separate_from": [
+          "formal_entry_feature_wall"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": false,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "lighting",
+        "ventilation_optional"
+      ],
+      "quality_checks": [
+        "storage_volume",
+        "shelf_access",
+        "door_clearance"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "stairwell",
+      "label": "Stairwell and circulation core",
+      "aliases": [
+        "stair",
+        "staircase",
+        "stairwell",
+        "stairs"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "office",
+        "hospitality"
+      ],
+      "zone": "circulation",
+      "privacy": "medium",
+      "default_target_area_m2": 9,
+      "recommended_area_range_m2": [
+        7,
+        14
+      ],
+      "preferred_aspect_ratio": 1.45,
+      "preferred_clear_dimensions_mm": {
+        "width": 2400,
+        "depth": 3800
+      },
+      "furniture_equipment": [
+        "stair_flights",
+        "landings",
+        "handrails",
+        "guarding",
+        "stairwell_void"
+      ],
+      "layout_guidance": [
+        "Model the actual flight arrangement, landings, headroom, guarding and floor opening; an area rectangle is only a reservation, not a stair design.",
+        "Choose straight, L, dog-leg/half-turn, spiral or other form from the brief and test the exact geometry against the selected jurisdiction/code edition.",
+        "Coordinate the stairwell void through all affected levels and keep access clear at both landings."
+      ],
+      "clearance_targets": [
+        {
+          "item": "flight_clear_width",
+          "preferred_mm": 1100
+        },
+        {
+          "item": "landing_clear_depth",
+          "preferred_mm": 1100
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "foyer",
+          "hallway",
+          "upper_floor_landing"
+        ],
+        "separate_from": [
+          "wet_room",
+          "kitchen_work_triangle"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "lighting",
+        "guarding",
+        "potential_smoke_control_by_code"
+      ],
+      "quality_checks": [
+        "rise_going_code_profile",
+        "headroom",
+        "landing",
+        "handrail_guarding",
+        "void_alignment",
+        "upper_lower_level_connection"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "verandah",
+      "label": "Verandah",
+      "aliases": [
+        "verandah",
+        "veranda",
+        "covered porch"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "semi_external",
+      "privacy": "low",
+      "default_target_area_m2": 12,
+      "recommended_area_range_m2": [
+        8,
+        20
+      ],
+      "preferred_aspect_ratio": 1.8,
+      "preferred_clear_dimensions_mm": {
+        "width": 2400,
+        "depth": 5000
+      },
+      "furniture_equipment": [
+        "outdoor_seating",
+        "clear_access_route"
+      ],
+      "layout_guidance": [
+        "Coordinate covered depth with sun/rain orientation and furniture.",
+        "Maintain a clear entrance route and drainage fall away from the building."
+      ],
+      "clearance_targets": [
+        {
+          "item": "clear_walkway",
+          "preferred_mm": 1100
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "living_room",
+          "dining_room",
+          "foyer"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "weather_protected": true,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "external_lighting",
+        "drainage"
+      ],
+      "quality_checks": [
+        "weather_cover",
+        "threshold",
+        "drainage",
+        "access_route"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "balcony",
+      "label": "Balcony",
+      "aliases": [
+        "balcony",
+        "terrace balcony"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "semi_external",
+      "privacy": "medium",
+      "default_target_area_m2": 8,
+      "recommended_area_range_m2": [
+        4,
+        15
+      ],
+      "preferred_aspect_ratio": 1.8,
+      "preferred_clear_dimensions_mm": {
+        "width": 1500,
+        "depth": 4000
+      },
+      "furniture_equipment": [
+        "outdoor_seating_optional",
+        "guarding",
+        "weatherproof_finish"
+      ],
+      "layout_guidance": [
+        "Keep the usable standing/seating area separate from door swing.",
+        "Coordinate guard/edge protection, drainage and the door threshold with applicable rules."
+      ],
+      "clearance_targets": [
+        {
+          "item": "clear_walkway",
+          "preferred_mm": 1000
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "living_room",
+          "master_bedroom",
+          "family_lounge"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "weather_protected": false,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "drainage",
+        "external_lighting_optional"
+      ],
+      "quality_checks": [
+        "guarding_code_profile",
+        "drainage",
+        "threshold",
+        "door_swing"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "corridor",
+      "label": "Corridor",
+      "aliases": [
+        "corridor",
+        "hallway",
+        "passage"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "healthcare",
+        "education"
+      ],
+      "zone": "circulation",
+      "privacy": "low",
+      "default_target_area_m2": null,
+      "recommended_area_range_m2": null,
+      "preferred_aspect_ratio": 2.4,
+      "preferred_clear_dimensions_mm": {
+        "width": 1200,
+        "depth": null
+      },
+      "furniture_equipment": [
+        "none"
+      ],
+      "layout_guidance": [
+        "Corridor area is derived from route length and clear width; do not assign a room-like area without route geometry.",
+        "Keep door swings, turning spaces, dead ends and access routes coordinated with the applicable rulebook."
+      ],
+      "clearance_targets": [
+        {
+          "item": "clear_route_width",
+          "preferred_mm": 1200
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "all_served_spaces"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": false,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "lighting",
+        "wayfinding"
+      ],
+      "quality_checks": [
+        "continuous_route",
+        "door_swing_conflicts",
+        "turning",
+        "egress_code_profile"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "office_private",
+      "label": "Private office",
+      "aliases": [
+        "private office",
+        "executive office",
+        "office"
+      ],
+      "applicable_building_uses": [
+        "office",
+        "mixed_use"
+      ],
+      "zone": "work",
+      "privacy": "medium",
+      "default_target_area_m2": 12,
+      "recommended_area_range_m2": [
+        9,
+        16
+      ],
+      "preferred_aspect_ratio": 1.35,
+      "preferred_clear_dimensions_mm": {
+        "width": 3000,
+        "depth": 3600
+      },
+      "furniture_equipment": [
+        "desk",
+        "task_chair",
+        "visitor_seating",
+        "storage"
+      ],
+      "layout_guidance": [
+        "Maintain a clear visitor approach, desk working clearance and storage access.",
+        "Coordinate visual privacy and daylight."
+      ],
+      "clearance_targets": [
+        {
+          "item": "chair_pullback",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "visitor_route",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "meeting_room",
+          "reception"
+        ],
+        "separate_from": [
+          "plant_room",
+          "loading"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "power",
+        "data",
+        "lighting",
+        "cooling"
+      ],
+      "quality_checks": [
+        "desk_and_visitor_fit",
+        "privacy",
+        "daylight_glare"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "meeting_room_6p",
+      "label": "Six-person meeting room",
+      "aliases": [
+        "meeting room",
+        "conference room",
+        "six person meeting"
+      ],
+      "applicable_building_uses": [
+        "office",
+        "mixed_use"
+      ],
+      "zone": "work_public",
+      "privacy": "medium",
+      "default_target_area_m2": 16,
+      "recommended_area_range_m2": [
+        12,
+        22
+      ],
+      "preferred_aspect_ratio": 1.4,
+      "preferred_clear_dimensions_mm": {
+        "width": 3200,
+        "depth": 4200
+      },
+      "furniture_equipment": [
+        "meeting_table_6_person",
+        "six_chairs",
+        "display_wall",
+        "video_conference_equipment"
+      ],
+      "layout_guidance": [
+        "Size the table and chair arrangement to the actual participant count.",
+        "Keep a clear door route and ensure display wall is visible from seats."
+      ],
+      "clearance_targets": [
+        {
+          "item": "chair_pullback",
+          "preferred_mm": 900
+        },
+        {
+          "item": "presentation_clearance",
+          "preferred_mm": 1200
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "private_office",
+          "reception"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "power",
+        "data",
+        "display_power",
+        "lighting",
+        "acoustic_treatment"
+      ],
+      "quality_checks": [
+        "seat_count",
+        "chair_clearance",
+        "display_visibility",
+        "acoustic_privacy"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    }
+  ]
+}
