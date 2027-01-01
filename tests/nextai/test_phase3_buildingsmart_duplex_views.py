@@ -12,6 +12,18 @@ SPEC.loader.exec_module(VIEWS)
 
 
 class BuildingSmartDuplexDisciplineViewTests(unittest.TestCase):
+    def test_architecture_view_title_uses_a_real_line_break(self):
+        title = VIEWS.architecture_view_title(
+            "Duplex Apartment — model diagnostic projection", "Level 1", 0.0
+        )
+        self.assertEqual(
+            title.splitlines(),
+            [
+                "Duplex Apartment — model diagnostic projection",
+                "ARCHITECTURE — Level 1 (0.000 m storey elevation)",
+            ],
+        )
+
     def test_model_bbox_returns_center_and_positive_extents(self):
         result = VIEWS.model_bbox_xy([
             (0.0, -2.0, 0.0), (4.5, -2.0, 3.0),

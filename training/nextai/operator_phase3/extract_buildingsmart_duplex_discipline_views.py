@@ -211,6 +211,10 @@ def extract_architecture_markers(ifcopenshell, model, products):
     return markers, skipped
 
 
+def architecture_view_title(title, storey_name, elevation_m):
+    return f"{title}\nARCHITECTURE — {storey_name} ({elevation_m:.3f} m storey elevation)"
+
+
 def render_architecture_review_view(
     output_png, output_svg, *, title, storey_name, elevation_m, source_sha256,
     segments, labels, markers,
@@ -225,11 +229,11 @@ def render_architecture_review_view(
     if not segments:
         raise RuntimeError(f"No architecture geometry for {storey_name}")
     output_png.parent.mkdir(parents=True, exist_ok=True)
-    fig, ax = plt.subplots(figsize=(14, 10), dpi=180)
+    fig, ax = plt.subplots(figsize=(10, 14), dpi=180)
     ax.add_collection(LineCollection(segments, colors="#1f77b4", linewidths=0.72, zorder=2))
     display_labels = [format_space_extent_label(item) for item in labels]
     for label in display_labels:
-        ax.text(label["x"], label["y"], label["display_label"], fontsize=5.2,
+        ax.text(label["x"], label["y"], label["display_label"], fontsize=4.6,
                 horizontalalignment="center", verticalalignment="center", zorder=3)
     type_names = ("IfcDoor", "IfcWindow", "IfcStair", "IfcStairFlight")
     rendered_types = set()
@@ -258,9 +262,7 @@ def render_architecture_review_view(
     ax.set_aspect("equal", adjustable="box")
     ax.set_xlabel("X (metres)")
     ax.set_ylabel("Y (metres)")
-    ax.set_title(
-        f"{title}\\nARCHITECTURE — {storey_name} ({elevation_m:.3f} m storey elevation)"
-    )
+    ax.set_title(architecture_view_title(title, storey_name, elevation_m))
     ax.grid(True, linewidth=0.25, alpha=0.35)
     legend = [
         Line2D([0], [0], color="#1f77b4", lw=0.8, label="IFC section geometry"),
