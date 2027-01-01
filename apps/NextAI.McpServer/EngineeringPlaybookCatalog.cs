@@ -221,9 +221,10 @@ internal static class EngineeringPlaybookCatalog
             national_annex_edition = annexEdition,
             member_family = family,
             verified_method_pack_count = matching.Count,
-            method_packs = matching.Select(pack => new
+            method_packs = matching,
+            method_pack_hashes = matching.Select(pack => new
             {
-                method_pack = pack,
+                method_pack_id = ReadString(pack, "method_pack_id"),
                 method_pack_sha256 = Convert.ToHexString(
                     SHA256.HashData(Encoding.UTF8.GetBytes(pack.GetRawText()))).ToLowerInvariant()
             }).ToArray(),

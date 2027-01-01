@@ -161,6 +161,8 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         lookup = catalog[start:end]
         self.assertIn('ReadString(basis, "standard_title") == ReadString(selectedProfile, "standard_title")', lookup)
         self.assertIn('ReadString(basis, "national_annex_edition") == annexEdition', lookup)
+        self.assertIn("method_packs = matching", lookup)
+        self.assertIn("method_pack_hashes = matching.Select(pack => new", lookup)
         self.assertIn("method_pack_sha256 = Convert.ToHexString", lookup)
         self.assertIn("SHA256.HashData(Encoding.UTF8.GetBytes(pack.GetRawText()))", lookup)
 
