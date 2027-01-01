@@ -158,7 +158,6 @@ internal static class ArchitecturalBuildingModelV2Validator
 
         List<PolygonComponent> siteGeometry = GeometryToSite(
             RequiredObject(site, "boundary"), context, context.SiteFrameId, "site.boundary");
-        AddId(context, context.SiteId, "site.id");
 
         JsonElement buildings = RequiredArray(root, "buildings");
         Require(buildings.GetArrayLength() > 0, "At least one building is required.");
@@ -533,6 +532,14 @@ internal static class ArchitecturalBuildingModelV2Validator
 
     private static List<P2> FlattenSegments(JsonElement segments, double tolerance, string label)
     {
+        List<P2> output = FlattenSegmentSequence(segments, tolerance, label);
+        Require(Distance(output[0], output[^1]) <= tolerance, $"{label} curve chain must close.");
+        output[^1] = output[0];
+        return output;
+    }
+
+    private static List<P2> FlattenSegmentSequence(JsonElement segments, double tolerance, string label)
+    {
         var output = new List<P2>();
         foreach (JsonElement segment in segments.EnumerateArray())
         {
@@ -545,8 +552,7 @@ internal static class ArchitecturalBuildingModelV2Validator
             else output.AddRange(part);
             Require(output.Count <= MaxFlattenedPoints, $"{label} exceeds the flattened point limit.");
         }
-        Require(Distance(output[0], output[^1]) <= tolerance, $"{label} curve chain must close.");
-        output[^1] = output[0];
+        Require(output.Count >= 2, $"{label} requires at least two points.");
         return output;
     }
 
