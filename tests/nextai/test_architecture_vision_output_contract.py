@@ -47,7 +47,7 @@ class ArchitectureVisionOutputContractTests(unittest.TestCase):
         response = (
             '{"language":"nlp","trace":"Visible plan.","venue":"Delfti Corridor"}'
         )
-        with self.assertRaisesRegex(ValueError, "exactly language and trace"):
+        with self.assertRaisesRegex(ValueError, "one complete strict JSON object"):
             validate_architecture_vision_response(response)
 
     def test_rejects_non_trace_json_before_later_embedded_valid_object(self):
