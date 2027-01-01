@@ -8,6 +8,11 @@ from PIL import Image,ImageDraw,ImageFont
 from shapely import wkt
 from shapely.ops import unary_union
 
+try:
+ from .architecture_staircase_geometry import staircase_area_sources
+except ImportError:  # direct script execution from the workflow
+ from architecture_staircase_geometry import staircase_area_sources
+
 SIZE=512
 ABBR={"BEDROOM":"BED","BATHROOM":"BATH","KITCHEN":"KIT","LIVINGROOM":"LIVING","CORRIDOR":"CORR","DINING":"DIN","STAIRS":"STAIR","STAIRCASE":"STAIR","BALCONY":"BALC","STOREROOM":"STORE","ROOM":"ROOM","ENTRANCE":"ENTRY"}
 
@@ -89,11 +94,10 @@ def render_plan(record,plan,destination,seed_base=20270101):
    else:
     mid=(x0+x1)//2; d.line((mid,y0,mid,y1),fill=0,width=fine+1)
    doors+=1
- stairs=semantic.get("stair_areas",[])
- for entity in stairs:
-  # Source data supplies a staircase-area boundary only; do not invent treads or an UP direction.
-  g=wkt.loads(entity["source_wkt"])
-  draw_geom(d,g,x,y,255,0,fine+1)
+ stairs=staircase_area_sources(semantic)
+ for _entity, _source_kind, geometry in stairs:
+  # Draw source staircase-area boundaries only; no treads, text label or UP direction is invented.
+  draw_geom(d,geometry,x,y,255,0,fine+1)
  room_labels=[]
  for entity in semantic.get("rooms",[]):
   g=wkt.loads(entity["source_wkt"]); label=str(entity.get("room_label") or entity.get("source_entity_subtype") or "ROOM").replace("_"," ").upper()
@@ -142,9 +146,12 @@ def render_plan(record,plan,destination,seed_base=20270101):
   "source_row_id":plan.get("source_row_id"),"source_floor_id":floor_id,
   "source_elevation_m":elevation,"level_binding_status":level_binding_status,
   "path":None,"sha256":sha256_file(destination),
-  "bytes":destination.stat().st_size,"width":SIZE,"height":SIZE,"renderer_version":"nextai-cad-plan-renderer.v2",
+  "bytes":destination.stat().st_size,"width":SIZE,"height":SIZE,"renderer_version":"nextai-cad-plan-renderer.v3",
   "renderer_seed":seed,"wall_count":len(walls),"room_count":len(semantic.get("rooms",[])),
-  "door_count":doors,"window_count":windows,"staircase_area_count":len(stairs),"room_labels":room_labels,
+  "door_count":doors,"window_count":windows,"staircase_area_count":len(stairs),
+  "staircase_area_explicit_source_count":sum(1 for _,source,_ in stairs if source=="explicit_stair_area"),
+  "staircase_area_room_label_source_count":sum(1 for _,source,_ in stairs if source=="room_label_staircase"),
+  "room_labels":room_labels,
   "stair_flight_geometry_rendered":False,
   "semantic_room_output_used_as_input":False,"structural_input_used_as_input":False}
 
@@ -165,14 +172,15 @@ def main():
     rel=Path("drawings")/split/f"{group}_plan-{plan['plan_id']}_architectural_drawing.png"
     item=render_plan(record,plan,out/rel,args.seed); item["path"]=rel.as_posix(); rows.append(item)
  if len(rows)!=1525 or {k:len(v) for k,v in groups.items()}!={"train":600,"validation":75,"test":75}: raise ValueError("Rendered image group/plan totals do not match 600/75/75 and 1,525.")
- manifest={"schema_version":"nextai.architectural-drawing-render-manifest.v2","status":"PASS",
-  "renderer_version":"nextai-cad-plan-renderer.v2","renderer_source_sha256":sha256_file(Path(__file__)),
+ manifest={"schema_version":"nextai.architectural-drawing-render-manifest.v3","status":"PASS",
+  "renderer_version":"nextai-cad-plan-renderer.v3","renderer_source_sha256":sha256_file(Path(__file__)),
+  "staircase_area_source_policy":"UNIQUE_VALID_GEOMETRY_FROM_EXPLICIT_STAIR_AREAS_AND_ROOM_POLYGONS_LABELLED_STAIRS_OR_STAIRCASE",
   "source_corpus_manifest_sha256":sha256_file(src/"manifest.json"),"source_records_sha256":sm["record_sha256"],
   "plan_image_count":len(rows),"building_groups_by_split":{k:len(v) for k,v in groups.items()},
   "semantic_room_output_used_as_input":False,"structural_input_used_as_input":False,
   "room_type_labels_printed_in_model_input":False,"source_row_id_used_as_floor_id":False,
   "stair_flight_geometry_rendered":False,
-  "inputs":"audited source WKT wall, room, opening, staircase-area and void geometry; room-type labels are retained only in the sidecar metadata and are not drawn into model input pixels",
+  "inputs":"audited source WKT wall, opening, explicit and room-labelled staircase-area, and void geometry; room-type labels are retained only in sidecar metadata and are not drawn into model input pixels",
   "output_style":"monochrome CAD-style plan linework with wall footprints, door/window apertures and staircase-area outlines; no synthetic stair treads, direction arrows or room/void text labels",
   "level_binding_status_counts":{status:sum(1 for row in rows if row["level_binding_status"]==status) for status in sorted({row["level_binding_status"] for row in rows})},
   "rendered_images":rows}
