@@ -291,6 +291,17 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             raise FloorPlanError(f"rooms[{index}].adjacent_to must be an array of names or IDs.")
         if len({str(value).casefold() for value in adjacent_to}) != len(adjacent_to):
             raise FloorPlanError(f"rooms[{index}].adjacent_to contains duplicate references.")
+        raw_wall_sides = room.get("wall_sides")
+        if raw_wall_sides is not None:
+            if not isinstance(raw_wall_sides, list):
+                raise FloorPlanError(f"rooms[{index}].wall_sides must be an array of north/south/east/west sides.")
+            wall_sides = [str(value).strip().casefold() for value in raw_wall_sides]
+            if any(value not in {"north", "south", "east", "west"} for value in wall_sides):
+                raise FloorPlanError(f"rooms[{index}].wall_sides contains an unsupported side.")
+            if len(set(wall_sides)) != len(wall_sides):
+                raise FloorPlanError(f"rooms[{index}].wall_sides contains duplicate sides.")
+        else:
+            wall_sides = None
         is_entry = room.get("is_entry", False)
         if not isinstance(is_entry, bool):
             raise FloorPlanError(f"rooms[{index}].is_entry must be boolean.")
@@ -327,6 +338,7 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "space_type": space_type,
             "is_entry": is_entry,
             "adjacent_to": [str(value).strip() for value in adjacent_to],
+            "wall_sides": wall_sides,
             "target_area_m2": area_fields["target_area_m2"],
             "min_area_m2": area_fields["min_area_m2"],
             "max_area_m2": area_fields["max_area_m2"],
@@ -880,28 +892,70 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
     add((width, depth), (0, depth), "exterior")
     add((0, depth), (0, 0), "exterior")
 
-    # Room boundaries create interior partitions. Edges coincident with the
-    # exterior envelope are deliberately omitted; they are already the outer
-    # wall and must never be drawn a second time just inside the building.
-    for room in plan["rooms"]:
-        r = room["rect"]
-        x, y = r["x_mm"], r["y_mm"]
-        w, d = r["width_mm"], r["depth_mm"]
-        edges = [
-            ((x, y), (x + w, y)),
-            ((x + w, y), (x + w, y + d)),
-            ((x + w, y + d), (x, y + d)),
-            ((x, y + d), (x, y)),
-        ]
-        for a, b in edges:
-            on_perimeter = (
-                (abs(a[1]) < 1e-6 and abs(b[1]) < 1e-6)
-                or (abs(a[0] - width) < 1e-6 and abs(b[0] - width) < 1e-6)
-                or (abs(a[1] - depth) < 1e-6 and abs(b[1] - depth) < 1e-6)
-                or (abs(a[0]) < 1e-6 and abs(b[0]) < 1e-6)
-            )
-            if not on_perimeter:
-                add(a, b, "partition")
+    # Interior partitions represent intentional physical walls, not automatic
+    # closed boxes around every room rectangle. Without an explicit wall_sides
+    # schedule, derive only actual shared room boundaries. When the model supplies
+    # wall_sides, honour those requested sides (plus any side hosting an opening).
+    rooms = plan["rooms"]
+    explicit_wall_schedule = any(room.get("wall_sides") is not None for room in rooms)
+    requested_wall_sides: dict[str, set[str]] = {
+        room["id"]: set(room.get("wall_sides") or []) for room in rooms
+    }
+    for opening in plan.get("openings", []):
+        room_id = str(opening.get("room_id") or "")
+        side = str(opening.get("wall") or "").casefold()
+        if room_id in requested_wall_sides and side in {"north", "south", "east", "west"}:
+            requested_wall_sides[room_id].add(side)
+
+    def edge_for(room: Mapping[str, Any], side: str) -> tuple[tuple[float, float], tuple[float, float]]:
+        rect = room["rect"]
+        x, y = rect["x_mm"], rect["y_mm"]
+        w, d = rect["width_mm"], rect["depth_mm"]
+        if side == "south":
+            return (x, y), (x + w, y)
+        if side == "east":
+            return (x + w, y), (x + w, y + d)
+        if side == "north":
+            return (x + w, y + d), (x, y + d)
+        return (x, y + d), (x, y)
+
+    if explicit_wall_schedule:
+        for room in rooms:
+            rect = room["rect"]
+            for side in sorted(requested_wall_sides[room["id"]]):
+                a, b = edge_for(room, side)
+                on_perimeter = (
+                    (abs(a[1]) < 1e-6 and abs(b[1]) < 1e-6)
+                    or (abs(a[0] - width) < 1e-6 and abs(b[0] - width) < 1e-6)
+                    or (abs(a[1] - depth) < 1e-6 and abs(b[1] - depth) < 1e-6)
+                    or (abs(a[0]) < 1e-6 and abs(b[0]) < 1e-6)
+                )
+                if not on_perimeter:
+                    add(a, b, "partition")
+    else:
+        # A partition exists only where two named spaces physically meet.
+        # Unshared room-box edges remain open instead of becoming stray walls.
+        for index, first in enumerate(rooms):
+            a = first["rect"]
+            ax0, ay0 = a["x_mm"], a["y_mm"]
+            ax1, ay1 = ax0 + a["width_mm"], ay0 + a["depth_mm"]
+            for second in rooms[index + 1:]:
+                b = second["rect"]
+                bx0, by0 = b["x_mm"], b["y_mm"]
+                bx1, by1 = bx0 + b["width_mm"], by0 + b["depth_mm"]
+                overlap_y = min(ay1, by1) - max(ay0, by0)
+                overlap_x = min(ax1, bx1) - max(ax0, bx0)
+                if overlap_y > 1.0 and (
+                    abs(ax1 - bx0) <= 1.0 or abs(bx1 - ax0) <= 1.0
+                ):
+                    x = (ax1 + bx0) / 2.0 if abs(ax1 - bx0) <= 1.0 else (bx1 + ax0) / 2.0
+                    add((x, max(ay0, by0)), (x, min(ay1, by1)), "partition")
+                elif overlap_x > 1.0 and (
+                    abs(ay1 - by0) <= 1.0 or abs(by1 - ay0) <= 1.0
+                ):
+                    y = (ay1 + by0) / 2.0 if abs(ay1 - by0) <= 1.0 else (by1 + ay0) / 2.0
+                    add((max(ax0, bx0), y), (min(ax1, bx1), y), "partition")
+
 
     grouped: dict[tuple[str, float], list[dict[str, Any]]] = {}
     for item in raw:
