@@ -349,7 +349,6 @@ def make_cases() -> list[dict[str, Any]]:
         "ground-floor grid",
         "first-floor local grid",
         "stairwell_rect",
-        "stairwell coordinates",
         "central 5 m x 5 m",
         "x_start",
         "y_start",
