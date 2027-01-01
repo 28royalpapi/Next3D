@@ -3,7 +3,7 @@
   "catalogue_status": "draft_component_guideline_library",
   "profile_count": 53,
   "numeric_review_status": "not_independently_reviewed",
-  "policy": "Component profiles describe Next3D's own semantic architectural components and draft construction intent. They are not native commands for external CAD/BIM products. Numeric dimensions/thicknesses are non-statutory starting guidance unless a field is explicitly bound to a verified project rule. User-approved specifications override draft profile defaults. Structural member sizing, reinforcement, fire ratings, acoustic ratings and tested system performance are never inferred from these profiles.",
+  "policy": "Component profiles describe Next3D's own semantic architectural components and draft construction intent. They are not native commands for external CAD/BIM products. Numeric dimensions/thicknesses are non-statutory starting guidance unless a field is explicitly bound to a verified project rule. User-approved specifications override draft profile defaults. Structural sizing and member sizing, reinforcement, fire ratings, acoustic ratings and tested system performance are never inferred from these profiles.",
   "profiles": [
     {
       "profile_id": "external_masonry_cavity_wall",
