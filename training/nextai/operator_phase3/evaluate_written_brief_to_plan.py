@@ -217,6 +217,7 @@ def make_cases() -> list[dict[str, Any]]:
             + f". Confirm {door_count} doors and {window_count} windows. May NextAI propose the "
             "sizes and positions for every opening, and mark all proposed values as proposed? "
             "Set door_count and window_count to the exact counts above, and opening_placement_mode=proposed. "
+            "Set floor_to_ceiling_openings_confirmed=true and floor_to_ceiling_openings=[]; there are no such openings. "
             f"The roof form is {roof_types[index % len(roof_types)]}. Confirm there are no "
             "floor-to-ceiling openings and provide an empty list. Set services_requested to "
             "architectural_only. Do not add unrequested bedrooms or bathrooms."
@@ -282,9 +283,10 @@ def make_cases() -> list[dict[str, Any]]:
             f"The independently set-back first-floor plate is {first_width} x {first_depth} mm "
             f"at X={first_x},Y={first_y}; do not duplicate the ground floor plate. "
             "Use scale_mode=scaled, floor_layout_mode=grid and millimetres. floor_to_floor_height_mm=3600. "
-            "level_vertical_dimensions has exactly two records: ground (floor_to_floor=3600, clear_ceiling=3000, "
-            "slab=200, services_zone=400) and first (floor_to_floor=3300, clear_ceiling=2800, "
-            "slab=200, services_zone=300). Proposed wall thickness "
+            "level_vertical_dimensions=[{level_id:ground,floor_to_floor_height_mm:3600,"
+            "clear_ceiling_height_mm:3000,slab_thickness_mm:200,ceiling_service_zone_mm:400},"
+            "{level_id:first,floor_to_floor_height_mm:3300,clear_ceiling_height_mm:2800,"
+            "slab_thickness_mm:200,ceiling_service_zone_mm:300}]. Proposed wall thickness "
             "is 200 mm on both levels. Use separate custom room programmes. Ground-floor rooms: "
             + "; ".join(f"{room_id} named {name}" for room_id, name in ground_rooms)
             + ". First-floor rooms: "
@@ -302,15 +304,20 @@ def make_cases() -> list[dict[str, Any]]:
             "Confirm one central Nigerian dog-leg staircase linking ground to first floor, "
             "clear width 1000 mm, no lift. Calculate risers, treads and landing from the 3600 mm "
             "floor-to-floor height. Mark the proposed stair footprint for user approval. "
+            "Set level_floor_plates=[{level_id:ground,x_mm:0,y_mm:0,width_mm:12000,depth_mm:12000},"
+            f"{{level_id:first,x_mm:{first_x},y_mm:{first_y},width_mm:10000,depth_mm:10000}}]. "
+            "Set level_room_programs as two separate objects, each with level_id and spaces array of all exact room IDs/names for that floor. "
+            "Set level_grid_layouts as two separate objects with level_id, grid_definition (local x_axes/y_axes) and grid_room_allocations for every room. "
             "Set upper_floor_strategy=independent_setback_with_different_room_program. "
-            "Confirm upper_floor_voids_confirmed=true with an empty list and "
-            "floor_to_ceiling_openings_confirmed=true with an empty list. "
+            "Set upper_floor_voids_confirmed=true and upper_floor_voids=[]. "
+            "Set floor_to_ceiling_openings_confirmed=true and floor_to_ceiling_openings=[]. "
             f"The ground floor has {ground_doors} doors and {ground_windows} windows; "
             f"the first floor has {first_doors} doors and {first_windows} windows. "
-            "Set level_opening_counts to the exact ground/first floor counts above and "
-            "opening_placement_mode=proposed. NextAI may propose all positions and sizes; mark each proposed. "
+            "Set level_opening_counts=[{level_id:ground,door_count:" + str(ground_doors) + ",window_count:" + str(ground_windows) + "},"
+            "{level_id:first,door_count:" + str(first_doors) + ",window_count:" + str(first_windows) + "}]. "
+            "Set opening_placement_mode=proposed. NextAI may propose all positions and sizes; mark each proposed. "
             f"The roof is {roof_types[index % len(roof_types)]}. "
-            "Set services_requested to architectural_only. Do not add unrequested storeys or rooms."
+            "Set services_requested=['architectural_only']. Do not add unrequested storeys or rooms."
         )
         cases.append({
             "case_id": f"duplex-{index+1:02d}",
@@ -603,6 +610,14 @@ def generate_case(
         + "\n\nExtract all facts stated in this user turn into brief_updates. "
         "Do not omit storeys, floor plates, grid axes, room allocations, level dimensions, "
         "opening counts, roof, vertical circulation or approval choices. "
+        "Return exactly one JSON object with keys message (string), brief_updates (object), and plan (array). "
+        "In brief_updates use only the exact production intake field names: building_type, building_form, storeys, "
+        "space_program_mode, plot_dimensions_mm, site_dimensions_mm, scale_mode, building_floor_plate, "
+        "floor_layout_mode, grid_definition, grid_room_allocations, room_program, level_vertical_dimensions, "
+        "floor_to_floor_height_mm, vertical_circulation, level_floor_plates, level_room_programs, "
+        "level_grid_layouts, level_opening_counts, upper_floor_strategy, upper_floor_voids_confirmed, "
+        "floor_to_ceiling_openings_confirmed, door_count, window_count, opening_placement_mode, roof_type, "
+        "services_requested. Include only facts explicitly stated in this brief. "
         "The building request is complete: when the deterministic interview has all required facts, "
         "return exactly one complete semantic native building tool call in plan. "
         "For one storey use queue_architectural_floor_plan; for two storeys use queue_multistorey_building. "
@@ -774,8 +789,8 @@ def main() -> int:
             ) else "NOT_YET_PASSED"
         ),
         "case_mix": {
-            "single_storey": sum(1 for item in records if item["building_class"] == "single_storey"),
-            "two_storey": sum(1 for item in records if item["building_class"] == "two_storey"),
+            "single_storey": sum(1 for item in records if item["expected_storeys"] == 1),
+            "two_storey": sum(1 for item in records if item["expected_storeys"] == 2),
         },
         "completed_cases": [
             item["case_id"] for item in records
