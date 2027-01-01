@@ -12,6 +12,51 @@ SPEC.loader.exec_module(VIEWS)
 
 
 class BuildingSmartDuplexDisciplineViewTests(unittest.TestCase):
+    def test_model_bbox_returns_center_and_positive_extents(self):
+        result = VIEWS.model_bbox_xy([
+            (0.0, -2.0, 0.0), (4.5, -2.0, 3.0),
+            (4.5, 1.5, 3.0), (0.0, 1.5, 0.0),
+        ])
+        self.assertEqual(result["bbox_xy_m"], [0.0, -2.0, 4.5, 1.5])
+        self.assertEqual((result["x"], result["y"]), (2.25, -0.25))
+        self.assertEqual((result["extent_x_m"], result["extent_y_m"]), (4.5, 3.5))
+
+    def test_model_bbox_rejects_nonfinite_and_degenerate_geometry(self):
+        with self.assertRaisesRegex(ValueError, "non-finite"):
+            VIEWS.model_bbox_xy([(0.0, 0.0, 0.0), (float("nan"), 1.0, 0.0)])
+        with self.assertRaisesRegex(ValueError, "degenerate"):
+            VIEWS.model_bbox_xy([(1.0, 0.0, 0.0), (1.0, 1.0, 0.0)])
+
+    def test_architecture_marker_uses_source_geometry_bbox_centre(self):
+        class Product:
+            def id(self):
+                return 42
+            def is_a(self):
+                return "IfcDoor"
+        marker = VIEWS.architecture_marker_record(
+            Product(), [(0, 0, 0), (1, 0, 2), (1, 0.2, 2), (0, 0.2, 0)], 3
+        )
+        self.assertEqual(marker["marker_id"], "D03")
+        self.assertEqual(marker["position_basis"], "IFC_WORLD_GEOMETRY_XY_BOUNDING_BOX_CENTRE")
+        self.assertEqual((marker["x"], marker["y"]), (0.5, 0.1))
+        self.assertTrue(marker["not_a_symbol_or_dimension"])
+
+    def test_space_annotation_is_explicitly_model_bbox_not_drawing_dimension(self):
+        label = VIEWS.format_space_extent_label({
+            "name": "Living Room", "x": 2.0, "y": 3.0,
+            "bbox_xy_m": [0.0, 0.0, 5.2, 3.6],
+        })
+        self.assertEqual(label["bbox_extent_x_m"], 5.2)
+        self.assertEqual(label["bbox_extent_y_m"], 3.6)
+        self.assertIn("IFC bbox", label["display_label"])
+        self.assertIn("not a drawing dimension", label["display_label"])
+
+    def test_marker_types_are_limited_to_door_window_and_stair(self):
+        self.assertEqual(
+            VIEWS.ARCHITECTURE_MARKER_TYPES,
+            {"IfcDoor": "D", "IfcWindow": "W", "IfcStair": "S"},
+        )
+
     def test_discipline_filters_are_explicit_and_not_generic_flow_entity_copies(self):
         self.assertIn("IfcSanitaryTerminalType", VIEWS.DISCIPLINE_TYPE_ALLOWLIST["plumbing"])
         self.assertIn("IfcPipeSegmentType", VIEWS.DISCIPLINE_TYPE_ALLOWLIST["plumbing"])
