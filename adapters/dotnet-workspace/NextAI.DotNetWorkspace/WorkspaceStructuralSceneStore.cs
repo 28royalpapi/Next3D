@@ -101,17 +101,27 @@ public static class WorkspaceStructuralSceneStore
 
             using JsonDocument envelopeDocument = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
             JsonElement envelope = envelopeDocument.RootElement;
+            string envelopeSceneId = Text(envelope, "scene_id");
+            string envelopePublishedAt = Text(envelope, "published_at_utc");
+            string envelopeHash = Text(envelope, "scene_sha256");
             if (Text(envelope, "schema_version") != ReceiptSchemaVersion ||
-                !IsSha256(Text(envelope, "scene_sha256"))) return null;
+                string.IsNullOrWhiteSpace(envelopeSceneId) ||
+                string.IsNullOrWhiteSpace(envelopePublishedAt) ||
+                !IsSha256(envelopeHash)) return null;
 
             string sceneJson = Text(envelope, "scene_json");
             if (string.IsNullOrWhiteSpace(sceneJson) ||
-                !string.Equals(Sha256(sceneJson), Text(envelope, "scene_sha256"), StringComparison.Ordinal))
+                Encoding.UTF8.GetByteCount(sceneJson) > MaximumFileBytes ||
+                !string.Equals(Sha256(sceneJson), envelopeHash, StringComparison.Ordinal))
                 return null;
 
             using JsonDocument sceneDocument = JsonDocument.Parse(sceneJson);
-            ValidatePersistedScene(sceneDocument.RootElement);
-            return JsonDocument.Parse(sceneDocument.RootElement.GetRawText());
+            JsonElement sceneRoot = sceneDocument.RootElement;
+            if (!string.Equals(Text(sceneRoot, "scene_id"), envelopeSceneId, StringComparison.Ordinal) ||
+                !string.Equals(Text(sceneRoot, "published_at_utc"), envelopePublishedAt, StringComparison.Ordinal))
+                return null;
+            ValidatePersistedScene(sceneRoot);
+            return JsonDocument.Parse(sceneRoot.GetRawText());
         }
         catch (Exception ex) when (
             ex is IOException || ex is UnauthorizedAccessException || ex is JsonException ||
@@ -133,6 +143,8 @@ public static class WorkspaceStructuralSceneStore
             status = "workspace_structural_scene_available",
             scene_available = true,
             scene_id = Text(root, "scene_id"),
+            scene_sha256 = Sha256(root.GetRawText()),
+            published_at_utc = Text(root, "published_at_utc"),
             structural_member_count = Int(root, "structural_member_count"),
             reinforcement_bar_path_count = Int(root, "reinforcement_bar_path_count"),
             reinforcement_centerline_vertex_count = Int(root, "reinforcement_centerline_vertex_count"),

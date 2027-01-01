@@ -2399,7 +2399,9 @@ internal static class StructuralDesignContract
                 analysis_effects = Child(member, "analysis_effects").Clone(),
                 reported_checks = Child(member, "reported_checks").Clone()
             });
-            foreach (var group in Child(Child(member, "reinforcement"), "bar_groups").EnumerateArray())
+            var reinforcementGroups = Child(Child(member, "reinforcement"), "bar_groups");
+            if (reinforcementGroups.ValueKind == JsonValueKind.Array)
+            foreach (var group in reinforcementGroups.EnumerateArray())
                 bars.Add(new
                 {
                     bar_id = memberId + "/" + Text(group, "bar_mark"),

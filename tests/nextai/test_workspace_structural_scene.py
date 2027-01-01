@@ -5,6 +5,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/WorkspaceStructuralSceneStore.cs"
+STRUCTURAL_CONTRACT = ROOT / "apps/NextAI.McpServer/StructuralDesignContract.cs"
 MCP = ROOT / "apps/NextAI.McpServer/Program.cs"
 WINDOW = ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs"
 XAML = ROOT / "apps/NextAI.Desktop/MainWindow.xaml"
@@ -15,6 +16,7 @@ class WorkspaceStructuralSceneTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.store = STORE.read_text(encoding="utf-8")
+        cls.contract = STRUCTURAL_CONTRACT.read_text(encoding="utf-8")
         cls.mcp = MCP.read_text(encoding="utf-8")
         cls.window = WINDOW.read_text(encoding="utf-8")
         cls.xaml = XAML.read_text(encoding="utf-8")
@@ -56,6 +58,10 @@ class WorkspaceStructuralSceneTests(unittest.TestCase):
         self.assertIn("vertex.GetArrayLength() != 3", self.store)
         self.assertIn("double.IsNaN(n) || double.IsInfinity(n)", self.store)
         self.assertIn("memberIds.Contains(memberId)", self.store)
+
+    def test_candidate_without_optional_reinforcement_group_does_not_crash_drawing_intent_preparation(self):
+        self.assertIn('var reinforcementGroups = Child(Child(member, "reinforcement"), "bar_groups");', self.contract)
+        self.assertIn("if (reinforcementGroups.ValueKind == JsonValueKind.Array)", self.contract)
 
     def test_mcp_publication_revalidates_candidate_before_local_storage(self):
         for tool in (
