@@ -94,7 +94,9 @@ def select_products_by_type(products, type_index, allowed_types):
 ARCHITECTURE_MARKER_TYPES = {
     "IfcDoor": "D", "IfcWindow": "W", "IfcStair": "S", "IfcStairFlight": "S",
 }
-ARCHITECTURE_MARKER_SYMBOLS = {"IfcDoor": "s", "IfcWindow": "o", "IfcStair": "^"}
+ARCHITECTURE_MARKER_SYMBOLS = {
+    "IfcDoor": "s", "IfcWindow": "o", "IfcStair": "^", "IfcStairFlight": "^",
+}
 
 
 def model_bbox_xy(vertices):

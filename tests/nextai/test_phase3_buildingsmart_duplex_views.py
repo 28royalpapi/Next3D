@@ -57,6 +57,10 @@ class BuildingSmartDuplexDisciplineViewTests(unittest.TestCase):
             VIEWS.ARCHITECTURE_MARKER_TYPES,
             {"IfcDoor": "D", "IfcWindow": "W", "IfcStair": "S", "IfcStairFlight": "S"},
         )
+        self.assertEqual(
+            VIEWS.ARCHITECTURE_MARKER_SYMBOLS["IfcStairFlight"],
+            VIEWS.ARCHITECTURE_MARKER_SYMBOLS["IfcStair"],
+        )
 
     def test_stair_flight_is_resolved_from_ifc_aggregate_parent(self):
         class Item:
