@@ -1604,7 +1604,8 @@
           "living_room",
           "dining_room",
           "foyer"
-        ]
+        ],
+        "separate_from": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -1668,7 +1669,8 @@
           "living_room",
           "master_bedroom",
           "family_lounge"
-        ]
+        ],
+        "separate_from": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -1729,7 +1731,8 @@
       "relationships": {
         "preferred": [
           "all_served_spaces"
-        ]
+        ],
+        "separate_from": []
       },
       "opening_guidance": {
         "daylight": false,
@@ -1872,7 +1875,8 @@
         "preferred": [
           "private_office",
           "reception"
-        ]
+        ],
+        "separate_from": []
       },
       "opening_guidance": {
         "daylight": true,
