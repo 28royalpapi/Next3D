@@ -561,21 +561,30 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
     if site_frame.get("transform_to_parent") is not None:
         raise ArchitecturalBuildingModelError("The site root coordinate frame cannot have a parent transform.")
 
+    for frame_id, frame in frames.items():
+        axes = []
+        for axis_name in ("x_axis", "y_axis", "z_axis"):
+            raw_axis = frame.get(axis_name)
+            if not isinstance(raw_axis, list) or len(raw_axis) != 3:
+                raise ArchitecturalBuildingModelError(f"coordinate_frame[{frame_id}].{axis_name} must be a 3D unit vector.")
+            axis = tuple(_number(value, f"coordinate_frame[{frame_id}].{axis_name}") for value in raw_axis)
+            length = math.sqrt(sum(value * value for value in axis))
+            if abs(length - 1.0) > 1e-6:
+                raise ArchitecturalBuildingModelError(f"coordinate_frame[{frame_id}].{axis_name} must have unit length.")
+            axes.append(axis)
+        for i in range(3):
+            for j in range(i + 1, 3):
+                if abs(sum(axes[i][k] * axes[j][k] for k in range(3))) > 1e-6:
+                    raise ArchitecturalBuildingModelError(f"coordinate_frame[{frame_id}] axes must be orthogonal.")
+        origin = frame.get("origin_mm")
+        if not isinstance(origin, list) or len(origin) != 3:
+            raise ArchitecturalBuildingModelError(f"coordinate_frame[{frame_id}].origin_mm must be a 3D point.")
+        for oi, coordinate in enumerate(origin):
+            _number(coordinate, f"coordinate_frame[{frame_id}].origin_mm[{oi}]")
     frame_chains = {
         identifier: _frame_to_site(identifier, site_frame_id, frames)
         for identifier in frames
     }
-    for frame_id in frames:
-        if frame_id == site_frame_id:
-            continue
-        current = frame_id
-        seen = set()
-        while current != site_frame_id:
-            frame = frames.get(current)
-            if frame is None or current in seen:
-                raise ArchitecturalBuildingModelError(f"Coordinate frame '{frame_id}' does not resolve to the site frame.")
-            seen.add(current)
-            current = str(frame.get("parent_frame_id", ""))
 
     site_geometry_local, _ = _validate_geometry(site.get("boundary"), "site.boundary", tolerance)
     site_chain = frame_chains[site_frame_id]
@@ -652,6 +661,7 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
             raise ArchitecturalBuildingModelError(f"{bfield}.levels must contain at least one level.")
         level_lookup: dict[str, Mapping[str, Any]] = {}
         level_geometry_site = {}
+        previous_elevation = None
         for li, level in enumerate(levels):
             lfield = f"{bfield}.levels[{li}]"
             if not isinstance(level, Mapping):
@@ -663,6 +673,10 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
             level_frame = str(level.get("coordinate_frame_id", "")).strip()
             if level_frame not in frames:
                 raise ArchitecturalBuildingModelError(f"{lfield}.coordinate_frame_id is unknown.")
+            elevation = _number(level.get("elevation_mm"), lfield + ".elevation_mm")
+            if previous_elevation is not None and elevation <= previous_elevation + tolerance:
+                raise ArchitecturalBuildingModelError(f"{bfield}.levels must be ordered by strictly increasing elevation.")
+            previous_elevation = elevation
             plate_local, _ = _validate_geometry(level.get("floor_plate"), lfield + ".floor_plate", tolerance)
             plate_site = _geometry_to_site(plate_local, frame_chains[level_frame])
             _geometry_contains(footprint_site, plate_site, tolerance, lfield + ".floor_plate")
@@ -729,6 +743,15 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
                 host_spaces = wall.get("host_space_ids", [])
                 if not isinstance(host_spaces, list) or not set(host_spaces).issubset(space_ids):
                     raise ArchitecturalBuildingModelError(f"{wfield}.host_space_ids references an unknown level space.")
+                if any(
+                    not any(
+                        _point_location(point, plate["outer"], tolerance) >= 0
+                        and all(_point_location(point, hole, tolerance) == -1 for hole in plate["holes"])
+                        for plate in plate_site
+                    )
+                    for point in site_path
+                ):
+                    raise ArchitecturalBuildingModelError(f"{wfield}.geometry extends outside its level floor plate.")
                 wall_lookup[wall_id] = wall
                 wall_paths_site[wall_id] = site_path
             for si, space in enumerate(spaces):
@@ -816,10 +839,29 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
                 if route.get("stairwell_void_id") is not None and route["stairwell_void_id"] not in void_geometry_site:
                     raise ArchitecturalBuildingModelError(f"{rfield}.stairwell_void_id does not resolve to a same-level void.")
                 _number(route.get("clear_width_mm"), rfield + ".clear_width_mm", positive=True)
+        level_summaries = []
+        for level in levels:
+            level_frame_id = str(level.get("coordinate_frame_id"))
+            level_summaries.append({
+                "level_id": str(level.get("id")),
+                "name": str(level.get("name", "")),
+                "space_count": len(level.get("spaces", [])),
+                "space_areas_m2": {
+                    str(space["id"]): round(
+                        sum(component["area_mm2"] for component in _geometry_to_site(
+                            _validate_geometry(space["geometry"], "summary.space.geometry", tolerance)[0],
+                            frame_chains[level_frame_id]
+                        )) / 1_000_000.0, 6
+                    )
+                    for space in level.get("spaces", [])
+                },
+                "grid_count": len(building.get("grids", [])),
+            })
         building_summaries.append({
             "building_id": building_id,
             "level_count": len(levels),
             "coordinate_frame_id": building_frame,
+            "levels": level_summaries,
         })
     uncertainty = spec.get("uncertainty_register")
     if not isinstance(uncertainty, list):
