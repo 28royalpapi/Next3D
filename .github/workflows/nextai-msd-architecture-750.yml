@@ -125,6 +125,7 @@ jobs:
           from pathlib import Path
 
           root = Path("artifacts/nextai-msd-architecture-semantic-masks")
+          drawing_root = Path("artifacts/nextai-msd-architectural-drawings")
           manifest = json.loads((root / "semantic_masks" / "manifest.json").read_text())
           assert manifest["status"] == "PASS"
           assert manifest["plan_masks"] == 1525, manifest["plan_masks"]
@@ -133,7 +134,6 @@ jobs:
           assert manifest["staircase_geometry_helper_sha256"] == drawing_manifest["staircase_geometry_helper_sha256"]
           assert manifest["building_groups_by_split"] == {"train": 600, "validation": 75, "test": 75}
           assert "independent monochrome CAD-style drawing render" in manifest["rasterization"]["image_frame"]
-          drawing_root = Path("artifacts/nextai-msd-architectural-drawings")
           for item in manifest["masks"]:
               path = root / item["mask_path"]
               assert path.is_file(), item["mask_path"]
