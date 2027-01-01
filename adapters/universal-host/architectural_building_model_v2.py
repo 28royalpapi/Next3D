@@ -909,7 +909,7 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
 
             for si, space in enumerate(spaces):
                 for neighbour in space.get("adjacent_to", []):
-                    reverse = space_lookup = next((item for item in spaces if str(item.get("id")) == neighbour), None)
+                    reverse = next((item for item in spaces if str(item.get("id")) == neighbour), None)
                     if reverse is None or str(space.get("id")) not in reverse.get("adjacent_to", []):
                         raise ArchitecturalBuildingModelError(
                             f"{lfield}.spaces[{si}] adjacency to '{neighbour}' must be reciprocal."
