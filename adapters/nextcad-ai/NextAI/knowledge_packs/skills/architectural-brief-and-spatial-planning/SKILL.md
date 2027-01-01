@@ -13,6 +13,10 @@ Before designing or editing, retrieve `nextai.get_architectural_governance`, the
 
 The model proposes intent; Next3D's rulebooks, deterministic validators and geometry engine decide whether the proposal is admissible. The rulebook registry contains draft and partially implemented entries: do not turn those entries into a compliance PASS. Resolve the actual jurisdiction, approving authority, code edition/amendments and source clauses before using numeric regulatory criteria.
 
+## Semantic building model v2 contract
+
+For irregular/curved spaces, retrieve `nextai.architectural_building_model_v2_contract`. The v2 model represents polygon and multipolygon spaces, holes, line/arc/cubic-Bezier/rational-NURBS boundaries, coordinate frames, multi-building sites, skewed/radial grids and semantic wall/opening/void relationships. The host-neutral Python validator is currently repository/CI only; it is not an MCP validation tool. The native v2 compiler is not yet accepted. Keep these designs review-only and do not submit them to the v1 rectangular building compiler.
+
 ## Do not force complex geometry into rectangles
 
 Rectangular room-box planning is a useful supported mode for appropriate rectilinear layouts, but it is not the universal building model. Preserve a requested or surveyed irregular boundary as its actual polygon/curve geometry. Support concave boundaries, multiple wings, curved walls, radial/rotated grids, sloped or stepped plates, atria, shafts and voids in the project design intent.
