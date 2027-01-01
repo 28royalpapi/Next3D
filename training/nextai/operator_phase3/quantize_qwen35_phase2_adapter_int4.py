@@ -16,6 +16,11 @@ from typing import Any
 import torch
 from PIL import Image, ImageOps
 
+from architecture_vision_output import (
+    ARCHITECTURE_VISION_PROMPT,
+    validate_architecture_vision_response,
+)
+
 
 MODEL_ID = "Qwen/Qwen3.5-0.8B"
 MODEL_REVISION = "2fc06364715b967f1860aea9cf38778875588b17"
@@ -303,9 +308,7 @@ def main() -> int:
                 {
                     "type": "text",
                     "text": (
-                        "This is an architectural floor plan. Return one short JSON object "
-                        "with keys walls, rooms, doors, windows and staircase_areas. "
-                        "Use true, false or null; use null when uncertain."
+                        ARCHITECTURE_VISION_PROMPT
                     ),
                 },
             ],
@@ -343,23 +346,10 @@ def main() -> int:
             skip_special_tokens=True,
             clean_up_tokenization_spaces=False,
         )[0].strip()
-        if len(generated) < 3:
-            raise RuntimeError("Quantized image-conditioned model returned an empty response.")
-        decoder = json.JSONDecoder()
-        generated_json = None
-        for match in re.finditer(r"\\{", generated):
-            try:
-                candidate, _end = decoder.raw_decode(generated[match.start():])
-            except json.JSONDecodeError:
-                continue
-            if isinstance(candidate, dict):
-                generated_json = candidate
-                break
-        expected_fields = {"walls", "rooms", "doors", "windows", "staircase_areas"}
-        if not isinstance(generated_json, dict) or not expected_fields.issubset(generated_json):
-            raise RuntimeError("Reloaded INT4 model did not return the required parseable JSON fields.")
-        if any(generated_json[key] not in (True, False, None) for key in expected_fields):
-            raise RuntimeError("Reloaded INT4 JSON fields must be true, false or null.")
+        try:
+            generated_json, architecture_vision_evidence = validate_architecture_vision_response(generated)
+        except ValueError as exc:
+            raise RuntimeError(str(exc)) from exc
         after_reload_files = directory_inventory(output_dir)
         after_reload_bytes = sum(item["bytes"] for item in after_reload_files)
         saved_inventory = [
@@ -376,6 +366,7 @@ def main() -> int:
             "generated_text": generated,
             "generated_json": generated_json,
             "generated_json_valid": True,
+            "architecture_vision_evidence": architecture_vision_evidence,
             "processor_class_after_reload": type(reloaded_processor).__name__,
             "pixel_values_finite_after_reload": True,
             "image_token_present_after_reload": True,
