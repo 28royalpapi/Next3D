@@ -132,7 +132,7 @@ internal static class Program
                 instructions =
                     "NextAI is a local-first Windows CAD/BIM operator. Use exact live host tools only. " +
                     "For every architectural task, retrieve nextai.get_architectural_governance, the applicable nextai.get_architectural_rulebook modules, and nextai.get_building_typology for the building use. Then inspect nextai.native_capability_catalog and nextai.list_native_tools for the active host. Use only the exact live, fresh, schema-hash-verified tools supplied in MCP tools/list; never invent or substitute host commands. The live host dispatcher is authoritative; static catalogues and toolbar observations are not callable permissions. " +
-                    "Follow mandatory architectural rules as non-compensatory gates. Keep unknowns unresolved, ask for missing safety-critical inputs, and do not claim compliance from a model response or geometry preview. Use the shared building model and the host's real floor-plan/edit/stair/geometry tools; do not reduce irregular or complex designs to rectangular templates. " +
+                    "Follow mandatory architectural rules as non-compensatory gates. Keep unknowns unresolved, ask for missing safety-critical inputs, and do not claim compliance from a model response or geometry preview. Use the shared building model and the host's real floor-plan/edit/stair/geometry tools; do not reduce irregular or complex designs to rectangular templates.  For irregular polygons, multipolygons, holes, curved boundaries, rational NURBS or multi-wing geometry, call nextai.architectural_building_model_v2_contract and prepare the v2 semantic project representation. Do not send v2 data to nextai.request_building_model or nextai.request_floor_plan: those remain v1/rectangular compilation routes. The v2 schema and host-neutral validator are available for design preparation and deterministic validation, but the native v2 compiler is not yet accepted; such geometry remains review-only and mutation_permitted=false until a supported host compiler and native acceptance path exist. This active workstream is architecture only. Do not initiate structural design/calculation/reinforcement workflows or call structural design tools unless the user explicitly opens the structural phase after architectural acceptance. " +
                     "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
                     "When FreeCAD is connected, call nextai.get_native_view_snapshot to inspect the actual current viewport before and after geometry work; compare the image with measured dimensions and verified native receipts before proposing corrections. " +
                     "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview, resolve its warnings and all assumed/unknown dimensions with the user, then build a complete nextai.building-model-intent.v1 and call nextai.inspect_building_execution_plan before nextai.request_building_model. " +
@@ -374,6 +374,15 @@ internal static class Program
                     required = new[] { "host", "geometry_design_json" },
                     additionalProperties = false
                 },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.architectural_building_model_v2_contract",
+                title = "Get the semantic architectural building model v2 contract",
+                description =
+                    "Return the host-independent v2 architectural building schema for multiple buildings, polygon/multipolygon floor plates and spaces, interior holes, line/arc/cubic-Bezier/rational-NURBS boundary curves, coordinate frames and transforms, orthogonal/rotated/skewed/radial/freeform grids, semantic walls, hosted openings, voids, level links and vertical routes. Use this for non-rectangular/curved design intent. The v2 host-neutral validator exists in adapters/universal-host/architectural_building_model_v2.py, but native v2 compilation and four-host acceptance are not yet complete. Do not submit this v2 payload to v1 request_building_model or request_floor_plan; keep it review-only and mutation_permitted=false.",
+                inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
             },
             new
@@ -970,6 +979,7 @@ internal static class Program
             "nextai.geometry_design_contract" => LoadGeometryDesignIntentSchema(),
             "nextai.inspect_geometry_design" => InspectGeometryDesign(arguments),
             "nextai.compile_geometry_design" => CompileGeometryDesign(arguments),
+            "nextai.architectural_building_model_v2_contract" => LoadArchitecturalBuildingModelV2Schema(),
             "nextai.building_model_contract" => BuildingModelContract(),
             "nextai.get_native_view_snapshot" => throw new InvalidOperationException("Native viewport snapshots must use the MCP image content route."),
             "nextai.select_sketch_image" => SketchImageSource.SelectImage(),
@@ -2380,6 +2390,15 @@ internal static class Program
         },
         schema = LoadBuildingModelIntentSchema()
     };
+
+    private static JsonElement LoadArchitecturalBuildingModelV2Schema()
+    {
+        const string resourceName = "NextAI.McpServer.architectural-building-model.v2.schema.json";
+        using Stream stream = typeof(Program).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new FileNotFoundException("Embedded NextAI architectural building-model v2 schema is missing.");
+        using JsonDocument document = JsonDocument.Parse(stream);
+        return document.RootElement.Clone();
+    }
 
     private static JsonElement LoadBuildingModelIntentSchema()
     {
