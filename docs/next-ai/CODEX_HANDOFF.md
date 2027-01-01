@@ -1896,3 +1896,20 @@ No CI test result for these latest changes is yet accepted. The new 750-building
 - Requirement 11: NOT_STARTED as a complete immutable, human-reviewed, paired-host architectural operator training corpus. It is not the same dataset as the 750-building perception package.
 - Requirement 14: COMPLETE; the versioned full execution schedule remains the source of truth.
 - No Phase 3 Kaggle training submission has been made. Do not submit until Requirements 2/4/6/10 and the full Requirement 11 corpus gate pass, then re-run the no-submission preflight and require `training_submission_allowed=true`.
+
+
+### Follow-up — helper hash pinning and workflow-order correction
+
+After the previous addendum, the source-alignment implementation received these additional commits:
+
+- `31056b462383d74e0fbed49e35034bbd5f4c9281` — record the shared staircase geometry helper SHA-256 in the renderer manifest.
+- `3162cf4d4e7a95176585b409b9ff6b3b42b40855` — bind the semantic-mask manifest to that exact helper hash.
+- `45317da226be7e0762088737fe976792e49103f9` — verify the shared helper hash before training and require the mask manifest to match it.
+- `3b918a795bf76aca141fa2b670ac9ce161796e68` — assert the source/helper hashes in the workflow.
+- `f665e7c17166d6fc79e6b235e348da03f8343ffe` — fix the workflow's drawing-root assignment order before it reads the drawing manifest in the mask-verification step.
+
+The renderer source, shared helper, mask manifest and training reader are now linked by SHA-256 checks. The mask builder fails closed unless the drawing manifest carries the expected v3 policy; the trainer independently recomputes the helper hash and checks both manifests.
+
+At the last check, PR #25 remained open/draft at branch head `f665e7c17166d6fc79e6b235e348da03f8343ffe`. The new 750-building acquisition/perception workflow is run `53156514579` (pending, no job assigned yet). Re-query before claiming the regression tests, re-render, mask build, retraining or held-out test have run.
+
+The restarted Qwen workflow `53147878795`, job `164603248798`, remains in its actual 20-case brief-to-plan step. The image-conditioned CPU smoke and source compilation steps completed; actual-model clarification and INT4 quantization/save/reload/image-test steps are still pending behind that generation step. Do not describe Requirement 6 or Requirement 10 as passed yet.
