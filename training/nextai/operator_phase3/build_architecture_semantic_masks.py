@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from shapely import wkt as shapely_wkt
 
-CLASSES = ("wall", "room", "door", "window", "staircase_area")
+CLASSES = ("wall", "room", "door", "window", "staircase_area", "balcony")
 WIDTH = 512
 HEIGHT = 512
 
@@ -96,13 +96,35 @@ def draw_geometry(draw: ImageDraw.ImageDraw, geometry: Any, x_axis: list[float],
 
 
 def class_entities(semantic: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """Keep interior rooms, balconies and staircase-area zones as separate labels."""
     openings = semantic.get("openings", [])
+    source_areas = semantic.get("rooms", [])
+    room_labels = {
+        "bedroom", "bathroom", "corridor", "kitchen", "livingroom",
+        "storeroom", "dining",
+    }
+    interior_rooms = [
+        item for item in source_areas
+        if str(item.get("room_label") or item.get("source_entity_subtype") or "").casefold()
+        in room_labels
+    ]
+    balconies = [
+        item for item in source_areas
+        if str(item.get("room_label") or item.get("source_entity_subtype") or "").casefold()
+        in {"balcony", "terrace"}
+    ]
+    stair_room_areas = [
+        item for item in source_areas
+        if str(item.get("room_label") or item.get("source_entity_subtype") or "").casefold()
+        in {"stairs", "staircase"}
+    ]
     return {
         "wall": semantic.get("walls", []),
-        "room": semantic.get("rooms", []),
+        "room": interior_rooms,
         "door": [item for item in openings if item.get("semantic_class") in {"door", "entrance_door"}],
         "window": [item for item in openings if item.get("semantic_class") == "window"],
-        "staircase_area": semantic.get("stair_areas", []),
+        "staircase_area": semantic.get("stair_areas", []) + stair_room_areas,
+        "balcony": balconies,
     }
 
 
@@ -224,11 +246,12 @@ def main() -> int:
         "class_order": list(CLASSES),
         "rasterization": {
             "source_geometry_units": "m",
-            "output": "five independent 8-bit binary masks per plan in one compressed NPZ",
+            "output": "six independent 8-bit binary masks per plan in one compressed NPZ",
             "image_frame": "512x512 structural_input raster, x axis maps to columns, increasing y maps to rows",
             "pixel_mapping": "nearest source coordinate-axis sample",
             "host_wall_assignment": "not inferred; opening geometry is a separate class",
-            "stair_semantics": "staircase area only, not stair-flight or landing geometry",
+            "stair_semantics": "explicit staircase areas plus source Stairs room polygons; not stair-flight or landing geometry",
+            "room_semantics": "interior rooms exclude Balcony/Terrace and Stairs labels; these are separate channels",
         },
         "masks": outputs,
     }
