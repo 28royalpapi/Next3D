@@ -15,7 +15,7 @@ The model proposes intent; Next3D's rulebooks, deterministic validators and geom
 
 ## Semantic building model v2 contract
 
-For irregular/curved spaces, retrieve `nextai.architectural_building_model_v2_contract`. The v2 model represents polygon and multipolygon spaces, holes, line/arc/cubic-Bezier/rational-NURBS boundaries, coordinate frames, multi-building sites, skewed/radial grids and semantic wall/opening/void relationships. The host-neutral Python validator is currently repository/CI only; it is not an MCP validation tool. The native v2 compiler is not yet accepted. Keep these designs review-only and do not submit them to the v1 rectangular building compiler.
+For irregular/curved spaces, retrieve `nextai.architectural_building_model_v2_contract`. The v2 model represents polygon and multipolygon spaces, holes, line/arc/cubic-Bezier/rational-NURBS boundaries, coordinate frames, multi-building sites, skewed/radial grids and semantic wall/opening/void relationships. The v2 model can be checked with the read-only MCP tool `nextai.validate_architectural_building_model_v2`, which returns geometry/semantic status only. The Python validator remains an independent CI implementation. A geometry PASS is not a code, fire, accessibility or architectural-quality approval. The native v2 compiler is not yet accepted; keep these designs review-only and do not submit them to the v1 rectangular building compiler.
 
 ## Do not force complex geometry into rectangles
 
