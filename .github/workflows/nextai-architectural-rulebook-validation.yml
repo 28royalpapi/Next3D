@@ -4,6 +4,12 @@ on:
   push:
     branches: [nextai-phase3-action-planning-20261228]
     paths:
+      - "apps/NextAI.McpServer/**"
+      - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/architectural-brief-and-spatial-planning/**"
+      - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/architectural-design/**"
+      - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/architectural-geometry-and-topology/**"
+      - "training/nextai/operator_phase3/native_tool_capability_reference.v1.md"
+      - "AGENTS.md"
       - "architecture/rulebooks/**"
       - "architecture/building-types/**"
       - "schemas/nextai-architectural-rule.v1.schema.json"
@@ -13,6 +19,13 @@ on:
       - ".github/workflows/nextai-architectural-rulebook-validation.yml"
   pull_request:
     paths:
+      - "apps/NextAI.McpServer/**"
+      - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/architectural-brief-and-spatial-planning/**"
+      - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/architectural-design/**"
+      - "adapters/nextcad-ai/NextAI/knowledge_packs/skills/architectural-geometry-and-topology/**"
+      - "training/nextai/operator_phase3/native_tool_capability_reference.v1.md"
+      - "AGENTS.md"
+      - "tests/nextai/test_architectural_tool_runtime.py"
       - "architecture/rulebooks/**"
       - "architecture/building-types/**"
       - "schemas/nextai-architectural-rule.v1.schema.json"
