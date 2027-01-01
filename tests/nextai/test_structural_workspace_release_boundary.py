@@ -141,6 +141,9 @@ class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
             for route in forbidden_native_routes:
                 self.assertNotIn(route, source, f"{host} must not expose {route} in this release")
         self.assertIn("StructuralType.NonStructural", self.revit_floorplan)
+        self.assertIn("BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL", self.revit_floorplan)
+        self.assertIn("structuralFlag.Set(0)", self.revit_floorplan)
+        self.assertIn("AsInteger() != 0", self.revit_floorplan)
         self.assertIn('"structural_design": "not_included"', self.freecad_floorplan)
 
     def test_product_documentation_preserves_architecture_integrations_and_defers_native_structure(self):

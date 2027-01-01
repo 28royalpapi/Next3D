@@ -1063,11 +1063,18 @@ public static class FloorPlanBuilder
             loop.Append(curve);
         floor = Floor.Create(doc, new List<CurveLoop> { loop }, floorType.Id, level.Id);
 #endif
+        Parameter structuralFlag = floor.get_Parameter(BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL)
+            ?? throw new InvalidOperationException("Revit floor has no structural classification parameter; refusing an unclassified native floor.");
+        if (structuralFlag.IsReadOnly)
+            throw new InvalidOperationException("Revit floor structural classification is read-only; refusing to claim an architectural-only floor.");
+        if (structuralFlag.AsInteger() != 0)
+            structuralFlag.Set(0);
         doc.Regenerate();
         if (doc.GetElement(floor.Id) is not Floor persisted ||
             persisted.LevelId != level.Id ||
-            persisted.get_BoundingBox(null) is null)
-            throw new InvalidOperationException("Revit did not retain the expected native floor slab on level " + level.Name + ".");
+            persisted.get_BoundingBox(null) is null ||
+            persisted.get_Parameter(BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL)?.AsInteger() != 0)
+            throw new InvalidOperationException("Revit did not retain the expected non-structural native floor slab on level " + level.Name + ".");
         return floor;
     }
 
