@@ -188,6 +188,10 @@ TOOLS = [
                                     "min_area_m2": {"type": "number", "minimum": 0.01},
                                     "max_area_m2": {"type": "number", "minimum": 0.01},
                                     "adjacent_to": {"type": "array", "items": {"type": "string", "minLength": 1}},
+                                    "wall_sides": {
+                                        "type": "array", "uniqueItems": true,
+                                        "items": {"enum": ["north", "south", "east", "west"]}
+                                    },
                                     "is_entry": {"type": "boolean"},
                                     "dimension_status": {"enum": ["proposed", "confirmed"]},
                                     "grid_ref": {
@@ -348,6 +352,10 @@ TOOLS = [
                                     "min_area_m2": {"type": "number", "minimum": 0.01},
                                     "max_area_m2": {"type": "number", "minimum": 0.01},
                                     "adjacent_to": {"type": "array", "items": {"type": "string", "minLength": 1}},
+                                    "wall_sides": {
+                                        "type": "array", "uniqueItems": true,
+                                        "items": {"enum": ["north", "south", "east", "west"]}
+                                    },
                                     "is_entry": {"type": "boolean"},
                                     "dimension_status": {"enum": ["proposed", "confirmed"]},
                                     "grid_ref": {
