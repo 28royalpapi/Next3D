@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
@@ -59,6 +60,20 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("GetManifestResourceStream", self.runtime)
         self.assertIn("reasoning_mode_independent = true", self.runtime)
         self.assertIn("requires_nextai_model_weights = false", self.runtime)
+
+    def test_mcp_project_xml_is_valid_and_embeds_v1_and_v2_building_schemas(self):
+        root = ET.parse(PROJECT).getroot()
+        resources = [
+            item.attrib["Include"]
+            for item in root.findall(".//EmbeddedResource")
+            if "Include" in item.attrib
+        ]
+        self.assertIn("../../adapters/universal-host/building-model-intent.schema.v1.json", resources)
+        self.assertIn("../../adapters/universal-host/architectural-building-model.v2.schema.json", resources)
+        self.assertEqual(
+            resources.count("../../adapters/universal-host/architectural-building-model.v2.schema.json"),
+            1,
+        )
 
     def test_semantic_building_model_v2_contract_is_read_only_and_separate_from_v1_compiler(self):
         self.assertIn('name = "nextai.architectural_building_model_v2_contract"', self.program)
