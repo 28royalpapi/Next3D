@@ -1,0 +1,15 @@
+{
+  "id": "habeeblateef/nextai-phase3-architecture-operator-6000",
+  "title": "NextAI Architecture-Only Drawing Operator — 6,000 Steps",
+  "code_file": "nextai_phase3_architecture_operator_6000.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": [
+    "habeeblateef/nextai-phase2-final-adapter-verified-20261228",
+    "habeeblateef/nextai-phase3-architecture-operator-6000"
+  ]
+}

@@ -10,6 +10,8 @@ on:
       - "training/nextai/operator_phase2/operator_step_curriculum.v1.json"
       - "tests/nextai/test_phase3_action_plan_dataset.py"
       - "tests/nextai/test_phase3_architecture_operator_dataset.py"
+      - "tests/nextai/test_phase3_architecture_operator_notebook.py"
+      - "tests/nextai/test_phase3_architecture_kaggle_preflight.py"
       - "tests/nextai/test_phase3_structural_orchestration.py"
       - "tests/nextai/test_phase3_structural_calculation_result.py"
       - "tests/nextai/test_structural_reinforcement_selector.py"
@@ -120,6 +122,14 @@ jobs:
           python -m unittest discover \
             -s tests/nextai \
             -p "test_phase3_architecture_operator_dataset.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_architecture_operator_notebook.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_architecture_kaggle_preflight.py" \
             -v
           python -m unittest discover \
             -s tests/nextai \
