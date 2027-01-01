@@ -132,6 +132,19 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("RequestNativeAction(wrapper.RootElement)", self.program)
         self.assertIn("The live schema hash changed. Refresh capabilities and plan again.", self.program)
 
+    def test_mcp_smoke_contract_tracks_required_tools_not_a_fixed_total(self):
+        workflow = (ROOT / ".github" / "workflows" / "nextai-native-connector-contract.yml").read_text(encoding="utf-8")
+        for name in (
+            "nextai.get_architectural_governance",
+            "nextai.get_architectural_rulebook",
+            "nextai.get_building_typology",
+            "nextai.architectural_building_model_v2_contract",
+        ):
+            self.assertIn(f'"{name}"', workflow)
+        self.assertIn("$missingTools.Count -gt 0", workflow)
+        self.assertIn("$duplicateTools.Count -gt 0", workflow)
+        self.assertNotIn("$tools.Count -ne 39", workflow)
+
     def test_static_toolbar_observations_are_never_mutation_tools(self):
         self.assertIn("execution_eligible = false", self.program)
         self.assertIn("not callable MCP tools", self.program)
