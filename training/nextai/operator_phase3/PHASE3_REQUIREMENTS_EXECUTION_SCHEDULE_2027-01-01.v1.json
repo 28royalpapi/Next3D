@@ -18,7 +18,7 @@
     "repository": "https://github.com/28royalpapi/Next3D",
     "pull_request": 25,
     "branch": "nextai-phase3-action-planning-20261228",
-    "last_verified_commit": "4180a3085f070570766f3779db16f2abb56dc0a8",
+    "last_verified_commit": "69a4df1772759f53fa18138145350fa612fa10c4",
     "phase2_lineage_target": "verified Phase 2 final adapter at cumulative step 16000",
     "phase3_training_target": {
       "additional_optimizer_steps": 6000,
@@ -123,10 +123,10 @@
       ],
       "status": "IN_PROGRESS",
       "deliverables": [
-        "Six-channel semantic mask set: wall, interior room, door, window, staircase area and balcony.",
-        "Deterministic six-class geometry-to-raster alignment using the original 512x512 coordinate axes.",
-        "Six-class U-Net trained on 600 source building groups, selected on 75 validation groups and evaluated once on 75 held-out groups.",
-        "Per-class Dice/precision/recall/IoU and component topology receipt, per-plan and per-building breakdown, model checkpoint and test predictions."
+        "Six-channel semantic masks (wall, interior room, door, window, staircase area and balcony), generated from the pinned source WKT and original 512x512 raster axes.",
+        "Six-class U-Net training and once-only held-out evaluation on 75 building groups and 142 plans.",
+        "Per-class Dice/precision/recall/IoU/specificity, per-plan and per-building metrics, connected-component topology diagnostics, model weights and test predictions.",
+        "Acceptance thresholds are stored in train_architecture_perception.py; pipeline completion without all thresholds is not model-quality acceptance."
       ],
       "exit_criteria": [
         "Real image input reaches the selected vision/perception path",
@@ -156,11 +156,11 @@
       ],
       "status": "IN_PROGRESS",
       "deliverables": [
-        "Twenty actual Phase 2 model inference cases using the production NextAI system prompt and native tool catalogue.",
-        "Ten single-storey detached homes and ten two-storey duplexes, 2–10 bedrooms, variable bathroom counts and separate room programmes.",
-        "Exact site, floor-plate, grid, level dimensions, door/window counts, roof, stair and approval facts extracted from plain-language briefs.",
-        "Production deterministic brief-interview and semantic-plan validators plus the native floor-plan geometry contract.",
-        "Hash-pinned JSON receipt and scale-proportional SVG plans for every accepted case."
+        "Twenty actual Phase 2 adapter inference cases using the live repository NextAI system prompt and native tool catalogue.",
+        "Ten detached single-storey home briefs and ten detached two-storey duplex briefs, varying between 2 and 10 bedrooms.",
+        "Exact production brief-intake fields, independent per-level dimensions and room programmes, upper-floor setbacks, stair and opening schedules.",
+        "Deterministic intake and semantic-plan validators, exact per-level room/bedroom/bathroom/opening counts and floor contract checks.",
+        "Scale-proportional SVG plan artifacts with wall segments, room names, doors/windows and optional proposed stair core, each hash recorded."
       ],
       "exit_criteria": [
         "Unedited natural-language brief is accepted as input without requiring user-authored JSON",
@@ -192,9 +192,9 @@
       "status": "IN_PROGRESS",
       "deliverables": [
         "Hash-pinned Qwen3.5-0.8B base model and recovered Phase 2 10,000-step adapter/processor/tokenizer.",
-        "Image-conditioned CPU forward/backward receipt proving finite gradients in both 96 vision and 372 language LoRA tensors with zero optimizer steps.",
-        "Structured image-response receipt, model snapshot hashes, actual parameter/weight sizes, processor and runtime versions.",
-        "Separate quantization and deployment-footprint decision; the unquantized base snapshot is 1,769,980,465 bytes (1,746,942,600 safetensors bytes) before the adapter."
+        "Image-conditioned CPU forward/backward receipt, requiring finite gradients in visual and language LoRA branches with zero optimizer updates.",
+        "INT4 weight-only CPU deployment package using TorchAO 0.15.0 / PyTorch 2.9.1; saved quantization metadata, reload and image inference.",
+        "Measured complete model+processor artifact size against the 800 MiB target; package/runtime/GPU performance are separate measurements."
       ],
       "exit_criteria": [
         "Exact Qwen3.5 model revision and processor revision are pinned",
@@ -207,11 +207,11 @@
         "Deployment footprint and quantization are measured; compatibility cannot be declared from config metadata alone"
       ],
       "exit_evidence": [
-        "Successful Phase 2 image-conditioned runtime run: https://github.com/28royalpapi/Next3D/actions/runs/53135175004",
-        "Recovered adapter SHA-256: 3c4631b2a3fc7f1b4760c17bff5717baf88db976e12816b295b6177d343f6b74.",
-        "Finite gradient counts: 96 visual LoRA parameters and 372 language LoRA parameters; optimizer_steps=0.",
-        "Base model snapshot measures 1,769,980,465 bytes and does not satisfy the earlier 800 MB target; quantized deployment package is not yet approved.",
-        "The generated response was parseable but described unrelated industrial drawing content; this is compatibility evidence only, not architectural accuracy."
+        "Successful unquantized Phase 2 image-conditioned run: https://github.com/28royalpapi/Next3D/actions/runs/53135175004.",
+        "Adapter SHA-256: 3c4631b2a3fc7f1b4760c17bff5717baf88db976e12816b295b6177d343f6b74.",
+        "Finite gradient counts: 96 visual LoRA tensors and 372 language LoRA tensors; optimizer_steps=0.",
+        "Base snapshot size is 1,769,980,465 bytes (1,746,942,600 bytes safetensors).",
+        "INT4 workflow and package verifier are implemented; package size/reload/image result pending fresh run and will determine the 800 MiB gate."
       ]
     },
     {
@@ -545,18 +545,18 @@
   ],
   "review_policy": {
     "check_in_frequency": "At every gate transition and every CI run; refresh the live PR head and artifact before declaring a gate complete.",
-    "completion_rule": "A requirement is COMPLETE only when every exit criterion has a linked reproducible receipt or artifact. IN_PROGRESS and BLOCKED are workflow states, not completion claims.",
+    "completion_rule": "A requirement is COMPLETE only when all exit criteria have linked reproducible exact-head receipts and the required model-quality metrics pass. An executed pipeline with failed quality is not complete.",
     "schedule_change_rule": "Any failed source check, held-out metric, model/runtime or plan validation pushes the affected gate. Do not reduce criteria or reclassify a failed gate as complete.",
     "training_submission_rule": "No Kaggle submission until G1/G2/G3/G4 and the full immutable training corpus (G11) pass, then rerun Kaggle preflight and require training_submission_allowed=true."
   },
-  "schedule_revision": "1.1.0",
+  "schedule_revision": "1.2.0",
   "updated_at": "2027-01-01",
   "resource_plan": {
     "policy": "Free/public resources only; no paid API, paid HF endpoint, Firecrawl or Tavily credits.",
     "acquisition": "Public HF dataset at immutable commit; GitHub Actions Ubuntu runner; source hashes and attribution recorded.",
     "perception": "Same acquisition workflow with CPU PyTorch; fixed 150-minute job ceiling and deterministic seed; no held-out gradient updates.",
     "brief_to_plan": "Separate CPU model test with the pinned Phase 2 adapter; 180-minute job ceiling; 20 deterministic briefs; JSON+SVG artifacts.",
-    "model_compatibility": "Pinned CPU image-conditioned forward/backward and generation, 180-minute job ceiling; quantized deployment remains a distinct pass gate.",
+    "model_compatibility": "Pinned CPU image-conditioned forward/backward with recovered Phase 2 adapter; follow with TorchAO 0.15.0 INT4 merge/quantize/save/reload/image test. Measure every output file; do not infer compression from theoretical bit width.",
     "gpu_training": "No Kaggle kernel push until dataset, held-out quality, model compatibility, immutable corpus and preflight pass; verify current quota first.",
     "human_in_the_loop": "User approval is required before native CAD mutation and before any actual training submission; machine-generated plans remain proposals."
   },
@@ -584,6 +584,12 @@
       "mitigation": "Twenty-case evaluation uses strict exact counts and production validators; preserve failures and improve data/model before claiming pass.",
       "owner": "Brief-to-plan gate",
       "trigger": "Any accepted plan mismatches confirmed facts"
+    },
+    {
+      "risk": "TorchAO INT4 tensor conversion or reload may be incompatible with the Qwen3.5 conditional-generation architecture or CPU backend.",
+      "mitigation": "Pin the torch/torchao/transformers versions, save quantization metadata, reload from the exact exported directory and run a fresh image-conditioned generation; accept package size only from the complete saved artifact inventory.",
+      "owner": "Model compatibility gate",
+      "trigger": "Quantization, serialization, reload, or inference fails"
     }
   ],
   "resource_calendar": [
