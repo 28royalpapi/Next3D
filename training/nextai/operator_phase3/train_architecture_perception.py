@@ -236,6 +236,10 @@ def collect_samples(dataset_root: Path, drawing_root: Path, mask_root: Path) -> 
         "UNIQUE_VALID_GEOMETRY_FROM_EXPLICIT_STAIR_AREAS_AND_ROOM_POLYGONS_LABELLED_STAIRS_OR_STAIRCASE"
     ):
         raise ValueError("Architectural drawing staircase source policy is not the aligned contract.")
+    staircase_helper_path = Path(__file__).with_name("architecture_staircase_geometry.py")
+    helper_sha256 = sha256_file(staircase_helper_path)
+    if drawing_manifest.get("staircase_geometry_helper_sha256") != helper_sha256:
+        raise ValueError("Drawing manifest staircase helper hash does not match the training source.")
     if drawing_manifest.get("source_row_id_used_as_floor_id") is not False:
         raise ValueError("Drawing renderer incorrectly binds a source row ID as a floor ID.")
     if drawing_manifest.get("stair_flight_geometry_rendered") is not False:
@@ -256,6 +260,8 @@ def collect_samples(dataset_root: Path, drawing_root: Path, mask_root: Path) -> 
         raise ValueError("Semantic masks do not bind to this exact rendered-drawing manifest.")
     if mask_manifest.get("renderer_source_sha256") != drawing_manifest.get("renderer_source_sha256"):
         raise ValueError("Renderer source hash differs between drawing and label manifests.")
+    if mask_manifest.get("staircase_geometry_helper_sha256") != helper_sha256:
+        raise ValueError("Staircase geometry helper hash differs between drawing and label manifests.")
 
     groups_by_split = {
         split: set(dataset_manifest["group_ids_by_split"][split]) for split in SPLITS
