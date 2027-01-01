@@ -659,6 +659,13 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
         levels = building.get("levels")
         if not isinstance(levels, list) or not levels:
             raise ArchitecturalBuildingModelError(f"{bfield}.levels must contain at least one level.")
+        building_void_ids = {
+            str(void.get("id", "")).strip()
+            for candidate_level in levels
+            if isinstance(candidate_level, Mapping)
+            for void in (candidate_level.get("voids", []) if isinstance(candidate_level.get("voids", []), list) else [])
+            if isinstance(void, Mapping) and str(void.get("id", "")).strip()
+        }
         level_lookup: dict[str, Mapping[str, Any]] = {}
         level_geometry_site = {}
         previous_elevation = None
@@ -781,6 +788,21 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
                             f"{lfield}.spaces[{si}] declares separation from '{neighbour}' but shares a physical boundary."
                         )
             opening_intervals: dict[str, list[tuple[float, float, str]]] = {}
+
+            for si, space in enumerate(spaces):
+                for neighbour in space.get("adjacent_to", []):
+                    reverse = space_lookup = next((item for item in spaces if str(item.get("id")) == neighbour), None)
+                    if reverse is None or str(space.get("id")) not in reverse.get("adjacent_to", []):
+                        raise ArchitecturalBuildingModelError(
+                            f"{lfield}.spaces[{si}] adjacency to '{neighbour}' must be reciprocal."
+                        )
+                for neighbour in space.get("separated_from", []):
+                    reverse = next((item for item in spaces if str(item.get("id")) == neighbour), None)
+                    if reverse is None or str(space.get("id")) not in reverse.get("separated_from", []):
+                        raise ArchitecturalBuildingModelError(
+                            f"{lfield}.spaces[{si}] separation from '{neighbour}' must be reciprocal."
+                        )
+
             for oi, opening in enumerate(openings):
                 ofield = f"{lfield}.openings[{oi}]"
                 if not isinstance(opening, Mapping):
@@ -836,8 +858,8 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
                 route_geometry_site = _geometry_to_site(route_geometry_local, chain)
                 _geometry_contains(level_geometry_site[route["lower_level_id"]], route_geometry_site, tolerance, rfield + ".footprint on lower level")
                 _geometry_contains(level_geometry_site[route["upper_level_id"]], route_geometry_site, tolerance, rfield + ".footprint on upper level")
-                if route.get("stairwell_void_id") is not None and route["stairwell_void_id"] not in void_geometry_site:
-                    raise ArchitecturalBuildingModelError(f"{rfield}.stairwell_void_id does not resolve to a same-level void.")
+                if route.get("stairwell_void_id") is not None and route["stairwell_void_id"] not in building_void_ids:
+                    raise ArchitecturalBuildingModelError(f"{rfield}.stairwell_void_id does not resolve to a void on a level of this building.")
                 _number(route.get("clear_width_mm"), rfield + ".clear_width_mm", positive=True)
         level_summaries = []
         for level in levels:
