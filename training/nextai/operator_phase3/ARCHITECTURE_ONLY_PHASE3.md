@@ -17,6 +17,12 @@ This is an isolated continuation of the Qwen3.5-0.8B multimodal Phase 2 adapter.
 
 MEP, mechanical and structural task families are excluded. The model must ask for clarification where a dimension, scale, room boundary, opening relationship or host capability is unknown.
 
+## Registered architecture candidate — buildingSMART Duplex (2027-01-01)
+
+The source register now records `buildingsmart-duplex-architecture-ifc` as candidate 10. The source audit [53118603000](https://github.com/28royalpapi/Next3D/actions/runs/53118603000) verified the immutable buildingSMART Community Sample Test Files revision `7ddf57a201f88a0c213d5322b02ed15e94a60a40` and the original architecture IFC SHA-256 `b347a2c8aa8fff6db896a4417a9c50c22ac0ccd7c5cfc22b99b8d29336c606ed` (2,380,763 bytes). The source notice identifies CC BY 4.0 and requires BSI (2020) attribution. The audited architecture model contains Level 1, Level 2 and Roof storeys, with spaces, walls, doors, windows and stair objects.
+
+The available two floor views are simplified projections rendered from the IFC model, not source-authored dimensioned raster plans. The candidate is therefore explicitly `CANDIDATE_REVIEW_REQUIRED`, `training_allowed=false`, and has no `approved_source_files` entry. It still requires human review of image-to-IFC correspondence and four independent host action plans. One building does not materially satisfy the 750-building target. Do not promote it merely because the IFC bytes and CC BY 4.0 notice are verified.
+
 ## Corpus gate
 
 The source register is intentionally closed until individual original drawing files have verified ownership/authority, explicit commercial model-training permission, licence obligations, source version, original file SHA-256, reviewer and exact per-file approval entry.

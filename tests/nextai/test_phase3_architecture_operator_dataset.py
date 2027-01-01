@@ -348,6 +348,22 @@ class ArchitectureDatasetGateTests(unittest.TestCase):
                 architecture.build_architecture_manifest(self.root)
 
 
+class ArchitectureSourceRegisterTests(unittest.TestCase):
+    def test_buildingsmart_duplex_candidate_is_not_training_approved(self):
+        register = json.loads(architecture.SOURCE_REGISTER_PATH.read_text(encoding="utf-8"))
+        candidate = next(
+            item for item in register["sources"]
+            if item["id"] == "buildingsmart-duplex-architecture-ifc"
+        )
+        self.assertEqual(candidate["admission_status"], "CANDIDATE_REVIEW_REQUIRED")
+        self.assertIs(candidate["training_allowed"], False)
+        self.assertNotIn("approved_source_files", candidate)
+        self.assertEqual(
+            candidate["source_files"][0]["source_file_sha256"],
+            "b347a2c8aa8fff6db896a4417a9c50c22ac0ccd7c5cfc22b99b8d29336c606ed",
+        )
+
+
 class ArchitectureTrainerModeTests(unittest.TestCase):
     def test_architecture_only_training_is_a_separate_trainer_mode(self):
         trainer = (ROOT / "training" / "nextai" / "train_nextai.py").read_text(encoding="utf-8")
