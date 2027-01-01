@@ -1,5 +1,25 @@
 # NextAI repository working rules
 
+## Current controlling delivery priority — 2027-01-01
+
+The user's current architectural direction supersedes older schedule language that treats Kaggle training or Windows standalone packaging as the immediate critical path.
+
+The active implementation workstream is:
+1. Architectural governance and source-bound, machine-readable rulebooks.
+2. Building-type and occupancy taxonomy with specialist rule-pack interfaces.
+3. A universal host-independent architectural building model for irregular geometry and large/complex projects.
+4. Deterministic spatial planning, geometry/constraint solving and architectural quality evaluation.
+5. Live project state, semantic object selection and safe conversational editing.
+6. CAD/BIM interchange and native application integration after the host-independent architecture foundation is governed and validated.
+
+Do not submit Kaggle training, spend GPU quota, expand model training or make Windows installer/packaging work the immediate task unless the user explicitly reopens that work. Preserve existing notebooks, model artefacts, Windows workspace and native connector work; do not delete or invalidate them. Existing datasets and trained models may be optional perception/reasoning components, not prerequisites for rulebook or solver implementation.
+
+Architectural quality must not be reduced to residential rectangular room boxes. The target model must be extensible to irregular/curved geometry, non-orthogonal grids, multiple buildings, large sites, specialist occupancies, complex circulation and large architectural forms. Mandatory code and safety rules are jurisdiction/edition/source-bound and non-compensatory. Do not invent universal numeric limits.
+
+Structural design is deferred until the architectural foundation is established. Preserve existing structural files and boundaries, but do not expand structural implementation in this architectural workstream.
+
+A new architecture rulebook schema, registry, typology catalogue, core-invariant set and dedicated CI validation are being introduced. Treat their statuses accurately: registry entries and draft rules are not completed rulebooks, legal compliance, professional approval or native-host acceptance.
+
 ## Product scope
 
 This repository contains the continuing Next3D / NextAI programme. Keep both delivery tracks active:
