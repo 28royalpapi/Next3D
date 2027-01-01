@@ -837,5 +837,5 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             canvas.ActualWidth.ToString("0.0", CultureInfo.InvariantCulture),
             canvas.ActualHeight.ToString("0.0", CultureInfo.InvariantCulture));
 
-    private sealed record Frame(string Id, string? Parent, double[]? Transform);
+
 }
