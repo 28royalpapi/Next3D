@@ -167,6 +167,23 @@ class FloorPlanOpeningContractTests(unittest.TestCase):
                 "height_mm": 2100, "sill_height_mm": 100,
             }]))
 
+    def test_native_tool_schemas_expose_every_opening_field_required_by_floor_plan_validation(self):
+        source = (
+            ROOT / "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
+        ).read_text(encoding="utf-8")
+        # Both single- and multi-storey floor-plan schemas are closed objects.
+        # These fields must be declared or the model cannot express a valid
+        # internal door, approved internal glazing or bathroom privacy choice.
+        required_schema_fields = (
+            '"destination_room_id": {"type": "string"',
+            '"placement_context": {"enum": ["exterior", "internal_door", "internal_glazing"]}',
+            '"explicit_user_approval": {"type": "boolean"}',
+            '"privacy_strategy": {"enum": ["high_sill", "obscure_glazing"',
+        )
+        for field in required_schema_fields:
+            with self.subTest(field=field):
+                self.assertEqual(source.count(field), 2)
+
     def test_windows_desktop_approval_gate_enforces_per_room_exterior_windows_and_privacy(self):
         source = (
             ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs"
