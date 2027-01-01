@@ -10,6 +10,7 @@ on:
       - "training/nextai/operator_phase2/operator_step_curriculum.v1.json"
       - "tests/nextai/test_phase3_action_plan_dataset.py"
       - "tests/nextai/test_phase3_architecture_operator_dataset.py"
+      - "tests/nextai/test_phase3_architecture_topology.py"
       - "tests/nextai/test_phase3_architecture_operator_notebook.py"
       - "tests/nextai/test_phase3_architecture_kaggle_preflight.py"
       - "tests/nextai/test_phase3_structural_orchestration.py"
@@ -87,7 +88,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install validator dependency
-        run: python -m pip install --disable-pip-version-check jsonschema pillow "ezdxf==1.4.4"
+        run: python -m pip install --disable-pip-version-check jsonschema pillow "ezdxf==1.4.4" "scipy==1.17.1"
       - name: Compile trainer and planning utilities
         run: |
           python -m py_compile \
@@ -107,6 +108,7 @@ jobs:
             training/nextai/operator_phase3/validate_phase3_30000_candidate_dataset.py \
             training/nextai/operator_phase3/prepare_phase3_30000_candidate_sft.py \
             training/nextai/operator_phase3/extract_amatect_plans.py \
+            training/nextai/operator_phase3/interpret_architecture_topology.py \
             training/nextai/operator_phase3/validate_structural_method_pack.py
       - name: Recompute byte-level hashes of approved reference PNGs
         run: |
@@ -122,6 +124,10 @@ jobs:
           python -m unittest discover \
             -s tests/nextai \
             -p "test_phase3_architecture_operator_dataset.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_architecture_topology.py" \
             -v
           python -m unittest discover \
             -s tests/nextai \
