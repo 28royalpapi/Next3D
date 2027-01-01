@@ -57,6 +57,20 @@ class WrittenBriefCaseTests(unittest.TestCase):
         }
         self.assertGreaterEqual(len(locations), 4)
 
+    def test_live_operator_prompt_does_not_force_grids_in_room_by_room_mode(self):
+        source = (
+            ROOT / "adapters" / "nextcad-ai" / "NextAI" / "next_ai" / "ui.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("grid_layout_requested", source)
+        self.assertIn("The user selected room_by_room layout", source)
+        self.assertIn("Generate each room's own non-overlapping rectangle directly", source)
+        self.assertIn("update its direct rect in the affected level", source)
+        self.assertNotIn("and brief_updates.level_grid_layouts as ", source)
+        self.assertNotIn(
+            "When moving/swapping a room box, return only the changed grid_room_allocations",
+            source,
+        )
+
     def test_multi_storey_room_by_room_intake_does_not_require_grid_allocations(self):
         ground = [
             {"id": "ground_entrance", "name": "Entrance Hall", "space_type": "hall",
