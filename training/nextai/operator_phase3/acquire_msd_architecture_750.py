@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -179,7 +180,7 @@ def normalize_coordinate_axis(values: object, context: str) -> dict:
     if not isinstance(values, (list, tuple)) or len(values) < 2:
         raise RuntimeError(f"{context}: source coordinate axis is absent or too short.")
     coordinates = [float(value) for value in values]
-    if not all(__import__("math").isfinite(value) for value in coordinates):
+    if not all(math.isfinite(value) for value in coordinates):
         raise RuntimeError(f"{context}: coordinate axis contains a non-finite value.")
     differences = [b - a for a, b in zip(coordinates, coordinates[1:])]
     if all(value > 0 for value in differences):
