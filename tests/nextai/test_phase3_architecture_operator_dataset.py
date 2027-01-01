@@ -222,6 +222,7 @@ class ArchitectureGeometryTests(unittest.TestCase):
         self.assertIn("stair flights", prompt)
         self.assertIn("from_level_id", prompt)
         self.assertIn("coordinate_frame_id", prompt)
+        self.assertIn("source_location", prompt)
         self.assertIn("Do not silently redesign", prompt)
         self.assertNotIn("mep_drawing_json", prompt)
         self.assertNotIn("structural calculation", prompt.lower())

@@ -85,7 +85,7 @@
       "door_window_openings_with_host_wall_and_level_identity",
       "level_specific_dimension_evidence",
       "stair_from_to_level_connections",
-      "level_specific_stair_flights_and_landings",
+      "stair_flights_and_landings_with_level_and_source_sheet_identity",
       "same_level_room_adjacency",
       "cross_level_circulation_graph",
       "confidence_and_unknowns"
