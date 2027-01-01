@@ -132,13 +132,14 @@ internal static class Program
                 instructions =
                     "Next3D is its own local-first architectural design and geometry workspace. The canonical building model, walls, spaces, openings, stairs, levels, grids and 3D geometry are created and stored inside Next3D. AutoCAD, Revit, FreeCAD and BIMCraft are not the construction workspace and must not receive drawing commands in this architecture workflow. Their registered object types and modelling concepts inform Next3D's export/interoperability mappings later. " +
                     "For every architectural task, retrieve nextai.get_architectural_governance, the applicable nextai.get_architectural_rulebook modules, nextai.get_building_typology, and the relevant nextai.get_architectural_space_profile or nextai.get_architectural_space_profiles. Resolve the room/space programme with nextai.resolve_architectural_space_program before geometric synthesis. Preserve each room's function, target square metres, soft area band, furniture/fixtures, clearances, privacy, adjacencies, openings and service requirements. Explicit user/project areas override draft room-profile recommendations. Any draft suggested area or external-access assumption must remain proposed until confirmed. " +
+                    "Retrieve relevant component profiles using nextai.get_architectural_component_profile or nextai.get_architectural_component_profiles. Resolve wall assemblies, doors/windows, stair forms, floor build-ups, roof forms, facade systems and ceilings into typed Next3D semantic objects with explicit geometry, layer/build-up, dependency and quality-check data. Component profiles are draft non-statutory guidance; project specifications and verified rulebook values take precedence. Never invent fire ratings, acoustic ratings, stair code limits, structural sizing or tested product performance. " +
                     "Follow mandatory architectural rules as non-compensatory gates. Keep unknowns unresolved and ask focused questions. Build one host-independent semantic building model with exact millimetre geometry. Use nextai.architectural_building_model_v2_contract for polygonal, curved, multi-building or complex geometry, then call nextai.validate_architectural_building_model_v2. Repair every geometry/semantic FAIL before publishing. A geometry PASS is not code, life-safety or architectural-quality approval; those remain separate rulebook and professional-review gates. " +
                     "Publish validated candidates to nextai.publish_architectural_workspace_model_v2 and inspect them through nextai.get_architectural_workspace_project. This writes a reviewable revision into the Next3D workspace only. Do not call nextai.native_capability_catalog, nextai.list_native_tools, nextai.request_building_model, nextai.request_floor_plan or native host action tools to construct architecture. Export to CAD/BIM formats is a later, separately verified exchange stage. " +
                     "This active workstream is architecture only. Do not initiate structural design/calculation/reinforcement workflows or structural tools until the user explicitly opens the structural phase after architectural acceptance. No Kaggle/model training is required for this architecture execution path. " +
                     "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
-                    "When FreeCAD is connected, call nextai.get_native_view_snapshot to inspect the actual current viewport before and after geometry work; compare the image with measured dimensions and verified native receipts before proposing corrections. " +
-                    "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview and resolve its warnings and assumptions. Use nextai.building-model-intent.v1 and nextai.inspect_building_execution_plan/request_building_model only for designs exactly represented by the v1 rectangular room/floor contract and the active host compiler. For irregular, curved or multipolygon semantic spaces, use the separate v2 contract and keep the design review-only until a v2 runtime validator and native host compiler are released. " +
-                    "For general geometry designs, call nextai.inspect_geometry_design after preparing the contract; it checks coordinate frames, references, assumptions and requested live capabilities without authorising writes. " +
+                    "Inspect Next3D's own internal 2D/3D workspace views and compare them with the canonical semantic model, actual dimensions and revision validation. Do not rely on a connected external application's viewport to judge the canonical project. " +
+                    "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview and resolve its warnings and assumptions. Use the versioned Next3D room-profile catalogue and deterministic internal layout/geometry solver for suitable rectilinear briefs; preserve irregular or curved geometry in the v2 semantic model. Do not use legacy host-compiled v1 request_building_model/request_floor_plan routes for architecture authoring. Until a supported internal spatial constructor exists for a requested geometry family, retain it as review-only and report the missing solver capability explicitly. " +
+                    "For general geometry designs, use the Next3D geometry contract and validator to check coordinate frames, references, assumptions and component dependencies without authorising writes. " +
                     "For general 3D primitive design tasks, call nextai.geometry_design_contract, prepare a complete nextai.geometry-design-intent.v1 document, call nextai.compile_geometry_design, then submit only its returned actions to nextai.request_native_action_sequence. " +
                     "Do not use the primitive compiler for unsupported curves, feature graphs, constraints or dimensions; report those limitations and use exact live native tools or ask for clarification. " +
                     "For structural work, use the standalone NextAI workspace only. Retrieve nextai.structural_workflow_contract and nextai.get_structural_member_design_route for every column, beam and slab system. Follow the route's required source inputs, classifications, effects, checks, reinforcement groups and diagrams. Use only the exact project-selected code edition and source-reviewed load combinations; never assume or invent load factors. The structural workflow contract exposes the embedded verified method-pack registry. Every reported PASS must bind an exact admitted pack ID/hash, clause, source document and source SHA matching the project code profile, exact edition, National Annex and member family. With no matching admitted pack, block numerical design and reinforcement drawing intent; a model-generated clause string or source hash alone is not sufficient. Keep all other external calculations draft, and never route structural members or reinforcement to AutoCAD, Revit, FreeCAD or BIMCraft in this release. " +
@@ -466,6 +467,41 @@ internal static class Program
                 title = "List local Next3D architectural workspace projects",
                 description = "List Next3D-local architecture projects and their current revision hashes. This does not enumerate or open external CAD/BIM documents.",
                 inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.get_architectural_component_profiles",
+                title = "Get Next3D internal architectural component profiles",
+                description =
+                    "Return draft semantic component profiles for walls/assemblies, doors, windows, stair forms, floor build-ups, roof forms, facade systems and suspended ceilings. Profiles define geometry intent, nominal/soft dimensions where appropriate, layer stacks, parameters, dependencies and quality checks. Numeric values are non-statutory, require project confirmation, and are not code limits or structural sizing. These profiles guide construction inside Next3D; they are not commands for external CAD/BIM products.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        component_type = new { type = "string", minLength = 1, maxLength = 80 }
+                    },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.get_architectural_component_profile",
+                title = "Get one Next3D architectural component profile",
+                description =
+                    "Resolve a component_profile_id or a documented alias such as external_masonry_cavity_wall, bathroom_privacy_door, dog_leg_stair, gable_roof_architectural_form or wet_area_floor_build_up. Return construction geometry, layer intent, parameters, dependencies, quality checks and unresolved source requirements.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        component_profile_id = new { type = "string", minLength = 1, maxLength = 120 }
+                    },
+                    required = new[] { "component_profile_id" },
+                    additionalProperties = false
+                },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
             },
             new
@@ -1096,6 +1132,10 @@ internal static class Program
             "nextai.get_architectural_workspace_project" => ArchitecturalWorkspaceProjectStore.GetProject(
                 GetRequiredString(arguments, "project_id"), GetInt(arguments, "revision", 0)),
             "nextai.list_architectural_workspace_projects" => ArchitecturalWorkspaceProjectStore.ListProjects(),
+            "nextai.get_architectural_component_profiles" => ArchitecturalComponentProfileCatalog.GetProfilesByType(
+                GetString(arguments, "component_type")),
+            "nextai.get_architectural_component_profile" => ArchitecturalComponentProfileCatalog.GetProfile(
+                GetRequiredString(arguments, "component_profile_id")),
             "nextai.get_architectural_space_profiles" => ArchitecturalSpaceProgramCatalog.GetCatalogue(),
             "nextai.get_architectural_space_profile" => ArchitecturalSpaceProgramCatalog.GetProfile(
                 GetRequiredString(arguments, "profile_id")),
