@@ -1033,8 +1033,10 @@ internal static class ArchitecturalBuildingModelV2Validator
     {
         double result = Finite(RequiredProperty(value, key), key);
         Require(!positive || result > 0, $"{key} must be positive.");
-        Require(!minimum.HasValue || result >= minimum.Value, $"{key} must be at least {minimum.Value}.");
-        Require(!maximum.HasValue || result <= maximum.Value, $"{key} must be at most {maximum.Value}.");
+        if (minimum.HasValue && result < minimum.Value)
+            throw new InvalidDataException($"{key} must be at least {minimum.Value}.");
+        if (maximum.HasValue && result > maximum.Value)
+            throw new InvalidDataException($"{key} must be at most {maximum.Value}.");
         return result;
     }
 
