@@ -157,17 +157,18 @@ class WorkspaceStructuralSceneTests(unittest.TestCase):
         self.assertIn("WorkspaceStructuralSceneStore.Clear()", self.mcp)
         self.assertIn("workspace_scene_published = false", self.mcp)
 
-    def test_standalone_workspace_is_the_default_view_and_native_host_is_optional_reference(self):
+    def test_next3d_workspace_is_the_only_architecture_authoring_view(self):
         self.assertIn('Tag="workspace"', self.xaml)
-        self.assertIn('Tag="native"', self.xaml)
+        self.assertNotIn('Tag="native"', self.xaml)
         self.assertIn('SelectedIndex="0"', self.xaml)
         self.assertIn("ViewportSourceSelector_SelectionChanged", self.xaml)
         self.assertIn("IsWorkspaceSceneSelected()", self.window)
         self.assertIn("RefreshWorkspaceStructuralViewport()", self.window)
-        self.assertIn("WorkspaceStructuralSceneStore.Read()", self.window)
-        self.assertIn("NativeGeometrySnapshotStore.Read(hostId", self.window)
+        self.assertIn("ArchitecturalWorkspaceSceneStore.ReadLatest()", self.window)
+        self.assertIn("ArchitecturalWorkspaceViewportRenderer.Render(", self.window)
         self.assertIn("WORKSPACE MODEL", self.xaml)
-        self.assertIn("NATIVE HOST REFERENCE", self.xaml)
+        self.assertNotIn("NATIVE HOST REFERENCE", self.xaml)
+        self.assertIn("Next3D owns the canonical architectural model", self.xaml)
 
     def test_workspace_renderer_never_routes_clicks_to_native_objects(self):
         start = self.window.index("private void RefreshWorkspaceStructuralViewport()")
