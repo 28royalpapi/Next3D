@@ -1248,6 +1248,7 @@ public partial class MainWindow : Window
     private string? _selectedNativeDocumentId;
     private bool _nativeViewportIsometric;
     private string _lastViewportRenderKey = string.Empty;
+    private string _lastArchitectureRenderProbe = string.Empty;
     private double _nativeViewportYawRadians = -Math.PI / 4.0;
     private double _nativeViewportPitchRadians = Math.PI / 4.0;
     private double _nativeViewportZoom = 1.0;
@@ -1423,6 +1424,40 @@ public partial class MainWindow : Window
 
     private void RefreshWorkspaceStructuralViewport()
     {
+        // Architectural projects take precedence in the standalone Next3D workspace.
+        // The structural scene fallback remains separate and is not mixed into
+        // architectural floor plans or elevations.
+        string architectureFingerprint = ArchitecturalWorkspaceSceneStore.GetLatestRevisionFingerprint();
+        if (!string.IsNullOrWhiteSpace(architectureFingerprint))
+        {
+            string architectureProbe = string.Join("|", architectureFingerprint,
+                _nativeViewportIsometric ? "iso" : "plan",
+                _nativeViewportYawRadians.ToString("0.0000", CultureInfo.InvariantCulture),
+                _nativeViewportPitchRadians.ToString("0.0000", CultureInfo.InvariantCulture),
+                _nativeViewportZoom.ToString("0.0000", CultureInfo.InvariantCulture),
+                _nativeViewportPanX.ToString("0.0", CultureInfo.InvariantCulture),
+                _nativeViewportPanY.ToString("0.0", CultureInfo.InvariantCulture),
+                NativeViewportSurface.ActualWidth.ToString("0.0", CultureInfo.InvariantCulture),
+                NativeViewportSurface.ActualHeight.ToString("0.0", CultureInfo.InvariantCulture));
+            if (string.Equals(_lastArchitectureRenderProbe, architectureProbe, StringComparison.Ordinal))
+                return;
+
+            using JsonDocument? architecturalProject = ArchitecturalWorkspaceSceneStore.ReadLatest();
+            if (architecturalProject is not null)
+            {
+                _lastViewportRenderKey = ArchitecturalWorkspaceViewportRenderer.Render(
+                    NativeViewportSurface, architecturalProject,
+                    _nativeViewportIsometric, _nativeViewportYawRadians, _nativeViewportPitchRadians,
+                    _nativeViewportZoom, _nativeViewportPanX, _nativeViewportPanY);
+                _lastArchitectureRenderProbe = architectureProbe;
+                return;
+            }
+        }
+        else
+        {
+            _lastArchitectureRenderProbe = string.Empty;
+        }
+
         using JsonDocument? sceneDocument = WorkspaceStructuralSceneStore.Read();
         if (sceneDocument is null)
         {
