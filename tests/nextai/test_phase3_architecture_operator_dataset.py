@@ -364,10 +364,15 @@ class ArchitectureSourceRegisterTests(unittest.TestCase):
         )
         self.assertEqual(
             candidate["visual_review"]["status"],
-            "ASSISTANT_PRELIMINARY_VISUAL_REVIEW_ONLY",
+            "ASSISTANT_PRELIMINARY_VISUAL_REVIEW_WITH_FINAL_RENDER_INSPECTION",
         )
         self.assertFalse(candidate["training_allowed"])
-        self.assertTrue(any("too sparse" in item for item in candidate["blockers"]))
+        self.assertTrue(
+            any("one building group" in item.lower() for item in candidate["blockers"])
+        )
+        self.assertTrue(
+            any("human approval" in item.lower() for item in candidate["blockers"])
+        )
 
 
 class ArchitectureTrainerModeTests(unittest.TestCase):
