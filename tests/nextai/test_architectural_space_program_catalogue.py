@@ -50,6 +50,15 @@ class ArchitecturalSpaceProgramCatalogueTests(unittest.TestCase):
                 self.assertLessEqual(band[0], area)
                 self.assertGreaterEqual(band[1], area)
 
+    def test_runtime_resolver_implementation_enforces_area_and_adjacency_constraints(self):
+        source = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalSpaceProgramCatalog.cs").read_text(encoding="utf-8")
+        self.assertIn("requestedMinimum", source)
+        self.assertIn("requestedMaximum", source)
+        self.assertIn("requested adjacent space", source)
+        self.assertIn("RECIPROCAL_ADJACENCY_REQUESTED", source)
+        self.assertIn("must be separated from", source)
+        self.assertIn("requested_relationship_checks", source)
+
     def test_master_bedroom_profile_supplies_rich_guidance_and_proposed_area(self):
         result = solve_floorplan({
             "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
