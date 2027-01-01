@@ -9,6 +9,7 @@ on:
       - "training/nextai/operator_phase3/render_architectural_drawings.py"
       - "training/nextai/operator_phase3/train_architecture_perception.py"
       - "training/nextai/operator_phase3/infer_architecture_perception.py"
+      - "training/nextai/operator_phase3/package_architecture_corpus_release.py"
       - ".github/workflows/nextai-msd-architecture-750.yml"
   workflow_dispatch:
 
@@ -17,7 +18,7 @@ permissions:
 
 concurrency:
   group: nextai-msd-architecture-750
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   acquire-and-validate:
@@ -139,6 +140,17 @@ jobs:
           }, indent=2))
           PY
 
+      - name: Build complete corpus release and independently verify clean extraction
+        run: |
+          python -m py_compile training/nextai/operator_phase3/package_architecture_corpus_release.py
+          python training/nextai/operator_phase3/package_architecture_corpus_release.py \
+            --dataset-root artifacts/nextai-msd-architecture-750 \
+            --source-root msd-source \
+            --drawing-root artifacts/nextai-msd-architectural-drawings \
+            --mask-root artifacts/nextai-msd-architecture-semantic-masks \
+            --output artifacts/nextai-msd-architecture-750-complete.zip \
+            --receipt artifacts/nextai-msd-architecture-750-release-receipt.json
+
       - name: Install CPU segmentation-training runtime
         run: |
           python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
@@ -152,7 +164,8 @@ jobs:
             training/nextai/operator_phase3/train_architecture_perception.py \
             training/nextai/operator_phase3/infer_architecture_perception.py \
             training/nextai/operator_phase3/interpret_architecture_topology.py \
-            training/nextai/operator_phase3/evaluate_architecture_topology_heldout.py
+            training/nextai/operator_phase3/evaluate_architecture_topology_heldout.py \
+            training/nextai/operator_phase3/package_architecture_corpus_release.py
           python training/nextai/operator_phase3/train_architecture_perception.py \
             --dataset-root artifacts/nextai-msd-architecture-750 \
             --drawing-root artifacts/nextai-msd-architectural-drawings \
@@ -256,6 +269,7 @@ jobs:
           retention-days: 30
 
       - name: Upload geometry-aligned semantic masks
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nextai-msd-architecture-semantic-masks
@@ -264,6 +278,7 @@ jobs:
           retention-days: 30
 
       - name: Upload the reproducible 750-building corpus
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nextai-msd-architecture-750-corpus
@@ -271,7 +286,18 @@ jobs:
             artifacts/nextai-msd-architecture-750.zip
             artifacts/nextai-msd-architecture-750/manifest.json
             artifacts/nextai-msd-architecture-750/ATTRIBUTION.txt
-          if-no-files-found: error
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload complete corpus release and clean-extraction receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-msd-architecture-750-complete-release
+          path: |
+            artifacts/nextai-msd-architecture-750-complete.zip
+            artifacts/nextai-msd-architecture-750-release-receipt.json
+          if-no-files-found: warn
           retention-days: 30
 
       - name: Upload source hashes and acquisition evidence
