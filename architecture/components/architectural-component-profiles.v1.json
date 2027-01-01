@@ -1,7 +1,7 @@
 {
   "schema_version": "nextai.architectural-component-profile-catalogue.v1",
   "catalogue_status": "draft_component_guideline_library",
-  "profile_count": 30,
+  "profile_count": 53,
   "numeric_review_status": "not_independently_reviewed",
   "policy": "Component profiles describe Next3D's own semantic architectural components and draft construction intent. They are not native commands for external CAD/BIM products. Numeric dimensions/thicknesses are non-statutory starting guidance unless a field is explicitly bound to a verified project rule. User-approved specifications override draft profile defaults. Structural member sizing, reinforcement, fire ratings, acoustic ratings and tested system performance are never inferred from these profiles.",
   "profiles": [
@@ -1847,6 +1847,1102 @@
       "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
       "export_semantics": [
         "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "king_bed",
+      "component_type": "furniture",
+      "label": "King bed",
+      "aliases": [
+        "king bed",
+        "king size bed"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Rectangular bed footprint including frame. Mattress orientation is defined by the long axis; access zones are clearance envelopes, not part of the furniture footprint.",
+      "default_width_mm": 1800,
+      "default_depth_mm": 2000,
+      "default_height_mm": 500,
+      "preferred_access_clearances_mm": {
+        "both_sides": 900,
+        "foot": 1000
+      },
+      "parameters": [
+        "footprint_geometry",
+        "headboard_edge",
+        "orientation_degrees",
+        "base_height_mm",
+        "mattress_size",
+        "storage_base_optional"
+      ],
+      "dependencies": [
+        "space_boundary",
+        "bedroom_profile"
+      ],
+      "quality_checks": [
+        "bed_fits_actual_room_boundary",
+        "bed_sides_accessible",
+        "foot_route_clear",
+        "door_and_wardrobe_swing_clear",
+        "window_not_blocked"
+      ],
+      "unresolved": [
+        "Confirm mattress/frame size and actual bed product dimensions. Clearances are draft design targets."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "queen_bed",
+      "component_type": "furniture",
+      "label": "Queen bed",
+      "aliases": [
+        "queen bed",
+        "queen size bed",
+        "double bed"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Rectangular queen bed footprint with explicit headboard and long axis.",
+      "default_width_mm": 1500,
+      "default_depth_mm": 2000,
+      "default_height_mm": 500,
+      "preferred_access_clearances_mm": {
+        "both_sides": 800,
+        "foot": 900
+      },
+      "parameters": [
+        "footprint_geometry",
+        "headboard_edge",
+        "orientation_degrees",
+        "base_height_mm",
+        "mattress_size"
+      ],
+      "dependencies": [
+        "space_boundary",
+        "bedroom_profile"
+      ],
+      "quality_checks": [
+        "bed_fits_room",
+        "side_access",
+        "foot_access",
+        "door_swing_clear",
+        "wardrobe_access_clear"
+      ],
+      "unresolved": [
+        "Confirm exact product dimensions and user-selected bed size."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "single_bed",
+      "component_type": "furniture",
+      "label": "Single bed",
+      "aliases": [
+        "single bed",
+        "twin bed",
+        "child bed"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "education"
+      ],
+      "geometry": "Rectangular single bed footprint; orientation and headboard edge are explicit.",
+      "default_width_mm": 900,
+      "default_depth_mm": 2000,
+      "default_height_mm": 450,
+      "preferred_access_clearances_mm": {
+        "access_side": 750,
+        "foot": 900
+      },
+      "parameters": [
+        "footprint_geometry",
+        "headboard_edge",
+        "orientation_degrees",
+        "base_height_mm"
+      ],
+      "dependencies": [
+        "space_boundary",
+        "bedroom_profile"
+      ],
+      "quality_checks": [
+        "bed_fits_room",
+        "usable_access_side",
+        "desk_and_wardrobe_fit",
+        "exit_route_clear"
+      ],
+      "unresolved": [
+        "Confirm product dimensions and bed-storage requirements."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "bedside_table",
+      "component_type": "furniture",
+      "label": "Bedside table",
+      "aliases": [
+        "nightstand",
+        "bedside cabinet"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Small rectangular storage footprint beside the bed, positioned without reducing required bed-side access.",
+      "default_width_mm": 500,
+      "default_depth_mm": 450,
+      "default_height_mm": 550,
+      "parameters": [
+        "footprint_geometry",
+        "drawer_opening_direction",
+        "power_requirement_optional"
+      ],
+      "dependencies": [
+        "bed_instance_id",
+        "bedroom_profile"
+      ],
+      "quality_checks": [
+        "table_adjacent_to_bed",
+        "drawer_clearance",
+        "bed_access_remains_clear"
+      ],
+      "unresolved": [
+        "Dimensions depend on the selected furniture product."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "wardrobe_straight",
+      "component_type": "furniture",
+      "label": "Straight wardrobe",
+      "aliases": [
+        "wardrobe",
+        "closet",
+        "built-in wardrobe"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Rectangular storage run against a wall. Door/drawer operating zone is a separate clearance envelope.",
+      "default_width_mm": 1800,
+      "default_depth_mm": 600,
+      "default_height_mm": 2400,
+      "preferred_access_clearances_mm": {
+        "operating_zone": 900
+      },
+      "parameters": [
+        "footprint_geometry",
+        "door_type",
+        "door_opening_direction",
+        "internal_storage_layout",
+        "built_in_or_freestanding"
+      ],
+      "dependencies": [
+        "bedroom_profile",
+        "host_wall_id_optional"
+      ],
+      "quality_checks": [
+        "wardrobe_fits_wall_run",
+        "door_opening_clear",
+        "bed_clearance",
+        "window_not_blocked",
+        "ceiling_height_compatible"
+      ],
+      "unresolved": [
+        "Confirm hinged/sliding doors, module width and storage requirements."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "dresser",
+      "component_type": "furniture",
+      "label": "Bedroom dresser",
+      "aliases": [
+        "dresser",
+        "chest of drawers",
+        "drawer chest"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Rectangular storage furniture with front drawer access zone.",
+      "default_width_mm": 1200,
+      "default_depth_mm": 500,
+      "default_height_mm": 900,
+      "preferred_access_clearances_mm": {
+        "drawer_access": 900
+      },
+      "parameters": [
+        "footprint_geometry",
+        "drawer_direction",
+        "mirror_optional"
+      ],
+      "dependencies": [
+        "bedroom_profile"
+      ],
+      "quality_checks": [
+        "drawer_access_clear",
+        "door_swing_clear",
+        "does_not_block_window"
+      ],
+      "unresolved": [
+        "Confirm product size and drawer extension."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "bedroom_desk",
+      "component_type": "furniture",
+      "label": "Bedroom/study desk",
+      "aliases": [
+        "desk",
+        "study desk",
+        "work desk"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "education"
+      ],
+      "geometry": "Rectangular desk top and support footprint with separate chair pull-back and seated working envelope.",
+      "default_width_mm": 1200,
+      "default_depth_mm": 600,
+      "default_height_mm": 750,
+      "preferred_access_clearances_mm": {
+        "chair_pullback": 1000
+      },
+      "parameters": [
+        "footprint_geometry",
+        "chair_position",
+        "power_and_data_points",
+        "task_light"
+      ],
+      "dependencies": [
+        "study_or_bedroom_profile"
+      ],
+      "quality_checks": [
+        "chair_pullback_clear",
+        "screen_glare_reviewed",
+        "power_and_data_accessible",
+        "storage_opening_clear"
+      ],
+      "unresolved": [
+        "Confirm desk, chair and equipment dimensions."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "sofa_three_seater",
+      "component_type": "furniture",
+      "label": "Three-seat sofa",
+      "aliases": [
+        "three seater sofa",
+        "3 seater sofa",
+        "main sofa"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Rectangular sofa footprint with rear clearance and front circulation/coffee-table relationship.",
+      "default_width_mm": 2200,
+      "default_depth_mm": 900,
+      "default_height_mm": 850,
+      "preferred_access_clearances_mm": {
+        "front_route": 900,
+        "rear_access": 750
+      },
+      "parameters": [
+        "footprint_geometry",
+        "orientation_degrees",
+        "seat_count",
+        "upholstery_specification_id"
+      ],
+      "dependencies": [
+        "living_room_profile",
+        "family_lounge_profile"
+      ],
+      "quality_checks": [
+        "seating_group_fits",
+        "main_route_does_not_cross_seating",
+        "coffee_table_clearance",
+        "view_and_glazing_clear"
+      ],
+      "unresolved": [
+        "Confirm selected sofa and actual seat capacity."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "sofa_two_seater",
+      "component_type": "furniture",
+      "label": "Two-seat sofa",
+      "aliases": [
+        "two seater sofa",
+        "2 seater sofa",
+        "loveseat"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Compact rectangular two-seat sofa footprint.",
+      "default_width_mm": 1700,
+      "default_depth_mm": 900,
+      "default_height_mm": 850,
+      "preferred_access_clearances_mm": {
+        "front_route": 900
+      },
+      "parameters": [
+        "footprint_geometry",
+        "orientation_degrees",
+        "seat_count"
+      ],
+      "dependencies": [
+        "living_room_profile"
+      ],
+      "quality_checks": [
+        "seating_group_fits",
+        "route_clear",
+        "coffee_table_relationship"
+      ],
+      "unresolved": [
+        "Confirm product dimensions."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "coffee_table",
+      "component_type": "furniture",
+      "label": "Coffee table",
+      "aliases": [
+        "coffee table",
+        "centre table"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Central living-room table footprint with edge clearance from surrounding sofas/chairs.",
+      "default_width_mm": 1200,
+      "default_depth_mm": 600,
+      "default_height_mm": 450,
+      "preferred_access_clearances_mm": {
+        "sofa_edge": 450
+      },
+      "parameters": [
+        "footprint_geometry",
+        "shape",
+        "height_mm"
+      ],
+      "dependencies": [
+        "living_room_profile",
+        "sofa_group"
+      ],
+      "quality_checks": [
+        "table_reachable_from_seating",
+        "walkway_clear",
+        "does_not_block_route"
+      ],
+      "unresolved": [
+        "Confirm furniture shape and dimensions."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "dining_table_six_seat",
+      "component_type": "furniture",
+      "label": "Six-seat dining table",
+      "aliases": [
+        "six seat dining table",
+        "6 seater dining table",
+        "dining table"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Dining table footprint with six chair positions and a separate chair pull-back/serving envelope.",
+      "default_width_mm": 1800,
+      "default_depth_mm": 900,
+      "default_height_mm": 750,
+      "preferred_access_clearances_mm": {
+        "chair_pullback": 900,
+        "serving_route": 1000
+      },
+      "parameters": [
+        "footprint_geometry",
+        "seat_count",
+        "chair_instance_ids",
+        "shape",
+        "orientation_degrees"
+      ],
+      "dependencies": [
+        "dining_room_profile",
+        "kitchen_service_route"
+      ],
+      "quality_checks": [
+        "seat_count_fits",
+        "chair_pullback_clear",
+        "serving_route_clear",
+        "door_swing_not_conflicted"
+      ],
+      "unresolved": [
+        "User occupancy and table product determine exact seat count/dimensions."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "dining_chair",
+      "component_type": "furniture",
+      "label": "Dining chair",
+      "aliases": [
+        "dining chair",
+        "side chair"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Chair footprint in both pulled-in and pulled-out states; chair movement envelope is distinct from its parked footprint.",
+      "default_width_mm": 450,
+      "default_depth_mm": 500,
+      "default_height_mm": 900,
+      "preferred_access_clearances_mm": {
+        "pullback": 900
+      },
+      "parameters": [
+        "parked_footprint_geometry",
+        "pulled_out_footprint_geometry",
+        "orientation_degrees"
+      ],
+      "dependencies": [
+        "dining_table_instance_id"
+      ],
+      "quality_checks": [
+        "chair_count_matches_table",
+        "chairs_do_not_overlap_when_occupied",
+        "pullback_envelope_clear"
+      ],
+      "unresolved": [
+        "Confirm chair dimensions and arrangement."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "kitchen_base_cabinet_run",
+      "component_type": "kitchen_fixture",
+      "label": "Kitchen base cabinet/worktop run",
+      "aliases": [
+        "kitchen cabinet run",
+        "base cabinet",
+        "kitchen worktop"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "A kitchen base cabinet/worktop run with explicit front working edge, cabinet depth and top elevation; appliance cut-outs are separate hosted objects.",
+      "default_width_mm": 2400,
+      "default_depth_mm": 600,
+      "default_height_mm": 900,
+      "preferred_access_clearances_mm": {
+        "main_work_aisle": 1100
+      },
+      "parameters": [
+        "run_path_or_footprint",
+        "module_widths",
+        "worktop_depth",
+        "finished_worktop_height",
+        "sink_or_hob_cutout_ids"
+      ],
+      "dependencies": [
+        "kitchen_profile",
+        "wall_host",
+        "water_and_power_services"
+      ],
+      "quality_checks": [
+        "run_fits_room",
+        "work_aisle_clear",
+        "appliance_cutouts_align",
+        "sink_and_hob_zones_separated",
+        "service_connections_present"
+      ],
+      "unresolved": [
+        "Confirm cabinet module, worktop and appliance dimensions."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "kitchen_wall_cabinet_run",
+      "component_type": "kitchen_fixture",
+      "label": "Kitchen wall cabinet run",
+      "aliases": [
+        "upper cabinets",
+        "wall cabinets",
+        "overhead kitchen cabinets"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Wall-mounted storage run with elevation, depth and mounting height relative to the worktop.",
+      "default_width_mm": 1800,
+      "default_depth_mm": 350,
+      "default_height_mm": 720,
+      "parameters": [
+        "host_wall_id",
+        "run_path",
+        "mounting_elevation_mm",
+        "module_widths",
+        "extractor_clearance"
+      ],
+      "dependencies": [
+        "kitchen_profile",
+        "base_cabinet_run",
+        "wall_assembly"
+      ],
+      "quality_checks": [
+        "mounting_wall_valid",
+        "head_clearance",
+        "extractor_and_window_clear",
+        "doors_can_open"
+      ],
+      "unresolved": [
+        "Confirm product modules, wall fixings and appliance clearances."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "refrigerator_freezer",
+      "component_type": "kitchen_fixture",
+      "label": "Refrigerator/freezer",
+      "aliases": [
+        "fridge",
+        "refrigerator",
+        "freezer"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Appliance footprint including front door swing/pull-out envelope and ventilation clearances.",
+      "default_width_mm": 700,
+      "default_depth_mm": 750,
+      "default_height_mm": 1900,
+      "preferred_access_clearances_mm": {
+        "door_swing": 900,
+        "ventilation": 50
+      },
+      "parameters": [
+        "footprint_geometry",
+        "door_hinge_side",
+        "door_swing_envelope",
+        "ventilation_clearance",
+        "power_point"
+      ],
+      "dependencies": [
+        "kitchen_profile",
+        "kitchen_work_sequence"
+      ],
+      "quality_checks": [
+        "door_opens_without_collision",
+        "ventilation_space",
+        "power_point_accessible",
+        "route_from_kitchen_entry_clear"
+      ],
+      "unresolved": [
+        "Use the selected appliance manufacturer's dimensions and ventilation requirements."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "kitchen_sink_unit",
+      "component_type": "kitchen_fixture",
+      "label": "Kitchen sink unit",
+      "aliases": [
+        "kitchen sink",
+        "sink base unit"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Sink bowl and cabinet/worktop footprint with tap reach, plumbing connections and clear work surface.",
+      "default_width_mm": 600,
+      "default_depth_mm": 600,
+      "default_height_mm": 900,
+      "parameters": [
+        "footprint_geometry",
+        "bowl_count",
+        "drainer_side",
+        "tap_location",
+        "water_and_waste_points"
+      ],
+      "dependencies": [
+        "kitchen_worktop",
+        "water_supply",
+        "waste_route"
+      ],
+      "quality_checks": [
+        "sink_cutout_matches_bowl",
+        "tap_access_clear",
+        "waste_and_supply_coordinated",
+        "adjacent_work_surface"
+      ],
+      "unresolved": [
+        "Confirm sink product and service positions."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "kitchen_hob_unit",
+      "component_type": "kitchen_fixture",
+      "label": "Cooking hob unit",
+      "aliases": [
+        "hob",
+        "cooktop",
+        "cooker hob"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Hob cut-out and appliance envelope in worktop, with heat clearance and extraction relationship.",
+      "default_width_mm": 600,
+      "default_depth_mm": 520,
+      "default_height_mm": 50,
+      "preferred_access_clearances_mm": {
+        "side_worktop_each_side": 300
+      },
+      "parameters": [
+        "cutout_geometry",
+        "fuel_or_power_type",
+        "extractor_position",
+        "heat_clearance",
+        "isolation_point"
+      ],
+      "dependencies": [
+        "kitchen_worktop",
+        "extract_ventilation",
+        "power_or_gas"
+      ],
+      "quality_checks": [
+        "cutout_matches_product",
+        "heat_clearance",
+        "extractor_aligned",
+        "isolation_accessible"
+      ],
+      "unresolved": [
+        "Product-specific cutout and clearance dimensions must be used."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "water_closet_pan",
+      "component_type": "sanitary_fixture",
+      "label": "Water closet pan",
+      "aliases": [
+        "wc",
+        "toilet",
+        "water closet"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "healthcare",
+        "office"
+      ],
+      "geometry": "Sanitary fixture footprint with pan, cistern or concealed frame, fixing zone and user approach envelope.",
+      "default_width_mm": 400,
+      "default_depth_mm": 700,
+      "default_height_mm": 800,
+      "preferred_access_clearances_mm": {
+        "front": 700,
+        "side": 200
+      },
+      "parameters": [
+        "footprint_geometry",
+        "outlet_type",
+        "cistern_system_id",
+        "flush_control_position",
+        "fixing_points"
+      ],
+      "dependencies": [
+        "bathroom_profile",
+        "soil_pipe_connection",
+        "water_supply"
+      ],
+      "quality_checks": [
+        "front_access_clear",
+        "side_clearance",
+        "outlet_and_soil_route_match",
+        "maintenance_access",
+        "waterproof_floor_interface"
+      ],
+      "unresolved": [
+        "Accessibility and fixture clearances require applicable user/occupancy rules and product data."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "wash_hand_basin",
+      "component_type": "sanitary_fixture",
+      "label": "Wash-hand basin/vanity",
+      "aliases": [
+        "wash hand basin",
+        "basin",
+        "vanity basin",
+        "bathroom basin"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "healthcare",
+        "office"
+      ],
+      "geometry": "Basin or vanity footprint with user approach zone, tap and waste positions and mirror relationship.",
+      "default_width_mm": 800,
+      "default_depth_mm": 500,
+      "default_height_mm": 850,
+      "preferred_access_clearances_mm": {
+        "front": 700
+      },
+      "parameters": [
+        "footprint_geometry",
+        "mounting_type",
+        "tap_location",
+        "waste_location",
+        "mirror_zone",
+        "storage_below"
+      ],
+      "dependencies": [
+        "bathroom_profile",
+        "water_supply",
+        "waste_route",
+        "wall_mounting_or_floor_support"
+      ],
+      "quality_checks": [
+        "user_approach_clear",
+        "door_swing_clear",
+        "tap_and_waste_coordinated",
+        "mirror_and_light_relationship"
+      ],
+      "unresolved": [
+        "Confirm basin product and accessible-use requirements."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "shower_enclosure",
+      "component_type": "sanitary_fixture",
+      "label": "Shower enclosure",
+      "aliases": [
+        "shower",
+        "shower cubicle",
+        "shower tray"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "healthcare"
+      ],
+      "geometry": "Shower tray/enclosure footprint with glass/door sweep, wet-zone boundary, drain point and waterproofing build-up.",
+      "default_width_mm": 900,
+      "default_depth_mm": 900,
+      "default_height_mm": 2100,
+      "parameters": [
+        "footprint_geometry",
+        "enclosure_door_sweep",
+        "drain_point",
+        "waterproofing_system_id",
+        "mixer_and_shower_head_positions"
+      ],
+      "dependencies": [
+        "bathroom_profile",
+        "wet_floor_build_up",
+        "hot_and_cold_water",
+        "waste_route"
+      ],
+      "quality_checks": [
+        "enclosure_fits_actual_bathroom",
+        "door_sweep_clear",
+        "falls_to_drain",
+        "waterproofing_continuous",
+        "ventilation_reviewed"
+      ],
+      "unresolved": [
+        "Confirm product, access needs, waterproofing and drainage system."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "bathtub",
+      "component_type": "sanitary_fixture",
+      "label": "Bath tub",
+      "aliases": [
+        "bathtub",
+        "bath"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Bath footprint with access side, tap/waste locations and service access envelope.",
+      "default_width_mm": 1700,
+      "default_depth_mm": 750,
+      "default_height_mm": 600,
+      "preferred_access_clearances_mm": {
+        "access_side": 700
+      },
+      "parameters": [
+        "footprint_geometry",
+        "tap_end",
+        "waste_position",
+        "panel_or_built_in_support",
+        "maintenance_access"
+      ],
+      "dependencies": [
+        "bathroom_profile",
+        "water_supply",
+        "waste_route",
+        "waterproofing"
+      ],
+      "quality_checks": [
+        "access_side_clear",
+        "tap_reachable",
+        "waste_and_overflow_connected",
+        "maintenance_access"
+      ],
+      "unresolved": [
+        "Confirm selected bath size and access arrangement."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "washing_machine",
+      "component_type": "laundry_fixture",
+      "label": "Washing machine",
+      "aliases": [
+        "washing machine",
+        "washer"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Appliance footprint with front door swing, hose connections, vibration/isolation and service access envelope.",
+      "default_width_mm": 600,
+      "default_depth_mm": 650,
+      "default_height_mm": 850,
+      "preferred_access_clearances_mm": {
+        "front": 900
+      },
+      "parameters": [
+        "footprint_geometry",
+        "door_type",
+        "water_supply_point",
+        "waste_point",
+        "power_point",
+        "service_clearance"
+      ],
+      "dependencies": [
+        "laundry_profile",
+        "water_supply",
+        "waste_route",
+        "electrical_supply"
+      ],
+      "quality_checks": [
+        "door_opens_clear",
+        "service_points_reachable",
+        "drainage_and_power_separated",
+        "ventilation_reviewed"
+      ],
+      "unresolved": [
+        "Use actual appliance product dimensions and connection requirements."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "laundry_sink",
+      "component_type": "laundry_fixture",
+      "label": "Laundry sink",
+      "aliases": [
+        "laundry basin",
+        "utility sink"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Utility basin footprint with tap, waste and working approach envelope.",
+      "default_width_mm": 600,
+      "default_depth_mm": 600,
+      "default_height_mm": 900,
+      "parameters": [
+        "footprint_geometry",
+        "bowl_type",
+        "tap_location",
+        "waste_route",
+        "storage_optional"
+      ],
+      "dependencies": [
+        "laundry_profile",
+        "water_supply",
+        "waste_route"
+      ],
+      "quality_checks": [
+        "approach_clear",
+        "plumbing_connected",
+        "washing_machine_door_clear"
+      ],
+      "unresolved": [
+        "Confirm selected sink and plumbing layout."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
       ]
     }
   ]
