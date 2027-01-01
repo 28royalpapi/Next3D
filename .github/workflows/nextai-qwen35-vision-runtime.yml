@@ -63,6 +63,7 @@ jobs:
           python -m py_compile \
             training/nextai/operator_phase3/verify_qwen35_vision_runtime.py \
             training/nextai/operator_phase3/evaluate_written_brief_to_plan.py \
+            training/nextai/operator_phase3/quantize_qwen35_phase2_adapter_int4.py \
             adapters/universal-host/design_intake.py \
             adapters/universal-host/floorplan_contract.py
       - name: Run 20 actual written-brief to architectural-plan cases
