@@ -71,11 +71,12 @@ def main() -> int:
             "python": platform.python_version(),
             "torch": torch.__version__,
             "device": "cpu",
+            "torchao": "0.17.0 (pinned; verified at runtime)",
         },
         "phase2_adapter": {"hashes_verified": False, "files": {}},
         "quantization": {
             "backend": "TorchAO",
-            "scheme": "INT4 weight-only, group_size=128, CPU PLAIN_INT32 packing",
+            "scheme": "CPU A16W4 INT4 weight-only, tinygemm, group_size=128",
             "status": "NOT_RUN",
         },
         "reload_and_image_inference": {"status": "NOT_RUN"},
