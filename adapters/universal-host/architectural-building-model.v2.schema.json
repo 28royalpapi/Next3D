@@ -349,6 +349,51 @@
               }
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "degree",
+            "control_points_mm",
+            "knots"
+          ],
+          "properties": {
+            "kind": {
+              "const": "nurbs"
+            },
+            "degree": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 15
+            },
+            "control_points_mm": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 10000,
+              "items": {
+                "$ref": "#/$defs/point2"
+              }
+            },
+            "knots": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 10030,
+              "items": {
+                "type": "number"
+              }
+            },
+            "weights": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 10000,
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
         }
       ]
     },
