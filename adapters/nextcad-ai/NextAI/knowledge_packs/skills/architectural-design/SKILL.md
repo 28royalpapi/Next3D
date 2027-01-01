@@ -15,7 +15,7 @@ Hard mandatory requirements are checked before quality optimisation. Unresolved 
 
 ## Semantic building model v2 contract
 
-For irregular/curved spaces, retrieve `nextai.architectural_building_model_v2_contract`. The v2 schema supports polygon/multipolygon components, holes, line/arc/cubic-Bezier/rational-NURBS boundaries, coordinate frames and multiple grid systems. Its host-neutral Python validator currently runs in repository/CI, not as an MCP runtime tool. Its native v2 compiler is not yet complete or accepted. Do not submit v2 data to `nextai.request_building_model` or `nextai.request_floor_plan`; keep unsupported native operations review-only.
+For irregular/curved spaces, retrieve `nextai.architectural_building_model_v2_contract`. The v2 schema supports polygon/multipolygon components, holes, line/arc/cubic-Bezier/rational-NURBS boundaries, coordinate frames and multiple grid systems. The read-only MCP tool `nextai.validate_architectural_building_model_v2` runs deterministic geometry/semantic checks; the Python implementation remains an independent CI validator. A geometry PASS is not regulatory or architectural-quality approval. Its native v2 compiler is not yet complete or accepted. Do not submit v2 data to `nextai.request_building_model` or `nextai.request_floor_plan`; keep unsupported native operations review-only.
 
 ## General geometry is not limited to room rectangles
 
