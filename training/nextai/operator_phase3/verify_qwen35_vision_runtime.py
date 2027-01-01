@@ -15,6 +15,11 @@ from pathlib import Path
 
 import torch
 from PIL import Image, ImageOps
+
+from architecture_vision_output import (
+    ARCHITECTURE_VISION_PROMPT,
+    validate_architecture_vision_response,
+)
 import transformers
 from huggingface_hub import snapshot_download
 from transformers import AutoModelForImageTextToText, AutoProcessor
@@ -150,10 +155,7 @@ def main() -> int:
             {
                 "type": "text",
                 "text": (
-                    "Inspect the attached architectural floor plan. Return ONLY compact JSON, no Markdown or prose. "
-                    'Use exactly these five keys with boolean or null values: {"walls":true,"rooms":true,"doors":true,"windows":true,"staircase_areas":null}. '
-                    "Use true only when clearly visible, false only when confidently absent, and null when uncertain. "
-                    "Do not infer detailed stair flights, risers, landings, dimensions or host-wall identities."
+                    ARCHITECTURE_VISION_PROMPT
                 ),
             },
         ],
@@ -241,18 +243,10 @@ def main() -> int:
     )[0].strip()
     if len(generated) < 3:
         raise RuntimeError("Image-conditioned model returned an empty or trivial response.")
-    decoder = json.JSONDecoder()
-    structured = None
-    for match in re.finditer(r"\{", generated):
-        try:
-            candidate, _end = decoder.raw_decode(generated[match.start():])
-        except json.JSONDecodeError:
-            continue
-        if isinstance(candidate, dict):
-            structured = candidate
-            break
-    if not isinstance(structured, dict):
-        raise RuntimeError("Image-conditioned model did not return a complete JSON object: " + generated[:500])
+    try:
+        structured, architecture_vision_evidence = validate_architecture_vision_response(generated)
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from exc
 
     receipt = {
         "schema_version": "nextai.phase3.qwen35-vision-runtime-receipt.v1",
@@ -287,6 +281,7 @@ def main() -> int:
         "generated_text": generated,
         "generated_json": structured,
         "generated_json_valid": True,
+        "architecture_vision_evidence": architecture_vision_evidence,
         "elapsed_seconds": round(time.time() - started, 3),
         "forward_backward": {
             "status": "PASS",
