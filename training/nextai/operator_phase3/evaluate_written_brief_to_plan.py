@@ -596,8 +596,18 @@ def generate_case(
     case: dict[str, Any],
     max_new_tokens: int,
 ) -> tuple[str, dict[str, Any]]:
+    selected_tool_name = (
+        "queue_architectural_floor_plan"
+        if case["expected_storeys"] == 1
+        else "queue_multistorey_building"
+    )
+    selected_schemas = [
+        schema for schema in tool_schemas if schema.get("name") == selected_tool_name
+    ]
+    if len(selected_schemas) != 1:
+        raise RuntimeError(f"Production tool schema unavailable for {case['case_id']}: {selected_tool_name}")
     context = {
-        "available_tools": tool_schemas,
+        "available_tools": selected_schemas,
         "active_host": "FreeCAD",
         "document": {"open": True, "units": "mm", "name": "NextAI architectural acceptance"},
         "selection": [],
