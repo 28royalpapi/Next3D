@@ -33,41 +33,43 @@ This mode does **not** start, load or require the bundled local model. The deskt
 
 Without the argument, the desktop starts the local NextAI model and uses the local reasoning assistant. Both modes retain the same native host connectors and local approval boundary. External reasoning requires network access to its provider; the local execution bridge itself does not need a public NextAI endpoint.
 
-## Shared workspace viewport and host selection
+## Standalone workspace scene and optional native-host reference
 
-The dark workspace now reads a versioned local geometry snapshot from
-`%LOCALAPPDATA%\NextAI\handoff\geometry\<host>.json`. AutoCAD, Revit, FreeCAD and
-BIMCraft publish snapshots from their own live document APIs/MCP query surface.
-Each record carries the exact native object ID plus the host version, session,
-document, capture time, coordinate space, units and supported geometry or a
-clearly marked bounding-box proxy. Unknown scale or geometry is not invented.
+The black viewport opens in **WORKSPACE MODEL** mode. This view is independent
+of AutoCAD, Revit, FreeCAD and BIMCraft and does not require a native host to
+exist or remain connected. Its local structural draft scene is stored at
+`%LOCALAPPDATA%\NextAI\handoff\workspace\structural-scene.json`.
 
-The WPF canvas renders a fit-to-view XY plan or an axonometric projection
-of supported native polylines, circles, insertion points, bounding-box
-proxies, and bounded tessellated solid wireframes published by Revit and
-FreeCAD. Mesh snapshots preserve the native object ID and are capped at
-50,000 vertices / 100,000 triangles per object; the tessellation is display
-data, not editable native topology. AutoCAD and BIMCraft solid objects may
-still appear as bounding-box proxies where their current snapshot adapters do
-not publish face meshes. It retains each host-native object ID and scopes selection to the
-exact host version, session and document. Clicking AutoCAD/Revit/FreeCAD
-geometry routes a native selection call to the actual application
-(AutoCAD handle, Revit ElementId, FreeCAD object name or BIMCraft desktop
-element ID). For BIMCraft, NextAI first resolves the exact ID with
-`select_by_id`, then calls the connected desktop's `desktop_show` operation
-to open/navigate to the element and select it in the real BIMCraft UI. It
-verifies the returned `desktop_context.selection` and `active_view` before
-reporting success. This requires the project to be open through BIMCraft's
-desktop-connected MCP (`bimcraft-cli mcp --connect`) and the user to enable
-**File → Settings → Agents → Let agents move my view**; BIMCraft keeps that
-permission off by default and refuses view movement while the user is drawing,
-dragging or sketching. Actual model edits still use live typed tool schemas,
-Windows approval and host-produced receipts.
+The MCP tool `nextai.publish_workspace_structural_scene` first re-runs
+Next3D's source/document/code-basis/candidate validation and only publishes
+when the existing structural drawing-intent gate returns
+`workspace_structural_drawing_intent_prepared`. Publication atomically stores
+the validated member facts, source hashes and explicit 3D reinforcement
+centre-lines in millimetres. The separate `nextai.workspace_structural_scene_status`
+and `nextai.clear_workspace_structural_scene` tools inspect or clear that
+local draft. A candidate blocked by the current verified-method-pack gate
+cannot be published.
 
-This is a read-only native-geometry projection, not a re-parented AutoCAD,
-Revit or FreeCAD window. It now renders tessellated solid wireframes for
-Revit and FreeCAD, but does not yet provide shaded solid faces, hidden-line
-removal, perspective camera control, snapping or direct drag-to-edit.
+The workspace preview renders only centre-lines whose 3D coordinates are
+explicitly supplied and validated. It does not invent member placements from
+grid labels, spans, sections or level names. Where no spatial bar geometry is
+present, the UI says so rather than drawing guessed structural members. This
+is a review preview, not a numerical solver, independent engineering
+verification, approved design or construction drawing. It remains marked
+**DRAFT — NOT FOR CONSTRUCTION**, and it never creates native host objects.
+
+Switch to **NATIVE HOST REFERENCE** to inspect the separate read-only live
+geometry snapshot from
+`%LOCALAPPDATA%\NextAI\handoff\geometry\<host>.json`. AutoCAD, Revit,
+FreeCAD and BIMCraft publish these snapshots from their own live document
+APIs/MCP query surface. Each record carries the exact native object ID plus
+host version, session, document, capture time, coordinate space, units and
+supported geometry or a clearly marked bounding-box proxy. Unknown scale or
+geometry is not invented.
+
+The WPF native-reference canvas renders supported native polylines, circles,
+insertion points, bounds proxies and tessellated solid wireframes published by
+Revit and FreeCAD.
 
 ## Interchangeable reasoning providers
 

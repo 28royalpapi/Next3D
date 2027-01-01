@@ -763,6 +763,40 @@ internal static class Program
             },
             new
             {
+                name = "nextai.workspace_structural_scene_status",
+                title = "Inspect the saved standalone structural draft scene",
+                description = "Read the locally persisted NextAI workspace structural scene and report its member/bar-path counts and draft-only status. This scene is independent of AutoCAD, Revit, FreeCAD and BIMCraft; it does not read or modify a native document.",
+                inputSchema = new { type = "object", properties = new { }, additionalProperties = false },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.publish_workspace_structural_scene",
+                title = "Publish a validated structural drawing intent to the standalone workspace",
+                description = "Re-run Next3D structural brief/candidate validation, then atomically persist the resulting workspace-only draft scene for the black standalone viewport. The scene stores source hashes, structural member facts and explicit 3D millimetre reinforcement centre-lines. It does not calculate a design, certify a result, approve construction, create native CAD/BIM objects or queue any action in AutoCAD, Revit, FreeCAD or BIMCraft. Publication remains blocked whenever candidate validation or the verified method-pack gate fails.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        design_brief_json = new { type = "string", minLength = 2, maxLength = 65536 },
+                        candidate_json = new { type = "string", minLength = 2, maxLength = 65536 }
+                    },
+                    required = new[] { "design_brief_json", "candidate_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.clear_workspace_structural_scene",
+                title = "Clear the saved standalone structural draft scene",
+                description = "Remove the locally persisted workspace structural draft scene. This does not touch any native CAD/BIM document, model or file.",
+                inputSchema = new { type = "object", properties = new { }, additionalProperties = false },
+                annotations = new { readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.validate_structural_design_brief",
                 title = "Check a structural design brief before external reasoning",
                 description = "Read-only validation of the actual host/document snapshot, native levels, building type, measured footprint/spans, structural system, selected code/edition, loads, materials, external provider/model and explicit data-sharing consent. Foundation/retaining scopes require engineer-reviewed soil-report inputs with source hash, page, unit and test-method provenance. Does not call a cloud model or mutate the native project.",
@@ -887,10 +921,35 @@ internal static class Program
             "nextai.validate_structural_design_brief" => StructuralDesignContract.ValidateDesignBrief(GetRequiredString(arguments, "design_brief_json")),
             "nextai.validate_structural_calculation_candidate" => StructuralDesignContract.ValidateCalculationCandidate(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),
             "nextai.prepare_structural_drawing_intent" => StructuralDesignContract.PrepareWorkspaceDrawingIntent(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),
+            "nextai.workspace_structural_scene_status" => WorkspaceStructuralSceneStore.Status(),
+            "nextai.publish_workspace_structural_scene" => PublishWorkspaceStructuralScene(arguments),
+            "nextai.clear_workspace_structural_scene" => new { status = WorkspaceStructuralSceneStore.Clear() ? "workspace_structural_scene_cleared" : "no_workspace_structural_scene", native_mutation_permitted = false },
             "nextai.build_structural_sheet_register" => StructuralDesignContract.BuildSheetRegister(GetRequiredString(arguments, "design_brief_json")),
             "nextai.build_4d_construction_schedule" => StructuralDesignContract.Build4DSchedule(GetRequiredString(arguments, "schedule_json")),
             _ => CallDiscoveredNativeTool(name, arguments)
         };
+    }
+
+    private static object PublishWorkspaceStructuralScene(JsonElement arguments)
+    {
+        string briefJson = GetRequiredString(arguments, "design_brief_json");
+        string candidateJson = GetRequiredString(arguments, "candidate_json");
+        object drawingIntent = StructuralDesignContract.PrepareWorkspaceDrawingIntent(briefJson, candidateJson);
+        string drawingIntentJson = JsonSerializer.Serialize(drawingIntent);
+        using JsonDocument prepared = JsonDocument.Parse(drawingIntentJson);
+        if (!prepared.RootElement.TryGetProperty("status", out JsonElement status) ||
+            status.GetString() != "workspace_structural_drawing_intent_prepared")
+        {
+            return new
+            {
+                status = "blocked",
+                workspace_scene_published = false,
+                structural_drawing_intent = prepared.RootElement.Clone(),
+                native_mutation_permitted = false,
+                gpu_or_external_submission_performed = false
+            };
+        }
+        return WorkspaceStructuralSceneStore.Publish(drawingIntentJson);
     }
 
     private sealed record NativeToolInfo(

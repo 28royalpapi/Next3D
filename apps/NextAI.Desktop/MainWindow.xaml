@@ -127,6 +127,20 @@
              MouseMove="NativeViewportSurface_MouseMove"
              MouseWheel="NativeViewportSurface_MouseWheel"
              LostMouseCapture="NativeViewportSurface_LostMouseCapture"/>
+     <ComboBox x:Name="ViewportSourceSelector" Width="190" Height="30"
+               HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,10,0,0"
+               SelectedIndex="0" SelectionChanged="ViewportSourceSelector_SelectionChanged"
+               ToolTip="Workspace model is standalone. Native host reference is a separate read-only view.">
+      <ComboBoxItem Content="WORKSPACE MODEL" Tag="workspace"/>
+      <ComboBoxItem Content="NATIVE HOST REFERENCE" Tag="native"/>
+     </ComboBox>
+     <Button x:Name="ClearWorkspaceSceneButton" Content="CLEAR DRAFT"
+             HorizontalAlignment="Right" VerticalAlignment="Top"
+             Margin="0,10,190,0" Padding="10,5"
+             Background="#142231" Foreground="#D7E4EF"
+             BorderBrush="#35516A" BorderThickness="1"
+             Click="ClearWorkspaceScene_Click"
+             ToolTip="Clear only the saved standalone workspace structural draft; native host files are untouched."/>
      <Button x:Name="NativeViewportFitButton" Content="FIT / RESET"
              HorizontalAlignment="Right" VerticalAlignment="Top"
              Margin="0,10,100,0" Padding="10,5"
@@ -162,6 +176,6 @@
 
   <TextBlock Grid.Row="3" Margin="4,9,4,0" TextWrapping="Wrap" FontSize="9"
              Foreground="#687D8F"
-             Text="Structural design stays in the NextAI workspace • Architecture operations use approved native-host tools • The black viewport is still a shell; live host-view embedding remains an open integration gate."/>
+             Text="NextAI owns the standalone workspace model • Structural drafts stay in this workspace • The four native applications are separate architecture-only integrations and optional read-only context."/>
  </Grid>
 </Window>

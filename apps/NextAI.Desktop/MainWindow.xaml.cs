@@ -1399,10 +1399,222 @@ public partial class MainWindow : Window
         return new Point(horizontal, depth * cosPitch - z * sinPitch);
     }
 
+    private bool IsWorkspaceSceneSelected()
+    {
+        return string.Equals(
+            (ViewportSourceSelector.SelectedItem as ComboBoxItem)?.Tag?.ToString(),
+            "workspace",
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void ViewportSourceSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        _lastViewportRenderKey = string.Empty;
+        if (IsLoaded) RefreshNativeViewport();
+    }
+
+    private void ClearWorkspaceScene_Click(object sender, RoutedEventArgs e)
+    {
+        bool cleared = WorkspaceStructuralSceneStore.Clear();
+        _lastViewportRenderKey = string.Empty;
+        RefreshNativeViewport();
+        HostState.Text = cleared ? "Workspace structural draft cleared" : "No saved workspace structural draft";
+    }
+
+    private void RefreshWorkspaceStructuralViewport()
+    {
+        using JsonDocument? sceneDocument = WorkspaceStructuralSceneStore.Read();
+        if (sceneDocument is null)
+        {
+            const string emptyKey = "workspace-scene:empty";
+            if (_lastViewportRenderKey == emptyKey) return;
+            NativeViewportSurface.Children.Clear();
+            NativeViewportSurface.Children.Add(new TextBlock
+            {
+                Text = "NEXT3D  ·  STANDALONE WORKSPACE\n\n" +
+                    "This model space is independent of AutoCAD, Revit, FreeCAD and BIMCraft.\n\n" +
+                    "Describe the building or engineering task in NextAI Chat. A validated structural draft can be published here after its source, code-basis and candidate checks pass.\n\n" +
+                    "No structural scene is currently saved. NextAI will not invent member positions or reinforcement geometry that the project evidence does not provide.",
+                Foreground = new SolidColorBrush(Color.FromRgb(145, 165, 183)),
+                FontSize = 13,
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = Math.Max(300, NativeViewportSurface.ActualWidth - 96),
+                Margin = new Thickness(30, 72, 30, 30)
+            });
+            var emptyFooter = new TextBlock
+            {
+                Text = "WORKSPACE MODEL  ·  NO SAVED STRUCTURAL DRAFT  ·  NATIVE HOSTS NOT REQUIRED",
+                Foreground = new SolidColorBrush(Color.FromRgb(110, 132, 150)),
+                FontSize = 9
+            };
+            Canvas.SetLeft(emptyFooter, 12);
+            Canvas.SetBottom(emptyFooter, 12);
+            NativeViewportSurface.Children.Add(emptyFooter);
+            _lastViewportRenderKey = emptyKey;
+            return;
+        }
+
+        JsonElement root = sceneDocument.RootElement;
+        string sceneId = ReadSnapshotString(root, "scene_id");
+        string publishedAt = ReadSnapshotString(root, "published_at_utc");
+        string renderKey = string.Join("|", "workspace", sceneId, publishedAt,
+            _nativeViewportIsometric ? "iso" : "plan",
+            _nativeViewportYawRadians.ToString("0.0000", CultureInfo.InvariantCulture),
+            _nativeViewportPitchRadians.ToString("0.0000", CultureInfo.InvariantCulture),
+            _nativeViewportZoom.ToString("0.0000", CultureInfo.InvariantCulture),
+            _nativeViewportPanX.ToString("0.0", CultureInfo.InvariantCulture),
+            _nativeViewportPanY.ToString("0.0", CultureInfo.InvariantCulture),
+            NativeViewportSurface.ActualWidth.ToString("0.0", CultureInfo.InvariantCulture),
+            NativeViewportSurface.ActualHeight.ToString("0.0", CultureInfo.InvariantCulture));
+        if (string.Equals(_lastViewportRenderKey, renderKey, StringComparison.Ordinal))
+            return;
+
+        NativeViewportSurface.Children.Clear();
+        int memberCount = root.TryGetProperty("structural_members", out JsonElement members) &&
+            members.ValueKind == JsonValueKind.Array ? members.GetArrayLength() : 0;
+        var memberLevels = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (members.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement member in members.EnumerateArray())
+            {
+                string memberId = ReadSnapshotString(member, "member_id");
+                if (memberId.Length > 0)
+                    memberLevels[memberId] = ReadSnapshotString(member, "level_id");
+            }
+        }
+
+        var barPaths = new List<(string BarId, string MemberId, string Mark, string Face, string LevelId, List<ViewportPoint> Points)>();
+        if (root.TryGetProperty("reinforcement_bar_paths", out JsonElement bars) &&
+            bars.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement bar in bars.EnumerateArray())
+            {
+                if (barPaths.Count >= 20000) break;
+                string barId = ReadSnapshotString(bar, "bar_id");
+                string memberId = ReadSnapshotString(bar, "member_id");
+                string mark = ReadSnapshotString(bar, "bar_mark");
+                string face = ReadSnapshotString(bar, "face");
+                if (barId.Length == 0 || !memberLevels.TryGetValue(memberId, out string? levelId) ||
+                    !bar.TryGetProperty("shape", out JsonElement shape) ||
+                    !shape.TryGetProperty("vertices", out JsonElement vertices) ||
+                    vertices.ValueKind != JsonValueKind.Array || vertices.GetArrayLength() < 2)
+                    continue;
+
+                var points = new List<ViewportPoint>(vertices.GetArrayLength());
+                foreach (JsonElement rawVertex in vertices.EnumerateArray())
+                {
+                    if (!TryReadViewportPoint(rawVertex, out ViewportPoint point))
+                    {
+                        points.Clear();
+                        break;
+                    }
+                    points.Add(point);
+                }
+                if (points.Count >= 2)
+                    barPaths.Add((barId, memberId, mark, face, levelId, points));
+            }
+        }
+
+        var allProjected = new List<Point>();
+        foreach (var bar in barPaths)
+            foreach (ViewportPoint point in bar.Points)
+                allProjected.Add(ProjectViewportPoint(point, 1.0));
+
+        if (allProjected.Count == 0)
+        {
+            NativeViewportSurface.Children.Add(new TextBlock
+            {
+                Text = "STRUCTURAL DRAFT STORED  ·  " + memberCount.ToString(CultureInfo.InvariantCulture) +
+                    " MEMBERS\n\n" +
+                    "No explicit 3D reinforcement centre-lines are available to render in this scene.\n\n" +
+                    "Member design attributes are retained, but the workspace will not create a spatial position, beam span, column grid coordinate or bar path by assumption. Supply source-bound geometry before a visual member can be drawn.",
+                Foreground = new SolidColorBrush(Color.FromRgb(145, 165, 183)),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = Math.Max(300, NativeViewportSurface.ActualWidth - 96),
+                Margin = new Thickness(30, 72, 30, 30)
+            });
+        }
+        else
+        {
+            double minX = allProjected.Min(point => point.X);
+            double minY = allProjected.Min(point => point.Y);
+            double maxX = allProjected.Max(point => point.X);
+            double maxY = allProjected.Max(point => point.Y);
+            double width = NativeViewportSurface.ActualWidth;
+            double height = NativeViewportSurface.ActualHeight;
+            const double padding = 48;
+            double rangeX = Math.Max(1, maxX - minX);
+            double rangeY = Math.Max(1, maxY - minY);
+            double fitScale = Math.Min((width - padding * 2) / rangeX, (height - padding * 2) / rangeY);
+            double scale = fitScale * _nativeViewportZoom;
+            double drawnWidth = rangeX * scale;
+            double drawnHeight = rangeY * scale;
+            double offsetX = (width - drawnWidth) / 2.0 + _nativeViewportPanX;
+            double offsetY = (height - drawnHeight) / 2.0 - _nativeViewportPanY;
+
+            Point ToCanvas(ViewportPoint point)
+            {
+                Point projected = ProjectViewportPoint(point, 1.0);
+                return new Point(
+                    offsetX + (projected.X - minX) * scale,
+                    height - offsetY - (projected.Y - minY) * scale);
+            }
+
+            foreach (var bar in barPaths)
+            {
+                var polyline = new System.Windows.Shapes.Polyline
+                {
+                    Points = new PointCollection(bar.Points.Select(ToCanvas)),
+                    Stroke = Brushes.LightSkyBlue,
+                    StrokeThickness = 1.8,
+                    Fill = Brushes.Transparent,
+                    IsHitTestVisible = false,
+                    ToolTip = bar.Mark + " · " + bar.Face + " · " + bar.MemberId +
+                        " · " + bar.LevelId + " · 3D centre-line (mm)"
+                };
+                NativeViewportSurface.Children.Add(polyline);
+            }
+        }
+
+        var title = new TextBlock
+        {
+            Text = "NEXT3D WORKSPACE  ·  " +
+                memberCount.ToString(CultureInfo.InvariantCulture) + " STRUCTURAL MEMBERS  ·  " +
+                barPaths.Count.ToString(CultureInfo.InvariantCulture) + " REINFORCEMENT CENTRE-LINES  ·  " +
+                (_nativeViewportIsometric ? "AXONOMETRIC 3D PROJECTION" : "PLAN XY PROJECTION"),
+            Foreground = new SolidColorBrush(Color.FromRgb(150, 174, 193)),
+            FontSize = 10,
+            Background = new SolidColorBrush(Color.FromArgb(210, 8, 15, 23)),
+            Padding = new Thickness(8, 5, 8, 5)
+        };
+        Canvas.SetLeft(title, 10);
+        Canvas.SetTop(title, 48);
+        NativeViewportSurface.Children.Add(title);
+
+        var disclaimer = new TextBlock
+        {
+            Text = "DRAFT PREVIEW  ·  NOT AN ENGINEERING VERIFICATION  ·  NOT FOR CONSTRUCTION  ·  NO NATIVE HOST MUTATION",
+            Foreground = Brushes.WhiteSmoke,
+            FontSize = 9,
+            Background = new SolidColorBrush(Color.FromArgb(225, 85, 38, 20)),
+            Padding = new Thickness(8, 5, 8, 5)
+        };
+        Canvas.SetLeft(disclaimer, 10);
+        Canvas.SetBottom(disclaimer, 10);
+        NativeViewportSurface.Children.Add(disclaimer);
+        _lastViewportRenderKey = renderKey;
+    }
+
     private void RefreshNativeViewport()
     {
         if (!IsLoaded || NativeViewportSurface.ActualWidth < 100 || NativeViewportSurface.ActualHeight < 100)
             return;
+        if (IsWorkspaceSceneSelected())
+        {
+            RefreshWorkspaceStructuralViewport();
+            return;
+        }
 
         string hostId = SelectedHostId();
         using JsonDocument? snapshot = NativeGeometrySnapshotStore.Read(hostId, maxAgeSeconds: 12);
