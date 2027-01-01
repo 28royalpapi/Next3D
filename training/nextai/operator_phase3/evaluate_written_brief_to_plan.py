@@ -798,6 +798,8 @@ def generate_case(
     case: dict[str, Any],
     max_new_tokens: int,
 ) -> tuple[str, dict[str, Any]]:
+    import torch
+
     selected_tool_name = (
         "queue_architectural_floor_plan"
         if case["expected_storeys"] == 1
