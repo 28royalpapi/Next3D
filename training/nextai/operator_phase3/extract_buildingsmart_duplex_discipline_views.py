@@ -91,7 +91,9 @@ def select_products_by_type(products, type_index, allowed_types):
     return selected, dict(sorted(counts.items()))
 
 
-ARCHITECTURE_MARKER_TYPES = {"IfcDoor": "D", "IfcWindow": "W", "IfcStair": "S"}
+ARCHITECTURE_MARKER_TYPES = {
+    "IfcDoor": "D", "IfcWindow": "W", "IfcStair": "S", "IfcStairFlight": "S",
+}
 ARCHITECTURE_MARKER_SYMBOLS = {"IfcDoor": "s", "IfcWindow": "o", "IfcStair": "^"}
 
 
@@ -153,13 +155,27 @@ def format_space_extent_label(label):
     }
 
 
-def extract_architecture_markers(ifcopenshell, products):
-    """Locate doors, windows and stairs from their own IFC tessellated geometry."""
+def extract_architecture_markers(ifcopenshell, model, products):
+    """Locate openings/stair flights, following IFC stair aggregation rather than parent placeholders."""
+    products_by_id = {int(item.id()): item for item in products}
+    stair_ids = {
+        product_id for product_id, product in products_by_id.items()
+        if product.is_a() == "IfcStair"
+    }
+    # IFC2X3 stairs are often aggregate containers with no own representation.
+    # Their IfcStairFlight children carry the actual tread/riser geometry.
+    for relation in model.by_type("IfcRelAggregates"):
+        parent = getattr(relation, "RelatingObject", None)
+        if parent is None or int(parent.id()) not in stair_ids:
+            continue
+        for child in list(getattr(relation, "RelatedObjects", None) or []):
+            if child.is_a() == "IfcStairFlight":
+                products_by_id[int(child.id())] = child
     settings = ifcopenshell.geom.settings()
     settings.set(settings.USE_WORLD_COORDS, True)
     settings.set(settings.CONVERT_BACK_UNITS, False)
     selected = []
-    for product in products:
+    for product in products_by_id.values():
         try:
             type_name = product.is_a()
         except Exception:
@@ -449,7 +465,7 @@ def extract(output_dir: Path) -> dict:
         )
         segments = detail["segments"]
         markers, marker_skipped = extract_architecture_markers(
-            ifcopenshell, entry["products"]
+            ifcopenshell, architecture, entry["products"]
         )
         architecture_segments[level_name] = segments
         png = output_dir / f"architecture-{level_name.lower().replace(' ', '-')}.png"

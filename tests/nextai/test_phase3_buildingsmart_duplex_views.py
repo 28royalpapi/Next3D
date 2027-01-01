@@ -55,8 +55,57 @@ class BuildingSmartDuplexDisciplineViewTests(unittest.TestCase):
     def test_marker_types_are_limited_to_door_window_and_stair(self):
         self.assertEqual(
             VIEWS.ARCHITECTURE_MARKER_TYPES,
-            {"IfcDoor": "D", "IfcWindow": "W", "IfcStair": "S"},
+            {"IfcDoor": "D", "IfcWindow": "W", "IfcStair": "S", "IfcStairFlight": "S"},
         )
+
+    def test_stair_flight_is_resolved_from_ifc_aggregate_parent(self):
+        class Item:
+            def __init__(self, step_id, ifc_type):
+                self.step_id, self.ifc_type = step_id, ifc_type
+            def id(self):
+                return self.step_id
+            def is_a(self):
+                return self.ifc_type
+
+        stair = Item(100, "IfcStair")
+        flight = Item(101, "IfcStairFlight")
+        class Relation:
+            RelatingObject = stair
+            RelatedObjects = [flight]
+        class Model:
+            def by_type(self, name):
+                return [Relation()] if name == "IfcRelAggregates" else []
+        class Settings:
+            USE_WORLD_COORDS = 1
+            CONVERT_BACK_UNITS = 2
+            def set(self, *_):
+                pass
+        class Geometry:
+            @staticmethod
+            def settings():
+                return Settings()
+            @staticmethod
+            def create_shape(settings, product):
+                if product.is_a() == "IfcStair":
+                    raise RuntimeError("No suitable IfcRepresentation found")
+                return SimpleNamespace(geometry=SimpleNamespace(
+                    verts=[0.0, 0.0, 0.0, 2.0, 0.0, 0.0,
+                           2.0, 0.3, 0.2, 0.0, 0.3, 0.2]
+                ))
+        fake_ifcopenshell = SimpleNamespace(geom=Geometry)
+        markers, skipped = VIEWS.extract_architecture_markers(
+            fake_ifcopenshell, Model(), [stair]
+        )
+        self.assertEqual(len(markers), 1)
+        self.assertEqual(markers[0]["ifc_type"], "IfcStairFlight")
+        self.assertEqual(markers[0]["marker_id"], "S01")
+        self.assertEqual(markers[0]["position_basis"],
+                         "IFC_WORLD_GEOMETRY_XY_BOUNDING_BOX_CENTRE")
+        self.assertEqual(skipped, [{
+            "step_id": 100,
+            "ifc_type": "IfcStair",
+            "reason": "RuntimeError:No suitable IfcRepresentation found",
+        }])
 
     def test_discipline_filters_are_explicit_and_not_generic_flow_entity_copies(self):
         self.assertIn("IfcSanitaryTerminalType", VIEWS.DISCIPLINE_TYPE_ALLOWLIST["plumbing"])
