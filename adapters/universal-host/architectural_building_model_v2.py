@@ -80,6 +80,108 @@ def _flatten_bezier(control_points, tolerance: float) -> list[tuple[float, float
     return output
 
 
+def _nurbs_point(u: float, degree: int, control_points, knots, weights):
+    count = len(control_points) - 1
+    if u >= knots[count + 1]:
+        span = count
+    elif u <= knots[degree]:
+        span = degree
+    else:
+        low, high = degree, count + 1
+        span = (low + high) // 2
+        while u < knots[span] or u >= knots[span + 1]:
+            if u < knots[span]:
+                high = span
+            else:
+                low = span
+            span = (low + high) // 2
+    work = []
+    for j in range(degree + 1):
+        index = span - degree + j
+        weight = weights[index]
+        point = control_points[index]
+        work.append([point[0] * weight, point[1] * weight, weight])
+    for r in range(1, degree + 1):
+        for j in range(degree, r - 1, -1):
+            i = span - degree + j
+            denominator = knots[i + degree + 1 - r] - knots[i]
+            alpha = 0.0 if abs(denominator) <= _EPS else (u - knots[i]) / denominator
+            work[j] = [
+                (1.0 - alpha) * work[j - 1][axis] + alpha * work[j][axis]
+                for axis in range(3)
+            ]
+    xw, yw, weight = work[degree]
+    if weight <= _EPS:
+        raise ArchitecturalBuildingModelError("NURBS evaluation produced a zero rational weight.")
+    return (xw / weight, yw / weight)
+
+
+def _flatten_nurbs(segment: Mapping[str, Any], tolerance: float, field: str):
+    degree = segment.get("degree")
+    if isinstance(degree, bool) or not isinstance(degree, int) or not 1 <= degree <= 15:
+        raise ArchitecturalBuildingModelError(f"{field}.degree must be an integer from 1 to 15.")
+    raw_points = segment.get("control_points_mm")
+    if not isinstance(raw_points, list) or len(raw_points) < degree + 1:
+        raise ArchitecturalBuildingModelError(f"{field}.control_points_mm must contain at least degree + 1 points.")
+    points = [_point2(point, f"{field}.control_points_mm[{i}]") for i, point in enumerate(raw_points)]
+    knots_raw = segment.get("knots")
+    expected_knot_count = len(points) + degree + 1
+    if not isinstance(knots_raw, list) or len(knots_raw) != expected_knot_count:
+        raise ArchitecturalBuildingModelError(
+            f"{field}.knots must contain len(control_points_mm) + degree + 1 values."
+        )
+    knots = [_number(value, f"{field}.knots[{i}]") for i, value in enumerate(knots_raw)]
+    if any(knots[i] > knots[i + 1] for i in range(len(knots) - 1)):
+        raise ArchitecturalBuildingModelError(f"{field}.knots must be non-decreasing.")
+    domain_start, domain_end = knots[degree], knots[len(points)]
+    if domain_end <= domain_start:
+        raise ArchitecturalBuildingModelError(f"{field}.knots have an empty NURBS parameter domain.")
+    raw_weights = segment.get("weights")
+    if raw_weights is None:
+        weights = [1.0] * len(points)
+    else:
+        if not isinstance(raw_weights, list) or len(raw_weights) != len(points):
+            raise ArchitecturalBuildingModelError(f"{field}.weights must match the control point count.")
+        weights = [_number(value, f"{field}.weights[{i}]", positive=True)
+                   for i, value in enumerate(raw_weights)]
+
+    def evaluate(u):
+        return _nurbs_point(u, degree, points, knots, weights)
+
+    knot_breaks = sorted({domain_start, domain_end, *(
+        value for value in knots[degree + 1:len(points)]
+        if domain_start < value < domain_end
+    )})
+    output = [evaluate(knot_breaks[0])]
+
+    def subdivide(u0, p0, u1, p1, depth):
+        q1u = u0 + (u1 - u0) * 0.25
+        midu = (u0 + u1) * 0.5
+        q3u = u0 + (u1 - u0) * 0.75
+        q1, mid, q3 = evaluate(q1u), evaluate(midu), evaluate(q3u)
+        flatness = max(
+            _point_line_distance(q1, p0, p1),
+            _point_line_distance(mid, p0, p1),
+            _point_line_distance(q3, p0, p1),
+        )
+        if flatness <= tolerance or depth >= 22:
+            output.append(p1)
+            return
+        subdivide(u0, p0, midu, mid, depth + 1)
+        subdivide(midu, mid, u1, p1, depth + 1)
+
+    for start, end in zip(knot_breaks, knot_breaks[1:]):
+        if end - start <= _EPS:
+            continue
+        p0, p1 = evaluate(start), evaluate(end)
+        if _dist(output[-1], p0) > tolerance:
+            raise ArchitecturalBuildingModelError(f"{field} NURBS knot spans are disconnected.")
+        subdivide(start, p0, end, p1, 0)
+        if len(output) > _MAX_POINTS_PER_RING:
+            raise ArchitecturalBuildingModelError(f"{field} exceeds the maximum flattened point count.")
+    return output
+
+
 def _segment_points(segment: Mapping[str, Any], tolerance: float, field: str) -> list[tuple[float, float]]:
     kind = segment.get("kind")
     if kind == "line":
@@ -117,6 +219,8 @@ def _segment_points(segment: Mapping[str, Any], tolerance: float, field: str) ->
             raise ArchitecturalBuildingModelError(f"{field}.control_points_mm must contain four points.")
         controls = [_point2(point, f"{field}.control_points_mm[{i}]") for i, point in enumerate(raw)]
         return _flatten_bezier(controls, tolerance)
+    if kind == "nurbs":
+        return _flatten_nurbs(segment, tolerance, field)
     raise ArchitecturalBuildingModelError(f"{field}.kind '{kind}' is not supported by the v2 geometry validator.")
 
 
