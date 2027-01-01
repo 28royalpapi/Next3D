@@ -13,6 +13,10 @@ Retrieve the relevant Next3D architectural governance, AR rulebook modules and s
 
 Hard mandatory requirements are checked before quality optimisation. Unresolved code basis or missing safety-critical information is not a pass. Never invent local numeric design rules or declare professional/code approval from a generated drawing.
 
+## Semantic building model v2 contract
+
+For irregular/curved spaces, retrieve `nextai.architectural_building_model_v2_contract`. The v2 schema supports polygon/multipolygon components, holes, line/arc/cubic-Bezier/rational-NURBS boundaries, coordinate frames and multiple grid systems. Its host-neutral Python validator currently runs in repository/CI, not as an MCP runtime tool. Its native v2 compiler is not yet complete or accepted. Do not submit v2 data to `nextai.request_building_model` or `nextai.request_floor_plan`; keep unsupported native operations review-only.
+
 ## General geometry is not limited to room rectangles
 
 Use rectangular room allocation only when it accurately represents the design intent. If the requested architecture has irregular polygons, concave/convex spaces, curves, radial layouts, rotated grids, multiple wings, atria, complex voids or stepped floor plates, retain that real geometry in the shared project intent. Never replace it with a convenient rectangle merely to satisfy the current floor-plan builder.
