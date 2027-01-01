@@ -47,7 +47,9 @@ class ArchitectureKagglePreflightTests(unittest.TestCase):
         for item in source["approved_source_files"]:
             self.assertEqual(item["source_project_id"], "philippds/modified-swiss-dwellings-enriched")
             self.assertEqual(item["source_version"], source["revision"])
-            self.assertTrue(item["source_file_path"].startswith("source_files/"))
+            self.assertTrue(item["source_file_path"].startswith("msd-source/"))
+            self.assertTrue(item["source_repository_path"].startswith(("data/", "geometries/")))
+            self.assertEqual(item["source_bundle"], "nextai-msd-architecture-acquisition-evidence")
             digest = item["source_file_sha256"]
             self.assertEqual(len(digest), 64)
             self.assertTrue(all(character in "0123456789abcdef" for character in digest))
