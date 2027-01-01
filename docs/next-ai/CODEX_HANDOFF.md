@@ -1468,3 +1468,73 @@ Next MEP implementation: complete native route/fitting readback in Revit under a
 - Corrected the closed-network audit fixture to include the receipt-bound native route element in its fresh connector inventory. The production audit's requirement that every receipt-bound element appear in the fresh catalogue remains unchanged.
 - Latest code/test head: `f013a965c551339bcd789a37c4dafab9e0231825`.
 - Exact-head native connector workflow [53025368601](https://github.com/28royalpapi/Next3D/actions/runs/53025368601) is **in progress**; planning-supervision [53025368572](https://github.com/28royalpapi/Next3D/actions/runs/53025368572) is **pending**; Kaggle no-submit preflight [53025368664](https://github.com/28royalpapi/Next3D/actions/runs/53025368664) is **in progress**. The prior exact-head connector run [53025310971](https://github.com/28royalpapi/Next3D/actions/runs/53025310971) failed on the two fixture issues just corrected and is not a pass. Recheck the current runs before reporting green.
+
+
+## 1 January 2027 — standalone structural workspace boundary and native architecture release
+
+Latest verified implementation checkpoint before this handoff: `539ff29ad574f07aa679440af610fefc5b9459dd` on `nextai-phase3-action-planning-20261228`.
+
+PR #25 remains open and **draft**. Do not merge or mark ready from this checkpoint.
+
+### Product execution boundary now encoded in runtime, UI and docs
+
+- **Standalone NextAI workspace:** owns structural design intake, engineering rules, project/code-basis context, external calculation-candidate intake, completeness/provenance validation, and reviewable structural member/reinforcement intent.
+- The MCP structural drawing-intent tool no longer accepts a native host selector. Its successful result is `workspace_structural_drawing_intent_prepared`, targets `nextai_standalone_workspace`, reports `native_host_execution_available=false`, lists all four native hosts as deferred, and does not permit native mutation, engineering approval or issue-for-construction.
+- **AutoCAD, Revit, FreeCAD and BIMCraft:** retained as architecture-only native integrations for this release. Imported model context may be used read-only; that does not permit native structural writes.
+- Desktop UI, README, structural design overview, capability matrix and this handoff distinguish architecture-host operations from standalone workspace structural workflows. The desktop copy also makes clear that the black viewport is not proof of a finished workspace-native modelling engine.
+- **BIMCraft hardening:** structural beam/column/footing/rebar command IDs are rejected; structural floors, structural types/parameters, structural schedules and structural tags are rejected; generic edits targeting an existing structural object are blocked after a read-only element-inventory query; unknown target IDs fail closed; internal script batches apply the same restrictions. The raw generic `script` tool is no longer advertised as a public AI tool, while the internal approved architectural floor-plan builder retains its internal script path.
+- **Revit architectural floors:** the floor-plan builder explicitly reads `FLOOR_PARAM_IS_STRUCTURAL`, fails if the parameter is absent or read-only, sets it to non-structural when needed, regenerates and verifies the persisted floor remains non-structural. Revit architectural design columns remain `StructuralType.NonStructural`.
+- AutoCAD, Revit and FreeCAD typed dispatchers have regression checks that they expose no native structural-member/rebar creation routes in this release. FreeCAD's floor-plan contract continues to mark structural design as not included.
+- Multi-storey MEP clearance regression fixture corrected at `9a1c352`: the fixture now places the two 100 mm risers 50 mm apart edge-to-edge against a 100 mm rule. The clearance implementation was not weakened.
+
+### Exact-head CI evidence
+
+For checkpoint `539ff29`:
+
+- Native connector workflow [53091237788](https://github.com/28royalpapi/Next3D/actions/runs/53091237788) — **PASS**. Windows standalone desktop/shared gateway, MCP server, MCP stdio/tool discovery, AutoCAD 2027 adapter, Revit 2021–2027 adapters, typed host handoff and FreeCAD connector syntax all passed.
+- Planning-supervision workflow [53091237777](https://github.com/28royalpapi/Next3D/actions/runs/53091237777) — **PASS**.
+- Live UI capture contract [53091237754](https://github.com/28royalpapi/Next3D/actions/runs/53091237754) — **PASS**.
+- BIMpedia Clinic source audit [53091237755](https://github.com/28royalpapi/Next3D/actions/runs/53091237755) — **PASS**.
+- buildingSMART Duplex four-model audit [53091237831](https://github.com/28royalpapi/Next3D/actions/runs/53091237831) — **PASS**.
+- buildingSMART Duplex discipline-separated views [53091237782](https://github.com/28royalpapi/Next3D/actions/runs/53091237782) — **PASS**.
+- VTT BIM4LCA archive index [53091237816](https://github.com/28royalpapi/Next3D/actions/runs/53091237816) — **PASS**.
+- Kaggle no-submit preflight workflow [53091237745](https://github.com/28royalpapi/Next3D/actions/runs/53091237745) — workflow execution **PASS**, but the embedded training receipt is **BLOCKED**; see below.
+- Pinned IFC audit [53091237770](https://github.com/28royalpapi/Next3D/actions/runs/53091237770), WBDG two-storey MEP [53091237774](https://github.com/28royalpapi/Next3D/actions/runs/53091237774) and West Riverside review views [53091237833](https://github.com/28royalpapi/Next3D/actions/runs/53091237833) were still in progress at the last check. Re-query before treating them as complete.
+
+CI is compilation and automated contract evidence only. It is **not** installed AutoCAD/Revit/FreeCAD/BIMCraft GUI acceptance.
+
+### Phase 3 Kaggle / GPU gate — still blocked
+
+The latest no-submit receipt for checkpoint `539ff29` was produced by workflow [53091237745](https://github.com/28royalpapi/Next3D/actions/runs/53091237745). It records:
+
+- Kaggle authentication: `success`.
+- `phase3_dataset_private_list_verified=false`.
+- `phase3_dataset_downloaded=false`.
+- `dataset_manifests_inspected=[]`.
+- `training_kernel_push_attempted=false`.
+- `gpu_training_started=false`.
+- Required target: 6,000 updates; expected cumulative optimizer steps 22,000; split counts 2,400 / 298 / 298.
+- Blockers: `PHASE3_DATASET_NOT_FOUND_IN_KAGGLE_MYPRIVATE_LIST` and `PHASE3_DATASET_NOT_VERIFIED_AS_PUBLISHED_AND_PRIVATE`.
+
+The repository's Phase 3 planning-dataset runbook also says the paired corpus is incomplete: the same-building eight-sheet architecture/electrical/HVAC/plumbing set, reviewed host-paired plans, exact live capability catalogues, human approvals, and the complete family-isolated 2,400/298/298 corpus are not yet admitted. The tracked reference inventory is partial and explicitly does not constitute positive native action traces. Do not generate a substitute dataset from a few previews, fabricate records/reviews, relax the manifest builder, or submit the T4 kernel to consume quota. First finish and review the required corpus, build its write-once manifest/SFT, publish the exact dataset privately to the authenticated Kaggle account, then re-run preflight. A green preflight workflow is not a training PASS.
+
+### Structural calculation status — no code-verified solver claim
+
+The normative structural method registry at `training/nextai/operator_phase3/structural_calculation_method_library.v1.json` still has `method_packs=[]` (zero admitted verified method packs). Current structural contracts perform workflow, completeness, identity and provenance validation; they are not an independently verified numerical BS 8110 / Eurocode solver. Do not claim code-compliant numerical beam/column/slab/foundation design, verified reinforcement sizing or issue-for-construction output until exact code editions, clauses/equations, applicability, units/ranges, load combinations, calculation traces and independent benchmarks are reviewed and admitted.
+
+### Workspace modelling and installed-host acceptance still outstanding
+
+- The black central viewport uses the native geometry snapshot/rendering path and selection routing; it is not yet a complete standalone CAD/BIM modelling viewport for workspace-generated structural/architectural geometry. Do not describe it as already capable of autonomously creating every arbitrary building or structural model.
+- Installed desktop acceptance remains outstanding: real create/edit/select/undo/save/close/reopen and independent geometry/semantic readback in AutoCAD, Revit, FreeCAD and BIMCraft. Build and source tests do not prove those workflows.
+- Architecture functionality itself remains bounded by the exact implemented host tools and outstanding acceptance. The current release boundary does not claim every architecture workflow is complete in every supported version.
+- Native structural member creation, structural drawing mutation and reinforcement/rebar editing in all four native hosts remain deferred and unavailable in this release.
+- Full MEP and staircase host acceptance and broader coordinated system coverage remain outstanding as documented in the prior handoff sections.
+
+### Next release work
+
+1. Continue strengthening and testing the standalone workspace's own project geometry, preview/rendering and structural workflow without sending structural actions to native CAD/BIM hosts.
+2. Complete architectural host acceptance for the supported AutoCAD, Revit, FreeCAD and BIMCraft routes, with real undo and persistence receipts.
+3. Complete the reviewed Phase 3 planning corpus and publish it as a private Kaggle dataset; repeat no-submit preflight before any separately authorised 6,000-step submission.
+4. Populate and independently verify normative structural method packs before enabling numerical structural design claims.
+5. Recheck the still-running source audit workflows above and append their final evidence here.
+
