@@ -15,9 +15,9 @@
   <ItemGroup>
     <ProjectReference Include="../../adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj" />
     <EmbeddedResource Include="../../adapters/universal-host/building-model-intent.schema.v1.json"
+                      LogicalName="NextAI.McpServer.building-model-intent.schema.v1.json" />
     <EmbeddedResource Include="../../adapters/universal-host/architectural-building-model.v2.schema.json"
                       LogicalName="NextAI.McpServer.architectural-building-model.v2.schema.json" />
-                      LogicalName="NextAI.McpServer.building-model-intent.schema.v1.json" />
     <EmbeddedResource Include="../../adapters/universal-host/geometry-design-intent.schema.v1.json"
                       LogicalName="NextAI.McpServer.geometry-design-intent.schema.v1.json" />
     <EmbeddedResource Include="../../adapters/universal-host/sketch-observation.schema.v1.json"
