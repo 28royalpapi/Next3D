@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from architecture_operator_dataset import validate_architecture_operator_dataset
-from prepare_action_plan_sft import prepare_dataset as prepare_planning_sft
+from prepare_architecture_operator_sft_impl import prepare_dataset as prepare_planning_sft
 
 
 def prepare_architecture_sft(source_root: Path, output_root: Path) -> dict:

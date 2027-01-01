@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "tests" / "nextai"))
 
 import architecture_operator_dataset as architecture
 from test_phase3_action_plan_dataset import reviewed_record
-from prepare_action_plan_sft import build_completion
+from prepare_architecture_operator_sft_impl import build_completion
 
 
 def geometry_fixture():
@@ -179,7 +179,7 @@ class ArchitectureGeometryTests(unittest.TestCase):
             architecture.validate_architectural_geometry(geometry, "room-fixture")
 
     def test_architecture_prompt_teaches_reference_reconstruction_without_other_disciplines(self):
-        from prepare_action_plan_sft import build_prompt
+        from prepare_architecture_operator_sft_impl import build_prompt
         temp = Path(tempfile.mkdtemp())
         record = add_architecture_fields(reviewed_record(temp, "train", "autocad"), temp, "train")
         record["task_family"] = "architectural_plan_interpretation"
