@@ -209,7 +209,8 @@ internal static class ArchitecturalWorkspaceProjectStore
         Require(Text(revisionRoot, "schema_version") == RevisionSchema, "Stored architectural workspace revision is invalid.");
         string modelJson = Text(revisionRoot, "model_json");
         using JsonDocument model = JsonDocument.Parse(modelJson);
-        JsonElement validation = JsonDocument.Parse(Text(revisionRoot, "validation_json")).RootElement.Clone();
+        using JsonDocument validationDocument = JsonDocument.Parse(Text(revisionRoot, "validation_json"));
+        JsonElement validation = validationDocument.RootElement.Clone();
         return new
         {
             status = "workspace_architectural_project_loaded",
