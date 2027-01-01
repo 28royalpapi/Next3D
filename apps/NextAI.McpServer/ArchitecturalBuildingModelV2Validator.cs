@@ -206,6 +206,8 @@ internal static class ArchitecturalBuildingModelV2Validator
             $"Building '{buildingId}' footprint is outside the site boundary.");
 
         ValidateGrids(building, context, buildingId);
+        ValidateComponentInstances(building, "roof_forms", "roof", buildingFrame, footprint, context, buildingId);
+        ValidateComponentInstances(building, "facade_components", "facade_system", buildingFrame, footprint, context, buildingId);
         JsonElement levels = RequiredArray(building, "levels");
         Require(levels.GetArrayLength() > 0, $"Building '{buildingId}' requires at least one level.");
         Require(levels.GetArrayLength() <= 1000, $"Building '{buildingId}' has too many levels.");
@@ -270,6 +272,20 @@ internal static class ArchitecturalBuildingModelV2Validator
                     $"Vertical route '{routeId}' footprint is outside its lower level.");
                 Require(ContainedBy(levelStates[upperId].Plate, routeFootprint, context.Tolerance),
                     $"Vertical route '{routeId}' footprint is outside its upper level.");
+                if (GetString(route, "kind") == "stair")
+                {
+                    ValidateOptionalComponentProfile(route, "component_profile_id", "stair", $"stair[{routeId}]");
+                    if (route.TryGetProperty("riser_count", out JsonElement risers) && risers.ValueKind == JsonValueKind.Number)
+                        Require(risers.GetInt32() > 0, $"Stair '{routeId}' riser_count must be positive.");
+                    if (route.TryGetProperty("riser_height_mm", out JsonElement riserHeight) && riserHeight.ValueKind == JsonValueKind.Number)
+                        _ = Number(route, "riser_height_mm", positive: true);
+                    if (route.TryGetProperty("going_mm", out JsonElement going) && going.ValueKind == JsonValueKind.Number)
+                        _ = Number(route, "going_mm", positive: true);
+                    if (route.TryGetProperty("flight_count", out JsonElement flights) && flights.ValueKind == JsonValueKind.Number)
+                        Require(flights.GetInt32() > 0, $"Stair '{routeId}' flight_count must be positive.");
+                    if (route.TryGetProperty("clear_headroom_mm", out JsonElement headroom) && headroom.ValueKind == JsonValueKind.Number)
+                        _ = Number(route, "clear_headroom_mm", positive: true);
+                }
                 _ = Number(route, "clear_width_mm", positive: true);
             }
         }
@@ -345,6 +361,9 @@ internal static class ArchitecturalBuildingModelV2Validator
                     hostSpaces.Add(host);
                 }
             }
+            ValidateOptionalComponentProfile(wall, "component_profile_id", "wall_assembly", $"wall[{id}]");
+            double wallThickness = Number(wall, "thickness_mm", positive: true);
+            ValidateWallLayerStack(wall, wallThickness, context.Tolerance, id);
             state.Walls.Add(id, new WallGeometry(
                 id, Number(wall, "height_mm", positive: true), PathLength(pathSite), pathSite, hostSpaces));
             context.WallCount++;
@@ -399,12 +418,28 @@ internal static class ArchitecturalBuildingModelV2Validator
                 openingIntervals[hostId] = intervals = new List<(double, double, string)>();
             intervals.Add((station, station + width, id));
             double height = Number(opening, "height_mm", positive: true);
-            if (GetString(opening, "kind") == "window")
+            double sill = opening.TryGetProperty("sill_height_mm", out JsonElement sillValue) &&
+                          sillValue.ValueKind == JsonValueKind.Number
+                ? Number(opening, "sill_height_mm", minimum: 0) : 0;
+            Require(sill + height <= wall.Height + context.Tolerance,
+                $"Opening '{id}' exceeds its host wall height.");
+            if (opening.TryGetProperty("head_height_mm", out JsonElement headValue) &&
+                headValue.ValueKind == JsonValueKind.Number)
             {
-                double sill = Number(opening, "sill_height_mm", minimum: 0);
-                Require(sill + height <= wall.Height + context.Tolerance,
-                    $"Window '{id}' exceeds its host wall height.");
+                double head = Number(opening, "head_height_mm", positive: true);
+                Require(Math.Abs(head - (sill + height)) <= context.Tolerance,
+                    $"Opening '{id}' head_height_mm does not match sill_height_mm + height_mm.");
+                Require(head <= wall.Height + context.Tolerance,
+                    $"Opening '{id}' head is above its host wall.");
             }
+            string expectedOpeningProfile = GetString(opening, "kind") == "door" ? "door" :
+                GetString(opening, "kind") == "window" ? "window" : string.Empty;
+            if (expectedOpeningProfile.Length > 0)
+                ValidateOptionalComponentProfile(opening, "component_profile_id", expectedOpeningProfile, $"opening[{id}]");
+            if (opening.TryGetProperty("clear_opening_width_mm", out JsonElement clearWidth) &&
+                clearWidth.ValueKind == JsonValueKind.Number)
+                Require(clearWidth.GetDouble() <= width + context.Tolerance,
+                    $"Opening '{id}' clear width exceeds its geometric width.");
             context.OpeningCount++;
         }
         foreach (var entry in openingIntervals)
@@ -428,8 +463,91 @@ internal static class ArchitecturalBuildingModelV2Validator
             context.VoidCount++;
         }
 
+        ValidateComponentInstances(level, "floor_build_ups", "floor_build_up", frameId, state.Plate, context, levelId);
+        ValidateComponentInstances(level, "ceiling_systems", "ceiling_system", frameId, state.Plate, context, levelId);
+        ValidateComponentInstances(level, "facade_components", "facade_system", frameId, state.Plate, context, levelId);
+        ValidateComponentInstances(level, "component_instances", null, frameId, state.Plate, context, levelId);
+
         foreach (JsonElement route in routes.EnumerateArray())
             _ = Number(route, "clear_width_mm", positive: true);
+    }
+
+    private static void ValidateOptionalComponentProfile(
+        JsonElement owner, string property, string expectedType, string label)
+    {
+        if (!owner.TryGetProperty(property, out JsonElement profileNode) ||
+            profileNode.ValueKind == JsonValueKind.Null ||
+            (profileNode.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(profileNode.GetString())))
+            return;
+        Require(profileNode.ValueKind == JsonValueKind.String, $"{label}.{property} must be a stable component profile ID.");
+        string profileId = profileNode.GetString() ?? string.Empty;
+        string actualType = ArchitecturalComponentProfileCatalog.GetComponentType(profileId);
+        Require(string.Equals(actualType, expectedType, StringComparison.Ordinal),
+            $"{label} references component profile '{profileId}' of type '{actualType}', expected '{expectedType}'.");
+    }
+
+    private static void ValidateWallLayerStack(JsonElement wall, double wallThickness, double tolerance, string wallId)
+    {
+        if (!wall.TryGetProperty("layer_stack", out JsonElement layers) || layers.ValueKind == JsonValueKind.Null)
+            return;
+        Require(layers.ValueKind == JsonValueKind.Array && layers.GetArrayLength() > 0,
+            $"Wall '{wallId}' layer_stack must be a non-empty array when provided.");
+        double sum = 0;
+        bool complete = true;
+        foreach (JsonElement layer in layers.EnumerateArray())
+        {
+            if (!layer.TryGetProperty("nominal_thickness_mm", out JsonElement thickness) ||
+                thickness.ValueKind == JsonValueKind.Null)
+            {
+                complete = false;
+                continue;
+            }
+            double value = Number(layer, "nominal_thickness_mm", positive: true);
+            sum += value;
+        }
+        if (complete)
+            Require(Math.Abs(sum - wallThickness) <= Math.Max(tolerance, 0.5),
+                $"Wall '{wallId}' layer thickness sum {sum:g} mm does not match declared wall thickness {wallThickness:g} mm.");
+    }
+
+    private static void ValidateComponentInstances(
+        JsonElement owner, string property, string? expectedType, string frameId,
+        List<PolygonComponent> parentGeometry, ValidationContext context, string ownerId)
+    {
+        if (!owner.TryGetProperty(property, out JsonElement components) ||
+            components.ValueKind == JsonValueKind.Null)
+            return;
+        Require(components.ValueKind == JsonValueKind.Array,
+            $"{ownerId}.{property} must be an array.");
+        CheckArrayLimit(components, ownerId + "." + property);
+        foreach (JsonElement component in components.EnumerateArray())
+        {
+            string id = NonEmpty(component, "id", ownerId + "." + property + ".id");
+            AddId(context, id, ownerId + "." + property + ".id");
+            string profileId = NonEmpty(component, "component_profile_id", ownerId + "." + property + ".component_profile_id");
+            string componentType = GetString(component, "component_type");
+            string actualType = ArchitecturalComponentProfileCatalog.GetComponentType(profileId);
+            Require(componentType == actualType,
+                $"Component '{id}' declares type '{componentType}' but profile '{profileId}' is '{actualType}'.");
+            if (expectedType is not null)
+                Require(componentType == expectedType,
+                    $"Component '{id}' must use component_type '{expectedType}', not '{componentType}'.");
+            if (component.TryGetProperty("geometry", out JsonElement geometry) &&
+                geometry.ValueKind == JsonValueKind.Object)
+            {
+                List<PolygonComponent> geometrySite = GeometryToSite(
+                    geometry, context, frameId, ownerId + "." + property + "[" + id + "].geometry");
+                Require(ContainedBy(parentGeometry, geometrySite, context.Tolerance),
+                    $"Component '{id}' geometry extends outside its parent building/level footprint.");
+            }
+            foreach (string dependency in ReadStringArray(component, "depends_on"))
+                Require(context.ObjectIds.Contains(dependency),
+                    $"Component '{id}' depends on unknown/unconstructed object '{dependency}'.");
+            string? host = OptionalString(component, "host_object_id");
+            if (host is not null)
+                Require(context.ObjectIds.Contains(host),
+                    $"Component '{id}' references unknown host object '{host}'.");
+        }
     }
 
     private static void ValidateUsageZones(JsonElement building, ValidationContext context, string buildingId)
