@@ -163,7 +163,7 @@ def main() -> int:
         # bf16 tensor after linear INT4 conversion. Quantize this lookup table
         # to per-group INT8 so the complete model package can meet its fixed cap
         # without leaving the model's largest embedding in bf16.
-        embedding_config = Int8WeightOnlyConfig(group_size=128)
+        embedding_config = Int8WeightOnlyConfig()  # per-row; keeps the embedding package below the fixed size cap
         quantize_(model, embedding_config, filter_fn=select_embedding)
         if not quantized_embedding_modules:
             raise RuntimeError("No token embedding was converted to groupwise INT8.")
@@ -215,7 +215,7 @@ def main() -> int:
             "state_dict_sha256": sha256_file(state_path),
             "converted_module_count": len(quantized_modules),
             "converted_module_sample": quantized_modules[:30],
-            "embedding_scheme": "groupwise INT8, group_size=128; CPU embedding lookup",
+            "embedding_scheme": "per-row INT8 weight-only; CPU embedding lookup",
             "quantized_embedding_module_count": len(quantized_embedding_modules),
             "quantized_embedding_module_names": quantized_embedding_modules,
             "unconverted_linear_module_count": len(remaining_linear_modules),
@@ -235,7 +235,7 @@ def main() -> int:
             "tensor_type": quantization_metadata["quantized_tensor_type"],
             "converted_module_count": len(quantized_modules),
             "converted_module_sample": quantized_modules[:30],
-            "embedding_scheme": "groupwise INT8, group_size=128",
+            "embedding_scheme": "per-row INT8 weight-only",
             "quantized_embedding_module_count": len(quantized_embedding_modules),
             "quantized_embedding_module_names": quantized_embedding_modules,
             "unconverted_linear_module_count": len(remaining_linear_modules),
@@ -295,7 +295,7 @@ def main() -> int:
 
         quantize_(
             reloaded,
-            Int8WeightOnlyConfig(group_size=128),
+            Int8WeightOnlyConfig(),
             filter_fn=select_reload_embedding,
         )
         if quantized_reload_embedding_modules != quantized_embedding_modules:
@@ -321,7 +321,7 @@ def main() -> int:
             map_location="cpu",
             weights_only=False,
         )
-        incompatible = reloaded.load_state_dict(saved_state, strict=True)
+        incompatible = reloaded.load_state_dict(saved_state, strict=True, assign=True)
         if incompatible.missing_keys or incompatible.unexpected_keys:
             raise RuntimeError(
                 "Reconstructed INT4 model state is incomplete: "
