@@ -1,0 +1,43 @@
+name: NextAI architectural rulebook contract
+
+on:
+  push:
+    branches: [nextai-phase3-action-planning-20261228]
+    paths:
+      - "architecture/rulebooks/**"
+      - "architecture/building-types/**"
+      - "schemas/nextai-architectural-rule.v1.schema.json"
+      - "docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md"
+      - "tests/nextai/test_architectural_rulebooks.py"
+      - ".github/workflows/nextai-architectural-rulebook-validation.yml"
+  pull_request:
+    paths:
+      - "architecture/rulebooks/**"
+      - "architecture/building-types/**"
+      - "schemas/nextai-architectural-rule.v1.schema.json"
+      - "docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md"
+      - "tests/nextai/test_architectural_rulebooks.py"
+      - ".github/workflows/nextai-architectural-rulebook-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-architectural-rulebook-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-rulebooks:
+    name: Schema, rulebook registry, core invariants and typology validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned JSON Schema validator
+        run: python -m pip install --disable-pip-version-check jsonschema==4.23.0
+      - name: Validate architectural rulebook contracts
+        run: python -m unittest discover -s tests/nextai -p "test_architectural_rulebooks.py" -v
