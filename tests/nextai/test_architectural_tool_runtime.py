@@ -161,7 +161,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("architectural-building-model.v2.schema.json", self.project)
         self.assertIn("mutation_permitted", self.program)
         self.assertIn("Do not use legacy host-compiled v1 request_building_model/request_floor_plan routes for architecture authoring", self.program)
-        self.assertIn("Use versioned Next3D room-profile catalogue and deterministic internal layout/geometry solver for suitable rectilinear briefs", self.program)
+        self.assertIn("Use the versioned Next3D room-profile catalogue and deterministic internal layout/geometry solver for suitable rectilinear briefs", self.program)
         self.assertIn("nextai.validate_architectural_building_model_v2", self.program)
         self.assertIn("private static JsonElement LoadArchitecturalBuildingModelV2Schema()", self.program)
 
