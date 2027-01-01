@@ -93,6 +93,14 @@ For an architectural task, the MCP server instructions require the connected rea
 
 The rulebook tools are read-only. A catalogue entry or draft rule is not a completed rulebook, legal compliance result or approval. Mandatory code values require project-specific source and edition verification. Missing active rules remain unresolved rather than passing.
 
+## Semantic architectural model v2
+
+The read-only MCP tool `nextai.architectural_building_model_v2_contract` returns the v2 semantic contract for multi-building sites, irregular polygons and multipolygons, interior holes, line/arc/cubic-Bezier/rational-NURBS boundaries, coordinate frames, multiple grid types, semantic spaces, walls, hosted openings, voids and vertical routes.
+
+The v2 host-neutral Python validator is in `adapters/universal-host/architectural_building_model_v2.py` and is exercised by a dedicated CI workflow. It checks topology, containment, area, holes, room overlap, grids, coordinate transforms, wall/opening relationships, openings outside host walls, multi-building/site references, stair level links and uncertainty handling. Curved boundaries are flattened only to the explicit project tolerance, which is reported; calculated curved areas are therefore tolerance-bounded approximations.
+
+**Important release boundary:** v2 validation currently runs in repository/CI Python, not as an MCP runtime tool. The v2 schema is exposed to the model, but the native v2 building compiler and four-host acceptance are not complete. Do not submit v2 geometry to the v1 `nextai.request_building_model` or `nextai.request_floor_plan` paths. Keep unsupported complex designs review-only with `mutation_permitted=false` until runtime validation and host compilers are accepted.
+
 ## The live native tools are the drawing instruments
 
 NextAI does not make the reasoning model memorise LINE, PLINE, Revit API calls or FreeCAD commands. Each connected host publishes its own typed descriptors and JSON schemas. The MCP server validates the current host heartbeat, host namespace and schema SHA-256, adds every accepted descriptor to `tools/list`, and routes a call back to that exact host. The selected schema hash is checked again before an approval proposal is recorded.
