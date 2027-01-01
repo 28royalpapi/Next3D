@@ -6,6 +6,7 @@ on:
     paths:
       - "training/nextai/operator_phase3/acquire_msd_architecture_750.py"
       - "training/nextai/operator_phase3/build_architecture_semantic_masks.py"
+      - "training/nextai/operator_phase3/render_architectural_drawings.py"
       - "training/nextai/operator_phase3/train_architecture_perception.py"
       - "training/nextai/operator_phase3/infer_architecture_perception.py"
       - ".github/workflows/nextai-msd-architecture-750.yml"
@@ -75,10 +76,34 @@ jobs:
           }, indent=2))
           PY
 
+      - name: Render independent monochrome architectural drawings from source WKT geometry
+        run: |
+          python training/nextai/operator_phase3/render_architectural_drawings.py \
+            --dataset-root artifacts/nextai-msd-architecture-750 \
+            --output-root artifacts/nextai-msd-architectural-drawings
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("artifacts/nextai-msd-architectural-drawings")
+          manifest = json.loads((root / "architectural_drawing_manifest.json").read_text())
+          assert manifest["status"] == "PASS"
+          assert manifest["plan_image_count"] == 1525
+          assert manifest["building_groups_by_split"] == {"train": 600, "validation": 75, "test": 75}
+          assert manifest["semantic_room_output_used_as_input"] is False
+          assert manifest["structural_input_used_as_input"] is False
+          assert len(manifest["rendered_images"]) == 1525
+          for item in manifest["rendered_images"]:
+              image = root / item["path"]
+              assert image.is_file(), item["path"]
+              assert hashlib.sha256(image.read_bytes()).hexdigest() == item["sha256"], item["path"]
+          print(json.dumps({"status":"PASS","plan_images":len(manifest["rendered_images"]),"groups":manifest["building_groups_by_split"],"renderer_sha256":manifest["renderer_source_sha256"]},indent=2))
+          PY
+
       - name: Build six-class geometry-aligned semantic masks
         run: |
           python training/nextai/operator_phase3/build_architecture_semantic_masks.py \
             --dataset-root artifacts/nextai-msd-architecture-750 \
+            --drawing-root artifacts/nextai-msd-architectural-drawings \
             --output-root artifacts/nextai-msd-architecture-semantic-masks
           python - <<'PY'
           import hashlib, json
@@ -89,14 +114,14 @@ jobs:
           assert manifest["status"] == "PASS"
           assert manifest["plan_masks"] == 1525, manifest["plan_masks"]
           assert manifest["building_groups_by_split"] == {"train": 600, "validation": 75, "test": 75}
-          assert manifest["rasterization"]["image_frame"].startswith("512x512 semantic_room_output raster")
-          dataset_root = Path("artifacts/nextai-msd-architecture-750")
+          assert "independent monochrome CAD-style drawing render" in manifest["rasterization"]["image_frame"]
+          drawing_root = Path("artifacts/nextai-msd-architectural-drawings")
           for item in manifest["masks"]:
               path = root / item["mask_path"]
               assert path.is_file(), item["mask_path"]
               assert hashlib.sha256(path.read_bytes()).hexdigest() == item["mask_sha256"]
-              source = dataset_root / item["source_image_path"]
-              assert item["source_image_path"].endswith("_semantic_room_output.tiff")
+              source = drawing_root / item["source_image_path"]
+              assert item["source_image_path"].endswith("_architectural_drawing.png")
               assert source.is_file(), item["source_image_path"]
               assert hashlib.sha256(source.read_bytes()).hexdigest() == item["source_image_sha256"]
           print(json.dumps({
@@ -115,11 +140,13 @@ jobs:
       - name: Train six-class architecture perception model and evaluate held-out buildings
         run: |
           python -m py_compile \
+            training/nextai/operator_phase3/render_architectural_drawings.py \
             training/nextai/operator_phase3/build_architecture_semantic_masks.py \
             training/nextai/operator_phase3/train_architecture_perception.py \
             training/nextai/operator_phase3/infer_architecture_perception.py
           python training/nextai/operator_phase3/train_architecture_perception.py \
             --dataset-root artifacts/nextai-msd-architecture-750 \
+            --drawing-root artifacts/nextai-msd-architectural-drawings \
             --mask-root artifacts/nextai-msd-architecture-semantic-masks \
             --output-root artifacts/nextai-architecture-perception \
             --epochs 6 \
@@ -130,15 +157,14 @@ jobs:
           TEST_IMAGE="$(python - <<'PY'
           import json
           from pathlib import Path
-          root = Path("artifacts/nextai-msd-architecture-750")
-          with (root / "records.jsonl").open(encoding="utf-8") as handle:
-              for line in handle:
-                  building = json.loads(line)
-                  if building["split"] == "test":
-                      print(root / building["plans"][0]["images"]["full_out"]["path"])
-                      break
-              else:
-                  raise SystemExit("No held-out architectural image was found.")
+          root = Path("artifacts/nextai-msd-architectural-drawings")
+          manifest = json.loads((root / "architectural_drawing_manifest.json").read_text())
+          for item in manifest["rendered_images"]:
+              if item["split"] == "test":
+                  print(root / item["path"])
+                  break
+          else:
+              raise SystemExit("No held-out rendered architectural drawing was found.")
           PY
           )"
           python training/nextai/operator_phase3/infer_architecture_perception.py \
@@ -167,6 +193,8 @@ jobs:
           root = Path("artifacts/nextai-architecture-perception")
           receipt = json.loads((root / "architecture_perception_receipt.json").read_text())
           assert receipt["pipeline_status"] == "PASS"
+          assert receipt["model_quality_status"] == "PASS", receipt["quality_results"]
+          assert receipt["data_provenance"]["input_image_type"] == "fresh_monochrome_cad_style_architectural_drawing_rendered_from_audited_wkt"
           assert receipt["data_provenance"]["building_groups_by_split"] == {
               "train": 600, "validation": 75, "test": 75
           }
@@ -187,6 +215,15 @@ jobs:
               "quality_results": receipt["quality_results"],
           }, indent=2))
           PY
+
+      - name: Upload independent monochrome architectural drawing inputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-msd-architectural-drawing-renders
+          path: artifacts/nextai-msd-architectural-drawings/
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload architecture perception model and held-out evaluation
         if: always()
