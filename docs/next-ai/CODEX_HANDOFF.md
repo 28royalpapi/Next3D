@@ -1721,3 +1721,39 @@ The v2 contract deliberately keeps a floor's image/drawing coordinate frame sepa
 - Held-out image reconstruction/generalisation is not yet evaluated. No actual end-to-end architectural reference redraw/edit/undo/save/close/reopen acceptance is claimed in AutoCAD, Revit, FreeCAD or BIMCraft. Passing CI fixtures and adapter builds are not host acceptance.
 - Structural implementation is intentionally not expanded in this architecture-focused checkpoint; structural design remains the next discipline after architecture acceptance.
 
+
+
+## 2027-01-01 — IFC architecture-view diagnostics and stair-flight recovery
+
+Implementation checkpoint at code head `a598a3635b7744c37cdb07d6db34d790c6859b81`. PR #25 remains open and draft. Do not merge or mark ready from this checkpoint.
+
+### Renderer improvements
+
+- `87833d9d9e697474deb180acd327e1d3c5fa8f0f`: added an IFC model-derived architecture diagnostic renderer. Door, window and stair object locations are computed from their real world-geometry XY bounding-box centres. Room labels can show IFC space XY bounding-box extents, explicitly labelled as **model bounding boxes, not drawing dimensions**. PNG/SVG outputs identify their source model and are explicitly marked as review projections, not construction drawings.
+- `d467d8eca2aede0f52dae38cc24cae290e253236`: fixed the finite-coordinate helper import and multiline room-label formatting; added tests.
+- The first render showed door/window locations but zero stair markers. Inspection of the pinned Duplex IFC found the two `IfcStair` objects are aggregate containers without their own renderable representation; their two `IfcStairFlight` children own the tread/riser geometry.
+- `8c1e3fe9eeaac453439e9f538e6cc59ac9a944c0`: renderer now follows `IfcRelAggregates` from assigned `IfcStair` parents and extracts the actual `IfcStairFlight` geometry. Added a regression test with an unrenderable stair parent and a renderable flight child.
+- `c7fd5a1c0bfc267246d5ebc35a85f5effad5e8ad`: included the flight type in the plotted stair legend/count. Its first integration render caught a missing marker-symbol mapping.
+- `a598a3635b7744c37cdb07d6db34d790c6859b81`: added the `IfcStairFlight` marker symbol mapping and a test requiring it to match the parent stair marker symbol.
+
+All marker positions are IFC geometry bounding-box centres, not drawn door/window symbols, opening swing arcs, or certified stair outlines. Room bbox extents are not source dimension strings. Do not train on these rendered projections as if they were authored construction drawings.
+
+### Exact-head verification at `a598a36`
+
+- Planning dataset/conversion/trainer integration: [push run 53119689902](https://github.com/28royalpapi/Next3D/actions/runs/53119689902) — passed.
+- Architecture no-submission Kaggle preflight: [push run 53119689951](https://github.com/28royalpapi/Next3D/actions/runs/53119689951) — workflow passed, receipt is **BLOCKED**. Kaggle auth passed; the private dataset is not visible; no source files are approved; `training_submission_allowed=false`; `gpu_training_started=false`.
+- Mixed Phase 3 Kaggle preflight: [push run 53119689951](https://github.com/28royalpapi/Next3D/actions/runs/53119689951) checks the separate planning dataset and is also blocked because `PHASE3_DATASET_NOT_FOUND_IN_KAGGLE_MYPRIVATE_LIST`. The architecture-specific receipt is in this run; use the separate workflow run in its own check record where triggered.
+- UI capture contract: [PR run 53119696518](https://github.com/28royalpapi/Next3D/actions/runs/53119696518) — Windows and Ubuntu passed.
+- Native connector: [PR run 53119696584](https://github.com/28royalpapi/Next3D/actions/runs/53119696584) — typed host action/FreeCAD job passed; standalone NextAI desktop, local MCP server and AutoCAD/Revit adapter build steps reached final cleanup. Confirm final workflow conclusion before citing as a complete pass.
+- Duplex model-derived review rendering: [push run 53119689927](https://github.com/28royalpapi/Next3D/actions/runs/53119689927) — IFC dependency install, Python compile and 11 host-independent renderer tests (including stair aggregate and marker mapping) passed; final source-download/tessellation/render/upload job was still running at handoff. Its output must be inspected before claiming the stair markers appear in generated images. A duplicate PR render is [run 53119696658](https://github.com/28royalpapi/Next3D/actions/runs/53119696658).
+
+### Dataset admission and learning remain blocked
+
+- The source register contains 10 candidates and zero production-training-approved sources. The buildingSMART Duplex entry is `CANDIDATE_REVIEW_REQUIRED` and `training_allowed=false`.
+- Its immutable CC BY 4.0 IFC source file and SHA-256 are documented above in the 2027-01-01 source-candidate section. The two existing view PNGs are model-derived and too sparse to serve as standalone positive raster-to-vector training inputs.
+- The preliminary visual review report is `training/nextai/operator_phase3/reference_images/BUILDINGSMART_DUPLEX_ARCHITECTURE_VISUAL_INSPECTION_2027-01-01.md`. It records the previous output PNG hashes, model-derived room/wall contents, and why conventional dimensions, opening symbols and full stair annotations are absent.
+- No architecture-only dataset has been assembled or published to Kaggle. No Phase 3 image-conditioned smoke test or optimizer update has started; no architecture weights have been produced.
+- No actual edit/undo/save/close/reopen reference reconstruction has been accepted in AutoCAD, Revit, FreeCAD or BIMCraft. Adapter builds, view overlays and CI fixtures are not live host acceptance.
+
+Next work remains architectural: inspect the rerendered stair/door/window views, prepare genuine source-backed geometry annotations and four independent host action plans for rights-cleared sources, then build the full held-out dataset before any GPU submission. Structural scope remains deferred until architecture acceptance.
+
