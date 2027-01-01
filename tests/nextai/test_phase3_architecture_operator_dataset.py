@@ -68,12 +68,16 @@ def geometry_fixture():
             "id": "stair-1", "type": "dog_leg", "from_level_id": "ground", "to_level_id": "first",
             "start_point": [40, 40], "termination_point": [70, 70], "travel_direction": "up",
             "flights": [
-                {"level_id": "ground", "path": [[40, 40], [55, 40], [55, 55]]},
-                {"level_id": "first", "path": [[55, 55], [70, 55], [70, 70]]},
+                {"level_id": "ground", "source_location": ground_sheet,
+                 "path": [[40, 40], [55, 40], [55, 55]]},
+                {"level_id": "first", "source_location": upper_sheet,
+                 "path": [[55, 55], [70, 55], [70, 70]]},
             ],
             "landings": [
-                {"level_id": "ground", "polygon": [[35, 35], [50, 35], [50, 45], [35, 45]]},
-                {"level_id": "first", "polygon": [[60, 60], [75, 60], [75, 75], [60, 75]]},
+                {"level_id": "ground", "source_location": ground_sheet,
+                 "polygon": [[35, 35], [50, 35], [50, 45], [35, 45]]},
+                {"level_id": "first", "source_location": upper_sheet,
+                 "polygon": [[60, 60], [75, 60], [75, 75], [60, 75]]},
             ],
             "evidence_status": "directly_observed", "source_location": ground_sheet, "confidence": 0.90,
         }],
@@ -147,6 +151,28 @@ class ArchitectureGeometryTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "opening circulation cannot cross building levels"):
             architecture.validate_architectural_geometry(geometry, "cross-level-opening-fixture")
+
+    def test_stair_flight_geometry_must_match_its_level_source_sheet(self):
+        geometry = geometry_fixture()
+        geometry["staircases"][0]["flights"][1]["source_location"] = {
+            "sheet_id": "A-101", "region": "wrong floor flight"
+        }
+        with self.assertRaisesRegex(ValueError, "source sheet does not match the level coordinate frame"):
+            architecture.validate_architectural_geometry(geometry, "stair-flight-sheet-fixture")
+
+    def test_stair_landing_geometry_must_match_its_level_source_sheet(self):
+        geometry = geometry_fixture()
+        geometry["staircases"][0]["landings"][1]["source_location"] = {
+            "sheet_id": "A-101", "region": "wrong floor landing"
+        }
+        with self.assertRaisesRegex(ValueError, "source sheet does not match the level coordinate frame"):
+            architecture.validate_architectural_geometry(geometry, "stair-landing-sheet-fixture")
+
+    def test_architecture_sft_converter_isolated_from_mixed_domain_converter(self):
+        wrapper_path = PHASE3_DIR / "prepare_architecture_operator_sft.py"
+        source = wrapper_path.read_text(encoding="utf-8")
+        self.assertIn("prepare_architecture_operator_sft_impl", source)
+        self.assertNotIn("from prepare_action_plan_sft import", source)
 
     def test_source_sheet_frames_must_not_be_silently_reused(self):
         geometry = geometry_fixture()

@@ -318,6 +318,7 @@ def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) ->
             flight_level_id = str(flight.get("level_id") or "")
             require(flight_level_id in {from_level_id, to_level_id}, f"{flight_label}.level_id must be one of the stair endpoint levels")
             flight_levels.add(flight_level_id)
+            _require_level_source(flight_level_id, flight.get("source_location"), flight_label)
             _points(flight.get("path"), f"{flight_label}.path", 2)
         require(flight_levels == {from_level_id, to_level_id}, f"{label}: stair flights must be represented on both endpoint levels")
         landings = stair.get("landings")
@@ -329,6 +330,7 @@ def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) ->
             landing_level_id = str(landing.get("level_id") or "")
             require(landing_level_id in {from_level_id, to_level_id}, f"{landing_label}.level_id must be one of the stair endpoint levels")
             landing_levels.add(landing_level_id)
+            _require_level_source(landing_level_id, landing.get("source_location"), landing_label)
             _points(landing.get("polygon"), f"{landing_label}.polygon", 3)
         require(landing_levels == {from_level_id, to_level_id}, f"{label}: stair landings must be represented on both endpoint levels")
         require(stair.get("evidence_status") in {"directly_observed", "inferred", "unknown"},

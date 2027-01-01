@@ -21,7 +21,6 @@ def prepare_architecture_sft(source_root: Path, output_root: Path) -> dict:
     if not manifest_path.is_file():
         raise FileNotFoundError("Prepared SFT dataset manifest is missing")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["architecture_only"] = True
     manifest["architecture_profile_schema"] = "nextai.phase3.architecture-operator-profile.v1"
     manifest["architecture_only"] = True
     manifest["task_family"] = "architectural_plan_interpretation"
