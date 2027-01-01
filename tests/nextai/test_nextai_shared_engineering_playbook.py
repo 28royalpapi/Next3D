@@ -159,7 +159,7 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         start = catalog.index("public static object GetStructuralCalculationMethodLibrary")
         end = catalog.index("public static JsonElement GetStructuralCodeProfiles", start)
         lookup = catalog[start:end]
-        self.assertIn('ReadString(basis, "standard_title") == ReadString(selectedProfile, "standard_title")', lookup)
+        self.assertIn('ReadString(basis, "standard_title") == requestedStandardTitle', lookup)
         self.assertIn('ReadString(basis, "national_annex_edition") == annexEdition', lookup)
         self.assertIn("method_packs = matching", lookup)
         self.assertIn("method_pack_hashes = matching.Select(pack => new", lookup)
