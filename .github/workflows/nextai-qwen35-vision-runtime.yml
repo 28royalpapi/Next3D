@@ -67,7 +67,7 @@ jobs:
             --adapter-dir phase2-recovery/adapter \
             --output written-brief-to-plan-20-case-receipt.json \
             --limit 20 \
-            --max-new-tokens 2048
+            --max-new-tokens 6144
       - name: Upload image and written-brief acceptance receipts
         if: always()
         uses: actions/upload-artifact@v4
