@@ -189,7 +189,7 @@ TOOLS = [
                                     "max_area_m2": {"type": "number", "minimum": 0.01},
                                     "adjacent_to": {"type": "array", "items": {"type": "string", "minLength": 1}},
                                     "wall_sides": {
-                                        "type": "array", "uniqueItems": true,
+                                        "type": "array", "uniqueItems": True,
                                         "description": "Physical wall sides for this room: north/south/east/west. Omit wall_sides to use shared partitions by default. If supplied, only listed sides are built as additional walls; omit a shared side on at least one adjoining room to leave that connection open. A scheduled door/window forces its host wall.",
                                         "items": {"enum": ["north", "south", "east", "west"]}
                                     },
@@ -354,7 +354,7 @@ TOOLS = [
                                     "max_area_m2": {"type": "number", "minimum": 0.01},
                                     "adjacent_to": {"type": "array", "items": {"type": "string", "minLength": 1}},
                                     "wall_sides": {
-                                        "type": "array", "uniqueItems": true,
+                                        "type": "array", "uniqueItems": True,
                                         "description": "Physical wall sides for this room: north/south/east/west. Omit wall_sides to use shared partitions by default. If supplied, only listed sides are built as additional walls; omit a shared side on at least one adjoining room to leave that connection open. A scheduled door/window forces its host wall.",
                                         "items": {"enum": ["north", "south", "east", "west"]}
                                     },
