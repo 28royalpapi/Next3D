@@ -296,12 +296,40 @@
                 ],
                 "closed": false
               },
-              "thickness_mm": 200,
+              "thickness_mm": 380,
               "height_mm": 3000,
               "host_space_ids": [
                 "space-living"
               ],
-              "material_assembly_id": null
+              "material_assembly_id": null,
+              "component_profile_id": "external_masonry_cavity_wall",
+              "layer_stack": [
+                {
+                  "layer": "internal plaster finish",
+                  "nominal_thickness_mm": 15,
+                  "role": "internal_finish"
+                },
+                {
+                  "layer": "masonry inner leaf",
+                  "nominal_thickness_mm": 150,
+                  "role": "inner_leaf"
+                },
+                {
+                  "layer": "cavity and insulation zone",
+                  "nominal_thickness_mm": 100,
+                  "role": "cavity_thermal_zone"
+                },
+                {
+                  "layer": "masonry outer leaf",
+                  "nominal_thickness_mm": 100,
+                  "role": "outer_leaf"
+                },
+                {
+                  "layer": "external render finish",
+                  "nominal_thickness_mm": 15,
+                  "role": "external_finish"
+                }
+              ]
             }
           ],
           "openings": [
@@ -310,7 +338,7 @@
               "kind": "door",
               "host_wall_id": "wall-south",
               "station_mm": 1000,
-              "width_mm": 900,
+              "width_mm": 1000,
               "height_mm": 2100,
               "sill_height_mm": 0,
               "head_height_mm": 2100,
@@ -319,7 +347,10 @@
               "handing": "left",
               "fire_rating": null,
               "glazing_specification_id": null,
-              "dimension_status": "confirmed"
+              "dimension_status": "confirmed",
+              "component_profile_id": "main_entrance_single_door",
+              "clear_opening_width_mm": 900,
+              "opening_state": "normally_closed"
             }
           ],
           "voids": [],
