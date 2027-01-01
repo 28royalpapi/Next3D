@@ -17,11 +17,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-import torch
-from torch import nn
-from huggingface_hub import snapshot_download
-
-
 def assignment(tree: ast.Module, name: str) -> Any:
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
@@ -796,7 +791,7 @@ def tool_plan_validation(
 
 
 def generate_case(
-    model: nn.Module,
+    model: Any,
     processor: Any,
     system_prompt: str,
     tool_schemas: list[dict[str, Any]],
@@ -825,8 +820,8 @@ def generate_case(
         + "\n\nUser request:\n" + case["user_request"]
         + "\n\nConfirmed architectural brief so far (JSON; retained user answers):\n{}"
         + "\n\nExtract all facts stated in this user turn into brief_updates. "
-        "Do not omit storeys, floor plates, level dimensions, room programmes, opening counts, "
-        "roof, vertical circulation or approval choices. Do not invent grid fields when the "
+        "Do not omit storeys, plot and floor-plate dimensions, room programmes, level dimensions, "
+        "opening counts, roof, vertical circulation or approval choices. Do not invent grid fields when the "
         "confirmed floor_layout_mode is room_by_room. No room or stairwell coordinates are supplied: "
         "derive an original room arrangement from the room-area targets, level footprints, adjacency, "
         "entry, privacy and daylight requirements. Put each generated room rectangle directly in "
@@ -836,7 +831,7 @@ def generate_case(
         "Return exactly one JSON object with keys message (string), brief_updates (object), and plan (array). "
         "In brief_updates use only the exact production intake field names: building_type, building_form, storeys, "
         "space_program_mode, plot_dimensions_mm, site_dimensions_mm, scale_mode, building_floor_plate, "
-        "floor_layout_mode, grid_definition, grid_room_allocations, room_program, level_vertical_dimensions, "
+        "floor_layout_mode, room_program, level_vertical_dimensions, "
         "floor_to_floor_height_mm, vertical_circulation, level_floor_plates, level_room_programs, "
         "level_grid_layouts, level_opening_counts, upper_floor_strategy, upper_floor_voids_confirmed, "
         "floor_to_ceiling_openings_confirmed, door_count, window_count, opening_placement_mode, roof_type, "
@@ -880,6 +875,8 @@ def main() -> int:
     parser.add_argument("--max-new-tokens", type=int, default=2048)
     parser.add_argument("--seed", type=int, default=20270101)
     args = parser.parse_args()
+    import torch
+    from huggingface_hub import snapshot_download
     from transformers import AutoModelForImageTextToText, AutoProcessor
     from peft import PeftModel
 
