@@ -23,7 +23,7 @@
       "revision": "fcf10091b7f8133a984cd5eb7778d48579f87673",
       "declared_license": "CC-BY-4.0",
       "approved_license_spdx": "CC-BY-4.0",
-      "license_evidence": "Pinned dataset card metadata declares CC BY 4.0 and states that Swiss Dwellings v3.0.0 is CC BY 4.0 and permits redistribution with attribution. Exact pinned card: https://huggingface.co/datasets/philippds/modified-swiss-dwellings-enriched/blob/fcf10091b7f8133a984cd5eb7778d48579f87673/README.md. Official Swiss Dwellings v3.0.0 page also states CC BY 4.0: https://archilyse.standfest.science/swiss-dwellings. Licence terms: https://creativecommons.org/licenses/by/4.0/.",
+      "license_evidence": "Pinned dataset card metadata declares CC BY 4.0 and states that Swiss Dwellings v3.0.0 is CC BY 4.0 and permits redistribution with attribution. Exact pinned card: https://huggingface.co/datasets/philippds/modified-swiss-dwellings-enriched/blob/fcf10091b7f8133a984cd5eb7778d48579f87673/README.md. Official Swiss Dwellings v3.0.0 page also states CC BY 4.0: https://archilyse.standfest.science/swiss-dwellings. Licence terms: https://creativecommons.org/licenses/by/4.0/. Original six source Parquet files are delivered in the companion `nextai-msd-architecture-acquisition-evidence` bundle under `msd-source/`; the main corpus archive references each exact file size and SHA-256.",
       "candidate_contents": {
         "selected_unique_building_groups": 750,
         "split_building_groups": {
@@ -56,44 +56,56 @@
         {
           "source_project_id": "philippds/modified-swiss-dwellings-enriched",
           "source_version": "fcf10091b7f8133a984cd5eb7778d48579f87673",
-          "source_file_path": "source_files/data/test-00000-of-00001.parquet",
+          "source_file_path": "msd-source/data/test-00000-of-00001.parquet",
           "source_file_bytes": 26082532,
-          "source_file_sha256": "a0cf855f3cd450a298da588cf3beaf68491970be64221fe586e41ab810f94638"
+          "source_file_sha256": "a0cf855f3cd450a298da588cf3beaf68491970be64221fe586e41ab810f94638",
+          "source_repository_path": "data/test-00000-of-00001.parquet",
+          "source_bundle": "nextai-msd-architecture-acquisition-evidence"
         },
         {
           "source_project_id": "philippds/modified-swiss-dwellings-enriched",
           "source_version": "fcf10091b7f8133a984cd5eb7778d48579f87673",
-          "source_file_path": "source_files/data/train-00000-of-00003.parquet",
+          "source_file_path": "msd-source/data/train-00000-of-00003.parquet",
           "source_file_bytes": 48129426,
-          "source_file_sha256": "ff66a65e1a5948bd73e5b9999f1343eac3f0b4a35d6213ef0cd95ab518fe1ef6"
+          "source_file_sha256": "ff66a65e1a5948bd73e5b9999f1343eac3f0b4a35d6213ef0cd95ab518fe1ef6",
+          "source_repository_path": "data/train-00000-of-00003.parquet",
+          "source_bundle": "nextai-msd-architecture-acquisition-evidence"
         },
         {
           "source_project_id": "philippds/modified-swiss-dwellings-enriched",
           "source_version": "fcf10091b7f8133a984cd5eb7778d48579f87673",
-          "source_file_path": "source_files/data/train-00001-of-00003.parquet",
+          "source_file_path": "msd-source/data/train-00001-of-00003.parquet",
           "source_file_bytes": 49452621,
-          "source_file_sha256": "640bddec36b1a06783f883077e1836c95638714f4a45085dcb93ef6489eef6f7"
+          "source_file_sha256": "640bddec36b1a06783f883077e1836c95638714f4a45085dcb93ef6489eef6f7",
+          "source_repository_path": "data/train-00001-of-00003.parquet",
+          "source_bundle": "nextai-msd-architecture-acquisition-evidence"
         },
         {
           "source_project_id": "philippds/modified-swiss-dwellings-enriched",
           "source_version": "fcf10091b7f8133a984cd5eb7778d48579f87673",
-          "source_file_path": "source_files/data/train-00002-of-00003.parquet",
+          "source_file_path": "msd-source/data/train-00002-of-00003.parquet",
           "source_file_bytes": 50164921,
-          "source_file_sha256": "44511e3fd8b00c2437286deea7ee02033b0c1d71f03bd7258742bc376edc0213"
+          "source_file_sha256": "44511e3fd8b00c2437286deea7ee02033b0c1d71f03bd7258742bc376edc0213",
+          "source_repository_path": "data/train-00002-of-00003.parquet",
+          "source_bundle": "nextai-msd-architecture-acquisition-evidence"
         },
         {
           "source_project_id": "philippds/modified-swiss-dwellings-enriched",
           "source_version": "fcf10091b7f8133a984cd5eb7778d48579f87673",
-          "source_file_path": "source_files/geometries/test-00000-of-00001.parquet",
+          "source_file_path": "msd-source/geometries/test-00000-of-00001.parquet",
           "source_file_bytes": 26877935,
-          "source_file_sha256": "307fb472cf92fe01d15d58141e967117ef6a8a41bf5ec8181614298719a1a67b"
+          "source_file_sha256": "307fb472cf92fe01d15d58141e967117ef6a8a41bf5ec8181614298719a1a67b",
+          "source_repository_path": "geometries/test-00000-of-00001.parquet",
+          "source_bundle": "nextai-msd-architecture-acquisition-evidence"
         },
         {
           "source_project_id": "philippds/modified-swiss-dwellings-enriched",
           "source_version": "fcf10091b7f8133a984cd5eb7778d48579f87673",
-          "source_file_path": "source_files/geometries/train-00000-of-00001.parquet",
+          "source_file_path": "msd-source/geometries/train-00000-of-00001.parquet",
           "source_file_bytes": 154641570,
-          "source_file_sha256": "39e7ef663a8f03642a35dda02210af02cd9673e0e10c663a13aca92f9f150d53"
+          "source_file_sha256": "39e7ef663a8f03642a35dda02210af02cd9673e0e10c663a13aca92f9f150d53",
+          "source_repository_path": "geometries/train-00000-of-00001.parquet",
+          "source_bundle": "nextai-msd-architecture-acquisition-evidence"
         }
       ],
       "attribution": "Modified Swiss Dwellings (MSD), van Engelenburg et al., 'MSD: A Benchmark Dataset for Floor Plan Generation of Building Complexes', ECCV 2024, https://arxiv.org/abs/2407.10121; enriched with Swiss Dwellings v3.0.0 by Standfest et al. (2023), https://doi.org/10.5281/zenodo.7788422. CC BY 4.0. Changes: selected 750 complete site/building groups, split by building group, and packaged original source Parquet shards with generated source/target image and geometry records.",
