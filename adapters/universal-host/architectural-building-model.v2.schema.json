@@ -853,6 +853,13 @@
             "null"
           ],
           "minimum": 0
+        },
+        "furniture_and_fixtures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/componentInstance"
+          },
+          "maxItems": 10000
         }
       }
     },
@@ -1459,7 +1466,11 @@
             "floor_build_up",
             "roof",
             "facade_system",
-            "ceiling_system"
+            "ceiling_system",
+            "furniture",
+            "kitchen_fixture",
+            "sanitary_fixture",
+            "laundry_fixture"
           ]
         },
         "geometry": {
