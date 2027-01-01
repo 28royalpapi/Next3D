@@ -8,6 +8,7 @@ internal relationships only; it does not certify codes or host capabilities.
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
 from typing import Any, Mapping, Sequence
 
 
@@ -352,20 +353,34 @@ def _point_location(point, ring, tolerance: float = 1e-7) -> int:
     return 1 if inside else -1
 
 
-def _rings_intersect(a, b, tolerance: float = 1e-7) -> bool:
+def _candidate_segment_pairs(a, b, tolerance: float):
+    """Yield bbox-overlapping boundary segment pairs in X-sorted order."""
+    b_segments = []
+    for j in range(len(b) - 1):
+        c, d = b[j], b[j + 1]
+        b_segments.append((
+            min(c[0], d[0]), max(c[0], d[0]),
+            min(c[1], d[1]), max(c[1], d[1]), j, c, d
+        ))
+    b_segments.sort(key=lambda item: item[0])
+    starts = [item[0] for item in b_segments]
     for i in range(len(a) - 1):
-        aminx, amaxx = sorted((a[i][0], a[i + 1][0]))
-        aminy, amaxy = sorted((a[i][1], a[i + 1][1]))
-        for j in range(len(b) - 1):
-            bminx, bmaxx = sorted((b[j][0], b[j + 1][0]))
-            bminy, bmaxy = sorted((b[j][1], b[j + 1][1]))
-            if amaxx < bminx - tolerance or bmaxx < aminx - tolerance:
+        p, q = a[i], a[i + 1]
+        aminx, amaxx = min(p[0], q[0]), max(p[0], q[0])
+        aminy, amaxy = min(p[1], q[1]), max(p[1], q[1])
+        stop = bisect_right(starts, amaxx + tolerance)
+        for item in b_segments[:stop]:
+            bminx, bmaxx, bminy, bmaxy, j, c, d = item
+            if bmaxx < aminx - tolerance or bmaxy < aminy - tolerance or bminy > amaxy + tolerance:
                 continue
-            if amaxy < bminy - tolerance or bmaxy < aminy - tolerance:
-                continue
-            if _segments_intersect(a[i], a[i + 1], b[j], b[j + 1], tolerance):
-                return True
-    return False
+            yield i, j, p, q, c, d
+
+
+def _rings_intersect(a, b, tolerance: float = 1e-7) -> bool:
+    return any(
+        _segments_intersect(p, q, c, d, tolerance)
+        for _, _, p, q, c, d in _candidate_segment_pairs(a, b, tolerance)
+    )
 
 
 def _transform_point(point, matrix):
@@ -505,11 +520,10 @@ def _proper_segments_cross(a, b, c, d, tolerance: float) -> bool:
 
 
 def _rings_properly_cross(a, b, tolerance: float) -> bool:
-    for i in range(len(a) - 1):
-        for j in range(len(b) - 1):
-            if _proper_segments_cross(a[i], a[i + 1], b[j], b[j + 1], tolerance):
-                return True
-    return False
+    return any(
+        _proper_segments_cross(p, q, c, d, tolerance)
+        for _, _, p, q, c, d in _candidate_segment_pairs(a, b, tolerance)
+    )
 
 
 def _geometry_contains(outer_components, inner_components, tolerance: float, field: str) -> None:
