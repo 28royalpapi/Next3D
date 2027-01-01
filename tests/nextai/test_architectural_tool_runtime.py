@@ -106,6 +106,43 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("mutation_permitted = false", self.v2_validator)
         self.assertIn("ArchitecturalBuildingModelV2Validator", self.program)
 
+    def test_architectural_space_profile_catalogue_and_resolver_are_mcp_tools(self):
+        for name in (
+            "nextai.get_architectural_space_profiles",
+            "nextai.get_architectural_space_profile",
+            "nextai.resolve_architectural_space_program",
+        ):
+            self.assertIn(f'name = "{name}"', self.program)
+            self.assertIn(f'"{name}" =>', self.program)
+        self.assertIn("ArchitecturalSpaceProgramCatalog.GetCatalogue()", self.program)
+        self.assertIn("ArchitecturalSpaceProgramCatalog.GetProfile(", self.program)
+        self.assertIn("ArchitecturalSpaceProgramCatalog.ResolveProgram(", self.program)
+        self.assertIn("residential-and-workplace-room-profiles.v1.json", self.project)
+        self.assertIn("nextai-architectural-space-profile-catalogue.v1.schema.json", self.project)
+        self.assertIn("nextai.get_architectural_space_profiles", self.program)
+
+    def test_next3d_internal_architectural_workspace_is_the_publish_target(self):
+        self.assertIn('name = "nextai.publish_architectural_workspace_model_v2"', self.program)
+        self.assertIn('name = "nextai.get_architectural_workspace_project"', self.program)
+        self.assertIn('name = "nextai.list_architectural_workspace_projects"', self.program)
+        self.assertIn("ArchitecturalWorkspaceProjectStore.Publish(", self.program)
+        self.assertIn("ArchitecturalWorkspaceProjectStore.GetProject(", self.program)
+        self.assertIn("ArchitecturalWorkspaceProjectStore.ListProjects()", self.program)
+        store = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceProjectStore.cs").read_text(encoding="utf-8")
+        self.assertIn("Next3D_internal_architectural_workspace", store)
+        self.assertIn("workspace_only = true", store)
+        self.assertIn("native_application_commands_used = false", store)
+        self.assertIn("scene_index", store)
+        self.assertIn("revision_history", store)
+        self.assertIn("SEMANTIC_SCENE_READY_RENDERER_INTEGRATION_REQUIRED", store)
+
+    def test_architectural_mcp_instructions_forbid_external_host_drawing_commands(self):
+        self.assertIn("not the construction workspace", self.program)
+        self.assertIn("must not receive drawing commands in this architecture workflow", self.program)
+        self.assertIn("Do not call nextai.native_capability_catalog", self.program)
+        self.assertIn("nextai.publish_architectural_workspace_model_v2", self.program)
+        self.assertIn("No Kaggle/model training is required for this architecture execution path", self.program)
+
     def test_semantic_building_model_v2_contract_is_read_only_and_separate_from_v1_compiler(self):
         self.assertIn('name = "nextai.architectural_building_model_v2_contract"', self.program)
         self.assertIn('"nextai.architectural_building_model_v2_contract" => LoadArchitecturalBuildingModelV2Schema()', self.program)
