@@ -91,7 +91,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn('code_compliance_status -ne "NOT_ASSESSED"', workflow)
         self.assertIn('native_execution_status -ne "NOT_EXECUTED"', workflow)
         self.assertIn('mutation_permitted -ne $false', workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 40", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 41", workflow)
 
     def test_semantic_building_model_v2_runtime_validator_is_read_only_and_exposed(self):
         self.assertIn('name = "nextai.validate_architectural_building_model_v2"', self.program)
