@@ -84,7 +84,7 @@ def make_cases() -> list[dict[str, Any]]:
         result = []
         for index in range(1, count + 1):
             master = index == 1
-            room_id = f"{prefix}bedroom_{index:02d}"
+            room_id = f"{prefix.casefold().replace(' ', '_')}bedroom_{index:02d}"
             name = f"{prefix.title()}Master Bedroom" if master else f"{prefix.title()}Bedroom {index}"
             result.append(space(
                 room_id,
@@ -149,9 +149,16 @@ def make_cases() -> list[dict[str, Any]]:
             f"The building_floor_plate has x_mm={offset_x}, y_mm={offset_y}, "
             f"width_mm={plate_width}, depth_mm={plate_depth}. "
             "Use scale_mode=scaled, floor_layout_mode=room_by_room and millimetres. "
-            "The ground floor has floor_to_floor_height_mm=3300, clear_ceiling_height_mm=3000, "
-            "slab_thickness_mm=150 and ceiling_service_zone_mm=150. Proposed wall thickness is 200 mm. "
-            f"The exact named room programme and target areas are: {programme_text(rooms)}. "
+            "Set building_floor_plate to "
+            f"{json.dumps({'x_mm': offset_x, 'y_mm': offset_y, 'width_mm': plate_width, 'depth_mm': plate_depth}, separators=(',', ':'))}. "
+            "Set level_vertical_dimensions to "
+            "[{level_id:ground,floor_to_floor_height_mm:3300,clear_ceiling_height_mm:3000,"
+            "slab_thickness_mm:150,ceiling_service_zone_mm:150}] and "
+            "floor_to_floor_height_mm=3300. Set vertical_circulation={stairs:false,elevator:false}. "
+            "Proposed wall thickness is 200 mm. Set room_program to this complete exact schedule, "
+            "preserving every ID, name, space_type and target_area_m2: "
+            f"{json.dumps(rooms, ensure_ascii=False, separators=(',', ':'))}. "
+            f"Readable room programme: {programme_text(rooms)}. "
             "These are room requirements, not a prescribed arrangement. No room coordinates, "
             "rectangles, grid axes, room-grid allocations, wall lines or template layout are supplied. "
             "Work out an original, dimensionally coherent arrangement inside the stated footprint. "
@@ -231,6 +238,31 @@ def make_cases() -> list[dict[str, Any]]:
         first_doors = len(first_rooms)
         ground_windows = ground_bedrooms + 1 + 3
         first_windows = first_bedrooms + 1 + 2
+        combined_rooms = ground_rooms + first_rooms
+        level_programmes = [
+            {"level_id": "ground", "spaces": ground_rooms},
+            {"level_id": "first", "spaces": first_rooms},
+        ]
+        level_plates = [
+            {"level_id": "ground", "x_mm": ground_x, "y_mm": ground_y,
+             "width_mm": ground_width, "depth_mm": ground_depth},
+            {"level_id": "first", "x_mm": first_x, "y_mm": first_y,
+             "width_mm": first_width, "depth_mm": first_depth},
+        ]
+        level_dimensions = [
+            {"level_id": "ground", "floor_to_floor_height_mm": 3600,
+             "clear_ceiling_height_mm": 3000, "slab_thickness_mm": 200,
+             "ceiling_service_zone_mm": 400},
+            {"level_id": "first", "floor_to_floor_height_mm": 3300,
+             "clear_ceiling_height_mm": 2800, "slab_thickness_mm": 200,
+             "ceiling_service_zone_mm": 300},
+        ]
+        stair_type = "half_turn" if index % 4 == 0 else "dog_leg"
+        stair_preference = stair_type
+        stair_location = [
+            "central", "near the entrance", "along the west side",
+            "along the east side", "toward the rear family lounge",
+        ][index % 5]
         levels_text = (
             f"Ground floor: {programme_text(ground_rooms)}. "
             f"First floor: {programme_text(first_rooms)}."
@@ -239,17 +271,24 @@ def make_cases() -> list[dict[str, Any]]:
             f"Design a two-storey detached residential duplex named Duplex {index + 1}. "
             "Set building_type=residential, building_form=detached, storeys=2 and "
             "space_program_mode=custom. The building has exactly ground and first floors. "
-            f"The measured plot is {plot_width} x {plot_depth} mm. "
+            f"The measured plot_dimensions_mm are width={plot_width}, depth={plot_depth}. "
+            f"The site_dimensions_mm are width={plot_width}, depth={plot_depth}; floor plates are "
+            "positioned within this plot. "
             f"The ground-floor plate is positioned at x={ground_x}, y={ground_y} mm "
             f"and measures {ground_width} x {ground_depth} mm. "
             f"The independently set-back first-floor plate is positioned at x={first_x}, "
             f"y={first_y} mm and measures {first_width} x {first_depth} mm. "
             "Keep the first floor as an independent floor plate; do not duplicate the ground-floor plan. "
             "Use scale_mode=scaled, floor_layout_mode=room_by_room and millimetres. "
-            "The ground floor has floor_to_floor_height_mm=3600, clear_ceiling_height_mm=3000, "
-            "slab_thickness_mm=200 and ceiling_service_zone_mm=400. "
-            "The first floor has floor_to_floor_height_mm=3300, clear_ceiling_height_mm=2800, "
-            "slab_thickness_mm=200 and ceiling_service_zone_mm=300. "
+            "Set level_floor_plates to the following exact independent site-positioned floor plates: "
+            f"{json.dumps(level_plates, separators=(',', ':'))}. "
+            "Set floor_to_floor_height_mm=3600 and level_vertical_dimensions to "
+            f"{json.dumps(level_dimensions, separators=(',', ':'))}. "
+            "Set room_program to this combined exact named schedule: "
+            f"{json.dumps(combined_rooms, ensure_ascii=False, separators=(',', ':'))}. "
+            "Set level_room_programs to these independent per-floor programmes: "
+            f"{json.dumps(level_programmes, ensure_ascii=False, separators=(',', ':'))}. "
+            "Preserve every room ID, name, space_type and target_area_m2. "
             "Proposed wall thickness is 200 mm on both levels. "
             f"The total bedroom count is exactly {total_bedrooms}; there are two bathrooms. "
             f"{levels_text} "
@@ -265,16 +304,16 @@ def make_cases() -> list[dict[str, Any]]:
             "Mark first-floor Stair Hall as its single entry room reached directly from the staircase. "
             "Connect all other first-floor rooms through real shared-boundary internal doors; no room may "
             "be unreachable. "
-            "Set vertical_circulation={stairs:true,elevator:false,stair_type:dog_leg,"
-            "stair_location:central,stair_preference:dog_leg,stair_width_mm:1000}. "
-            "Provide one Nigerian dog-leg staircase connecting ground to first floor, clear width 1000 mm. "
+            f"Set vertical_circulation={{stairs:true,elevator:false,stair_type:{stair_type},"
+            f"stair_location:{stair_location},stair_preference:{stair_preference},stair_width_mm:1000}}. "
+            f"Provide one {'open-well half-turn' if stair_type == 'half_turn' else 'Nigerian dog-leg'} "
+            "staircase connecting ground to first floor, clear width 1000 mm. "
             "Calculate risers, treads and landing from the 3600 mm floor-to-floor height. "
             "Propose a staircase footprint and stairwell opening in building coordinates; the footprint "
             "must fit within both floor plates and be contained by the first-floor Stair Hall. Do not assume "
             "a fixed stairwell position or size. "
-            "Set level_floor_plates to the two confirmed independent footprints. Set "
-            "level_vertical_dimensions with the stated dimensions for ground and first. Set "
-            "level_room_programs to the two independent room schedules exactly as listed. "
+            "The exact level_floor_plates, level_vertical_dimensions, room_program and "
+            "level_room_programs records are already specified above; preserve their IDs and values. "
             "Set upper_floor_strategy=independent_setback_with_different_room_program, "
             "upper_floor_voids_confirmed=true, upper_floor_voids=[], "
             "floor_to_ceiling_openings_confirmed=true and floor_to_ceiling_openings=[]. "
