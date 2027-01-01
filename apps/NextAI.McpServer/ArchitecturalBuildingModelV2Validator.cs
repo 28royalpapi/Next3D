@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.IO;
-using System.IO;
 using System.Text.Json;
 
 namespace NextAI.McpServer;
@@ -711,12 +710,20 @@ internal static class ArchitecturalBuildingModelV2Validator
     private static List<P2> FlattenPath(JsonElement path, double tolerance, string label)
     {
         JsonElement segments = RequiredArray(path, "segments");
-        var points = FlattenSegments(segments, tolerance, label);
+        // Wall/path centre-lines may be open. Polygon ring chains use
+        // FlattenSegments, which intentionally requires a closed boundary.
+        List<P2> points = FlattenSegmentSequence(segments, tolerance, label);
         bool closed = GetBoolean(path, "closed");
         if (closed)
+        {
             Require(Distance(points[0], points[^1]) <= tolerance, $"{label} is marked closed but is open.");
+            points[^1] = points[0];
+            Require(!SelfIntersects(points, tolerance), $"{label} self-intersects.");
+        }
         else
+        {
             Require(Distance(points[0], points[^1]) > tolerance, $"{label} is marked open but is closed.");
+        }
         return points;
     }
 
