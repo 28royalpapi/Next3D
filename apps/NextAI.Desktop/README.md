@@ -58,6 +58,26 @@ is a review preview, not a numerical solver, independent engineering
 verification, approved design or construction drawing. It remains marked
 **DRAFT — NOT FOR CONSTRUCTION**, and it never creates native host objects.
 
+For a new building started from a blank brief, the separate
+`nextai.publish_workspace_structural_concept` route accepts the schemas
+`training/nextai/operator_phase3/workspace_structural_project.v1.schema.json`
+and
+`training/nextai/operator_phase3/workspace_structural_concept.v1.schema.json`.
+The user/project brief must specify a millimetre footprint, ordered floor/roof
+level elevations, a jurisdiction/code/edition, structural system, chosen
+external provider/model and explicit data-sharing consent. The proposal is
+bound to the exact brief SHA-256 and the selected provider/model identity.
+
+Next3D checks the proposed beam/column centre-lines, rectangular sections,
+column level-to-level continuity, slab polygons, footprint containment and
+finite coordinate/size limits before building bounded wireframe meshes in the
+workspace. This is **conceptual geometry only**. It does not calculate loads,
+member capacities, deflection, punching shear, stability, reinforcement or
+code compliance. No rebar is fabricated from the concept route. Verified
+calculation candidates continue through the separate
+`nextai.publish_workspace_structural_scene` route and are blocked until their
+method-pack and source-validation requirements pass.
+
 Switch to **NATIVE HOST REFERENCE** to inspect the separate read-only live
 geometry snapshot from
 `%LOCALAPPDATA%\NextAI\handoff\geometry\<host>.json`. AutoCAD, Revit,

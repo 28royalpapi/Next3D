@@ -1472,6 +1472,52 @@ public partial class MainWindow : Window
         NativeViewportSurface.Children.Clear();
         int memberCount = root.TryGetProperty("structural_members", out JsonElement members) &&
             members.ValueKind == JsonValueKind.Array ? members.GetArrayLength() : 0;
+        var memberWireframes = new List<(string MemberId, string MemberType, string LevelId, List<(ViewportPoint A, ViewportPoint B)> Edges)>();
+        int geometricMemberCount = 0;
+        if (members.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement member in members.EnumerateArray())
+            {
+                if (!member.TryGetProperty("geometry_3d", out JsonElement geometry) ||
+                    !geometry.TryGetProperty("vertices", out JsonElement vertices) ||
+                    vertices.ValueKind != JsonValueKind.Array ||
+                    !geometry.TryGetProperty("edges", out JsonElement edges) ||
+                    edges.ValueKind != JsonValueKind.Array)
+                    continue;
+
+                var meshVertices = new List<ViewportPoint>(vertices.GetArrayLength());
+                foreach (JsonElement rawVertex in vertices.EnumerateArray())
+                {
+                    if (!TryReadViewportPoint(rawVertex, out ViewportPoint point))
+                    {
+                        meshVertices.Clear();
+                        break;
+                    }
+                    meshVertices.Add(point);
+                }
+                if (meshVertices.Count != vertices.GetArrayLength() || meshVertices.Count == 0)
+                    continue;
+
+                var meshEdges = new List<(ViewportPoint A, ViewportPoint B)>();
+                foreach (JsonElement rawEdge in edges.EnumerateArray())
+                {
+                    if (rawEdge.ValueKind != JsonValueKind.Array || rawEdge.GetArrayLength() != 2 ||
+                        !rawEdge[0].TryGetInt32(out int from) || !rawEdge[1].TryGetInt32(out int to) ||
+                        from < 0 || to < 0 || from >= meshVertices.Count || to >= meshVertices.Count || from == to)
+                        continue;
+                    meshEdges.Add((meshVertices[from], meshVertices[to]));
+                }
+                if (meshEdges.Count == 0) continue;
+
+                memberWireframes.Add((
+                    ReadSnapshotString(member, "member_id"),
+                    ReadSnapshotString(member, "member_type"),
+                    ReadSnapshotString(member, "level_id"),
+                    meshEdges));
+                geometricMemberCount++;
+            }
+        }
+
         var memberLevels = new Dictionary<string, string>(StringComparer.Ordinal);
         if (members.ValueKind == JsonValueKind.Array)
         {
@@ -1516,6 +1562,12 @@ public partial class MainWindow : Window
         }
 
         var allProjected = new List<Point>();
+        foreach (var member in memberWireframes)
+            foreach (var edge in member.Edges)
+            {
+                allProjected.Add(ProjectViewportPoint(edge.A, 1.0));
+                allProjected.Add(ProjectViewportPoint(edge.B, 1.0));
+            }
         foreach (var bar in barPaths)
             foreach (ViewportPoint point in bar.Points)
                 allProjected.Add(ProjectViewportPoint(point, 1.0));
@@ -1526,8 +1578,8 @@ public partial class MainWindow : Window
             {
                 Text = "STRUCTURAL DRAFT STORED  ·  " + memberCount.ToString(CultureInfo.InvariantCulture) +
                     " MEMBERS\n\n" +
-                    "No explicit 3D reinforcement centre-lines are available to render in this scene.\n\n" +
-                    "Member design attributes are retained, but the workspace will not create a spatial position, beam span, column grid coordinate or bar path by assumption. Supply source-bound geometry before a visual member can be drawn.",
+                    "No explicit 3D member geometry or reinforcement centre-lines are available to render in this scene.\n\n" +
+                    "NextAI will not invent beam spans, column grid coordinates, slab boundaries or bar paths. Supply source-bound or user-confirmed project geometry before a spatial member can be drawn.",
                 Foreground = new SolidColorBrush(Color.FromRgb(145, 165, 183)),
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
@@ -1561,6 +1613,22 @@ public partial class MainWindow : Window
                     height - offsetY - (projected.Y - minY) * scale);
             }
 
+            foreach (var member in memberWireframes)
+            foreach (var edge in member.Edges)
+            {
+                var polyline = new System.Windows.Shapes.Polyline
+                {
+                    Points = new PointCollection(new[] { ToCanvas(edge.A), ToCanvas(edge.B) }),
+                    Stroke = Brushes.SteelBlue,
+                    StrokeThickness = 2.2,
+                    Fill = Brushes.Transparent,
+                    IsHitTestVisible = false,
+                    ToolTip = member.MemberType + " · " + member.MemberId + " · " + member.LevelId +
+                        " · workspace conceptual geometry (mm)"
+                };
+                NativeViewportSurface.Children.Add(polyline);
+            }
+
             foreach (var bar in barPaths)
             {
                 var polyline = new System.Windows.Shapes.Polyline
@@ -1581,6 +1649,7 @@ public partial class MainWindow : Window
         {
             Text = "NEXT3D WORKSPACE  ·  " +
                 memberCount.ToString(CultureInfo.InvariantCulture) + " STRUCTURAL MEMBERS  ·  " +
+                geometricMemberCount.ToString(CultureInfo.InvariantCulture) + " MODELLED  ·  " +
                 barPaths.Count.ToString(CultureInfo.InvariantCulture) + " REINFORCEMENT CENTRE-LINES  ·  " +
                 (_nativeViewportIsometric ? "AXONOMETRIC 3D PROJECTION" : "PLAN XY PROJECTION"),
             Foreground = new SolidColorBrush(Color.FromRgb(150, 174, 193)),
@@ -1594,7 +1663,9 @@ public partial class MainWindow : Window
 
         var disclaimer = new TextBlock
         {
-            Text = "DRAFT PREVIEW  ·  NOT AN ENGINEERING VERIFICATION  ·  NOT FOR CONSTRUCTION  ·  NO NATIVE HOST MUTATION",
+            Text = ReadSnapshotString(root, "scene_mode") == "conceptual_layout_draft"
+                ? "CONCEPTUAL STRUCTURAL GEOMETRY ONLY  ·  NO CALCULATIONS  ·  NOT FOR CONSTRUCTION  ·  NO NATIVE HOST MUTATION"
+                : "STRUCTURAL CANDIDATE PREVIEW  ·  NOT AN ENGINEERING VERIFICATION  ·  NOT FOR CONSTRUCTION  ·  NO NATIVE HOST MUTATION",
             Foreground = Brushes.WhiteSmoke,
             FontSize = 9,
             Background = new SolidColorBrush(Color.FromArgb(225, 85, 38, 20)),

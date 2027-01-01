@@ -36,6 +36,8 @@ on:
       - "docs/next-ai/STRUCTURAL_DESIGN_AND_4D.md"
       - "training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json"
       - "training/nextai/operator_phase3/structural_member_design_routes.v1.json"
+      - "training/nextai/operator_phase3/workspace_structural_project.v1.schema.json"
+      - "training/nextai/operator_phase3/workspace_structural_concept.v1.schema.json"
       - "tests/nextai/test_nextai_4d_scene_contract.py"
       - "scripts/export_nextai_phase2_local_model.py"
       - "tests/next-ai/test_nextai_phase2_export.py"
@@ -119,6 +121,8 @@ on:
       - "apps/NextAI/**"
       - "docs/next-ai/STRUCTURAL_DESIGN_AND_4D.md"
       - "training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json"
+      - "training/nextai/operator_phase3/workspace_structural_project.v1.schema.json"
+      - "training/nextai/operator_phase3/workspace_structural_concept.v1.schema.json"
       - "tests/nextai/test_nextai_4d_scene_contract.py"
       - "scripts/validate_nextai_multistorey_building_acceptance.py"
       - "scripts/export_nextai_phase2_local_model.py"
@@ -893,12 +897,13 @@ jobs:
             "nextai.workspace_structural_scene_status",
             "nextai.publish_workspace_structural_scene",
             "nextai.clear_workspace_structural_scene",
+            "nextai.publish_workspace_structural_concept",
             "nextai.build_structural_sheet_register",
             "nextai.build_4d_construction_schedule"
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 37 -or $missingTools.Count -gt 0) {
+          if ($tools.Count -ne 38 -or $missingTools.Count -gt 0) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
           }
 

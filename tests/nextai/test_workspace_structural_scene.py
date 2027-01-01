@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/WorkspaceStructuralSceneStore.cs"
+PROJECT_SCHEMA = ROOT / "training/nextai/operator_phase3/workspace_structural_project.v1.schema.json"
+CONCEPT_SCHEMA = ROOT / "training/nextai/operator_phase3/workspace_structural_concept.v1.schema.json"
 STRUCTURAL_CONTRACT = ROOT / "apps/NextAI.McpServer/StructuralDesignContract.cs"
 MCP = ROOT / "apps/NextAI.McpServer/Program.cs"
 WINDOW = ROOT / "apps/NextAI.Desktop/MainWindow.xaml.cs"
@@ -17,6 +20,8 @@ class WorkspaceStructuralSceneTests(unittest.TestCase):
     def setUpClass(cls):
         cls.store = STORE.read_text(encoding="utf-8")
         cls.contract = STRUCTURAL_CONTRACT.read_text(encoding="utf-8")
+        cls.project_schema = json.loads(PROJECT_SCHEMA.read_text(encoding="utf-8"))
+        cls.concept_schema = json.loads(CONCEPT_SCHEMA.read_text(encoding="utf-8"))
         cls.mcp = MCP.read_text(encoding="utf-8")
         cls.window = WINDOW.read_text(encoding="utf-8")
         cls.xaml = XAML.read_text(encoding="utf-8")
@@ -63,6 +68,64 @@ class WorkspaceStructuralSceneTests(unittest.TestCase):
         self.assertIn('var reinforcementGroups = Child(Child(member, "reinforcement"), "bar_groups");', self.contract)
         self.assertIn("if (reinforcementGroups.ValueKind == JsonValueKind.Array)", self.contract)
 
+    def test_blank_project_brief_schema_requires_dimensions_levels_code_and_provider_consent(self):
+        required = set(self.project_schema["required"])
+        self.assertTrue({"coordinate_system", "project_envelope", "design_basis", "structural_system", "external_reasoning"} <= required)
+        project = self.project_schema["properties"]
+        self.assertEqual(project["coordinate_system"]["properties"]["units"]["const"], "mm")
+        envelope = project["project_envelope"]["properties"]
+        self.assertIn("footprint_vertices_mm", envelope)
+        self.assertIn("levels", envelope)
+        self.assertIn("elevation_mm", envelope["levels"]["items"]["required"])
+        self.assertTrue({"jurisdiction", "code_id", "edition"} <= set(project["design_basis"]["properties"]))
+        self.assertTrue({"provider_id", "model_id", "data_sharing_consent"} <= set(project["external_reasoning"]["properties"]))
+        self.assertIs(project["external_reasoning"]["properties"]["data_sharing_consent"]["const"], True)
+
+    def test_concept_schema_binds_candidate_to_exact_project_hash_and_selected_model(self):
+        required = set(self.concept_schema["required"])
+        self.assertTrue({"project_json_sha256", "provider_id", "provider_model_id", "candidate_status", "members"} <= required)
+        member = self.concept_schema["$defs"]["member"]["properties"]
+        self.assertEqual(member["member_type"]["enum"], ["beam", "column", "slab"])
+        representations = {
+            branch["properties"]["representation"]["const"]
+            for branch in member["geometry"]["oneOf"]
+        }
+        self.assertEqual(representations, {"linear_prismatic_member_mm", "horizontal_slab_polygon_mm"})
+        self.assertEqual(self.concept_schema["properties"]["candidate_status"]["const"], "conceptual_draft")
+
+    def test_concept_geometry_is_bounded_to_explicit_footprint_and_level_inputs(self):
+        self.assertIn("PublishConcept(string projectJson, string conceptJson)", self.store)
+        self.assertIn("ValidateConceptBrief(project, concept, projectJson)", self.store)
+        self.assertIn('Text(project, "schema_version") != "nextai.workspace-structural-project.v1"', self.store)
+        self.assertIn('Text(concept, "schema_version") != "nextai.workspace-structural-concept.v1"', self.store)
+        self.assertIn("Sha256(projectJson)", self.store)
+        self.assertIn('Text(concept, "project_json_sha256") != projectHash', self.store)
+        self.assertIn("data_sharing_consent", self.store)
+        self.assertIn("provider_model_id", self.store)
+        self.assertIn("ValidateSimplePolygon(footprint", self.store)
+        self.assertIn("SegmentInsidePolygon(start, end, footprint)", self.store)
+        self.assertIn("section/solid extends outside the source project footprint", self.store)
+        self.assertIn("connect two explicitly defined project levels", self.store)
+
+    def test_concept_meshes_are_wireframes_only_and_never_claim_engineering_verification(self):
+        self.assertIn("BuildLinearMemberMesh", self.store)
+        self.assertIn("BuildSlabMesh", self.store)
+        self.assertIn("WorkspaceStructuralWireframe", self.store)
+        self.assertIn('scene_mode = "conceptual_layout_draft"', self.store)
+        self.assertIn("conceptual_only = true", self.store)
+        self.assertIn("calculation_verified = false", self.store)
+        self.assertIn("engineering_design_approved = false", self.store)
+        self.assertIn("issue_for_construction = false", self.store)
+        self.assertIn("native_mutation_permitted = false", self.store)
+
+    def test_blank_project_concept_has_a_separate_workspace_only_mcp_route(self):
+        self.assertIn("nextai.publish_workspace_structural_concept", self.mcp)
+        self.assertIn("WorkspaceStructuralSceneStore.PublishConcept", self.mcp)
+        self.assertIn("project_json", self.mcp)
+        self.assertIn("concept_json", self.mcp)
+        self.assertIn("never turn a conceptual preview into a calculation candidate or native host action", self.mcp)
+        self.assertIn("publish_workspace_structural_concept", self.readme)
+
     def test_mcp_publication_revalidates_candidate_before_local_storage(self):
         for tool in (
             "nextai.workspace_structural_scene_status",
@@ -96,7 +159,9 @@ class WorkspaceStructuralSceneTests(unittest.TestCase):
         renderer = self.window[start:end]
         self.assertIn('shape.TryGetProperty("vertices"', renderer)
         self.assertIn("ProjectViewportPoint(point, 1.0)", renderer)
-        self.assertIn("DRAFT PREVIEW", renderer)
+        self.assertIn("CONCEPTUAL STRUCTURAL GEOMETRY ONLY", renderer)
+        self.assertIn("geometry_3d", renderer)
+        self.assertIn("memberWireframes", renderer)
         self.assertIn("NOT FOR CONSTRUCTION", renderer)
         self.assertIn("IsHitTestVisible = false", renderer)
         self.assertNotIn("RouteNativeViewportSelection", renderer)
@@ -108,6 +173,8 @@ class WorkspaceStructuralSceneTests(unittest.TestCase):
         self.assertIn("does not invent member placements", self.readme)
         self.assertIn("not a numerical solver", self.readme)
         self.assertIn("NOT FOR CONSTRUCTION", self.readme)
+        self.assertIn("workspace_structural_project.v1.schema.json", self.readme)
+        self.assertIn("workspace_structural_concept.v1.schema.json", self.readme)
 
 
 if __name__ == "__main__":

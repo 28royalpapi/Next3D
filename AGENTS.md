@@ -12,6 +12,8 @@ The target native applications for this NextAI operator work are **AutoCAD, Revi
 
 The product goal has two execution boundaries. For architecture, model reasoning -> structured design/geometry intent -> validated host-specific action plan -> explicit local approval -> native AutoCAD/Revit/FreeCAD/BIMCraft execution -> read-back/visual inspection -> receipt, undo/edit and save/reopen verification. For structural design, the user-selected external reasoning model may return a structured candidate, but Next3D validates it and stores reviewable geometry only in the standalone workspace; no structural action enters a native-host queue. A text answer, simulated drawing, source-code implementation or green CI job is not proof of native application acceptance.
 
+For a new building started from a blank project, NextAI may request a conceptual beam/column/slab layout from the user-selected external model and publish it through `nextai.publish_workspace_structural_concept` only after the user brief supplies a millimetre footprint, ordered level elevations, selected design-code basis, structural system, chosen provider/model and explicit data-sharing consent. The candidate must be bound to the exact project-brief SHA-256. Next3D must validate footprint containment, member geometry and explicit level relationships before drawing a wireframe preview in the standalone workspace. This is conceptual geometry only—not numerical analysis, code compliance, rebar design, approval or construction information. The verified method-pack gate remains separate and mandatory for calculation candidates.
+
 ## Mandatory starting procedure for every Codex task
 
 1. Read this file and `docs/next-ai/CODEX_HANDOFF.md`.

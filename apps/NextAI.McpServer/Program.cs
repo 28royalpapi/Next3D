@@ -139,6 +139,8 @@ internal static class Program
                     "Do not use the primitive compiler for unsupported curves, feature graphs, constraints or dimensions; report those limitations and use exact live native tools or ask for clarification. " +
                     "For structural work, use the standalone NextAI workspace only. Retrieve nextai.structural_workflow_contract and nextai.get_structural_member_design_route for every column, beam and slab system. Follow the route's required source inputs, classifications, effects, checks, reinforcement groups and diagrams. Use only the exact project-selected code edition and source-reviewed load combinations; never assume or invent load factors. The structural workflow contract exposes the embedded verified method-pack registry. Every reported PASS must bind an exact admitted pack ID/hash, clause, source document and source SHA matching the project code profile, exact edition, National Annex and member family. With no matching admitted pack, block numerical design and reinforcement drawing intent; a model-generated clause string or source hash alone is not sufficient. Keep all other external calculations draft, and never route structural members or reinforcement to AutoCAD, Revit, FreeCAD or BIMCraft in this release. " +
                     "Only when nextai.prepare_structural_drawing_intent returns workspace_structural_drawing_intent_prepared may you call nextai.publish_workspace_structural_scene to save the validated draft in the standalone workspace. Before/after publication, use nextai.workspace_structural_scene_status to inspect the local draft; use nextai.clear_workspace_structural_scene only when the user asks to remove it. " +
+                    "For a new structural layout from a blank project, use nextai.publish_workspace_structural_concept only after the user brief supplies an explicit millimetre footprint, ordered level elevations, selected code and edition, selected external model, and data-sharing consent. Bind the model proposal to the exact project JSON SHA-256 and provider/model IDs. The concept route renders beam, column and slab geometry in the standalone workspace only; it is conceptual geometry, not structural calculation, code verification, design approval or construction information. " +
+                    "If footprint, level elevations or design basis are missing, ask for the missing project facts rather than fabricating site dimensions. Keep the verified calculation-method gate separate; never turn a conceptual preview into a calculation candidate or native host action. " +
                     "The workspace preview renders only explicit 3D millimetre centre-lines supplied by the validated intent. Never invent missing beam/column placements, spans or reinforcement coordinates. A preview is not numerical design, independent verification, engineering approval or an issue-for-construction drawing. " +
                     "For non-building CAD/product/part tasks, first call nextai.geometry_design_contract, decompose the concept into measurable primitives and ordered features, then inspect nextai.native_capability_catalog and use only exact live native tools. " +
                     "A preview is not a native drawing receipt. Native writes require explicit approval in the local NextAI Desktop application."
@@ -765,6 +767,24 @@ internal static class Program
             },
             new
             {
+                name = "nextai.publish_workspace_structural_concept",
+                title = "Publish a conceptual structural layout in the standalone workspace",
+                description = "Publish an external-model-proposed conceptual beam/column/slab layout to the black standalone NextAI workspace. Requires a complete user-supplied project brief with an explicit millimetre footprint, ordered level elevations, selected design code/edition, selected external model and explicit data-sharing consent. The candidate must bind to the exact brief SHA-256 and model identity. Next3D validates geometry bounds, member dimensions, level/footprint placement and finite mesh coordinates, then renders a draft-only workspace scene. This does not run structural calculations, verify code compliance, approve a design, issue construction information or create/modify native AutoCAD, Revit, FreeCAD or BIMCraft objects.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        project_json = new { type = "string", minLength = 2, maxLength = 2097152 },
+                        concept_json = new { type = "string", minLength = 2, maxLength = 16777216 }
+                    },
+                    required = new[] { "project_json", "concept_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.workspace_structural_scene_status",
                 title = "Inspect the saved standalone structural draft scene",
                 description = "Read the locally persisted NextAI workspace structural scene and report its member/bar-path counts and draft-only status. This scene is independent of AutoCAD, Revit, FreeCAD and BIMCraft; it does not read or modify a native document.",
@@ -923,6 +943,7 @@ internal static class Program
             "nextai.validate_structural_design_brief" => StructuralDesignContract.ValidateDesignBrief(GetRequiredString(arguments, "design_brief_json")),
             "nextai.validate_structural_calculation_candidate" => StructuralDesignContract.ValidateCalculationCandidate(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),
             "nextai.prepare_structural_drawing_intent" => StructuralDesignContract.PrepareWorkspaceDrawingIntent(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),
+            "nextai.publish_workspace_structural_concept" => WorkspaceStructuralSceneStore.PublishConcept(GetRequiredString(arguments, "project_json"), GetRequiredString(arguments, "concept_json")),
             "nextai.workspace_structural_scene_status" => WorkspaceStructuralSceneStore.Status(),
             "nextai.publish_workspace_structural_scene" => PublishWorkspaceStructuralScene(arguments),
             "nextai.clear_workspace_structural_scene" => new { status = WorkspaceStructuralSceneStore.Clear() ? "workspace_structural_scene_cleared" : "no_workspace_structural_scene", native_mutation_permitted = false },

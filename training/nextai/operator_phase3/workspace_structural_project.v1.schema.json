@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://next3d.local/schemas/workspace-structural-project.v1.schema.json",
+  "title": "Next3D Standalone Structural Project Brief",
+  "description": "User-approved workspace input for a conceptual structural layout. Coordinates and dimensions are millimetres. This brief is not a calculation or approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_id",
+    "project_id",
+    "coordinate_system",
+    "project_envelope",
+    "design_basis",
+    "structural_system",
+    "external_reasoning"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.workspace-structural-project.v1"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "project_name": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "coordinate_system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coordinate_system_id",
+        "units"
+      ],
+      "properties": {
+        "coordinate_system_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "units": {
+          "const": "mm"
+        },
+        "origin_description": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "project_envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "footprint_vertices_mm",
+        "levels"
+      ],
+      "properties": {
+        "footprint_vertices_mm": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/point2"
+          }
+        },
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "level_id",
+              "elevation_mm"
+            ],
+            "properties": {
+              "level_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "elevation_mm": {
+                "type": "number",
+                "minimum": -10000000,
+                "maximum": 10000000
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 128
+              }
+            }
+          }
+        }
+      }
+    },
+    "design_basis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jurisdiction",
+        "code_id",
+        "edition"
+      ],
+      "properties": {
+        "jurisdiction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "national_annex": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "structural_system": {
+      "enum": [
+        "reinforced_concrete_frame",
+        "reinforced_concrete_wall",
+        "steel_frame",
+        "composite_frame"
+      ]
+    },
+    "external_reasoning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider_id",
+        "model_id",
+        "data_sharing_consent"
+      ],
+      "properties": {
+        "provider_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data_sharing_consent": {
+          "const": true
+        }
+      }
+    },
+    "user_constraints": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "point2": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000
+        },
+        {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    }
+  }
+}
