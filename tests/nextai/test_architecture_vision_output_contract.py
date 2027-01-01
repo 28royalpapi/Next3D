@@ -13,7 +13,7 @@ class ArchitectureVisionOutputContractTests(unittest.TestCase):
             '{"language":"nlp","trace":"External walls: visible perimeter lines. '
             'Rooms: room cells R1, R2 and living area. Doors/openings: door openings '
             'shown at shared boundaries. Windows/glazing: window openings on outer walls. '
-            'Staircase area: stairs visible near the core. Dimensions: 275 mm and 540 mm."}'
+            'Staircase area: stairs visible near the core. Dimensions: 275 mm, 540 mm, 180 mm and 260 mm."}'
         )
         structured, report = validate_architecture_vision_response(response)
         self.assertEqual(structured["language"], "nlp")
