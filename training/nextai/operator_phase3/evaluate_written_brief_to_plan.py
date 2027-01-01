@@ -205,7 +205,7 @@ def make_cases() -> list[dict[str, Any]]:
             f"The measured site_dimensions_mm are width={plate_width}, depth={plate_depth}. "
             f"The building_floor_plate is width={plate_width}, depth={plate_depth}, x={offset_x}, y={offset_y} mm. "
             "Use scale_mode=scaled and floor_layout_mode=grid. "
-            "All dimensions are millimetres. level_vertical_dimensions contains a ground record: "
+            "All dimensions are millimetres. level_vertical_dimensions contains a ground record with level_id=ground: "
             "floor_to_floor_height_mm=3300, clear_ceiling_height_mm=3000, slab_thickness_mm=150, "
             "ceiling_service_zone_mm=150. Proposed wall thickness 200 mm. "
             f"Use a custom room programme with exactly {bedroom_count} bedrooms and "
