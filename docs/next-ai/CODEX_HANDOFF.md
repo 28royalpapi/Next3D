@@ -1820,3 +1820,79 @@ PR #25 remains open and draft. Current code head at this checkpoint: `8f269881de
 ### Immediate next verification
 
 Poll corpus release [53148814386](https://github.com/28royalpapi/Next3D/actions/runs/53148814386), perception-training run [53144922605](https://github.com/28royalpapi/Next3D/actions/runs/53144922605), and Qwen run [53147878795](https://github.com/28royalpapi/Next3D/actions/runs/53147878795). Download and inspect the produced artifacts/receipts; do not mark G1–G4 complete from queued, in-progress or green workflow status alone.
+
+
+## Addendum — 1 January 2027, architecture perception calibration and staircase-source alignment
+
+This addendum records the current live state of PR #25 after the staircase diagnostics and source-pipeline correction. Re-fetch PR #25 and Actions before relying on any pending status.
+
+### Current branch and commits
+
+- Repository: `28royalpapi/Next3D`
+- PR: #25, open and draft; do not merge or mark ready.
+- Branch: `nextai-phase3-action-planning-20261228`
+- Code head before this handoff update: `e021ff7bab7329277283a3fb3d4de6414e86cd86`
+- The handoff update itself is documentation-only and will create a new head SHA.
+- Commits made in this work session:
+  - `137a17daadd50c9f75da0093549a7f6864fd04ed` — add original-resolution validation calibration regression test.
+  - `a2c756fba6bf94c3c7932a67a0fa9aacf5d580c3` — add the calibration test before the expensive perception training step.
+  - `a592780e93da82b7cdad41fb451766f95f89c68a` — fix validation calibration to compare 512×512 model probabilities against the original 512×512 validation mask files, not the 384×384 resized training tensors.
+  - `272567a3506e318fd5d6117ce281f48018431259` — add shared, validated staircase geometry source selection.
+  - `91e09ef84d9a1646eef3cc867011147e11fb2e51` — make semantic mask generation use the shared deduplicated staircase source list.
+  - `dcc0e77f3bd92e9273bf95a7eb1dcd784d84f714` — renderer v3 draws explicit stair areas and room polygons labelled stairs/staircase as equivalent area outlines, without text labels, treads or direction arrows.
+  - `e566d7bff82bccd48a1df92b85d37f21e6a08cd6` — require renderer v3 in perception data collection.
+  - `476d435bd4814174df2d949b6a396c577711d9e6` — require renderer v3 and assert per-plan staircase source counts in the acquisition workflow.
+  - `7e85adc6c3e6e25082892df936fae864a9bc8ff5` — add staircase renderer/mask alignment regression tests.
+  - `5d415b7c167f944a4a8e7d42730ce20b1169e1b8` — make the semantic mask builder fail closed unless it receives the aligned renderer v3 source policy; record the policy in its manifest.
+  - `82f86e6ed69051920357ace15065ed2c9bced010` — make perception training verify the aligned staircase source policy.
+  - `e021ff7bab7329277283a3fb3d4de6414e86cd86` — run architecture alignment/calibration tests and enforce the renderer v3 contract in the workflow.
+
+### Verified staircase diagnostics from the released 750-building package
+
+The accepted source package remains the 750-building corpus from immutable source revision `fcf10091b7f8133a984cd5eb7778d48579f87673`, with 600/75/75 building-level train/validation/test separation. The complete release and clean-extraction artifacts are run `53148814386`, artifacts `18405227632` (complete release) and `18404693765` (release audit).
+
+A direct audit of the source records, rendered-drawing manifest and semantic-mask manifest found:
+
+- Staircase pixels account for approximately 1.34% of training-mask pixels.
+- 218/1,234 training plans have no staircase-area label; 18/149 validation plans and 19/142 held-out test plans have no staircase-area label.
+- 226 training, 28 validation and 18 held-out test plans contain staircase polygons only in the room collection with a stairs/staircase label.
+- Renderer v2 emitted only explicit `stair_areas` outlines, while the semantic-mask builder also included room-labelled staircase polygons. Those room-label-only staircase targets were therefore not visibly represented as staircase-area outlines in the corresponding model inputs.
+- No topologically equal or intersecting duplicates were found between explicit stair-area geometry and room-labelled stair geometry in the pinned source package.
+
+The old six-epoch, 1.94M-parameter U-Net checkpoint remains a failed baseline for the staircase threshold, not the final model:
+- wall Dice 0.897 (minimum 0.60)
+- room Dice 0.942 (minimum 0.60)
+- door Dice 0.597 (minimum 0.45)
+- window Dice 0.789 (minimum 0.45)
+- staircase-area Dice 0.315 (minimum 0.40)
+- balcony Dice 0.562 (minimum 0.45)
+
+Held-out component analysis found staircase recall was weak and predictions more fragmented than reference regions. The next run must retain all six existing class thresholds and the untouched 75-building test split. It must not use test data for training, epoch selection or threshold calibration.
+
+### Fixes now in source; CI/training result still pending
+
+- `calibrate_decision_thresholds` now loads the exact hash-verified original 512×512 validation sidecar masks. The prior code compared 512×512 probabilities with 384×384 target tensors and would fail at boolean indexing. A deterministic regression test was added.
+- New `architecture_staircase_geometry.py` is the shared staircase source selector for renderer and mask builder. It validates WKT, removes topologically duplicate polygons, and returns explicit and room-labelled staircase geometry with source attribution.
+- Renderer v3 draws both source forms with the same outline method and records counts by source. It does not add staircase labels, treads or UP direction.
+- The mask builder and trainer reject mismatched source-policy/renderer versions.
+- The acquisition workflow now runs all `test_architecture_*.py` tests, compiles the shared helper, and asserts the renderer v3 manifest policy before training.
+
+No CI test result for these latest changes is yet accepted. The new 750-building acquisition/perception run is `53156220755` on code head `e021ff7bab7329277283a3fb3d4de6414e86cd86`; it was pending at the last check and had not yet created a job or artifacts. Re-query its job and artifact status. Do not claim a new checkpoint or staircase pass until its clean acquisition, alignment tests, training, six unchanged test Dice thresholds and 142-plan/75-building topology evaluation complete.
+
+### Written brief-to-plan and model compatibility
+
+- The earlier Qwen workflow attempt `53147878795` passed pinned runtime install, adapter recovery, image-conditioned CPU forward/backward smoke and code compilation, but was cancelled during the 20-case actual brief-to-plan step. Clarification and INT4 quantize/save/reload steps did not run in that attempt.
+- The cancelled job was restarted. The latest observed job was `164603248798`, running the actual 20-case evaluation step. Its image-conditioned model smoke and compilation steps completed; clarification and INT4 are still pending until the 20-case step completes.
+- This runtime uses the hash-pinned Qwen3.5-0.8B base and recovered Phase 2 adapter. Previous logs recorded approximately 4.3 GiB peak RSS and PyTorch reference-kernel fallbacks on CPU. Each actual brief is generated with the production prompt/native tool schema and up to 6,144 new tokens; the runner validates complete brief extraction, native floor-plan contract, dimensions, room arrangement, stairwell/levels, layout diversity and SVG artifact integrity.
+- Do not treat the image-conditioned zero-optimizer smoke as the 20-case planning acceptance. Do not treat a successful workflow process as a Requirement 6 pass unless the artifact receipt reports 20/20 accepted cases, 10 single-storey and 10 two-storey cases, valid SVG outputs and the clarification acceptance receipt passes.
+- Requirement 10 remains in progress until actual INT4 quantization, package measurement, save/reload and fresh image-conditioned inference complete. The full model + processor + tokenizer + adapter package must be measured against the unchanged 800 MiB target.
+
+### Requirement state and release boundaries
+
+- Requirement 3: accepted PASS on the 750-building dataset package and clean-extraction audit.
+- Requirement 4: IN_PROGRESS; old model has five class passes and staircase-area Dice below 0.40. The v3 data alignment and calibration fixes are awaiting the next training result.
+- Requirement 6: IN_PROGRESS; actual model 20-case and clarification receipts remain outstanding.
+- Requirement 10: IN_PROGRESS; image-conditioned CPU smoke is proven, INT4 package/save/reload/inference measurement remains outstanding.
+- Requirement 11: NOT_STARTED as a complete immutable, human-reviewed, paired-host architectural operator training corpus. It is not the same dataset as the 750-building perception package.
+- Requirement 14: COMPLETE; the versioned full execution schedule remains the source of truth.
+- No Phase 3 Kaggle training submission has been made. Do not submit until Requirements 2/4/6/10 and the full Requirement 11 corpus gate pass, then re-run the no-submission preflight and require `training_submission_allowed=true`.
