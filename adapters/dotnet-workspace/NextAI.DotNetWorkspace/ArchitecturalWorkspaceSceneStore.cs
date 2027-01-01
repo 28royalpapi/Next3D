@@ -20,6 +20,43 @@ public static class ArchitecturalWorkspaceSceneStore
     public static string WorkspaceRoot =>
         Path.Combine(HostHandoffStore.RootDirectory, "workspace", "architecture");
 
+    public static string GetLatestRevisionFingerprint()
+    {
+        if (!Directory.Exists(WorkspaceRoot)) return string.Empty;
+        var latest = Directory.EnumerateDirectories(WorkspaceRoot)
+            .Select(directory =>
+            {
+                string path = Path.Combine(directory, "manifest.json");
+                if (!File.Exists(path)) return null;
+                try
+                {
+                    using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+                    JsonElement root = document.RootElement;
+                    if (Text(root, "schema_version") != ManifestSchema) return null;
+                    string updated = Text(root, "updated_at_utc");
+                    if (!DateTimeOffset.TryParse(updated, CultureInfo.InvariantCulture,
+                        DateTimeStyles.RoundtripKind, out DateTimeOffset timestamp)) return null;
+                    return new
+                    {
+                        ProjectId = Text(root, "project_id"),
+                        Revision = Number(root, "current_revision"),
+                        ModelHash = Text(root, "current_model_sha256"),
+                        UpdatedAt = timestamp
+                    };
+                }
+                catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException or ArgumentException)
+                {
+                    return null;
+                }
+            })
+            .Where(item => item is not null)
+            .OrderByDescending(item => item!.UpdatedAt)
+            .FirstOrDefault();
+        return latest is null ? string.Empty :
+            string.Join("|", latest.ProjectId, latest.Revision, latest.ModelHash,
+                latest.UpdatedAt.ToString("O", CultureInfo.InvariantCulture));
+    }
+
     public static JsonDocument? ReadLatest()
     {
         if (!Directory.Exists(WorkspaceRoot)) return null;
