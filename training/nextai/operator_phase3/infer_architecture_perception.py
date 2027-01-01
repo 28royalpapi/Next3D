@@ -15,7 +15,7 @@ import torch
 import torch.nn.functional as F
 from scipy import ndimage
 
-from train_architecture_perception import CLASSES, UNet, sha256_file
+from train_architecture_perception import CLASSES, UNet, monochrome_full_plan_image, sha256_file
 
 
 def component_records(mask: np.ndarray, probability: np.ndarray) -> list[dict[str, Any]]:
@@ -70,18 +70,17 @@ def main() -> int:
     model.load_state_dict(checkpoint["model_state_dict"], strict=True)
     model.eval()
 
+    input_image_hash = sha256_file(image_path)
     with Image.open(image_path) as source:
         original = source.convert("RGB")
         original_dimensions = list(original.size)
-        gray = ImageOps.grayscale(original)
-        # Keep linework proportional and use white background for the letterbox.
-        normalized = ImageOps.pad(
-            gray,
-            (512, 512),
-            method=Image.Resampling.LANCZOS,
-            color=255,
-            centering=(0.5, 0.5),
-        )
+        gray = monochrome_full_plan_image(source, int(input_image_hash[:16], 16))
+        # Match the training frame while retaining the exact rectangle to invert on export.
+        content = ImageOps.contain(gray, (512, 512), method=Image.Resampling.LANCZOS)
+        content_left = (512 - content.width) // 2
+        content_top = (512 - content.height) // 2
+        normalized = Image.new("L", (512, 512), color=255)
+        normalized.paste(content, (content_left, content_top))
     model_input = normalized.resize(
         (image_size, image_size), Image.Resampling.BILINEAR
     )
@@ -102,7 +101,11 @@ def main() -> int:
         probability = probabilities[index]
         binary = probability >= args.threshold
         mask = (binary.astype(np.uint8) * 255)
-        mask_image = Image.fromarray(mask, mode="L").resize(
+        content_mask = mask[
+            content_top:content_top + content.height,
+            content_left:content_left + content.width,
+        ]
+        mask_image = Image.fromarray(content_mask, mode="L").resize(
             tuple(original_dimensions), Image.Resampling.NEAREST
         )
         mask_path = output_dir / f"{class_name}.png"
@@ -139,15 +142,16 @@ def main() -> int:
         },
         "input": {
             "path": str(image_path),
-            "sha256": sha256_file(image_path),
+            "sha256": input_image_hash,
             "original_dimensions_px": original_dimensions,
             "model_frame_px": [512, 512],
-            "preprocessing": "RGB-to-grayscale; aspect-ratio-preserving white letterbox; bilinear resize",
+            "preprocessing": "source-hash-seeded palette-aware grayscale transform; aspect-ratio-preserving white letterbox; bilinear resize",
         },
         "output": {
             "class_order": list(CLASSES),
             "threshold": args.threshold,
-            "coordinate_space": "image pixels only",
+            "content_rectangle_in_model_frame_px": [content_left, content_top, content_left + content.width, content_top + content.height],
+            "coordinate_space": "component bounds are model-frame pixels; exported PNG masks are mapped back to original image pixels",
             "physical_scale": "not inferred; supply calibrated dimensions before creating CAD geometry",
             "probability_archive": {
                 "path": npz_path.name,

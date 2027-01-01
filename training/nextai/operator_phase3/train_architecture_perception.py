@@ -76,7 +76,7 @@ class PlanDataset(Dataset):
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor]:
         item = self.samples[index]
-        image_seed = int(hashlib.sha256(f"{item['group_id']}:{item['plan_id']}".encode("utf-8")).hexdigest()[:16], 16)
+        image_seed = int(item["image_sha256"][:16], 16)
         if self.augment:
             image_seed = random.getrandbits(64)
         with Image.open(item["image_path"]) as source:

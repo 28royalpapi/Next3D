@@ -148,6 +148,21 @@ jobs:
           python - <<'PY'
           import hashlib, json
           from pathlib import Path
+          from PIL import Image
+
+          inference_root = Path("artifacts/nextai-architecture-perception/sample-inference")
+          inference = json.loads((inference_root / "architecture_perception_inference_receipt.json").read_text())
+          assert inference["status"] == "PASS"
+          expected_size = tuple(inference["input"]["original_dimensions_px"])
+          assert len(inference["output"]["class_order"]) == 6
+          for class_name in inference["output"]["class_order"]:
+              mask_path = inference_root / f"{class_name}.png"
+              assert mask_path.is_file()
+              with Image.open(mask_path) as image:
+                  assert image.size == expected_size, (class_name, image.size, expected_size)
+              assert hashlib.sha256(mask_path.read_bytes()).hexdigest() == inference["output"]["classes"][class_name]["mask_sha256"]
+          probability_archive = inference_root / "architectural_perception.npz"
+          assert hashlib.sha256(probability_archive.read_bytes()).hexdigest() == inference["output"]["probability_archive"]["sha256"]
 
           root = Path("artifacts/nextai-architecture-perception")
           receipt = json.loads((root / "architecture_perception_receipt.json").read_text())
