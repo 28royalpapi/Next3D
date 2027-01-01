@@ -63,7 +63,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
 
         var frames = ReadFrames(model.GetProperty("coordinate_frames"));
         string siteFrameId = ReadString(model.GetProperty("site"), "coordinate_frame_id");
-        var panels = ReadPanels(model, frames, siteFrameId);
+        Dictionary<string, double> validatedSpaceAreas = ReadValidatedSpaceAreas(root);
+        var panels = ReadPanels(model, frames, siteFrameId, validatedSpaceAreas);
 
         canvas.Children.Clear();
         if (panels.Count == 0)
@@ -102,7 +103,28 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         return RenderKey(projectId, revision, modelHash, isometric, yawRadians, pitchRadians, zoom, panX, panY, canvas);
     }
 
-    private static List<LevelPanel> ReadPanels(JsonElement model, Dictionary<string, Frame> frames, string siteFrameId)
+    private static Dictionary<string, double> ReadValidatedSpaceAreas(JsonElement project)
+    {
+        var result = new Dictionary<string, double>(StringComparer.Ordinal);
+        if (!project.TryGetProperty("geometry_validation", out JsonElement validation) ||
+            !validation.TryGetProperty("space_areas_m2", out JsonElement areas) ||
+            areas.ValueKind != JsonValueKind.Array)
+            return result;
+        foreach (JsonElement item in areas.EnumerateArray())
+        {
+            string levelId = ReadString(item, "building_level_id");
+            string spaceId = ReadString(item, "space_id");
+            if (levelId.Length == 0 || spaceId.Length == 0 ||
+                !item.TryGetProperty("area_m2", out JsonElement area) ||
+                area.ValueKind != JsonValueKind.Number)
+                continue;
+            result[levelId + "|" + spaceId] = area.GetDouble();
+        }
+        return result;
+    }
+
+    private static List<LevelPanel> ReadPanels(JsonElement model, Dictionary<string, Frame> frames, string siteFrameId,
+        Dictionary<string, double> validatedSpaceAreas)
     {
         var result = new List<LevelPanel>();
         int buildingsSeen = 0;
@@ -124,7 +146,13 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 {
                     string id = ReadString(space, "id");
                     string name = ReadString(space, "name");
-                    spaces.AddRange(ReadPolygons(space.GetProperty("geometry"), id, name, frames, frameId, siteFrameId));
+                    string areaLabel = name;
+                    string areaKey = levelId + "|" + id;
+                    if (validatedSpaceAreas.TryGetValue(areaKey, out double netArea))
+                        areaLabel += "\\n" + netArea.ToString("0.0", CultureInfo.InvariantCulture) + " m² net";
+                    else
+                        areaLabel += "\\nNet area unresolved";
+                    spaces.AddRange(ReadPolygons(space.GetProperty("geometry"), id, areaLabel, frames, frameId, siteFrameId));
                 }
 
                 var walls = new List<WallShape>();
@@ -271,7 +299,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
 
             P3 centre = GetPanelCentre(panel);
             Point titlePoint = ToCanvas(new P3(centre.X, bounds[i].MaxY + Math.Max(1000, (bounds[i].MaxY - bounds[i].MinY) * 0.08), 0));
-            AddPanelTitle(canvas, ToCanvas(centre), panel.BuildingName + " · " + panel.LevelName + " (" +
+            AddPanelTitle(canvas, titlePoint, panel.BuildingName + " · " + panel.LevelName + " (" +
                 panel.Elevation.ToString("0", CultureInfo.InvariantCulture) + " mm)");
         }
     }
@@ -362,9 +390,27 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 polygon.Label + " · " + polygon.Id);
             if (addHoles)
                 foreach (List<P3> hole in polygon.Holes)
+                {
+                    // Paint the void with the workspace canvas background before
+                    // outlining it, so the filled room does not cover the hole.
+                    DrawPolygonFill(canvas, hole, toCanvas,
+                        new SolidColorBrush(Color.FromRgb(3, 6, 9)));
                     DrawPolygonPath(canvas, hole, toCanvas, Brushes.Transparent, stroke,
                         Math.Max(1, strokeWidth), true, "Internal void · " + polygon.Id);
+                }
         }
+    }
+
+    private static void DrawPolygonFill(Canvas canvas, List<P3> points, Func<P3, Point> toCanvas, Brush fill)
+    {
+        if (points.Count < 3) return;
+        canvas.Children.Add(new System.Windows.Shapes.Polygon
+        {
+            Points = new PointCollection(points.Select(toCanvas)),
+            Stroke = Brushes.Transparent,
+            Fill = fill,
+            IsHitTestVisible = false
+        });
     }
 
     private static void DrawPolygonPath(Canvas canvas, List<P3> points, Func<P3, Point> toCanvas,
