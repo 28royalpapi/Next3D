@@ -66,7 +66,8 @@
           "guest_wc",
           "kitchen",
           "public_entry"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -146,7 +147,8 @@
         "separate_from": [
           "kitchen",
           "service_yard"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -224,7 +226,8 @@
         ],
         "separate_from": [
           "private_master_dressing"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -298,7 +301,8 @@
         "separate_from": [
           "garage",
           "plant_room"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -379,7 +383,8 @@
         "separate_from": [
           "private_bedroom",
           "laundry"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -457,7 +462,8 @@
         "separate_from": [
           "private_bedroom",
           "laundry"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -530,7 +536,8 @@
         "separate_from": [
           "guest_entry",
           "service_yard"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -759,7 +766,8 @@
         "separate_from": [
           "bathroom",
           "laundry_wet_zone"
-        ]
+        ],
+        "preferred": []
       },
       "opening_guidance": {
         "daylight": false,
@@ -932,7 +940,8 @@
         "separate_from": [
           "kitchen",
           "dining_room"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -1012,7 +1021,8 @@
         ],
         "separate_from": [
           "master_bedroom_private_dressing"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -1091,7 +1101,8 @@
         "separate_from": [
           "kitchen",
           "dining_room_direct_view"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": false,
@@ -1170,7 +1181,8 @@
         "separate_from": [
           "formal_sitting_room",
           "guest_bedroom"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -1246,7 +1258,8 @@
           "kitchen",
           "laundry",
           "tv_lounge"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -1319,7 +1332,8 @@
           "kitchen",
           "laundry",
           "tv_lounge"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -1395,7 +1409,8 @@
         ],
         "separate_from": [
           "private_bedroom_direct_view"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -1462,7 +1477,8 @@
         ],
         "separate_from": [
           "formal_entry_feature_wall"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": false,
@@ -1538,7 +1554,8 @@
         "separate_from": [
           "wet_room",
           "kitchen_work_triangle"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -1605,7 +1622,8 @@
           "dining_room",
           "foyer"
         ],
-        "separate_from": []
+        "separate_from": [],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -1670,7 +1688,8 @@
           "master_bedroom",
           "family_lounge"
         ],
-        "separate_from": []
+        "separate_from": [],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -1732,7 +1751,8 @@
         "preferred": [
           "all_served_spaces"
         ],
-        "separate_from": []
+        "separate_from": [],
+        "must": []
       },
       "opening_guidance": {
         "daylight": false,
@@ -1805,7 +1825,8 @@
         "separate_from": [
           "plant_room",
           "loading"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -1876,7 +1897,8 @@
           "private_office",
           "reception"
         ],
-        "separate_from": []
+        "separate_from": [],
+        "must": []
       },
       "opening_guidance": {
         "daylight": true,
