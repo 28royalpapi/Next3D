@@ -179,7 +179,7 @@ def make_cases() -> list[dict[str, Any]]:
             f"Use millimetres and actual scaled dimensions. The wall clear height is 3000 mm, "
             f"floor-to-floor reference is 3300 mm, slab is 150 mm, services zone is 150 mm, "
             f"and proposed wall thickness is 200 mm. "
-            f"Use a custom room programme with these exact spaces: "
+            f"Use scale_mode=scaled. Use a custom room programme with these exact spaces: "
             + "; ".join(f"{room_id} named {name}" for room_id, name in rooms)
             + ". Use a grid-based room layout. The X grid coordinates are A=0, B=3000, C=6000, D=9000 mm. "
             "The Y grid coordinates are 1=0, 2=3500, 3=7000 mm. "
@@ -194,7 +194,8 @@ def make_cases() -> list[dict[str, Any]]:
             + f". Confirm there are {len(rooms)-1} doors and {len(rooms)} windows. "
             f"May NextAI propose their sizes and positions, clearly marked proposed. "
             f"The roof form is {roof_types[index % len(roof_types)]}. "
-            "There are no floor-to-ceiling openings. Prepare architectural drawings only."
+            "Confirm floor_to_ceiling_openings_confirmed=true with an empty floor-to-ceiling-opening list. "
+            "Set floor_layout_mode=grid. Prepare architectural drawings only; services_requested=['architectural_only']."
         )
         cases.append({
             "case_id": f"bungalow-{index+1:02d}",
@@ -225,7 +226,8 @@ def make_cases() -> list[dict[str, Any]]:
             f"The ground floor plate is 10000 x 10000 mm at X=0,Y=0. "
             f"The first floor plate is 8000 x 8000 mm at X={off_x},Y={off_y} relative to the plot. "
             "Keep the upper floor smaller and independently set back; do not copy the ground-floor plate. "
-            "Use millimetres. Ground floor vertical dimensions: floor-to-floor 3600, clear ceiling 3000, "
+            "Use millimetres and floor_layout_mode=grid. Ground-to-first floor-to-floor height is 3600 mm. "
+            "Ground floor vertical dimensions: floor-to-floor 3600, clear ceiling 3000, "
             "slab 200, service zone 400 mm. First floor: floor-to-floor 3300, clear ceiling 2800, "
             "slab 200, service zone 300 mm. Use the custom room programme. "
             "Ground floor rooms: "
@@ -426,6 +428,7 @@ def main() -> int:
     cases = make_cases()[:args.limit]
 
     records = []
+    torch.set_num_threads(2)
     started = time.time()
     for index, case in enumerate(cases, 1):
         case_started = time.time()
@@ -441,7 +444,16 @@ def main() -> int:
         updates = response.get("brief_updates")
         updates = updates if isinstance(updates, dict) else {}
         plan = response.get("plan") if isinstance(response, dict) else None
-        validation = tool_plan_validation(updates, plan, case, repo_root)
+        try:
+            validation = tool_plan_validation(updates, plan, case, repo_root)
+        except Exception as exc:
+            validation = {
+                "brief_complete": False,
+                "missing_question": None,
+                "semantic_plan_valid": False,
+                "floor_contract_valid": False,
+                "reason": f"{type(exc).__name__}: {exc}",
+            }
         records.append({
             **case,
             "response": response,
