@@ -109,7 +109,8 @@ public partial class MainWindow : Window
         }
 
         _reasoningModeInitialized = true;
-        _ = EnsureSelectedHostConnectedAsync();
+        // Architecture authoring starts and runs in the local Next3D workspace.
+        // No external CAD/BIM connector is started as a construction prerequisite.
         RefreshHost();
         RefreshNativeViewport();
     }
@@ -148,7 +149,8 @@ public partial class MainWindow : Window
     {
         if (!_changingHostProgrammatically) _userSelectedHost = true;
         if (_assistant is not null) BuildAssistant();
-        _ = EnsureSelectedHostConnectedAsync();
+        // Host selection is retained only for separately requested export/reference work.
+        // It never starts a connector during architectural authoring.
         RefreshHost();
     }
 
