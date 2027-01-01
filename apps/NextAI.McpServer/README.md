@@ -73,8 +73,36 @@ This setup has an outbound dependency on OpenAI for the tunnel and ChatGPT reaso
 | `nextai.request_native_action_sequence` | Propose 1–256 exact live typed native operations (subject to a 256 KB total argument limit) for one Windows approval; Desktop executes serially and stops on the first missing/failed verified receipt. The sequence is not atomic. |
 | `nextai.action_status` | Check whether a single action or drawing sequence is awaiting approval, approved/ready, executing, rejected/blocked, failed or succeeded. |
 | `nextai.recent_native_receipts` | Read recent successful receipts for the active native document. |
+| `nextai.get_architectural_governance` | Retrieve the installed model-independent governance framework and the 24 architectural rulebook modules. |
+| `nextai.get_architectural_rulebook` | Retrieve one AR-01..AR-24 module and its registered core invariants, with draft/partial status preserved. |
+| `nextai.get_building_typology` | Retrieve one building-type/occupancy catalogue entry and its associated specialist rulebook modules. |
+| `nextai.native_capability_catalog` | Discover exact, fresh, hash-verified live tools from the connected AutoCAD, Revit, FreeCAD and BIMCraft hosts. |
 
 The shared building-model intent schema is versioned at `adapters/universal-host/building-model-intent.schema.v1.json`, embedded into the MCP server, and returned by `nextai.building_model_contract`. The companion Python validator checks multi-storey coordination, vertical circulation, 3D intent and the explicit uncertainty register; a valid planning payload still does not execute native geometry.
+
+## Architectural rulebooks drive the reasoning model
+
+The architectural governance framework, rulebook registry, individual-rule schema, core invariants and building-type catalogue are embedded as Next3D MCP server resources. They are not model weights and do not require a fine-tuned or newly trained LLM.
+
+For an architectural task, the MCP server instructions require the connected reasoning model to:
+1. Retrieve `nextai.get_architectural_governance`.
+2. Retrieve the applicable AR-01..AR-24 modules with `nextai.get_architectural_rulebook`.
+3. Retrieve the applicable building-use/occupancy entry with `nextai.get_building_typology`.
+4. Inspect the actual connected host's live tools with `nextai.native_capability_catalog` and/or `nextai.list_native_tools`.
+5. Propose a host-independent design, validate its known constraints, then use only the exact live tool ID and schema exposed in MCP `tools/list`.
+
+The rulebook tools are read-only. A catalogue entry or draft rule is not a completed rulebook, legal compliance result or approval. Mandatory code values require project-specific source and edition verification. Missing active rules remain unresolved rather than passing.
+
+## The live native tools are the drawing instruments
+
+NextAI does not make the reasoning model memorise LINE, PLINE, Revit API calls or FreeCAD commands. Each connected host publishes its own typed descriptors and JSON schemas. The MCP server validates the current host heartbeat, host namespace and schema SHA-256, adds every accepted descriptor to `tools/list`, and routes a call back to that exact host. The selected schema hash is checked again before an approval proposal is recorded.
+
+- AutoCAD currently source-registers 17 typed operations.
+- Revit currently source-registers 18 typed operations.
+- FreeCAD currently source-registers 17 typed operations.
+- BIMCraft is discovered from the active server's `tools/list` and application `list_commands`; its live command surface is not frozen into a guessed static list.
+
+Those are source inventories, not promises that every tool is available in every installed version or session. The active connector's exact descriptors decide. If a host is offline, a tool is missing, or the schema hash has changed, NextAI must refresh discovery or block the operation. Toolbar observations are context only, never execution permission.
 
 ## Sketch-to-geometry preview
 
