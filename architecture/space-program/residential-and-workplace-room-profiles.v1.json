@@ -10,6 +10,7 @@
       "label": "Master bedroom",
       "aliases": [
         "master",
+        "master_bedroom",
         "master suite",
         "primary bedroom",
         "master bedroom"
@@ -93,6 +94,7 @@
       "label": "Standard bedroom",
       "aliases": [
         "bedroom",
+        "standard_bedroom",
         "standard bedroom",
         "secondary bedroom"
       ],
@@ -169,6 +171,8 @@
       "profile_id": "guest_bedroom",
       "label": "Guest bedroom",
       "aliases": [
+        "guest",
+        "guest_room",
         "guest room",
         "visitors room",
         "guest bedroom"
@@ -244,6 +248,8 @@
       "profile_id": "child_bedroom",
       "label": "Child bedroom",
       "aliases": [
+        "child",
+        "child_room",
         "child room",
         "children bedroom",
         "kids room",
@@ -318,6 +324,7 @@
       "label": "Main living room",
       "aliases": [
         "living",
+        "living_room",
         "living room",
         "sitting room",
         "main lounge"
@@ -400,6 +407,7 @@
       "profile_id": "formal_sitting_room",
       "label": "Formal sitting room",
       "aliases": [
+        "formal_sitting",
         "formal sitting",
         "formal lounge",
         "parlour",
@@ -472,6 +480,8 @@
       "profile_id": "family_lounge",
       "label": "Family lounge",
       "aliases": [
+        "family",
+        "family_room",
         "family room",
         "family lounge",
         "tv lounge"
@@ -547,6 +557,7 @@
       "label": "Dining room",
       "aliases": [
         "dining",
+        "dining_room",
         "dining room",
         "dining area"
       ],
@@ -774,10 +785,12 @@
       "label": "En-suite bathroom",
       "aliases": [
         "ensuite",
-        "en suite",
+        "en_suite",
+        "ensuite_bathroom",
         "master ensuite",
         "master bathroom",
-        "ensuite bathroom"
+        "ensuite bathroom",
+        "en suite"
       ],
       "applicable_building_uses": [
         "residential",
@@ -866,10 +879,11 @@
       "profile_id": "shared_bathroom",
       "label": "Shared bathroom",
       "aliases": [
+        "bathroom",
+        "shared_bathroom",
         "shared bathroom",
         "common bathroom",
-        "family bathroom",
-        "bathroom"
+        "family bathroom"
       ],
       "applicable_building_uses": [
         "residential"
@@ -947,6 +961,7 @@
       "profile_id": "external_access_bathroom",
       "label": "Externally accessed bathroom",
       "aliases": [
+        "external_bathroom",
         "external bathroom",
         "outside bathroom",
         "external access bathroom",
@@ -1027,6 +1042,7 @@
       "profile_id": "guest_wc",
       "label": "Guest toilet",
       "aliases": [
+        "guest_wc",
         "guest wc",
         "visitors toilet",
         "powder room",
@@ -1104,6 +1120,8 @@
       "label": "Laundry and utility",
       "aliases": [
         "laundry",
+        "utility",
+        "utility_room",
         "utility room",
         "washing room"
       ],
@@ -1254,6 +1272,7 @@
       "profile_id": "home_office",
       "label": "Home office",
       "aliases": [
+        "home_office",
         "home office",
         "private office",
         "work room"
@@ -1404,6 +1423,7 @@
       "label": "General store",
       "aliases": [
         "store",
+        "store_room",
         "store room",
         "storage room"
       ],
@@ -1469,9 +1489,9 @@
       "label": "Stairwell and circulation core",
       "aliases": [
         "stair",
-        "staircase",
+        "stairs",
         "stairwell",
-        "stairs"
+        "staircase"
       ],
       "applicable_building_uses": [
         "residential",
@@ -1736,9 +1756,10 @@
       "profile_id": "office_private",
       "label": "Private office",
       "aliases": [
+        "office",
+        "private_office",
         "private office",
-        "executive office",
-        "office"
+        "executive office"
       ],
       "applicable_building_uses": [
         "office",
@@ -1809,6 +1830,7 @@
       "profile_id": "meeting_room_6p",
       "label": "Six-person meeting room",
       "aliases": [
+        "meeting_room",
         "meeting room",
         "conference room",
         "six person meeting"
