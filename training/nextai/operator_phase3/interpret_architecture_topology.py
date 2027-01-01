@@ -354,7 +354,10 @@ def interpret_topology(
         "status": "PASS_WITH_EXPLICIT_UNCERTAINTIES",
         "coordinate_space": "512x512 raster pixels; no physical scale or CAD coordinates inferred",
         "probability_threshold": threshold,
-        "level_binding": level,
+        "source_level_metadata_audit": level,
+        "source_level_metadata_audit_provenance": "GROUND_TRUTH_SOURCE_GEOMETRY_SIDECAR_NOT_MODEL_OUTPUT",
+        "model_level_binding_inferred": False,
+        "model_inter_storey_stair_connection_inferred": False,
         "wall_components": records_by_class["wall"],
         "room_regions": {
             "status": "CONNECTED_COMPONENT_PROPOSALS_ONLY",
@@ -380,6 +383,7 @@ def interpret_topology(
             name: len(records_by_class[name]) for name in CLASSES
         },
         "source_geometry_audit_counts": {
+                "provenance": "GROUND_TRUTH_SOURCE_GEOMETRY_SIDECAR_NOT_MODEL_OUTPUT",
             "wall_entities": len(source_geometry.get("walls", [])),
             "room_entities": len(source_geometry.get("rooms", [])),
             "opening_entities": len(source_geometry.get("openings", [])),
