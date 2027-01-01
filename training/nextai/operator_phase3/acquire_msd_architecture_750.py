@@ -41,8 +41,8 @@ FILES = {
 }
 EXPECTED_GROUPS = {"train": 600, "validation": 75, "test": 75}
 IMAGE_COLUMNS = {
-    "struct_in": ("png", "structural_input"),
-    "full_out": ("png", "semantic_room_output"),
+    "struct_in": ("auto", "structural_input"),
+    "full_out": ("auto", "semantic_room_output"),
 }
 REQUIRED_LABELS = {
     "wall": ("separator", "WALL"),
@@ -158,19 +158,20 @@ def extract_image_bytes(value: object) -> bytes:
     return bytes(data)
 
 
-def validate_image(data: bytes, expected_format: str, context: str) -> tuple[int, int]:
+def validate_image(data: bytes, context: str) -> tuple[int, int, str]:
     from io import BytesIO
     with Image.open(BytesIO(data)) as image:
         image.verify()
     with Image.open(BytesIO(data)) as image:
-        fmt = (image.format or "").lower()
-        if fmt != expected_format:
-            raise RuntimeError(f"{context}: expected {expected_format}, found {fmt}.")
+        fmt = (image.format or "").upper()
+        extensions = {"PNG": "png", "TIFF": "tiff", "JPEG": "jpg"}
+        if fmt not in extensions:
+            raise RuntimeError(f"{context}: unsupported original image format {fmt}.")
         if image.width != 512 or image.height != 512:
             raise RuntimeError(
                 f"{context}: expected 512x512, found {image.width}x{image.height}."
             )
-        return image.width, image.height
+        return image.width, image.height, extensions[fmt]
 
 
 def normalize_architectural_entities(entities: list[dict]) -> dict:
@@ -392,10 +393,10 @@ def build_package(
                         )
                     plan_stub = f"{key}_plan-{plan_id:06d}"
                     image_paths = {}
-                    for column, (extension, role) in IMAGE_COLUMNS.items():
+                    for column, (expected_format, role) in IMAGE_COLUMNS.items():
                         data = extract_image_bytes(row.get(column))
                         context = f"{plan_stub}/{column}"
-                        width, height = validate_image(data, extension, context)
+                        width, height, extension = validate_image(data, context)
                         relative = f"images/{split}/{plan_stub}_{role}.{extension}"
                         destination = output / relative
                         destination.parent.mkdir(parents=True, exist_ok=True)
