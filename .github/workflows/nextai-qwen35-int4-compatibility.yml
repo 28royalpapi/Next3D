@@ -1,7 +1,7 @@
 name: NextAI Qwen35 INT4 CPU compatibility package
 
 concurrency:
-  group: nextai-qwen35-int4-compatibility-${{ github.ref_name }}
+  group: nextai-qwen35-int4-compatibility-${{ github.run_id }}
   cancel-in-progress: false
 
 permissions:
