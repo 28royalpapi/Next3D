@@ -128,7 +128,7 @@ def class_entities(semantic: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     }
 
 
-def build_one(plan: dict[str, Any], package_root: Path, output_root: Path) -> dict[str, Any]:
+def build_one(plan: dict[str, Any], drawing_root: Path, output_root: Path, drawing_item: dict[str, Any]) -> dict[str, Any]:
     axes = plan.get("raster_coordinate_axes", {}).get("semantic_room_output")
     if not isinstance(axes, dict):
         raise ValueError(f"Plan {plan.get('plan_id')} has no full-plan semantic-output coordinate axes.")
@@ -137,15 +137,17 @@ def build_one(plan: dict[str, Any], package_root: Path, output_root: Path) -> di
     if axes.get("image_width_px") != WIDTH or axes.get("image_height_px") != HEIGHT:
         raise ValueError("Only the pinned 512x512 raster coordinate frame is supported.")
 
-    full_plan_image = plan.get("images", {}).get("full_out")
-    if not isinstance(full_plan_image, dict) or not str(full_plan_image.get("path", "")).endswith("_semantic_room_output.tiff"):
-        raise ValueError(f"Plan {plan.get('plan_id')} has no pinned full-plan semantic output raster.")
-    image_path = package_root / full_plan_image["path"]
+    if drawing_item.get("semantic_room_output_used_as_input") is not False or drawing_item.get("structural_input_used_as_input") is not False:
+        raise ValueError("Refusing a drawing render that used a semantic target or structural-input raster.")
+    drawing_path = str(drawing_item.get("path", ""))
+    if not drawing_path.endswith("_architectural_drawing.png"):
+        raise ValueError("Expected a fresh monochrome architectural drawing render.")
+    image_path = drawing_root / drawing_path
     if not image_path.is_file():
         raise FileNotFoundError(image_path)
     image_hash = sha256_file(image_path)
-    if image_hash != full_plan_image["sha256"]:
-        raise ValueError(f"Full-plan semantic output image hash mismatch: {image_path}")
+    if image_hash != drawing_item["sha256"]:
+        raise ValueError(f"Rendered architectural drawing hash mismatch: {image_path}")
 
     planes: list[Image.Image] = []
     instance_counts: dict[str, int] = {}
@@ -185,7 +187,7 @@ def build_one(plan: dict[str, Any], package_root: Path, output_root: Path) -> di
         "split": split,
         "plan_id": plan_id,
         "source_row_id": plan.get("source_row_id"),
-        "source_image_path": full_plan_image["path"],
+        "source_image_path": drawing_path,
         "source_image_sha256": image_hash,
         "mask_path": relative.as_posix(),
         "mask_sha256": sha256_file(destination),
@@ -200,13 +202,26 @@ def build_one(plan: dict[str, Any], package_root: Path, output_root: Path) -> di
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset-root", required=True, type=Path)
+    parser.add_argument("--drawing-root", required=True, type=Path)
     parser.add_argument("--output-root", type=Path)
     args = parser.parse_args()
     root = args.dataset_root.resolve()
     output = (args.output_root or root).resolve()
+    drawing_root = args.drawing_root.resolve()
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     if manifest.get("status") != "PASS" or manifest.get("building_group_count") != 750:
         raise ValueError("Input corpus is not the pinned 750-building PASS package.")
+    drawing_manifest_path = drawing_root / "architectural_drawing_manifest.json"
+    drawing_manifest = json.loads(drawing_manifest_path.read_text(encoding="utf-8"))
+    if drawing_manifest.get("status") != "PASS" or drawing_manifest.get("plan_image_count") != 1525:
+        raise ValueError("Rendered architectural drawing manifest is not a 1,525-plan PASS package.")
+    if drawing_manifest.get("semantic_room_output_used_as_input") is not False or drawing_manifest.get("structural_input_used_as_input") is not False:
+        raise ValueError("Rendered drawing manifest indicates semantic/structural raster leakage.")
+    if drawing_manifest.get("source_corpus_manifest_sha256") != sha256_file(root / "manifest.json"):
+        raise ValueError("Rendered drawing manifest does not bind to this exact source corpus.")
+    drawing_by_key = {(item["group_id"], str(item["plan_id"])): item for item in drawing_manifest["rendered_images"]}
+    if len(drawing_by_key) != 1525:
+        raise ValueError("Rendered drawing manifest contains duplicate/missing plan identities.")
     records_path = root / "records.jsonl"
     if sha256_file(records_path) != manifest["record_sha256"]:
         raise ValueError("records.jsonl hash does not match the source corpus manifest.")
@@ -237,20 +252,27 @@ def main() -> int:
                 if identity in seen_plans:
                     raise ValueError(f"Duplicate building/plan identity: {identity}")
                 seen_plans.add(identity)
-                outputs.append(build_one(plan, root, output))
+                drawing_item = drawing_by_key.pop(identity, None)
+                if drawing_item is None or drawing_item.get("split") != split:
+                    raise ValueError(f"Missing or split-mismatched rendered drawing for {identity}.")
+                outputs.append(build_one(plan, drawing_root, output, drawing_item))
 
+    if drawing_by_key:
+        raise ValueError(f"{len(drawing_by_key)} rendered drawings were not paired to source plans.")
     manifest_out = {
         "schema_version": "nextai.architecture-semantic-mask-manifest.v1",
         "status": "PASS",
         "source_corpus_manifest_sha256": sha256_file(root / "manifest.json"),
         "source_records_sha256": manifest["record_sha256"],
+        "source_drawing_manifest_sha256": sha256_file(drawing_manifest_path),
+        "renderer_source_sha256": drawing_manifest["renderer_source_sha256"],
         "building_groups_by_split": {key: len(value) for key, value in group_sets.items()},
         "plan_masks": len(outputs),
         "class_order": list(CLASSES),
         "rasterization": {
             "source_geometry_units": "m",
             "output": "six independent 8-bit binary masks per plan in one compressed NPZ",
-            "image_frame": "512x512 semantic_room_output raster, x axis maps to columns, increasing y maps to rows",
+            "image_frame": "512x512 source-geometry coordinate frame shared with independent monochrome CAD-style drawing render",
             "pixel_mapping": "nearest source coordinate-axis sample",
             "host_wall_assignment": "not inferred; opening geometry is a separate class",
             "stair_semantics": "explicit staircase areas plus source Stairs room polygons; not stair-flight or landing geometry",
