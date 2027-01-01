@@ -1686,3 +1686,38 @@ After the latest scene-store and project-brief updates, re-run the exact-branch 
 - \`phase3_architecture_kaggle_preflight.py\` and its workflow are strictly no-submission. They only check the private dataset listing, download an already-published dataset for byte/manifest validation, and emit a receipt. They must never run \`kaggle kernels push\`.
 - The existing mixed-domain \`nextai_phase3_native_operator_6000.ipynb\` remains separately pinned to the same immutable trainer code. Do not use its multi-family dataset for the architecture-only run.
 - Neither the architecture-only dataset nor the 4-host architectural redrawing acceptance is complete. No source is yet admitted for training, no new Phase 3 training kernel has run, and the existing native evidence does not prove full reference redraw in all four installed applications. A successful validator/CI fixture must not be represented as native application acceptance.
+
+
+## 2027-01-01 — Multi-storey architecture geometry and converter isolation
+
+Implementation checkpoint at branch head `a17aa6272edcd8299e68f96e603f64c8efc1cc94` (PR #25 remains open and draft; do not merge or mark ready).
+
+### Changes pushed
+
+- `b294f55bc0fefded7b7ad821b5a1655bbf33e189`: introduced `nextai.phase3.architectural-geometry.v2`. Added explicit building levels and independent coordinate frames per source sheet; wall, space, opening and dimension records are tied to a declared level and matching source sheet. Room adjacency and door/window connections cannot cross levels. Circulation edges distinguish same-level openings from cross-level stair connections.
+- `b2286c31d179bffe046b5c26d79c31f0da794bb6`: corrected a regression-test assertion after the first CI run exposed the test-message mismatch. The validator was retained; no gate was weakened.
+- `e4663134a2ec440069da6b62d1f1956ae78b24b6`: restored `prepare_action_plan_sft.py` byte-for-byte to the immutable mixed-domain source revision (Git blob SHA `99b9cb221e39a864cec90c5860e38c2c5ac0f3f7`). Added `prepare_architecture_operator_sft_impl.py` as the separate architecture-only converter and changed `prepare_architecture_operator_sft.py` and its tests to use it.
+- `d847e4cee6c2f62a9eea021e59fb52bcbe3285c5`: pinned the architecture-only Kaggle notebook and its test to the isolated converter source; extended architecture-preflight path filters to watch both architecture-only SFT files.
+- `13561088d0d9e6d1904fde51df082a8fa0d2b15a`: require every stair flight and landing to include its own source location and bind it to the coordinate frame of its assigned level. Added negative tests for incorrect floor-sheet provenance and a guard that architecture SFT cannot import the mixed-domain converter.
+- `88d5d4d16928bafaeefdab273a4a416abe6e72e9`: extended the architecture-only model prompt, profile and this handoff to teach exact stair-flight/landing source-sheet provenance.
+- `a17aa6272edcd8299e68f96e603f64c8efc1cc94`: updated the architecture-only Kaggle notebook's immutable `SOURCE_COMMIT` and its unit test to pin `88d5d4d16928bafaeefdab273a4a416abe6e72e9`.
+
+The v2 contract deliberately keeps a floor's image/drawing coordinate frame separate from other floor sheets unless a verified transform exists. Unknown elevations/scales remain unknown; they must not be fabricated. A dog-leg stair must identify its from/to levels and the source sheet for each flight and landing.
+
+### Exact-head verification
+
+- Planning supervision, dataset conversion, trainer curriculum and architecture geometry tests: [run 53118266060](https://github.com/28royalpapi/Next3D/actions/runs/53118266060) — passed on PR head `a17aa6272edcd8299e68f96e603f64c8efc1cc94`. The log includes the new stair-flight source-sheet, stair-landing source-sheet and converter-isolation tests; the complete test command suites reported no failures.
+- Architecture-only Kaggle no-submission preflight: [run 53118266080](https://github.com/28royalpapi/Next3D/actions/runs/53118266080) — workflow passed, but the receipt is **BLOCKED**: Kaggle account authentication passed; private architecture dataset was not found/listed or downloaded; no GPU training started; `training_submission_allowed=false`. The source register still has zero files explicitly approved for training.
+- Mixed-domain Phase 3 Kaggle preflight: [run 53118266053](https://github.com/28royalpapi/Next3D/actions/runs/53118266053) — workflow passed its immutable source pin, Phase 2 lineage, notebook syntax/T4 metadata and account checks; its receipt is also **BLOCKED** because the separate planning-supervision dataset is not published/visible in the Kaggle private dataset list.
+- Read-only UI capture contract: [run 53118266193](https://github.com/28royalpapi/Next3D/actions/runs/53118266193) — passed on Windows and Ubuntu. This is capture/schema contract evidence, not installed-host reference redraw acceptance.
+- Native connector workflow: [run 53118266124](https://github.com/28royalpapi/Next3D/actions/runs/53118266124) — typed handoff and FreeCAD adapter syntax job passed; Windows desktop/MCP/AutoCAD/Revit compile job was still running at the last inspection. Treat as build/contract evidence only.
+- Additional source-view/index runs: [four-model source audit 53118266054](https://github.com/28royalpapi/Next3D/actions/runs/53118266054) and [VTT archive index 53118266087](https://github.com/28royalpapi/Next3D/actions/runs/53118266087) passed; [WBDG two-storey source/view job 53118266063](https://github.com/28royalpapi/Next3D/actions/runs/53118266063) and [pinned IFC source audit 53118266118](https://github.com/28royalpapi/Next3D/actions/runs/53118266118) were still running. These workflow outcomes do not themselves approve source rights or admit training files.
+
+### Remaining hard blockers — do not infer completion
+
+- Architecture-only corpus: zero source files are currently admitted/approved for training; the architecture dataset is not published to Kaggle. No Phase 3 architecture weights or optimizer updates have been produced. No training kernel was submitted and no GPU run started.
+- Dataset target remains 2,400 train / 300 validation / 300 held-out records from 600 / 75 / 75 independent source-building groups, paired across AutoCAD, Revit, FreeCAD and BIMCraft. Source ownership/licence evidence and independently reviewed source-file semantics are required before admission.
+- After the rights-cleared corpus exists: assemble and hash the exact four-host records, publish the private dataset, obtain a passing preflight, run the multimodal image-conditioned zero-step smoke test, then perform exactly 6,000 architecture-only optimizer updates with the Phase 2 lineage and 22,000 cumulative-step receipt intact.
+- Held-out image reconstruction/generalisation is not yet evaluated. No actual end-to-end architectural reference redraw/edit/undo/save/close/reopen acceptance is claimed in AutoCAD, Revit, FreeCAD or BIMCraft. Passing CI fixtures and adapter builds are not host acceptance.
+- Structural implementation is intentionally not expanded in this architecture-focused checkpoint; structural design remains the next discipline after architecture acceptance.
+
