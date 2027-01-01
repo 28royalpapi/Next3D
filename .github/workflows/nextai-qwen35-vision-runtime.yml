@@ -1,5 +1,9 @@
 name: Qwen35 vision smoke test
 
+concurrency:
+  group: nextai-qwen35-vision-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   actions: read
