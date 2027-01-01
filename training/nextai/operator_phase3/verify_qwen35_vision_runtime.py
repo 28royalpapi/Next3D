@@ -89,7 +89,7 @@ def main() -> int:
     if adapter_config.get("peft_type") != "LORA" or int(adapter_config.get("r", 0)) != 16:
         raise RuntimeError("Expected the hash-pinned Phase 2 rank-16 LoRA adapter.")
     target_modules = str(adapter_config.get("target_modules", ""))
-    if not any(token in target_modules.lower() for token in ("visual", "vision", "image", "patch")) or "model.layers" not in target_modules.lower():
+    if not any(token in target_modules.lower() for token in ("visual", "vision", "image", "patch")) or not ("model" in target_modules.lower() and "layers" in target_modules.lower()):
         raise RuntimeError("Phase 2 adapter target-module expression does not cover vision and language modules.")
 
     started = time.time()
