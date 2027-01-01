@@ -134,7 +134,7 @@ def main() -> int:
     ]
     language_trainable = [
         name for name, _ in trainable_lora
-        if re.search(r"language|text", name, re.IGNORECASE) or "model.layers." in name
+        if (re.search(r"language|text", name, re.IGNORECASE) or "model.layers." in name)
         and name not in vision_trainable
     ]
     if not vision_trainable or not language_trainable:
@@ -208,8 +208,14 @@ def main() -> int:
         raise RuntimeError("Image-conditioned backward pass produced no Phase 2 LoRA gradients.")
     if not all(torch.isfinite(gradient).all().item() for _, gradient in gradients):
         raise RuntimeError("Image-conditioned backward pass produced non-finite LoRA gradients.")
-    vision_gradient_count = sum(1 for name, _ in gradients if re.search(r"visual|vision|image|patch", name, re.IGNORECASE))
-        if re.search(r"language|text", name, re.IGNORECASE) or "model.layers." in name
+    vision_gradient_count = sum(
+        1 for name, _ in gradients
+        if re.search(r"visual|vision|image|patch", name, re.IGNORECASE)
+    )
+    language_gradient_count = sum(
+        1 for name, _ in gradients
+        if (re.search(r"language|text", name, re.IGNORECASE) or "model.layers." in name)
+    )
     if not vision_gradient_count or not language_gradient_count:
         raise RuntimeError(
             "Image-conditioned backward pass did not train both visual and language LoRA paths: "
@@ -329,10 +335,6 @@ def main() -> int:
         "peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
         "limitation": (
             "This proves the hash-pinned Phase 2 LoRA is attached to the pinned Qwen3.5-0.8B base model, the exact Phase 2 processor/tokenizer files are used, and image-conditioned forward/backward produces finite gradients in both visual and language adapter modules on CPU. It does not prove held-out architectural accuracy, native host execution, or deployment-GPU performance."
-            "only. The Phase 2 adapter and separately saved projector are not attached. "
-            "The generated description is not an accuracy score or a pixel-level semantic "
-            "segmentation result; held-out architecture evaluation and native host execution "
-            "remain separate gates."
         ),
     }
     output_path.write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
