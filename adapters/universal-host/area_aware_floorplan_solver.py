@@ -10,9 +10,12 @@ safety, accessibility and MEP routing still require host-native coordination/rev
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 from dataclasses import dataclass, asdict
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from floorplan_contract import FloorPlanError, validate_floor_plan, wall_segments as build_wall_segments
@@ -22,16 +25,13 @@ EPSILON_MM = 1e-6
 DEFAULT_MIN_ACCESS_MM = 900.0
 DEFAULT_MIN_ROOM_EDGE_MM = 900.0
 
-ROOM_ASPECTS = {
-    "living": 1.60, "sitting": 1.60, "lounge": 1.55, "family": 1.55,
-    "dining": 1.40, "kitchen": 1.45, "bedroom": 1.25, "master": 1.35,
-    "bath": 1.00, "toilet": 1.00, "wc": 1.00, "ensuite": 1.05,
-    "pantry": 1.20, "store": 1.10, "storage": 1.10, "utility": 1.20,
-    "study": 1.30, "office": 1.35, "laundry": 1.20, "gym": 1.45,
-    "foyer": 1.40, "entrance": 1.40, "lobby": 1.50, "corridor": 2.50,
-    "hall": 2.00,
-}
+SPACE_PROFILE_CATALOGUE_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "architecture" / "space-program" / "residential-and-workplace-room-profiles.v1.json"
+)
 
+# Spatial-reserve geometry is still a separate v1 concept; room-function
+# proportions and requirements are loaded from the versioned profile catalogue.
 SPATIAL_RESERVE_ASPECTS = {
     "stair": 1.45, "lift": 1.00, "circulation": 2.40,
     "corridor": 2.60, "shaft": 1.00, "service": 1.20, "core": 1.40,
@@ -86,12 +86,44 @@ def _slug(value: str) -> str:
     return value[:64]
 
 
+@lru_cache(maxsize=1)
+def _load_space_profiles() -> tuple[dict[str, dict[str, Any]], dict[str, str], dict[str, Any]]:
+    try:
+        catalogue = json.loads(SPACE_PROFILE_CATALOGUE_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise FloorplanSolveError(f"Next3D room-profile catalogue is unavailable or invalid: {exc}") from exc
+    if catalogue.get("schema_version") != "nextai.architectural-space-program-catalogue.v1":
+        raise FloorplanSolveError("Unsupported Next3D room-profile catalogue schema.")
+    profiles: dict[str, dict[str, Any]] = {}
+    aliases: dict[str, str] = {}
+    for profile in catalogue.get("profiles", []):
+        profile_id = str(profile.get("profile_id") or "").strip()
+        if not profile_id or profile_id in profiles:
+            raise FloorplanSolveError("Room profile IDs must be non-empty and unique.")
+        profiles[profile_id] = profile
+        for alias in [profile_id, *profile.get("aliases", [])]:
+            key = str(alias).strip().casefold()
+            if key:
+                aliases.setdefault(key, profile_id)
+    if not profiles:
+        raise FloorplanSolveError("The Next3D room-profile catalogue contains no profiles.")
+    return profiles, aliases, catalogue
+
+
+def _resolve_space_profile(value: Any) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    profiles, aliases, _ = _load_space_profiles()
+    key = str(value).strip().casefold()
+    profile_id = aliases.get(key)
+    return profiles.get(profile_id) if profile_id else None
+
+
 def _aspect_for(name: str, room_type: str | None = None) -> float:
-    text = f"{room_type or ''} {name}".lower()
-    matches = [(token, ratio) for token, ratio in ROOM_ASPECTS.items() if token in text]
-    if not matches:
+    profile = _resolve_space_profile(room_type) or _resolve_space_profile(name)
+    if profile is None:
         return 1.30
-    return sorted(matches, key=lambda item: len(item[0]), reverse=True)[0][1]
+    return float(profile["preferred_aspect_ratio"])
 
 
 def _reserve_aspect(name: str) -> float | None:
@@ -341,9 +373,35 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
         if not name or not room_id or room_id in seen:
             raise FloorplanSolveError(f"Room at index {index} needs a unique ID and name.")
         seen.add(room_id)
-        area = _number(room.get("target_area_m2"), f"{room_id}.target_area_m2", minimum=0.01)
-        aspect = _number(room.get("preferred_aspect_ratio", _aspect_for(name, room.get("room_type"))),
+        profile = (
+            _resolve_space_profile(room.get("profile_id"))
+            or _resolve_space_profile(room.get("room_type"))
+            or _resolve_space_profile(name)
+        )
+        profile_id = str(profile["profile_id"]) if profile else None
+        explicit_area = room.get("target_area_m2")
+        if explicit_area is None:
+            suggested_area = profile.get("default_target_area_m2") if profile else None
+            if suggested_area is None:
+                raise FloorplanSolveError(
+                    f"{room_id} has no user-supplied target_area_m2 and no Next3D profile default. "
+                    "Ask for an area or confirm a proposed area before layout."
+                )
+            area = _number(suggested_area, f"{room_id}.profile_default_target_area_m2", minimum=0.01)
+            area_source = "next3d_draft_profile_suggestion_unconfirmed"
+        else:
+            area = _number(explicit_area, f"{room_id}.target_area_m2", minimum=0.01)
+            area_source = "user_supplied_target"
+        aspect_default = float(profile["preferred_aspect_ratio"]) if profile else 1.30
+        aspect = _number(room.get("preferred_aspect_ratio", aspect_default),
                          f"{room_id}.preferred_aspect_ratio", minimum=0.2)
+        area_range = profile.get("recommended_area_range_m2") if profile else None
+        area_guideline_warning = None
+        if area_range and not (float(area_range[0]) <= area <= float(area_range[1])):
+            area_guideline_warning = (
+                f"{room_id} target {area:g} m² is outside the non-statutory Next3D "
+                f"draft guideline band {float(area_range[0]):g}–{float(area_range[1]):g} m²."
+            )
         min_room_edge = _number(
             spec.get("minimum_room_edge_mm", DEFAULT_MIN_ROOM_EDGE_MM),
             "minimum_room_edge_mm", minimum=1.0,
@@ -351,8 +409,12 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
         min_width = _number(room.get("minimum_width_mm", min_room_edge), f"{room_id}.minimum_width_mm")
         min_depth = _number(room.get("minimum_depth_mm", min_room_edge), f"{room_id}.minimum_depth_mm")
         base_width, base_depth = _make_dimensions(area, aspect, width, depth, min_width, min_depth)
-        room_type = str(room.get("room_type") or "room").strip().casefold()
-        is_ensuite = room_type in {"ensuite", "ensuite_bathroom"} or "ensuite" in name.casefold()
+        room_type = str(room.get("room_type") or profile_id or "room").strip().casefold()
+        is_ensuite = (
+            profile_id == "ensuite_bathroom"
+            or room_type in {"ensuite", "ensuite_bathroom"}
+            or "ensuite" in name.casefold()
+        )
         served_bedroom_id = room.get("ensuite_for_room_id")
         if is_ensuite and served_bedroom_id is None:
             raise FloorplanSolveError(
@@ -372,9 +434,21 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
             adjacent_to.append(served_bedroom_id)
         rooms.append({
             "id": room_id, "name": name, "kind": "room", "space_type": room_type,
-            "area_m2": area, "preferred_aspect_ratio": aspect,
-            "base_width_mm": base_width, "base_depth_mm": base_depth,
+            "profile_id": profile_id,
+            "area_m2": area, "area_source": area_source,
+            "recommended_area_range_m2": area_range,
+            "area_guideline_warning": area_guideline_warning,
+            "preferred_aspect_ratio": aspect,
+            "preferred_clear_dimensions_mm": profile.get("preferred_clear_dimensions_mm") if profile else None,
+            "furniture_equipment": list(profile.get("furniture_equipment", [])) if profile else [],
+            "layout_guidance": list(profile.get("layout_guidance", [])) if profile else [],
+            "clearance_targets": list(profile.get("clearance_targets", [])) if profile else [],
+            "profile_relationships": dict(profile.get("relationships", {})) if profile else {},
+            "opening_guidance": dict(profile.get("opening_guidance", {})) if profile else {},
+            "service_requirements": list(profile.get("service_requirements", [])) if profile else [],
+            "quality_checks": list(profile.get("quality_checks", [])) if profile else [],
             "minimum_width_mm": min_width, "minimum_depth_mm": min_depth,
+            "base_width_mm": base_width, "base_depth_mm": base_depth,
             "must_be_adjacent_to": adjacent_to,
             "ensuite_for_room_id": served_bedroom_id,
             "window_exception": dict(room["window_exception"]) if isinstance(room.get("window_exception"), Mapping) else None,
@@ -1109,6 +1183,18 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "width_mm": round(rect.width_mm, 3), "depth_mm": round(rect.depth_mm, 3),
             "area_m2": layout_area,
             "target_area_m2": item["area_m2"],
+            "target_area_source": item.get("area_source"),
+            "room_profile_id": item.get("profile_id"),
+            "recommended_area_range_m2": item.get("recommended_area_range_m2"),
+            "area_guideline_warning": item.get("area_guideline_warning"),
+            "preferred_clear_dimensions_mm": item.get("preferred_clear_dimensions_mm"),
+            "furniture_equipment": item.get("furniture_equipment", []),
+            "layout_guidance": item.get("layout_guidance", []),
+            "clearance_targets": item.get("clearance_targets", []),
+            "profile_relationships": item.get("profile_relationships", {}),
+            "opening_guidance": item.get("opening_guidance", {}),
+            "service_requirements": item.get("service_requirements", []),
+            "quality_checks": item.get("quality_checks", []),
             "actual_aspect_ratio": round(rect.width_mm / rect.depth_mm, 4),
             **({
                 "area_annotation": {
@@ -1117,7 +1203,7 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
                     "area_measurement_basis": "rectangular_space_allocation_area",
                     "measurement_status": "layout_area_estimate",
                     "native_net_room_area_m2": None,
-                    "native_net_area_status": "pending_host_room_geometry_readback",
+                    "native_net_area_status": "pending_next3d_wall_offset_and_room_boundary_calculation",
                     "annotation_anchor_mm": [
                         round(rect.x_mm + rect.width_mm / 2, 3),
                         round(rect.y_mm + rect.depth_mm / 2, 3),
@@ -1244,6 +1330,14 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "geometric_remainder_after_placed_rooms_and_zones_m2": round(geometric_remainder, 4),
         },
         "placements": placement_records,
+        "room_profile_catalogue_version": "nextai.architectural-space-program-catalogue.v1",
+        "room_profile_area_defaults_are_unconfirmed_guidance": True,
+        "room_profile_guideline_warnings": [
+            item["area_guideline_warning"] for item in placement_records
+            if item.get("area_guideline_warning")
+        ],
+        "workspace_target": "Next3D_internal_architectural_workspace",
+        "external_cad_bim_execution": False,
         "room_area_annotations": room_area_annotations,
         "room_area_annotation_rule": (
             "Place each room's name and computed rectangular layout area at the room-box centre. "
@@ -1264,11 +1358,12 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
                 "collinear boundary once. Never draw a closed wall rectangle around every room."
             ),
         },
-        "native_floor_plan_status": (
-            "READY_FOR_HOST_APPROVAL"
+        "next3d_workspace_status": (
+            "READY_FOR_WORKSPACE_REVIEW"
             if final_status == "PASS" and window_policy_complete
             else "PREVIEW_ONLY_REVIEW_REQUIRED"
         ),
+        "native_floor_plan_status": "LEGACY_FIELD_NOT_USED_FOR_WORKSPACE_CONSTRUCTION",
         "window_placement": automatic_window_report,
         "shared_wall_adjacencies": adjacency,
         "required_adjacency_checks": required_pairs,
@@ -1287,6 +1382,8 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "Room and spatial-reserve rectangles are conceptual placement zones, not wall-centreline construction geometry.",
             "Distributed wall/partition/structure reserves are counted in area but are not represented as room-shaped objects.",
             "Exterior windows are proposed only on measured envelope-side wall runs; local daylight, ventilation, fire escape, accessibility and planning compliance still require review.",
+            "Room-function profiles are draft, non-statutory design guidance and require project/user confirmation; they are not building-code minimums.",
+            "This v1 rectangle packer remains limited to rectangular floor plates and room zones. Complex v2 geometry must use the universal polygon/curve workspace solver.",
             "Door swings, structure and MEP routing are not validated by this packer.",
             "A PASS means the rectangular area/adjacency/access tests passed; it is not a code-compliance or construction approval.",
         ],
