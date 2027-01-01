@@ -10,7 +10,12 @@ on:
       - nextai-phase3-action-planning-20261228
     paths:
       - training/nextai/operator_phase3/verify_qwen35_vision_runtime.py
+      - training/nextai/operator_phase3/evaluate_written_brief_to_plan.py
       - training/nextai/operator_phase3/phase2_final_adapter_provenance.v1.json
+      - adapters/nextcad-ai/NextAI/next_ai/ui.py
+      - adapters/nextcad-ai/NextAI/next_ai/tool_registry.py
+      - adapters/universal-host/design_intake.py
+      - adapters/universal-host/floorplan_contract.py
       - scripts/export_nextai_phase2_local_model.py
       - .github/workflows/nextai-qwen35-vision-runtime.yml
       - training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png
@@ -48,6 +53,13 @@ jobs:
             --image training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png \
             --adapter-dir phase2-recovery/adapter \
             --output qwen35-vision-runtime-receipt.json
+      - name: Compile the actual production intake and end-to-end evaluator
+        run: |
+          python -m py_compile \
+            training/nextai/operator_phase3/verify_qwen35_vision_runtime.py \
+            training/nextai/operator_phase3/evaluate_written_brief_to_plan.py \
+            adapters/universal-host/design_intake.py \
+            adapters/universal-host/floorplan_contract.py
       - name: Run 20 actual written-brief to architectural-plan cases
         run: |
           python training/nextai/operator_phase3/evaluate_written_brief_to_plan.py \
