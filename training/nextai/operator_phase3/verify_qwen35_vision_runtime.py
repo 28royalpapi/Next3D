@@ -172,7 +172,7 @@ def main() -> int:
     )[0].strip()
     if len(generated) < 3:
         raise RuntimeError("Image-conditioned model returned an empty or trivial response.")
-    generated_json = re.sub(r"^\\s*```(?:json)?\\s*|\\s*```\\s*$", "", generated, flags=re.IGNORECASE)
+    generated_json = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", generated, flags=re.IGNORECASE)
     try:
         structured = json.loads(generated_json)
     except json.JSONDecodeError as exc:
