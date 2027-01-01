@@ -78,14 +78,16 @@
       "unknown"
     ],
     "geometry": [
-      "coordinate_reference",
-      "wall_polylines",
-      "room_polygons",
-      "door_window_openings",
-      "stair_flights_and_landings",
-      "dimension_evidence",
-      "room_adjacency",
-      "circulation_graph",
+      "coordinate_frames_per_source_sheet",
+      "building_level_catalogue_and_elevation_evidence",
+      "wall_polylines_with_level_identity",
+      "room_polygons_with_level_identity",
+      "door_window_openings_with_host_wall_and_level_identity",
+      "level_specific_dimension_evidence",
+      "stair_from_to_level_connections",
+      "level_specific_stair_flights_and_landings",
+      "same_level_room_adjacency",
+      "cross_level_circulation_graph",
       "confidence_and_unknowns"
     ],
     "brief_and_reference_tasks": [
@@ -94,7 +96,8 @@
       "written_brief_to_architectural_requirements",
       "brief_and_reference_joint_interpretation",
       "clarification_when_dimensions_or_scale_are_unknown"
-    ]
+    ],
+    "geometry_schema": "nextai.phase3.architectural-geometry.v2"
   },
   "acceptance": {
     "each_reference_group_has_exactly_one_record_per_host": true,

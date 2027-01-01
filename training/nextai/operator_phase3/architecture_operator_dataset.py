@@ -102,7 +102,7 @@ def _source_location(value: Any, label: str) -> None:
 def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) -> dict[str, int]:
     prefix = f"{record_id}: architectural_geometry"
     require(isinstance(geometry, dict), f"{prefix} must be an object")
-    require(geometry.get("schema_version") == "nextai.phase3.architectural-geometry.v1",
+    require(geometry.get("schema_version") == "nextai.phase3.architectural-geometry.v2",
             f"{prefix} schema_version mismatch")
 
     coordinate = geometry.get("coordinate_reference")
@@ -124,15 +124,76 @@ def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) ->
                 f"{prefix}: unknown scale cannot contain an invented scale factor")
     _confidence(coordinate.get("confidence"), f"{prefix}.coordinate_reference.confidence")
 
+    coordinate_frames = geometry.get("coordinate_frames")
+    require(isinstance(coordinate_frames, list) and coordinate_frames,
+            f"{prefix}.coordinate_frames must contain at least one source-sheet frame")
+    frame_ids: set[str] = set()
+    frame_sheets: dict[str, str] = {}
+    for index, frame in enumerate(coordinate_frames):
+        label = f"{prefix}.coordinate_frames[{index}]"
+        require(isinstance(frame, dict), f"{label} must be an object")
+        frame_id = str(frame.get("id") or "").strip()
+        require(frame_id and frame_id not in frame_ids, f"{label} has a missing or duplicate id")
+        frame_ids.add(frame_id)
+        sheet_id = str(frame.get("sheet_id") or "").strip()
+        require(sheet_id, f"{label}.sheet_id is required")
+        frame_sheets[frame_id] = sheet_id
+        require(frame.get("coordinate_space") in {"image_pixels", "drawing_coordinates"}, f"{label}.coordinate_space is unsupported")
+        require(frame.get("units") in {"px", "mm", "m", "unknown"}, f"{label}.units must be px, mm, m or unknown")
+        require(frame.get("origin") in {"top_left", "bottom_left", "unknown"}, f"{label}.origin is invalid")
+        require(frame.get("scale_status") in {"known", "unknown"}, f"{label}.scale_status is invalid")
+        if frame.get("scale_status") == "known":
+            factor = _number(frame.get("model_units_per_pixel"), f"{label}.model_units_per_pixel")
+            require(factor > 0 and frame.get("units") in {"mm", "m"}, f"{label}: calibrated source frame requires positive scale and model units")
+        else:
+            require(frame.get("model_units_per_pixel") is None, f"{label}: unknown scale cannot contain an invented conversion factor")
+        _confidence(frame.get("confidence"), f"{label}.confidence")
+
+    levels = geometry.get("levels")
+    require(isinstance(levels, list) and levels, f"{prefix}.levels must contain at least one declared building level")
+    level_ids: set[str] = set()
+    level_frames: dict[str, str] = {}
+    for index, level in enumerate(levels):
+        label = f"{prefix}.levels[{index}]"
+        require(isinstance(level, dict), f"{label} must be an object")
+        level_id = str(level.get("id") or "").strip()
+        require(level_id and level_id not in level_ids, f"{label} has a missing or duplicate id")
+        level_ids.add(level_id)
+        require(level.get("kind") in {"basement", "ground_floor", "upper_floor", "mezzanine", "roof", "other", "unknown"}, f"{label}.kind is unsupported")
+        require(isinstance(level.get("label"), str) and level["label"].strip(), f"{label}.label is required")
+        elevation = level.get("elevation")
+        require(isinstance(elevation, dict) and elevation.get("status") in {"known", "unknown"}, f"{label}.elevation must state known/unknown")
+        if elevation.get("status") == "known":
+            _number(elevation.get("value"), f"{label}.elevation.value")
+            require(elevation.get("units") in {"mm", "m"}, f"{label}.elevation must use mm or m")
+        else:
+            require(elevation.get("value") is None and elevation.get("units") in {None, "unknown"}, f"{label}: unknown elevation cannot contain a guessed value or unit")
+        frame_id = str(level.get("coordinate_frame_id") or "")
+        require(frame_id in frame_ids, f"{label}.coordinate_frame_id must reference a declared source-sheet frame")
+        level_frames[level_id] = frame_id
+        require(level.get("evidence_status") in {"directly_observed", "inferred", "unknown"}, f"{label}.evidence_status is required")
+        _source_location(level.get("source_location"), label + ".source_location")
+        require(level["source_location"]["sheet_id"] == frame_sheets[frame_id], f"{label}: level source sheet must match its coordinate frame")
+        _confidence(level.get("confidence"), f"{label}.confidence")
+
+    def _require_level_source(level_id: str, source_location: Any, label: str) -> None:
+        require(level_id in level_ids, f"{label}.level_id must reference a declared building level")
+        _source_location(source_location, label + ".source_location")
+        require(source_location["sheet_id"] == frame_sheets[level_frames[level_id]], f"{label}: source sheet does not match the level coordinate frame")
+
     walls = geometry.get("walls")
     require(isinstance(walls, list) and walls, f"{prefix}.walls must be a non-empty array")
     wall_ids: set[str] = set()
+    wall_levels: dict[str, str] = {}
     for index, wall in enumerate(walls):
         label = f"{prefix}.walls[{index}]"
         require(isinstance(wall, dict), f"{label} must be an object")
         wall_id = str(wall.get("id") or "").strip()
         require(wall_id and wall_id not in wall_ids, f"{label} has a missing or duplicate id")
         wall_ids.add(wall_id)
+        wall_level_id = str(wall.get("level_id") or "")
+        _require_level_source(wall_level_id, wall.get("source_location"), label)
+        wall_levels[wall_id] = wall_level_id
         require(wall.get("classification") in WALL_CLASSES, f"{label} has an unsupported wall classification")
         require("load_bearing" not in str(wall.get("classification", "")).lower()
                 and wall.get("load_bearing") is not True,
@@ -155,12 +216,16 @@ def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) ->
     spaces = geometry.get("spaces")
     require(isinstance(spaces, list) and spaces, f"{prefix}.spaces must be a non-empty array")
     space_ids: set[str] = set()
+    space_levels: dict[str, str] = {}
     for index, space in enumerate(spaces):
         label = f"{prefix}.spaces[{index}]"
         require(isinstance(space, dict), f"{label} must be an object")
         space_id = str(space.get("id") or "").strip()
         require(space_id and space_id not in space_ids, f"{label} has a missing or duplicate id")
         space_ids.add(space_id)
+        space_level_id = str(space.get("level_id") or "")
+        _require_level_source(space_level_id, space.get("source_location"), label)
+        space_levels[space_id] = space_level_id
         require(space.get("room_type") in ROOM_TYPES, f"{label}.room_type is unsupported")
         require(isinstance(space.get("label"), str), f"{label}.label must be a string")
         _points(space.get("polygon"), label + ".polygon", 3)
@@ -183,6 +248,9 @@ def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) ->
 
     require(all(set(space.get("adjacent_space_ids") or []).issubset(space_ids) for space in spaces),
             f"{prefix}: room adjacency references an unknown space")
+    for space in spaces:
+        for adjacent_id in space.get("adjacent_space_ids") or []:
+            require(space_levels[space["id"]] == space_levels[adjacent_id], f"{prefix}: room adjacency cannot cross building levels; use a stair connection")
 
     openings = geometry.get("openings")
     require(isinstance(openings, list), f"{prefix}.openings must be an array, including when empty")
@@ -193,8 +261,11 @@ def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) ->
         opening_id = str(opening.get("id") or "").strip()
         require(opening_id and opening_id not in opening_ids, f"{label} has a missing or duplicate id")
         opening_ids.add(opening_id)
+        opening_level_id = str(opening.get("level_id") or "")
+        _require_level_source(opening_level_id, opening.get("source_location"), label)
         require(opening.get("kind") in OPENING_TYPES, f"{label}.kind is unsupported")
         require(opening.get("host_wall_id") in wall_ids, f"{label} must reference an identified host wall")
+        require(opening_level_id == wall_levels[opening["host_wall_id"]], f"{label}: opening level must match its host wall level")
         _point(opening.get("position"), label + ".position")
         width = opening.get("width")
         require(isinstance(width, dict) and width.get("status") in {"known", "unknown"},
@@ -208,6 +279,7 @@ def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) ->
         connections = opening.get("connects_space_ids")
         require(isinstance(connections, list) and all(item in space_ids for item in connections),
                 f"{label}.connects_space_ids must reference known spaces")
+        require(all(space_levels[item] == opening_level_id for item in connections), f"{label}: an opening cannot connect spaces on different building levels")
         require(opening.get("evidence_status") in {"directly_observed", "inferred", "unknown"},
                 f"{label}.evidence_status is required")
         _source_location(opening.get("source_location"), label + ".source_location")
@@ -215,9 +287,23 @@ def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) ->
 
     stairs = geometry.get("staircases")
     require(isinstance(stairs, list), f"{prefix}.staircases must be an array, including when none are visible")
+    stair_ids: set[str] = set()
+    stair_level_pairs: dict[str, tuple[str, str]] = {}
     for index, stair in enumerate(stairs):
         label = f"{prefix}.staircases[{index}]"
         require(isinstance(stair, dict), f"{label} must be an object")
+        stair_id = str(stair.get("id") or "").strip()
+        require(stair_id and stair_id not in stair_ids, f"{label} has a missing or duplicate id")
+        stair_ids.add(stair_id)
+        from_level_id = str(stair.get("from_level_id") or "")
+        to_level_id = str(stair.get("to_level_id") or "")
+        require(from_level_id in level_ids and to_level_id in level_ids, f"{label}: stair from/to levels must reference declared building levels")
+        require(from_level_id != to_level_id, f"{label}: a stair must connect two distinct building levels")
+        stair_level_pairs[stair_id] = (from_level_id, to_level_id)
+        _source_location(stair.get("source_location"), label + ".source_location")
+        stair_sheet = stair["source_location"]["sheet_id"]
+        require(stair_sheet in {frame_sheets[level_frames[from_level_id]], frame_sheets[level_frames[to_level_id]]},
+                f"{label}: stair source sheet must belong to one of its endpoint levels")
         require(stair.get("type") in STAIR_TYPES, f"{label}.type is unsupported")
         _point(stair.get("start_point"), label + ".start_point")
         _point(stair.get("termination_point"), label + ".termination_point")
@@ -225,14 +311,26 @@ def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) ->
                 f"{label}.travel_direction is required")
         flights = stair.get("flights")
         require(isinstance(flights, list) and flights, f"{label}.flights must contain at least one flight")
+        flight_levels: set[str] = set()
         for flight_index, flight in enumerate(flights):
-            _points(flight.get("path") if isinstance(flight, dict) else None,
-                    f"{label}.flights[{flight_index}].path", 2)
+            flight_label = f"{label}.flights[{flight_index}]"
+            require(isinstance(flight, dict), f"{flight_label} must be an object")
+            flight_level_id = str(flight.get("level_id") or "")
+            require(flight_level_id in {from_level_id, to_level_id}, f"{flight_label}.level_id must be one of the stair endpoint levels")
+            flight_levels.add(flight_level_id)
+            _points(flight.get("path"), f"{flight_label}.path", 2)
+        require(flight_levels == {from_level_id, to_level_id}, f"{label}: stair flights must be represented on both endpoint levels")
         landings = stair.get("landings")
         require(isinstance(landings, list), f"{label}.landings must be an array")
+        landing_levels: set[str] = set()
         for landing_index, landing in enumerate(landings):
-            _points(landing.get("polygon") if isinstance(landing, dict) else None,
-                    f"{label}.landings[{landing_index}].polygon", 3)
+            landing_label = f"{label}.landings[{landing_index}]"
+            require(isinstance(landing, dict), f"{landing_label} must be an object")
+            landing_level_id = str(landing.get("level_id") or "")
+            require(landing_level_id in {from_level_id, to_level_id}, f"{landing_label}.level_id must be one of the stair endpoint levels")
+            landing_levels.add(landing_level_id)
+            _points(landing.get("polygon"), f"{landing_label}.polygon", 3)
+        require(landing_levels == {from_level_id, to_level_id}, f"{label}: stair landings must be represented on both endpoint levels")
         require(stair.get("evidence_status") in {"directly_observed", "inferred", "unknown"},
                 f"{label}.evidence_status is required")
         _source_location(stair.get("source_location"), label + ".source_location")
@@ -245,6 +343,8 @@ def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) ->
         require(isinstance(dimension, dict), f"{label} must be an object")
         require(dimension.get("status") in {"visible", "illegible", "not_present"},
                 f"{label}.status is invalid")
+        dimension_level_id = str(dimension.get("level_id") or "")
+        _require_level_source(dimension_level_id, dimension.get("source_location"), label)
         if dimension.get("status") == "visible":
             require(str(dimension.get("text") or "").strip(), f"{label}.text is required for visible dimensions")
         else:
@@ -259,15 +359,30 @@ def validate_architectural_geometry(geometry: dict[str, Any], record_id: str) ->
     require(isinstance(nodes, list) and isinstance(edges, list), f"{prefix}.circulation_graph nodes/edges must be arrays")
     require(set(str(node) for node in nodes).issubset(space_ids), f"{prefix}: circulation graph contains an unknown room node")
     for index, edge in enumerate(edges):
-        require(isinstance(edge, dict), f"{prefix}.circulation_graph.edges[{index}] must be an object")
-        require(edge.get("from_space_id") in space_ids and edge.get("to_space_id") in space_ids,
-                f"{prefix}: circulation edge references an unknown room")
-        require(edge.get("opening_id") in opening_ids, f"{prefix}: circulation edge must cite an identified opening")
+        label = f"{prefix}.circulation_graph.edges[{index}]"
+        require(isinstance(edge, dict), f"{label} must be an object")
+        from_space_id = edge.get("from_space_id")
+        to_space_id = edge.get("to_space_id")
+        require(from_space_id in space_ids and to_space_id in space_ids, f"{label}: circulation edge references an unknown room")
+        connection_type = edge.get("connection_type")
+        if connection_type == "opening":
+            require(edge.get("opening_id") in opening_ids, f"{label}: opening connection must cite an identified opening")
+            require(space_levels[from_space_id] == space_levels[to_space_id], f"{label}: opening circulation cannot cross building levels")
+            opening = next(item for item in openings if item["id"] == edge["opening_id"])
+            require({from_space_id, to_space_id}.issubset(set(opening.get("connects_space_ids") or [])), f"{label}: opening does not connect the referenced spaces")
+        elif connection_type == "stair":
+            stair_id = edge.get("staircase_id")
+            require(stair_id in stair_level_pairs, f"{label}: cross-level circulation must cite an identified staircase")
+            from_level, to_level = stair_level_pairs[stair_id]
+            require({space_levels[from_space_id], space_levels[to_space_id]} == {from_level, to_level}, f"{label}: stair connection does not match the referenced spaces' building levels")
+        else:
+            raise ValueError(f"{label}.connection_type must be opening or stair")
 
     unknowns = geometry.get("unknowns")
     require(isinstance(unknowns, list) and all(isinstance(item, str) and item.strip() for item in unknowns),
             f"{prefix}.unknowns must explicitly record unresolved items")
     return {
+        "level_count": len(levels),
         "wall_count": len(walls),
         "space_count": len(spaces),
         "opening_count": len(openings),
@@ -471,7 +586,7 @@ def validate_architecture_operator_dataset(
         "architecture_profile_sha256": profile_sha,
         "record_geometry_counts": {
             key: sum(int(item[key]) for item in records)
-            for key in ("wall_count", "space_count", "opening_count", "staircase_count", "dimension_count")
+            for key in ("level_count", "wall_count", "space_count", "opening_count", "staircase_count", "dimension_count")
         },
         "native_execution_claimed": False,
     }

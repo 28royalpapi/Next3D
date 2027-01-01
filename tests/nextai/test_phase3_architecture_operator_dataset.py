@@ -19,36 +19,72 @@ from prepare_action_plan_sft import build_completion
 
 
 def geometry_fixture():
-    source = {"sheet_id": "A-101", "region": "full sheet"}
+    ground_sheet = {"sheet_id": "A-101", "region": "full ground-floor sheet"}
+    upper_sheet = {"sheet_id": "A-201", "region": "full first-floor sheet"}
     return {
-        "schema_version": "nextai.phase3.architectural-geometry.v1",
-        "coordinate_reference": {
-            "coordinate_space": "image_pixels", "units": "px", "origin": "top_left",
-            "scale_status": "unknown", "model_units_per_pixel": None, "confidence": 0.99,
-        },
+        "schema_version": "nextai.phase3.architectural-geometry.v2",
+        "coordinate_reference": {"coordinate_space": "image_pixels", "units": "px", "origin": "top_left",
+                                 "scale_status": "unknown", "model_units_per_pixel": None, "confidence": 0.99},
+        "coordinate_frames": [
+            {"id": "frame-ground", "sheet_id": "A-101", "coordinate_space": "image_pixels", "units": "px",
+             "origin": "top_left", "scale_status": "unknown", "model_units_per_pixel": None, "confidence": 0.99},
+            {"id": "frame-upper", "sheet_id": "A-201", "coordinate_space": "image_pixels", "units": "px",
+             "origin": "top_left", "scale_status": "unknown", "model_units_per_pixel": None, "confidence": 0.98},
+        ],
+        "levels": [
+            {"id": "ground", "kind": "ground_floor", "label": "Ground floor",
+             "elevation": {"status": "unknown", "value": None, "units": None},
+             "coordinate_frame_id": "frame-ground", "evidence_status": "directly_observed",
+             "source_location": ground_sheet, "confidence": 0.99},
+            {"id": "first", "kind": "upper_floor", "label": "First floor",
+             "elevation": {"status": "unknown", "value": None, "units": None},
+             "coordinate_frame_id": "frame-upper", "evidence_status": "directly_observed",
+             "source_location": upper_sheet, "confidence": 0.98},
+        ],
         "walls": [{
-            "id": "w-exterior-1", "classification": "external_perimeter",
+            "id": "w-exterior-1", "level_id": "ground", "classification": "external_perimeter",
             "polyline": [[10, 10], [100, 10], [100, 80]],
             "thickness": {"status": "unknown", "value": None, "units": None},
-            "evidence_status": "directly_observed", "source_location": source, "confidence": 0.98,
+            "evidence_status": "directly_observed", "source_location": ground_sheet, "confidence": 0.98,
         }],
-        "spaces": [{
-            "id": "room-1", "room_type": "living_room", "label": "Living",
-            "polygon": [[20, 20], [80, 20], [80, 60], [20, 60]],
-            "area": {"status": "unknown", "value": None, "units": None},
-            "adjacent_space_ids": [], "evidence_status": "directly_observed",
-            "source_location": source, "confidence": 0.97,
-        }],
+        "spaces": [
+            {"id": "room-1", "level_id": "ground", "room_type": "living_room", "label": "Living",
+             "polygon": [[20, 20], [80, 20], [80, 60], [20, 60]],
+             "area": {"status": "unknown", "value": None, "units": None}, "adjacent_space_ids": [],
+             "evidence_status": "directly_observed", "source_location": ground_sheet, "confidence": 0.97},
+            {"id": "room-2", "level_id": "first", "room_type": "bedroom", "label": "Bedroom",
+             "polygon": [[20, 20], [80, 20], [80, 60], [20, 60]],
+             "area": {"status": "unknown", "value": None, "units": None}, "adjacent_space_ids": [],
+             "evidence_status": "directly_observed", "source_location": upper_sheet, "confidence": 0.96},
+        ],
         "openings": [{
-            "id": "door-1", "kind": "door", "host_wall_id": "w-exterior-1", "position": [50, 10],
+            "id": "door-1", "kind": "door", "level_id": "ground",
+            "host_wall_id": "w-exterior-1", "position": [50, 10],
             "width": {"status": "unknown", "value": None, "units": None},
             "connects_space_ids": ["room-1"], "evidence_status": "directly_observed",
-            "source_location": source, "confidence": 0.91,
+            "source_location": ground_sheet, "confidence": 0.91,
         }],
-        "staircases": [],
-        "dimensions": [{"status": "visible", "text": "6000 mm", "source_location": source, "confidence": 0.99}],
-        "circulation_graph": {"nodes": ["room-1"], "edges": []},
-        "unknowns": ["Scale not established from the supplied sheet."],
+        "staircases": [{
+            "id": "stair-1", "type": "dog_leg", "from_level_id": "ground", "to_level_id": "first",
+            "start_point": [40, 40], "termination_point": [70, 70], "travel_direction": "up",
+            "flights": [
+                {"level_id": "ground", "path": [[40, 40], [55, 40], [55, 55]]},
+                {"level_id": "first", "path": [[55, 55], [70, 55], [70, 70]]},
+            ],
+            "landings": [
+                {"level_id": "ground", "polygon": [[35, 35], [50, 35], [50, 45], [35, 45]]},
+                {"level_id": "first", "polygon": [[60, 60], [75, 60], [75, 75], [60, 75]]},
+            ],
+            "evidence_status": "directly_observed", "source_location": ground_sheet, "confidence": 0.90,
+        }],
+        "dimensions": [{"level_id": "ground", "status": "visible", "text": "6000 mm",
+                        "source_location": ground_sheet, "confidence": 0.99}],
+        "circulation_graph": {
+            "nodes": ["room-1", "room-2"],
+            "edges": [{"from_space_id": "room-1", "to_space_id": "room-2",
+                       "connection_type": "stair", "staircase_id": "stair-1"}],
+        },
+        "unknowns": ["Scale and floor-to-floor elevation are not established from the supplied sheets."],
     }
 
 
@@ -74,9 +110,49 @@ class ArchitectureGeometryTests(unittest.TestCase):
     def test_valid_geometry_counts_walls_rooms_openings_and_dimensions(self):
         result = architecture.validate_architectural_geometry(geometry_fixture(), "geometry-fixture")
         self.assertEqual(result, {
-            "wall_count": 1, "space_count": 1, "opening_count": 1,
-            "staircase_count": 0, "dimension_count": 1,
+            "level_count": 2, "wall_count": 1, "space_count": 2, "opening_count": 1,
+            "staircase_count": 1, "dimension_count": 1,
         })
+
+    def test_wall_must_reference_a_declared_building_level(self):
+        geometry = geometry_fixture()
+        geometry["walls"][0]["level_id"] = "attic"
+        with self.assertRaisesRegex(ValueError, "wall.level_id must reference a declared building level"):
+            architecture.validate_architectural_geometry(geometry, "wall-level-fixture")
+
+    def test_room_adjacency_cannot_cross_building_levels(self):
+        geometry = geometry_fixture()
+        geometry["spaces"][0]["adjacent_space_ids"] = ["room-2"]
+        with self.assertRaisesRegex(ValueError, "room adjacency cannot cross building levels"):
+            architecture.validate_architectural_geometry(geometry, "cross-level-adjacency-fixture")
+
+    def test_opening_level_must_match_its_host_wall(self):
+        geometry = geometry_fixture()
+        geometry["openings"][0]["level_id"] = "first"
+        geometry["openings"][0]["source_location"] = {"sheet_id": "A-201", "region": "door"}
+        with self.assertRaisesRegex(ValueError, "opening level must match its host wall level"):
+            architecture.validate_architectural_geometry(geometry, "opening-level-fixture")
+
+    def test_stair_must_connect_two_distinct_declared_levels(self):
+        geometry = geometry_fixture()
+        geometry["staircases"][0]["to_level_id"] = "ground"
+        with self.assertRaisesRegex(ValueError, "stair must connect two distinct building levels"):
+            architecture.validate_architectural_geometry(geometry, "stair-level-fixture")
+
+    def test_cross_level_circulation_must_use_a_stair_not_an_opening(self):
+        geometry = geometry_fixture()
+        geometry["circulation_graph"]["edges"][0] = {
+            "from_space_id": "room-1", "to_space_id": "room-2",
+            "connection_type": "opening", "opening_id": "door-1",
+        }
+        with self.assertRaisesRegex(ValueError, "opening circulation cannot cross building levels"):
+            architecture.validate_architectural_geometry(geometry, "cross-level-opening-fixture")
+
+    def test_source_sheet_frames_must_not_be_silently_reused(self):
+        geometry = geometry_fixture()
+        geometry["levels"][1]["coordinate_frame_id"] = "frame-ground"
+        with self.assertRaisesRegex(ValueError, "level source sheet must match its coordinate frame"):
+            architecture.validate_architectural_geometry(geometry, "sheet-frame-fixture")
 
     def test_wall_cannot_be_marked_load_bearing_from_appearance(self):
         geometry = geometry_fixture()
@@ -118,6 +194,8 @@ class ArchitectureGeometryTests(unittest.TestCase):
         self.assertIn("internal partitions", prompt)
         self.assertIn("room polygons", prompt)
         self.assertIn("stair flights", prompt)
+        self.assertIn("from_level_id", prompt)
+        self.assertIn("coordinate_frame_id", prompt)
         self.assertIn("Do not silently redesign", prompt)
         self.assertNotIn("mep_drawing_json", prompt)
         self.assertNotIn("structural calculation", prompt.lower())
@@ -127,7 +205,9 @@ class ArchitectureGeometryTests(unittest.TestCase):
         record = add_architecture_fields(reviewed_record(temp, "train", "autocad"), temp, "train")
         payload = json.loads(build_completion(record))
         self.assertEqual(payload["architectural_geometry"]["schema_version"],
-                         "nextai.phase3.architectural-geometry.v1")
+                         "nextai.phase3.architectural-geometry.v2")
+        self.assertEqual(len(payload["architectural_geometry"]["levels"]), 2)
+        self.assertEqual(payload["architectural_geometry"]["staircases"][0]["from_level_id"], "ground")
         self.assertEqual(payload["architectural_geometry"]["walls"][0]["classification"],
                          "external_perimeter")
 

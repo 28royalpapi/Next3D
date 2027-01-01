@@ -5,7 +5,11 @@ This is an isolated continuation of the Qwen3.5-0.8B multimodal Phase 2 adapter.
 ## Training scope
 
 - Interpret architectural reference drawings and supplied brief/requirements.
+- Preserve a separate coordinate frame for each source sheet; do not merge floor-plan pixel/drawing coordinates without a verified transform.
+- Build an explicit building-level catalogue with source-backed level identity and elevation evidence. Attach every wall, room, opening and dimension to one declared level.
+- Keep room adjacency and door/window connections within a level. Represent cross-level circulation through staircase IDs with distinct from/to levels and level-specific flights and landings.
 - Recover external perimeter walls, internal partitions, rooms, openings, door/window host walls and adjacency, stair geometry, dimension evidence, scale status, confidence and unknowns.
+- Use geometry contract `nextai.phase3.architectural-geometry.v2`; unknown elevations, scales and inter-sheet transforms must remain explicitly unknown, never guessed.
 - Produce ordered, host-specific architectural native action plans for AutoCAD, Revit, FreeCAD and BIMCraft.
 - Preserve source geometry. Do not redesign a supplied reference unless explicitly requested.
 - Never infer load-bearing status from visual appearance.
