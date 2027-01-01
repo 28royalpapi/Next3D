@@ -1538,3 +1538,28 @@ The normative structural method registry at `training/nextai/operator_phase3/str
 4. Populate and independently verify normative structural method packs before enabling numerical structural design claims.
 5. Recheck the still-running source audit workflows above and append their final evidence here.
 
+
+
+## 1 January 2027 follow-up — runtime method-pack admission gate
+
+Checkpoint for this entry: `fc9aac07bd95fc79e05c7e0db0c06441aca1c262`.
+
+The MCP structural calculation candidate validator now consults the actual method-pack JSON embedded in the MCP assembly. It no longer treats candidate-supplied clause strings and source hashes as adequate proof of a verified structural method.
+
+- The runtime registry exposes the installed registry status, verified-pack count and, for each admitted pack, the pack ID/content SHA, member family, exact code profile, standard title, edition and National Annex identity/edition.
+- A member's reported PASS checks must bind to one `admission_status=verified` pack whose pack ID and content SHA match, whose member family matches the beam/column/slab-system route, and whose exact code profile, standard title, edition, National Annex ID and edition match the project design basis.
+- Each reported PASS must then resolve its method reference ID and exact clause/subclause to the selected pack, and resolve the clause's source document ID to the exact source reference and source-document SHA-256 in that same pack.
+- A source hash, an external-model clause string, or a pack label by itself is not admission evidence.
+- The method-library lookup now checks exact National Annex edition as well as profile/title/standard edition/annex ID/member family. It preserves the existing `method_packs` array response shape and returns pack hashes separately in `method_pack_hashes`.
+- With the installed registry still containing `method_packs=[]`, numerical structural candidates are deliberately returned as `candidate_blocked`, and structural member/reinforcement drawing intent is blocked. This is the correct current behaviour; the feature is not a code-verified numerical solver.
+- No training curriculum, Phase 3 manifest, split, pinned dataset or immutable training source was changed to make this work.
+
+### CI after method-pack gate changes
+
+- Planning-supervision passed on `ac59c826` and again on `fc9aac07` (run [53092400541](https://github.com/28royalpapi/Next3D/actions/runs/53092400541)).
+- FreeCAD syntax/typed handoff passed in the current connector run [53092400516](https://github.com/28royalpapi/Next3D/actions/runs/53092400516).
+- Windows desktop/MCP/AutoCAD/Revit build and MCP smoke are still running in [53092400516](https://github.com/28royalpapi/Next3D/actions/runs/53092400516) and duplicate run [53092396118](https://github.com/28royalpapi/Next3D/actions/runs/53092396118). Do not mark the current head fully green until they finish.
+- A previous build failure was a missing `System.IO` import for `IOException`; corrected in `76eb701`. The next build exposed missing explicit `System.Security.Cryptography` and `System.Text` imports for the separate pack-hash response; corrected in `fc9aac0`. Verify the next exact-head run rather than inferring success from the fixes.
+- The latest no-submit preflight [53092400584](https://github.com/28royalpapi/Next3D/actions/runs/53092400584) completed as a workflow but its receipt remains `BLOCKED`: authenticated Kaggle account does not list `habeeblateef/nextai-phase3-planning-supervision-6000`; manifest inspection, download, kernel push and GPU training all remain false. No GPU run has started.
+
+The overall release boundary, native host GUI acceptance limitations, incomplete reviewed paired corpus, empty method registry, workspace viewport limitations, and deferred native structural scope from the previous handoff remain in force.
