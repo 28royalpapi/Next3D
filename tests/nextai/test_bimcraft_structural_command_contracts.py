@@ -70,12 +70,13 @@ class BimCraftStructuralCommandContractTests(unittest.TestCase):
         self.assertIn("BimCraftStructuralCommandContracts.ValidateSteelListReadbackCommand", self.service)
 
     def test_current_release_blocks_native_rebar_detail_before_bimcraft_execute(self):
-        marker = 'if (string.Equals(commandId, "rebar_detail", StringComparison.OrdinalIgnoreCase))'
-        self.assertIn(marker, self.service)
-        guard = self.service.index(marker)
+        policy_start = self.service.index("DeferredStructuralNativeCommandIds")
+        policy_end = self.service.index("};", policy_start)
+        self.assertIn('"rebar_detail"', self.service[policy_start:policy_end])
+        guard = self.service.index("RejectDeferredStructuralOperation(commandId, parameters);")
         execute = self.service.index('CallTool("execute", arguments.Clone())')
         self.assertLess(guard, execute)
-        self.assertIn("deferred in this NextAI release", self.service)
+        self.assertIn("native structural member/reinforcement execution is unavailable", self.service)
         self.assertIn("standalone NextAI workspace", self.service)
 
     def test_detail_views_are_native_objects_but_save_reopen_is_not_claimed(self):
