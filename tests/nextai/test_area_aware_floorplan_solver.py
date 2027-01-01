@@ -46,7 +46,7 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
         annotations = {item["room_id"]: item for item in result["room_area_annotations"]}
         self.assertEqual(annotations["living"]["text"], "Living Room — 25.00 m²")
         self.assertEqual(annotations["living"]["area_measurement_basis"], "rectangular_space_allocation_area")
-        self.assertEqual(annotations["living"]["native_net_area_status"], "pending_host_room_geometry_readback")
+        self.assertEqual(annotations["living"]["native_net_area_status"], "pending_next3d_wall_offset_and_room_boundary_calculation")
         living = by_id["living"]
         expected_anchor = [
             living["x_mm"] + living["width_mm"] / 2,
@@ -87,7 +87,9 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
         }
         result = solve_floorplan(brief)
         self.assertEqual(result["status"], "PASS", json.dumps(result, indent=2))
-        self.assertEqual(result["native_floor_plan_status"], "READY_FOR_HOST_APPROVAL")
+        self.assertEqual(result["workspace_status"], "READY_FOR_WORKSPACE_REVIEW")
+        self.assertEqual(result["workspace_target"], "Next3D_internal_architectural_workspace")
+        self.assertFalse(result["external_cad_bim_execution"])
         self.assertTrue(result["wall_topology"]["room_rectangles_are_space_bounds_not_closed_wall_boxes"])
         self.assertEqual(result["wall_topology"]["external_wall_segment_count"], 4)
         self.assertEqual(result["wall_topology"]["internal_partition_segment_count"], 1)
@@ -293,7 +295,7 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
             self.assertEqual(len(connecting_doors), 1)
             self.assertEqual(connecting_doors[0]["wall_boundary_context"], "shared_room_boundary")
             self.assertGreaterEqual(connecting_doors[0]["width_mm"], 900)
-        self.assertFalse(result["native_floor_plan_status"] == "READY_FOR_HOST_APPROVAL"
+        self.assertFalse(result["workspace_status"] == "READY_FOR_WORKSPACE_REVIEW"
                          and result["native_floor_plan_contract"]["residential_window_policy"]["status"] != "complete")
         self.assertEqual({item["room_id"] for item in annotations}, {item["id"] for item in rooms})
 
