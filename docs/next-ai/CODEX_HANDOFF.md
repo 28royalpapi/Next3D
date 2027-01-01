@@ -1784,3 +1784,39 @@ Code head for this checkpoint: `8d78b7a831ad6c84de1d0de7be45d1709389acc9` (PR #2
 ### Training and acceptance status does not change
 
 The source register still contains 10 candidates and zero production-training-approved source files. The buildingSMART Duplex candidate remains `CANDIDATE_REVIEW_REQUIRED` and `training_allowed=false`. No Phase 3 dataset was published, no Kaggle kernel was pushed for training, no GPU run started, and no architecture weights were produced. No live reference redraw/edit/undo/save/close/reopen acceptance has been completed in AutoCAD, Revit, FreeCAD or BIMCraft. Adapter compilation is not live host acceptance.
+
+
+## 2027-01-01 — Current Phase 3 acceptance checkpoint (14:03 WAT)
+
+PR #25 remains open and draft. Current code head at this checkpoint: `8f269881dea247485141f7d71b777365747e89fd`. Do not merge or mark ready without the user's instruction.
+
+### Live verified implementation and CI
+
+- The 750-group MSD acquisition produced a verified source manifest with 600/75/75 building-group splits, 1,525 plan records, 3,050 retained source raster assets and six pinned Parquet shards. The active older workflow [53144922605](https://github.com/28royalpapi/Next3D/actions/runs/53144922605) completed source acquisition, split/hash checks, all 1,525 monochrome CAD-style plan renders and all 1,525 six-class geometry masks. It is still in the CPU perception-training step; no final training or upload receipt exists yet.
+- Added `package_architecture_corpus_release.py`: it rejects drawing/mask misalignment, validates source/raster/Parquet hashes, building-group leakage, plan pairing, six-class labels/pixels and class coverage, packages all data and hashes, clean-extracts to a new directory, then repeats structural and byte verification. The README is included in the release file hash map.
+- Added the independent, no-training corpus release workflow `.github/workflows/nextai-architecture-corpus-release.yml` so the corpus gate can complete separately from the slower CPU model-training step. First run [53148814386](https://github.com/28royalpapi/Next3D/actions/runs/53148814386) is queued. It has not yet produced a release ZIP or receipt.
+- The shared floor-plan contract now includes `validate_room_circulation`: exactly one entry root per floor, a real exterior entry door on the ground floor, and reachability of every room through actual internal doors on shared room boundaries. Tests reject unreachable rooms and invalid entry roots. The upper-floor root must be a stair hall.
+- The 20-case model evaluator now records per-floor circulation and checks every duplex staircase's adjacent source/upper level IDs, positive clear-width/tread/landing dimensions, containment within both floor plates, and containment inside the upper stair hall. Synthetic tests and the planning-supervision CI suite passed at [53148630913](https://github.com/28royalpapi/Next3D/actions/runs/53148630913) (head `e964aadd`); the 20 actual model-generated cases have not yet returned a receipt.
+- Native connector workflow [53148031510](https://github.com/28royalpapi/Next3D/actions/runs/53148031510) passed on PR head `155eea2d`: Windows standalone desktop/shared gateway build, local MCP server and stdio tool discovery, AutoCAD 2027 adapter compilation, Revit 2021–2027 adapter compilation, typed handoff tests and FreeCAD syntax/contract checks. This is automated build/contract evidence, not installed-host GUI execution or save/close/reopen acceptance.
+- Current Qwen image/brief run [53147878795](https://github.com/28royalpapi/Next3D/actions/runs/53147878795), on head `4a973c56`, passed pinned runtime installation, exact Phase 2 adapter recovery, real image-conditioned forward/backward smoke and evaluator compilation. The actual 20-case brief-to-plan inference is still running; clarification and INT4 quantize/reload/image tests have not run yet.
+
+### Important honesty boundary in architectural perception
+
+- The current six-class segmenter predicts wall, room-region, door, window, staircase-area and balcony pixels. It does not yet infer room names, room connectivity, native host-wall identity, floor identity or inter-storey stair connections.
+- The held-out topology report previously exposed source-sidecar floor/elevation metadata under a label that could be mistaken for model inference. This has been changed to `source_level_metadata_audit`, and receipts explicitly record `model_level_binding_inferred=false` and `model_inter_storey_stair_connection_inferred=false`. The held-out evaluator records its scope as predicted single-plan semantic components/boundaries plus a source-sidecar metadata audit only.
+- Opening-to-wall proximity remains a candidate or uncertain result; the source does not provide authoritative opening-to-host-wall IDs. Staircase masks are area-only and do not supply flights, treads, risers, landings, headroom or cross-floor stair geometry.
+- Model-facing images are generated monochrome CAD-style drawings rendered from source WKT geometry, not original architect-authored scans. The source corpus is predominantly Swiss residential multi-unit plans; general architectural coverage remains limited.
+
+### Gate states at this checkpoint
+
+- G1 dataset acquisition/admission: **IN_PROGRESS** — generated inputs and masks exist in the workflow, but no completed immutable ZIP and independent clean-extraction receipt.
+- G2 semantic understanding: **IN_PROGRESS** — training/held-out metrics pending; level association and stair-flight/transition inference are explicitly not implemented by the current six-class model.
+- G3 written brief to plan: **IN_PROGRESS** — stricter validators and CI pass; 20 actual model cases and clarification receipts pending.
+- G4 vision compatibility: **IN_PROGRESS** — image-conditioned smoke passed; quantized save/reload/image test and measured package size pending.
+- G14 execution schedule: **COMPLETE**.
+- Kaggle training remains **not submitted**. Do not push a training kernel until the corpus, vision compatibility and corresponding no-submit preflight all pass.
+- Four-host native operation, correction, full four-host acceptance and raster-to-vector reconstruction remain frozen as agreed. Do not infer live host acceptance from the build passes above.
+
+### Immediate next verification
+
+Poll corpus release [53148814386](https://github.com/28royalpapi/Next3D/actions/runs/53148814386), perception-training run [53144922605](https://github.com/28royalpapi/Next3D/actions/runs/53144922605), and Qwen run [53147878795](https://github.com/28royalpapi/Next3D/actions/runs/53147878795). Download and inspect the produced artifacts/receipts; do not mark G1–G4 complete from queued, in-progress or green workflow status alone.
