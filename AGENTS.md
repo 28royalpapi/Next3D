@@ -29,14 +29,16 @@ This repository contains the continuing Next3D / NextAI programme.
 3. **Preserved model and data assets:** keep existing model weights, Phase 2 adapters, perception models, datasets, training notebooks and Kaggle artefacts. Do not delete them. Do not submit new Kaggle training, spend GPU quota, or make model training a prerequisite for architectural rulebook/solver work unless the user explicitly reopens that decision.
 4. **Deferred structural work:** preserve structural schemas, contracts and prior research, but do not expand structural design implementation until the architectural foundation has passed its agreed acceptance review. Architecture and structural calculation/approval remain separate responsibilities.
 
-The reasoning model is replaceable. It interprets user requests, reads drawings, asks focused questions, proposes structured design intent and explains trade-offs. Next3D supplies the architectural rules, deterministic geometry/spatial solvers, validators, project state, exact live native tools and approval/evidence controls. Do not train a foundation model to memorise CAD commands as a substitute for this system.
+The reasoning model is replaceable. It interprets user briefs, reads source drawings/images, asks focused questions, proposes structured design intent and explains trade-offs. Next3D supplies the authoritative architectural rules, room/component profiles, deterministic geometry and spatial solvers, validators, canonical project state, internal rendering pipeline, revision history and export controls. Model weights are not the source of architectural rules or exact geometry.
 
-The only native host applications in the current scope are **AutoCAD, Revit, FreeCAD and BIMCraft**. The host application remains authoritative for its native document. Never substitute a guessed or generic host command for a live tool advertised by that host.
+**Next3D itself is the architectural construction workspace.** The canonical building model, semantic rooms/spaces, walls, wall assemblies, doors, windows, stairs, floors, roofs, facades, grids, elevations, sections and 3D geometry must be constructed and stored inside Next3D. AutoCAD, Revit, FreeCAD and BIMCraft are not destinations for drawing commands during architecture authoring. Their registered object/component catalogues and modelling concepts are reference knowledge for defining Next3D's own objects and later CAD/BIM export mappings. Keep the existing connectors and registered-tool inventories; do not use them to construct the canonical architectural model.
 
-The architectural execution boundary is:
-project brief and evidence -> applicable typology/rulebooks -> shared building model -> spatial/geometric planning -> deterministic validation -> approved candidate -> exact live host tool/schema -> explicit local approval -> native execution -> read-back/independent validation -> receipt, undo/edit and save/reopen evidence.
+The controlling architectural workflow is:
+brief and evidence -> typology/jurisdiction/rulebooks -> room and component profiles -> persistent semantic building model -> deterministic spatial/geometric synthesis -> hard-rule and quality validation -> versioned Next3D workspace project -> internal 2D/3D rendering, plans, sections, elevations and schedules -> conversational revision/diff/undo -> optional, separately verified CAD/BIM export.
 
-Structural design remains deferred in this workstream. Do not route structural member/reinforcement actions into the architecture-native host queues.
+No external CAD/BIM application, native host heartbeat, native tool schema or Kaggle training run is required to construct, edit, validate or render the Next3D architectural workspace. External CAD/BIM software is a later export/interoperability concern. Do not route architectural authoring through legacy host-specific request_building_model, request_floor_plan or native-action tools.
+
+Structural design remains deferred until the architectural workspace is accepted. Do not add structural calculations, reinforcement or structural objects to this architectural scene before the architectural phase is deliberately closed.
 
 ## Mandatory starting procedure for every Codex task
 
@@ -47,30 +49,30 @@ Structural design remains deferred in this workstream. Do not route structural m
 
 ## Non-negotiable evidence boundaries
 
-- Keep `planning_supervision` distinct from `native_execution_evidence`. A proposed/reviewed action plan is never a successful host execution receipt.
-- Never invent geometry, host tool IDs, parameter names, UI selection, document identity, model elements, dimensions or source provenance. Discover/validate against the active host's live capability/schema where supported.
-- Bind mutations to the active host version, document and session. Validate the exact live schema, require explicit local user approval, execute in a controlled sequence, and verify the native receipt/read-back before claiming success.
+- Keep profile/programme approval, Next3D workspace publication, internal rendering, export and export round-trip acceptance as separate evidence classes. A workspace publish is not proof that the renderer is complete or that an export has passed.
+- Never invent geometry, profile IDs, parameter values, project dimensions, rule sources, object identities or provenance. The Next3D schema, geometry engine and rulebooks define architectural construction; host tool inventories are not construction permissions.
+- Bind edits to the current Next3D project revision, stable semantic object IDs and explicit before/after state. Validate constraints, require applicable user approval, apply revision-safe edits and verify the saved project state and diff before claiming success.
 - Preserve undo/rollback and fail-closed behaviour. Larger action sequences must not bypass per-action validation, explicit approval or receipts.
 - Do not weaken immutable manifest rules, source hashes, held-out split isolation, review attribution, image/schema integrity, or the exact training-step guard to make tests pass.
-- A successful compiler/test/workflow is implementation evidence only. Installed application GUI acceptance, real native create/edit/undo/save/close/reopen receipts, and GPU training are separate evidence classes.
-- Do not claim all four hosts are accepted until each has actual host-run evidence. Do not call the Phase 3 dataset complete or start/claim a Kaggle training run without a verified full manifest, attached dataset, passing Kaggle preflight and actual submission/training receipt.
+- A successful compiler/test/workflow is implementation evidence only. Next3D workspace publication, actual 2D/3D rendering, edit/undo/read-back, and CAD/BIM export round-trip are separate acceptance classes. Installed external application tests apply only to export interoperability.
+- Do not claim internal rendering or export acceptance from a semantic scene index alone. Kaggle/model training is not part of the current architecture implementation path and must remain unused unless the user explicitly reopens it.
 
 ## Engineering priorities
 
 Work in this order unless the user explicitly changes priorities:
 
-1. Complete architectural governance and the source-bound rulebook lifecycle; make the MCP runtime expose those resources independently of the model weights.
-2. Build specialist building-type and occupancy rule-pack contracts, with explicit unresolved status where a specialist pack is incomplete.
-3. Generalise the host-independent building model beyond rectangular residential floor plans: arbitrary polygons, curves, topology, non-orthogonal grids, coordinate frames, multiple buildings, levels, large sites and complex spatial relationships.
-4. Implement deterministic geometry and spatial planning/optimisation with non-compensatory hard-rule gates and explainable quality metrics.
-5. Bind model proposals to the same persistent project revision and support safe semantic selection, edits, constraint preservation, diffs, undo and verification.
-6. Ensure the actual host-dispatcher tools are dynamically exposed to MCP from fresh connector heartbeats with exact schemas and hashes. The model must use only those exact tools.
-7. Expand architecture-native capabilities only where a required architectural operation is missing; compile, run unit/contract tests, then capture real installed-host receipts separately.
-8. Develop CAD/BIM export/interoperability after the shared model and architecture rules are stable. Verify each application/version and report semantic loss.
-9. Complete blind architectural acceptance across typologies, jurisdictions, geometry families and the four native hosts.
-10. Open structural design only after architectural acceptance is reviewed and deliberately closed.
+1. Complete architectural governance and source-bound rulebooks, with clear hard/soft rule classes, jurisdiction/edition provenance and independent review.
+2. Complete the building-type, occupancy, room/space and component profile libraries. Explicit user/project values override every draft profile suggestion; no profile default becomes a statutory limit.
+3. Generalise the universal building model beyond rectangular residential rooms: polygons, holes, curves, topology, non-orthogonal grids, coordinate frames, multiple buildings, levels, large sites and complex spatial relationships.
+4. Implement deterministic Next3D internal geometry and spatial planning/optimisation. The model proposes; Next3D constructs. Support meaningful wall thickness/assemblies, hosted openings, stair flights/landings/voids, floors, roofs, facades and component relationships.
+5. Implement the canonical Next3D workspace scene, internal 2D/3D renderer, drawing views, schedules and dimensions. A semantic scene index alone is not renderer acceptance.
+6. Implement persistent project revisions, semantic object selection, safe conversational edits, preserved constraints, diffs, undo and read-back verification.
+7. Complete architectural safety and quality gates: jurisdiction-bound fire/life-safety and accessibility, environmental performance, circulation, daylight, ventilation, acoustics and specialist occupancy rules.
+8. Add verified CAD/BIM export/import profiles only after the internal project model and renderer are stable. External products must not be used as the construction workspace; export mapping and round-trip losses must be explicit.
+9. Complete blind architectural acceptance across typologies, jurisdictions, room/component profiles, geometry families, complex forms, revisions, internal views and exported deliverables.
+10. Open structural design only after architectural workspace acceptance is reviewed and deliberately closed.
 
-Do not regress to rectangular room boxes as a universal layout model. Do not let a static tool reference override a connected host's live descriptor. Never infer a callable tool from a toolbar label or from a native application's general feature list. A code/source dispatcher may document intended capabilities, but only a connected host's current schema-hash-verified inventory authorises a call.
+Do not regress to rectangular room boxes as a universal model. Do not ask the LLM to invent exact geometry, dimensions, building-code values, wall construction or professional approvals. The deterministic Next3D model, rulebooks and geometry solver are authoritative. Preserve unknowns and fail closed when necessary information is absent.
 
 ## Working safely with long Codex conversations
 
