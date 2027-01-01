@@ -19,11 +19,11 @@ ARCHITECTURE_VISION_PROMPT = (
 )
 
 EVIDENCE_PATTERNS = {
-    "walls": r"\\bwall(?:s)?\\b",
-    "rooms": r"\\broom(?:s)?\\b",
-    "doors_or_openings": r"\\bdoor(?:s)?\\b|\\bopening(?:s)?\\b",
-    "windows_or_glazing": r"\\bwindow(?:s)?\\b|\\bglazing\\b",
-    "staircase_area": r"\\bstair(?:s|case)?\\b",
+    "walls": r"\bwall(?:s)?\b",
+    "rooms": r"\broom(?:s)?\b",
+    "doors_or_openings": r"\bdoor(?:s)?\b|\bopening(?:s)?\b",
+    "windows_or_glazing": r"\bwindow(?:s)?\b|\bglazing\b",
+    "staircase_area": r"\bstair(?:s|case)?\b",
 }
 
 
@@ -34,7 +34,7 @@ def validate_architecture_vision_response(generated: str) -> tuple[dict[str, Any
 
     decoder = json.JSONDecoder()
     structured: dict[str, Any] | None = None
-    for match in re.finditer(r"\\{", generated):
+    for match in re.finditer(r"\{", generated):
         try:
             candidate, _end = decoder.raw_decode(generated[match.start():])
         except json.JSONDecodeError:
@@ -59,8 +59,8 @@ def validate_architecture_vision_response(generated: str) -> tuple[dict[str, Any
         name: bool(re.search(pattern, normalized, flags=re.IGNORECASE))
         for name, pattern in EVIDENCE_PATTERNS.items()
     }
-    numeric_values = re.findall(r"(?<![A-Za-z])\\d+(?:\\.\\d+)?", trace)
-    has_measurement_unit = bool(re.search(r"\\b(?:mm|cm|metres?|meters?)\\b", normalized))
+    numeric_values = re.findall(r"(?<![A-Za-z])\d+(?:\.\d+)?", trace)
+    has_measurement_unit = bool(re.search(r"\b(?:mm|cm|metres?|meters?)\b", normalized))
     if not all(evidence.values()):
         missing = [name for name, present in evidence.items() if not present]
         raise ValueError(
