@@ -67,6 +67,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("architectural-building-model.v2.schema.json", self.project)
         self.assertIn("mutation_permitted", self.program)
         self.assertIn("Do not send v2 data to nextai.request_building_model", self.program)
+        self.assertIn("only for designs exactly represented by the v1 rectangular room/floor contract", self.program)
         self.assertIn("not yet an MCP runtime validation tool", self.program)
         self.assertIn("private static JsonElement LoadArchitecturalBuildingModelV2Schema()", self.program)
 
