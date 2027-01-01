@@ -27,7 +27,7 @@ class TorchAOCPUInt4BackendTests(unittest.TestCase):
 
         quantize_(
             embedding,
-            Int8WeightOnlyConfig(group_size=128),
+            Int8WeightOnlyConfig(),
             filter_fn=lambda module, _fqn: isinstance(module, torch.nn.Embedding),
         )
         with torch.inference_mode():
@@ -55,7 +55,7 @@ class TorchAOCPUInt4BackendTests(unittest.TestCase):
                 Int8WeightOnlyConfig(group_size=128),
                 filter_fn=lambda module, _fqn: isinstance(module, torch.nn.Embedding),
             )
-            incompatible = restored.load_state_dict(saved_state, strict=True)
+            incompatible = restored.load_state_dict(saved_state, strict=True, assign=True)
             self.assertEqual(incompatible.missing_keys, [])
             self.assertEqual(incompatible.unexpected_keys, [])
             with torch.inference_mode():
@@ -72,7 +72,7 @@ class TorchAOCPUInt4BackendTests(unittest.TestCase):
         )
         original = torch.nn.Linear(256, 256, bias=True, dtype=torch.bfloat16).cpu()
         quantized = torch.nn.Linear(256, 256, bias=True, dtype=torch.bfloat16).cpu()
-        quantized.load_state_dict(original.state_dict(), strict=True)
+        quantized.load_state_dict(original.state_dict(), strict=True, assign=True)
         quantize_(quantized, config)
 
         self.assertIsInstance(quantized.weight, Int4OpaqueTensor)
@@ -94,7 +94,7 @@ class TorchAOCPUInt4BackendTests(unittest.TestCase):
                 256, 256, bias=True, dtype=torch.bfloat16
             ).cpu()
             quantize_(restored, config)
-            incompatible = restored.load_state_dict(saved_state, strict=True)
+            incompatible = restored.load_state_dict(saved_state, strict=True, assign=True)
             self.assertEqual(incompatible.missing_keys, [])
             self.assertEqual(incompatible.unexpected_keys, [])
             self.assertIsInstance(restored.weight, Int4OpaqueTensor)
