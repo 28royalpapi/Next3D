@@ -36,15 +36,12 @@ class WrittenBriefCaseTests(unittest.TestCase):
                 case["expected_rooms"],
             )
             self.assertEqual(
-                sum(
-                    counts["doors"] + counts["windows"]
-                    for counts in case["expected_openings_by_level"].values()
-                ),
-                sum(
-                    counts["doors"] + counts["windows"]
-                    for counts in case["expected_openings_by_level"].values()
-                ),
+                set(case["expected_openings_by_level"]),
+                set(case["expected_levels"]),
             )
+            for counts in case["expected_openings_by_level"].values():
+                self.assertGreaterEqual(counts["doors"], 1)
+                self.assertGreaterEqual(counts["windows"], 1)
 
     def test_duplex_acceptance_inputs_vary_stair_preference_and_location(self):
         duplexes = [case for case in make_cases() if case["expected_storeys"] == 2]
