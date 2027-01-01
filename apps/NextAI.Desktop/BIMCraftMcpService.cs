@@ -1433,6 +1433,174 @@ public sealed class BIMCraftMcpService : IDisposable
         });
     }
 
+    private static readonly HashSet<string> DeferredStructuralNativeCommandIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "beam", "structural_column", "footing", "strip_footing",
+        "rebar", "reinforce", "reinforcement_preset", "rebar_detail"
+    };
+
+    private static readonly HashSet<string> DeferredStructuralCategories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "beam", "beams", "structuralcolumn", "structuralcolumns", "structural column", "structural columns",
+        "footing", "footings", "stripfooting", "stripfootings", "strip footing", "strip footings",
+        "rebar", "reinforcement", "reinforcing bar", "reinforcing bars"
+    };
+
+    private static readonly HashSet<string> StructuralTargetMutationCommands = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "modify", "delete", "copy", "move", "rotate", "align", "unpin",
+        "split", "edit_boundary", "edit_shape", "reset_shape", "wall_length", "tag"
+    };
+
+    private static string NormalizeBimCraftCategory(string value) =>
+        new string(value.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+
+    private static bool IsDeferredStructuralCategory(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        string normalized = NormalizeBimCraftCategory(value);
+        return DeferredStructuralCategories.Any(item =>
+            NormalizeBimCraftCategory(item) == normalized);
+    }
+
+    private static string NativeTargetId(JsonElement value)
+    {
+        return value.ValueKind is JsonValueKind.String or JsonValueKind.Number
+            ? value.ToString().Trim()
+            : string.Empty;
+    }
+
+    private static bool HasTrueProperty(JsonElement value, params string[] names)
+    {
+        foreach (string name in names)
+            if (value.ValueKind == JsonValueKind.Object &&
+                value.TryGetProperty(name, out JsonElement item) &&
+                item.ValueKind == JsonValueKind.True)
+                return true;
+        return false;
+    }
+
+    private static IEnumerable<string> ReadStringValues(JsonElement value, string name)
+    {
+        if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty(name, out JsonElement item))
+            yield break;
+        if (item.ValueKind == JsonValueKind.String)
+        {
+            string text = item.GetString() ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(text)) yield return text;
+        }
+        else if (item.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement child in item.EnumerateArray())
+            {
+                string text = NativeTargetId(child);
+                if (!string.IsNullOrWhiteSpace(text)) yield return text;
+            }
+        }
+    }
+
+    private static void RejectDeferredStructuralOperation(string commandId, JsonElement parameters)
+    {
+        if (DeferredStructuralNativeCommandIds.Contains(commandId))
+            throw new InvalidOperationException(
+                "BIMCraft native structural member/reinforcement execution is unavailable in this release. " +
+                "Use the standalone NextAI workspace for structural work; this host integration is architecture-only.");
+
+        if (string.Equals(commandId, "floor", StringComparison.OrdinalIgnoreCase) &&
+            HasTrueProperty(parameters, "structural"))
+            throw new InvalidOperationException(
+                "Structural floor/slab creation in BIMCraft is deferred. Use the standalone NextAI workspace; architectural floor creation remains available.");
+
+        if (commandId is "type" or "delete_type" or "type_parameter")
+        {
+            foreach (string category in ReadStringValues(parameters, "category"))
+                if (IsDeferredStructuralCategory(category))
+                    throw new InvalidOperationException(
+                        "Structural member types and their parameters cannot be created, changed or deleted in BIMCraft in this release. Use the standalone NextAI workspace.");
+        }
+
+        if (string.Equals(commandId, "schedule", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (string key in new[] { "category", "categories" })
+                foreach (string category in ReadStringValues(parameters, key))
+                    if (IsDeferredStructuralCategory(category))
+                        throw new InvalidOperationException(
+                            "Native structural schedules are deferred in BIMCraft in this release. Prepare structural schedules in the standalone NextAI workspace.");
+        }
+
+        if (string.Equals(commandId, "tag", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (string category in ReadStringValues(parameters, "category"))
+                if (IsDeferredStructuralCategory(category))
+                    throw new InvalidOperationException(
+                        "Native structural tagging is deferred in BIMCraft in this release. Use the standalone NextAI workspace.");
+        }
+
+        if (string.Equals(commandId, "modify", StringComparison.OrdinalIgnoreCase) &&
+            HasTrueProperty(parameters, "structural"))
+            throw new InvalidOperationException(
+                "A BIMCraft floor cannot be converted to a structural slab through native modification in this release. Use the standalone NextAI workspace.");
+    }
+
+    private void RejectStructuralTargetMutation(string commandId, JsonElement parameters)
+    {
+        if (!StructuralTargetMutationCommands.Contains(commandId))
+            return;
+
+        var requestedIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string id in ReadStringValues(parameters, "id")) requestedIds.Add(id);
+        foreach (string id in ReadStringValues(parameters, "ids")) requestedIds.Add(id);
+        if (string.Equals(commandId, "align", StringComparison.OrdinalIgnoreCase))
+            foreach (string id in ReadStringValues(parameters, "to")) requestedIds.Add(id);
+
+        if (requestedIds.Count == 0)
+            return;
+
+        if (!_mcpTools.ContainsKey("query_elements"))
+            throw new InvalidOperationException(
+                "BIMCraft structural-target protection could not inspect the live project. The requested native edit is blocked rather than guessing its discipline.");
+
+        JsonElement inventory = CallTool("query_elements", new { });
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        bool structuralTargetFound = false;
+
+        void Visit(JsonElement node, int depth)
+        {
+            if (depth > 24) return;
+            if (node.ValueKind == JsonValueKind.Object)
+            {
+                string id = GeometryIdentity(node);
+                if (!string.IsNullOrWhiteSpace(id) && requestedIds.Contains(id))
+                {
+                    found.Add(id);
+                    string category = GeometryText(node, "category", "kind", "type");
+                    if (IsDeferredStructuralCategory(category) ||
+                        HasTrueProperty(node, "structural", "is_structural", "structural_member"))
+                        structuralTargetFound = true;
+                }
+
+                foreach (JsonProperty property in node.EnumerateObject())
+                    if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                        Visit(property.Value, depth + 1);
+            }
+            else if (node.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement child in node.EnumerateArray()) Visit(child, depth + 1);
+            }
+        }
+
+        Visit(inventory, 0);
+        if (structuralTargetFound)
+            throw new InvalidOperationException(
+                "The selected BIMCraft element is structural. Native structural edits, copies, moves, tags and deletes are deferred; use the standalone NextAI workspace.");
+        string[] unresolved = requestedIds.Where(id => !found.Contains(id)).ToArray();
+        if (unresolved.Length > 0)
+            throw new InvalidOperationException(
+                "BIMCraft could not classify every target in the live element inventory (" +
+                string.Join(", ", unresolved) +
+                "). The native edit is blocked to prevent an unverified structural change.");
+    }
+
     private string ExecuteLiveBimCraftCommand(string requestId, string operationId,
         string activeDocument, JsonElement arguments)
     {
@@ -1445,9 +1613,8 @@ public sealed class BIMCraftMcpService : IDisposable
         if (string.IsNullOrWhiteSpace(commandId) || commandId == "undo" ||
             !arguments.TryGetProperty("params", out JsonElement parameters))
             throw new InvalidDataException("BIMCraft native execution requires a live command ID and parameter object; undo must use the dedicated receipt-bound action.");
-        if (string.Equals(commandId, "rebar_detail", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException(
-                "BIMCraft native structural/rebar mutation is deferred in this NextAI release. Continue structural work in the standalone NextAI workspace; architectural native commands remain available.");
+        RejectDeferredStructuralOperation(commandId, parameters);
+        RejectStructuralTargetMutation(commandId, parameters);
 
         Dictionary<string, JsonElement> records = LoadCommandRecords();
         if (BimCraftStructuralCommandContracts.Supports(commandId))
@@ -2047,6 +2214,8 @@ public sealed class BIMCraftMcpService : IDisposable
             using JsonDocument parameters = JsonDocument.Parse(line.Substring(split).Trim());
             if (parameters.RootElement.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("BIMCraft command parameters must be a JSON object: " + commandId);
+            RejectDeferredStructuralOperation(commandId, parameters.RootElement);
+            RejectStructuralTargetMutation(commandId, parameters.RootElement);
             if (BimCraftStructuralCommandContracts.Supports(commandId))
                 throw new InvalidOperationException("BIMCraft structural rebar_detail must use the single-command typed execute route so its native view and steel_list can be cross-checked.");
             if (BimCraftMepCommandContracts.Supports(commandId))

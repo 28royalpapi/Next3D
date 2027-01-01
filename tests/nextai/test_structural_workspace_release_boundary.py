@@ -74,6 +74,35 @@ class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
         self.assertIn('CallTool("script", new { text = script, atomic = true, dry_run = true })', self.bimcraft_service)
         self.assertIn("BIMCraft's live MCP server does not advertise required tool", self.bimcraft_service)
 
+    def test_bimcraft_blocks_all_direct_structural_creation_and_reinforcement_commands(self):
+        guard = self.bimcraft_service.index("RejectDeferredStructuralOperation(commandId, parameters);")
+        execute = self.bimcraft_service.index('CallTool("execute", arguments.Clone())')
+        self.assertLess(guard, execute)
+        for command in (
+            '"beam"', '"structural_column"', '"footing"', '"strip_footing"',
+            '"rebar"', '"reinforce"', '"reinforcement_preset"', '"rebar_detail"',
+        ):
+            self.assertIn(command, self.bimcraft_service)
+        self.assertIn('HasTrueProperty(parameters, "structural")', self.bimcraft_service)
+        self.assertIn('"structural"', self.bimcraft_service)
+        self.assertIn("Structural member types and their parameters cannot be created, changed or deleted", self.bimcraft_service)
+
+    def test_bimcraft_checks_structural_targets_before_generic_native_element_edits(self):
+        guard = self.bimcraft_service.index("RejectStructuralTargetMutation(commandId, parameters);")
+        execute = self.bimcraft_service.index('CallTool("execute", arguments.Clone())')
+        self.assertLess(guard, execute)
+        self.assertIn("StructuralTargetMutationCommands", self.bimcraft_service)
+        self.assertIn('CallTool("query_elements", new { })', self.bimcraft_service)
+        self.assertIn("The selected BIMCraft element is structural", self.bimcraft_service)
+        self.assertIn("could not classify every target", self.bimcraft_service)
+
+    def test_bimcraft_internal_architectural_script_builder_applies_same_structural_gate(self):
+        marker = "RejectDeferredStructuralOperation(commandId, parameters.RootElement);"
+        self.assertIn(marker, self.bimcraft_service)
+        script_guard = self.bimcraft_service.index(marker)
+        live_script = self.bimcraft_service.index("private void ValidateLiveBimCraftScript")
+        self.assertGreater(script_guard, live_script)
+
     def test_no_code_verified_calculation_is_claimed_without_an_admitted_method_pack(self):
         self.assertEqual(self.method_library["method_packs"], [])
         self.assertIn("zero admitted verified method packs", self.readme)
