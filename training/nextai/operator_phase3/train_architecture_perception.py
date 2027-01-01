@@ -507,19 +507,32 @@ def calibrate_decision_thresholds(
 
     model.eval()
     with torch.inference_mode():
-        for _, (images, targets) in zip(samples, loader):
+        for sample, (images, _) in zip(samples, loader):
             logits = model(images.to(device))
             logits_512 = nn.functional.interpolate(
                 logits, size=(512, 512), mode="bilinear", align_corners=False
             )
             probabilities = torch.sigmoid(logits_512)[0].cpu().numpy().astype(np.float32)
+            # Threshold calibration is performed on the original 512x512
+            # sidecar mask grid, not the downsampled training tensor. This
+            # keeps the probability and ground-truth pixel grids identical.
+            with np.load(sample["mask_path"], allow_pickle=False) as archive:
+                target_masks = archive["masks"]
+                target_class_names = tuple(
+                    str(value) for value in archive["class_names"].tolist()
+                )
+            expected_shape = (len(CLASSES), 512, 512)
+            if target_class_names != CLASSES or target_masks.shape != expected_shape:
+                raise ValueError(
+                    f"Invalid original-resolution validation mask for {sample['plan_id']}."
+                )
+            truth = target_masks > 0
             # floor(p * 256) makes an integer cutoff exactly equivalent to
             # p >= cutoff / 256, avoiding inconsistent rounded probabilities.
             probability_bins = np.minimum(
                 (np.clip(probabilities, 0.0, 1.0) * 256.0).astype(np.uint16),
                 255,
             ).astype(np.uint8)
-            truth = targets[0].cpu().numpy() >= 0.5
             for channel, name in enumerate(CLASSES):
                 foreground_bins = probability_bins[channel][truth[channel]]
                 background_bins = probability_bins[channel][~truth[channel]]
