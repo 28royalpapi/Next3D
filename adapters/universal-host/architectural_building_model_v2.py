@@ -390,21 +390,54 @@ def _geometry_to_site(components, transform_chain):
     return converted
 
 
+def _proper_segments_cross(a, b, c, d, tolerance: float) -> bool:
+    o1, o2 = _orientation(a, b, c), _orientation(a, b, d)
+    o3, o4 = _orientation(c, d, a), _orientation(c, d, b)
+    scale = max(1.0, _dist(a, b), _dist(c, d))
+    threshold = tolerance * scale
+    return ((o1 > threshold and o2 < -threshold) or (o1 < -threshold and o2 > threshold)) and (
+        (o3 > threshold and o4 < -threshold) or (o3 < -threshold and o4 > threshold)
+    )
+
+
+def _rings_properly_cross(a, b, tolerance: float) -> bool:
+    for i in range(len(a) - 1):
+        for j in range(len(b) - 1):
+            if _proper_segments_cross(a[i], a[i + 1], b[j], b[j + 1], tolerance):
+                return True
+    return False
+
+
 def _geometry_contains(outer_components, inner_components, tolerance: float, field: str) -> None:
     for component_index, inner in enumerate(inner_components):
         contained = False
         for outer in outer_components:
-            vertices_inside = all(_point_location(point, outer["outer"], tolerance) >= 0 for point in inner["outer"][:-1])
-            no_cross = not _rings_intersect(inner["outer"], outer["outer"], tolerance)
+            # Boundary sharing (for example an exterior room wall on the floor
+            # plate perimeter) is valid. Proper crossings and points outside
+            # the parent are not.
+            vertices_inside = all(
+                _point_location(point, outer["outer"], tolerance) >= 0
+                for point in inner["outer"][:-1]
+            )
+            edge_midpoints_inside = all(
+                _point_location(
+                    ((inner["outer"][i][0] + inner["outer"][i + 1][0]) / 2.0,
+                     (inner["outer"][i][1] + inner["outer"][i + 1][1]) / 2.0),
+                    outer["outer"], tolerance
+                ) >= 0
+                for i in range(len(inner["outer"]) - 1)
+            )
+            no_cross = not _rings_properly_cross(inner["outer"], outer["outer"], tolerance)
             inner_not_in_hole = all(
-                all(_point_location(point, hole, tolerance) == -1 for hole in outer["holes"])
+                all(_point_location(point, hole, tolerance) == -1
+                    for hole in outer["holes"])
                 for point in inner["outer"][:-1]
             )
             hole_boundaries_clear = all(
                 not _rings_intersect(inner["outer"], hole, tolerance)
                 for hole in outer["holes"]
             )
-            if vertices_inside and no_cross and inner_not_in_hole and hole_boundaries_clear:
+            if vertices_inside and edge_midpoints_inside and no_cross and inner_not_in_hole and hole_boundaries_clear:
                 contained = True
                 break
         if not contained:
@@ -416,20 +449,8 @@ def _geometry_contains(outer_components, inner_components, tolerance: float, fie
 def _components_overlap(a_components, b_components, tolerance: float) -> bool:
     for a in a_components:
         for b in b_components:
-            if _rings_intersect(a["outer"], b["outer"], tolerance):
-                # Shared edges do not represent area overlap, but proper crossings do.
-                intersections = 0
-                for i in range(len(a["outer"]) - 1):
-                    for j in range(len(b["outer"]) - 1):
-                        if _segments_intersect(a["outer"][i], a["outer"][i + 1], b["outer"][j], b["outer"][j + 1], tolerance):
-                            # Exact shared segment endpoints/edge contact are tolerated.
-                            if _dist(a["outer"][i], b["outer"][j]) > tolerance and \
-                               _dist(a["outer"][i], b["outer"][j + 1]) > tolerance and \
-                               _dist(a["outer"][i + 1], b["outer"][j]) > tolerance and \
-                               _dist(a["outer"][i + 1], b["outer"][j + 1]) > tolerance:
-                                intersections += 1
-                if intersections:
-                    return True
+            if _rings_properly_cross(a["outer"], b["outer"], tolerance):
+                return True
             if _point_location(a["outer"][0], b["outer"], tolerance) == 1 and \
                all(_point_location(a["outer"][0], hole, tolerance) == -1 for hole in b["holes"]):
                 return True
@@ -437,6 +458,32 @@ def _components_overlap(a_components, b_components, tolerance: float) -> bool:
                all(_point_location(b["outer"][0], hole, tolerance) == -1 for hole in a["holes"]):
                 return True
     return False
+
+
+def _shared_boundary_length(a_components, b_components, tolerance: float) -> float:
+    total = 0.0
+    for a in a_components:
+        for b in b_components:
+            for i in range(len(a["outer"]) - 1):
+                p1, p2 = a["outer"][i], a["outer"][i + 1]
+                dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+                length = math.hypot(dx, dy)
+                if length <= tolerance:
+                    continue
+                for j in range(len(b["outer"]) - 1):
+                    q1, q2 = b["outer"][j], b["outer"][j + 1]
+                    if abs(_orientation(p1, p2, q1)) > tolerance * length or \
+                       abs(_orientation(p1, p2, q2)) > tolerance * length:
+                        continue
+                    ux, uy = dx / length, dy / length
+                    p0 = 0.0
+                    q0 = (q1[0] - p1[0]) * ux + (q1[1] - p1[1]) * uy
+                    qend = (q2[0] - p1[0]) * ux + (q2[1] - p1[1]) * uy
+                    low = max(min(p0, length), min(q0, qend))
+                    high = min(max(p0, length), max(q0, qend))
+                    if high - low > tolerance:
+                        total += high - low
+    return total
 
 
 def _flatten_path(path: Any, tolerance: float, field: str) -> list[tuple[float, float]]:
@@ -554,6 +601,52 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
         footprint_local, _ = _validate_geometry(building.get("footprint"), bfield + ".footprint", tolerance)
         footprint_site = _geometry_to_site(footprint_local, frame_chains[building_frame])
         _geometry_contains(site_geometry, footprint_site, tolerance, bfield + ".footprint")
+        grids = building.get("grids", [])
+        if not isinstance(grids, list):
+            raise ArchitecturalBuildingModelError(f"{bfield}.grids must be an array.")
+        grid_ids = set()
+        for gi, grid in enumerate(grids):
+            gfield = f"{bfield}.grids[{gi}]"
+            if not isinstance(grid, Mapping):
+                raise ArchitecturalBuildingModelError(f"{gfield} must be an object.")
+            grid_id = str(grid.get("id", "")).strip()
+            if not grid_id or grid_id in grid_ids:
+                raise ArchitecturalBuildingModelError(f"{gfield}.id must be non-empty and unique within the building.")
+            grid_ids.add(grid_id)
+            grid_frame = str(grid.get("coordinate_frame_id", "")).strip()
+            if grid_frame not in frames:
+                raise ArchitecturalBuildingModelError(f"{gfield}.coordinate_frame_id is unknown.")
+            _point2(grid.get("origin_mm"), gfield + ".origin_mm")
+            axes = grid.get("axes")
+            if not isinstance(axes, list):
+                raise ArchitecturalBuildingModelError(f"{gfield}.axes must be an array.")
+            axis_ids = set()
+            for ai, axis in enumerate(axes):
+                afield = f"{gfield}.axes[{ai}]"
+                if not isinstance(axis, Mapping):
+                    raise ArchitecturalBuildingModelError(f"{afield} must be an object.")
+                axis_id = str(axis.get("id", "")).strip()
+                if not axis_id or axis_id in axis_ids:
+                    raise ArchitecturalBuildingModelError(f"{afield}.id must be non-empty and unique.")
+                axis_ids.add(axis_id)
+                _number(axis.get("coordinate"), afield + ".coordinate")
+                if axis.get("axis_kind") not in {"x", "y", "radial_angle", "radial_radius", "freeform_curve"}:
+                    raise ArchitecturalBuildingModelError(f"{afield}.axis_kind is unsupported.")
+                if axis.get("axis_kind") == "freeform_curve":
+                    _flatten_ring(axis.get("geometry"), tolerance, afield + ".geometry")
+            if grid.get("kind") in {"orthogonal", "rotated", "skewed"}:
+                x_axis = _point2(grid.get("x_axis_vector"), gfield + ".x_axis_vector")
+                y_axis = _point2(grid.get("y_axis_vector"), gfield + ".y_axis_vector")
+                cross = x_axis[0] * y_axis[1] - x_axis[1] * y_axis[0]
+                if math.hypot(*x_axis) <= _EPS or math.hypot(*y_axis) <= _EPS or abs(cross) <= _EPS:
+                    raise ArchitecturalBuildingModelError(f"{gfield} basis vectors must be non-zero and non-parallel.")
+                dot = x_axis[0] * y_axis[0] + x_axis[1] * y_axis[1]
+                if grid.get("kind") in {"orthogonal", "rotated"} and abs(dot) > 1e-6 * math.hypot(*x_axis) * math.hypot(*y_axis):
+                    raise ArchitecturalBuildingModelError(f"{gfield} requires perpendicular grid basis vectors.")
+            elif grid.get("kind") == "radial":
+                kinds = {axis.get("axis_kind") for axis in axes}
+                if not {"radial_angle", "radial_radius"}.issubset(kinds):
+                    raise ArchitecturalBuildingModelError(f"{gfield} radial grids require angle and radius axes.")
         levels = building.get("levels")
         if not isinstance(levels, list) or not levels:
             raise ArchitecturalBuildingModelError(f"{bfield}.levels must contain at least one level.")
@@ -649,10 +742,20 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
                         raise ArchitecturalBuildingModelError(
                             f"{lfield}.spaces[{si}] has unknown adjacency target '{neighbour}'."
                         )
+                    if _shared_boundary_length(space_geometry_site[str(space["id"])],
+                                               space_geometry_site[neighbour], tolerance) <= tolerance:
+                        raise ArchitecturalBuildingModelError(
+                            f"{lfield}.spaces[{si}] declares adjacency to '{neighbour}' without a shared physical boundary."
+                        )
                 for neighbour in space.get("separated_from", []):
                     if neighbour not in space_ids:
                         raise ArchitecturalBuildingModelError(
                             f"{lfield}.spaces[{si}] has unknown separation target '{neighbour}'."
+                        )
+                    if _shared_boundary_length(space_geometry_site[str(space["id"])],
+                                               space_geometry_site[neighbour], tolerance) > tolerance:
+                        raise ArchitecturalBuildingModelError(
+                            f"{lfield}.spaces[{si}] declares separation from '{neighbour}' but shares a physical boundary."
                         )
             opening_intervals: dict[str, list[tuple[float, float, str]]] = {}
             for oi, opening in enumerate(openings):
