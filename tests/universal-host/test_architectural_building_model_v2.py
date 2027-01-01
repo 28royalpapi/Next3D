@@ -336,8 +336,8 @@ class ArchitecturalBuildingModelV2Tests(unittest.TestCase):
         model = sample_model()
         level0 = model["buildings"][0]["levels"][0]
         level0["spaces"].append({
-            "id": "remote-space", "name": "Remote room", "space_type": "office",
-            "geometry": geometry([(7000, 7000), (9000, 7000), (9000, 9000), (7000, 9000)]),
+            "id": "remote-space", "name": "Space in the declared internal void", "space_type": "service",
+            "geometry": geometry(STAIR_HOLE),
             "dimension_status": "proposed",
         })
         level0["spaces"][0]["adjacent_to"] = ["remote-space"]
