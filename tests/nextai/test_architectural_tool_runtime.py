@@ -82,7 +82,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("tests/fixtures/architectural-building-model-v2-nurbs-smoke.json", workflow)
         self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
         self.assertIn("NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 49", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 50", workflow)
         self.assertIn("NEXT3D_DOG_LEG_STAIR_COMPONENT_PROFILE=PASS", workflow)
         self.assertIn("NEXT3D_WALL_ASSEMBLY_COMPONENT_PROFILES=PASS", workflow)
         self.assertIn('component_profile_id = "dog_leg_stair"', workflow)
@@ -160,7 +160,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("NextAI.McpServer.architectural-building-model.v2.schema.json", self.program)
         self.assertIn("architectural-building-model.v2.schema.json", self.project)
         self.assertIn("mutation_permitted", self.program)
-        self.assertIn("Never send v2 data to the v1 nextai.request_building_model", self.program)
+        self.assertIn("Do not use legacy host-compiled v1 request_building_model/request_floor_plan routes for architecture authoring", self.program)
         self.assertIn("only for designs exactly represented by the v1 rectangular room/floor contract", self.program)
         self.assertIn("nextai.validate_architectural_building_model_v2", self.program)
         self.assertIn("private static JsonElement LoadArchitecturalBuildingModelV2Schema()", self.program)
@@ -179,7 +179,8 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("retrieve nextai.get_architectural_governance", self.program)
         self.assertIn("nextai.get_architectural_rulebook", self.program)
         self.assertIn("nextai.get_building_typology", self.program)
-        self.assertIn("nextai.native_capability_catalog", self.program)
+        self.assertIn("nextai.get_architectural_space_profile", self.program)
+        self.assertIn("nextai.resolve_architectural_space_program", self.program)
         self.assertIn("schema-hash-verified tools supplied in MCP tools/list", self.program)
 
     def test_connected_host_dispatchers_define_the_current_source_inventory(self):
