@@ -67,7 +67,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertTrue(all(rule["lifecycle"]["status"] == "draft" for rule in self.core["rules"]))
         self.assertTrue(all(rule["review"]["technical_status"] == "not_reviewed"
                             for rule in self.core["rules"]))
-        self.assertIn("not a complete specialist pack", self.runtime)
+        self.assertIn("not a completed specialist code/rule pack", self.runtime)
         self.assertIn("draft", self.runtime)
 
     def test_mcp_server_instructions_require_governance_typology_and_live_tools(self):
