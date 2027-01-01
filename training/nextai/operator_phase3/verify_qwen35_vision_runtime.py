@@ -89,7 +89,7 @@ def main() -> int:
     if adapter_config.get("peft_type") != "LORA" or int(adapter_config.get("r", 0)) != 16:
         raise RuntimeError("Expected the hash-pinned Phase 2 rank-16 LoRA adapter.")
     target_modules = str(adapter_config.get("target_modules", ""))
-    if not all(re.search(pattern, target_modules, re.IGNORECASE) for pattern in ("visual|vision|image", "language|text|model\\\\.layers")):
+    if not any(token in target_modules.lower() for token in ("visual", "vision", "image", "patch")) or "model.layers" not in target_modules.lower():
         raise RuntimeError("Phase 2 adapter target-module expression does not cover vision and language modules.")
 
     started = time.time()
@@ -134,7 +134,7 @@ def main() -> int:
     ]
     language_trainable = [
         name for name, _ in trainable_lora
-        if re.search(r"language|text|model\\.layers", name, re.IGNORECASE)
+        if re.search(r"language|text", name, re.IGNORECASE) or "model.layers." in name
         and name not in vision_trainable
     ]
     if not vision_trainable or not language_trainable:
@@ -209,7 +209,7 @@ def main() -> int:
     if not all(torch.isfinite(gradient).all().item() for _, gradient in gradients):
         raise RuntimeError("Image-conditioned backward pass produced non-finite LoRA gradients.")
     vision_gradient_count = sum(1 for name, _ in gradients if re.search(r"visual|vision|image|patch", name, re.IGNORECASE))
-    language_gradient_count = sum(1 for name, _ in gradients if re.search(r"language|text|model\\.layers", name, re.IGNORECASE))
+        if re.search(r"language|text", name, re.IGNORECASE) or "model.layers." in name
     if not vision_gradient_count or not language_gradient_count:
         raise RuntimeError(
             "Image-conditioned backward pass did not train both visual and language LoRA paths: "
@@ -291,6 +291,8 @@ def main() -> int:
             "status": "PASS",
             "loss_finite": True,
             "gradient_parameter_count": gradient_parameter_count,
+            "vision_lora_gradient_parameters": vision_gradient_count,
+            "language_lora_gradient_parameters": language_gradient_count,
             "optimizer_steps": 0,
         },
         "optimizer_steps": 0,
@@ -301,7 +303,7 @@ def main() -> int:
             "safetensors_bytes": sum(item["bytes"] for item in weight_files),
             "files": model_files,
         },
-        "processor_snapshot_path": str(snapshot_path),
+        "processor_source": "phase2_adapter_directory (hash-verified processor_config, tokenizer and chat template)",
         "phase2_adapter_loaded": True,
         "phase2_adapter": {
             "adapter_sha256": PHASE2_ADAPTER_SHA256,
@@ -326,7 +328,7 @@ def main() -> int:
         },
         "peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
         "limitation": (
-            "This proves pinned base-model image-conditioned forward/backward and generation "
+            "This proves the hash-pinned Phase 2 LoRA is attached to the pinned Qwen3.5-0.8B base model, the exact Phase 2 processor/tokenizer files are used, and image-conditioned forward/backward produces finite gradients in both visual and language adapter modules on CPU. It does not prove held-out architectural accuracy, native host execution, or deployment-GPU performance."
             "only. The Phase 2 adapter and separately saved projector are not attached. "
             "The generated description is not an accuracy score or a pixel-level semantic "
             "segmentation result; held-out architecture evaluation and native host execution "
