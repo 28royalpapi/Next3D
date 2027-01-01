@@ -314,7 +314,7 @@ class ArchitecturalBuildingModelV2Tests(unittest.TestCase):
         model = sample_model()
         model["buildings"][0]["levels"][0]["spaces"].append({
             "id": "second-space", "name": "Overlapping space", "space_type": "studio",
-            "geometry": geometry([(5000, 5000), (9000, 5000), (9000, 9000), (5000, 9000)]),
+            "geometry": geometry([(5000, 1000), (9000, 1000), (9000, 5000), (5000, 5000)]),
             "dimension_status": "proposed",
         })
         with self.assertRaisesRegex(ArchitecturalBuildingModelError, "overlap"):
