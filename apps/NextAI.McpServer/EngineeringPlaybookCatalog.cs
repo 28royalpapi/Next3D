@@ -199,8 +199,10 @@ internal static class EngineeringPlaybookCatalog
                 JsonElement basis = Child(pack, "code_basis");
                 if (ReadString(pack, "admission_status") == "verified" &&
                     ReadString(basis, "code_profile_id") == profileId &&
+                    ReadString(basis, "standard_title") == ReadString(selectedProfile, "standard_title") &&
                     ReadString(basis, "edition") == selectedEdition &&
                     ReadString(basis, "national_annex_id") == annexId &&
+                    ReadString(basis, "national_annex_edition") == annexEdition &&
                     (string.IsNullOrWhiteSpace(family) || ReadString(pack, "member_family") == family))
                     matching.Add(pack.Clone());
             }
@@ -219,7 +221,12 @@ internal static class EngineeringPlaybookCatalog
             national_annex_edition = annexEdition,
             member_family = family,
             verified_method_pack_count = matching.Count,
-            method_packs = matching,
+            method_packs = matching.Select(pack => new
+            {
+                method_pack = pack,
+                method_pack_sha256 = Convert.ToHexString(
+                    SHA256.HashData(Encoding.UTF8.GetBytes(pack.GetRawText()))).ToLowerInvariant()
+            }).ToArray(),
             code_verified_calculation_permitted = errors.Count == 0 && matching.Count > 0,
             external_calculation_submission_authorized = false,
             engineer_review_required = true,

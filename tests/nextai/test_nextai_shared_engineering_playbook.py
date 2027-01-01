@@ -154,6 +154,16 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("differs from the source-confirmed native project facts", contract)
         self.assertIn("candidate slab level_id differs from the source panel level", contract)
 
+    def test_structural_method_library_lookup_binds_national_annex_edition_and_pack_hash(self):
+        catalog = (ROOT / "apps" / "NextAI.McpServer" / "EngineeringPlaybookCatalog.cs").read_text(encoding="utf-8")
+        start = catalog.index("public static object GetStructuralCalculationMethodLibrary")
+        end = catalog.index("public static JsonElement GetStructuralCodeProfiles", start)
+        lookup = catalog[start:end]
+        self.assertIn('ReadString(basis, "standard_title") == ReadString(selectedProfile, "standard_title")', lookup)
+        self.assertIn('ReadString(basis, "national_annex_edition") == annexEdition', lookup)
+        self.assertIn("method_pack_sha256 = Convert.ToHexString", lookup)
+        self.assertIn("SHA256.HashData(Encoding.UTF8.GetBytes(pack.GetRawText()))", lookup)
+
     def test_structural_candidate_gate_requires_clause_linked_check_and_factor_receipts(self):
         contract = (ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs").read_text(encoding="utf-8")
         self.assertIn("load_combination_factor_receipts", contract)
