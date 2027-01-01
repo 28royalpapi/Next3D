@@ -49,9 +49,17 @@ Runs deterministic geometry, topology, dimensions, accessibility, egress, spatia
 
 Stores stable IDs, semantic types, object relationships, coordinate systems, level identity, constraints, parameters, source evidence, revisions and change history. Every candidate and native action plan binds to a specific immutable project revision/hash. Edits must preserve unaffected objects and constraints.
 
-### 3.6 Native application adapters and interchange
+### 3.6 Next3D internal architectural workspace and construction engine
 
-Compile validated design intent to live, version-specific AutoCAD, Revit, FreeCAD and BIMCraft capabilities. Discover actual command IDs and schemas. Execute only after local approval. Read back object identities, geometry, relationships and dimensions. Export/import adapters must report unsupported or degraded semantics.
+Next3D is the authoritative construction workspace. It creates and stores the canonical semantic building model and its actual geometry internally: site boundaries, buildings, levels, grids, spaces, room boundaries, wall centre-lines and assemblies, doors, windows, opening hosts, floors, roofs, stairs, ramps, lifts, shafts, voids, facades, dimensions, furniture/fixtures, schedules, sections and elevations.
+
+The reasoning model proposes typed design intent. Next3D's deterministic spatial solver, geometry kernel and object constructors perform exact construction and constraint resolution. Each object has a stable semantic identity, units, coordinate frame, provenance, profile/component references and relationships. Every revision is bound to an immutable project hash. The internal renderer consumes the same canonical model for 2D plans, elevations, sections, schedules and 3D views; view geometry must never be invented independently of the source model.
+
+Workspace creation, editing, validation, rendering and local persistence do not require AutoCAD, Revit, FreeCAD or BIMCraft to be installed or connected. Native host tools and their inventories are not called as construction instruments in this workflow. The existing registered tool catalogues may inform Next3D's own component semantics and later exchange mappings, but do not author the canonical project.
+
+### 3.7 CAD/BIM export and interoperability
+
+CAD/BIM products are optional receiving formats, not the construction workspace. Once a Next3D project revision is approved for exchange, a format-specific exporter maps canonical objects and properties to IFC, DXF/DWG, Revit and other supported targets. Each exporter declares version, mapping coverage, unsupported/degraded features, identity mapping, unit/coordinate conversion and semantic loss. Export must not alter the source project. Round-trip/import tests and receiving-side edits are separate evidence. Never promise universal or lossless export without per-format acceptance.
 
 ## 4. Architectural design lifecycle
 
@@ -64,10 +72,10 @@ Compile validated design intent to live, version-specific AutoCAD, Revit, FreeCA
 7. Spatial planning: construct functional zones, adjacency graphs, circulation graphs, service flows, security boundaries and candidate layouts.
 8. Geometric synthesis: create editable walls, spaces, openings, grids, floors, roofs, facades, stairs, ramps, lifts, shafts, voids and site geometry using exact constraints.
 9. Candidate analysis: evaluate mandatory gates first, then compare quality objectives and explain trade-offs. Retain rejected candidates and failure reasons for traceability.
-10. User review: present drawings, schedules, dimensions, assumptions, unresolved issues, rule results and alternatives. Obtain approval for the design scope before native mutation.
-11. Native compilation and execution: discover live tools, bind to active host/version/document/session, validate schemas and action preconditions, obtain explicit local approval, execute transactionally and capture receipts.
-12. Independent verification: compare native read-back with the approved shared model; check geometry, IDs, dimensions, relationships, views and schedules.
-13. Documentation and exchange: produce coordinated sheets and schedules from the same model; export through a declared format profile; test receiving applications and report losses.
+10. User review: present the Next3D workspace candidate, coordinated plans, elevations, sections, schedules, dimensions, assumptions, unresolved issues, rule results and alternatives. Confirm which proposed profile values and room/component choices the user accepts.
+11. Internal construction and publication: run deterministic spatial/geometry solvers, construct semantic architectural objects inside Next3D, validate hard constraints, and publish a hash-pinned local workspace revision. No external CAD/BIM application is used to construct the project.
+12. Internal rendering and independent verification: render 2D plans, elevations, sections, schedules and 3D views from the same canonical project revision. Compare view geometry, dimensions, object relationships and annotations against the source model; record renderer/version and validation evidence.
+13. Documentation and exchange: produce coordinated sheets and schedules from the canonical Next3D model. Export only when requested, using a declared format profile; test receiving-side import/edit/round-trip and report semantic losses.
 14. Revision: process every user change against the latest state, identify impacted objects and rules, preserve unmodified constraints, validate and record a revision diff.
 15. Handover: publish model, drawings, schedules, rule results, assumptions, open issues, exchange report, provenance and professional-review status.
 
@@ -197,13 +205,13 @@ Examples include: widen the window between grid A and B; move a door without cha
 
 After an edit, revalidate the changed objects and all dependency-neighbours. Do not rerun only a local dimension check if the edit affects circulation, egress, structure interfaces, daylight, room areas, facade or services. Show what changed, what stayed unchanged and any newly introduced issues.
 
-## 13. Native CAD/BIM execution and exchange
+## 13. CAD/BIM export and interoperability
 
-Initial native host scope remains AutoCAD, Revit, FreeCAD and BIMCraft. Each adapter discovers current live tools and exact schemas. The shared model is compiled into host-native objects; host version, session, document identity, units, capabilities, tool/schema hashes and operation receipts are recorded.
+Next3D remains the sole architectural construction workspace. AutoCAD, Revit, FreeCAD and BIMCraft are not contacted to create the canonical building model. Their registered tool inventories, object types, BIM concepts and property models are reference material for Next3D's own internal object library and export mappings.
 
-Interchange formats should be added by a staged capability matrix. Candidate paths include IFC for semantic BIM exchange and DXF/DWG for appropriate CAD drawing exchange, plus direct native adapters. Format support is not the same as semantic completeness. Define per-format mappings for geometry, levels, grids, spaces, walls, opening hosts, object identity, classifications, properties, dimensions and drawing sheets.
+Export is a separate, user-requested operation on a pinned Next3D project revision. Initial exchange candidates include IFC for semantic BIM, DXF/DWG for appropriate CAD drawing exchange and version-specific mappings for supported BIM products. Each format has an explicit mapping contract covering geometry, levels, grids, spaces, walls, wall assemblies, opening hosts, stairs, roofs, classifications, stable object identity, properties, quantities, dimensions, sheets and views.
 
-Every mapping must document supported, transformed, degraded and unsupported features. Import/export acceptance shall compare object counts, geometry, relationships, property sets, units, coordinate systems and quantities. Receive-side editing, save/reopen and round-trip comparison are required. Never say 'push to any CAD product' until a particular product/version/feature matrix has passed.
+Every mapping documents supported, transformed, degraded and unsupported features. Acceptance compares object counts, geometric deviation, semantic relationships, property sets, units, coordinate systems, quantities and drawing views. Receiving-side import, editing, save/reopen and round-trip comparison are required. Export never changes the canonical Next3D project. Never say 'export to any CAD/BIM product' until the specific format/version/feature matrix has passed.
 
 ## 14. Acceptance programme
 
@@ -220,8 +228,9 @@ Minimum test classes:
 7. Fire and accessibility: project-applicable sourced requirements, evidence and specialist review.
 8. Large/complex forms: atria, long spans, large cantilevers as intent, multi-wing buildings, high-rise cores and campus-scale coordination.
 9. Revision: repeated edits to the same project; correct object resolution; preserved constraints; undo and recovery.
-10. Native execution: host/version/document-specific create, edit, inspect, undo, save, close and reopen.
-11. Interoperability: per-format import/export, receive-side editability, data-loss reporting and round-trip comparison.
+10. Internal construction: actual Next3D semantic object construction, stable IDs, geometry, wall offsets/joins, hosted openings, stairs/voids, levels and constraint preservation.
+11. Internal renderer: accurate plan, roof plan, four elevations, sections, schedules and 3D scene from the same project revision; object selection and revision highlighting.
+12. Interoperability: per-format export/import, receiving-side editability, data-loss reporting and round-trip comparison.
 12. Robustness: ambiguous input, conflicting rules, missing sources, corrupted imports, partial failure, timeouts and unsupported capabilities.
 
 Report hard-gate pass/fail separately from quality metrics. Publish per-typology, per-jurisdiction, per-host and per-geometry-family results. Averages must not conceal a critical failure in one category.
@@ -244,9 +253,10 @@ Existing datasets and perception models are optional components for drawing unde
 - A5 Universal building model: remove residential-only modelling assumptions; support arbitrary geometry and scale with measured performance limits.
 - A6 Spatial solver: generate candidate layouts and evaluate hard constraints and quality objectives.
 - A7 Life-safety/accessibility specialist gates: implement source-bound rules and required analysis/review routes.
-- A8 Workspace and revision engine: persistent projects, live selection, conversational edit plans, diffs, approval, undo and verification.
-- A9 Native and exchange adapters: complete per-host execution and per-format export/import/round-trip acceptance.
-- A10 Blind architectural acceptance: unseen test portfolio, external review, published metrics and explicit known limitations.
+- A8 Canonical Next3D workspace: persistent projects, semantic scene store, stable identities, live selection, conversational edit plans, revision diffs, approval, undo and verification.
+- A9 Internal construction and renderer: deterministic object constructors, polygon/curve geometry, wall assemblies/offsets, component hosting, coordinated views, schedules and 2D/3D rendering from the canonical scene.
+- A10 CAD/BIM export: per-format object mappings, IFC/DXF/DWG and later selected native formats; import, semantic-loss and round-trip acceptance.
+- A11 Blind architectural acceptance: unseen test portfolio, external review, published internal-construction/renderer metrics and explicit known limitations.
 
 Exit criteria are evidence-based. Documentation, a registry entry, schema, unit test, model output or compilation pass cannot be substituted for a tested implementation of a rule or an accepted native workflow.
 
@@ -256,8 +266,10 @@ Exit criteria are evidence-based. Documentation, a registry entry, schema, unit 
 - The building-model intent schema has bounded extents/counts and a relatively narrow room/opening representation. The next version must justify limits from tested scale/performance rather than carry them forward accidentally.
 - Existing architecture guidance mentions privacy, daylight, ventilation, stairs, doors/windows, roofs and elevations, but these are not yet a complete, executable, jurisdiction-aware rule set.
 - The code-profile catalogue identifies disciplines and code-selection requirements; it is not a verified repository of all applicable architectural clauses.
-- Native connectors, geometry snapshots and model-source audits exist, but they do not prove a universal IFC/DWG/DXF export product or complete import/export fidelity.
-- Exact host acceptance and complete blind architectural acceptance remain separate release gates.
+- A local workspace project store and renderer-facing semantic scene index now exist, but the internal renderer is not yet integrated: current status is `SEMANTIC_SCENE_READY_RENDERER_INTEGRATION_REQUIRED`. A scene index is not a rendered plan or 3D model.
+- The v1 room solver still places rectangular zones; the v2 model validates polygon/curve geometry but does not yet provide a complete general polygonal spatial synthesis engine or all semantic constructors.
+- Component profiles for wall assemblies, doors/windows, stairs, floors/roofs and facades, actual internal 2D/3D rendering, semantic editing and project-level undo remain outstanding.
+- Export mappings and round-trip fidelity remain outstanding. External host compilation is not part of canonical Next3D construction.
 
 ## 18. Release principle
 
