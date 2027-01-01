@@ -65,6 +65,12 @@ jobs:
           assert receipt["quantization"]["converted_module_count"] > 0
           assert receipt["reload_and_image_inference"]["status"] == "PASS"
           assert receipt["reload_and_image_inference"]["saved_file_inventory_preserved"] is True
+          assert receipt["reload_and_image_inference"]["generated_json_valid"] is True
+          assert set(receipt["reload_and_image_inference"]["generated_json"]) >= {
+              "walls", "rooms", "doors", "windows", "staircase_areas"
+          }
+          assert receipt["reload_and_image_inference"]["pixel_values_finite_after_reload"] is True
+          assert receipt["reload_and_image_inference"]["image_token_present_after_reload"] is True
           assert receipt["package"]["under_800_mib"] is True
           assert receipt["package"]["total_bytes"] <= receipt["target_max_package_bytes"]
           assert receipt["package"]["total_bytes_after_reload"] <= receipt["target_max_package_bytes"]
