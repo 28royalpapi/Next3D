@@ -174,6 +174,28 @@ def validate_image(data: bytes, context: str) -> tuple[int, int, str]:
         return image.width, image.height, extensions[fmt]
 
 
+def normalize_coordinate_axis(values: object, context: str) -> dict:
+    """Preserve the dataset's real raster coordinate axis without assuming origin."""
+    if not isinstance(values, (list, tuple)) or len(values) < 2:
+        raise RuntimeError(f"{context}: source coordinate axis is absent or too short.")
+    coordinates = [float(value) for value in values]
+    if not all(__import__("math").isfinite(value) for value in coordinates):
+        raise RuntimeError(f"{context}: coordinate axis contains a non-finite value.")
+    differences = [b - a for a, b in zip(coordinates, coordinates[1:])]
+    if all(value > 0 for value in differences):
+        direction = "increasing"
+    elif all(value < 0 for value in differences):
+        direction = "decreasing"
+    else:
+        raise RuntimeError(f"{context}: coordinate axis is not strictly monotonic.")
+    return {
+        "coordinate_units": "m",
+        "direction": direction,
+        "sample_count": len(coordinates),
+        "coordinates": coordinates,
+    }
+
+
 def normalize_architectural_entities(entities: list[dict]) -> dict:
     """Convert source entity labels and WKT into explicit geometry semantics.
 
@@ -434,6 +456,22 @@ def build_package(
                         "room_type_ids": row.get("graph_out_room_type", []),
                         "room_polygons_m": row.get("graph_out_geometry", []),
                         "room_centroids_m": row.get("graph_out_centroid", []),
+                        "raster_coordinate_axes": {
+                            "structural_input": {
+                                "image_width_px": 512,
+                                "image_height_px": 512,
+                                "x": normalize_coordinate_axis(row.get("struct_x"), f"{plan_stub}/struct_x"),
+                                "y": normalize_coordinate_axis(row.get("struct_y"), f"{plan_stub}/struct_y"),
+                                "pixel_origin": "not_assumed",
+                            },
+                            "semantic_room_output": {
+                                "image_width_px": 512,
+                                "image_height_px": 512,
+                                "x": normalize_coordinate_axis(row.get("full_x"), f"{plan_stub}/full_x"),
+                                "y": normalize_coordinate_axis(row.get("full_y"), f"{plan_stub}/full_y"),
+                                "pixel_origin": "not_assumed",
+                            },
+                        },
                         "connectivity": {
                             "source": row.get("graph_out_edge_source", []),
                             "target": row.get("graph_out_edge_target", []),
@@ -540,26 +578,24 @@ def main() -> int:
         source_hashes, selection_summary, geometry_summary
     )
 
-    # Preserve the exact six source Parquet files inside the distributable corpus.
-    # This makes the output independently auditable and lets downstream rights
-    # checks verify the file path, immutable source revision and byte hash.
-    packaged_source_files = {}
-    for relative, metadata in sorted(source_hashes.items()):
-        source_path = work / relative
-        packaged_relative = f"source_files/{relative}"
-        destination = output / packaged_relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source_path, destination)
-        actual_sha = sha256_file(destination)
-        if actual_sha != metadata["sha256"] or destination.stat().st_size != metadata["bytes"]:
-            raise RuntimeError(f"Packaged source file integrity check failed: {relative}")
-        packaged_source_files[packaged_relative] = {
-            **metadata,
-            "path": packaged_relative,
-            "source_dataset": DATASET_ID,
-            "source_revision": DATASET_REVISION,
-        }
-    manifest["source_files"] = packaged_source_files
+    # The original Parquet shards are retained in the companion acquisition-
+    # evidence artifact (msd-source/). Keep the training package compact and
+    # bind both deliverables with exact sizes and SHA-256 values in its manifest.
+    manifest["source_bundle"] = {
+        "artifact_name": "nextai-msd-architecture-acquisition-evidence",
+        "root": "msd-source",
+        "source_dataset": DATASET_ID,
+        "source_revision": DATASET_REVISION,
+        "source_files": {
+            f"msd-source/{relative}": {
+                **metadata,
+                "source_repository_path": relative,
+                "source_dataset": DATASET_ID,
+                "source_revision": DATASET_REVISION,
+            }
+            for relative, metadata in sorted(source_hashes.items())
+        },
+    }
     write_json(output / "manifest.json", manifest)
 
     archive = output.with_suffix(".zip")
