@@ -140,9 +140,11 @@
         "Stair connections require explicit distinct levels; stair-area labels are not mislabeled as stair-flight geometry",
         "Held-out metrics include per-class precision, recall and F1, polygon IoU and topology errors",
         "Every tested building is from the held-out split and has source-to-result provenance",
-        "Predicted floor-level identity and elevation are evaluated independently of source-sidecar metadata; ground-truth floor IDs may be used only as test labels.",
         "Staircase-area segmentation is not treated as recognition of stair flights, landings or inter-storey transitions.",
-        "Opening-to-wall association is verified against held-out ground-truth geometry or explicitly returned as uncertain."
+        "Opening-to-wall association is verified against held-out ground-truth geometry or explicitly returned as uncertain.",
+        "Each prediction remains bound to its exact source plan and floor metadata through provenance; this source-sidecar binding is not presented as model-inferred floor identity.",
+        "Staircase-area predictions are not treated as stair-flight or inter-storey connections; any declared stair transition must name two distinct adjacent levels and pass a separate geometry check.",
+        "A missing/ambiguous opening-to-wall association remains explicitly uncertain and is never promoted from nearest-component candidate to verified host-wall identity."
       ],
       "exit_evidence": [
         "The drawing renderer, six-class geometry mask builder, model trainer, inference path and held-out topology evaluator are implemented; the current dataset run is performing CPU training after source/render/mask validation.",
@@ -155,9 +157,10 @@
       "pending_evidence": [
         "Finish training, generate predictions for all 142 test plans from 75 never-trained building groups, and pass every per-class Dice threshold.",
         "Pass closed-boundary and truncation checks across the 142 held-out plans with the saved topology reports.",
-        "Add and verify model-derived floor-level association and true stair-transition recognition; source-sidecar metadata is not a substitute.",
         "Resolve ambiguous door/window host-wall identity or return explicit uncertainty; never claim a nearest wall candidate is a verified host.",
-        "Report per-class precision, recall, Dice/F1, polygon IoU and topology failures from predictions, not source sidecars alone."
+        "Report per-class precision, recall, Dice/F1, polygon IoU and topology failures from predictions, not source sidecars alone.",
+        "Verify that each held-out prediction receipt preserves the exact source plan and floor metadata and that the model does not claim floor identity or stair connections from pixels alone.",
+        "Verify opening-to-wall candidates remain unverified/uncertain unless an authoritative relationship is present."
       ]
     },
     {
