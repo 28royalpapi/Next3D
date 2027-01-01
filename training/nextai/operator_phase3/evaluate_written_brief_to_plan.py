@@ -62,167 +62,115 @@ def parse_json_object(text: str) -> dict[str, Any]:
     raise ValueError("Model did not return a complete JSON object.")
 
 
-def axes(ids: list[str], coordinates: list[float]) -> list[dict[str, Any]]:
-    return [{"id": identifier, "coordinate_mm": value} for identifier, value in zip(ids, coordinates)]
-
-
-def grid_layout(
-    level_id: str,
-    x_coords: list[float],
-    y_coords: list[float],
-    names: list[tuple[str, str]],
-) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    x_ids = [chr(ord("A") + index) for index in range(len(x_coords))]
-    y_ids = [str(index + 1) for index in range(len(y_coords))]
-    grid = {"x_axes": axes(x_ids, x_coords), "y_axes": axes(y_ids, y_coords)}
-    allocations = []
-    expected_spaces = []
-    columns = len(x_coords) - 1
-    rows = len(y_coords) - 1
-    if len(names) > columns * rows:
-        raise ValueError("Case generator has more named spaces than available grid cells.")
-    for index, (room_id, room_name) in enumerate(names):
-        row_index = index // columns
-        col_index = index % columns
-        allocations.append({
-            "room_id": room_id,
-            "x_start": x_ids[col_index],
-            "x_end": x_ids[col_index + 1],
-            "y_start": y_ids[row_index],
-            "y_end": y_ids[row_index + 1],
-        })
-        expected_spaces.append({
-            "id": room_id,
-            "name": room_name,
-            "space_type": "stair_core" if "stair" in room_id else "room",
-        })
-    return {
-        "level_id": level_id,
-        "grid_definition": grid,
-        "grid_room_allocations": allocations,
-    }, expected_spaces
-
-
-ROOM_SETS = [
-    [("living", "Living Room"), ("kitchen", "Kitchen"), ("bedroom_1", "Bedroom 1"),
-     ("bedroom_2", "Bedroom 2"), ("bathroom", "Bathroom"), ("dining", "Dining Room")],
-    [("family_lounge", "Family Lounge"), ("kitchen", "Kitchen"), ("master_bed", "Master Bedroom"),
-     ("bed_2", "Bedroom 2"), ("bath", "Bathroom"), ("study", "Study")],
-    [("reception", "Reception"), ("kitchen", "Kitchen"), ("main_bed", "Main Bedroom"),
-     ("guest_bed", "Guest Bedroom"), ("bath", "Bathroom"), ("laundry", "Laundry")],
-    [("living", "Living Room"), ("dining", "Dining Room"), ("bed_1", "Bedroom 1"),
-     ("bed_2", "Bedroom 2"), ("bath", "Bathroom"), ("store", "Store Room")],
-    [("lounge", "Lounge"), ("kitchen", "Kitchen"), ("bed_a", "Bedroom A"),
-     ("bed_b", "Bedroom B"), ("bath", "Bathroom"), ("prayer", "Prayer Room")],
-    [("living", "Living Room"), ("kitchen", "Kitchen"), ("master", "Master Bedroom"),
-     ("bed_2", "Bedroom 2"), ("bath", "Bathroom"), ("utility", "Utility Room")],
-    [("family", "Family Room"), ("dining", "Dining Room"), ("bed_1", "Bedroom 1"),
-     ("bed_2", "Bedroom 2"), ("bath", "Bathroom"), ("store", "Store Room")],
-    [("lounge", "Lounge"), ("kitchen", "Kitchen"), ("bed_1", "Bedroom 1"),
-     ("bed_2", "Bedroom 2"), ("bath", "Bathroom"), ("study", "Study")],
-    [("living", "Living Room"), ("kitchen", "Kitchen"), ("master", "Master Bedroom"),
-     ("bed_2", "Bedroom 2"), ("bath", "Bathroom"), ("laundry", "Laundry")],
-    [("reception", "Reception"), ("dining", "Dining Room"), ("bed_1", "Bedroom 1"),
-     ("bed_2", "Bedroom 2"), ("bath", "Bathroom"), ("store", "Store Room")],
-]
-
-UPPER_ROOM_SETS = [
-    [("master", "Master Bedroom"), ("bed_2", "Bedroom 2"), ("family", "Family Lounge"),
-     ("bed_3", "Bedroom 3"), ("bath", "Bathroom"), ("stair_core", "Stair Hall")],
-    [("bed_a", "Bedroom A"), ("bed_b", "Bedroom B"), ("upper_lounge", "Upper Lounge"),
-     ("study", "Study"), ("bath", "Bathroom"), ("stair_core", "Stair Hall")],
-    [("master", "Master Bedroom"), ("guest", "Guest Bedroom"), ("prayer", "Prayer Room"),
-     ("family", "Family Lounge"), ("bath", "Bathroom"), ("stair_core", "Stair Hall")],
-    [("bed_1", "Bedroom 1"), ("bed_2", "Bedroom 2"), ("bed_3", "Bedroom 3"),
-     ("study", "Study"), ("bath", "Bathroom"), ("stair_core", "Stair Hall")],
-    [("master", "Master Bedroom"), ("bed_2", "Bedroom 2"), ("bed_3", "Bedroom 3"),
-     ("family", "Family Lounge"), ("bath", "Bathroom"), ("stair_core", "Stair Hall")],
-    [("bed_1", "Bedroom 1"), ("bed_2", "Bedroom 2"), ("guest", "Guest Bedroom"),
-     ("study", "Study"), ("bath", "Bathroom"), ("stair_core", "Stair Hall")],
-    [("master", "Master Bedroom"), ("bed_2", "Bedroom 2"), ("bed_3", "Bedroom 3"),
-     ("family", "Family Lounge"), ("bath", "Bathroom"), ("stair_core", "Stair Hall")],
-    [("master", "Master Bedroom"), ("guest", "Guest Bedroom"), ("study", "Study"),
-     ("family", "Family Lounge"), ("bath", "Bathroom"), ("stair_core", "Stair Hall")],
-    [("bed_1", "Bedroom 1"), ("bed_2", "Bedroom 2"), ("bed_3", "Bedroom 3"),
-     ("family", "Family Lounge"), ("bath", "Bathroom"), ("stair_core", "Stair Hall")],
-    [("master", "Master Bedroom"), ("bed_2", "Bedroom 2"), ("bed_3", "Bedroom 3"),
-     ("study", "Study"), ("bath", "Bathroom"), ("stair_core", "Stair Hall")],
-]
-
-UPPER_OFFSETS = [
-    (1000, 1000), (750, 1000), (1200, 800), (1000, 1250), (800, 800),
-    (1250, 750), (1000, 1000), (900, 900), (1100, 850), (800, 1200),
-]
-
-
 def make_cases() -> list[dict[str, Any]]:
-    """Build 20 explicit, varied single- and multi-storey architectural briefs."""
+    """Build natural-language briefs with room programmes, but no preassigned layout geometry."""
     cases: list[dict[str, Any]] = []
     roof_types = ["gable", "hip", "flat", "shed", "mansard"]
 
-    def spaces_for_bedrooms(
-        count: int, *, include_stair_hall: bool = False, bath_count: int | None = None
-    ) -> list[tuple[str, str]]:
-        rooms = [(f"bedroom_{index:02d}", f"Bedroom {index}") for index in range(1, count + 1)]
-        bath_count = bath_count if bath_count is not None else (2 if count >= 4 else 1)
-        rooms.extend((f"bathroom_{index:02d}", f"Bathroom {index}") for index in range(1, bath_count + 1))
-        rooms.extend([
-            ("living_room", "Living Room"),
-            ("kitchen", "Kitchen"),
-            ("dining_room", "Dining Room"),
-            ("family_corridor", "Family Corridor"),
-        ])
-        if include_stair_hall:
-            rooms.append(("stair_hall", "Stair Hall"))
-        return rooms
+    def space(
+        room_id: str,
+        name: str,
+        space_type: str,
+        target_area_m2: float,
+    ) -> dict[str, Any]:
+        return {
+            "id": room_id,
+            "name": name,
+            "space_type": space_type,
+            "target_area_m2": float(target_area_m2),
+        }
+
+    def bedrooms(count: int, prefix: str, area_adjustment: float) -> list[dict[str, Any]]:
+        result = []
+        for index in range(1, count + 1):
+            master = index == 1
+            room_id = f"{prefix}bedroom_{index:02d}"
+            name = f"{prefix.title()}Master Bedroom" if master else f"{prefix.title()}Bedroom {index}"
+            result.append(space(
+                room_id,
+                name.strip(),
+                "master_bedroom" if master else "bedroom",
+                (23.0 if master else 17.0) + area_adjustment,
+            ))
+        return result
+
+    def programme_text(program: list[dict[str, Any]]) -> str:
+        return "; ".join(
+            f"{item['id']} named {item['name']} with a target area of "
+            f"{item['target_area_m2']:g} square metres"
+            for item in program
+        )
 
     single_bedroom_counts = [2, 3, 4, 5, 6, 7, 8, 9, 10, 2]
     for index, bedroom_count in enumerate(single_bedroom_counts):
-        plot_width = 16000
-        plot_depth = 16000
-        plate_width = 12000
-        plate_depth = 12000
-        offset_x = 2000
-        offset_y = 2000
-        rooms = spaces_for_bedrooms(bedroom_count)
-        x_coords = [0, 3000, 6000, 9000, 12000]
-        y_coords = [0, 3000, 6000, 9000, 12000]
-        layout, _ = grid_layout("ground", x_coords, y_coords, rooms)
-        room_allocation_text = "; ".join(
-            f"{room_id}: X {layout['grid_room_allocations'][i]['x_start']}-"
-            f"{layout['grid_room_allocations'][i]['x_end']}, Y "
-            f"{layout['grid_room_allocations'][i]['y_start']}-"
-            f"{layout['grid_room_allocations'][i]['y_end']}"
-            for i, (room_id, _) in enumerate(rooms)
+        bathroom_count = 2 if bedroom_count >= 4 else 1
+        area_adjustment = (index % 3) * 1.5
+        rooms = bedrooms(bedroom_count, "", area_adjustment)
+        rooms.extend(
+            space(f"bathroom_{n:02d}", f"Bathroom {n}", "bathroom", 5.5 + (index % 2))
+            for n in range(1, bathroom_count + 1)
         )
+        rooms.extend([
+            space("entrance_hall", "Entrance Hall", "hall", 8.0 + (index % 3)),
+            space("living_room", "Living Room", "living", 28.0 + (index % 4) * 2),
+            space("dining_room", "Dining Room", "dining", 14.0 + (index % 3)),
+            space("kitchen", "Kitchen", "kitchen", 14.0 + (index % 2) * 2),
+            space("family_corridor", "Family Corridor", "corridor", 8.0 + (index % 3)),
+        ])
+        extra_window_rooms = 0
+        if index % 3 == 0:
+            rooms.append(space("study", "Study", "study", 12.0 + (index % 2)))
+            extra_window_rooms = 1
+        elif index % 3 == 1:
+            rooms.append(space("utility_room", "Utility Room", "utility", 7.0))
+            rooms.append(space("store_room", "Store Room", "storage", 5.0))
+        else:
+            rooms.append(space("prayer_room", "Prayer Room", "prayer", 9.0))
+            extra_window_rooms = 1
+
+        # The site and building envelope are constraints. No room positions, grid axes,
+        # room-to-grid allocations, stairwell coordinates or wall segments are supplied.
+        plate_width = 14000 + bedroom_count * 1100 + (index % 2) * 500
+        plate_depth = 12500 + bedroom_count * 450 + (index % 3) * 500
+        plot_width = plate_width + 6000
+        plot_depth = plate_depth + 6000
+        offset_x = 3000
+        offset_y = 3000
         door_count = len(rooms)
-        window_count = bedroom_count + 2
+        window_count = bedroom_count + bathroom_count + 3 + extra_window_rooms
         building_name = "Bungalow" if index % 2 == 0 else "Detached House"
         brief = (
             f"Design a one-storey detached residential {building_name.lower()} named "
             f"{building_name} {index + 1}. It is ground floor only, not a multi-storey building. "
-            "Set building_type=residential, building_form=detached, storeys=1 and space_program_mode=custom. "
+            "Set building_type=residential, building_form=detached, storeys=1 and "
+            "space_program_mode=custom. "
             f"The measured plot_dimensions_mm are width={plot_width}, depth={plot_depth}. "
             f"The measured site_dimensions_mm are width={plate_width}, depth={plate_depth}. "
-            f"The building_floor_plate is width={plate_width}, depth={plate_depth}, x={offset_x}, y={offset_y} mm. "
-            "Use scale_mode=scaled and floor_layout_mode=grid. "
-            "All dimensions are millimetres. level_vertical_dimensions contains a ground record with level_id=ground: "
-            "floor_to_floor_height_mm=3300, clear_ceiling_height_mm=3000, slab_thickness_mm=150, "
-            "ceiling_service_zone_mm=150. Proposed wall thickness 200 mm. "
-            f"Use a custom room programme with exactly {bedroom_count} bedrooms and "
-            f"{2 if bedroom_count >= 4 else 1} bathrooms. The complete named room programme is: "
-            + "; ".join(f"{room_id} named {name}" for room_id, name in rooms)
-            + ". Use the independent grid X axes A=0,B=3000,C=6000,D=9000,E=12000 mm and "
-            "Y axes 1=0,2=3000,3=6000,4=9000,5=12000 mm. Allocate every named room exactly once "
-            "using these room-grid assignments in order: " + room_allocation_text
-            + ". Mark living_room as the single is_entry room. Put one exterior entrance door in living_room, then connect every other room through a real internal door on a physically shared room boundary. Every internal door must name destination_room_id and placement_context=internal_door; no room may be left unreachable. "
-            + f". Confirm {door_count} doors and {window_count} windows. May NextAI propose the "
-            "sizes and positions for every opening, and mark all proposed values as proposed? "
-            "Set door_count and window_count to the exact counts above, and opening_placement_mode=proposed. "
-            "Set floor_to_ceiling_openings_confirmed=true and floor_to_ceiling_openings=[]; there are no such openings. "
-            f"The roof form is {roof_types[index % len(roof_types)]}. Confirm there are no "
-            "floor-to-ceiling openings and provide an empty list. Set services_requested to "
-            "architectural_only. Do not add unrequested bedrooms or bathrooms."
+            f"The building_floor_plate has x_mm={offset_x}, y_mm={offset_y}, "
+            f"width_mm={plate_width}, depth_mm={plate_depth}. "
+            "Use scale_mode=scaled, floor_layout_mode=room_by_room and millimetres. "
+            "The ground floor has floor_to_floor_height_mm=3300, clear_ceiling_height_mm=3000, "
+            "slab_thickness_mm=150 and ceiling_service_zone_mm=150. Proposed wall thickness is 200 mm. "
+            f"The exact named room programme and target areas are: {programme_text(rooms)}. "
+            "These are room requirements, not a prescribed arrangement. No room coordinates, "
+            "rectangles, grid axes, room-grid allocations, wall lines or template layout are supplied. "
+            "Work out an original, dimensionally coherent arrangement inside the stated footprint. "
+            "Use the target room areas, sensible room proportions, daylight and ventilation frontage, "
+            "privacy, adjacency, entrance access and efficient circulation. The room rectangles must "
+            "be the resulting space boundaries, not separate closed wall boxes. Create one exterior "
+            "perimeter and each shared internal partition only once; do not create nested or duplicate "
+            "walls around every room. Use a non-uniform arrangement where the room programme requires it. "
+            "Mark Entrance Hall as the single is_entry room and provide one real exterior entrance door "
+            "into it. Connect every other room to that entrance through real internal doors on actual "
+            "shared room boundaries; every room must be reachable. "
+            f"Provide exactly {door_count} doors and {window_count} windows. "
+            "NextAI may propose their positions and dimensions for review; mark every proposed opening "
+            "as proposed. Bedrooms, living, dining, kitchen and study/prayer rooms need appropriate "
+            "exterior window provision; sanitary-room windows must have an explicit privacy strategy. "
+            "Set door_count and window_count to the exact counts above and opening_placement_mode=proposed. "
+            "Set floor_to_ceiling_openings_confirmed=true and floor_to_ceiling_openings=[]. "
+            f"The roof form is {roof_types[index % len(roof_types)]}. "
+            "Set services_requested=['architectural_only']. Do not add or omit named spaces."
         )
         cases.append({
             "case_id": f"detached-{index+1:02d}",
@@ -231,120 +179,113 @@ def make_cases() -> list[dict[str, Any]]:
             "expected_storeys": 1,
             "expected_rooms": len(rooms),
             "expected_bedrooms": bedroom_count,
-            "expected_bathrooms": 2 if bedroom_count >= 4 else 1,
+            "expected_bathrooms": bathroom_count,
             "expected_levels": ["ground"],
-            "expected_openings_by_level": {"ground": {"doors": door_count, "windows": window_count}},
+            "expected_room_counts_by_level": {"ground": len(rooms)},
+            "expected_openings_by_level": {
+                "ground": {"doors": door_count, "windows": window_count}
+            },
         })
 
     duplex_bedroom_counts = [3, 4, 5, 6, 7, 8, 9, 10, 4, 6]
     for index, total_bedrooms in enumerate(duplex_bedroom_counts):
         ground_bedrooms = (total_bedrooms + 1) // 2
         first_bedrooms = total_bedrooms - ground_bedrooms
-        ground_rooms = spaces_for_bedrooms(ground_bedrooms, bath_count=1)
-        first_rooms = [
-            (f"first_bedroom_{n:02d}", f"First Floor Bedroom {n}")
-            for n in range(1, first_bedrooms + 1)
-        ]
-        first_rooms.extend([
-            ("first_bathroom", "First Floor Bathroom"),
-            ("upper_lounge", "Upper Family Lounge"),
-            ("study", "Study"),
-            ("stair_hall", "Stair Hall"),
-        ])
-        plot_width = plot_depth = 16000
-        ground_width = ground_depth = 12000
-        first_width = first_depth = 10000
-        first_x = 3000 + (index % 2) * 500
-        first_y = 3000 + (index % 3) * 500
-        gx = [0, 3000, 6000, 9000, 12000]
-        gy = [0, 3000, 6000, 9000, 12000]
-        fx = [0, 2500, 5000, 7500, 10000]
-        fy = [0, 2500, 5000, 7500, 10000]
-        ground_layout, _ = grid_layout("ground", gx, gy, ground_rooms)
-        first_layout, _ = grid_layout("first", fx, fy, first_rooms)
-        # Reserve a central 5 m x 5 m stair hall; place the other upper-floor
-        # rooms around its perimeter so the stair opening has real geometry.
-        perimeter_cells = [
-            {"x_start": "D", "x_end": "E", "y_start": "2", "y_end": "3"},
-            {"x_start": "D", "x_end": "E", "y_start": "1", "y_end": "2"},
-            {"x_start": "C", "x_end": "D", "y_start": "1", "y_end": "2"},
-            {"x_start": "B", "x_end": "C", "y_start": "1", "y_end": "2"},
-            {"x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
-            {"x_start": "A", "x_end": "B", "y_start": "2", "y_end": "3"},
-            {"x_start": "A", "x_end": "B", "y_start": "3", "y_end": "4"},
-            {"x_start": "A", "x_end": "B", "y_start": "4", "y_end": "5"},
-        ]
-        non_stair_rooms = [room_id for room_id, _ in first_rooms if room_id != "stair_hall"]
-        if len(non_stair_rooms) > len(perimeter_cells):
-            raise ValueError("The upper-floor room programme exceeds the reserved perimeter grid cells.")
-        first_layout["grid_room_allocations"] = [
-            {"room_id": room_id, **cell}
-            for room_id, cell in zip(non_stair_rooms, perimeter_cells)
-        ] + [{
-            "room_id": "stair_hall",
-            "x_start": "B", "x_end": "D", "y_start": "2", "y_end": "4",
-        }]
+        area_adjustment = (index % 4) * 1.25
 
-        def allocation_text(layout: dict[str, Any], rooms: list[tuple[str, str]]) -> str:
-            return "; ".join(
-                f"{room_id}: X {layout['grid_room_allocations'][i]['x_start']}-"
-                f"{layout['grid_room_allocations'][i]['x_end']}, Y "
-                f"{layout['grid_room_allocations'][i]['y_start']}-"
-                f"{layout['grid_room_allocations'][i]['y_end']}"
-                for i, (room_id, _) in enumerate(rooms)
-            )
+        ground_rooms = bedrooms(ground_bedrooms, "Ground Floor ", area_adjustment)
+        ground_rooms.append(space(
+            "ground_bathroom", "Ground Floor Bathroom", "bathroom", 6.0 + (index % 2)
+        ))
+        ground_rooms.extend([
+            space("entrance_hall", "Entrance Hall", "hall", 9.0 + (index % 2)),
+            space("living_room", "Living Room", "living", 30.0 + (index % 3) * 2),
+            space("dining_room", "Dining Room", "dining", 16.0 + (index % 2) * 2),
+            space("kitchen", "Kitchen", "kitchen", 16.0 + (index % 3)),
+            space("family_corridor", "Family Corridor", "corridor", 9.0),
+        ])
+        if index % 2 == 0:
+            ground_rooms.append(space("utility_room", "Utility Room", "utility", 7.0))
+
+        first_rooms = bedrooms(first_bedrooms, "First Floor ", area_adjustment)
+        first_rooms.extend([
+            space("first_bathroom", "First Floor Bathroom", "bathroom", 6.0 + (index % 2)),
+            space("upper_lounge", "Upper Family Lounge", "lounge", 21.0 + (index % 3) * 2),
+            space("study", "Study", "study", 12.0 + (index % 2)),
+            space("stair_hall", "Stair Hall", "stair_hall", 12.0 + (index % 3)),
+            space("upper_corridor", "Upper Corridor", "corridor", 7.0),
+        ])
+
+        plot_width = 26000 + (index % 3) * 1000
+        plot_depth = 24000 + (index % 2) * 1000
+        ground_width = 18000 + (index % 3) * 1000
+        ground_depth = 16000 + (index % 2) * 1000
+        first_width = 14000 + (index % 4) * 500
+        first_depth = 13000 + (index % 3) * 500
+        ground_x = (plot_width - ground_width) // 2
+        ground_y = (plot_depth - ground_depth) // 2
+        first_x = ground_x + (ground_width - first_width) // 2
+        first_y = ground_y + (ground_depth - first_depth) // 2
 
         ground_doors = len(ground_rooms)
-        first_doors = len(first_rooms) - 1
-        ground_windows = ground_bedrooms + 2
-        first_windows = max(3, first_bedrooms + 2)
+        first_doors = len(first_rooms)
+        ground_windows = ground_bedrooms + 1 + 3
+        first_windows = first_bedrooms + 1 + 2
+        levels_text = (
+            f"Ground floor: {programme_text(ground_rooms)}. "
+            f"First floor: {programme_text(first_rooms)}."
+        )
         brief = (
             f"Design a two-storey detached residential duplex named Duplex {index + 1}. "
-            "Set building_type=residential, building_form=detached, storeys=2 and space_program_mode=custom. "
-            "It has exactly two storeys: ground and first floor. The measured plot_dimensions_mm are "
-            "width=16000, depth=16000; site_dimensions_mm are width=12000, depth=12000. "
-            f"The ground-floor plate is {ground_width} x {ground_depth} mm at X=0,Y=0. "
-            f"The independently set-back first-floor plate is {first_width} x {first_depth} mm "
-            f"at X={first_x},Y={first_y}; do not duplicate the ground floor plate. "
-            "Use scale_mode=scaled, floor_layout_mode=grid and millimetres. floor_to_floor_height_mm=3600. "
-            "level_vertical_dimensions=[{level_id:ground,floor_to_floor_height_mm:3600,"
-            "clear_ceiling_height_mm:3000,slab_thickness_mm:200,ceiling_service_zone_mm:400},"
-            "{level_id:first,floor_to_floor_height_mm:3300,clear_ceiling_height_mm:2800,"
-            "slab_thickness_mm:200,ceiling_service_zone_mm:300}]. Proposed wall thickness "
-            "is 200 mm on both levels. Use separate custom room programmes. Ground-floor rooms: "
-            + "; ".join(f"{room_id} named {name}" for room_id, name in ground_rooms)
-            + ". First-floor rooms: "
-            + "; ".join(f"{room_id} named {name}" for room_id, name in first_rooms)
-            + f". The total bedroom count is exactly {total_bedrooms} across both floors, with "
-            f"{2 if total_bedrooms >= 4 else 2} bathrooms. Ground-floor grid X axes "
-            "A=0,B=3000,C=6000,D=9000,E=12000 mm and Y axes 1=0,2=3000,3=6000,4=9000,5=12000 mm. "
-            "First-floor local grid X axes A=0,B=2500,C=5000,D=7500,E=10000 mm and Y axes "
-            "1=0,2=2500,3=5000,4=7500,5=10000 mm. Assign the complete ground-floor room programme "
-            "exactly once in row order: " + allocation_text(ground_layout, ground_rooms)
-            + ". Assign the first-floor room programme exactly once in row order: "
-            + allocation_text(first_layout, first_rooms)
-            + ". Mark ground-floor living_room as the single is_entry room with one exterior entrance door; connect every other ground-floor room through real internal doors on shared room boundaries. Mark first-floor stair_hall as the single is_entry room reached by the staircase; connect every other first-floor room through real internal doors. Every internal door must name destination_room_id and placement_context=internal_door; no room may be left unreachable. "
-            + ". Set vertical_circulation={stairs:true,elevator:false,stair_type:dog_leg,"
+            "Set building_type=residential, building_form=detached, storeys=2 and "
+            "space_program_mode=custom. The building has exactly ground and first floors. "
+            f"The measured plot is {plot_width} x {plot_depth} mm. "
+            f"The ground-floor plate is positioned at x={ground_x}, y={ground_y} mm "
+            f"and measures {ground_width} x {ground_depth} mm. "
+            f"The independently set-back first-floor plate is positioned at x={first_x}, "
+            f"y={first_y} mm and measures {first_width} x {first_depth} mm. "
+            "Keep the first floor as an independent floor plate; do not duplicate the ground-floor plan. "
+            "Use scale_mode=scaled, floor_layout_mode=room_by_room and millimetres. "
+            "The ground floor has floor_to_floor_height_mm=3600, clear_ceiling_height_mm=3000, "
+            "slab_thickness_mm=200 and ceiling_service_zone_mm=400. "
+            "The first floor has floor_to_floor_height_mm=3300, clear_ceiling_height_mm=2800, "
+            "slab_thickness_mm=200 and ceiling_service_zone_mm=300. "
+            "Proposed wall thickness is 200 mm on both levels. "
+            f"The total bedroom count is exactly {total_bedrooms}; there are two bathrooms. "
+            f"{levels_text} "
+            "These are independent room programmes and area targets, not prescribed layouts. "
+            "No room coordinates, rectangles, grid axes, room-grid allocations, stairwell coordinates, "
+            "wall lines or template room arrangement are supplied. Design each level independently "
+            "inside its own floor plate. Use the room-area targets, room proportions, daylight and "
+            "ventilation frontage, privacy, circulation and real adjacency. Use one exterior shell per "
+            "floor and one shared partition per adjoining room boundary; never draw nested room boxes "
+            "or duplicate walls. Avoid assigning every room to a uniform grid cell. "
+            "Mark ground-floor Entrance Hall as the single entry room and provide one exterior entrance "
+            "door into it. Connect all other ground-floor rooms through real shared-boundary internal doors. "
+            "Mark first-floor Stair Hall as its single entry room reached directly from the staircase. "
+            "Connect all other first-floor rooms through real shared-boundary internal doors; no room may "
+            "be unreachable. "
+            "Set vertical_circulation={stairs:true,elevator:false,stair_type:dog_leg,"
             "stair_location:central,stair_preference:dog_leg,stair_width_mm:1000}. "
-            "Confirm one central Nigerian dog-leg staircase linking ground to first floor, "
-            "clear width 1000 mm, no lift. Calculate risers, treads and landing from the 3600 mm "
-            "floor-to-floor height. Mark the proposed stair footprint for user approval. "
-            f"Set stairwell_rect in building/plot coordinates to x={first_x + 2500}, y={first_y + 2500}, width=2000, depth=4000 mm. "
-            "This rectangle lies inside both floor plates and inside the central 5 m x 5 m first-floor Stair Hall. "
-            "Set level_floor_plates=[{level_id:ground,x_mm:0,y_mm:0,width_mm:12000,depth_mm:12000},"
-            f"{{level_id:first,x_mm:{first_x},y_mm:{first_y},width_mm:10000,depth_mm:10000}}]. "
-            "Set level_room_programs as two separate objects, each with level_id and spaces array of all exact room IDs/names for that floor. "
-            "Set level_grid_layouts as two separate objects with level_id, grid_definition (local x_axes/y_axes) and grid_room_allocations for every room. "
-            "Set upper_floor_strategy=independent_setback_with_different_room_program. "
-            "Set upper_floor_voids_confirmed=true and upper_floor_voids=[]. "
-            "Set floor_to_ceiling_openings_confirmed=true and floor_to_ceiling_openings=[]. "
-            f"The ground floor has {ground_doors} doors and {ground_windows} windows; "
-            f"the first floor has {first_doors} doors and {first_windows} windows. "
-            "Set level_opening_counts=[{level_id:ground,door_count:" + str(ground_doors) + ",window_count:" + str(ground_windows) + "},"
-            "{level_id:first,door_count:" + str(first_doors) + ",window_count:" + str(first_windows) + "}]. "
-            "Set opening_placement_mode=proposed. NextAI may propose all positions and sizes; mark each proposed. "
-            f"The roof is {roof_types[index % len(roof_types)]}. "
-            "Set services_requested=['architectural_only']. Do not add unrequested storeys or rooms."
+            "Provide one Nigerian dog-leg staircase connecting ground to first floor, clear width 1000 mm. "
+            "Calculate risers, treads and landing from the 3600 mm floor-to-floor height. "
+            "Propose a staircase footprint and stairwell opening in building coordinates; the footprint "
+            "must fit within both floor plates and be contained by the first-floor Stair Hall. Do not assume "
+            "a fixed stairwell position or size. "
+            "Set level_floor_plates to the two confirmed independent footprints. Set "
+            "level_vertical_dimensions with the stated dimensions for ground and first. Set "
+            "level_room_programs to the two independent room schedules exactly as listed. "
+            "Set upper_floor_strategy=independent_setback_with_different_room_program, "
+            "upper_floor_voids_confirmed=true, upper_floor_voids=[], "
+            "floor_to_ceiling_openings_confirmed=true and floor_to_ceiling_openings=[]. "
+            f"Provide exactly {ground_doors} ground-floor doors and {ground_windows} ground-floor windows; "
+            f"provide exactly {first_doors} first-floor doors and {first_windows} first-floor windows. "
+            "Set level_opening_counts for ground and first to those exact counts and "
+            "opening_placement_mode=proposed. Propose opening positions and dimensions for review, "
+            "marking every proposed value as proposed. Provide exterior windows to each habitable room "
+            "and a privacy strategy for sanitary-room windows. "
+            f"The roof form is {roof_types[(index + 2) % len(roof_types)]}. "
+            "Set services_requested=['architectural_only']. Do not add or omit rooms or storeys."
         )
         cases.append({
             "case_id": f"duplex-{index+1:02d}",
@@ -353,15 +294,45 @@ def make_cases() -> list[dict[str, Any]]:
             "expected_storeys": 2,
             "expected_rooms": len(ground_rooms) + len(first_rooms),
             "expected_bedrooms": total_bedrooms,
-            "expected_bathrooms": 2 if total_bedrooms >= 4 else 2,
+            "expected_bathrooms": 2,
             "expected_levels": ["ground", "first"],
+            "expected_room_counts_by_level": {
+                "ground": len(ground_rooms),
+                "first": len(first_rooms),
+            },
             "expected_openings_by_level": {
                 "ground": {"doors": ground_doors, "windows": ground_windows},
                 "first": {"doors": first_doors, "windows": first_windows},
             },
         })
-    return cases
 
+    # Guard against accidentally reintroducing the old test shortcut: briefs must
+    # never disclose room rectangles, grid allocations, grid coordinates or stairwell coordinates.
+    forbidden_layout_instructions = (
+        "grid_room_allocations",
+        "room-grid assignments",
+        "room grid axes",
+        "ground-floor grid",
+        "first-floor local grid",
+        "stairwell_rect",
+        "stairwell coordinates",
+        "central 5 m x 5 m",
+        "x_start",
+        "y_start",
+    )
+    for case in cases:
+        lowered = case["user_request"].casefold()
+        if any(token in lowered for token in forbidden_layout_instructions):
+            raise RuntimeError(
+                f"{case['case_id']} exposes preassigned room-layout geometry to the model."
+            )
+        if "floor_layout_mode=room_by_room" not in lowered:
+            raise RuntimeError(
+                f"{case['case_id']} does not request model-derived room-by-room geometry."
+            )
+    if len(cases) != 20:
+        raise RuntimeError("The written-brief acceptance set must contain exactly 20 cases.")
+    return cases
 
 def write_floor_svg(
     raw_floor: dict[str, Any],
