@@ -141,11 +141,23 @@ class ArchitectureDatasetGateTests(unittest.TestCase):
         self.profile = self.root / "test-profile.json"
         self.registry = self.root / "test-source-register.json"
         self.profile.write_text(json.dumps(architecture.PROFILE), encoding="utf-8")
+        approved_files = []
+        for split in ("train", "validation", "test"):
+            source_path = self.root / f"original-source-{split}.png"
+            source_bytes = (b"reviewed-source-fixture-" + split.encode("ascii")) * 4
+            source_path.write_bytes(source_bytes)
+            approved_files.append({
+                "source_project_id": f"test-project-{split}",
+                "source_version": "test-revision-1",
+                "source_file_path": source_path.name,
+                "source_file_sha256": hashlib.sha256(source_bytes).hexdigest(),
+            })
         self.registry.write_text(json.dumps({
             "schema_version": "nextai.phase3.architecture-reference-source-register.v1",
             "sources": [{
                 "id": "test-source", "admission_status": "APPROVED_FOR_TRAINING",
                 "training_allowed": True, "approved_license_spdx": "CC0-1.0",
+                "approved_source_files": approved_files,
             }],
         }), encoding="utf-8")
 
@@ -218,6 +230,10 @@ class ArchitectureDatasetGateTests(unittest.TestCase):
         rows = [json.loads(line) for line in val.read_text(encoding="utf-8").splitlines()]
         for row in rows:
             row["source_rights"]["source_project_id"] = "test-project-train"
+            row["source_rights"]["source_file_path"] = "original-source-train.png"
+            row["source_rights"]["source_file_sha256"] = hashlib.sha256(
+                (self.root / "original-source-train.png").read_bytes()
+            ).hexdigest()
         val.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
         patches = self._patched_targets()
         with patches[0], patches[1], patches[2], patches[3]:
