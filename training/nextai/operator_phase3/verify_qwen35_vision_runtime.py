@@ -92,12 +92,10 @@ def main() -> int:
             {
                 "type": "text",
                 "text": (
-                    "Inspect the attached architectural floor plan. Return ONLY one valid "
-                    "JSON object, no Markdown fences and no prose, with exactly these fields: "
-                    "visible_wall_evidence, visible_opening_evidence, visible_room_evidence. "
-                    "Each field must be an array of concise observations. If a feature cannot "
-                    "be confirmed visually, use an empty array. Do not invent dimensions, "
-                    "host-wall identities, stair flights or room names."
+                    "Inspect the attached architectural floor plan. Return ONLY compact JSON, no Markdown or prose. "
+                    'Use exactly these five keys with boolean or null values: {"walls":true,"rooms":true,"doors":true,"windows":true,"staircase_areas":null}. '
+                    "Use true only when clearly visible, false only when confidently absent, and null when uncertain. "
+                    "Do not infer detailed stair flights, risers, landings, dimensions or host-wall identities."
                 ),
             },
         ],
@@ -162,7 +160,7 @@ def main() -> int:
     model.config.use_cache = True
 
     with torch.inference_mode():
-        output_ids = model.generate(**model_inputs, max_new_tokens=192, do_sample=False)
+        output_ids = model.generate(**model_inputs, max_new_tokens=96, do_sample=False)
     if output_ids.ndim != 2 or output_ids.shape[0] != 1:
         raise RuntimeError(f"Unexpected generation output shape: {tuple(output_ids.shape)}")
     generated = processor.batch_decode(
@@ -172,23 +170,23 @@ def main() -> int:
     )[0].strip()
     if len(generated) < 3:
         raise RuntimeError("Image-conditioned model returned an empty or trivial response.")
-    generated_json = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", generated, flags=re.IGNORECASE)
-    try:
-        structured = json.loads(generated_json)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError(
-            "Image-conditioned model did not return parseable JSON: "
-            + generated[:500]
-        ) from exc
-    expected_fields = {
-        "visible_wall_evidence",
-        "visible_opening_evidence",
-        "visible_room_evidence",
-    }
+    decoder = json.JSONDecoder()
+    structured = None
+    for match in re.finditer(r"\{", generated):
+        try:
+            candidate, _end = decoder.raw_decode(generated[match.start():])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(candidate, dict):
+            structured = candidate
+            break
+    if not isinstance(structured, dict):
+        raise RuntimeError("Image-conditioned model did not return parseable JSON: " + generated[:500])
+    expected_fields = {"walls", "rooms", "doors", "windows", "staircase_areas"}
     if set(structured) != expected_fields or any(
-        not isinstance(structured[key], list) for key in expected_fields
+        value is not None and not isinstance(value, bool) for value in structured.values()
     ):
-        raise RuntimeError("Generated JSON does not match the required three-field architectural evidence schema.")
+        raise RuntimeError("Generated JSON does not match the five-class boolean evidence schema.")
 
     receipt = {
         "schema_version": "nextai.phase3.qwen35-vision-runtime-receipt.v1",
