@@ -269,6 +269,7 @@ internal static class ArchitecturalWorkspaceProjectStore
     {
         var buildings = new List<object>();
         int levelCount = 0, spaceCount = 0, wallCount = 0, openingCount = 0, voidCount = 0, routeCount = 0;
+        int componentCount = 0, roofFormCount = 0, facadeComponentCount = 0, floorBuildUpCount = 0, ceilingSystemCount = 0;
         foreach (JsonElement building in model.GetProperty("buildings").EnumerateArray())
         {
             var levels = new List<object>();
@@ -280,6 +281,15 @@ internal static class ArchitecturalWorkspaceProjectStore
                 JsonElement openings = level.GetProperty("openings");
                 JsonElement voids = level.GetProperty("voids");
                 JsonElement routes = level.GetProperty("vertical_routes");
+                JsonElement floorBuildUps = OptionalArray(level, "floor_build_ups");
+                JsonElement ceilingSystems = OptionalArray(level, "ceiling_systems");
+                JsonElement facadeComponents = OptionalArray(level, "facade_components");
+                JsonElement componentInstances = OptionalArray(level, "component_instances");
+                floorBuildUpCount += floorBuildUps.GetArrayLength();
+                ceilingSystemCount += ceilingSystems.GetArrayLength();
+                facadeComponentCount += facadeComponents.GetArrayLength();
+                componentCount += floorBuildUps.GetArrayLength() + ceilingSystems.GetArrayLength() +
+                    facadeComponents.GetArrayLength() + componentInstances.GetArrayLength();
                 spaceCount += spaces.GetArrayLength();
                 wallCount += walls.GetArrayLength();
                 openingCount += openings.GetArrayLength();
@@ -296,15 +306,26 @@ internal static class ArchitecturalWorkspaceProjectStore
                     walls = walls.Clone(),
                     openings = openings.Clone(),
                     voids = voids.Clone(),
-                    vertical_routes = routes.Clone()
+                    vertical_routes = routes.Clone(),
+                    floor_build_ups = floorBuildUps.Clone(),
+                    ceiling_systems = ceilingSystems.Clone(),
+                    facade_components = facadeComponents.Clone(),
+                    component_instances = componentInstances.Clone()
                 });
             }
+            JsonElement roofForms = OptionalArray(building, "roof_forms");
+            JsonElement buildingFacades = OptionalArray(building, "facade_components");
+            roofFormCount += roofForms.GetArrayLength();
+            facadeComponentCount += buildingFacades.GetArrayLength();
+            componentCount += roofForms.GetArrayLength() + buildingFacades.GetArrayLength();
             buildings.Add(new
             {
                 building_id = Text(building, "id"),
                 name = Text(building, "name"),
                 footprint = building.GetProperty("footprint").Clone(),
                 grids = building.GetProperty("grids").Clone(),
+                roof_forms = roofForms.Clone(),
+                facade_components = buildingFacades.Clone(),
                 levels
             });
         }
@@ -327,7 +348,12 @@ internal static class ArchitecturalWorkspaceProjectStore
                 wall_count = wallCount,
                 opening_count = openingCount,
                 void_count = voidCount,
-                vertical_route_count = routeCount
+                vertical_route_count = routeCount,
+                component_instance_count = componentCount,
+                roof_form_count = roofFormCount,
+                facade_component_count = facadeComponentCount,
+                floor_build_up_count = floorBuildUpCount,
+                ceiling_system_count = ceilingSystemCount
             },
             views = new[]
             {
@@ -346,6 +372,15 @@ internal static class ArchitecturalWorkspaceProjectStore
             rendering_status = "SEMANTIC_SCENE_READY_RENDERER_INTEGRATION_REQUIRED",
             native_application_commands_used = false
         };
+    }
+
+    private static JsonElement OptionalArray(JsonElement owner, string property)
+    {
+        if (owner.ValueKind == JsonValueKind.Object &&
+            owner.TryGetProperty(property, out JsonElement value) &&
+            value.ValueKind == JsonValueKind.Array)
+            return value.Clone();
+        return JsonDocument.Parse("[]").RootElement.Clone();
     }
 
     private static string ProjectDirectory(string projectId) => Path.Combine(WorkspaceRoot, projectId);
