@@ -931,11 +931,13 @@ jobs:
             throw "The v2 semantic model validation MCP call did not complete successfully."
           }
           $v2Validation = $v2ValidationResponse.result.structuredContent
+          Write-Host ("NEXTAI_V2_MCP_VALIDATION_RESPONSE=" + ($v2ValidationResponse | ConvertTo-Json -Depth 50 -Compress))
           if ($v2Validation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
               $v2Validation.code_compliance_status -ne "NOT_ASSESSED" -or
               $v2Validation.native_execution_status -ne "NOT_EXECUTED" -or
               $v2Validation.mutation_permitted -ne $false) {
-            throw "The v2 MCP validation result did not preserve the required geometry-only/no-mutation boundary."
+            throw ("The v2 MCP validation result did not preserve the required geometry-only/no-mutation boundary: " +
+              ($v2Validation | ConvertTo-Json -Depth 50 -Compress))
           }
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_MCP_RUNTIME=PASS"
 
