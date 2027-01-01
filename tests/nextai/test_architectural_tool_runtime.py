@@ -60,6 +60,16 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("reasoning_mode_independent = true", self.runtime)
         self.assertIn("requires_nextai_model_weights = false", self.runtime)
 
+    def test_semantic_building_model_v2_contract_is_read_only_and_separate_from_v1_compiler(self):
+        self.assertIn('name = "nextai.architectural_building_model_v2_contract"', self.program)
+        self.assertIn('"nextai.architectural_building_model_v2_contract" => LoadArchitecturalBuildingModelV2Schema()', self.program)
+        self.assertIn("NextAI.McpServer.architectural-building-model.v2.schema.json", self.program)
+        self.assertIn("architectural-building-model.v2.schema.json", self.project)
+        self.assertIn("mutation_permitted", self.program)
+        self.assertIn("Do not send v2 data to nextai.request_building_model", self.program)
+        self.assertIn("not yet an MCP runtime validation tool", self.program)
+        self.assertIn("private static JsonElement LoadArchitecturalBuildingModelV2Schema()", self.program)
+
     def test_governance_catalogue_is_model_independent_and_status_honest(self):
         self.assertEqual(len(self.registry["rulebooks"]), 24)
         self.assertEqual(len(self.typologies["types"]), 25)
