@@ -882,10 +882,44 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $v2NurbsValidationCall
 
+          # Publish the validated building into Next3D's own project workspace.
+          $workspacePublishCall = @{
+            jsonrpc = "2.0"
+            id = 42
+            method = "tools/call"
+            params = @{
+              name = "nextai.publish_architectural_workspace_model_v2"
+              arguments = @{ building_model_json = $v2BuildingModelJson }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $workspacePublishCall
+
+          $workspaceGetCall = @{
+            jsonrpc = "2.0"
+            id = 43
+            method = "tools/call"
+            params = @{
+              name = "nextai.get_architectural_workspace_project"
+              arguments = @{ project_id = "runtime-smoke-project" }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $workspaceGetCall
+
+          $workspaceListCall = @{
+            jsonrpc = "2.0"
+            id = 44
+            method = "tools/call"
+            params = @{
+              name = "nextai.list_architectural_workspace_projects"
+              arguments = @{}
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $workspaceListCall
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 41) { throw "MCP stdio returned $($responses.Count) responses; expected 41 (notification has no response)." }
+          if ($responses.Count -ne 44) { throw "MCP stdio returned $($responses.Count) responses; expected 44 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -981,6 +1015,39 @@ jobs:
               ($nurbsValidation | ConvertTo-Json -Depth 50 -Compress))
           }
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2=$($nurbsArea[0].area_m2)"
+          $publishResponse = $responses | Where-Object { $_.id -eq 42 } | Select-Object -First 1
+          if ($null -eq $publishResponse -or $publishResponse.result.isError -eq $true) {
+            throw "The Next3D architectural workspace publish call failed."
+          }
+          $published = $publishResponse.result.structuredContent
+          $sceneCounts = $published.scene_index.object_counts
+          if ($published.status -ne "workspace_architectural_model_published" -or
+              $published.workspace -ne "Next3D_internal_architectural_workspace" -or
+              $published.revision -ne 1 -or
+              $published.native_application_commands_used -ne $false -or
+              $published.native_host_execution_status -ne "NOT_EXECUTED" -or
+              $sceneCounts.building_count -ne 1 -or
+              $sceneCounts.level_count -ne 1 -or
+              $sceneCounts.space_count -ne 1 -or
+              $sceneCounts.wall_count -ne 1 -or
+              $sceneCounts.opening_count -ne 1) {
+            throw ("Next3D workspace publish did not persist the expected semantic scene: " +
+              ($published | ConvertTo-Json -Depth 50 -Compress))
+          }
+          $getResponse = $responses | Where-Object { $_.id -eq 43 } | Select-Object -First 1
+          $loaded = $getResponse.result.structuredContent
+          if ($null -eq $getResponse -or $loaded.model.project.id -ne "runtime-smoke-project" -or
+              $loaded.manifest.current_revision -ne 1 -or
+              $loaded.scene_index.object_counts.space_count -ne 1) {
+            throw ("Next3D workspace read-back failed: " + ($loaded | ConvertTo-Json -Depth 50 -Compress))
+          }
+          $listResponse = $responses | Where-Object { $_.id -eq 44 } | Select-Object -First 1
+          if ($null -eq $listResponse -or
+              $listResponse.result.structuredContent.project_count -lt 1) {
+            throw "Next3D workspace project listing failed."
+          }
+          Write-Host "NEXT3D_ARCHITECTURAL_WORKSPACE_PUBLISH=PASS"
+          Write-Host "NEXT3D_ARCHITECTURAL_WORKSPACE_READBACK=PASS"
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_MCP_RUNTIME=PASS"
 
           # External reasoning clients retrieve the same versioned Next3D playbook
