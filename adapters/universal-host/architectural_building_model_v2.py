@@ -1,0 +1,720 @@
+"""Validation for NextAI's additive semantic architectural building model v2.
+
+The v2 contract keeps v1 intact while introducing polygon/multipolygon and
+curve-chain boundaries, coordinate-frame transforms, semantic spaces, walls,
+hosted openings and multi-building site geometry. This validates geometry and
+internal relationships only; it does not certify codes or host capabilities.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any, Mapping, Sequence
+
+
+SCHEMA_VERSION = "nextai.architectural-building-model.v2"
+_EPS = 1e-8
+_MAX_POINTS_PER_RING = 20000
+_MAX_SEGMENTS_PER_CURVE = 10000
+
+
+class ArchitecturalBuildingModelError(ValueError):
+    """Raised when v2 architectural geometry or semantic relationships are invalid."""
+
+
+def _number(value: Any, field: str, *, positive: bool = False,
+            minimum: float | None = None, maximum: float | None = None) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ArchitecturalBuildingModelError(f"{field} must be numeric.")
+    result = float(value)
+    if not math.isfinite(result):
+        raise ArchitecturalBuildingModelError(f"{field} must be finite.")
+    if positive and result <= 0:
+        raise ArchitecturalBuildingModelError(f"{field} must be positive.")
+    if minimum is not None and result < minimum - _EPS:
+        raise ArchitecturalBuildingModelError(f"{field} must be at least {minimum:g}.")
+    if maximum is not None and result > maximum + _EPS:
+        raise ArchitecturalBuildingModelError(f"{field} must not exceed {maximum:g}.")
+    return result
+
+
+def _point2(value: Any, field: str) -> tuple[float, float]:
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        raise ArchitecturalBuildingModelError(f"{field} must be a 2D point.")
+    return (_number(value[0], field + "[0]"), _number(value[1], field + "[1]"))
+
+
+def _dist(a: tuple[float, float], b: tuple[float, float]) -> float:
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
+def _lerp(a: tuple[float, float], b: tuple[float, float], t: float) -> tuple[float, float]:
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+
+def _point_line_distance(p, a, b) -> float:
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length2 = dx * dx + dy * dy
+    if length2 <= _EPS:
+        return _dist(p, a)
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2))
+    projection = (a[0] + t * dx, a[1] + t * dy)
+    return _dist(p, projection)
+
+
+def _flatten_bezier(control_points, tolerance: float) -> list[tuple[float, float]]:
+    output = [control_points[0]]
+
+    def recurse(p0, p1, p2, p3, depth: int) -> None:
+        flatness = max(_point_line_distance(p1, p0, p3),
+                       _point_line_distance(p2, p0, p3))
+        if flatness <= tolerance or depth >= 22:
+            output.append(p3)
+            return
+        p01, p12, p23 = _lerp(p0, p1, 0.5), _lerp(p1, p2, 0.5), _lerp(p2, p3, 0.5)
+        p012, p123 = _lerp(p01, p12, 0.5), _lerp(p12, p23, 0.5)
+        mid = _lerp(p012, p123, 0.5)
+        recurse(p0, p01, p012, mid, depth + 1)
+        recurse(mid, p123, p23, p3, depth + 1)
+
+    recurse(*control_points, 0)
+    return output
+
+
+def _segment_points(segment: Mapping[str, Any], tolerance: float, field: str) -> list[tuple[float, float]]:
+    kind = segment.get("kind")
+    if kind == "line":
+        start = _point2(segment.get("start_mm"), field + ".start_mm")
+        end = _point2(segment.get("end_mm"), field + ".end_mm")
+        if _dist(start, end) <= _EPS:
+            raise ArchitecturalBuildingModelError(f"{field} is a zero-length line.")
+        return [start, end]
+    if kind == "arc":
+        center = _point2(segment.get("center_mm"), field + ".center_mm")
+        radius = _number(segment.get("radius_mm"), field + ".radius_mm", positive=True)
+        start_deg = _number(segment.get("start_angle_degrees"), field + ".start_angle_degrees")
+        sweep_deg = _number(segment.get("sweep_angle_degrees"), field + ".sweep_angle_degrees")
+        if abs(sweep_deg) <= _EPS or abs(sweep_deg) > 360 + _EPS:
+            raise ArchitecturalBuildingModelError(f"{field}.sweep_angle_degrees must be non-zero and at most 360 degrees.")
+        if tolerance >= 2 * radius:
+            max_step = math.pi
+        else:
+            max_step = 2.0 * math.acos(max(-1.0, min(1.0, 1.0 - tolerance / radius)))
+        if max_step <= _EPS:
+            max_step = math.radians(0.25)
+        count = max(1, int(math.ceil(math.radians(abs(sweep_deg)) / max_step)))
+        if count > _MAX_POINTS_PER_RING:
+            raise ArchitecturalBuildingModelError(f"{field} arc needs too many samples for the declared tolerance.")
+        start = math.radians(start_deg)
+        sweep = math.radians(sweep_deg)
+        return [
+            (center[0] + radius * math.cos(start + sweep * i / count),
+             center[1] + radius * math.sin(start + sweep * i / count))
+            for i in range(count + 1)
+        ]
+    if kind == "cubic_bezier":
+        raw = segment.get("control_points_mm")
+        if not isinstance(raw, list) or len(raw) != 4:
+            raise ArchitecturalBuildingModelError(f"{field}.control_points_mm must contain four points.")
+        controls = [_point2(point, f"{field}.control_points_mm[{i}]") for i, point in enumerate(raw)]
+        return _flatten_bezier(controls, tolerance)
+    raise ArchitecturalBuildingModelError(f"{field}.kind '{kind}' is not supported by the v2 geometry validator.")
+
+
+def _flatten_ring(ring: Mapping[str, Any], tolerance: float, field: str) -> list[tuple[float, float]]:
+    if not isinstance(ring, Mapping):
+        raise ArchitecturalBuildingModelError(f"{field} must be an object.")
+    kind = ring.get("kind")
+    if kind == "linear":
+        raw = ring.get("points")
+        if not isinstance(raw, list) or len(raw) < 3:
+            raise ArchitecturalBuildingModelError(f"{field}.points must contain at least three points.")
+        points = [_point2(point, f"{field}.points[{i}]") for i, point in enumerate(raw)]
+        if _dist(points[0], points[-1]) <= tolerance:
+            points[-1] = points[0]
+        else:
+            points.append(points[0])
+    elif kind == "curve_chain":
+        segments = ring.get("segments")
+        if not isinstance(segments, list) or not segments or len(segments) > _MAX_SEGMENTS_PER_CURVE:
+            raise ArchitecturalBuildingModelError(f"{field}.segments must contain 1 to {_MAX_SEGMENTS_PER_CURVE} segments.")
+        points: list[tuple[float, float]] = []
+        previous_end = None
+        for index, segment in enumerate(segments):
+            if not isinstance(segment, Mapping):
+                raise ArchitecturalBuildingModelError(f"{field}.segments[{index}] must be an object.")
+            samples = _segment_points(segment, tolerance, f"{field}.segments[{index}]")
+            if previous_end is not None and _dist(previous_end, samples[0]) > tolerance:
+                raise ArchitecturalBuildingModelError(
+                    f"{field}.segments[{index}] is disconnected from the preceding curve segment."
+                )
+            if points:
+                points.extend(samples[1:])
+            else:
+                points.extend(samples)
+            previous_end = samples[-1]
+            if len(points) > _MAX_POINTS_PER_RING:
+                raise ArchitecturalBuildingModelError(f"{field} exceeds the maximum flattened point count.")
+        if _dist(points[0], points[-1]) > tolerance:
+            raise ArchitecturalBuildingModelError(f"{field} curve chain is not closed.")
+        points[-1] = points[0]
+    else:
+        raise ArchitecturalBuildingModelError(f"{field}.kind must be linear or curve_chain.")
+    if len(points) < 4:
+        raise ArchitecturalBuildingModelError(f"{field} must contain at least three distinct boundary vertices.")
+    if len(points) > _MAX_POINTS_PER_RING + 1:
+        raise ArchitecturalBuildingModelError(f"{field} exceeds the maximum flattened point count.")
+    if any(_dist(points[i], points[i + 1]) <= _EPS for i in range(len(points) - 1)):
+        raise ArchitecturalBuildingModelError(f"{field} contains a zero-length edge.")
+    _ensure_simple_ring(points, tolerance, field)
+    if abs(_signed_area(points)) <= tolerance * tolerance:
+        raise ArchitecturalBuildingModelError(f"{field} has zero or unresolved area at the declared tolerance.")
+    return points
+
+
+def _signed_area(ring: Sequence[tuple[float, float]]) -> float:
+    return 0.5 * sum(
+        ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1]
+        for i in range(len(ring) - 1)
+    )
+
+
+def _orientation(a, b, c) -> float:
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def _on_segment(p, a, b, tolerance: float = 1e-7) -> bool:
+    return (
+        min(a[0], b[0]) - tolerance <= p[0] <= max(a[0], b[0]) + tolerance
+        and min(a[1], b[1]) - tolerance <= p[1] <= max(a[1], b[1]) + tolerance
+        and abs(_orientation(a, b, p)) <= tolerance * max(1.0, _dist(a, b))
+    )
+
+
+def _segments_intersect(a, b, c, d, tolerance: float = 1e-7) -> bool:
+    o1, o2 = _orientation(a, b, c), _orientation(a, b, d)
+    o3, o4 = _orientation(c, d, a), _orientation(c, d, b)
+    if ((o1 > tolerance and o2 < -tolerance) or (o1 < -tolerance and o2 > tolerance)) and (
+        (o3 > tolerance and o4 < -tolerance) or (o3 < -tolerance and o4 > tolerance)
+    ):
+        return True
+    return any((
+        abs(o1) <= tolerance and _on_segment(c, a, b, tolerance),
+        abs(o2) <= tolerance and _on_segment(d, a, b, tolerance),
+        abs(o3) <= tolerance and _on_segment(a, c, d, tolerance),
+        abs(o4) <= tolerance and _on_segment(b, c, d, tolerance),
+    ))
+
+
+def _ensure_simple_ring(points, tolerance: float, field: str) -> None:
+    segments = []
+    for index in range(len(points) - 1):
+        a, b = points[index], points[index + 1]
+        segments.append((min(a[0], b[0]), max(a[0], b[0]),
+                         min(a[1], b[1]), max(a[1], b[1]), index, a, b))
+    segments.sort(key=lambda item: item[0])
+    count = len(segments)
+    for i, current in enumerate(segments):
+        min_x, max_x, min_y, max_y, index, a, b = current
+        j = i + 1
+        while j < count and segments[j][0] <= max_x + tolerance:
+            other = segments[j]
+            other_index = other[4]
+            adjacent = (
+                abs(index - other_index) <= 1
+                or {index, other_index} == {0, count - 1}
+            )
+            if not adjacent and not (
+                other[2] > max_y + tolerance or other[3] < min_y - tolerance
+            ):
+                if _segments_intersect(a, b, other[5], other[6], tolerance):
+                    raise ArchitecturalBuildingModelError(
+                        f"{field} self-intersects between boundary segments {index} and {other_index}."
+                    )
+            j += 1
+
+
+def _point_location(point, ring, tolerance: float = 1e-7) -> int:
+    """Return 1 inside, 0 on boundary, -1 outside."""
+    x, y = point
+    inside = False
+    for i in range(len(ring) - 1):
+        a, b = ring[i], ring[i + 1]
+        if _on_segment(point, a, b, tolerance):
+            return 0
+        if (a[1] > y) != (b[1] > y):
+            x_cross = (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]
+            if x < x_cross:
+                inside = not inside
+    return 1 if inside else -1
+
+
+def _rings_intersect(a, b, tolerance: float = 1e-7) -> bool:
+    for i in range(len(a) - 1):
+        aminx, amaxx = sorted((a[i][0], a[i + 1][0]))
+        aminy, amaxy = sorted((a[i][1], a[i + 1][1]))
+        for j in range(len(b) - 1):
+            bminx, bmaxx = sorted((b[j][0], b[j + 1][0]))
+            bminy, bmaxy = sorted((b[j][1], b[j + 1][1]))
+            if amaxx < bminx - tolerance or bmaxx < aminx - tolerance:
+                continue
+            if amaxy < bminy - tolerance or bmaxy < aminy - tolerance:
+                continue
+            if _segments_intersect(a[i], a[i + 1], b[j], b[j + 1], tolerance):
+                return True
+    return False
+
+
+def _transform_point(point, matrix):
+    x, y, z = point
+    return (
+        matrix[0] * x + matrix[1] * y + matrix[2] * z + matrix[3],
+        matrix[4] * x + matrix[5] * y + matrix[6] * z + matrix[7],
+        matrix[8] * x + matrix[9] * y + matrix[10] * z + matrix[11],
+    )
+
+
+def _matrix_is_rigid(matrix, field: str) -> None:
+    if not isinstance(matrix, list) or len(matrix) != 16:
+        raise ArchitecturalBuildingModelError(f"{field} must be a 4x4 row-major transform.")
+    values = [_number(v, f"{field}[{i}]") for i, v in enumerate(matrix)]
+    if any(abs(a - b) > 1e-7 for a, b in zip(values[12:16], [0.0, 0.0, 0.0, 1.0])):
+        raise ArchitecturalBuildingModelError(f"{field} must be an affine homogeneous transform.")
+    # The 3x3 rotation basis must preserve length; scaling/shear requires a
+    # separately declared model tolerance and is intentionally blocked in v2.0.
+    columns = [(values[i], values[4 + i], values[8 + i]) for i in range(3)]
+    for i in range(3):
+        length = math.sqrt(sum(v * v for v in columns[i]))
+        if abs(length - 1.0) > 1e-6:
+            raise ArchitecturalBuildingModelError(f"{field} must not scale coordinates.")
+        for j in range(i + 1, 3):
+            dot = sum(columns[i][k] * columns[j][k] for k in range(3))
+            if abs(dot) > 1e-6:
+                raise ArchitecturalBuildingModelError(f"{field} must not shear coordinates.")
+
+
+def _frame_to_site(frame_id: str, site_frame_id: str, frames: Mapping[str, Mapping[str, Any]]):
+    chain = []
+    current = frame_id
+    seen = set()
+    while current != site_frame_id:
+        if current in seen:
+            raise ArchitecturalBuildingModelError("Coordinate-frame parent cycle detected.")
+        seen.add(current)
+        frame = frames.get(current)
+        if frame is None:
+            raise ArchitecturalBuildingModelError(f"Unknown coordinate frame '{current}'.")
+        parent = frame.get("parent_frame_id")
+        matrix = frame.get("transform_to_parent")
+        if not isinstance(parent, str) or not parent:
+            raise ArchitecturalBuildingModelError(
+                f"Coordinate frame '{current}' does not connect to site frame '{site_frame_id}'."
+            )
+        _matrix_is_rigid(matrix, f"coordinate_frame[{current}].transform_to_parent")
+        chain.append(matrix)
+        current = parent
+    return chain
+
+
+def _to_site(point, chain):
+    x, y, z = point
+    for matrix in chain:
+        x, y, z = _transform_point((x, y, z), matrix)
+    return (x, y, z)
+
+
+def _ring_area(ring) -> float:
+    return abs(_signed_area(ring))
+
+
+def _validate_geometry(value: Any, field: str, tolerance: float):
+    if not isinstance(value, Mapping):
+        raise ArchitecturalBuildingModelError(f"{field} must be a geometry object.")
+    kind = value.get("kind")
+    components = value.get("components")
+    if kind not in {"polygon", "multipolygon"}:
+        raise ArchitecturalBuildingModelError(f"{field}.kind must be polygon or multipolygon.")
+    if not isinstance(components, list) or not components:
+        raise ArchitecturalBuildingModelError(f"{field}.components must contain at least one polygon component.")
+    if kind == "polygon" and len(components) != 1:
+        raise ArchitecturalBuildingModelError(f"{field}.kind polygon must contain exactly one component.")
+    flattened = []
+    total_area = 0.0
+    for ci, component in enumerate(components):
+        cfield = f"{field}.components[{ci}]"
+        if not isinstance(component, Mapping):
+            raise ArchitecturalBuildingModelError(f"{cfield} must be an object.")
+        outer = _flatten_ring(component.get("outer_ring"), tolerance, cfield + ".outer_ring")
+        holes_raw = component.get("holes", [])
+        if not isinstance(holes_raw, list):
+            raise ArchitecturalBuildingModelError(f"{cfield}.holes must be an array.")
+        holes = []
+        for hi, hole_raw in enumerate(holes_raw):
+            hole = _flatten_ring(hole_raw, tolerance, f"{cfield}.holes[{hi}]")
+            if _rings_intersect(outer, hole, tolerance):
+                raise ArchitecturalBuildingModelError(f"{cfield}.holes[{hi}] touches or crosses its outer boundary.")
+            loc = _point_location(hole[0], outer, tolerance)
+            if loc != 1:
+                raise ArchitecturalBuildingModelError(f"{cfield}.holes[{hi}] is not strictly inside the outer boundary.")
+            if any(_point_location(hole[0], previous, tolerance) >= 0 for previous in holes):
+                raise ArchitecturalBuildingModelError(f"{cfield}.holes[{hi}] overlaps or nests within another hole.")
+            holes.append(hole)
+        area = _ring_area(outer) - sum(_ring_area(hole) for hole in holes)
+        if area <= tolerance * tolerance:
+            raise ArchitecturalBuildingModelError(f"{cfield} has non-positive net area.")
+        flattened.append({"outer": outer, "holes": holes, "area_mm2": area})
+        total_area += area
+    for i, current in enumerate(flattened):
+        for j in range(i + 1, len(flattened)):
+            other = flattened[j]
+            if _rings_intersect(current["outer"], other["outer"], tolerance):
+                raise ArchitecturalBuildingModelError(f"{field} contains overlapping/touching polygon components.")
+            if _point_location(current["outer"][0], other["outer"], tolerance) >= 0 or \
+               _point_location(other["outer"][0], current["outer"], tolerance) >= 0:
+                raise ArchitecturalBuildingModelError(f"{field} contains nested/overlapping polygon components.")
+    return flattened, total_area
+
+
+def _geometry_to_site(components, transform_chain):
+    converted = []
+    for component in components:
+        def cvt(ring):
+            return [_to_site((p[0], p[1], 0.0), transform_chain)[:2] for p in ring]
+        outer = cvt(component["outer"])
+        holes = [cvt(hole) for hole in component["holes"]]
+        converted.append({"outer": outer, "holes": holes, "area_mm2": _ring_area(outer) - sum(_ring_area(h) for h in holes)})
+    return converted
+
+
+def _geometry_contains(outer_components, inner_components, tolerance: float, field: str) -> None:
+    for component_index, inner in enumerate(inner_components):
+        contained = False
+        for outer in outer_components:
+            vertices_inside = all(_point_location(point, outer["outer"], tolerance) >= 0 for point in inner["outer"][:-1])
+            no_cross = not _rings_intersect(inner["outer"], outer["outer"], tolerance)
+            inner_not_in_hole = all(
+                all(_point_location(point, hole, tolerance) == -1 for hole in outer["holes"])
+                for point in inner["outer"][:-1]
+            )
+            if vertices_inside and no_cross and inner_not_in_hole:
+                contained = True
+                break
+        if not contained:
+            raise ArchitecturalBuildingModelError(
+                f"{field} polygon component {component_index} is not contained in its parent geometry."
+            )
+
+
+def _components_overlap(a_components, b_components, tolerance: float) -> bool:
+    for a in a_components:
+        for b in b_components:
+            if _rings_intersect(a["outer"], b["outer"], tolerance):
+                # Shared edges do not represent area overlap, but proper crossings do.
+                intersections = 0
+                for i in range(len(a["outer"]) - 1):
+                    for j in range(len(b["outer"]) - 1):
+                        if _segments_intersect(a["outer"][i], a["outer"][i + 1], b["outer"][j], b["outer"][j + 1], tolerance):
+                            # Exact shared segment endpoints/edge contact are tolerated.
+                            if _dist(a["outer"][i], b["outer"][j]) > tolerance and \
+                               _dist(a["outer"][i], b["outer"][j + 1]) > tolerance and \
+                               _dist(a["outer"][i + 1], b["outer"][j]) > tolerance and \
+                               _dist(a["outer"][i + 1], b["outer"][j + 1]) > tolerance:
+                                intersections += 1
+                if intersections:
+                    return True
+            if _point_location(a["outer"][0], b["outer"], tolerance) == 1 and \
+               all(_point_location(a["outer"][0], hole, tolerance) == -1 for hole in b["holes"]):
+                return True
+            if _point_location(b["outer"][0], a["outer"], tolerance) == 1 and \
+               all(_point_location(b["outer"][0], hole, tolerance) == -1 for hole in a["holes"]):
+                return True
+    return False
+
+
+def _flatten_path(path: Any, tolerance: float, field: str) -> list[tuple[float, float]]:
+    if not isinstance(path, Mapping) or not isinstance(path.get("segments"), list):
+        raise ArchitecturalBuildingModelError(f"{field} must be a curvePath with segments.")
+    segments = path["segments"]
+    if not segments or len(segments) > _MAX_SEGMENTS_PER_CURVE:
+        raise ArchitecturalBuildingModelError(f"{field}.segments is empty or exceeds the supported count.")
+    points = []
+    previous = None
+    for index, segment in enumerate(segments):
+        samples = _segment_points(segment, tolerance, f"{field}.segments[{index}]")
+        if previous is not None and _dist(previous, samples[0]) > tolerance:
+            raise ArchitecturalBuildingModelError(f"{field}.segments[{index}] is disconnected from the previous segment.")
+        points.extend(samples if not points else samples[1:])
+        previous = samples[-1]
+        if len(points) > _MAX_POINTS_PER_RING:
+            raise ArchitecturalBuildingModelError(f"{field} exceeds the flattened point limit.")
+    if path.get("closed") is True:
+        if _dist(points[0], points[-1]) > tolerance:
+            raise ArchitecturalBuildingModelError(f"{field} is marked closed but its endpoints do not meet.")
+        points[-1] = points[0]
+        _ensure_simple_ring(points, tolerance, field)
+    elif _dist(points[0], points[-1]) <= tolerance:
+        raise ArchitecturalBuildingModelError(f"{field} is marked open but its endpoints coincide.")
+    return points
+
+
+def _path_length(points) -> float:
+    return sum(_dist(points[i], points[i + 1]) for i in range(len(points) - 1))
+
+
+def _unique_id(value: Any, field: str, ids: set[str]) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ArchitecturalBuildingModelError(f"{field} must be a non-empty stable ID.")
+    identifier = value.strip()
+    if identifier in ids:
+        raise ArchitecturalBuildingModelError(f"Duplicate architectural object ID: {identifier}.")
+    ids.add(identifier)
+    return identifier
+
+
+def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate a v2 semantic building model; this is not code or host acceptance."""
+    if not isinstance(spec, Mapping) or spec.get("schema_version") != SCHEMA_VERSION:
+        raise ArchitecturalBuildingModelError(f"schema_version must be {SCHEMA_VERSION}.")
+    if spec.get("units") != "mm":
+        raise ArchitecturalBuildingModelError("v2 geometry must use millimetres.")
+    if spec.get("mutation_permitted") is not False:
+        raise ArchitecturalBuildingModelError("Architectural design intent never authorises native mutation.")
+    tolerance = _number(spec.get("geometry_tolerance_mm"), "geometry_tolerance_mm", positive=True)
+    project = spec.get("project")
+    if not isinstance(project, Mapping) or not str(project.get("id", "")).strip():
+        raise ArchitecturalBuildingModelError("project identity is required.")
+    site = spec.get("site")
+    if not isinstance(site, Mapping):
+        raise ArchitecturalBuildingModelError("site is required.")
+    site_id = _unique_id(site.get("id"), "site.id", set())
+    frame_items = spec.get("coordinate_frames")
+    if not isinstance(frame_items, list) or not frame_items:
+        raise ArchitecturalBuildingModelError("coordinate_frames must contain a site frame.")
+    frames: dict[str, Mapping[str, Any]] = {}
+    frame_ids: set[str] = set()
+    for index, frame in enumerate(frame_items):
+        if not isinstance(frame, Mapping):
+            raise ArchitecturalBuildingModelError(f"coordinate_frames[{index}] must be an object.")
+        identifier = _unique_id(frame.get("id"), f"coordinate_frames[{index}].id", frame_ids)
+        frames[identifier] = frame
+    site_frame_id = str(site.get("coordinate_frame_id", "")).strip()
+    if site_frame_id not in frames:
+        raise ArchitecturalBuildingModelError("site.coordinate_frame_id must reference a declared coordinate frame.")
+    site_frame = frames[site_frame_id]
+    if site_frame.get("parent_frame_id") not in (None, ""):
+        raise ArchitecturalBuildingModelError("The site coordinate frame must be a root frame.")
+    if site_frame.get("transform_to_parent") is not None:
+        raise ArchitecturalBuildingModelError("The site root coordinate frame cannot have a parent transform.")
+
+    frame_chains = {
+        identifier: _frame_to_site(identifier, site_frame_id, frames)
+        for identifier in frames
+    }
+    for frame_id in frames:
+        if frame_id == site_frame_id:
+            continue
+        current = frame_id
+        seen = set()
+        while current != site_frame_id:
+            frame = frames.get(current)
+            if frame is None or current in seen:
+                raise ArchitecturalBuildingModelError(f"Coordinate frame '{frame_id}' does not resolve to the site frame.")
+            seen.add(current)
+            current = str(frame.get("parent_frame_id", ""))
+
+    site_geometry_local, _ = _validate_geometry(site.get("boundary"), "site.boundary", tolerance)
+    site_chain = frame_chains[site_frame_id]
+    site_geometry = _geometry_to_site(site_geometry_local, site_chain)
+
+    ids = {site_id}
+    building_ids: set[str] = set()
+    building_summaries = []
+    buildings = spec.get("buildings")
+    if not isinstance(buildings, list) or not buildings:
+        raise ArchitecturalBuildingModelError("At least one building is required.")
+    for bi, building in enumerate(buildings):
+        bfield = f"buildings[{bi}]"
+        if not isinstance(building, Mapping):
+            raise ArchitecturalBuildingModelError(f"{bfield} must be an object.")
+        building_id = _unique_id(building.get("id"), bfield + ".id", ids)
+        building_ids.add(building_id)
+        if building.get("site_id") != site_id:
+            raise ArchitecturalBuildingModelError(f"{bfield}.site_id must reference the declared site.")
+        building_frame = str(building.get("coordinate_frame_id", "")).strip()
+        if building_frame not in frames:
+            raise ArchitecturalBuildingModelError(f"{bfield}.coordinate_frame_id is unknown.")
+        footprint_local, _ = _validate_geometry(building.get("footprint"), bfield + ".footprint", tolerance)
+        footprint_site = _geometry_to_site(footprint_local, frame_chains[building_frame])
+        _geometry_contains(site_geometry, footprint_site, tolerance, bfield + ".footprint")
+        levels = building.get("levels")
+        if not isinstance(levels, list) or not levels:
+            raise ArchitecturalBuildingModelError(f"{bfield}.levels must contain at least one level.")
+        level_lookup: dict[str, Mapping[str, Any]] = {}
+        level_geometry_site = {}
+        for li, level in enumerate(levels):
+            lfield = f"{bfield}.levels[{li}]"
+            if not isinstance(level, Mapping):
+                raise ArchitecturalBuildingModelError(f"{lfield} must be an object.")
+            level_id = _unique_id(level.get("id"), lfield + ".id", ids)
+            if level_id in level_lookup:
+                raise ArchitecturalBuildingModelError(f"{bfield} level ID is duplicated.")
+            level_lookup[level_id] = level
+            level_frame = str(level.get("coordinate_frame_id", "")).strip()
+            if level_frame not in frames:
+                raise ArchitecturalBuildingModelError(f"{lfield}.coordinate_frame_id is unknown.")
+            plate_local, _ = _validate_geometry(level.get("floor_plate"), lfield + ".floor_plate", tolerance)
+            plate_site = _geometry_to_site(plate_local, frame_chains[level_frame])
+            _geometry_contains(footprint_site, plate_site, tolerance, lfield + ".floor_plate")
+            level_geometry_site[level_id] = plate_site
+        # Validate each level's spaces, walls, openings, voids and vertical routes.
+        for li, level in enumerate(levels):
+            lfield = f"{bfield}.levels[{li}]"
+            level_id = str(level.get("id"))
+            level_frame = str(level.get("coordinate_frame_id"))
+            chain = frame_chains[level_frame]
+            plate_site = level_geometry_site[level_id]
+            spaces = level.get("spaces", [])
+            walls = level.get("walls", [])
+            openings = level.get("openings", [])
+            voids = level.get("voids", [])
+            routes = level.get("vertical_routes", [])
+            for key, values in (("spaces", spaces), ("walls", walls), ("openings", openings), ("voids", voids), ("vertical_routes", routes)):
+                if not isinstance(values, list):
+                    raise ArchitecturalBuildingModelError(f"{lfield}.{key} must be an array.")
+            space_lookup = {}
+            space_geometry_site = {}
+            for si, space in enumerate(spaces):
+                sfield = f"{lfield}.spaces[{si}]"
+                if not isinstance(space, Mapping):
+                    raise ArchitecturalBuildingModelError(f"{sfield} must be an object.")
+                space_id = _unique_id(space.get("id"), sfield + ".id", ids)
+                geom_local, area_local = _validate_geometry(space.get("geometry"), sfield + ".geometry", tolerance)
+                geom_site = _geometry_to_site(geom_local, chain)
+                _geometry_contains(plate_site, geom_site, tolerance, sfield + ".geometry")
+                area_site = sum(component["area_mm2"] for component in geom_site) / 1_000_000.0
+                minimum = space.get("minimum_area_m2")
+                maximum = space.get("maximum_area_m2")
+                target = space.get("target_area_m2")
+                if minimum is not None and area_site + 1e-7 < _number(minimum, sfield + ".minimum_area_m2", positive=True):
+                    raise ArchitecturalBuildingModelError(f"{sfield} is below its minimum area.")
+                if maximum is not None and area_site - 1e-7 > _number(maximum, sfield + ".maximum_area_m2", positive=True):
+                    raise ArchitecturalBuildingModelError(f"{sfield} exceeds its maximum area.")
+                if target is not None:
+                    target_value = _number(target, sfield + ".target_area_m2", positive=True)
+                    if abs(area_site - target_value) > max(0.05, target_value * 0.05):
+                        raise ArchitecturalBuildingModelError(f"{sfield} is outside its target area tolerance.")
+                space_lookup[space_id] = space
+                space_geometry_site[space_id] = geom_site
+                for other_id, other_geom in space_geometry_site.items():
+                    if other_id == space_id:
+                        continue
+                    if _components_overlap(geom_site, other_geom, tolerance):
+                        raise ArchitecturalBuildingModelError(
+                            f"Spaces '{other_id}' and '{space_id}' overlap on level '{level_id}'."
+                        )
+            space_ids = set(space_lookup)
+            wall_lookup = {}
+            wall_paths_site = {}
+            for wi, wall in enumerate(walls):
+                wfield = f"{lfield}.walls[{wi}]"
+                if not isinstance(wall, Mapping):
+                    raise ArchitecturalBuildingModelError(f"{wfield} must be an object.")
+                wall_id = _unique_id(wall.get("id"), wfield + ".id", ids)
+                local_path = _flatten_path(wall.get("geometry"), tolerance, wfield + ".geometry")
+                site_path3 = [_to_site((point[0], point[1], 0.0), chain) for point in local_path]
+                site_path = [(point[0], point[1]) for point in site_path3]
+                if wall.get("closed") is True and _dist(site_path[0], site_path[-1]) > tolerance:
+                    raise ArchitecturalBuildingModelError(f"{wfield} is declared closed but does not close.")
+                host_spaces = wall.get("host_space_ids", [])
+                if not isinstance(host_spaces, list) or not set(host_spaces).issubset(space_ids):
+                    raise ArchitecturalBuildingModelError(f"{wfield}.host_space_ids references an unknown level space.")
+                wall_lookup[wall_id] = wall
+                wall_paths_site[wall_id] = site_path
+            for si, space in enumerate(spaces):
+                for wall_id in space.get("boundary_wall_ids", []):
+                    if wall_id not in wall_lookup:
+                        raise ArchitecturalBuildingModelError(
+                            f"{lfield}.spaces[{si}] references unknown boundary wall '{wall_id}'."
+                        )
+                for neighbour in space.get("adjacent_to", []):
+                    if neighbour not in space_ids:
+                        raise ArchitecturalBuildingModelError(
+                            f"{lfield}.spaces[{si}] has unknown adjacency target '{neighbour}'."
+                        )
+                for neighbour in space.get("separated_from", []):
+                    if neighbour not in space_ids:
+                        raise ArchitecturalBuildingModelError(
+                            f"{lfield}.spaces[{si}] has unknown separation target '{neighbour}'."
+                        )
+            for oi, opening in enumerate(openings):
+                ofield = f"{lfield}.openings[{oi}]"
+                if not isinstance(opening, Mapping):
+                    raise ArchitecturalBuildingModelError(f"{ofield} must be an object.")
+                opening_id = _unique_id(opening.get("id"), ofield + ".id", ids)
+                host = str(opening.get("host_wall_id", "")).strip()
+                if host not in wall_paths_site:
+                    raise ArchitecturalBuildingModelError(f"{ofield}.host_wall_id does not resolve to a wall on the same level.")
+                station = _number(opening.get("station_mm"), ofield + ".station_mm", minimum=0)
+                width = _number(opening.get("width_mm"), ofield + ".width_mm", positive=True)
+                if station + width > _path_length(wall_paths_site[host]) + tolerance:
+                    raise ArchitecturalBuildingModelError(f"{ofield} extends beyond its host wall path.")
+                _number(opening.get("height_mm"), ofield + ".height_mm", positive=True)
+                if opening.get("kind") == "window":
+                    sill = _number(opening.get("sill_height_mm", 0), ofield + ".sill_height_mm", minimum=0)
+                    if sill + float(opening["height_mm"]) > float(wall_lookup[host]["height_mm"]) + tolerance:
+                        raise ArchitecturalBuildingModelError(f"{ofield} exceeds its host wall height.")
+                ids.add(opening_id)
+            void_geometry_site = {}
+            for vi, void in enumerate(voids):
+                vfield = f"{lfield}.voids[{vi}]"
+                if not isinstance(void, Mapping):
+                    raise ArchitecturalBuildingModelError(f"{vfield} must be an object.")
+                void_id = _unique_id(void.get("id"), vfield + ".id", ids)
+                geometry_local, _ = _validate_geometry(void.get("geometry"), vfield + ".geometry", tolerance)
+                geometry_site = _geometry_to_site(geometry_local, chain)
+                _geometry_contains(plate_site, geometry_site, tolerance, vfield + ".geometry")
+                if _components_overlap(geometry_site, list(space_geometry_site.values()), tolerance):
+                    raise ArchitecturalBuildingModelError(f"{vfield} overlaps an occupied room/space.")
+                void_geometry_site[void_id] = geometry_site
+            route_ids = set()
+            for ri, route in enumerate(routes):
+                rfield = f"{lfield}.vertical_routes[{ri}]"
+                if not isinstance(route, Mapping):
+                    raise ArchitecturalBuildingModelError(f"{rfield} must be an object.")
+                route_id = _unique_id(route.get("id"), rfield + ".id", ids)
+                route_ids.add(route_id)
+                if route.get("lower_level_id") not in level_lookup or route.get("upper_level_id") not in level_lookup:
+                    raise ArchitecturalBuildingModelError(f"{rfield} must reference two levels in its building.")
+                lower = level_lookup[route["lower_level_id"]]
+                upper = level_lookup[route["upper_level_id"]]
+                if float(lower["elevation_mm"]) >= float(upper["elevation_mm"]):
+                    raise ArchitecturalBuildingModelError(f"{rfield} lower level must be below upper level.")
+                if route.get("stairwell_void_id") is not None and route["stairwell_void_id"] not in void_geometry_site:
+                    raise ArchitecturalBuildingModelError(f"{rfield}.stairwell_void_id does not resolve to a same-level void.")
+                _number(route.get("clear_width_mm"), rfield + ".clear_width_mm", positive=True)
+        building_summaries.append({
+            "building_id": building_id,
+            "level_count": len(levels),
+            "coordinate_frame_id": building_frame,
+        })
+    uncertainty = spec.get("uncertainty_register")
+    if not isinstance(uncertainty, list):
+        raise ArchitecturalBuildingModelError("uncertainty_register must be an array.")
+    unknowns = [item for item in uncertainty if isinstance(item, Mapping) and item.get("status") in {"unknown", "assumed"}]
+    disposition = spec.get("planning_disposition")
+    if unknowns and disposition != "requires_clarification":
+        raise ArchitecturalBuildingModelError("Unknown/assumed inputs require clarification before design proposal.")
+    if not unknowns and disposition != "actions_proposed":
+        raise ArchitecturalBuildingModelError("requires_clarification needs unknown/assumed uncertainty items.")
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "units": "mm",
+        "project_id": str(project["id"]),
+        "site_id": site_id,
+        "building_count": len(building_summaries),
+        "buildings": building_summaries,
+        "geometry_tolerance_mm": tolerance,
+        "planning_disposition": disposition,
+        "mutation_permitted": False,
+        "native_execution_status": "NOT_EXECUTED",
+        "code_compliance_status": "NOT_ASSESSED",
+    }
