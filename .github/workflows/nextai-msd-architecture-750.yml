@@ -208,6 +208,10 @@ jobs:
           python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check scipy==1.17.1
 
+      - name: Test original-resolution validation threshold calibration
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_architecture_perception_calibration.py" -v
+
       - name: Train six-class architecture perception model and evaluate held-out buildings
         run: |
           python -m py_compile \
