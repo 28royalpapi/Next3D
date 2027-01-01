@@ -892,12 +892,13 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
     add((width, depth), (0, depth), "exterior")
     add((0, depth), (0, 0), "exterior")
 
-    # Interior partitions represent intentional physical walls, not automatic
-    # closed boxes around every room rectangle. Without an explicit wall_sides
-    # schedule, derive only actual shared room boundaries. When the model supplies
-    # wall_sides, honour those requested sides (plus any side hosting an opening).
+    # Interior partitions are not automatic closed boxes around room rectangles.
+    # If both adjacent rooms omit wall_sides, keep their genuine shared boundary as
+    # a partition. Once either room provides an explicit wall_sides list, the
+    # shared boundary is built only when at least one room requests that side.
+    # Unshared interior edges are built only when explicitly requested. Doors and
+    # windows always require their host wall, even when wall_sides omits it.
     rooms = plan["rooms"]
-    explicit_wall_schedule = any(room.get("wall_sides") is not None for room in rooms)
     requested_wall_sides: dict[str, set[str]] = {
         room["id"]: set(room.get("wall_sides") or []) for room in rooms
     }
@@ -919,42 +920,64 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
             return (x + w, y + d), (x, y + d)
         return (x, y + d), (x, y)
 
-    if explicit_wall_schedule:
-        for room in rooms:
-            rect = room["rect"]
+    def add_internal_edge(room: Mapping[str, Any], side: str) -> None:
+        a, b = edge_for(room, side)
+        on_perimeter = (
+            (abs(a[1]) < 1e-6 and abs(b[1]) < 1e-6)
+            or (abs(a[0] - width) < 1e-6 and abs(b[0] - width) < 1e-6)
+            or (abs(a[1] - depth) < 1e-6 and abs(b[1] - depth) < 1e-6)
+            or (abs(a[0]) < 1e-6 and abs(b[0]) < 1e-6)
+        )
+        if not on_perimeter:
+            add(a, b, "partition")
+
+    # Explicit room wall sides may also define a wall where no neighbouring
+    # named space is present (for example, a room facing an unprogrammed lobby).
+    for room in rooms:
+        if room.get("wall_sides") is not None:
             for side in sorted(requested_wall_sides[room["id"]]):
-                a, b = edge_for(room, side)
-                on_perimeter = (
-                    (abs(a[1]) < 1e-6 and abs(b[1]) < 1e-6)
-                    or (abs(a[0] - width) < 1e-6 and abs(b[0] - width) < 1e-6)
-                    or (abs(a[1] - depth) < 1e-6 and abs(b[1] - depth) < 1e-6)
-                    or (abs(a[0]) < 1e-6 and abs(b[0]) < 1e-6)
-                )
-                if not on_perimeter:
-                    add(a, b, "partition")
-    else:
-        # A partition exists only where two named spaces physically meet.
-        # Unshared room-box edges remain open instead of becoming stray walls.
-        for index, first in enumerate(rooms):
-            a = first["rect"]
-            ax0, ay0 = a["x_mm"], a["y_mm"]
-            ax1, ay1 = ax0 + a["width_mm"], ay0 + a["depth_mm"]
-            for second in rooms[index + 1:]:
-                b = second["rect"]
-                bx0, by0 = b["x_mm"], b["y_mm"]
-                bx1, by1 = bx0 + b["width_mm"], by0 + b["depth_mm"]
-                overlap_y = min(ay1, by1) - max(ay0, by0)
-                overlap_x = min(ax1, bx1) - max(ax0, bx0)
-                if overlap_y > 1.0 and (
-                    abs(ax1 - bx0) <= 1.0 or abs(bx1 - ax0) <= 1.0
-                ):
-                    x = (ax1 + bx0) / 2.0 if abs(ax1 - bx0) <= 1.0 else (bx1 + ax0) / 2.0
-                    add((x, max(ay0, by0)), (x, min(ay1, by1)), "partition")
-                elif overlap_x > 1.0 and (
-                    abs(ay1 - by0) <= 1.0 or abs(by1 - ay0) <= 1.0
-                ):
-                    y = (ay1 + by0) / 2.0 if abs(ay1 - by0) <= 1.0 else (by1 + ay0) / 2.0
-                    add((max(ax0, bx0), y), (min(ax1, bx1), y), "partition")
+                add_internal_edge(room, side)
+
+    # Derive the shared portions of adjacent spaces, not the unused remainder
+    # of a longer room edge. This removes stray free-standing wall extensions.
+    for index, first in enumerate(rooms):
+        a = first["rect"]
+        ax0, ay0 = a["x_mm"], a["y_mm"]
+        ax1, ay1 = ax0 + a["width_mm"], ay0 + a["depth_mm"]
+        for second in rooms[index + 1:]:
+            b = second["rect"]
+            bx0, by0 = b["x_mm"], b["y_mm"]
+            bx1, by1 = bx0 + b["width_mm"], by0 + b["depth_mm"]
+            overlap_y = min(ay1, by1) - max(ay0, by0)
+            overlap_x = min(ax1, bx1) - max(ax0, bx0)
+            side_pair: tuple[str, str] | None = None
+            if overlap_y > 1.0 and abs(ax1 - bx0) <= 1.0:
+                side_pair = ("east", "west")
+            elif overlap_y > 1.0 and abs(bx1 - ax0) <= 1.0:
+                side_pair = ("west", "east")
+            elif overlap_x > 1.0 and abs(ay1 - by0) <= 1.0:
+                side_pair = ("north", "south")
+            elif overlap_x > 1.0 and abs(by1 - ay0) <= 1.0:
+                side_pair = ("south", "north")
+            if side_pair is None:
+                continue
+            first_side, second_side = side_pair
+            explicit_on_either_side = (
+                first.get("wall_sides") is not None
+                or second.get("wall_sides") is not None
+            )
+            requested = (
+                first_side in requested_wall_sides[first["id"]]
+                or second_side in requested_wall_sides[second["id"]]
+            )
+            if explicit_on_either_side and not requested:
+                continue
+            if first_side in {"east", "west"}:
+                x = (ax1 + bx0) / 2.0 if first_side == "east" else (bx1 + ax0) / 2.0
+                add((x, max(ay0, by0)), (x, min(ay1, by1)), "partition")
+            else:
+                y = (ay1 + by0) / 2.0 if first_side == "north" else (by1 + ay0) / 2.0
+                add((max(ax0, bx0), y), (min(ax1, bx1), y), "partition")
 
 
     grouped: dict[tuple[str, float], list[dict[str, Any]]] = {}
