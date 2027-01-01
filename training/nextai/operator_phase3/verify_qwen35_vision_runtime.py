@@ -18,10 +18,17 @@ from PIL import Image, ImageOps
 import transformers
 from huggingface_hub import snapshot_download
 from transformers import AutoModelForImageTextToText, AutoProcessor
+from peft import PeftModel
 
 MODEL_ID = "Qwen/Qwen3.5-0.8B"
 MODEL_REVISION = "2fc06364715b967f1860aea9cf38778875588b17"
 TRANSFORMERS_REVISION = "bca8e2bce57fcb10b418a54c37b8585d35449c16"
+PHASE2_ADAPTER_SHA256 = "3c4631b2a3fc7f1b4760c17bff5717baf88db976e12816b295b6177d343f6b74"
+PHASE2_ADAPTER_CONFIG_SHA256 = "50b81cafc1ded836085dfa11bd19c9cad99ffd5263dc7fa063508e7ab58e8734"
+PHASE2_PROCESSOR_CONFIG_SHA256 = "bfbc24af59a3e73a9cd0653b8d4ae758dfaec4e3e6c15dfb1c6c8ee8d5683c85"
+PHASE2_TOKENIZER_SHA256 = "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523"
+PHASE2_TOKENIZER_CONFIG_SHA256 = "a27c2005b0a17cfdfddaa59ef7aef683100544c3602ab42f56bdd2c89e871175"
+PHASE2_CHAT_TEMPLATE_SHA256 = "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
 
 
 def sha256_file(path: Path) -> str:
@@ -35,6 +42,7 @@ def sha256_file(path: Path) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--image", required=True)
+    parser.add_argument("--adapter-dir", required=True, type=Path)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
 
@@ -57,6 +65,33 @@ def main() -> int:
     normalized_image_bytes = normalized_buffer.getvalue()
     normalized_image_hash = hashlib.sha256(normalized_image_bytes).hexdigest()
 
+    adapter_dir = args.adapter_dir.expanduser().resolve()
+    if not adapter_dir.is_dir():
+        raise FileNotFoundError(f"Phase 2 adapter directory not found: {adapter_dir}")
+    adapter_hashes = {
+        "adapter_model.safetensors": PHASE2_ADAPTER_SHA256,
+        "adapter_config.json": PHASE2_ADAPTER_CONFIG_SHA256,
+        "processor_config.json": PHASE2_PROCESSOR_CONFIG_SHA256,
+        "tokenizer.json": PHASE2_TOKENIZER_SHA256,
+        "tokenizer_config.json": PHASE2_TOKENIZER_CONFIG_SHA256,
+        "chat_template.jinja": PHASE2_CHAT_TEMPLATE_SHA256,
+    }
+    for filename, expected in adapter_hashes.items():
+        candidate = adapter_dir / filename
+        if not candidate.is_file():
+            raise FileNotFoundError(f"Required Phase 2 adapter file is missing: {filename}")
+        actual = sha256_file(candidate)
+        if actual != expected:
+            raise RuntimeError(f"Phase 2 adapter file hash mismatch for {filename}: {actual}")
+    adapter_config = json.loads((adapter_dir / "adapter_config.json").read_text(encoding="utf-8"))
+    if adapter_config.get("base_model_name_or_path") != MODEL_ID:
+        raise RuntimeError("Phase 2 adapter base model does not match pinned Qwen3.5-0.8B.")
+    if adapter_config.get("peft_type") != "LORA" or int(adapter_config.get("r", 0)) != 16:
+        raise RuntimeError("Expected the hash-pinned Phase 2 rank-16 LoRA adapter.")
+    target_modules = str(adapter_config.get("target_modules", ""))
+    if not all(re.search(pattern, target_modules, re.IGNORECASE) for pattern in ("visual|vision|image", "language|text|model\\\\.layers")):
+        raise RuntimeError("Phase 2 adapter target-module expression does not cover vision and language modules.")
+
     started = time.time()
     snapshot_path = Path(snapshot_download(
         repo_id=MODEL_ID,
@@ -74,16 +109,39 @@ def main() -> int:
     if not weight_files:
         raise RuntimeError("Pinned model snapshot contains no safetensors weight files.")
     processor = AutoProcessor.from_pretrained(
-        str(snapshot_path),
+        str(adapter_dir),
         trust_remote_code=False,
     )
-    model = AutoModelForImageTextToText.from_pretrained(
+    base_model = AutoModelForImageTextToText.from_pretrained(
         str(snapshot_path),
         torch_dtype=torch.bfloat16,
         low_cpu_mem_usage=True,
         trust_remote_code=False,
     )
-    model.to("cpu")
+    base_model.to("cpu")
+    model = PeftModel.from_pretrained(
+        base_model,
+        str(adapter_dir),
+        is_trainable=True,
+    )
+    trainable_lora = [
+        (name, parameter) for name, parameter in model.named_parameters()
+        if parameter.requires_grad and "lora_" in name.lower()
+    ]
+    vision_trainable = [
+        name for name, _ in trainable_lora
+        if re.search(r"visual|vision|image|patch", name, re.IGNORECASE)
+    ]
+    language_trainable = [
+        name for name, _ in trainable_lora
+        if re.search(r"language|text|model\\.layers", name, re.IGNORECASE)
+        and name not in vision_trainable
+    ]
+    if not vision_trainable or not language_trainable:
+        raise RuntimeError(
+            "Loaded Phase 2 adapter does not expose trainable vision and language LoRA modules: "
+            f"vision={len(vision_trainable)}, language={len(language_trainable)}"
+        )
 
     messages = [{
         "role": "user",
@@ -143,13 +201,20 @@ def main() -> int:
             raise RuntimeError("Image-conditioned forward pass returned a non-finite loss.")
         loss.backward()
     gradients = [
-        parameter.grad for parameter in model.parameters()
-        if parameter.grad is not None
+        (name, parameter.grad) for name, parameter in model.named_parameters()
+        if parameter.requires_grad and "lora_" in name.lower() and parameter.grad is not None
     ]
     if not gradients:
-        raise RuntimeError("Image-conditioned backward pass produced no parameter gradients.")
-    if not all(torch.isfinite(gradient).all().item() for gradient in gradients):
-        raise RuntimeError("Image-conditioned backward pass produced non-finite gradients.")
+        raise RuntimeError("Image-conditioned backward pass produced no Phase 2 LoRA gradients.")
+    if not all(torch.isfinite(gradient).all().item() for _, gradient in gradients):
+        raise RuntimeError("Image-conditioned backward pass produced non-finite LoRA gradients.")
+    vision_gradient_count = sum(1 for name, _ in gradients if re.search(r"visual|vision|image|patch", name, re.IGNORECASE))
+    language_gradient_count = sum(1 for name, _ in gradients if re.search(r"language|text|model\\.layers", name, re.IGNORECASE))
+    if not vision_gradient_count or not language_gradient_count:
+        raise RuntimeError(
+            "Image-conditioned backward pass did not train both visual and language LoRA paths: "
+            f"vision={vision_gradient_count}, language={language_gradient_count}"
+        )
     gradient_parameter_count = len(gradients)
     del training_output, loss, training_inputs, gradients
     for parameter in model.parameters():
@@ -237,10 +302,27 @@ def main() -> int:
             "files": model_files,
         },
         "processor_snapshot_path": str(snapshot_path),
-        "phase2_adapter_loaded": False,
+        "phase2_adapter_loaded": True,
+        "phase2_adapter": {
+            "adapter_sha256": PHASE2_ADAPTER_SHA256,
+            "adapter_config_sha256": PHASE2_ADAPTER_CONFIG_SHA256,
+            "processor_config_sha256": PHASE2_PROCESSOR_CONFIG_SHA256,
+            "tokenizer_sha256": PHASE2_TOKENIZER_SHA256,
+            "tokenizer_config_sha256": PHASE2_TOKENIZER_CONFIG_SHA256,
+            "chat_template_sha256": PHASE2_CHAT_TEMPLATE_SHA256,
+            "adapter_rank": int(adapter_config["r"]),
+            "peft_version_in_config": adapter_config.get("peft_version"),
+            "peft_runtime_version": __import__("peft").__version__,
+            "trainable_lora_parameter_count": len(trainable_lora),
+            "trainable_vision_lora_parameter_count": len(vision_trainable),
+            "trainable_language_lora_parameter_count": len(language_trainable),
+            "vision_lora_parameter_names": vision_trainable[:12],
+            "language_lora_parameter_names": language_trainable[:12],
+        },
         "vision_projector": {
             "model_internal_vision_modules": "loaded_with_base_model",
-            "separate_phase2_projector_artifact": "NOT_FOUND",
+            "phase2_vision_lora": "attached_and_forward_backward_verified",
+            "separate_projector_checkpoint": "not_present_in_phase2_adapter; base model vision projector retained",
         },
         "peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
         "limitation": (
