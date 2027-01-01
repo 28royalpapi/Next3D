@@ -230,8 +230,8 @@ def collect_samples(dataset_root: Path, drawing_root: Path, mask_root: Path) -> 
         raise ValueError("Dataset manifest is not the independently validated 750-building corpus.")
     if drawing_manifest.get("status") != "PASS" or drawing_manifest.get("plan_image_count") != 1525:
         raise ValueError("Architectural drawing manifest is not the complete 1,525-plan rendered package.")
-    if drawing_manifest.get("renderer_version") != "nextai-cad-plan-renderer.v2":
-        raise ValueError("Architectural drawing package was not produced by the corrected v2 renderer.")
+    if drawing_manifest.get("renderer_version") != "nextai-cad-plan-renderer.v3":
+        raise ValueError("Architectural drawing package was not produced by the aligned v3 renderer.")
     if drawing_manifest.get("source_row_id_used_as_floor_id") is not False:
         raise ValueError("Drawing renderer incorrectly binds a source row ID as a floor ID.")
     if drawing_manifest.get("stair_flight_geometry_rendered") is not False:
