@@ -672,6 +672,45 @@ class NextAIWidget(QtWidgets.QWidget):
         )
 
         if self._architectural_interview_active:
+            layout_mode = str(self._design_brief.get("floor_layout_mode", "")).casefold()
+            grid_layout_requested = layout_mode in {
+                "grid", "grid_based", "site_grid", "grid_allocation"
+            }
+            if grid_layout_requested:
+                layout_instructions = (
+                    "The user explicitly selected grid-based layout. Use brief_updates.level_grid_layouts as "
+                    "[{level_id,grid_definition:{x_axes:[{id,coordinate_mm}],y_axes:[{id,coordinate_mm}]},"
+                    "grid_room_allocations:[{room_id,x_start,x_end,y_start,y_end,adjacent_to}]}]. "
+                    "Each level owns its own local grid origin and axes. Never reuse another level's axes."
+                )
+                room_edit_instructions = (
+                    "When moving or swapping a room in grid-based mode, return only the changed "
+                    "grid_room_allocations record(s) with existing room_id values and the affected level_id."
+                )
+            elif layout_mode in {"room_by_room", "dimensions", "freeform"}:
+                layout_instructions = (
+                    "The user selected room_by_room layout. Do not include level_grid_layouts, grid_definition "
+                    "or grid_room_allocations. Generate each room's own non-overlapping rectangle directly in "
+                    "the corresponding level.floor_plan.rooms[].rect. Derive the arrangement from the room "
+                    "programme and target areas, the actual floor plate, entrance, daylight, privacy, adjacency "
+                    "and circulation. Solve each level independently; do not use equal grid cells, fixed room "
+                    "coordinates or a repeated standard wall pattern."
+                )
+                room_edit_instructions = (
+                    "When moving or swapping a room in room_by_room mode, preserve its stable room ID and "
+                    "update its direct rect in the affected level's floor_plan.rooms; do not translate the "
+                    "edit into grid axes or grid_room_allocations. Preserve every unaffected room."
+                )
+            else:
+                layout_instructions = (
+                    "Do not infer a grid layout or invent room coordinates while floor_layout_mode is unknown. "
+                    "Retain the confirmed room schedules and wait for the deterministic interview to collect "
+                    "the user's chosen layout mode."
+                )
+                room_edit_instructions = (
+                    "Do not translate room edits into grid allocations unless the user explicitly selected "
+                    "grid-based layout; preserve stable room IDs and confirmed room schedules."
+                )
             user_text += (
                 "\n\nConfirmed architectural brief so far (JSON; retained user answers):\n"
                 + json.dumps(self._design_brief, ensure_ascii=False, sort_keys=True)
@@ -680,20 +719,16 @@ class NextAIWidget(QtWidgets.QWidget):
                 "building_floor_plate {x_mm,y_mm,width_mm,depth_mm} for its site position and setbacks. "
                 "The native floor_plan must include matching plot, floor_plate and envelope dimensions. "
                 + "\n\nFor a multi-storey proposal, use brief_updates.level_room_programs as "
-                "[{level_id, spaces:[{id,name,target_area_m2,min_area_m2,max_area_m2}]}], "
-                "and brief_updates.level_grid_layouts as "
-                "[{level_id, grid_definition:{x_axes:[{id,coordinate_mm}],y_axes:[{id,coordinate_mm}]}, "
-                "grid_room_allocations:[{room_id,x_start,x_end,y_start,y_end,adjacent_to}]}]. "
-                "Each level gets its own grid coordinates local to its own floor-plate origin. "
-                "Never reuse one storey's axes for another storey unless the user expressly confirms a repeated layout. "
+                "[{level_id,spaces:[{id,name,target_area_m2,min_area_m2,max_area_m2}]}]. "
+                + layout_instructions + " "
                 + "\n\nExtract only new facts explicitly stated in the current user request into brief_updates. "
                 "Do not infer that two apartments on the ground floor mean a bungalow or a multi-storey building. "
                 "Do not infer storeys from building type; wait for explicit confirmation. "
                 "Do not repeat confirmed values. The application will ask one deterministic next question. "
                 "When the user edits one existing room, use its existing stable room ID and return only that changed room record "
                 "in brief_updates.room_program or the relevant level's spaces array; do not omit other rooms. "
-                "When moving/swapping a room box, return only the changed grid_room_allocations record(s) using existing room_id values. "
-                "For a multi-storey edit, include the affected level_id. The host merges partial records by stable IDs and preserves untouched rooms, grids and storeys. "
+                + room_edit_instructions + " "
+                "The host merges partial records by stable IDs and preserves untouched rooms, floor plates and storeys. "
                 "Return plan: [] while the interview still has a required question."
             )
         content = [{"type": "text", "text": user_text}]
