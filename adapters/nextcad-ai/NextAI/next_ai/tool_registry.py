@@ -166,6 +166,11 @@ TOOLS = [
                                     "width_mm": {"type": "number", "minimum": 300, "maximum": 4000},
                                     "height_mm": {"type": "number", "minimum": 300, "maximum": 10000},
                                     "sill_height_mm": {"type": "number", "minimum": 0, "maximum": 10000},
+                                    "destination_room_id": {"type": "string", "minLength": 1, "maxLength": 100},
+                                    "placement_context": {"enum": ["exterior", "internal_door", "internal_glazing"]},
+                                    "explicit_user_approval": {"type": "boolean"},
+                                    "privacy_strategy": {"enum": ["high_sill", "obscure_glazing", "high_sill_and_obscure_glazing", "external_privacy_screen"]},
+                                    "placement_source": {"type": "string", "maxLength": 80},
                                     "dimension_status": {"enum": ["proposed", "confirmed"]}
                                 }
                             }
@@ -322,6 +327,11 @@ TOOLS = [
                                                         "width_mm": {"type": "number", "minimum": 300, "maximum": 4000},
                                                         "height_mm": {"type": "number", "minimum": 300, "maximum": 10000},
                                                         "sill_height_mm": {"type": "number", "minimum": 0, "maximum": 10000},
+                                                        "destination_room_id": {"type": "string", "minLength": 1, "maxLength": 100},
+                                                        "placement_context": {"enum": ["exterior", "internal_door", "internal_glazing"]},
+                                                        "explicit_user_approval": {"type": "boolean"},
+                                                        "privacy_strategy": {"enum": ["high_sill", "obscure_glazing", "high_sill_and_obscure_glazing", "external_privacy_screen"]},
+                                                        "placement_source": {"type": "string", "maxLength": 80},
                                                         "dimension_status": {"enum": ["proposed", "confirmed"]}
                                                     }
                                                 }
