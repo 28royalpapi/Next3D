@@ -99,6 +99,21 @@ internal static class ArchitecturalComponentProfileCatalog
         };
     }
 
+    public static string GetComponentType(string profileId)
+    {
+        string requested = (profileId ?? string.Empty).Trim();
+        if (requested.Length == 0)
+            throw new InvalidDataException("component_profile_id is required.");
+        using JsonDocument document = Load();
+        foreach (JsonElement profile in document.RootElement.GetProperty("profiles").EnumerateArray())
+        {
+            if (string.Equals(profile.GetProperty("profile_id").GetString(), requested,
+                StringComparison.Ordinal))
+                return profile.GetProperty("component_type").GetString() ?? string.Empty;
+        }
+        throw new InvalidDataException("Unknown Next3D component profile ID: " + requested);
+    }
+
     public static bool ContainsProfile(string profileId)
     {
         if (string.IsNullOrWhiteSpace(profileId)) return false;
