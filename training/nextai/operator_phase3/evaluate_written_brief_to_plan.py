@@ -159,9 +159,11 @@ def make_cases() -> list[dict[str, Any]]:
     cases: list[dict[str, Any]] = []
     roof_types = ["gable", "hip", "flat", "shed", "mansard"]
 
-    def spaces_for_bedrooms(count: int, *, include_stair_hall: bool = False) -> list[tuple[str, str]]:
+    def spaces_for_bedrooms(
+        count: int, *, include_stair_hall: bool = False, bath_count: int | None = None
+    ) -> list[tuple[str, str]]:
         rooms = [(f"bedroom_{index:02d}", f"Bedroom {index}") for index in range(1, count + 1)]
-        bath_count = 2 if count >= 4 else 1
+        bath_count = bath_count if bath_count is not None else (2 if count >= 4 else 1)
         rooms.extend((f"bathroom_{index:02d}", f"Bathroom {index}") for index in range(1, bath_count + 1))
         rooms.extend([
             ("living_room", "Living Room"),
@@ -198,11 +200,14 @@ def make_cases() -> list[dict[str, Any]]:
         brief = (
             f"Design a one-storey detached residential {building_name.lower()} named "
             f"{building_name} {index + 1}. It is ground floor only, not a multi-storey building. "
-            f"The measured plot is {plot_width} x {plot_depth} mm. The independently measured "
-            f"building floor plate is {plate_width} x {plate_depth} mm at X={offset_x},Y={offset_y} "
-            "from the plot origin. Use scale_mode=scaled and floor_layout_mode=grid. "
-            "All dimensions are millimetres. Wall clear height 3000 mm; floor-to-floor reference "
-            "3300 mm; slab 150 mm; ceiling/services zone 150 mm; proposed wall thickness 200 mm. "
+            "Set building_type=residential, building_form=detached, storeys=1 and space_program_mode=custom. "
+            f"The measured plot_dimensions_mm are width={plot_width}, depth={plot_depth}. "
+            f"The measured site_dimensions_mm are width={plate_width}, depth={plate_depth}. "
+            f"The building_floor_plate is width={plate_width}, depth={plate_depth}, x={offset_x}, y={offset_y} mm. "
+            "Use scale_mode=scaled and floor_layout_mode=grid. "
+            "All dimensions are millimetres. level_vertical_dimensions contains a ground record: "
+            "floor_to_floor_height_mm=3300, clear_ceiling_height_mm=3000, slab_thickness_mm=150, "
+            "ceiling_service_zone_mm=150. Proposed wall thickness 200 mm. "
             f"Use a custom room programme with exactly {bedroom_count} bedrooms and "
             f"{2 if bedroom_count >= 4 else 1} bathrooms. The complete named room programme is: "
             + "; ".join(f"{room_id} named {name}" for room_id, name in rooms)
@@ -211,6 +216,7 @@ def make_cases() -> list[dict[str, Any]]:
             "using these room-grid assignments in order: " + room_allocation_text
             + f". Confirm {door_count} doors and {window_count} windows. May NextAI propose the "
             "sizes and positions for every opening, and mark all proposed values as proposed? "
+            "Set door_count and window_count to the exact counts above, and opening_placement_mode=proposed. "
             f"The roof form is {roof_types[index % len(roof_types)]}. Confirm there are no "
             "floor-to-ceiling openings and provide an empty list. Set services_requested to "
             "architectural_only. Do not add unrequested bedrooms or bathrooms."
@@ -231,7 +237,7 @@ def make_cases() -> list[dict[str, Any]]:
     for index, total_bedrooms in enumerate(duplex_bedroom_counts):
         ground_bedrooms = (total_bedrooms + 1) // 2
         first_bedrooms = total_bedrooms - ground_bedrooms
-        ground_rooms = spaces_for_bedrooms(ground_bedrooms)
+        ground_rooms = spaces_for_bedrooms(ground_bedrooms, bath_count=1)
         first_rooms = [
             (f"first_bedroom_{n:02d}", f"First Floor Bedroom {n}")
             for n in range(1, first_bedrooms + 1)
@@ -269,15 +275,16 @@ def make_cases() -> list[dict[str, Any]]:
         first_windows = max(3, first_bedrooms + 2)
         brief = (
             f"Design a two-storey detached residential duplex named Duplex {index + 1}. "
-            "It has exactly two storeys: ground and first floor. The measured plot is "
-            "16000 x 16000 mm and the measured buildable site footprint is 12000 x 12000 mm. "
+            "Set building_type=residential, building_form=detached, storeys=2 and space_program_mode=custom. "
+            "It has exactly two storeys: ground and first floor. The measured plot_dimensions_mm are "
+            "width=16000, depth=16000; site_dimensions_mm are width=12000, depth=12000. "
             f"The ground-floor plate is {ground_width} x {ground_depth} mm at X=0,Y=0. "
             f"The independently set-back first-floor plate is {first_width} x {first_depth} mm "
             f"at X={first_x},Y={first_y}; do not duplicate the ground floor plate. "
-            "Use scale_mode=scaled, floor_layout_mode=grid and millimetres. "
-            f"Ground floor vertical dimensions: floor-to-floor 3600 mm, clear ceiling 3000 mm, "
-            "slab 200 mm, services zone 400 mm. First floor: floor-to-floor 3300 mm, "
-            "clear ceiling 2800 mm, slab 200 mm, services zone 300 mm. Proposed wall thickness "
+            "Use scale_mode=scaled, floor_layout_mode=grid and millimetres. floor_to_floor_height_mm=3600. "
+            "level_vertical_dimensions has exactly two records: ground (floor_to_floor=3600, clear_ceiling=3000, "
+            "slab=200, services_zone=400) and first (floor_to_floor=3300, clear_ceiling=2800, "
+            "slab=200, services_zone=300). Proposed wall thickness "
             "is 200 mm on both levels. Use separate custom room programmes. Ground-floor rooms: "
             + "; ".join(f"{room_id} named {name}" for room_id, name in ground_rooms)
             + ". First-floor rooms: "
@@ -290,14 +297,18 @@ def make_cases() -> list[dict[str, Any]]:
             "exactly once in row order: " + allocation_text(ground_layout, ground_rooms)
             + ". Assign the first-floor room programme exactly once in row order: "
             + allocation_text(first_layout, first_rooms)
-            + ". Confirm one central Nigerian dog-leg staircase linking ground to first floor, "
+            + ". Set vertical_circulation={stairs:true,elevator:false,stair_type:dog_leg,"
+            "stair_location:central,stair_preference:dog_leg,stair_width_mm:1000}. "
+            "Confirm one central Nigerian dog-leg staircase linking ground to first floor, "
             "clear width 1000 mm, no lift. Calculate risers, treads and landing from the 3600 mm "
             "floor-to-floor height. Mark the proposed stair footprint for user approval. "
+            "Set upper_floor_strategy=independent_setback_with_different_room_program. "
             "Confirm upper_floor_voids_confirmed=true with an empty list and "
             "floor_to_ceiling_openings_confirmed=true with an empty list. "
             f"The ground floor has {ground_doors} doors and {ground_windows} windows; "
             f"the first floor has {first_doors} doors and {first_windows} windows. "
-            "NextAI may propose their sizes and positions; mark each proposed. "
+            "Set level_opening_counts to the exact ground/first floor counts above and "
+            "opening_placement_mode=proposed. NextAI may propose all positions and sizes; mark each proposed. "
             f"The roof is {roof_types[index % len(roof_types)]}. "
             "Set services_requested to architectural_only. Do not add unrequested storeys or rooms."
         )
