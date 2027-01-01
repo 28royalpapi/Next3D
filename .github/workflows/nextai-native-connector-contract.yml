@@ -919,7 +919,7 @@ jobs:
               params = @{ name = "nextai.get_structural_calculation_method_library"; arguments = @{
                 code_profile_id = "eurocode2-national-implementation"
                 standard_title = "Smoke-test national implementation of EN 1992-1-1"
-                edition = "Smoke-test exact national edition"
+                edition = "Smoke-test national edition 2026"
                 national_annex_id = "SMOKE-TEST-NA"
                 national_annex_edition = "SMOKE-TEST-NA-EDITION"
                 member_family = "column"
@@ -946,7 +946,7 @@ jobs:
           if ($projectSelectedMethodLibrary.status -ne "no_verified_method_pack_installed" -or
               $projectSelectedMethodLibrary.code_profile_id -ne "eurocode2-national-implementation" -or
               $projectSelectedMethodLibrary.standard_title -ne "Smoke-test national implementation of EN 1992-1-1" -or
-              $projectSelectedMethodLibrary.edition -ne "Smoke-test exact national edition" -or
+              $projectSelectedMethodLibrary.edition -ne "Smoke-test national edition 2026" -or
               $projectSelectedMethodLibrary.national_annex_id -ne "SMOKE-TEST-NA" -or
               $projectSelectedMethodLibrary.national_annex_edition -ne "SMOKE-TEST-NA-EDITION" -or
               $projectSelectedMethodLibrary.verified_method_pack_count -ne 0 -or
