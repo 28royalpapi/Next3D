@@ -76,7 +76,11 @@
             "floor_build_up",
             "roof",
             "facade_system",
-            "ceiling_system"
+            "ceiling_system",
+            "furniture",
+            "kitchen_fixture",
+            "sanitary_fixture",
+            "laundry_fixture"
           ]
         },
         "label": {
