@@ -377,7 +377,7 @@ def main() -> int:
         with torch.inference_mode():
             output_ids = reloaded.generate(
                 **model_inputs,
-                max_new_tokens=96,
+                max_new_tokens=768,
                 do_sample=False,
             )
         if output_ids.ndim != 2 or output_ids.shape[0] != 1:
