@@ -246,6 +246,28 @@ def main() -> int:
     try:
         structured, architecture_vision_evidence = validate_architecture_vision_response(generated)
     except ValueError as exc:
+        diagnostic = {
+            "schema_version": "nextai.phase3.qwen35-vision-runtime-diagnostic.v1",
+            "status": "FAILED",
+            "failure_stage": "architecture_vision_output_validation",
+            "model_id": MODEL_ID,
+            "model_revision": MODEL_REVISION,
+            "source_image_sha256": image_hash,
+            "processed_image_sha256": normalized_image_hash,
+            "phase2_adapter_sha256": PHASE2_ADAPTER_SHA256,
+            "generated_text": generated,
+            "generated_token_count": int(output_ids.shape[1] - input_ids.shape[1]),
+            "validation_error": str(exc),
+            "limitation": (
+                "Diagnostic output only; no image-conditioned compatibility or semantic "
+                "acceptance is claimed when this status is FAILED."
+            ),
+        }
+        output_path.write_text(
+            json.dumps(diagnostic, indent=2, ensure_ascii=False) + "\\n",
+            encoding="utf-8",
+        )
+        print(json.dumps(diagnostic, indent=2, ensure_ascii=False))
         raise RuntimeError(str(exc)) from exc
 
     receipt = {
