@@ -205,6 +205,7 @@ def validate_tree(
         fail("Mask manifest split counts are inconsistent.")
 
     mask_pairs: set[tuple[str, str]] = set()
+    class_positive_pixel_totals = {name: 0 for name in CLASSES}
     for item in mask_manifest["masks"]:
         pair = (str(item["group_id"]), str(item["plan_id"]))
         if pair in mask_pairs:
@@ -230,10 +231,23 @@ def validate_tree(
             class_names = tuple(str(value) for value in archive["class_names"].tolist())
             if masks.shape != (len(CLASSES), 512, 512) or class_names != CLASSES:
                 fail(f"Semantic mask dimensions or classes are invalid: {item['mask_path']}")
+            if not np.isin(masks, (0, 255)).all():
+                fail(f"Semantic mask contains values outside binary 0/255 labels: {item['mask_path']}")
+            pixel_counts = {
+                name: int(np.count_nonzero(masks[index]))
+                for index, name in enumerate(CLASSES)
+            }
+            declared_counts = item.get("class_positive_pixel_counts", {})
+            for name in CLASSES:
+                if declared_counts.get(name) != pixel_counts[name]:
+                    fail(f"Semantic mask positive-pixel metadata differs for {name}: {item['mask_path']}")
+                class_positive_pixel_totals[name] += pixel_counts[name]
         if item.get("mask_shape") != [len(CLASSES), 512, 512]:
             fail(f"Semantic mask shape metadata is invalid: {item['mask_path']}")
     if mask_pairs != set(drawing_by_pair) or len(mask_pairs) != 1525:
         fail("Semantic mask identities do not match the 1,525 rendered plans.")
+    if any(total <= 0 for total in class_positive_pixel_totals.values()):
+        fail(f"One or more semantic classes have no positive pixels: {class_positive_pixel_totals}")
 
     attribution = dataset_root / "ATTRIBUTION.txt"
     if not attribution.is_file() or "CC-BY-4.0" not in attribution.read_text(encoding="utf-8"):
@@ -252,6 +266,7 @@ def validate_tree(
         "rendered_plan_inputs_verified": len(drawing_by_pair),
         "six_class_masks_verified": len(mask_pairs),
         "class_order": list(CLASSES),
+        "class_positive_pixel_totals": class_positive_pixel_totals,
         "mask_manifest_sha256": mask_manifest_sha256,
         "drawing_manifest_sha256": drawing_manifest_sha256,
         "raster_provenance": dataset_manifest["dataset"]["raster_provenance"],
@@ -380,6 +395,7 @@ def main() -> int:
         "rendered_plan_inputs": proof["rendered_plan_inputs_verified"],
         "six_class_masks": proof["six_class_masks_verified"],
         "class_order": proof["class_order"],
+        "class_positive_pixel_totals": proof["class_positive_pixel_totals"],
         "mask_manifest_sha256": proof["mask_manifest_sha256"],
         "drawing_manifest_sha256": proof["drawing_manifest_sha256"],
         "clean_extraction_structural_revalidation": "PASS",
