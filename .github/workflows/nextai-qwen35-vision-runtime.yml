@@ -63,6 +63,23 @@ jobs:
             --image training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png \
             --adapter-dir phase2-recovery/adapter \
             --output qwen35-vision-runtime-receipt.json
+      - name: Verify image-conditioned compatibility receipt
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          receipt = json.loads(Path("qwen35-vision-runtime-receipt.json").read_text())
+          assert receipt["status"] == "PASS"
+          assert receipt["compatibility_scope"]["status"] == "PASS"
+          assert receipt["compatibility_scope"]["image_tensor_finite"] is True
+          assert receipt["compatibility_scope"]["image_token_present"] is True
+          assert receipt["compatibility_scope"]["vision_lora_gradient_parameters"] > 0
+          assert receipt["compatibility_scope"]["language_lora_gradient_parameters"] > 0
+          assert receipt["compatibility_scope"]["semantic_accuracy_claimed"] is False
+          assert receipt["architecture_vision_evidence"]["status"] == "PASS"
+          assert receipt["architecture_vision_evidence"]["response_schema"] == "language_nlp_trace_v1"
+          print(json.dumps(receipt["compatibility_scope"], indent=2))
+          PY
       - name: Compile the actual production intake and end-to-end evaluator
         run: |
           python -m py_compile \
