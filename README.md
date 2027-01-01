@@ -54,7 +54,7 @@ Structural design and construction planning belong to the standalone NextAI work
 - [NextAI 4D scene builder](apps/NextAI/4d/README.md)
 - [NextAI structural planning curriculum](training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json)
 
-The current workflow checks reinforced-concrete briefs, external calculation candidates, reinforcement paths, drawing-sheet registers and crew/equipment-linked schedules, with optional capacity-based resource levelling and explicit user-reported progress. It does not yet establish independently verified numerical structural calculations or issue-for-construction drawings. The normative structural method registry currently contains no admitted verified method packs, so no code-verified calculation claim is permitted. The Blender output is a separate hash-verified 4D presentation, not an authoritative design model.
+The current workflow checks reinforced-concrete briefs, external calculation candidates, reinforcement paths, drawing-sheet registers and crew/equipment-linked schedules, with optional capacity-based resource levelling and explicit user-reported progress. It does not yet establish independently verified numerical structural calculations or issue-for-construction drawings. The normative structural method registry currently contains zero admitted verified method packs, so no code-verified calculation claim is permitted. The Blender output is a separate hash-verified 4D presentation, not an authoritative design model.
 
 ## Selector
 

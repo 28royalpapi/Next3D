@@ -58,6 +58,14 @@ class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
         self.assertIn("deferred in this NextAI release", self.bimcraft_service)
         self.assertIn("architectural native commands remain available", self.bimcraft_service)
 
+    def test_bimcraft_raw_script_tool_is_not_exposed_as_a_generic_native_action(self):
+        start = self.bimcraft_service.index("private IReadOnlyList<object> BuildLiveNativeTools()")
+        end = self.bimcraft_service.index("private ", start + len("private IReadOnlyList<object> BuildLiveNativeTools()"))
+        catalog_builder = self.bimcraft_service[start:end]
+        self.assertNotIn('"script"', catalog_builder)
+        self.assertIn('CallTool("script", new { text = script, atomic = true, dry_run = true })', self.bimcraft_service)
+        self.assertIn("BIMCraft's live MCP server does not advertise required tool", self.bimcraft_service)
+
     def test_no_code_verified_calculation_is_claimed_without_an_admitted_method_pack(self):
         self.assertEqual(self.method_library["method_packs"], [])
         self.assertIn("zero admitted verified method packs", self.readme)

@@ -1070,7 +1070,9 @@ public sealed class BIMCraftMcpService : IDisposable
         {
             "desktop_context", "inspect_model", "list_commands", "query_elements"
         }, StringComparer.Ordinal);
-        foreach (string name in new[] { "desktop_context", "desktop_show", "inspect_model", "list_commands", "query_elements", "script", "execute" })
+        // Keep the raw script runner internal to approved architectural builders. Exposing it as
+        // a generic native tool would bypass the typed per-command structural release gates.
+        foreach (string name in new[] { "desktop_context", "desktop_show", "inspect_model", "list_commands", "query_elements", "execute" })
         {
             if (!_mcpTools.TryGetValue(name, out JsonElement liveTool) ||
                 !liveTool.TryGetProperty("inputSchema", out JsonElement schema) ||
