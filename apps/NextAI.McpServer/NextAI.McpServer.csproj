@@ -50,5 +50,9 @@
                       LogicalName="NextAI.McpServer.residential-and-workplace-room-profiles.v1.json" />
     <EmbeddedResource Include="../../schemas/nextai-architectural-space-profile-catalogue.v1.schema.json"
                       LogicalName="NextAI.McpServer.nextai-architectural-space-profile-catalogue.v1.schema.json" />
+    <EmbeddedResource Include="../../architecture/components/architectural-component-profiles.v1.json"
+                      LogicalName="NextAI.McpServer.architectural-component-profiles.v1.json" />
+    <EmbeddedResource Include="../../schemas/nextai-architectural-component-profile-catalogue.v1.schema.json"
+                      LogicalName="NextAI.McpServer.nextai-architectural-component-profile-catalogue.v1.schema.json" />
   </ItemGroup>
 </Project>
