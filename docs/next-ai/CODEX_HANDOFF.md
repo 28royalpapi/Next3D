@@ -1913,3 +1913,61 @@ The renderer source, shared helper, mask manifest and training reader are now li
 At the last check, PR #25 remained open/draft at branch head `f665e7c17166d6fc79e6b235e348da03f8343ffe`. The new 750-building acquisition/perception workflow is run `53156514579` (pending, no job assigned yet). Re-query before claiming the regression tests, re-render, mask build, retraining or held-out test have run.
 
 The restarted Qwen workflow `53147878795`, job `164603248798`, remains in its actual 20-case brief-to-plan step. The image-conditioned CPU smoke and source compilation steps completed; actual-model clarification and INT4 quantization/save/reload/image-test steps are still pending behind that generation step. Do not describe Requirement 6 or Requirement 10 as passed yet.
+
+
+### Follow-up — 1 January 2027: measured CPU INT4 package and separate compatibility contract
+
+This section supersedes stale assumptions in earlier same-day notes about the INT4 implementation. Re-check the active GitHub Actions runs before relying on pending statuses.
+
+#### CPU INT4 package measurement
+
+Diagnostic artifact `18409443866` from workflow run `53159270337` was downloaded and inspected directly. The receipt reports:
+
+- Pinned base: `Qwen/Qwen3.5-0.8B`, revision `2fc06364715b967f1860aea9cf38778875588b17`.
+- Recovered Phase 2 adapter file hashes verified.
+- CPU runtime: Python 3.12.16, Torch 2.9.1+cpu, TorchAO 0.17.0.
+- 237 linear layers converted to CPU A16W4 INT4 `Int4OpaqueTensor`, tinygemm, group size 128.
+- Two large embedding modules converted to per-row INT8: `model.visual.pos_embed` and `model.language_model.embed_tokens`.
+- Zero remaining unconverted linear modules.
+- State dictionary: 713,700,717 bytes.
+- Complete model package: **733,711,783 bytes (699.722 MiB)**.
+- Unchanged ceiling: 838,860,800 bytes (800 MiB). The measured package is below the ceiling by 105,149,017 bytes.
+
+The receipt status remains `NOT_YET_PASSED`, not `PASS`. The quantization, package-size, strict state-dictionary reload, processor reload, finite image tensor and image-token-presence subchecks passed. The final image-generation response was truncated at 96 new tokens, so its JSON was incomplete. The INT4 generation limit was increased to 768 tokens and the new run must repeat the full save/reload/image inference and exact package inventory checks. The 800 MiB ceiling has not been changed.
+
+#### Image compatibility scope versus semantic accuracy
+
+Do not use the Qwen compatibility smoke to claim semantic understanding. Requirement 10 checks that the pinned multimodal model and recovered adapter accept the real image tensor, visual and language LoRA paths produce finite gradients, a complete structured `language/trace` response is generated, and the serialized package can be reconstructed and used for image inference. The response's mentions of walls, rooms, doors, windows, stairs and dimensions are diagnostic only. The receipt explicitly sets `is_architectural_semantic_accuracy_proof=false`.
+
+Requirement 4 is the separate labelled semantic accuracy gate: fixed per-class Dice thresholds on the untouched 75-building test split, including staircase area >=0.40. Keep those gates separate.
+
+The shared `architecture_vision_output.py` validator now accepts a valid non-empty production `language=nlp`, `trace` response. It does not reject responses merely because an output trace omits a category or lacks numeric dimensions. This avoids turning a compatibility smoke into an invented semantic-accuracy threshold or pressuring the model to hallucinate dimensions. It still rejects truncated/invalid JSON, wrong response schema and empty traces. Diagnostic category-mention flags are recorded but not used as an accuracy gate.
+
+#### Failure receipts and latest tests
+
+Both Qwen and INT4 workflows now upload a small diagnostic JSON artifact separately from large model packages, so failures preserve the exact generated trace, error and measured package fields without requiring download of a hundreds-of-megabytes archive.
+
+The original INT4 attempt at 96 tokens is diagnostic only:
+- Run `53159270337`, job `164615882845`, artifact `18409443866`.
+- Package size subgate passed at 733,711,783 bytes.
+- Strict state reload, processor reload, finite pixel tensor and image-token checks passed.
+- Final generation was truncated at 96 tokens; overall status was `NOT_YET_PASSED`.
+
+The next INT4 run uses the 768-token generation limit and the shared structured-output contract. The next Qwen runtime run records explicit compatibility evidence and checks it before starting the 20-case planning evaluation.
+
+#### Brief-to-plan changes
+
+The actual 20-case evaluator now exposes both production architecture tools to the model. The model must select between `queue_architectural_floor_plan` and `queue_multistorey_building`; the intake validator checks the choice against the confirmed storey count. Acceptance requires 20/20 successful cases, 10 single-storey detached homes and 10 two-storey duplexes, valid plan/geometry checks, layout diversity, and all 30 floor SVG files with hashes. The missing/contradictory brief clarification tests remain a separate required step. An image smoke pass is not a Requirement 6 pass.
+
+#### Latest execution state at the time of this note
+
+- PR #25 remains open/draft; do not merge or mark ready.
+- Branch `nextai-phase3-action-planning-20261228`.
+- Latest known HEAD before this documentation commit: `9186a2b40b411e9e18796475b39c864605cfcf70`.
+- Requirement 3 remains accepted PASS on the aligned 750-building package; Requirement 14 remains COMPLETE.
+- Requirement 4: renderer/mask v3 and original-resolution validation calibration tests passed; the new U-Net training/evaluation job `53156514579`, job `164607652840`, was still running its six-class training step. No new Dice result or replacement checkpoint has been accepted.
+- Requirement 6: the current Qwen runtime job `53159728398`, job `164617312815`, was installing its pinned multimodal runtime. Earlier attempts failed at the initial image smoke under the superseded output contract; no 20/20 actual-model plan receipt has passed yet.
+- Requirement 10: measured package-size subgate is now below 800 MiB, but the 768-token full post-reload image-generation step is pending. Do not mark complete until a final receipt has status `PASS`.
+- Requirement 11 remains blocked by dependent operator planning/native-execution gates. Do not create it from unpaired synthetic examples or the perception image corpus.
+
+No Kaggle training submission has been made. Preserve the no-submission guard until all prerequisite phase gates and the separate immutable operator-training corpus have passed.
