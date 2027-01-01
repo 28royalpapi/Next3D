@@ -91,6 +91,8 @@ jobs:
           assert manifest["schema_version"] == "nextai.architectural-drawing-render-manifest.v3"
           assert manifest["renderer_version"] == "nextai-cad-plan-renderer.v3"
           assert manifest["staircase_area_source_policy"] == "UNIQUE_VALID_GEOMETRY_FROM_EXPLICIT_STAIR_AREAS_AND_ROOM_POLYGONS_LABELLED_STAIRS_OR_STAIRCASE"
+          helper_path = Path("training/nextai/operator_phase3/architecture_staircase_geometry.py")
+          assert manifest["staircase_geometry_helper_sha256"] == hashlib.sha256(helper_path.read_bytes()).hexdigest()
           assert all(
               item["staircase_area_count"] == item["staircase_area_explicit_source_count"] + item["staircase_area_room_label_source_count"]
               for item in manifest["rendered_images"]
@@ -126,6 +128,9 @@ jobs:
           manifest = json.loads((root / "semantic_masks" / "manifest.json").read_text())
           assert manifest["status"] == "PASS"
           assert manifest["plan_masks"] == 1525, manifest["plan_masks"]
+          drawing_manifest = json.loads((drawing_root / "architectural_drawing_manifest.json").read_text())
+          assert manifest["staircase_area_source_policy"] == drawing_manifest["staircase_area_source_policy"]
+          assert manifest["staircase_geometry_helper_sha256"] == drawing_manifest["staircase_geometry_helper_sha256"]
           assert manifest["building_groups_by_split"] == {"train": 600, "validation": 75, "test": 75}
           assert "independent monochrome CAD-style drawing render" in manifest["rasterization"]["image_frame"]
           drawing_root = Path("artifacts/nextai-msd-architectural-drawings")
