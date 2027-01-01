@@ -151,6 +151,46 @@
       "blockers": [
         "Obtain written commercial ML training permission."
       ]
+    },
+    {
+      "id": "buildingsmart-duplex-architecture-ifc",
+      "name": "buildingSMART Duplex Apartment architecture IFC",
+      "url": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/7ddf57a201f88a0c213d5322b02ed15e94a60a40",
+      "revision": "7ddf57a201f88a0c213d5322b02ed15e94a60a40",
+      "declared_license": "CC-BY-4.0",
+      "license_evidence": "The source repository states that contributed sample files are published under CC BY 4.0; the Ara3D BIM Open Data public-samples NOTICE identifies this exact Duplex source revision and exact IFC file, cites CC BY 4.0, and supplies the required BSI (2020) attribution. See https://github.com/ara3d/bim-open-data/blob/main/samples/public/NOTICE.md and https://github.com/buildingsmart-community/Community-Sample-Test-Files/blob/7ddf57a201f88a0c213d5322b02ed15e94a60a40/README.md.",
+      "candidate_contents": {
+        "original_architecture_ifc_files": 1,
+        "architecture_storeys": 2,
+        "roof_storey": 1,
+        "source_spaces": 21,
+        "source_walls": 57,
+        "source_doors": 14,
+        "source_windows": 24,
+        "source_stair_objects": 2,
+        "model_derived_architecture_floor_views": 2,
+        "independently_reviewed_four_host_plans": 0
+      },
+      "source_files": [
+        {
+          "source_project_id": "buildingsmart-community/Community-Sample-Test-Files",
+          "source_version": "7ddf57a201f88a0c213d5322b02ed15e94a60a40",
+          "source_file_path": "IFC 2.3.0.1 (IFC 2x3)/Duplex Apartment/Duplex_A_20110907.ifc",
+          "source_file_bytes": 2380763,
+          "source_file_sha256": "b347a2c8aa8fff6db896a4417a9c50c22ac0ccd7c5cfc22b99b8d29336c606ed",
+          "source_role": "original architecture IFC model; not an approved image file"
+        }
+      ],
+      "provenance_note": "The immutable source bytes and SHA-256 were independently verified in the buildingSMART Duplex source audit. The architecture IFC contains two named storeys (Level 1 and Level 2) and a roof level, with spaces, walls, doors, windows and stair objects. The two available floor-view images are simplified projections rendered from the IFC model; they are not source-authored dimensioned raster drawings. Treat the IFC as source model geometry and label any rendered image explicitly as model-derived. Architecture views remain conditional review candidates.",
+      "admission_status": "CANDIDATE_REVIEW_REQUIRED",
+      "training_allowed": false,
+      "blockers": [
+        "Human visual review of each derived architecture floor view and confirmation that the view preserves the IFC geometry without misleading projection omissions.",
+        "Verify source-coordinate and level alignment between the IFC entities and each derived floor-view image before building image-to-geometry records.",
+        "Create and independently review one separate architecture action plan for each of AutoCAD, Revit, FreeCAD and BIMCraft; no four-host reference plans are currently approved.",
+        "This is one building group only and cannot satisfy the 750-building-group training target.",
+        "Preserve the required BSI (2020) attribution, CC BY 4.0 licence link and change notices in every redistributed source-derived dataset or asset."
+      ]
     }
   ],
   "status": "NO_SOURCE_CURRENTLY_ADMITTED_FOR_PRODUCTION_TRAINING"
