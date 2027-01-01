@@ -408,6 +408,10 @@ def validate_architecture_operator_dataset(
         require_passing_manifest=require_passing_manifest,
     )
     require(manifest.get("architecture_only") is True, "Manifest must declare architecture_only=true")
+    require(manifest.get("task_family") == ARCHITECTURE_TASK,
+            "Manifest task_family must be architectural_plan_interpretation")
+    require(set(manifest.get("excluded_task_families") or []) == set(PROFILE["excluded_task_families"]),
+            "Manifest excluded task families must match the architecture-only profile")
     records: list[dict[str, Any]] = []
     group_records: dict[str, list[dict[str, Any]]] = defaultdict(list)
     project_splits: dict[str, str] = {}
@@ -536,6 +540,8 @@ def build_architecture_manifest(root: Path) -> dict[str, Any]:
         "architecture_profile_sha256": sha256_file(PROFILE_PATH),
         "source_register_sha256": register_sha,
         "architecture_only": True,
+        "task_family": ARCHITECTURE_TASK,
+        "excluded_task_families": sorted(PROFILE["excluded_task_families"]),
         "status": "PENDING_VALIDATION",
         "evidence_class": "planning_supervision",
         "native_execution_claimed": False,

@@ -102,6 +102,26 @@ class ArchitectureGeometryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "at least 3 points"):
             architecture.validate_architectural_geometry(geometry, "room-fixture")
 
+    def test_architecture_prompt_teaches_reference_reconstruction_without_other_disciplines(self):
+        from prepare_action_plan_sft import build_prompt
+        temp = Path(tempfile.mkdtemp())
+        record = add_architecture_fields(reviewed_record(temp, "train", "autocad"), temp, "train")
+        record["task_family"] = "architectural_plan_interpretation"
+        record["host_capability_catalogue"] = {"tools": [], "catalogue_complete": True, "coverage_scope": ["architectural_plan_interpretation"]}
+        record["interpretation"] = {"observations": [], "dimensions": [], "unknowns": []}
+        record["reference_group"] = {"id":"building-1","family":"architectural_building","source_bundle_sha256":"a"*64,"requirements_sha256":"b"*64}
+        record["reference_images"] = [{"drawing_id":"d1","sheet_id":"A-101","sheet_type":"floor_plan","discipline":"architecture","level":"ground","source_type":"approved_reference_drawing"}]
+        record["confirmed_requirements"] = {"brief":"three-bedroom bungalow"}
+        record["principles_applied"] = ["preserve source geometry"]
+        prompt = build_prompt(record)
+        self.assertIn("external walls", prompt)
+        self.assertIn("internal partitions", prompt)
+        self.assertIn("room polygons", prompt)
+        self.assertIn("stair flights", prompt)
+        self.assertIn("Do not silently redesign", prompt)
+        self.assertNotIn("mep_drawing_json", prompt)
+        self.assertNotIn("structural calculation", prompt.lower())
+
     def test_sft_completion_preserves_architectural_semantic_geometry(self):
         temp = Path(tempfile.mkdtemp())
         record = add_architecture_fields(reviewed_record(temp, "train", "autocad"), temp, "train")

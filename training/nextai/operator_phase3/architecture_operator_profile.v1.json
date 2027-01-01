@@ -87,6 +87,13 @@
       "room_adjacency",
       "circulation_graph",
       "confidence_and_unknowns"
+    ],
+    "brief_and_reference_tasks": [
+      "reference_image_to_structured_architectural_geometry",
+      "reference_image_to_native_action_plan",
+      "written_brief_to_architectural_requirements",
+      "brief_and_reference_joint_interpretation",
+      "clarification_when_dimensions_or_scale_are_unknown"
     ]
   },
   "acceptance": {

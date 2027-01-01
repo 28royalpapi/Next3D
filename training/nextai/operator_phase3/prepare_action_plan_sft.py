@@ -130,6 +130,7 @@ def build_structural_request_prompt(record: dict[str, Any]) -> str:
 def build_prompt(record: dict[str, Any]) -> str:
     if record.get("task_family") == STRUCTURAL_TASK_FAMILY:
         return build_structural_request_prompt(record)
+    is_architecture = record.get("task_family") == "architectural_plan_interpretation"
     catalogue = record["host_capability_catalogue"]
     interpretation = record["interpretation"]
     nested_contracts = nested_contracts_for_record(record)
@@ -145,54 +146,88 @@ def build_prompt(record: dict[str, Any]) -> str:
         }
         for i, item in enumerate(record["reference_images"])
     ]
+    if is_architecture:
+        task_instruction = (
+            "TASK: Interpret the supplied architectural floor-plan reference and reconstruct what is "
+            "actually shown. Do not silently redesign the source. Distinguish directly observed facts, "
+            "inferences and unknowns. Recover the perimeter, external walls, internal partitions, room "
+            "polygons and room types, doors, windows, opening-to-wall relationships, room connectivity, "
+            "stair flights/turns/landings, dimensions, labels, annotations and circulation. Preserve the "
+            "source geometry and report uncertainty instead of inventing a scale or dimensions. Then create "
+            "a proposed, ordered architectural drawing action plan for the specified native application. "
+            "This is planning supervision only: no action has run and no native execution receipt may be claimed."
+        )
+        principles_heading = "Architectural drawing and spatial-planning principles to apply:"
+        nested_guidance = (
+            "Nested architectural drawing payload contracts. Apply exact host-specific units, geometry, "
+            "wall/opening relationships, room boundaries, stair representation and limitations. A 2D stair "
+            "symbol is not proof of a complete 3D stair. Do not infer structural load-bearing status from "
+            "visual appearance."
+        )
+        output_rules = (
+            "For architecture, preserve source geometry rather than redesigning it. Classify each wall as "
+            "external_perimeter, internal_partition, structural_symbol_unknown or uncertain; never assert "
+            "load-bearing from appearance. Classify spaces using the supported room taxonomy. Every door "
+            "or window must reference its host wall and known room connections. Record staircase type, "
+            "start, termination, direction, flights and landings where visible. Record coordinate space, "
+            "units, scale status, evidence status, source sheet/region, confidence and unknowns. If a "
+            "dimension or scale cannot be established, mark it unknown. The tool plan must use only the "
+            "selected host's exact catalogue and version-specific schemas."
+        )
+    else:
+        task_instruction = (
+            "TASK: Interpret every supplied reference image as one ordered engineering drawing/source bundle. "
+            "Apply the confirmed requirements and Phase 3 engineering principles, then produce a proposed, "
+            "ordered native action plan for the specified application. This is planning supervision only: "
+            "do not claim that any action has run, do not invent native object IDs or execution receipts, "
+            "and do not use another application's tool IDs."
+        )
+        principles_heading = "Phase 3 engineering principles to apply:"
+        nested_guidance = (
+            "Nested native-tool payload contracts. Apply exact units, fields, host-specific differences and "
+            "geometry constraints. Do not claim capability the host does not expose."
+        )
+        output_rules = (
+            "Apply the task-specific constraints and use only the selected host's exact catalogue and "
+            "version-specific schemas."
+        )
     return (
-        "TASK: Interpret every supplied reference image as one ordered engineering drawing/source bundle. "
-        "Apply the confirmed requirements and Phase 3 engineering principles, then produce a proposed, "
-        "ordered native action plan for the specified application. This is planning supervision only: "
-        "do not claim that any action has run, do not invent native object IDs or execution receipts, "
-        "and do not use another application's tool IDs.\n\n"
+        task_instruction + "\n\n"
         f"Target host: {record['host']}\n"
         f"Task family: {record['task_family']}\n"
         f"Reference group: {record['reference_group']['id']} ({record['reference_group']['family']})\n"
         f"Source bundle SHA-256: {record['reference_group']['source_bundle_sha256']}\n"
         f"Confirmed requirements SHA-256: {record['reference_group']['requirements_sha256']}\n"
-        f"Confirmed requirements: {json.dumps(record['confirmed_requirements'], ensure_ascii=False, indent=2)}\n\n"
-        "Reference image order and sheet identities (the image payloads are supplied separately in this order):\n"
+        f"Confirmed requirements / user brief: {json.dumps(record['confirmed_requirements'], ensure_ascii=False, indent=2)}\n\n"
+        "Reference image order and sheet identities (image payloads are supplied separately in this order):\n"
         f"{json.dumps(image_index, ensure_ascii=False, indent=2)}\n\n"
-        "Typed architectural geometry labels (walls, rooms, openings, stairs, dimensions, connectivity, source evidence and confidence). Preserve unknowns; do not invent scale, dimensions or structural load-bearing status:\n"
+        "Typed architectural geometry labels. Preserve unknowns and source evidence; do not invent scale, "
+        "dimensions, room identities or structural load-bearing status:\n"
         f"{json.dumps(record.get('architectural_geometry', {}), ensure_ascii=False, indent=2)}\n\n"
         f"Record discipline/level: {record['discipline']} / {record['level']}\n"
         "Drawing-grounded interpretation (observations, exact dimension text and locations, room/space identity, "
         "wall/opening relationships, symbols, annotations, confidence, explicit unknowns and assumptions):\n"
         f"{json.dumps(interpretation, ensure_ascii=False, indent=2)}\n\n"
-        "Phase 3 engineering principles to apply:\n"
+        f"{principles_heading}\n"
         f"{json.dumps(record['principles_applied'], ensure_ascii=False, indent=2)}\n\n"
-        "Target-host native capability catalogue. Treat the supplied tool IDs, schemas, parameter names, "
-        "units, preconditions, side effects and limitations as the authoritative capabilities for this "
-        "host/application version and task scope. Select only these tools; do not invent operations:\n"
+        "Target-host native capability catalogue. Treat supplied tool IDs, schemas, parameter names, units, "
+        "preconditions, side effects and limitations as authoritative for this host/application version. "
+        "Select only these tools; never invent operations:\n"
         f"{json.dumps(catalogue, ensure_ascii=False, indent=2)}\n\n"
-        "Nested native-tool payload contracts. These govern structured JSON carried inside outer "
-        "string parameters such as floor_plan_json and mep_drawing_json. Apply the exact units, fields, "
-        "host-specific differences and geometry constraints. Do not assume that a 2D stair detail is "
-        "equivalent to a 3D BIM stair object; do not claim connected MEP systems where the host exposes "
-        "only editable schematic documentation:\n"
+        f"{nested_guidance}\n"
         f"{json.dumps(nested_contracts, ensure_ascii=False, indent=2)}\n\n"
+        f"{output_rules}\n\n"
         "Return a JSON object with keys: host, task_family, reference_group_id, interpretation_summary, "
-        "clarifications_required, assumptions, planning_disposition, proposed_actions, and verification_plan. "
+        "clarifications_required, assumptions, planning_disposition, proposed_actions and verification_plan. "
         "planning_disposition must contain status (actions_proposed or requires_clarification), "
-        "mutation_permitted (boolean), and clarification_questions (array of specific questions). If a critical "
-        "dimension, location, wall relationship, level, route or native capability is unresolved, use "
-        "requires_clarification, set mutation_permitted=false, ask the specific question(s), and return an empty "
-        "proposed_actions array. Never guess coordinates or submit a speculative native action. Only use "
-        "actions_proposed with mutation_permitted=true when every proposed action is independently grounded "
-        "and does not depend on an unresolved critical fact. Each proposed action must use an exact tool_id "
-        "from this host catalogue, have schema-valid arguments, explicit depends_on action IDs, "
-        "expected_postconditions and verification_method. A clarification-only plan is still a valid planning "
-        "result; it is not a failed execution and does not claim that any native action ran. The same reference "
-        "bundle must produce an independent plan for each required host. Do not claim execution, native object "
-        "creation, undo success or persistence."
+        "mutation_permitted (boolean) and clarification_questions (array). If a critical dimension, location, "
+        "wall relationship, level or native capability is unresolved, use requires_clarification, set "
+        "mutation_permitted=false, ask specific questions and return an empty proposed_actions array. Never "
+        "guess coordinates or submit a speculative native action. Each proposed action must use an exact "
+        "tool_id from this host catalogue, have schema-valid arguments, explicit dependency action IDs, "
+        "expected postconditions and a verification method. A planning result does not claim execution, native "
+        "object creation, undo success or persistence."
     )
-
 
 def build_completion(record: dict[str, Any]) -> str:
     if record.get("task_family") == STRUCTURAL_TASK_FAMILY:
