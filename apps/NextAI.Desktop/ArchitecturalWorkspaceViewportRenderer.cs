@@ -338,7 +338,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
 
             foreach (WallShape wall in panel.Walls)
             {
-                DrawExtrudedWall(canvas, wall, map.Project);
+                DrawExtrudedWall(canvas, wall,
+                    panel.Openings.Where(opening => opening.HostWallId == wall.Id).ToList(), map.Project);
             }
 
             foreach (PolygonShape stair in panel.Stairs)
@@ -459,33 +460,155 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         });
     }
 
-    private static void DrawExtrudedWall(Canvas canvas, WallShape wall, Func<P3, Point> toCanvas)
+    private static void DrawExtrudedWall(Canvas canvas, WallShape wall,
+        List<OpeningShape> openings, Func<P3, Point> toCanvas)
     {
         if (wall.Path.Count < 2 || wall.Height <= 0 || wall.Thickness <= 0) return;
-        for (int i = 0; i < wall.Path.Count - 1; i++)
+        double totalLength = PathLength(wall.Path);
+        if (totalLength <= 1e-6) return;
+
+        // Split the wall at every hosted opening station. Solid wall surfaces are
+        // omitted through the actual opening height, while lower sills and upper
+        // lintel zones remain. This is a geometric cut, not a painted-on symbol.
+        var stations = new SortedSet<double> { 0, totalLength };
+        foreach (OpeningShape opening in openings)
         {
-            P3 a = wall.Path[i], b = wall.Path[i + 1];
-            P3 direction = b - a;
-            double length = Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y);
-            if (length <= 1e-6) continue;
-            P3 normal = new(-direction.Y / length * wall.Thickness / 2.0,
-                             direction.X / length * wall.Thickness / 2.0, 0);
-            P3 a1 = a + normal, b1 = b + normal, a2 = a - normal, b2 = b - normal;
-            P3 a1Top = new(a1.X, a1.Y, a.Z + wall.Height);
-            P3 b1Top = new(b1.X, b1.Y, b.Z + wall.Height);
-            P3 a2Top = new(a2.X, a2.Y, a.Z + wall.Height);
-            P3 b2Top = new(b2.X, b2.Y, b.Z + wall.Height);
-            Brush stroke = wall.Type == "external" ? new SolidColorBrush(Color.FromRgb(204, 220, 232)) :
-                new SolidColorBrush(Color.FromRgb(128, 174, 198));
-            DrawPath3D(canvas, new List<P3> { a1, b1 }, toCanvas, stroke, 1.8, false);
-            DrawPath3D(canvas, new List<P3> { a2, b2 }, toCanvas, stroke, 1.8, false);
-            DrawPath3D(canvas, new List<P3> { a1Top, b1Top }, toCanvas, stroke, 1.8, false);
-            DrawPath3D(canvas, new List<P3> { a2Top, b2Top }, toCanvas, stroke, 1.8, false);
-            DrawPath3D(canvas, new List<P3> { a1, a1Top }, toCanvas, stroke, 1.1, false);
-            DrawPath3D(canvas, new List<P3> { b1, b1Top }, toCanvas, stroke, 1.1, false);
-            DrawPath3D(canvas, new List<P3> { a2, a2Top }, toCanvas, stroke, 1.1, false);
-            DrawPath3D(canvas, new List<P3> { b2, b2Top }, toCanvas, stroke, 1.1, false);
+            if (opening.Width <= 0 || opening.Station < 0 ||
+                opening.Station >= totalLength || opening.Station + opening.Width <= 0)
+                continue;
+            stations.Add(Math.Clamp(opening.Station, 0, totalLength));
+            stations.Add(Math.Clamp(opening.Station + opening.Width, 0, totalLength));
         }
+
+        double[] breaks = stations.ToArray();
+        for (int i = 0; i < breaks.Length - 1; i++)
+        {
+            double start = breaks[i], end = breaks[i + 1];
+            if (end - start <= 1e-6) continue;
+            P3 a = PointAtStation(wall.Path, start), b = PointAtStation(wall.Path, end);
+            double mid = (start + end) / 2.0;
+            OpeningShape? opening = openings.FirstOrDefault(item =>
+                mid > item.Station - 1e-6 && mid < item.Station + item.Width + 1e-6);
+            if (opening is null)
+            {
+                DrawWallPrism(canvas, wall, a, b, 0, wall.Height, toCanvas);
+                continue;
+            }
+
+            double openingBottom = Math.Clamp(opening.Sill, 0, wall.Height);
+            double openingTop = Math.Clamp(opening.Sill + opening.Height, openingBottom, wall.Height);
+            if (openingBottom > 1e-6)
+                DrawWallPrism(canvas, wall, a, b, 0, openingBottom, toCanvas);
+            if (openingTop < wall.Height - 1e-6)
+                DrawWallPrism(canvas, wall, a, b, openingTop, wall.Height, toCanvas);
+            DrawOpeningReveal(canvas, wall, a, b, openingBottom, openingTop, toCanvas);
+        }
+    }
+
+    private static void DrawWallPrism(Canvas canvas, WallShape wall, P3 a, P3 b,
+        double bottomOffset, double topOffset, Func<P3, Point> toCanvas)
+    {
+        if (topOffset <= bottomOffset + 1e-6) return;
+        P3 direction = b - a;
+        double length = Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y);
+        if (length <= 1e-6) return;
+        P3 normal = new(-direction.Y / length * wall.Thickness / 2.0,
+                         direction.X / length * wall.Thickness / 2.0, 0);
+
+        P3 aPlusBottom = new(a.X + normal.X, a.Y + normal.Y, a.Z + bottomOffset);
+        P3 bPlusBottom = new(b.X + normal.X, b.Y + normal.Y, b.Z + bottomOffset);
+        P3 aMinusBottom = new(a.X - normal.X, a.Y - normal.Y, a.Z + bottomOffset);
+        P3 bMinusBottom = new(b.X - normal.X, b.Y - normal.Y, b.Z + bottomOffset);
+        P3 aPlusTop = new(aPlusBottom.X, aPlusBottom.Y, a.Z + topOffset);
+        P3 bPlusTop = new(bPlusBottom.X, bPlusBottom.Y, b.Z + topOffset);
+        P3 aMinusTop = new(aMinusBottom.X, aMinusBottom.Y, a.Z + topOffset);
+        P3 bMinusTop = new(bMinusBottom.X, bMinusBottom.Y, b.Z + topOffset);
+
+        Color faceColor = wall.Type == "external"
+            ? Color.FromArgb(148, 151, 179, 198)
+            : Color.FromArgb(125, 91, 131, 153);
+        Brush fill = new SolidColorBrush(faceColor);
+        Brush edge = wall.Type == "external"
+            ? new SolidColorBrush(Color.FromRgb(205, 222, 235))
+            : new SolidColorBrush(Color.FromRgb(141, 177, 199));
+
+        AddFace(canvas, new[] { aPlusBottom, bPlusBottom, bPlusTop, aPlusTop }, toCanvas, fill, edge, 1.2);
+        AddFace(canvas, new[] { aMinusBottom, aMinusTop, bMinusTop, bMinusBottom }, toCanvas, fill, edge, 1.2);
+        AddFace(canvas, new[] { aPlusTop, bPlusTop, bMinusTop, aMinusTop }, toCanvas, fill, edge, 0.9);
+        AddFace(canvas, new[] { aPlusBottom, aMinusBottom, bMinusBottom, bPlusBottom }, toCanvas, fill, edge, 0.6);
+        AddFace(canvas, new[] { aPlusBottom, aPlusTop, aMinusTop, aMinusBottom }, toCanvas, fill, edge, 0.9);
+        AddFace(canvas, new[] { bPlusBottom, bMinusBottom, bMinusTop, bPlusTop }, toCanvas, fill, edge, 0.9);
+    }
+
+    private static void DrawOpeningReveal(Canvas canvas, WallShape wall, P3 a, P3 b,
+        double bottomOffset, double topOffset, Func<P3, Point> toCanvas)
+    {
+        P3 direction = b - a;
+        double length = Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y);
+        if (length <= 1e-6 || topOffset <= bottomOffset + 1e-6) return;
+        P3 normal = new(-direction.Y / length * wall.Thickness / 2.0,
+                         direction.X / length * wall.Thickness / 2.0, 0);
+        P3 aFront = a + normal, aBack = a - normal;
+        P3 bFront = b + normal, bBack = b - normal;
+        P3 aFrontBottom = new(aFront.X, aFront.Y, a.Z + bottomOffset);
+        P3 aBackBottom = new(aBack.X, aBack.Y, a.Z + bottomOffset);
+        P3 bFrontBottom = new(bFront.X, bFront.Y, b.Z + bottomOffset);
+        P3 bBackBottom = new(bBack.X, bBack.Y, b.Z + bottomOffset);
+        P3 aFrontTop = new(aFront.X, aFront.Y, a.Z + topOffset);
+        P3 aBackTop = new(aBack.X, aBack.Y, a.Z + topOffset);
+        P3 bFrontTop = new(bFront.X, bFront.Y, b.Z + topOffset);
+        P3 bBackTop = new(bBack.X, bBack.Y, b.Z + topOffset);
+        Brush reveal = new SolidColorBrush(Color.FromRgb(232, 177, 102));
+        DrawPath3D(canvas, new List<P3> { aFrontBottom, aFrontTop }, toCanvas, reveal, 1.4, false);
+        DrawPath3D(canvas, new List<P3> { aBackBottom, aBackTop }, toCanvas, reveal, 1.2, false);
+        DrawPath3D(canvas, new List<P3> { bFrontBottom, bFrontTop }, toCanvas, reveal, 1.4, false);
+        DrawPath3D(canvas, new List<P3> { bBackBottom, bBackTop }, toCanvas, reveal, 1.2, false);
+        DrawPath3D(canvas, new List<P3> { aFrontTop, bFrontTop }, toCanvas, reveal, 1.5, false);
+        DrawPath3D(canvas, new List<P3> { aBackTop, bBackTop }, toCanvas, reveal, 1.2, false);
+        if (bottomOffset > 1e-6)
+        {
+            DrawPath3D(canvas, new List<P3> { aFrontBottom, bFrontBottom }, toCanvas, reveal, 1.1, false);
+            DrawPath3D(canvas, new List<P3> { aBackBottom, bBackBottom }, toCanvas, reveal, 1.1, false);
+        }
+    }
+
+    private static P3 PointAtStation(List<P3> path, double station)
+    {
+        if (path.Count == 0) return new P3(0, 0, 0);
+        double remaining = Math.Max(0, station);
+        for (int i = 0; i < path.Count - 1; i++)
+        {
+            P3 a = path[i], b = path[i + 1];
+            double segmentLength = Distance(a, b);
+            if (segmentLength <= 1e-9) continue;
+            if (remaining <= segmentLength)
+                return Lerp(a, b, remaining / segmentLength);
+            remaining -= segmentLength;
+        }
+        return path[^1];
+    }
+
+    private static double PathLength(List<P3> path)
+    {
+        double length = 0;
+        for (int i = 0; i < path.Count - 1; i++) length += Distance(path[i], path[i + 1]);
+        return length;
+    }
+
+    private static void AddFace(Canvas canvas, IEnumerable<P3> vertices, Func<P3, Point> toCanvas,
+        Brush fill, Brush stroke, double strokeWidth)
+    {
+        var points = new PointCollection(vertices.Select(toCanvas));
+        if (points.Count < 3) return;
+        canvas.Children.Add(new System.Windows.Shapes.Polygon
+        {
+            Points = points,
+            Fill = fill,
+            Stroke = stroke,
+            StrokeThickness = strokeWidth,
+            StrokeLineJoin = PenLineJoin.Round,
+            IsHitTestVisible = false
+        });
     }
 
     private static List<PolygonShape> ReadPolygons(JsonElement geometry, string id, string label,
