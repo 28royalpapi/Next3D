@@ -40,7 +40,7 @@ FILES = {
 }
 EXPECTED_GROUPS = {"train": 600, "validation": 75, "test": 75}
 IMAGE_COLUMNS = {
-    "struct_in": ("jpg", "structural_input"),
+    "struct_in": ("png", "structural_input"),
     "full_out": ("png", "semantic_room_output"),
 }
 REQUIRED_LABELS = {
@@ -163,10 +163,7 @@ def validate_image(data: bytes, expected_format: str, context: str) -> tuple[int
         image.verify()
     with Image.open(BytesIO(data)) as image:
         fmt = (image.format or "").lower()
-        if expected_format == "jpg":
-            if fmt not in {"jpeg", "jpg"}:
-                raise RuntimeError(f"{context}: expected JPEG, found {fmt}.")
-        elif fmt != expected_format:
+        if fmt != expected_format:
             raise RuntimeError(f"{context}: expected {expected_format}, found {fmt}.")
         if image.width != 512 or image.height != 512:
             raise RuntimeError(
