@@ -737,6 +737,107 @@ def validate_floor_plan(spec: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def validate_room_circulation(
+    plan: Mapping[str, Any],
+    *,
+    require_exterior_entry: bool = True,
+    entry_room_must_contain: str | None = None,
+) -> dict[str, Any]:
+    """Require every room to be reachable through real internal door openings.
+
+    Ground floors require an exterior entrance door in the room marked
+    is_entry. Upper floors may use a named stair hall as their circulation
+    root; the building-level evaluator verifies the inter-storey stair link.
+    """
+    rooms = plan.get("rooms")
+    openings = plan.get("openings")
+    if not isinstance(rooms, list) or not rooms:
+        raise FloorPlanError("Circulation validation requires at least one validated room.")
+    if not isinstance(openings, list):
+        raise FloorPlanError("Circulation validation requires a validated opening schedule.")
+
+    room_by_id = {
+        str(room.get("id", "")): room for room in rooms if isinstance(room, Mapping)
+    }
+    if len(room_by_id) != len(rooms) or "" in room_by_id:
+        raise FloorPlanError("Circulation validation found missing or duplicate room IDs.")
+
+    entry_rooms = [
+        room for room in rooms
+        if isinstance(room, Mapping) and room.get("is_entry") is True
+    ]
+    if len(entry_rooms) != 1:
+        raise FloorPlanError(
+            "Every evaluated floor must mark exactly one is_entry room as its circulation root."
+        )
+    entry = entry_rooms[0]
+    entry_id = str(entry["id"])
+    if entry_room_must_contain:
+        searchable = (entry_id + " " + str(entry.get("name", ""))).casefold()
+        if entry_room_must_contain.casefold() not in searchable:
+            raise FloorPlanError(
+                f"The circulation root must be the {entry_room_must_contain!r} room on this floor."
+            )
+
+    exterior_entry_doors = [
+        str(opening.get("id", ""))
+        for opening in openings
+        if isinstance(opening, Mapping)
+        and opening.get("kind") == "door"
+        and opening.get("room_id") == entry_id
+        and opening.get("wall_boundary_context") == "exterior_envelope"
+    ]
+    if require_exterior_entry and not exterior_entry_doors:
+        raise FloorPlanError(
+            "The is_entry room must have at least one door opening to the exterior envelope."
+        )
+
+    graph: dict[str, set[str]] = {room_id: set() for room_id in room_by_id}
+    internal_door_ids: list[str] = []
+    for opening in openings:
+        if not isinstance(opening, Mapping) or opening.get("kind") != "door":
+            continue
+        if opening.get("wall_boundary_context") != "shared_room_boundary":
+            continue
+        source_id = str(opening.get("room_id", ""))
+        destination_id = str(opening.get("destination_room_id", ""))
+        if source_id not in graph or destination_id not in graph or source_id == destination_id:
+            raise FloorPlanError("An internal circulation door does not connect two distinct validated rooms.")
+        graph[source_id].add(destination_id)
+        graph[destination_id].add(source_id)
+        internal_door_ids.append(str(opening.get("id", "")))
+
+    visited: set[str] = set()
+    pending = [entry_id]
+    while pending:
+        room_id = pending.pop()
+        if room_id in visited:
+            continue
+        visited.add(room_id)
+        pending.extend(sorted(graph[room_id] - visited, reverse=True))
+
+    unreachable = sorted(set(room_by_id) - visited)
+    if unreachable:
+        names = [str(room_by_id[key].get("name") or key) for key in unreachable]
+        raise FloorPlanError(
+            "Rooms are not reachable from the confirmed circulation entry through internal doors: "
+            + ", ".join(names)
+        )
+
+    return {
+        "status": "PASS",
+        "entry_room_id": entry_id,
+        "entry_room_name": str(entry.get("name") or entry_id),
+        "requires_exterior_entry": require_exterior_entry,
+        "exterior_entry_door_ids": exterior_entry_doors,
+        "internal_door_edge_count": len(internal_door_ids),
+        "reachable_room_count": len(visited),
+        "room_count": len(room_by_id),
+        "reachable_room_ids": sorted(visited),
+        "unreachable_room_ids": [],
+    }
+
+
 def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Return non-overlapping exterior and partition wall centre-lines.
 
