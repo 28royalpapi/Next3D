@@ -1971,3 +1971,61 @@ The actual 20-case evaluator now exposes both production architecture tools to t
 - Requirement 11 remains blocked by dependent operator planning/native-execution gates. Do not create it from unpaired synthetic examples or the perception image corpus.
 
 No Kaggle training submission has been made. Preserve the no-submission guard until all prerequisite phase gates and the separate immutable operator-training corpus have passed.
+
+
+## Addendum — 1 January 2027 — model-agnostic architectural governance workstream
+
+This addendum supersedes the earlier handoff sections wherever they direct the immediate work back to Kaggle training or Windows packaging. Those assets and workstreams are preserved, but the user's current priority is the architectural engineering system.
+
+### Controlling product direction
+
+- The current implementation priority is architectural governance/rulebooks, building typologies and occupancy, a universal host-independent building model, a deterministic spatial/geometry planning engine, live project editing, and later verified CAD/BIM interoperability.
+- The LLM is a replaceable reasoning and interaction layer. It is not the authority for dimensions, regulatory values, geometry validity, fire/accessibility compliance, or proof of native execution.
+- Architectural hard constraints are non-compensatory. Code rules must be tied to project jurisdiction, authority, edition, amendments, applicability and source evidence. Missing facts remain unresolved; no universal numeric code values may be invented.
+- The architectural model must ultimately support irregular polygons and curves, non-orthogonal grids, multiple coordinate frames, split levels, large sites, multiple buildings, specialist occupancy, complex circulation and large architectural forms.
+- Structural design is deferred until the architectural foundation is established. Preserve existing structural contracts but do not expand structural work in this workstream.
+- Do not submit Kaggle training, spend GPU quota, expand model training or make Windows installer/packaging the immediate task unless the user explicitly reopens that priority. Preserve the existing notebooks, model, datasets, Windows workspace and native connectors.
+
+### Repository implementation added
+
+The following files were added to branch `nextai-phase3-action-planning-20261228`:
+
+| File | Purpose |
+|---|---|
+| `docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md` | System authority, responsibilities, design lifecycle, 24 rulebook families, building type library, geometry, optimisation, safety, rule governance, editing, interchange and acceptance requirements. |
+| `schemas/nextai-architectural-rule.v1.schema.json` | Draft 2020-12 schema for source-bound, applicability-aware, testable architectural rules. |
+| `architecture/rulebooks/registry.v1.json` | 24 architectural rulebook modules with responsibilities, existing repository foundations and honest implementation status. |
+| `architecture/building-types/catalogue.v1.json` | 25 initial building-type families with specialist requirements and explicit not-yet-implemented status. |
+| `architecture/rulebooks/core-invariants.v1.json` | 20 initial model/design invariants, each represented as a draft conforming to the new individual-rule schema. |
+| `tests/nextai/test_architectural_rulebooks.py` | Schema, rule conformance, module identity, typology and governance regression tests. |
+| `.github/workflows/nextai-architectural-rulebook-validation.yml` | Dedicated CI validation for the rulebook assets. |
+| `AGENTS.md` | Added the controlling architectural-first priority and explicit pause of immediate Kaggle/Windows packaging work. |
+
+### Evidence
+
+- Core documentation/schema/catalogue/rule definitions and CI were committed on the active PR branch. The initial compact invariant records were then expanded into full individual-rule-schema records.
+- Dedicated workflow [53167792015](https://github.com/28royalpapi/Next3D/actions/runs/53167792015) completed **SUCCESS** on source commit `b31a1229d14b874a76f18e8aa71ed51989385b7e`. Its steps installed the pinned JSON Schema validator and ran the architectural rulebook contract tests successfully.
+- The test suite checks Draft 2020-12 schema validity, conformance of all 20 core rules, unique rule IDs, registration against all 24 rulebooks, all 25 typology IDs and draft/non-active lifecycle safeguards.
+- This is schema/registry governance CI. It is not yet proof that all 24 rulebooks are populated, that legal/code clauses have been independently verified, that a complete architectural solver exists, or that native CAD/BIM interoperability has passed.
+
+### Important current status
+
+- 24 rulebook families are catalogued; complete population remains outstanding.
+- 20 core invariant definitions exist; all are deliberately `draft` and `not_reviewed`. Partial existing code references do not activate a rule.
+- 25 building typologies are catalogued; all are explicitly marked as not yet implemented as complete specialist packs.
+- The new CI contract passes on the documented source commit.
+- No new native-host desktop acceptance was performed in this workstream.
+- No Kaggle submission or GPU training was performed.
+- No Windows packaging work was performed.
+- No universal IFC/DWG/DXF product or lossless round-trip capability is claimed.
+
+### Next implementation priorities
+
+1. Complete formal rulebook authoring and review for AR-01 through AR-24, starting with project basis, jurisdiction/source governance, site planning, spatial quality, geometry, grids, openings, circulation, accessibility and fire/life safety.
+2. Establish official-source acquisition and review for the initial jurisdictions, with exact clauses, editions, amendment status and applicability. Do not populate unverified numeric values.
+3. Design the next version of the shared building model for arbitrary polygon/curve geometry, topology, coordinate frames, multiple buildings, levels, semantic object identity and large-site scale. Do not carry forward rectangular room-only assumptions as universal.
+4. Implement geometric and spatial solver interfaces and non-compensatory validation gates.
+5. Add blind test projects for irregular geometry, high-complexity circulation, mixed-use and specialist occupancies before claiming architectural quality.
+6. Only after the model/rules foundation is stable, resume the live workspace, native-host and CAD/BIM exchange acceptance work.
+
+At the start of the next session, fetch the live PR #25 head and exact-head Actions status. The earlier handoff is historical; this addendum records the current architectural-first product direction and its evidence boundary.
