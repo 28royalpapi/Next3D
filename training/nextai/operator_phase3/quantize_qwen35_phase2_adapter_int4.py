@@ -113,7 +113,7 @@ def main() -> int:
             Int4OpaqueTensor,
             Int4WeightOnlyOpaqueTensorConfig,
         )
-        from torchao.quantization import quantize_
+        from torchao.quantization import Int8WeightOnlyConfig, quantize_
 
         if torchao.__version__ != "0.17.0":
             raise RuntimeError(
@@ -151,6 +151,23 @@ def main() -> int:
             set_inductor_config=False,
         )
         quantize_(model, config)
+        quantized_embedding_modules: list[str] = []
+
+        def select_embedding(module: torch.nn.Module, fqn: str) -> bool:
+            selected = isinstance(module, torch.nn.Embedding)
+            if selected:
+                quantized_embedding_modules.append(fqn)
+            return selected
+
+        # The single high-cardinality token embedding is the remaining large
+        # bf16 tensor after linear INT4 conversion. Quantize this lookup table
+        # to per-group INT8 so the complete model package can meet its fixed cap
+        # without leaving the model's largest embedding in bf16.
+        embedding_config = Int8WeightOnlyConfig(group_size=128)
+        quantize_(model, embedding_config, filter_fn=select_embedding)
+        if not quantized_embedding_modules:
+            raise RuntimeError("No token embedding was converted to groupwise INT8.")
+
         quantized_modules = [
             {
                 "name": name,
@@ -198,6 +215,9 @@ def main() -> int:
             "state_dict_sha256": sha256_file(state_path),
             "converted_module_count": len(quantized_modules),
             "converted_module_sample": quantized_modules[:30],
+            "embedding_scheme": "groupwise INT8, group_size=128; CPU embedding lookup",
+            "quantized_embedding_module_count": len(quantized_embedding_modules),
+            "quantized_embedding_module_names": quantized_embedding_modules,
             "unconverted_linear_module_count": len(remaining_linear_modules),
             "unconverted_linear_module_sample": remaining_linear_modules[:60],
         }
@@ -215,6 +235,9 @@ def main() -> int:
             "tensor_type": quantization_metadata["quantized_tensor_type"],
             "converted_module_count": len(quantized_modules),
             "converted_module_sample": quantized_modules[:30],
+            "embedding_scheme": "groupwise INT8, group_size=128",
+            "quantized_embedding_module_count": len(quantized_embedding_modules),
+            "quantized_embedding_module_names": quantized_embedding_modules,
             "unconverted_linear_module_count": len(remaining_linear_modules),
             "state_dict_file": "model_state.pt",
             "state_dict_bytes": state_bytes,
@@ -262,6 +285,24 @@ def main() -> int:
             set_inductor_config=False,
         )
         quantize_(reloaded, reloaded_config_int4)
+        quantized_reload_embedding_modules: list[str] = []
+
+        def select_reload_embedding(module: torch.nn.Module, fqn: str) -> bool:
+            selected = isinstance(module, torch.nn.Embedding)
+            if selected:
+                quantized_reload_embedding_modules.append(fqn)
+            return selected
+
+        quantize_(
+            reloaded,
+            Int8WeightOnlyConfig(group_size=128),
+            filter_fn=select_reload_embedding,
+        )
+        if quantized_reload_embedding_modules != quantized_embedding_modules:
+            raise RuntimeError(
+                "Reconstructed model has a different token embedding quantization map: "
+                f"{quantized_reload_embedding_modules} != {quantized_embedding_modules}"
+            )
         quantized_reload_module_count = sum(
             1 for _name, module in reloaded.named_modules()
             if isinstance(module, torch.nn.Linear)
@@ -371,6 +412,7 @@ def main() -> int:
             "pixel_values_finite_after_reload": True,
             "image_token_present_after_reload": True,
             "quantized_modules_after_rebuild": quantized_reload_module_count,
+            "quantized_embedding_modules_after_rebuild": quantized_reload_embedding_modules,
             "state_dict_strict_reload": True,
             "state_dict_sha256_verified_before_reload": expected_state_sha256,
             "input_image_sha256": sha256_file(image_path),
