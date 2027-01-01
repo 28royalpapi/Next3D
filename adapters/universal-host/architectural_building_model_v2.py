@@ -355,7 +355,12 @@ def _validate_geometry(value: Any, field: str, tolerance: float):
             loc = _point_location(hole[0], outer, tolerance)
             if loc != 1:
                 raise ArchitecturalBuildingModelError(f"{cfield}.holes[{hi}] is not strictly inside the outer boundary.")
-            if any(_point_location(hole[0], previous, tolerance) >= 0 for previous in holes):
+            if any(
+                _rings_intersect(hole, previous, tolerance)
+                or _point_location(hole[0], previous, tolerance) >= 0
+                or _point_location(previous[0], hole, tolerance) >= 0
+                for previous in holes
+            ):
                 raise ArchitecturalBuildingModelError(f"{cfield}.holes[{hi}] overlaps or nests within another hole.")
             holes.append(hole)
         area = _ring_area(outer) - sum(_ring_area(hole) for hole in holes)
@@ -395,7 +400,11 @@ def _geometry_contains(outer_components, inner_components, tolerance: float, fie
                 all(_point_location(point, hole, tolerance) == -1 for hole in outer["holes"])
                 for point in inner["outer"][:-1]
             )
-            if vertices_inside and no_cross and inner_not_in_hole:
+            hole_boundaries_clear = all(
+                not _rings_intersect(inner["outer"], hole, tolerance)
+                for hole in outer["holes"]
+            )
+            if vertices_inside and no_cross and inner_not_in_hole and hole_boundaries_clear:
                 contained = True
                 break
         if not contained:
@@ -645,11 +654,12 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
                         raise ArchitecturalBuildingModelError(
                             f"{lfield}.spaces[{si}] has unknown separation target '{neighbour}'."
                         )
+            opening_intervals: dict[str, list[tuple[float, float, str]]] = {}
             for oi, opening in enumerate(openings):
                 ofield = f"{lfield}.openings[{oi}]"
                 if not isinstance(opening, Mapping):
                     raise ArchitecturalBuildingModelError(f"{ofield} must be an object.")
-                opening_id = _unique_id(opening.get("id"), ofield + ".id", ids)
+                _unique_id(opening.get("id"), ofield + ".id", ids)
                 host = str(opening.get("host_wall_id", "")).strip()
                 if host not in wall_paths_site:
                     raise ArchitecturalBuildingModelError(f"{ofield}.host_wall_id does not resolve to a wall on the same level.")
@@ -657,12 +667,19 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
                 width = _number(opening.get("width_mm"), ofield + ".width_mm", positive=True)
                 if station + width > _path_length(wall_paths_site[host]) + tolerance:
                     raise ArchitecturalBuildingModelError(f"{ofield} extends beyond its host wall path.")
-                _number(opening.get("height_mm"), ofield + ".height_mm", positive=True)
+                opening_intervals.setdefault(host, []).append((station, station + width, str(opening.get("id"))))
+                height = _number(opening.get("height_mm"), ofield + ".height_mm", positive=True)
                 if opening.get("kind") == "window":
                     sill = _number(opening.get("sill_height_mm", 0), ofield + ".sill_height_mm", minimum=0)
-                    if sill + float(opening["height_mm"]) > float(wall_lookup[host]["height_mm"]) + tolerance:
+                    if sill + height > float(wall_lookup[host]["height_mm"]) + tolerance:
                         raise ArchitecturalBuildingModelError(f"{ofield} exceeds its host wall height.")
-                ids.add(opening_id)
+            for host_id, intervals in opening_intervals.items():
+                intervals.sort()
+                for previous, current in zip(intervals, intervals[1:]):
+                    if current[0] < previous[1] - tolerance:
+                        raise ArchitecturalBuildingModelError(
+                            f"Openings '{previous[2]}' and '{current[2]}' overlap on host wall '{host_id}'."
+                        )
             void_geometry_site = {}
             for vi, void in enumerate(voids):
                 vfield = f"{lfield}.voids[{vi}]"
@@ -672,7 +689,8 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
                 geometry_local, _ = _validate_geometry(void.get("geometry"), vfield + ".geometry", tolerance)
                 geometry_site = _geometry_to_site(geometry_local, chain)
                 _geometry_contains(plate_site, geometry_site, tolerance, vfield + ".geometry")
-                if _components_overlap(geometry_site, list(space_geometry_site.values()), tolerance):
+                if any(_components_overlap(geometry_site, occupied, tolerance)
+                       for occupied in space_geometry_site.values()):
                     raise ArchitecturalBuildingModelError(f"{vfield} overlaps an occupied room/space.")
                 void_geometry_site[void_id] = geometry_site
             route_ids = set()
@@ -688,6 +706,10 @@ def validate_architectural_building_model_v2(spec: Mapping[str, Any]) -> dict[st
                 upper = level_lookup[route["upper_level_id"]]
                 if float(lower["elevation_mm"]) >= float(upper["elevation_mm"]):
                     raise ArchitecturalBuildingModelError(f"{rfield} lower level must be below upper level.")
+                route_geometry_local, _ = _validate_geometry(route.get("footprint"), rfield + ".footprint", tolerance)
+                route_geometry_site = _geometry_to_site(route_geometry_local, chain)
+                _geometry_contains(level_geometry_site[route["lower_level_id"]], route_geometry_site, tolerance, rfield + ".footprint on lower level")
+                _geometry_contains(level_geometry_site[route["upper_level_id"]], route_geometry_site, tolerance, rfield + ".footprint on upper level")
                 if route.get("stairwell_void_id") is not None and route["stairwell_void_id"] not in void_geometry_site:
                     raise ArchitecturalBuildingModelError(f"{rfield}.stairwell_void_id does not resolve to a same-level void.")
                 _number(route.get("clear_width_mm"), rfield + ".clear_width_mm", positive=True)
