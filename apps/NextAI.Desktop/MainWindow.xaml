@@ -111,8 +111,9 @@
    </Grid>
   </Border>
 
-  <!-- The central surface is intentionally empty and dark. Native viewport embedding
-       is a separate host integration gate; this shell does not fake CAD geometry. -->
+  <!-- Black standalone workspace model by default. The scene comes from the local NextAI
+       workspace store; native architecture geometry is an optional separate visual reference.
+       No AutoCAD, Revit, FreeCAD or BIMCraft toolbars are shown to the user. -->
   <Grid Grid.Row="2">
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="438"/></Grid.ColumnDefinitions>
    <Border Grid.Column="0" Background="#030609" BorderBrush="#1B2B38" BorderThickness="1"
@@ -130,7 +131,7 @@
      <ComboBox x:Name="ViewportSourceSelector" Width="190" Height="30"
                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,10,0,0"
                SelectedIndex="0" SelectionChanged="ViewportSourceSelector_SelectionChanged"
-               ToolTip="Workspace model is standalone. Native host reference is a separate read-only view.">
+               ToolTip="Choose the standalone workspace scene or a read-only visual snapshot of the selected architecture host. NextAI still uses approved hidden native tools for architecture.">
       <ComboBoxItem Content="WORKSPACE MODEL" Tag="workspace"/>
       <ComboBoxItem Content="NATIVE HOST REFERENCE" Tag="native"/>
      </ComboBox>
@@ -155,7 +156,7 @@
                    BorderBrush="#35516A" BorderThickness="1"
                    Checked="NativeViewportModeToggle_Checked"
                    Unchecked="NativeViewportModeToggle_Unchecked"
-                   ToolTip="Switch between plan projection and an axonometric projection of the same native geometry."/>
+                   ToolTip="Switch between plan and axonometric projections of the selected workspace or architecture-host view."/>
      <TextBlock Text="Right-drag: orbit  ·  Middle-drag: pan  ·  Wheel: zoom"
                 HorizontalAlignment="Right" VerticalAlignment="Bottom"
                 Margin="0,0,12,10" Padding="8,5"

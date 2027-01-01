@@ -6,11 +6,11 @@ This repository contains the continuing Next3D / NextAI programme. Keep both del
 
 1. The Windows standalone NextAI engineering workspace and its native connectors.
 2. The separate Phase 3 Kaggle multimodal planning-supervision training programme, preserving the verified Phase 2 adapter lineage and the exact 6,000-step Phase 3 planning-training target.
-3. NextAI structural design and 4D construction, built into the NextAI workspace and MCP system. There is no separate structural-design product, app, model or top-level module. Do not create/train a second large structural foundation model: the user-selected external reasoning model returns a structured draft; NextAI enforces input/output patterns, validates completeness/provenance, prepares native 3D drawing intent and manages construction-linked 4D scheduling and visualization.
+3. NextAI structural design and 4D construction, built into the NextAI workspace and MCP system. There is no separate structural-design product, app, model or top-level module. Do not create/train a second large structural foundation model: the user-selected external reasoning model returns a structured candidate; NextAI enforces input/output patterns, validates completeness/provenance and method-pack admission, publishes reviewable workspace-only structural geometry, and manages construction-linked 4D scheduling and visualization. Native structural member/rebar actions are prohibited in all four host applications for this release.
 
 The target native applications for this NextAI operator work are **AutoCAD, Revit, FreeCAD and BIMCraft**. Do not substitute a separate CAD engine for the native host applications. The host application remains authoritative for the drawing/model it creates and stores.
 
-The product goal is an engineering operator: model reasoning -> structured design/geometry intent -> validated host-specific action plan -> explicit approval -> native application execution -> read-back/visual inspection -> receipt, undo/edit and save/reopen verification. A text answer, simulated drawing, source-code implementation or green CI job is not proof of native application acceptance.
+The product goal has two execution boundaries. For architecture, model reasoning -> structured design/geometry intent -> validated host-specific action plan -> explicit local approval -> native AutoCAD/Revit/FreeCAD/BIMCraft execution -> read-back/visual inspection -> receipt, undo/edit and save/reopen verification. For structural design, the user-selected external reasoning model may return a structured candidate, but Next3D validates it and stores reviewable geometry only in the standalone workspace; no structural action enters a native-host queue. A text answer, simulated drawing, source-code implementation or green CI job is not proof of native application acceptance.
 
 ## Mandatory starting procedure for every Codex task
 
@@ -38,7 +38,7 @@ Keep the work directed toward:
 - Real native selection and persistent geometry across all four applications.
 - Complete, source-provenanced, independently reviewed Phase 3 architecture/MEP/mechanical reference groups and action plans.
 - Immutable 2,400 / 298 / 298 planning corpus, independent verification, Kaggle publication/preflight and the Phase 2-lineage 6,000-step Phase 3 run.
-- NextAI structural-design patterns for slab/beam/column/foundation/stair/retaining wall/connection, explicit top/bottom and directional reinforcement, source-bound geotechnical inputs, user-selected code editions, external-provider consent, four-host drawing/receipt integration and 4D scene generation from host-exported geometry.
+- NextAI structural-design patterns for slab/beam/column/foundation/stair/retaining wall/connection, explicit top/bottom and directional reinforcement, source-bound geotechnical inputs, user-selected code editions, external-provider consent, a standalone source-bound structural geometry/model representation, verified method-pack admission and 4D scene generation from source-verified geometry. Do not add structural drawing/receipt routes to the four native hosts; those integrations remain architecture-only.
 
 ## Working safely with long Codex conversations
 

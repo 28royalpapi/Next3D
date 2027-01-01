@@ -71,6 +71,8 @@ The WPF native-reference canvas renders supported native polylines, circles,
 insertion points, bounds proxies and tessellated solid wireframes published by
 Revit and FreeCAD.
 
+Viewport source selection changes only what the black canvas displays; it does not disable NextAI's architecture tools. After explicit local approval, NextAI can still call the selected host's hidden typed architecture commands and verify their receipts. Native toolbars are not exposed in the workspace UI. Structural/rebar operations remain blocked from all four host action queues.
+
 ## Interchangeable reasoning providers
 
 The same chat control and conversation history are retained when changing
