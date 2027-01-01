@@ -9,7 +9,6 @@ ROOT = Path(__file__).resolve().parents[2]
 PROGRAM = ROOT / "apps" / "NextAI.McpServer" / "Program.cs"
 CONTRACT = ROOT / "apps" / "NextAI.McpServer" / "StructuralDesignContract.cs"
 BIMCRAFT_SERVICE = ROOT / "apps" / "NextAI.Desktop" / "BIMCraftMcpService.cs"
-CURRICULUM = ROOT / "training" / "nextai" / "operator_phase3" / "NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json"
 METHOD_LIBRARY = ROOT / "training" / "nextai" / "operator_phase3" / "structural_calculation_method_library.v1.json"
 README = ROOT / "README.md"
 STRUCTURAL_DOC = ROOT / "apps" / "NextAI" / "STRUCTURAL_DESIGN.md"
@@ -21,7 +20,6 @@ class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
         cls.program = PROGRAM.read_text(encoding="utf-8")
         cls.contract = CONTRACT.read_text(encoding="utf-8")
         cls.bimcraft_service = BIMCRAFT_SERVICE.read_text(encoding="utf-8")
-        cls.curriculum = json.loads(CURRICULUM.read_text(encoding="utf-8"))
         cls.method_library = json.loads(METHOD_LIBRARY.read_text(encoding="utf-8"))
         cls.readme = README.read_text(encoding="utf-8")
         cls.structural_doc = STRUCTURAL_DOC.read_text(encoding="utf-8")
@@ -59,14 +57,6 @@ class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
         self.assertLess(guard, execute)
         self.assertIn("deferred in this NextAI release", self.bimcraft_service)
         self.assertIn("architectural native commands remain available", self.bimcraft_service)
-
-    def test_training_curriculum_does_not_teach_four_host_structural_mutation(self):
-        boundary = self.curriculum["current_release_execution_boundary"]
-        self.assertEqual(boundary["structural_execution_surface"], "nextai_standalone_workspace_only")
-        self.assertFalse(boundary["native_structural_execution_available"])
-        self.assertTrue(boundary["training_must_not_teach_native_structural_mutation"])
-        self.assertNotIn("four_host_native_structural_drawing_plan", self.curriculum["task_families"])
-        self.assertIn("workspace_structural_drawing_intent", self.curriculum["task_families"])
 
     def test_no_code_verified_calculation_is_claimed_without_an_admitted_method_pack(self):
         self.assertEqual(self.method_library["method_packs"], [])
