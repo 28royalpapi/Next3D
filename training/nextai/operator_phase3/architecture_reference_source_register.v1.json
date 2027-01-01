@@ -11,7 +11,9 @@
     "noncommercial_only_sources_prohibited_for_commercial_product": true,
     "unknown_or_conflicting_license_is_blocked": true,
     "generated_or_synthetic_images_never_count_as_original_drawings": true,
-    "source_groups_must_not_be_split_across_train_validation_test": true
+    "source_groups_must_not_be_split_across_train_validation_test": true,
+    "require_approved_source_register_file_level_identity": true,
+    "note": "Every admitted source must include approved_source_files entries binding exact source_project_id, source_version, source_file_path and source_file_sha256. Dataset records must match exactly; dataset-supplied self-approval is rejected."
   },
   "sources": [
     {

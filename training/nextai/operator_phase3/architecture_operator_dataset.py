@@ -330,6 +330,19 @@ def validate_architecture_record(record: dict[str, Any], root: Path, source_regi
             f"{rid}: source_project_id is required for split leakage protection")
     require(str(rights.get("source_version") or "").strip(),
             f"{rid}: exact source version/revision is required")
+    approved_files = source.get("approved_source_files")
+    require(isinstance(approved_files, list),
+            f"{rid}: source register must contain exact approved_source_files entries")
+    matching_approved_files = [
+        item for item in approved_files
+        if isinstance(item, dict)
+        and item.get("source_project_id") == rights["source_project_id"]
+        and item.get("source_version") == rights["source_version"]
+        and item.get("source_file_path") == rights["source_file_path"]
+        and str(item.get("source_file_sha256") or "").lower() == source_sha
+    ]
+    require(len(matching_approved_files) == 1,
+            f"{rid}: original file/project/version is not individually approved in the source register")
     require(str(rights.get("source_file_sha256") or "").strip(),
             f"{rid}: original source file SHA-256 is required")
     require(str(rights.get("attribution") or "").strip(),

@@ -205,5 +205,17 @@ class ArchitectureDatasetGateTests(unittest.TestCase):
                 architecture.build_architecture_manifest(self.root)
 
 
+class ArchitectureTrainerModeTests(unittest.TestCase):
+    def test_architecture_only_training_is_a_separate_trainer_mode(self):
+        trainer = (ROOT / "training" / "nextai" / "train_nextai.py").read_text(encoding="utf-8")
+        self.assertIn('"--phase3-architecture-only"', trainer)
+        self.assertIn('"--source-architecture-data-dir"', trainer)
+        self.assertIn("explicit_multi_family_planning", trainer)
+        self.assertIn("operator_phase3_architecture_only", trainer)
+        self.assertIn("architecture_only_planning_supervision", trainer)
+        self.assertIn("require_full_training_coverage=True", trainer)
+        self.assertIn("enforce_full_training_coverage=not args.phase3_architecture_only", trainer)
+
+
 if __name__ == "__main__":
     unittest.main()
