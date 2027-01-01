@@ -411,7 +411,7 @@ internal static class Program
                 name = "nextai.resolve_architectural_space_program",
                 title = "Resolve and validate a building's room-by-room space programme",
                 description =
-                    "Accept a level-specific schedule of uniquely identified spaces and resolve each room against the NextAI profile library. Uses explicit user m² values first; otherwise surfaces a draft profile suggestion and returns REQUIRES_USER_CONFIRMATION. Checks profile identity, en-suite bedroom links, externally accessed bathroom confirmation, area bands and total room area. It does not place geometry, assert code compliance or authorise mutation.",
+                    "Accept a level-specific schedule of uniquely identified spaces and resolve each room against the NextAI profile library. Uses explicit user m² values first; otherwise surfaces a draft profile suggestion and returns REQUIRES_USER_CONFIRMATION. Enforces user/project min/max room-area bounds, validates adjacency targets, reports one-way adjacency, detects direct adjacency conflicts with profile separation guidance, checks en-suite bedroom links and external bathroom access confirmation, and reports room-area bands and total area. It does not place geometry, assert code compliance or authorise mutation.",
                 inputSchema = new
                 {
                     type = "object",
