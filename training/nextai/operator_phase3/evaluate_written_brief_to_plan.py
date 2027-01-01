@@ -194,7 +194,7 @@ def make_cases() -> list[dict[str, Any]]:
             f"{layout['grid_room_allocations'][i]['y_end']}"
             for i, (room_id, _) in enumerate(rooms)
         )
-        door_count = bedroom_count + 2
+        door_count = len(rooms)
         window_count = bedroom_count + 2
         building_name = "Bungalow" if index % 2 == 0 else "Detached House"
         brief = (
@@ -214,6 +214,7 @@ def make_cases() -> list[dict[str, Any]]:
             + ". Use the independent grid X axes A=0,B=3000,C=6000,D=9000,E=12000 mm and "
             "Y axes 1=0,2=3000,3=6000,4=9000,5=12000 mm. Allocate every named room exactly once "
             "using these room-grid assignments in order: " + room_allocation_text
+            + ". Mark living_room as the single is_entry room. Put one exterior entrance door in living_room, then connect every other room through a real internal door on a physically shared room boundary. Every internal door must name destination_room_id and placement_context=internal_door; no room may be left unreachable. "
             + f". Confirm {door_count} doors and {window_count} windows. May NextAI propose the "
             "sizes and positions for every opening, and mark all proposed values as proposed? "
             "Set door_count and window_count to the exact counts above, and opening_placement_mode=proposed. "
@@ -270,8 +271,8 @@ def make_cases() -> list[dict[str, Any]]:
                 for i, (room_id, _) in enumerate(rooms)
             )
 
-        ground_doors = ground_bedrooms + 3
-        first_doors = max(3, first_bedrooms + 2)
+        ground_doors = len(ground_rooms)
+        first_doors = len(first_rooms) - 1
         ground_windows = ground_bedrooms + 2
         first_windows = max(3, first_bedrooms + 2)
         brief = (
@@ -299,11 +300,13 @@ def make_cases() -> list[dict[str, Any]]:
             "exactly once in row order: " + allocation_text(ground_layout, ground_rooms)
             + ". Assign the first-floor room programme exactly once in row order: "
             + allocation_text(first_layout, first_rooms)
+            + ". Mark ground-floor living_room as the single is_entry room with one exterior entrance door; connect every other ground-floor room through real internal doors on shared room boundaries. Mark first-floor stair_hall as the single is_entry room reached by the staircase; connect every other first-floor room through real internal doors. Every internal door must name destination_room_id and placement_context=internal_door; no room may be left unreachable. "
             + ". Set vertical_circulation={stairs:true,elevator:false,stair_type:dog_leg,"
             "stair_location:central,stair_preference:dog_leg,stair_width_mm:1000}. "
             "Confirm one central Nigerian dog-leg staircase linking ground to first floor, "
             "clear width 1000 mm, no lift. Calculate risers, treads and landing from the 3600 mm "
             "floor-to-floor height. Mark the proposed stair footprint for user approval. "
+            "The stairwell_rect is in building/plot coordinates, fits inside the overlap of the ground and first-floor plates, and the first-floor opening is contained inside Stair Hall. "
             "Set level_floor_plates=[{level_id:ground,x_mm:0,y_mm:0,width_mm:12000,depth_mm:12000},"
             f"{{level_id:first,x_mm:{first_x},y_mm:{first_y},width_mm:10000,depth_mm:10000}}]. "
             "Set level_room_programs as two separate objects, each with level_id and spaces array of all exact room IDs/names for that floor. "
@@ -464,7 +467,7 @@ def tool_plan_validation(
     if str(universal) not in sys.path:
         sys.path.insert(0, str(universal))
     import design_intake
-    from floorplan_contract import validate_floor_plan
+    from floorplan_contract import validate_floor_plan, validate_room_circulation
 
     brief = design_intake.merge_confirmed_answers({}, updates)
     missing = design_intake.next_required_question(brief)
