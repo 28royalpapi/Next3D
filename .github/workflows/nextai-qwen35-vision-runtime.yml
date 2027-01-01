@@ -68,6 +68,9 @@ jobs:
             training/nextai/operator_phase3/quantize_qwen35_phase2_adapter_int4.py \
             adapters/universal-host/design_intake.py \
             adapters/universal-host/floorplan_contract.py
+      - name: Test actual model tool-choice contract
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_written_brief_tool_selection.py" -v
       - name: Run 20 actual written-brief to architectural-plan cases
         run: |
           python training/nextai/operator_phase3/evaluate_written_brief_to_plan.py \
@@ -76,6 +79,34 @@ jobs:
             --output written-brief-to-plan-20-case-receipt.json \
             --limit 20 \
             --max-new-tokens 6144
+      - name: Verify 20-case model/tool-choice and SVG receipt
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          receipt = json.loads(Path("written-brief-to-plan-20-case-receipt.json").read_text())
+          assert receipt["status"] == "PASS"
+          assert receipt["case_count"] == 20
+          assert receipt["accepted_case_count"] == 20
+          assert receipt["case_mix"] == {"single_storey": 10, "two_storey": 10}
+          assert receipt["building_class_mix"] == {
+              "single_storey_bungalow_or_detached_house": 10,
+              "two_storey_duplex": 10,
+          }
+          assert receipt["tool_selection_test"]["status"] == "PASS"
+          assert set(receipt["tool_selection_test"]["selected_tools"]) == {
+              "queue_architectural_floor_plan", "queue_multistorey_building"
+          }
+          assert receipt["geometry_diversity"]["status"] == "PASS"
+          assert receipt["svg_artifact_status"] == "PASS"
+          assert receipt["svg_artifact_count"] == 30
+          print(json.dumps({
+              "status": receipt["status"],
+              "accepted_case_count": receipt["accepted_case_count"],
+              "tool_selection": receipt["tool_selection_test"],
+              "svg_artifact_count": receipt["svg_artifact_count"],
+          }, indent=2))
+          PY
       - name: Test actual-model clarification for missing and contradictory briefs
         run: |
           python training/nextai/operator_phase3/evaluate_written_brief_clarifications.py \
