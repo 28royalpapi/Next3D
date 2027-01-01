@@ -215,6 +215,16 @@ def architecture_view_title(title, storey_name, elevation_m):
     return f"{title}\nARCHITECTURE — {storey_name} ({elevation_m:.3f} m storey elevation)"
 
 
+def architecture_view_footer(source_sha256, door_count, window_count, stair_count, extent_count):
+    """Return a fixed-width, multi-line provenance footer that remains inside the portrait page."""
+    return (
+        "MODEL-DERIVED REVIEW VIEW — NOT A CONSTRUCTION DRAWING\n"
+        f"Source IFC SHA-256: {source_sha256}\n"
+        f"IFC bbox centres: doors {door_count} | windows {window_count} | stair flights {stair_count}; "
+        f"room bbox labels {extent_count} (not drawing dimensions)"
+    )
+
+
 def render_architecture_review_view(
     output_png, output_svg, *, title, storey_name, elevation_m, source_sha256,
     segments, labels, markers,
@@ -282,13 +292,13 @@ def render_architecture_review_view(
     stair_count = sum(item["ifc_type"] in {"IfcStair", "IfcStairFlight"} for item in markers)
     extent_count = sum("extent_basis" in item for item in display_labels)
     fig.text(
-        0.5, 0.015,
-        (f"MODEL-DERIVED REVIEW VIEW — NOT A CONSTRUCTION DRAWING — SOURCE SHA-256 {source_sha256} "
-         f"— IFC BBOX CENTRES: DOORS {door_count}, WINDOWS {window_count}, STAIRS {stair_count} "
-         f"— ROOM BBOX LABELS {extent_count}; THESE ARE NOT DIMENSION STRINGS"),
-        ha="center", fontsize=6.4,
+        0.5, 0.012,
+        architecture_view_footer(
+            source_sha256, door_count, window_count, stair_count, extent_count
+        ),
+        ha="center", va="bottom", fontsize=5.3, linespacing=1.25,
     )
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    fig.tight_layout(rect=(0, 0.105, 1, 1))
     fig.savefig(output_png, dpi=180)
     fig.savefig(output_svg)
     plt.close(fig)

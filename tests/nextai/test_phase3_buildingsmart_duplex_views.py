@@ -24,6 +24,15 @@ class BuildingSmartDuplexDisciplineViewTests(unittest.TestCase):
             ],
         )
 
+    def test_architecture_footer_has_three_visible_provenance_lines(self):
+        source_hash = "b" * 64
+        footer = VIEWS.architecture_view_footer(source_hash, 6, 4, 2, 10)
+        self.assertEqual(len(footer.splitlines()), 3)
+        self.assertIn("NOT A CONSTRUCTION DRAWING", footer.splitlines()[0])
+        self.assertIn(source_hash, footer.splitlines()[1])
+        self.assertIn("stair flights 2", footer.splitlines()[2])
+        self.assertIn("not drawing dimensions", footer.splitlines()[2])
+
     def test_model_bbox_returns_center_and_positive_extents(self):
         result = VIEWS.model_bbox_xy([
             (0.0, -2.0, 0.0), (4.5, -2.0, 3.0),
