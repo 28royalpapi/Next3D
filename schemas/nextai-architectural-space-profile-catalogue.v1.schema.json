@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/28royalpapi/Next3D/blob/main/schemas/nextai-architectural-space-profile-catalogue.v1.schema.json",
+  "title": "NextAI Architectural Space Profile Catalogue v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "catalogue_status",
+    "area_values_policy",
+    "numeric_review_status",
+    "profile_count",
+    "profiles"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.architectural-space-program-catalogue.v1"
+    },
+    "catalogue_status": {
+      "const": "draft_design_guideline_library"
+    },
+    "area_values_policy": {
+      "type": "string",
+      "minLength": 80
+    },
+    "numeric_review_status": {
+      "enum": [
+        "not_independently_reviewed",
+        "in_review",
+        "reviewed"
+      ]
+    },
+    "profile_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/profile"
+      }
+    }
+  },
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile_id",
+        "label",
+        "aliases",
+        "applicable_building_uses",
+        "zone",
+        "privacy",
+        "default_target_area_m2",
+        "recommended_area_range_m2",
+        "preferred_aspect_ratio",
+        "preferred_clear_dimensions_mm",
+        "furniture_equipment",
+        "layout_guidance",
+        "clearance_targets",
+        "relationships",
+        "opening_guidance",
+        "service_requirements",
+        "quality_checks",
+        "status",
+        "statutory",
+        "requires_project_confirmation"
+      ],
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,79}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "applicable_building_uses": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "zone": {
+          "type": "string"
+        },
+        "privacy": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "default_target_area_m2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "recommended_area_range_m2": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "prefixItems": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "preferred_aspect_ratio": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "preferred_clear_dimensions_mm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "width",
+            "depth"
+          ],
+          "properties": {
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "depth": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "furniture_equipment": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "layout_guidance": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "clearance_targets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "item",
+              "preferred_mm"
+            ],
+            "properties": {
+              "item": {
+                "type": "string"
+              },
+              "preferred_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        },
+        "relationships": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "preferred",
+            "separate_from"
+          ],
+          "properties": {
+            "must": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "preferred": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "separate_from": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "opening_guidance": {
+          "type": "object"
+        },
+        "service_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quality_checks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "const": "draft_design_guideline"
+        },
+        "statutory": {
+          "const": false
+        },
+        "requires_project_confirmation": {
+          "const": true
+        }
+      }
+    }
+  }
+}
