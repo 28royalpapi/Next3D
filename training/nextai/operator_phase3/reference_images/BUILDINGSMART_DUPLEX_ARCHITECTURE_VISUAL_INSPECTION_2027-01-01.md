@@ -15,7 +15,7 @@
 - Declared licence: CC BY 4.0. Required attribution: BSI (2020) Duplex Apartment Test Files, buildingSMART International. (C) original authors, CC BY 4.0.
 - Exact-file licence evidence: [Ara3D BIM Open Data NOTICE](https://github.com/ara3d/bim-open-data/blob/main/samples/public/NOTICE.md) and [buildingSMART sample repository README at the pinned revision](https://github.com/buildingsmart-community/Community-Sample-Test-Files/blob/7ddf57a201f88a0c213d5322b02ed15e94a60a40/README.md).
 
-The source audit [run 53118603000](https://github.com/28royalpapi/Next3D/actions/runs/53118603000) verified the original four IFC file hashes and parsed the four models. Its architecture model contains Level 1 at 0.000 m, Level 2 at 3.100 m and Roof at 6.000 m; it reports 21 IfcSpace objects, 57 wall entities (1 IfcWall plus 56 IfcWallStandardCase), 14 IfcDoor, 24 IfcWindow and 2 IfcStair/IfcStairFlight objects.
+The original four-model source audit [run 53118603000](https://github.com/28royalpapi/Next3D/actions/runs/53118603000) verified the source set; the latest rerun [run 53120446738](https://github.com/28royalpapi/Next3D/actions/runs/53120446738) also passed and uploaded audit artifact [18394145913](https://github.com/28royalpapi/Next3D/actions/runs/53120446738). Its architecture model contains Level 1 at 0.000 m, Level 2 at 3.100 m and Roof at 6.000 m; it reports 21 IfcSpace objects, 57 wall entities (1 IfcWall plus 56 IfcWallStandardCase), 14 IfcDoor, 24 IfcWindow and 2 IfcStair/IfcStairFlight objects.
 
 ## Rendered architecture projections
 
