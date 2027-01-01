@@ -105,11 +105,10 @@ def render_plan(record,plan,destination,seed_base=20270101):
  room_labels=[]
  for entity in semantic.get("rooms",[]):
   g=wkt.loads(entity["source_wkt"]); label=str(entity.get("room_label") or entity.get("source_entity_subtype") or "ROOM").replace("_"," ").upper()
-  abbrev=ABBR.get(label.replace(" ",""),ABBR.get(label,label[:7])); c=g.representative_point(); pos=to_px((c.x,c.y),x,y)
-  rings=pixel_rings(g,x,y)
-  if rings and len(rings[0])>=3:
-   x0,y0,x1,y1=bbox(rings[0])
-   if x1-x0>=18 and y1-y0>=12: d.text(pos,abbrev,fill=0,font=font_for(8 if x1-x0>28 and y1-y0>20 else 6),anchor="mm")
+  c=g.representative_point(); pos=to_px((c.x,c.y),x,y)
+  # Preserve room-type ground truth in the sidecar manifest, but do not print
+  # source labels into the rendered drawing. The model must infer room regions
+  # from architectural linework rather than read the answer from a synthetic tag.
   room_labels.append({"label":label,"centroid_px":[pos[0],pos[1]]})
  if walls:
   bounds=unary_union(walls).bounds; note=f"{bounds[2]-bounds[0]:.2f} m x {bounds[3]-bounds[1]:.2f} m"
