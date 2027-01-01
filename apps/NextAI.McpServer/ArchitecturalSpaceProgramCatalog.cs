@@ -116,6 +116,7 @@ internal static class ArchitecturalSpaceProgramCatalog
         var warnings = new List<string>();
         double totalArea = 0;
         int profileDefaults = 0;
+        int profiledRoomCount = 0;
 
         foreach (JsonElement room in rooms.EnumerateArray())
         {
@@ -131,6 +132,15 @@ internal static class ArchitecturalSpaceProgramCatalog
                     !profileById.TryGetValue(profileId, out profile))
                 {
                     unresolved.Add(id + ": unknown room profile '" + rawProfile + "'. Treat as a custom room and request the user's function and area.");
+                }
+                else
+                {
+                    profiledRoomCount++;
+                }
+            }
+            /* profile resolution is complete above */
+            if (false)
+            {
                 }
             }
 
@@ -242,7 +252,7 @@ internal static class ArchitecturalSpaceProgramCatalog
             building_use = buildingUse,
             status = clarification ? "REQUIRES_USER_CONFIRMATION" : "PROGRAM_READY_FOR_SPATIAL_PLANNING",
             room_count = rooms.GetArrayLength(),
-            profiled_room_count = resolved.Count(item => item is not null),
+            profiled_room_count = profiledRoomCount,
             profile_default_area_count = profileDefaults,
             total_target_room_area_m2 = Math.Round(totalArea, 3),
             target_areas_by_room_id = areaByRoom,
