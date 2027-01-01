@@ -66,8 +66,9 @@ class ArchitectureTopologyTests(unittest.TestCase):
         probabilities["door"][masks["door"]] = 0.96
         result = interpret_topology(probabilities, masks, source_geometry())
         door = result["doors"]["components"][0]
-        self.assertEqual(door["host_wall_status"], "ASSIGNED_TO_PREDICTED_WALL_COMPONENT")
-        self.assertIsNotNone(door["host_wall_component_id"])
+        self.assertEqual(door["host_wall_status"], "NEAREST_WALL_COMPONENT_CANDIDATE_NOT_VERIFIED_HOST_WALL")
+        self.assertIsNone(door["host_wall_component_id"])
+        self.assertIsNotNone(door["nearest_wall_component_candidate_id"])
 
     def test_room_touching_image_edge_is_marked_truncated(self):
         probabilities, masks = empty_inputs()
