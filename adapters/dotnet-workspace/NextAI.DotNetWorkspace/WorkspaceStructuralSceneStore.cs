@@ -393,7 +393,7 @@ public static class WorkspaceStructuralSceneStore
             new[] {4,5}, new[] {5,7}, new[] {7,6}, new[] {6,4},
             new[] {0,4}, new[] {1,5}, new[] {2,6}, new[] {3,7}
         };
-        return new WorkspaceStructuralWireframe("oriented_box_wireframe_mm", vertices, edges);
+        return new WorkspaceStructuralWireframe("oriented_box_wireframe_mm", vertices, edges.ToList());
     }
 
     private static WorkspaceStructuralWireframe BuildSlabMesh(List<double[]> boundary, double thickness)
