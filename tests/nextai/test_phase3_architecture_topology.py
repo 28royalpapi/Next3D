@@ -31,10 +31,10 @@ class ArchitectureTopologyTests(unittest.TestCase):
         probabilities, masks = empty_inputs()
         result = interpret_topology(probabilities, masks, source_geometry())
         self.assertEqual(
-            result["level_binding"]["status"], "SOURCE_FLOOR_AND_ELEVATION_VERIFIED"
+            result["source_level_metadata_audit"]["status"], "SOURCE_FLOOR_AND_ELEVATION_VERIFIED"
         )
-        self.assertEqual(result["level_binding"]["source_floor_id"], 2)
-        self.assertEqual(result["level_binding"]["source_elevation_m"], 3.6)
+        self.assertEqual(result["source_level_metadata_audit"]["source_floor_id"], 2)
+        self.assertEqual(result["source_level_metadata_audit"]["source_elevation_m"], 3.6)
 
     def test_multiple_floor_ids_fail_closed(self):
         probabilities, masks = empty_inputs()
@@ -43,8 +43,22 @@ class ArchitectureTopologyTests(unittest.TestCase):
             "source_floor_id": 3, "source_elevation_m": 6.9
         })
         result = interpret_topology(probabilities, masks, geometry)
-        self.assertEqual(result["level_binding"]["status"], "MULTIPLE_FLOOR_IDS_IN_PLAN")
-        self.assertIsNone(result["level_binding"]["source_floor_id"])
+        self.assertEqual(result["source_level_metadata_audit"]["status"], "MULTIPLE_FLOOR_IDS_IN_PLAN")
+        self.assertIsNone(result["source_level_metadata_audit"]["source_floor_id"])
+
+    def test_level_metadata_is_explicitly_source_sidecar_not_model_inference(self):
+        probabilities, masks = empty_inputs()
+        result = interpret_topology(probabilities, masks, source_geometry())
+        self.assertEqual(
+            result["source_level_metadata_audit_provenance"],
+            "GROUND_TRUTH_SOURCE_GEOMETRY_SIDECAR_NOT_MODEL_OUTPUT",
+        )
+        self.assertFalse(result["model_level_binding_inferred"])
+        self.assertFalse(result["model_inter_storey_stair_connection_inferred"])
+        self.assertEqual(
+            result["source_geometry_audit_counts"]["provenance"],
+            "GROUND_TRUTH_SOURCE_GEOMETRY_SIDECAR_NOT_MODEL_OUTPUT",
+        )
 
     def test_opening_without_wall_is_uncertain(self):
         probabilities, masks = empty_inputs()
