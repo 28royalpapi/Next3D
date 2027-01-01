@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.IO;
 using System.Text.Json;
 
 namespace NextAI.McpServer;
@@ -36,8 +37,8 @@ internal static class ArchitecturalBuildingModelV2Validator
     private sealed class ValidationContext
     {
         public double Tolerance { get; init; }
-        public string SiteId { get; init; } = "";
-        public string SiteFrameId { get; init; } = "";
+        public string SiteId { get; set; } = "";
+        public string SiteFrameId { get; set; } = "";
         public Dictionary<string, Frame> Frames { get; } = new(StringComparer.Ordinal);
         public HashSet<string> ObjectIds { get; } = new(StringComparer.Ordinal);
         public List<string> Warnings { get; } = new();
@@ -386,7 +387,6 @@ internal static class ArchitecturalBuildingModelV2Validator
                     $"Openings '{ordered[i - 1].Id}' and '{ordered[i].Id}' overlap on wall '{entry.Key}'.");
         }
 
-        var voidGeometries = new Dictionary<string, List<PolygonComponent>[]>(StringComparer.Ordinal);
         foreach (JsonElement item in voids.EnumerateArray())
         {
             string id = NonEmpty(item, "id", "void.id");
@@ -397,7 +397,6 @@ internal static class ArchitecturalBuildingModelV2Validator
             foreach (var space in state.Spaces)
                 Require(!Overlaps(geometry, space.Value, context.Tolerance),
                     $"Void '{id}' overlaps occupied space '{space.Key}'.");
-            voidGeometries[id] = geometry.ToArray();
             context.VoidCount++;
         }
 
@@ -883,7 +882,7 @@ internal static class ArchitecturalBuildingModelV2Validator
                 $"Unknown coordinate frame '{current}'.");
             Require(frame!.Parent is not null && frame.Matrix is not null,
                 $"Coordinate frame '{current}' does not connect to the site frame.");
-            chain.Add(frame.Matrix);
+            chain.Add(frame!.Matrix!);
             current = frame.Parent!;
         }
         return chain;
