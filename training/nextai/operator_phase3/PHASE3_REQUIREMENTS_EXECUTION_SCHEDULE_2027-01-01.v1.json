@@ -18,7 +18,7 @@
     "repository": "https://github.com/28royalpapi/Next3D",
     "pull_request": 25,
     "branch": "nextai-phase3-action-planning-20261228",
-    "last_verified_commit": "7478159b849e170363c5e5b3ad461e9e9412d0df",
+    "last_verified_commit": "a989a2a630dd82a7549a1e53a11dba0e0762482e",
     "phase2_lineage_target": "verified Phase 2 final adapter at cumulative step 16000",
     "phase3_training_target": {
       "additional_optimizer_steps": 6000,
@@ -130,7 +130,8 @@
         "Six-channel semantic masks (wall, interior room, door, window, staircase area and balcony), generated from the pinned source WKT and original 512x512 raster axes.",
         "Six-class U-Net training and once-only held-out evaluation on 75 building groups and 142 plans.",
         "Per-class Dice/precision/recall/IoU/specificity, per-plan and per-building metrics, connected-component topology diagnostics, model weights and test predictions.",
-        "Acceptance thresholds are stored in train_architecture_perception.py; pipeline completion without all thresholds is not model-quality acceptance."
+        "Acceptance thresholds are stored in train_architecture_perception.py; pipeline completion without all thresholds is not model-quality acceptance.",
+        "Fail-closed raster-topology interpreter: connected room-region components, image-edge truncation flags, source floor/elevation binding and opening-to-wall candidate/uncertainty records."
       ],
       "exit_criteria": [
         "Real image input reaches the selected vision/perception path",
@@ -144,7 +145,8 @@
       "exit_evidence": [
         "Mask-generation workflow and independent hash/shape checks are required.",
         "Perception workflow: https://github.com/28royalpapi/Next3D/actions/workflows/nextai-msd-architecture-750.yml",
-        "Acceptance requires all class-specific Dice thresholds in the evaluation script; a successful training job alone is not model-quality acceptance."
+        "Acceptance requires all class-specific Dice thresholds in the evaluation script; a successful training job alone is not model-quality acceptance.",
+        "Topology interpreter and seven synthetic edge-case tests were added; initial CI run 53143099376 passed before the later fail-closed wall-identity wording/test update. The updated wording is awaiting current-head CI."
       ]
     },
     {
@@ -164,7 +166,8 @@
         "Ten detached single-storey home briefs and ten detached two-storey duplex briefs, varying between 2 and 10 bedrooms.",
         "Exact production brief-intake fields, independent per-level dimensions and room programmes, upper-floor setbacks, stair and opening schedules.",
         "Deterministic intake and semantic-plan validators, exact per-level room/bedroom/bathroom/opening counts and floor contract checks.",
-        "Scale-proportional SVG plan artifacts with wall segments, room names, doors/windows and optional proposed stair core, each hash recorded."
+        "Scale-proportional SVG plan artifacts with wall segments, room names, doors/windows and optional proposed stair core, each hash recorded.",
+        "Three actual-model clarification cases covering an omitted building form, an omitted storey count and contradictory storey instructions."
       ],
       "exit_criteria": [
         "Unedited natural-language brief is accepted as input without requiring user-authored JSON",
@@ -179,7 +182,8 @@
         "Evaluation script: training/nextai/operator_phase3/evaluate_written_brief_to_plan.py",
         "Production system prompt and tool schema are loaded from the current repository files, not copied into the test harness.",
         "Every case must pass the deterministic next-question gate, semantic plan validation, exact room/bedroom/bathroom counts, floor contract and per-level opening counts.",
-        "A green runtime step with failed cases does not constitute acceptance; accepted_case_count must equal 20 and SVG evidence must be present."
+        "A green runtime step with failed cases does not constitute acceptance; accepted_case_count must equal 20 and SVG evidence must be present.",
+        "New clarification evaluator added at training/nextai/operator_phase3/evaluate_written_brief_clarifications.py; no model-run receipt exists yet, so the clarification criterion remains open."
       ]
     },
     {
@@ -215,7 +219,8 @@
         "Adapter SHA-256: 3c4631b2a3fc7f1b4760c17bff5717baf88db976e12816b295b6177d343f6b74.",
         "Finite gradient counts: 96 visual LoRA tensors and 372 language LoRA tensors; optimizer_steps=0.",
         "Base snapshot size is 1,769,980,465 bytes (1,746,942,600 bytes safetensors).",
-        "INT4 workflow and package verifier are implemented; package size/reload/image result pending fresh run and will determine the 800 MiB gate."
+        "INT4 workflow and package verifier are implemented; package size/reload/image result pending fresh run and will determine the 800 MiB gate.",
+        "The prior unquantized smoke receipt records 85.204 seconds, 468 gradient-bearing LoRA tensors (96 visual, 372 language), zero optimizer updates and valid JSON. This is runtime compatibility evidence only, not architecture-accuracy evidence."
       ]
     },
     {
