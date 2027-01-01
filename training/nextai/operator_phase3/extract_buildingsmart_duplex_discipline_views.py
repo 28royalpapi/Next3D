@@ -229,7 +229,7 @@ def render_architecture_review_view(
     for label in display_labels:
         ax.text(label["x"], label["y"], label["display_label"], fontsize=5.2,
                 horizontalalignment="center", verticalalignment="center", zorder=3)
-    type_names = ("IfcDoor", "IfcWindow", "IfcStair")
+    type_names = ("IfcDoor", "IfcWindow", "IfcStair", "IfcStairFlight")
     rendered_types = set()
     for type_name in type_names:
         typed = [item for item in markers if item["ifc_type"] == type_name]
@@ -264,7 +264,7 @@ def render_architecture_review_view(
         Line2D([0], [0], color="#1f77b4", lw=0.8, label="IFC section geometry"),
     ]
     labels_by_type = {"IfcDoor": "Door bbox centre", "IfcWindow": "Window bbox centre",
-                      "IfcStair": "Stair bbox centre"}
+                      "IfcStair": "Stair bbox centre", "IfcStairFlight": "Stair flight bbox centre"}
     for type_name in type_names:
         if type_name in rendered_types:
             legend.append(Line2D(
@@ -275,7 +275,7 @@ def render_architecture_review_view(
     ax.legend(handles=legend, loc="upper right", fontsize=6, framealpha=0.9)
     door_count = sum(item["ifc_type"] == "IfcDoor" for item in markers)
     window_count = sum(item["ifc_type"] == "IfcWindow" for item in markers)
-    stair_count = sum(item["ifc_type"] == "IfcStair" for item in markers)
+    stair_count = sum(item["ifc_type"] in {"IfcStair", "IfcStairFlight"} for item in markers)
     extent_count = sum("extent_basis" in item for item in display_labels)
     fig.text(
         0.5, 0.015,
