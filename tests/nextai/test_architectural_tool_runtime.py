@@ -79,7 +79,10 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
     def test_mcp_smoke_executes_v2_fixture_and_asserts_geometry_only_result(self):
         workflow = (ROOT / ".github" / "workflows" / "nextai-native-connector-contract.yml").read_text(encoding="utf-8")
         self.assertIn("tests/fixtures/architectural-building-model-v2-smoke.json", workflow)
+        self.assertIn("tests/fixtures/architectural-building-model-v2-nurbs-smoke.json", workflow)
         self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
+        self.assertIn("NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 41", workflow)
         self.assertIn("PASS_GEOMETRY_AND_SEMANTIC_CONTRACT", workflow)
         self.assertIn("space_areas_m2", workflow)
         self.assertIn("area_m2 - 80.0", workflow)
