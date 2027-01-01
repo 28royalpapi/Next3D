@@ -276,6 +276,7 @@ def main() -> int:
         "source_records_sha256": manifest["record_sha256"],
         "source_drawing_manifest_sha256": sha256_file(drawing_manifest_path),
         "staircase_area_source_policy": drawing_manifest["staircase_area_source_policy"],
+        "staircase_geometry_helper_sha256": drawing_manifest["staircase_geometry_helper_sha256"],
         "renderer_source_sha256": drawing_manifest["renderer_source_sha256"],
         "building_groups_by_split": {key: len(value) for key, value in group_sets.items()},
         "plan_masks": len(outputs),
