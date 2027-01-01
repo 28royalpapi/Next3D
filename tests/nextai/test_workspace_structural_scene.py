@@ -47,7 +47,7 @@ class WorkspaceStructuralSceneTests(unittest.TestCase):
         ):
             self.assertIn(rule, self.store)
         self.assertIn("ValidateDrawingIntent(intent)", self.store)
-        self.assertIn("ValidatePersistedScene(sceneDocument.RootElement)", self.store)
+        self.assertIn("ValidatePersistedScene(sceneRoot)", self.store)
 
     def test_scene_has_bounded_finite_3d_bar_geometry_only(self):
         self.assertIn("MaximumMembers = 5000", self.store)
