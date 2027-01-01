@@ -242,6 +242,24 @@ class ArchitecturalContractTests(unittest.TestCase):
         self.assertEqual(partitions[0]["start_mm"], [4000.0, 0.0])
         self.assertEqual(partitions[0]["end_mm"], [4000.0, 6000.0])
 
+    def test_internal_door_on_partial_shared_wall_does_not_extend_partition(self):
+        spec = plan([
+            room("private", "Private Room", 0, 0, 4000, 4000, wall_sides=[]),
+            room("lobby", "Lobby", 4000, 1000, 3000, 2000, wall_sides=[]),
+        ])
+        spec["openings"] = [{
+            "id": "door-1", "kind": "door", "preset": "Simple door",
+            "room_id": "private", "wall": "east", "offset_mm": 1300,
+            "width_mm": 900, "height_mm": 2100, "sill_height_mm": 0,
+            "destination_room_id": "lobby", "placement_context": "internal_door",
+        }]
+        partitions = [
+            item for item in wall_segments(spec) if item["kind"] == "partition"
+        ]
+        self.assertEqual(len(partitions), 1)
+        self.assertEqual(partitions[0]["start_mm"], [4000.0, 1000.0])
+        self.assertEqual(partitions[0]["end_mm"], [4000.0, 3000.0])
+
     def test_invalid_wall_side_is_rejected(self):
         spec = plan([room("living", "Living Room", 0, 0, 4000, 3000, wall_sides=["diagonal"])])
         with self.assertRaisesRegex(FloorPlanError, "unsupported side"):
