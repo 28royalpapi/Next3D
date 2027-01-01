@@ -971,6 +971,8 @@ jobs:
             "nextai.architectural_building_model_v2_contract",
             "nextai.validate_architectural_building_model_v2",
             "nextai.get_architectural_space_profiles",
+            "nextai.get_architectural_component_profiles",
+            "nextai.get_architectural_component_profile",
             "nextai.get_architectural_space_profile",
             "nextai.resolve_architectural_space_program",
             "nextai.publish_architectural_workspace_model_v2",
