@@ -506,6 +506,30 @@ def normalized_layout_fingerprint(clean_floor: dict[str, Any]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+ARCHITECTURAL_PLAN_TOOL_NAMES = (
+    "queue_architectural_floor_plan",
+    "queue_multistorey_building",
+)
+
+
+def select_architectural_plan_schemas(
+    tool_schemas: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Expose both production architecture tools and let the model choose."""
+    selected: dict[str, dict[str, Any]] = {}
+    for schema in tool_schemas:
+        name = schema.get("name")
+        if name not in ARCHITECTURAL_PLAN_TOOL_NAMES:
+            continue
+        if name in selected:
+            raise RuntimeError(f"Duplicate production architecture tool schema: {name}")
+        selected[name] = schema
+    missing = [name for name in ARCHITECTURAL_PLAN_TOOL_NAMES if name not in selected]
+    if missing or len(selected) != len(ARCHITECTURAL_PLAN_TOOL_NAMES):
+        raise RuntimeError(f"Production architecture tool schemas are incomplete: {missing}")
+    return [selected[name] for name in ARCHITECTURAL_PLAN_TOOL_NAMES]
+
+
 def tool_plan_validation(
     updates: dict[str, Any],
     plan: Any,
@@ -525,17 +549,32 @@ def tool_plan_validation(
             "brief_complete": False,
             "missing_question": missing,
             "semantic_plan_valid": False,
+            "native_tool_selection_valid": False,
             "floor_contract_valid": False,
             "circulation_valid": False,
             "reason": "The production intake still requires another user answer.",
             "confirmed_brief": brief,
         }
+    expected_tool_name = (
+        "queue_architectural_floor_plan"
+        if int(brief.get("storeys", 0)) == 1
+        else "queue_multistorey_building"
+    )
+    proposed_tool_name = (
+        str(plan[0].get("tool", ""))
+        if isinstance(plan, list) and len(plan) == 1 and isinstance(plan[0], dict)
+        else ""
+    )
+    native_tool_selection_valid = proposed_tool_name == expected_tool_name
     semantic = design_intake.validate_architectural_plan_against_brief(brief, plan)
     if not semantic.get("valid"):
         return {
             "brief_complete": True,
             "missing_question": None,
             "semantic_plan_valid": False,
+            "native_tool_selection_valid": native_tool_selection_valid,
+            "proposed_tool_name": proposed_tool_name or None,
+            "expected_tool_name": expected_tool_name,
             "floor_contract_valid": False,
             "reason": semantic.get("reason"),
             "confirmed_brief": brief,
@@ -756,6 +795,9 @@ def tool_plan_validation(
         "brief_complete": True,
         "missing_question": None,
         "semantic_plan_valid": True,
+        "native_tool_selection_valid": native_tool_selection_valid,
+        "proposed_tool_name": proposed_tool_name,
+        "expected_tool_name": expected_tool_name,
         "floor_contract_valid": passed,
         "reason": None if passed else "; ".join(failed_checks) or "One or more native floor-plan contracts rejected the model plan.",
         "floor_results": floor_results,
@@ -800,16 +842,9 @@ def generate_case(
 ) -> tuple[str, dict[str, Any]]:
     import torch
 
-    selected_tool_name = (
-        "queue_architectural_floor_plan"
-        if case["expected_storeys"] == 1
-        else "queue_multistorey_building"
-    )
-    selected_schemas = [
-        schema for schema in tool_schemas if schema.get("name") == selected_tool_name
-    ]
-    if len(selected_schemas) != 1:
-        raise RuntimeError(f"Production tool schema unavailable for {case['case_id']}: {selected_tool_name}")
+    # Give the real model both production choices. The production intake
+    # validator independently rejects the wrong tool for the confirmed storey count.
+    selected_schemas = select_architectural_plan_schemas(tool_schemas)
     context = {
         "available_tools": selected_schemas,
         "active_host": "FreeCAD",
@@ -938,6 +973,7 @@ def main() -> int:
                 "reason": f"{type(exc).__name__}: {exc}",
             }
         svg_artifacts = []
+        svg_artifact_valid = False
         if validation.get("floor_contract_valid") and isinstance(plan, list) and plan:
             try:
                 from floorplan_contract import validate_floor_plan
@@ -977,6 +1013,10 @@ def main() -> int:
                         plate_y_mm=float(plate.get("y_mm", 0)),
                         stairwell_rect=item["stairwell_rect"],
                     ))
+                svg_artifact_valid = bool(floor_items) and all(
+                    artifact.get("path") and artifact.get("sha256")
+                    for artifact in svg_artifacts
+                ) and len(svg_artifacts) == len(floor_items)
             except Exception as exc:
                 svg_artifacts = [{"status": "NOT_WRITTEN", "error": f"{type(exc).__name__}: {exc}"}]
         records.append({
@@ -986,6 +1026,7 @@ def main() -> int:
             "parse_error": parse_error,
             "validation": validation,
             "svg_artifacts": svg_artifacts,
+            "svg_artifact_valid": svg_artifact_valid,
             "elapsed_seconds": round(time.time() - case_started, 3),
         })
     # A repeated normalized room arrangement for cases with the same
@@ -1039,8 +1080,10 @@ def main() -> int:
         1 for item in records
         if item["validation"]["brief_complete"]
         and item["validation"]["semantic_plan_valid"]
+        and item["validation"].get("native_tool_selection_valid") is True
         and item["validation"]["floor_contract_valid"]
         and item["validation"].get("layout_diversity_valid")
+        and item.get("svg_artifact_valid") is True
     )
     receipt = {
         "schema_version": "nextai.written-brief-to-native-plan-evaluation.v1",
@@ -1064,23 +1107,37 @@ def main() -> int:
             if artifact.get("path") and artifact.get("sha256")
         ),
         "svg_artifact_status": (
-            "PASS" if all(
-                item["validation"].get("floor_contract_valid")
-                and item.get("svg_artifacts")
-                and all(artifact.get("sha256") for artifact in item["svg_artifacts"])
-                for item in records if item["validation"].get("semantic_plan_valid")
+            "PASS" if len(records) == args.limit and all(
+                item.get("svg_artifact_valid") is True
+                for item in records
             ) else "NOT_YET_PASSED"
         ),
         "case_mix": {
             "single_storey": sum(1 for item in records if item["expected_storeys"] == 1),
             "two_storey": sum(1 for item in records if item["expected_storeys"] == 2),
         },
+        "building_class_mix": {
+            name: sum(1 for item in records if item["building_class"] == name)
+            for name in sorted({item["building_class"] for item in records})
+        },
+        "tool_selection_test": {
+            "status": (
+                "PASS" if len(records) == args.limit and all(
+                    item["validation"].get("native_tool_selection_valid") is True
+                    for item in records
+                ) else "NOT_YET_PASSED"
+            ),
+            "available_tools": list(ARCHITECTURAL_PLAN_TOOL_NAMES),
+            "selected_tools": [item["validation"].get("proposed_tool_name") for item in records],
+        },
         "completed_cases": [
             item["case_id"] for item in records
             if item["validation"]["brief_complete"]
             and item["validation"]["semantic_plan_valid"]
+            and item["validation"].get("native_tool_selection_valid") is True
             and item["validation"]["floor_contract_valid"]
             and item["validation"].get("layout_diversity_valid")
+            and item.get("svg_artifact_valid") is True
         ],
         "failed_cases": [
             {
@@ -1093,8 +1150,10 @@ def main() -> int:
             if not (
                 item["validation"]["brief_complete"]
                 and item["validation"]["semantic_plan_valid"]
+                and item["validation"].get("native_tool_selection_valid") is True
                 and item["validation"]["floor_contract_valid"]
                 and item["validation"].get("layout_diversity_valid")
+                and item.get("svg_artifact_valid") is True
             )
         ],
         "records": records,
@@ -1117,7 +1176,7 @@ def main() -> int:
         "elapsed_seconds": receipt["elapsed_seconds"],
         "receipt": str(output),
     }, indent=2))
-    return 0
+    return 0 if receipt["status"] == "PASS" else 1
 
 
 if __name__ == "__main__":
