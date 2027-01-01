@@ -387,9 +387,14 @@ def main() -> int:
             skip_special_tokens=True,
             clean_up_tokenization_spaces=False,
         )[0].strip()
+        receipt["reload_and_image_inference"]["generated_text"] = generated
+        receipt["reload_and_image_inference"]["generated_token_count"] = int(
+            output_ids.shape[1] - input_ids.shape[1]
+        )
         try:
             generated_json, architecture_vision_evidence = validate_architecture_vision_response(generated)
         except ValueError as exc:
+            receipt["reload_and_image_inference"]["architecture_output_validation_error"] = str(exc)
             raise RuntimeError(str(exc)) from exc
         after_reload_files = directory_inventory(output_dir)
         after_reload_bytes = sum(item["bytes"] for item in after_reload_files)
