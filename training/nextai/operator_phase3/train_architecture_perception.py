@@ -232,6 +232,10 @@ def collect_samples(dataset_root: Path, drawing_root: Path, mask_root: Path) -> 
         raise ValueError("Architectural drawing manifest is not the complete 1,525-plan rendered package.")
     if drawing_manifest.get("renderer_version") != "nextai-cad-plan-renderer.v3":
         raise ValueError("Architectural drawing package was not produced by the aligned v3 renderer.")
+    if drawing_manifest.get("staircase_area_source_policy") != (
+        "UNIQUE_VALID_GEOMETRY_FROM_EXPLICIT_STAIR_AREAS_AND_ROOM_POLYGONS_LABELLED_STAIRS_OR_STAIRCASE"
+    ):
+        raise ValueError("Architectural drawing staircase source policy is not the aligned contract.")
     if drawing_manifest.get("source_row_id_used_as_floor_id") is not False:
         raise ValueError("Drawing renderer incorrectly binds a source row ID as a floor ID.")
     if drawing_manifest.get("stair_flight_geometry_rendered") is not False:
