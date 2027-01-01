@@ -95,7 +95,7 @@ def main() -> int:
 
         from huggingface_hub import snapshot_download
         from peft import PeftModel
-        from transformers import AutoModelForImageTextToText, AutoProcessor
+        from transformers import AutoModelForImageTextToText, AutoProcessor, TorchAoConfig
         from torchao.quantization import Int4WeightOnlyConfig, quantize_
         from torchao.quantization.quantize_.workflows import Int4PackingFormat
 
@@ -129,12 +129,24 @@ def main() -> int:
         )
         quantize_(model, config)
         quantized_modules = [
-            {"name": name, "type": type(module).__name__}
+            {
+                "name": name,
+                "module_type": type(module).__name__,
+                "weight_type": type(module.weight).__name__,
+                "weight_module": type(module.weight).__module__,
+            }
             for name, module in model.named_modules()
-            if "Int4" in type(module).__name__ or "Int4" in str(type(module))
+            if isinstance(module, torch.nn.Linear)
+            and (
+                "torchao" in type(module.weight).__module__.lower()
+                or "int4" in type(module.weight).__name__.lower()
+            )
         ]
         if not quantized_modules:
-            raise RuntimeError("TorchAO did not convert any modules to an INT4 representation.")
+            raise RuntimeError("TorchAO did not convert any linear weights to an INT4 representation.")
+        # Save the exact TorchAO config so Transformers can reconstruct INT4 tensors
+        # when the artifact is reloaded on the same CPU device.
+        model.config.quantization_config = TorchAoConfig(quant_type=config).to_dict()
 
         if output_dir.exists():
             import shutil
