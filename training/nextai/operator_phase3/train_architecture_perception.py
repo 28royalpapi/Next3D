@@ -161,8 +161,63 @@ def dice_loss(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
     return 1.0 - dice.mean()
 
 
-def combined_loss(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
-    return nn.functional.binary_cross_entropy_with_logits(logits, targets) + dice_loss(logits, targets)
+def training_class_positive_weights(
+    samples: list[dict[str, Any]],
+    *,
+    maximum_weight: float = 10.0,
+) -> dict[str, Any]:
+    """Compute sparse-class BCE weights from training masks only.
+
+    Uses sqrt(negative_pixels / positive_pixels) to avoid an excessive
+    inverse-frequency correction. Validation and test labels are never read.
+    """
+    if not samples:
+        raise ValueError("Training-class weighting requires non-empty training samples.")
+    if not math.isfinite(maximum_weight) or maximum_weight < 1.0:
+        raise ValueError("maximum_weight must be finite and at least 1.")
+    positive_pixels = np.zeros(len(CLASSES), dtype=np.int64)
+    total_pixels = 0
+    for sample in samples:
+        with np.load(sample["mask_path"], allow_pickle=False) as archive:
+            masks = archive["masks"]
+            class_names = tuple(str(value) for value in archive["class_names"].tolist())
+        if class_names != CLASSES or masks.shape != (len(CLASSES), 512, 512):
+            raise ValueError(f"Invalid training mask class order or shape: {sample['plan_id']}")
+        positive_pixels += np.count_nonzero(masks, axis=(1, 2))
+        total_pixels += int(masks.shape[1] * masks.shape[2])
+    if total_pixels <= 0 or np.any(positive_pixels <= 0) or np.any(positive_pixels >= total_pixels):
+        raise ValueError("Every class must have positive and negative pixels in the training split.")
+    negative_pixels = total_pixels - positive_pixels
+    raw_weights = np.sqrt(negative_pixels.astype(np.float64) / positive_pixels.astype(np.float64))
+    weights = np.clip(raw_weights, 1.0, maximum_weight)
+    return {
+        "method": "sqrt_negative_over_positive_pixel_ratio_capped",
+        "source_split": "train_only",
+        "training_plan_count": len(samples),
+        "training_building_group_count": len({str(sample["group_id"]) for sample in samples}),
+        "total_pixels_per_class": int(total_pixels),
+        "positive_pixels": {name: int(positive_pixels[i]) for i, name in enumerate(CLASSES)},
+        "negative_pixels": {name: int(negative_pixels[i]) for i, name in enumerate(CLASSES)},
+        "raw_positive_weights": {name: float(raw_weights[i]) for i, name in enumerate(CLASSES)},
+        "positive_weights": {name: float(weights[i]) for i, name in enumerate(CLASSES)},
+        "maximum_weight": float(maximum_weight),
+        "validation_labels_used": False,
+        "test_labels_used": False,
+    }
+
+
+def combined_loss(
+    logits: torch.Tensor,
+    targets: torch.Tensor,
+    positive_weights: torch.Tensor,
+) -> torch.Tensor:
+    expected_shape = (1, len(CLASSES), 1, 1)
+    if tuple(positive_weights.shape) != expected_shape:
+        raise ValueError(f"positive_weights must have shape {expected_shape}.")
+    weighted_bce = nn.functional.binary_cross_entropy_with_logits(
+        logits, targets, pos_weight=positive_weights
+    )
+    return weighted_bce + dice_loss(logits, targets)
 
 
 def collect_samples(dataset_root: Path, drawing_root: Path, mask_root: Path) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
@@ -554,6 +609,12 @@ def main() -> int:
     )
     val_loader = DataLoader(val_data, batch_size=args.batch_size, shuffle=False, num_workers=0)
 
+    class_weight_report = training_class_positive_weights(samples["train"])
+    positive_weight_tensor = torch.tensor(
+        [class_weight_report["positive_weights"][name] for name in CLASSES],
+        dtype=torch.float32,
+        device=device,
+    ).view(1, len(CLASSES), 1, 1)
     model = UNet(width=args.width).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=1e-4)
     best_validation_dice = -1.0
@@ -569,7 +630,7 @@ def main() -> int:
             images, targets = images.to(device), targets.to(device)
             optimizer.zero_grad(set_to_none=True)
             logits = model(images)
-            loss = combined_loss(logits, targets)
+            loss = combined_loss(logits, targets, positive_weight_tensor)
             if not torch.isfinite(loss):
                 raise RuntimeError(f"Non-finite training loss at epoch {epoch}.")
             loss.backward()
@@ -658,7 +719,11 @@ def main() -> int:
             "device": str(device),
         },
         "data_provenance": provenance,
-        "training": {"history": history},
+        "training": {
+            "history": history,
+            "class_imbalance_correction": class_weight_report,
+            "loss": "training-only class-weighted BCEWithLogits + soft Dice",
+        },
         "validation": validation_metrics,
         "decision_threshold_calibration": threshold_calibration,
         "held_out_test": test_metrics,
