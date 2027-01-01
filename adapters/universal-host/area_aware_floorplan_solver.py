@@ -987,7 +987,12 @@ def _automatic_exterior_window_openings(
     return openings, report
 
 def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
-    """Create a non-overlapping rectangular concept layout from a measured room schedule."""
+    """Create an internal Next3D rectangular concept layout from a profiled space programme.
+
+    This v1 solver is limited to rectangular plates/zones. The versioned profile
+    catalogue supplies room proportions and functional guidance; complex polygon
+    and curved geometry must use the semantic building-model v2 path.
+    """
     if not isinstance(spec, Mapping):
         raise FloorplanSolveError("Floorplan request must be an object.")
     plate = spec.get("floor_plate")
@@ -1172,10 +1177,25 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
         candidates, key=lambda item: item[0]
     )
     placement_records = []
+    dimension_guideline_warnings = []
     item_by_id = {item["id"]: item for item in items}
     for item_id, rect in sorted(placements.items()):
         item = item_by_id[item_id]
         layout_area = round(rect.area_m2, 4)
+        preferred_dimensions = item.get("preferred_clear_dimensions_mm")
+        dimension_guideline_warning = None
+        if isinstance(preferred_dimensions, Mapping):
+            preferred_width = preferred_dimensions.get("width")
+            preferred_depth = preferred_dimensions.get("depth")
+            if preferred_width is not None and preferred_depth is not None:
+                normal_fit = rect.width_mm >= float(preferred_width) and rect.depth_mm >= float(preferred_depth)
+                rotated_fit = rect.width_mm >= float(preferred_depth) and rect.depth_mm >= float(preferred_width)
+                if not (normal_fit or rotated_fit):
+                    dimension_guideline_warning = (
+                        f"{item_id} is smaller than the preferred clear dimensions in its draft room profile "
+                        f"({float(preferred_width):g} × {float(preferred_depth):g} mm)."
+                    )
+                    dimension_guideline_warnings.append(dimension_guideline_warning)
         placement_records.append({
             "id": item_id, "name": item["name"], "kind": item["kind"],
             "space_type": item["space_type"],
@@ -1187,6 +1207,7 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "room_profile_id": item.get("profile_id"),
             "recommended_area_range_m2": item.get("recommended_area_range_m2"),
             "area_guideline_warning": item.get("area_guideline_warning"),
+            "dimension_guideline_warning": dimension_guideline_warning,
             "preferred_clear_dimensions_mm": item.get("preferred_clear_dimensions_mm"),
             "furniture_equipment": item.get("furniture_equipment", []),
             "layout_guidance": item.get("layout_guidance", []),
@@ -1338,6 +1359,26 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
         ],
         "workspace_target": "Next3D_internal_architectural_workspace",
         "external_cad_bim_execution": False,
+        "workspace_floor_plan_model": native_plan,
+        "workspace_wall_geometry": native_walls,
+        "workspace_status": "READY_FOR_WORKSPACE_REVIEW" if final_status == "PASS" and window_policy_complete else "PREVIEW_ONLY_REVIEW_REQUIRED",
+        "workspace_room_profiles": [
+            {
+                "room_id": item["id"],
+                "profile_id": item.get("profile_id"),
+                "target_area_m2": item.get("area_m2"),
+                "target_area_source": item.get("area_source"),
+                "furniture_equipment": item.get("furniture_equipment", []),
+                "layout_guidance": item.get("layout_guidance", []),
+                "clearance_targets": item.get("clearance_targets", []),
+                "relationships": item.get("profile_relationships", {}),
+                "opening_guidance": item.get("opening_guidance", {}),
+                "service_requirements": item.get("service_requirements", []),
+                "quality_checks": item.get("quality_checks", []),
+            }
+            for item in items if item["kind"] == "room"
+        ],
+        "dimension_guideline_warnings": dimension_guideline_warnings,
         "room_area_annotations": room_area_annotations,
         "room_area_annotation_rule": (
             "Place each room's name and computed rectangular layout area at the room-box centre. "
