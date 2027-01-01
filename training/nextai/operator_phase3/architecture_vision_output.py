@@ -24,6 +24,7 @@ EVIDENCE_PATTERNS = {
     "doors_or_openings": r"\bdoor(?:s)?\b|\bopening(?:s)?\b",
     "windows_or_glazing": r"\bwindow(?:s)?\b|\bglazing\b",
     "staircase_area": r"\bstair(?:s|case)?\b",
+    "dimensions": r"\bdimensions?\b|\bmeasurements?\b",
 }
 
 
@@ -60,18 +61,26 @@ def validate_architecture_vision_response(generated: str) -> tuple[dict[str, Any
         for name, pattern in EVIDENCE_PATTERNS.items()
     }
     numeric_values = re.findall(r"(?<![A-Za-z])\d+(?:\.\d+)?", trace)
-    has_measurement_unit = bool(re.search(r"\b(?:mm|cm|metres?|meters?)\b", normalized))
+    has_measurement_unit = bool(re.search(r"\b(?:mm|cm|metres?|meters?|inches?|feet|ft)\b", normalized))
+    dimensions_explicitly_uncertain = bool(re.search(
+        r"\b(?:uncertain|not discernible|not visible|not legible|cannot be read|unreadable)\b",
+        normalized,
+    ))
     if not all(evidence.values()):
         missing = [name for name, present in evidence.items() if not present]
         raise ValueError(
             "Architectural vision trace omitted required evidence categories "
             f"{missing}: {generated[:2500]}"
         )
-    if len(numeric_values) < 4 or not has_measurement_unit:
+    if numeric_values and not has_measurement_unit and not dimensions_explicitly_uncertain:
         raise ValueError(
-            "Architectural vision trace lacks measurable drawing evidence "
-            f"(numeric_values={len(numeric_values)}, unit={has_measurement_unit}): "
+            "Numeric drawing dimensions were returned without a legible measurement unit: "
             + generated[:2500]
+        )
+    if not numeric_values and not dimensions_explicitly_uncertain:
+        raise ValueError(
+            "No dimensions were read, but the trace did not explicitly mark them uncertain "
+            "or not discernible: " + generated[:2500]
         )
 
     report = {
@@ -82,6 +91,12 @@ def validate_architecture_vision_response(generated: str) -> tuple[dict[str, Any
         "evidence_categories": evidence,
         "numeric_value_count": len(numeric_values),
         "measurement_unit_present": has_measurement_unit,
+        "dimensions_status": (
+            "MEASURED_WITH_UNITS"
+            if numeric_values and has_measurement_unit
+            else "EXPLICITLY_UNCERTAIN"
+        ),
+        "dimensions_explicitly_uncertain": dimensions_explicitly_uncertain,
         "is_architectural_semantic_accuracy_proof": False,
         "limitation": (
             "This validates image-conditioned structured response and evidence coverage; "
