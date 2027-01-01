@@ -20,7 +20,7 @@ jobs:
   acquire-and-validate:
     name: Acquire, split, hash and validate 750 building groups
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - name: Check out the pinned NextAI branch
         uses: actions/checkout@v4
@@ -98,6 +98,59 @@ jobs:
               "building_groups_by_split": manifest["building_groups_by_split"],
           }, indent=2))
           PY
+
+      - name: Install CPU segmentation-training runtime
+        run: |
+          python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install --disable-pip-version-check scipy==1.17.1
+
+      - name: Train six-class architecture perception model and evaluate held-out buildings
+        run: |
+          python training/nextai/operator_phase3/train_architecture_perception.py \
+            --dataset-root artifacts/nextai-msd-architecture-750 \
+            --mask-root artifacts/nextai-msd-architecture-semantic-masks \
+            --output-root artifacts/nextai-architecture-perception \
+            --epochs 6 \
+            --batch-size 4 \
+            --image-size 384 \
+            --width 16 \
+            --threads 2
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+
+          root = Path("artifacts/nextai-architecture-perception")
+          receipt = json.loads((root / "architecture_perception_receipt.json").read_text())
+          assert receipt["pipeline_status"] == "PASS"
+          assert receipt["data_provenance"]["building_groups_by_split"] == {
+              "train": 600, "validation": 75, "test": 75
+          }
+          assert receipt["data_provenance"]["plan_records_by_split"] == {
+              "train": 1234, "validation": 149, "test": 142
+          }
+          assert receipt["held_out_test"]["plan_count"] == 142
+          assert receipt["held_out_test"]["building_group_count"] == 75
+          checkpoint = root / "best_architecture_unet.pt"
+          assert checkpoint.is_file()
+          assert hashlib.sha256(checkpoint.read_bytes()).hexdigest() == receipt["model"]["checkpoint_sha256"]
+          print(json.dumps({
+              "pipeline_status": receipt["pipeline_status"],
+              "model_quality_status": receipt["model_quality_status"],
+              "held_out_buildings": receipt["held_out_test"]["building_group_count"],
+              "held_out_plans": receipt["held_out_test"]["plan_count"],
+              "test_metrics": receipt["held_out_test"]["pixel_metrics_by_class"],
+              "quality_results": receipt["quality_results"],
+          }, indent=2))
+          PY
+
+      - name: Upload architecture perception model and held-out evaluation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-architecture-perception-evaluation
+          path: artifacts/nextai-architecture-perception/
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload geometry-aligned semantic masks
         uses: actions/upload-artifact@v4
