@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.IO;
+using System.IO;
 using System.Text.Json;
 
 namespace NextAI.McpServer;
@@ -88,7 +89,7 @@ internal static class ArchitecturalBuildingModelV2Validator
                 acceptance_note = "A geometry/semantic PASS is not architectural quality approval, code compliance, professional certification or proof of native CAD/BIM execution."
             };
         }
-        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or FormatException or ArgumentException or OverflowException)
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or FormatException or ArgumentException or OverflowException or JsonException)
         {
             errors.Add(ex.Message);
             return new
