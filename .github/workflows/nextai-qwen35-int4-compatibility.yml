@@ -14,6 +14,7 @@ on:
       - nextai-phase3-action-planning-20261228
     paths:
       - training/nextai/operator_phase3/quantize_qwen35_phase2_adapter_int4.py
+      - tests/nextai/test_qwen35_int4_cpu_backend.py
       - training/nextai/operator_phase3/phase2_final_adapter_provenance.v1.json
       - scripts/export_nextai_phase2_local_model.py
       - training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png
@@ -33,6 +34,9 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1
           python -m pip install --disable-pip-version-check "transformers @ git+https://github.com/huggingface/transformers.git@bca8e2bce57fcb10b418a54c37b8585d35449c16" peft==0.22.0 accelerate safetensors sentencepiece pillow tiktoken einops torchao==0.17.0
+      - name: Test the pinned TorchAO CPU INT4 kernel and state reload
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_qwen35_int4_cpu_backend.py" -v
       - name: Recover hash-pinned Phase 2 multimodal adapter
         env:
           GH_TOKEN: ${{ github.token }}
