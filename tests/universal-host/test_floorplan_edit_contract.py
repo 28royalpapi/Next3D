@@ -76,7 +76,14 @@ class FloorPlanEditContractTests(unittest.TestCase):
         self.assertEqual(left["rect"]["width_mm"],5250)
         self.assertEqual(right["rect"]["x_mm"],6250)
         self.assertEqual(right["rect"]["width_mm"],4750)
-        self.assertEqual(len(preview["wall_segments"]),9)
+        self.assertEqual(len(preview["wall_segments"]), 5)
+        partitions = [
+            segment for segment in preview["wall_segments"]
+            if segment["kind"] == "partition"
+        ]
+        self.assertEqual(len(partitions), 1)
+        self.assertEqual(partitions[0]["start_mm"], [6250.0, 1000.0])
+        self.assertEqual(partitions[0]["end_mm"], [6250.0, 6000.0])
         self.assertEqual(
             hashlib.sha256(preview["before_plan_canonical_json"].encode("utf-8")).hexdigest(),
             preview["before_plan_sha256"],
