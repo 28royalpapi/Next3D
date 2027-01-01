@@ -319,7 +319,7 @@ class MultiStoreyMEPTests(unittest.TestCase):
                  "start_point_mm": [1000, 1000, 0], "end_point_mm": [1000, 1000, 4200],
                  "profile_width_mm": 100, "profile_depth_mm": 100},
                 {"route_id": "EL-R", "service": "electrical",
-                 "start_point_mm": [120, 1000, 0], "end_point_mm": [120, 1000, 4200],
+                 "start_point_mm": [1150, 1000, 0], "end_point_mm": [1150, 1000, 4200],
                  "profile_width_mm": 100, "profile_depth_mm": 100},
             ],
             "clearance_rules": [{
