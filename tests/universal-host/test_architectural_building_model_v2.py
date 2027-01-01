@@ -75,6 +75,16 @@ def curve_geometry(segments):
     }
 
 
+def multipolygon(components):
+    return {
+        "kind": "multipolygon",
+        "components": [
+            {"outer_ring": linear_ring(points), "holes": []}
+            for points in components
+        ],
+    }
+
+
 L_SHAPE = [
     (0, 0), (12000, 0), (12000, 6000),
     (6000, 6000), (6000, 12000), (0, 12000),
@@ -302,6 +312,66 @@ class ArchitecturalBuildingModelV2Tests(unittest.TestCase):
         }]
         result = validate_architectural_building_model_v2(model)
         self.assertGreater(result["buildings"][0]["levels"][0]["space_areas_m2"]["curved-room"], 45.0)
+
+    def test_rational_nurbs_boundaries_are_supported(self):
+        model = sample_model()
+        weight = 0.7071067811865476
+        nurbs_loop = curve_geometry([
+            {"kind": "nurbs", "degree": 2,
+             "control_points_mm": [[10000, 6000], [10000, 10000], [6000, 10000]],
+             "knots": [0, 0, 0, 1, 1, 1], "weights": [1, weight, 1]},
+            {"kind": "nurbs", "degree": 2,
+             "control_points_mm": [[6000, 10000], [2000, 10000], [2000, 6000]],
+             "knots": [0, 0, 0, 1, 1, 1], "weights": [1, weight, 1]},
+            {"kind": "nurbs", "degree": 2,
+             "control_points_mm": [[2000, 6000], [2000, 2000], [6000, 2000]],
+             "knots": [0, 0, 0, 1, 1, 1], "weights": [1, weight, 1]},
+            {"kind": "nurbs", "degree": 2,
+             "control_points_mm": [[6000, 2000], [10000, 2000], [10000, 6000]],
+             "knots": [0, 0, 0, 1, 1, 1], "weights": [1, weight, 1]},
+        ])
+        building = model["buildings"][0]
+        building["footprint"] = nurbs_loop
+        building["grids"] = []
+        building["levels"] = [{
+            "id": "ground", "name": "Ground", "elevation_mm": 0,
+            "coordinate_frame_id": "ground-frame", "floor_plate": nurbs_loop,
+            "spaces": [{"id": "nurbs-room", "name": "NURBS room", "space_type": "gallery",
+                        "geometry": nurbs_loop, "dimension_status": "proposed"}],
+            "walls": [], "openings": [], "voids": [], "vertical_routes": [],
+        }]
+        result = validate_architectural_building_model_v2(model)
+        area = result["buildings"][0]["levels"][0]["space_areas_m2"]["nurbs-room"]
+        self.assertAlmostEqual(area, math.pi * 4.0**2, delta=0.08)
+
+    def test_multipolygon_floor_plate_supports_separate_wings(self):
+        model = sample_model()
+        wings = multipolygon([
+            [(0, 0), (5000, 0), (5000, 5000), (0, 5000)],
+            [(7000, 0), (12000, 0), (12000, 5000), (7000, 5000)],
+        ])
+        building = model["buildings"][0]
+        building["footprint"] = wings
+        building["grids"] = []
+        building["levels"] = [{
+            "id": "ground", "name": "Ground", "elevation_mm": 0,
+            "coordinate_frame_id": "ground-frame", "floor_plate": wings,
+            "spaces": [
+                {"id": "west-wing", "name": "West wing", "space_type": "office",
+                 "geometry": geometry([(0, 0), (5000, 0), (5000, 5000), (0, 5000)]),
+                 "dimension_status": "confirmed"},
+                {"id": "east-wing", "name": "East wing", "space_type": "office",
+                 "geometry": geometry([(7000, 0), (12000, 0), (12000, 5000), (7000, 5000)]),
+                 "dimension_status": "confirmed"},
+            ],
+            "walls": [], "openings": [], "voids": [], "vertical_routes": [],
+        }]
+        result = validate_architectural_building_model_v2(model)
+        self.assertEqual(result["buildings"][0]["levels"][0]["space_count"], 2)
+        self.assertAlmostEqual(
+            sum(result["buildings"][0]["levels"][0]["space_areas_m2"].values()),
+            50.0, places=4
+        )
 
     def test_self_intersecting_polygon_is_rejected(self):
         model = sample_model()
