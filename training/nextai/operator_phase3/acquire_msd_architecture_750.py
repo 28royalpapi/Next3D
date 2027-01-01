@@ -247,9 +247,15 @@ def normalize_architectural_entities(entities: list[dict]) -> dict:
             "source_apartment_id": entity.get("apartment_id"),
             "source_entity_type": kind,
             "source_entity_subtype": subtype,
-            "source_floor_id": int(entity.get("floor_id", 0)),
-            "source_elevation_m": float(entity.get("elevation") or 0.0),
-            "source_height_m": float(entity.get("height") or 0.0),
+            "source_floor_id": (
+                int(entity["floor_id"]) if entity.get("floor_id") is not None else None
+            ),
+            "source_elevation_m": (
+                float(entity["elevation"]) if entity.get("elevation") is not None else None
+            ),
+            "source_height_m": (
+                float(entity["height"]) if entity.get("height") is not None else None
+            ),
             "source_geometry_type": geometry.geom_type,
             "source_geometry_measure_m2_or_m": measure,
             "geometry": coordinates,

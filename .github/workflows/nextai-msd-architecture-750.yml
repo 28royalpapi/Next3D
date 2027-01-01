@@ -143,7 +143,9 @@ jobs:
             training/nextai/operator_phase3/render_architectural_drawings.py \
             training/nextai/operator_phase3/build_architecture_semantic_masks.py \
             training/nextai/operator_phase3/train_architecture_perception.py \
-            training/nextai/operator_phase3/infer_architecture_perception.py
+            training/nextai/operator_phase3/infer_architecture_perception.py \
+            training/nextai/operator_phase3/interpret_architecture_topology.py \
+            training/nextai/operator_phase3/evaluate_architecture_topology_heldout.py
           python training/nextai/operator_phase3/train_architecture_perception.py \
             --dataset-root artifacts/nextai-msd-architecture-750 \
             --drawing-root artifacts/nextai-msd-architectural-drawings \
@@ -171,6 +173,12 @@ jobs:
             --checkpoint artifacts/nextai-architecture-perception/best_architecture_unet.pt \
             --image "$TEST_IMAGE" \
             --output-dir artifacts/nextai-architecture-perception/sample-inference
+          python training/nextai/operator_phase3/evaluate_architecture_topology_heldout.py \
+            --dataset-root artifacts/nextai-msd-architecture-750 \
+            --drawing-root artifacts/nextai-msd-architectural-drawings \
+            --mask-root artifacts/nextai-msd-architecture-semantic-masks \
+            --perception-root artifacts/nextai-architecture-perception \
+            --output-root artifacts/nextai-architecture-perception/topology-evaluation
           python - <<'PY'
           import hashlib, json
           from pathlib import Path
@@ -203,6 +211,12 @@ jobs:
           }
           assert receipt["held_out_test"]["plan_count"] == 142
           assert receipt["held_out_test"]["building_group_count"] == 75
+          topology = json.loads((root / "topology-evaluation" / "architecture_heldout_topology_receipt.json").read_text())
+          assert topology["status"] == "PASS", topology
+          assert topology["tested_building_groups"] == 75
+          assert topology["tested_plan_count"] == 142
+          assert topology["room_boundary_unclosed_count"] == 0
+          assert topology["room_boundary_truncated_count"] == 0
           checkpoint = root / "best_architecture_unet.pt"
           assert checkpoint.is_file()
           assert hashlib.sha256(checkpoint.read_bytes()).hexdigest() == receipt["model"]["checkpoint_sha256"]

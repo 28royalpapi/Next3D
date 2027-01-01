@@ -258,6 +258,7 @@ def collect_samples(dataset_root: Path, drawing_root: Path, mask_root: Path) -> 
                     "source_elevation_m": drawing.get("source_elevation_m"),
                     "mask_path": mask_root / mask_item["mask_path"],
                     "mask_sha256": mask_item["mask_sha256"],
+                    "source_geometry": plan.get("semantic_geometry"),
                 })
     if mask_by_plan or drawing_by_plan:
         raise ValueError(f"Unpaired drawings or semantic masks remain: masks={len(mask_by_plan)}, drawings={len(drawing_by_plan)}.")
@@ -281,7 +282,7 @@ def collect_samples(dataset_root: Path, drawing_root: Path, mask_root: Path) -> 
         "plan_records_by_split": expected_plans,
         "class_order": list(CLASSES),
         "input_image_type": "fresh_monochrome_cad_style_architectural_drawing_rendered_from_audited_wkt",
-        "input_palette_policy": "black CAD linework and room-type labels on a white page; semantic target and structural skeleton excluded",
+        "input_palette_policy": "black CAD linework on white; room-type labels remain in the sidecar only and are not printed into model inputs; semantic target and structural skeleton excluded",
     }
 
 
@@ -339,7 +340,8 @@ def evaluate(
             logits_512 = nn.functional.interpolate(
                 logits, size=(512, 512), mode="bilinear", align_corners=False
             )
-            prediction = (torch.sigmoid(logits_512)[0] >= 0.5).cpu().numpy()
+            prediction_probability = torch.sigmoid(logits_512)[0].cpu().numpy().astype(np.float32)
+            prediction = prediction_probability >= 0.5
             target = np.load(sample["mask_path"], allow_pickle=False)["masks"] > 0
             class_metrics = {}
             component_errors = {}
@@ -372,6 +374,9 @@ def evaluate(
                 np.savez_compressed(
                     path,
                     prediction=prediction.astype(np.uint8),
+                    prediction_probability_u8=np.rint(
+                        np.clip(prediction_probability, 0.0, 1.0) * 255.0
+                    ).astype(np.uint8),
                     target=target.astype(np.uint8),
                     class_names=np.asarray(CLASSES),
                 )

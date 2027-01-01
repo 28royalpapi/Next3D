@@ -64,6 +64,103 @@ def _components(mask: np.ndarray, probability: np.ndarray) -> tuple[np.ndarray, 
     return labels, rows
 
 
+def _trace_component_rings(labels: np.ndarray, component_id: int) -> list[dict[str, Any]]:
+    """Trace closed pixel-cell boundary rings around a 4-connected component."""
+    component = labels == component_id
+    ys, xs = np.nonzero(component)
+    height, width = component.shape
+    edges = set()
+    for y, x in zip(ys.tolist(), xs.tolist()):
+        if y == 0 or not component[y - 1, x]:
+            edges.add(((x, y), (x + 1, y)))
+        if x == width - 1 or not component[y, x + 1]:
+            edges.add(((x + 1, y), (x + 1, y + 1)))
+        if y == height - 1 or not component[y + 1, x]:
+            edges.add(((x + 1, y + 1), (x, y + 1)))
+        if x == 0 or not component[y, x - 1]:
+            edges.add(((x, y + 1), (x, y)))
+
+    outgoing = {}
+    for start, end in edges:
+        outgoing.setdefault(start, []).append(end)
+
+    def direction(start, end):
+        delta = (end[0] - start[0], end[1] - start[1])
+        return {(1, 0): 0, (0, 1): 1, (-1, 0): 2, (0, -1): 3}[delta]
+
+    remaining = set(edges)
+    rings = []
+    guard_limit = len(edges) + 1
+    while remaining:
+        first = min(remaining)
+        start, current = first
+        previous = start
+        points = [start, current]
+        remaining.remove(first)
+        closed = False
+        for _ in range(guard_limit):
+            if current == start:
+                closed = True
+                break
+            candidates = [
+                candidate for candidate in outgoing.get(current, [])
+                if (current, candidate) in remaining
+            ]
+            if not candidates:
+                break
+            previous_direction = direction(previous, current)
+            priority = {1: 0, 0: 1, 3: 2, 2: 3}
+            next_point = min(
+                candidates,
+                key=lambda candidate: priority[
+                    (direction(current, candidate) - previous_direction) % 4
+                ],
+            )
+            remaining.remove((current, next_point))
+            previous, current = current, next_point
+            points.append(current)
+        if not closed:
+            rings.append({
+                "closed": False,
+                "status": "OPEN_OR_AMBIGUOUS_BOUNDARY",
+                "points_px": [[int(x), int(y)] for x, y in points],
+            })
+            continue
+        open_points = points[:-1]
+        simplified = []
+        for index, point in enumerate(open_points):
+            before = open_points[index - 1]
+            after = open_points[(index + 1) % len(open_points)]
+            incoming = (point[0] - before[0], point[1] - before[1])
+            outgoing_delta = (after[0] - point[0], after[1] - point[1])
+            if incoming != outgoing_delta:
+                simplified.append(point)
+        if len(simplified) < 3:
+            rings.append({
+                "closed": False,
+                "status": "DEGENERATE_BOUNDARY",
+                "points_px": [[int(x), int(y)] for x, y in points],
+            })
+            continue
+        area_twice = sum(
+            simplified[index][0] * simplified[(index + 1) % len(simplified)][1]
+            - simplified[(index + 1) % len(simplified)][0] * simplified[index][1]
+            for index in range(len(simplified))
+        )
+        area = area_twice / 2.0
+        rings.append({
+            "closed": True,
+            "status": "CLOSED_PIXEL_CELL_BOUNDARY",
+            "ring_role": "outer" if area > 0 else "hole",
+            "signed_area_px2": round(float(area), 3),
+            "points_px": [[int(x), int(y)] for x, y in simplified],
+        })
+    return sorted(
+        rings, key=lambda ring: abs(float(ring.get("signed_area_px2", 0.0))),
+        reverse=True,
+    )
+
+
 def _level_binding(source_geometry: dict[str, Any]) -> dict[str, Any]:
     observed: set[tuple[int, float | None]] = set()
     missing_id_count = 0
@@ -226,6 +323,16 @@ def interpret_topology(
             raise ValueError("All class masks and probability maps must share one image shape.")
         labels, records = _components(mask, probability)
         labels_by_class[name] = labels
+        if name == "room":
+            for record in records:
+                rings = _trace_component_rings(labels, int(record["component_id"]))
+                record["boundary_rings_px"] = rings
+                if record["boundary_status"] == "TRUNCATED_AT_IMAGE_EDGE":
+                    record["boundary_trace_status"] = "CLIPPED_AT_IMAGE_EDGE_NOT_A_COMPLETE_ROOM"
+                elif rings and all(ring.get("closed") is True for ring in rings):
+                    record["boundary_trace_status"] = "PASS_CLOSED_PIXEL_CELL_RINGS"
+                else:
+                    record["boundary_trace_status"] = "NOT_YET_PASSED"
         records_by_class[name] = records
 
     wall_mask = np.asarray(masks["wall"], dtype=bool)
@@ -253,6 +360,7 @@ def interpret_topology(
             "status": "CONNECTED_COMPONENT_PROPOSALS_ONLY",
             "room_names_inferred": False,
             "room_connectivity_inferred": False,
+            "boundary_source": "closed pixel-cell contours traced from predicted room-region masks",
             "components": records_by_class["room"],
         },
         "doors": {

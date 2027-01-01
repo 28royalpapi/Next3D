@@ -91,17 +91,9 @@ def render_plan(record,plan,destination,seed_base=20270101):
    doors+=1
  stairs=semantic.get("stair_areas",[])
  for entity in stairs:
-  g=wkt.loads(entity["source_wkt"]); draw_geom(d,g,x,y,255,0,fine+1)
-  rings=pixel_rings(g,x,y)
-  if rings and len(rings[0])>=3:
-   x0,y0,x1,y1=bbox(rings[0]); horizontal=(x1-x0)>=(y1-y0)
-   extent=(x1-x0) if horizontal else (y1-y0); n=max(3,min(8,extent//8))
-   for k in range(1,n):
-    if horizontal:
-     yy=y0+(y1-y0)*k//n; d.line((x0+2,yy,x1-2,yy),fill=0,width=fine)
-    else:
-     xx=x0+(x1-x0)*k//n; d.line((xx,y0+2,xx,y1-2),fill=0,width=fine)
-   c=g.representative_point(); d.text(to_px((c.x,c.y),x,y),"UP",fill=0,font=font_for(7),anchor="mm")
+  # Source data supplies a staircase-area boundary only; do not invent treads or an UP direction.
+  g=wkt.loads(entity["source_wkt"])
+  draw_geom(d,g,x,y,255,0,fine+1)
  room_labels=[]
  for entity in semantic.get("rooms",[]):
   g=wkt.loads(entity["source_wkt"]); label=str(entity.get("room_label") or entity.get("source_entity_subtype") or "ROOM").replace("_"," ").upper()
@@ -113,19 +105,47 @@ def render_plan(record,plan,destination,seed_base=20270101):
  if walls:
   bounds=unary_union(walls).bounds; note=f"{bounds[2]-bounds[0]:.2f} m x {bounds[3]-bounds[1]:.2f} m"
   d.rectangle((2,2,min(170,8+len(note)*5),13),fill=255); d.text((5,4),note,fill=0,font=font_for(7))
- floor_id=plan.get("source_row_id")
- elevations=[float(v) for v in plan.get("elevations_m",[]) if isinstance(v,(int,float)) and math.isfinite(float(v))]
- elevation=sum(elevations)/len(elevations) if elevations else None
- stamp=f"PLAN {plan['plan_id']} | FLOOR {floor_id if floor_id is not None else 'UNSPECIFIED'}"
- if elevation is not None: stamp+=f" | EL +{elevation:.2f} m"
- d.rectangle((2,498,min(510,8+len(stamp)*4),509),fill=255); d.text((5,500),stamp,fill=0,font=font_for(6))
+ geometry_entities = []
+ for key in ("walls","rooms","openings","stair_areas","voids_and_shafts"):
+  geometry_entities.extend(semantic.get(key,[]))
+ floor_ids = sorted({
+  int(entity["source_floor_id"]) for entity in geometry_entities
+  if entity.get("source_floor_id") is not None
+ })
+ if len(floor_ids) == 1:
+  floor_id = floor_ids[0]
+  elevations = [
+   float(entity["source_elevation_m"]) for entity in geometry_entities
+   if entity.get("source_floor_id") is not None
+   and int(entity["source_floor_id"]) == floor_id
+   and entity.get("source_elevation_m") is not None
+   and math.isfinite(float(entity["source_elevation_m"]))
+  ]
+  if not elevations:
+   elevation = None
+   level_binding_status = "SOURCE_FLOOR_ID_ONLY_ELEVATION_UNAVAILABLE"
+  elif max(elevations)-min(elevations) > 0.01:
+   elevation = None
+   level_binding_status = "SOURCE_FLOOR_ELEVATION_INCONSISTENT"
+  else:
+   elevation = sum(elevations)/len(elevations)
+   level_binding_status = "SOURCE_FLOOR_AND_ELEVATION_VERIFIED"
+ else:
+  floor_id = None
+  elevation = None
+  level_binding_status = "LEVEL_UNRESOLVED" if not floor_ids else "MULTIPLE_SOURCE_FLOOR_IDS_IN_PLAN"
+ stamp="ARCHITECTURAL PLAN"
+ d.rectangle((2,498,92,509),fill=255); d.text((5,500),stamp,fill=0,font=font_for(6))
  d.rectangle((0,0,511,511),outline=0,width=1)
  destination.parent.mkdir(parents=True,exist_ok=True); im.save(destination,format="PNG",optimize=True)
  return {"group_id":record["group_id"],"split":record["split"],"plan_id":str(plan["plan_id"]),
-  "source_floor_id":floor_id,"source_elevation_m":elevation,"path":None,"sha256":sha256_file(destination),
-  "bytes":destination.stat().st_size,"width":SIZE,"height":SIZE,"renderer_version":"nextai-cad-plan-renderer.v1",
+  "source_row_id":plan.get("source_row_id"),"source_floor_id":floor_id,
+  "source_elevation_m":elevation,"level_binding_status":level_binding_status,
+  "path":None,"sha256":sha256_file(destination),
+  "bytes":destination.stat().st_size,"width":SIZE,"height":SIZE,"renderer_version":"nextai-cad-plan-renderer.v2",
   "renderer_seed":seed,"wall_count":len(walls),"room_count":len(semantic.get("rooms",[])),
   "door_count":doors,"window_count":windows,"staircase_area_count":len(stairs),"room_labels":room_labels,
+  "stair_flight_geometry_rendered":False,
   "semantic_room_output_used_as_input":False,"structural_input_used_as_input":False}
 
 def main():

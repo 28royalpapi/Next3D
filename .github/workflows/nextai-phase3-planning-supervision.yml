@@ -110,6 +110,7 @@ jobs:
             training/nextai/operator_phase3/extract_amatect_plans.py \
             training/nextai/operator_phase3/interpret_architecture_topology.py \
             training/nextai/operator_phase3/evaluate_written_brief_clarifications.py \
+            training/nextai/operator_phase3/evaluate_architecture_topology_heldout.py \
             training/nextai/operator_phase3/validate_structural_method_pack.py
       - name: Recompute byte-level hashes of approved reference PNGs
         run: |

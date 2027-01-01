@@ -80,6 +80,19 @@ class ArchitectureTopologyTests(unittest.TestCase):
         self.assertFalse(result["room_regions"]["room_names_inferred"])
         self.assertFalse(result["room_regions"]["room_connectivity_inferred"])
 
+    def test_room_component_emits_closed_pixel_cell_boundary(self):
+        probabilities, masks = empty_inputs()
+        masks["room"][10:30, 12:42] = True
+        probabilities["room"][masks["room"]] = 0.9
+        result = interpret_topology(probabilities, masks, source_geometry())
+        room = result["room_regions"]["components"][0]
+        self.assertEqual(room["boundary_trace_status"], "PASS_CLOSED_PIXEL_CELL_RINGS")
+        self.assertEqual(len(room["boundary_rings_px"]), 1)
+        ring = room["boundary_rings_px"][0]
+        self.assertTrue(ring["closed"])
+        self.assertEqual(ring["ring_role"], "outer")
+        self.assertEqual(len(ring["points_px"]), 4)
+
     def test_stairs_remain_area_only(self):
         probabilities, masks = empty_inputs()
         masks["staircase_area"][10:30, 10:20] = True
