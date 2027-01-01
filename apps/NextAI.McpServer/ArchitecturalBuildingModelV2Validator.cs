@@ -42,6 +42,8 @@ internal static class ArchitecturalBuildingModelV2Validator
         public Dictionary<string, Frame> Frames { get; } = new(StringComparer.Ordinal);
         public HashSet<string> ObjectIds { get; } = new(StringComparer.Ordinal);
         public List<string> Warnings { get; } = new();
+        public List<string> UnresolvedRequirements { get; } = new();
+        public List<object> SpaceAreaReports { get; } = new();
         public int PolygonCount { get; set; }
         public int SpaceCount { get; set; }
         public int WallCount { get; set; }
@@ -75,6 +77,11 @@ internal static class ArchitecturalBuildingModelV2Validator
                 grid_count = context.GridCount,
                 polygon_component_count = context.PolygonCount,
                 geometry_tolerance_mm = context.Tolerance,
+                space_areas_m2 = context.SpaceAreaReports,
+                unresolved_requirements = context.UnresolvedRequirements,
+                architectural_review_status = context.UnresolvedRequirements.Count > 0
+                    ? "REQUIRES_FURTHER_REVIEW"
+                    : "GEOMETRY_REVIEW_ONLY",
                 warnings = context.Warnings,
                 code_compliance_status = "NOT_ASSESSED",
                 planning_permission_status = "NOT_ASSESSED",
@@ -120,6 +127,17 @@ internal static class ArchitecturalBuildingModelV2Validator
             "project.jurisdiction_status must be confirmed, proposed or unknown.");
         double tolerance = Number(root, "geometry_tolerance_mm", positive: true);
         var context = new ValidationContext { Tolerance = tolerance };
+        string? jurisdiction = OptionalString(project, "jurisdiction");
+        string? authority = OptionalString(project, "authority");
+        string? codeBasis = OptionalString(project, "code_basis_id");
+        if (jurisdictionStatus != "confirmed" || string.IsNullOrWhiteSpace(jurisdiction))
+            context.UnresolvedRequirements.Add("Project jurisdiction is not confirmed; code applicability cannot be assessed.");
+        if (string.IsNullOrWhiteSpace(authority))
+            context.UnresolvedRequirements.Add("Approving authority is not recorded.");
+        if (string.IsNullOrWhiteSpace(codeBasis))
+            context.UnresolvedRequirements.Add("Selected building-code basis, edition and amendments are not recorded.");
+        if (context.UnresolvedRequirements.Count > 0)
+            context.Warnings.Add("Geometry validation is independent of code compliance. Resolve the listed project-basis items before any regulatory review.");
 
         JsonElement site = RequiredObject(root, "site");
         context.SiteId = NonEmpty(site, "id", "site.id");
@@ -180,6 +198,7 @@ internal static class ArchitecturalBuildingModelV2Validator
         NonEmpty(building, "name", "building.name");
         Require(GetString(building, "site_id") == context.SiteId,
             $"Building '{buildingId}' references an unknown site.");
+        ValidateUsageZones(building, context, buildingId);
         string buildingFrame = NonEmpty(building, "coordinate_frame_id", "building.coordinate_frame_id");
         List<PolygonComponent> footprint = GeometryToSite(
             RequiredObject(building, "footprint"), context, buildingFrame, $"building[{buildingId}].footprint");
@@ -283,6 +302,15 @@ internal static class ArchitecturalBuildingModelV2Validator
                 Require(!Overlaps(existing.Value, geometry, context.Tolerance),
                     $"Spaces '{existing.Key}' and '{id}' overlap on level '{levelId}'.");
             double areaM2 = geometry.Sum(component => component.Area) / 1_000_000.0;
+            context.SpaceAreaReports.Add(new
+            {
+                building_level_id = levelId,
+                space_id = id,
+                space_name = GetString(space, "name"),
+                area_m2 = Math.Round(areaM2, 6),
+                area_basis = "validated_net_polygon_area_after_holes",
+                curve_tolerance_mm = context.Tolerance
+            });
             if (space.TryGetProperty("minimum_area_m2", out JsonElement minimum) && minimum.ValueKind == JsonValueKind.Number)
                 Require(areaM2 + 1e-7 >= minimum.GetDouble(), $"Space '{id}' is below its minimum area.");
             if (space.TryGetProperty("maximum_area_m2", out JsonElement maximum) && maximum.ValueKind == JsonValueKind.Number)
@@ -402,6 +430,35 @@ internal static class ArchitecturalBuildingModelV2Validator
 
         foreach (JsonElement route in routes.EnumerateArray())
             _ = Number(route, "clear_width_mm", positive: true);
+    }
+
+    private static void ValidateUsageZones(JsonElement building, ValidationContext context, string buildingId)
+    {
+        if (!building.TryGetProperty("usage_zones", out JsonElement zones) ||
+            zones.ValueKind != JsonValueKind.Array || zones.GetArrayLength() == 0)
+        {
+            context.UnresolvedRequirements.Add(
+                $"Building '{buildingId}' has no classified use/occupancy zones; specialist typology and occupancy rules remain unresolved.");
+            return;
+        }
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (JsonElement zone in zones.EnumerateArray())
+        {
+            string id = NonEmpty(zone, "id", "usage_zone.id");
+            AddId(context, id, "usage_zone.id");
+            Require(ids.Add(id), $"Building '{buildingId}' contains duplicate usage-zone ID '{id}'.");
+            string use = NonEmpty(zone, "building_use", "usage_zone.building_use");
+            string status = GetString(zone, "occupancy_status");
+            Require(status is "confirmed" or "proposed" or "unknown",
+                $"Usage zone '{id}' has an invalid occupancy_status.");
+            string? occupancy = OptionalString(zone, "occupancy_class");
+            if (status != "confirmed" || string.IsNullOrWhiteSpace(occupancy))
+            {
+                context.UnresolvedRequirements.Add(
+                    $"Usage zone '{id}' ({use}) does not have a confirmed occupancy classification.");
+            }
+        }
     }
 
     private static void ValidateGrids(JsonElement building, ValidationContext context, string buildingId)
