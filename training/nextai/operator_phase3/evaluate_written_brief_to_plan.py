@@ -262,6 +262,28 @@ def make_cases() -> list[dict[str, Any]]:
         fy = [0, 2500, 5000, 7500, 10000]
         ground_layout, _ = grid_layout("ground", gx, gy, ground_rooms)
         first_layout, _ = grid_layout("first", fx, fy, first_rooms)
+        # Reserve a central 5 m x 5 m stair hall; place the other upper-floor
+        # rooms around its perimeter so the stair opening has real geometry.
+        perimeter_cells = [
+            {"x_start": "D", "x_end": "E", "y_start": "2", "y_end": "3"},
+            {"x_start": "D", "x_end": "E", "y_start": "1", "y_end": "2"},
+            {"x_start": "C", "x_end": "D", "y_start": "1", "y_end": "2"},
+            {"x_start": "B", "x_end": "C", "y_start": "1", "y_end": "2"},
+            {"x_start": "A", "x_end": "B", "y_start": "1", "y_end": "2"},
+            {"x_start": "A", "x_end": "B", "y_start": "2", "y_end": "3"},
+            {"x_start": "A", "x_end": "B", "y_start": "3", "y_end": "4"},
+            {"x_start": "A", "x_end": "B", "y_start": "4", "y_end": "5"},
+        ]
+        non_stair_rooms = [room_id for room_id, _ in first_rooms if room_id != "stair_hall"]
+        if len(non_stair_rooms) > len(perimeter_cells):
+            raise ValueError("The upper-floor room programme exceeds the reserved perimeter grid cells.")
+        first_layout["grid_room_allocations"] = [
+            {"room_id": room_id, **cell}
+            for room_id, cell in zip(non_stair_rooms, perimeter_cells)
+        ] + [{
+            "room_id": "stair_hall",
+            "x_start": "B", "x_end": "D", "y_start": "2", "y_end": "4",
+        }]
 
         def allocation_text(layout: dict[str, Any], rooms: list[tuple[str, str]]) -> str:
             return "; ".join(
@@ -307,7 +329,8 @@ def make_cases() -> list[dict[str, Any]]:
             "Confirm one central Nigerian dog-leg staircase linking ground to first floor, "
             "clear width 1000 mm, no lift. Calculate risers, treads and landing from the 3600 mm "
             "floor-to-floor height. Mark the proposed stair footprint for user approval. "
-            "The stairwell_rect is in building/plot coordinates, fits inside the overlap of the ground and first-floor plates, and the first-floor opening is contained inside Stair Hall. "
+            f"Set stairwell_rect in building/plot coordinates to x={first_x + 2500}, y={first_y + 2500}, width=2000, depth=4000 mm. "
+            "This rectangle lies inside both floor plates and inside the central 5 m x 5 m first-floor Stair Hall. "
             "Set level_floor_plates=[{level_id:ground,x_mm:0,y_mm:0,width_mm:12000,depth_mm:12000},"
             f"{{level_id:first,x_mm:{first_x},y_mm:{first_y},width_mm:10000,depth_mm:10000}}]. "
             "Set level_room_programs as two separate objects, each with level_id and spaces array of all exact room IDs/names for that floor. "
