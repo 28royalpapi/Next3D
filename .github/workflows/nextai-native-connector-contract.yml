@@ -854,11 +854,24 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $inventedColumnCall
 
+          # Exercise the real model-facing v2 validator through MCP with a
+          # hash-pinned semantic architectural fixture. This is read-only.
+          $v2BuildingModelJson = Get-Content -Raw -LiteralPath "tests/fixtures/architectural-building-model-v2-smoke.json"
+          $v2ValidationCall = @{
+            jsonrpc = "2.0"
+            id = 40
+            method = "tools/call"
+            params = @{
+              name = "nextai.validate_architectural_building_model_v2"
+              arguments = @{ building_model_json = $v2BuildingModelJson }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2ValidationCall
 
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 39) { throw "MCP stdio returned $($responses.Count) responses; expected 39 (notification has no response)." }
+          if ($responses.Count -ne 40) { throw "MCP stdio returned $($responses.Count) responses; expected 40 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -913,6 +926,18 @@ jobs:
           if ($missingTools.Count -gt 0 -or $duplicateTools.Count -gt 0 -or $tools.Count -lt $expectedTools.Count) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', '); duplicate=$($duplicateTools -join ', ')."
           }
+          $v2ValidationResponse = $responses | Where-Object { $_.id -eq 40 } | Select-Object -First 1
+          if ($null -eq $v2ValidationResponse -or $v2ValidationResponse.result.isError -eq $true) {
+            throw "The v2 semantic model validation MCP call did not complete successfully."
+          }
+          $v2Validation = $v2ValidationResponse.result.structuredContent
+          if ($v2Validation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $v2Validation.code_compliance_status -ne "NOT_ASSESSED" -or
+              $v2Validation.native_execution_status -ne "NOT_EXECUTED" -or
+              $v2Validation.mutation_permitted -ne $false) {
+            throw "The v2 MCP validation result did not preserve the required geometry-only/no-mutation boundary."
+          }
+          Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_MCP_RUNTIME=PASS"
 
           # External reasoning clients retrieve the same versioned Next3D playbook
           # without loading or downloading the local NextAI model weights.
