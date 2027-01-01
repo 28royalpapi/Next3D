@@ -119,6 +119,14 @@ jobs:
             --adapter-dir phase2-recovery/adapter \
             --output written-brief-clarification-acceptance-receipt.json \
             --max-new-tokens 512
+      - name: Upload small image-conditioned diagnostic receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-qwen35-vision-diagnostic
+          path: qwen35-vision-runtime-receipt.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Upload image and written-brief acceptance receipts
         if: always()
         uses: actions/upload-artifact@v4
