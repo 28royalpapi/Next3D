@@ -2,25 +2,27 @@
 
 ## 1. Product decision
 
-NextAI is not a new structural foundation model. The existing compact NextAI model owns local task understanding, project context, orchestration and drawing-workflow rules. An external reasoning model, explicitly selected by the user, performs the heavy structural calculations. NextAI forces that model to answer in a complete, auditable structure and then turns the verified result into native drawing intent.
+NextAI is the standalone engineering workspace and the owner of structural design workflow, project rules, calculation intake, validation and reviewable structural drawing intent. It does not require AutoCAD, Revit, FreeCAD or BIMCraft to be open for a structural request. Architectural models or drawings from those applications may be imported as read-only source context when needed.
+
+A user-selected external reasoning model may return a draft calculation candidate, but it is not an engineering authority. NextAI validates completeness and provenance; independent calculation verification and qualified engineer review remain required. The normative method registry is currently empty, so code-verified numerical design is blocked until reviewed method packs are admitted.
 
 The product loop is:
 
-**Inspect building → confirm design basis → inspect soil evidence where needed → choose provider and consent → calculate externally → validate result structure → prepare 3D members/rebar → approve native actions → inspect host receipts → issue drawing set → build 4D programme.**
+**Create/open workspace project → describe building and structural scope → confirm measured geometry and design basis → inspect source/soil evidence → ask for missing inputs → optionally obtain a consent-scoped external draft → validate completeness/provenance → prepare workspace-only structural member/rebar intent → independent review → prepare draft reports/sheet registers → build 4D programme.**
 
-The four native model authorities remain AutoCAD, Revit, FreeCAD and BIMCraft. The NextAI workspace shell, chat, selection context and approval path are reused. NextAI is a discipline/workflow pack inside that workspace, not a replacement interface.
+AutoCAD, Revit, FreeCAD and BIMCraft remain architectural native integrations in this release. Native structural member creation, structural drawing mutation and reinforcement/rebar editing in all four hosts are explicitly deferred. No structural intent may be compiled into or submitted through a native-host action sequence.
 
 ## 2. What the local model must learn
 
 Train the local model on the NextAI workflow, not on pretending it can solve structural calculations. It should learn to:
 
 - detect the current building type/use and ask whether it is residential, mansion/large residence, commercial, industrial or mixed-use;
-- read actual native grids, levels, footprint, clear spans, openings, supports, material declarations and existing architectural/MEP constraints;
+- inspect workspace project grids, levels, footprint, clear spans, openings, supports and materials, or use read-only architectural source context imported from a host;
 - distinguish a one-storey bungalow, two-storey/first-floor, multi-storey and larger commercial tasks without using the building label as a shortcut for beam/column/slab sizes;
 - select the correct structural component patterns and identify missing loads, combinations, materials, site information or code edition;
 - prepare an exact, consent-scoped input package for the user-selected provider/model;
 - reject missing members, missing four-way slab moments, incomplete reinforcement faces/directions, missing bar schedules and source-hash mismatches;
-- convert a complete candidate into native structural drawing intent, inspect live tool schemas, use approval-gated native operations and report receipts honestly;
+- convert a complete candidate into a reviewable workspace-only structural member/reinforcement intent and clearly report that native structural/rebar execution in the four host applications is unavailable;
 - create and update a construction WBS, activity dependencies, worker roles, equipment IDs and native-element links for 4D.
 
 The local model does not own the external provider's calculations. It should be tested on correct routing, complete structured outputs, clarification and refusal/blocking behaviour—not on claiming structural competence because it can repeat a code paragraph.
@@ -79,11 +81,13 @@ Provider ID and model ID are user choices. The consent record binds the exact pr
 
 NextAI's current validation checks presence, identity, units, member coverage, moment/reinforcement grouping and traceability. It does **not** prove the numerical solution is correct or that a code check is valid. Independent calculation verification, code review and qualified professional sign-off remain mandatory before construction issue.
 
-## 7. Native drawings and evidence
+## 7. Workspace drawings and native-host boundary
 
-The drawing intent is host-neutral and bound to one host/version/document. The live host must publish exact structural member, 3D bar/sweep, tag/dimension, section and schedule tools before NextAI compiles actions. No generic wireframe or text description may be relabelled as native structural geometry. Every mutating sequence follows NextAI's existing Windows approval, one-action-at-a-time execution and verified native receipts/read-back. Unsupported tools block rather than degrade the drawing silently.
+Structural member and reinforcement geometry produced by this workflow remains a structured, reviewable workspace intent. It is not a native AutoCAD, Revit, FreeCAD or BIMCraft object and must not be sent to the generic native action queue. The MCP drawing-intent tool accepts no host selector and returns `target_surface=nextai_standalone_workspace`, `native_host_execution_available=false` and the deferred-host list.
 
-Deliverables by scope include structural design basis/notes, grid/setting-out, global framing/load path, foundation layout/sections/schedule, per-level column/beam/slab plans and details, stair/retaining/connection details, and bar bending/rebar schedules. A sheet register is only a planned list; each sheet becomes generated only after its native drawing/viewport/export is verified.
+The workspace may prepare design-basis notes, load-path schedules, per-level framing intent, member/reinforcement schedules, sections/details as draft deliverables and 4D links. A sheet register is only a planned list; it is not proof that a drawing sheet or native model was generated. Any future host-specific structural integration requires a separate release decision, verified native APIs, transaction/undo/read-back and installed-host save/close/reopen acceptance.
+
+Architecture remains the active native-host scope for AutoCAD, Revit, FreeCAD and BIMCraft. Structural/rebar native actions must fail closed in every host; BIMCraft `rebar_detail` is specifically blocked before the live execute call.
 
 ## 8. 4D construction intelligence
 
@@ -101,7 +105,7 @@ A 30,000 / 35,000 / 40,000-step training budget is a candidate to benchmark, not
 
 - Exact native document, host version, code profile and source report hashes verified.
 - All required member inputs, calculation effects, checks and reinforcement geometry are present and independently reviewed.
-- Native member/rebar creation, edit, selection, undo, read-back, save/close/reopen receipts in the relevant host(s).
+- Workspace structural intent, report/schedule outputs and source/design-basis hashes independently reviewed; no native structural mutation is expected in this release.
 - Structural drawings/schedules checked by a qualified structural engineer.
 - 4D model export hash, native-element mapping, CPM links and scene manifest verified; Blender version/render recipe recorded.
 - No issue-for-construction label until the actual professional approval process is recorded.

@@ -14,7 +14,7 @@
     "create element-specific external calculation requests for slabs, beams, columns, foundations, stairs, retaining walls, structural walls and global frames",
     "require user selection of the external provider/model and explicit consent before transmitting project data",
     "validate returned member coverage, units, effects, check dispositions and reinforcement completeness; reject failed, unchecked, incomplete or contradictory results",
-    "prepare native structural drawing intent only after validation, independent engineering review, exact live host schemas, local approval and verified receipts",
+    "prepare reviewable structural drawing intent inside the standalone NextAI workspace only; never route structural members or reinforcement into AutoCAD, Revit, FreeCAD or BIMCraft native action queues in this release",
     "prepare structural sheet registers and construction activity links without claiming design approval or construction issue",
     "classify each source-confirmed regular rectangular slab panel in Next3D from its measured clear spans and four physical support-edge conditions before asking an external model for calculations; distinguish one-way, two-way and cantilever moment regions, and block unknown or unsupported topology",
     "keep slab panel classification inputs bound to drawing SHA-256, selected project code edition/authority, method citation and engineer review provenance; do not let the reasoning model invent the method or assume every slab is two-way"
@@ -43,7 +43,7 @@
     "member_specific_external_calculation_request",
     "reinforcement_output_completeness_requirements",
     "external_provider_consent_and_candidate_review",
-    "four_host_native_structural_drawing_plan",
+    "workspace_structural_drawing_intent",
     "construction_wbs_crew_equipment_and_4d_schedule",
     "structural_calculation_result_completeness_and_independent_review",
     "structural_detailing_plan_translation"
@@ -63,6 +63,13 @@
     "user explicitly authorizes any change to the training budget"
   ],
   "native_execution_evidence_is_separate": true,
+  "current_release_execution_boundary": {
+    "structural_execution_surface": "nextai_standalone_workspace_only",
+    "architectural_native_integrations": ["autocad", "revit", "freecad", "bimcraft"],
+    "native_structural_execution_available": false,
+    "deferred_native_structural_hosts": ["autocad", "revit", "freecad", "bimcraft"],
+    "training_must_not_teach_native_structural_mutation": true
+  },
   "structural_calculation_ground_truth_requires_independent_solver_or_engineer_review": true,
   "building_and_element_reasoning": {
     "slab_roles": [

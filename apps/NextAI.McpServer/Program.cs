@@ -137,7 +137,7 @@ internal static class Program
                     "For general geometry designs, call nextai.inspect_geometry_design after preparing the contract; it checks coordinate frames, references, assumptions and requested live capabilities without authorising writes. " +
                     "For general 3D primitive design tasks, call nextai.geometry_design_contract, prepare a complete nextai.geometry-design-intent.v1 document, call nextai.compile_geometry_design, then submit only its returned actions to nextai.request_native_action_sequence. " +
                     "Do not use the primitive compiler for unsupported curves, feature graphs, constraints or dimensions; report those limitations and use exact live native tools or ask for clarification. " +
-                    "For structural work, retrieve nextai.structural_workflow_contract and nextai.get_structural_member_design_route for every column, beam and slab system. Follow the route's required source inputs, classifications, effects, checks, reinforcement groups and diagrams. Use only the exact project-selected code edition and source-reviewed load combinations; never assume or invent load factors. Keep external calculations draft until independent engineering review. " +
+                    "For structural work, use the standalone NextAI workspace only. Retrieve nextai.structural_workflow_contract and nextai.get_structural_member_design_route for every column, beam and slab system. Follow the route's required source inputs, classifications, effects, checks, reinforcement groups and diagrams. Use only the exact project-selected code edition and source-reviewed load combinations; never assume or invent load factors. Keep unverified calculations draft, and never route structural members or reinforcement to AutoCAD, Revit, FreeCAD or BIMCraft in this release. " +
                     "For non-building CAD/product/part tasks, first call nextai.geometry_design_contract, decompose the concept into measurable primitives and ordered features, then inspect nextai.native_capability_catalog and use only exact live native tools. " +
                     "A preview is not a native drawing receipt. Native writes require explicit approval in the local NextAI Desktop application."
             });
@@ -664,7 +664,7 @@ internal static class Program
             {
                 name = "nextai.structural_workflow_contract",
                 title = "Get NextAI structural design structural design rules",
-                description = "Return the mandatory structural workflow, scope patterns, input requirements, reinforcement groups, code-profile selectors and four-host drawing boundary. It contains no design sizes or calculated values.",
+                description = "Return the mandatory structural workflow for the standalone NextAI workspace, including scope patterns, input requirements, reinforcement groups and code-profile selectors. AutoCAD, Revit, FreeCAD and BIMCraft are architecture-only native integrations in this release; native structural/rebar mutation is deferred. The contract contains no design sizes or calculated values.",
                 inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
             },
@@ -795,18 +795,17 @@ internal static class Program
             new
             {
                 name = "nextai.prepare_structural_drawing_intent",
-                title = "Prepare 3D structural member and reinforcement drawing intent",
-                description = "Convert a structurally complete draft candidate into a host-neutral package of structural members and 3D bar centre-lines in millimetres, linked to the selected host and document. This is not yet a native CAD mutation. Discover exact live structural/rebar tools; if the host cannot create the required 3D geometry, block the operation. Any compiled sequence still requires nextai.request_native_action_sequence and Windows approval.",
+                title = "Prepare structural drawing intent inside the standalone NextAI workspace",
+                description = "Convert a structurally complete draft candidate into a reviewable workspace-only package of structural members and 3D bar centre-lines in millimetres. This does not create native CAD/BIM objects and must never be routed to AutoCAD, Revit, FreeCAD or BIMCraft. Native structural and rebar mutation is deferred in this release.",
                 inputSchema = new
                 {
                     type = "object",
                     properties = new
                     {
-                        host = new { type = "string", @enum = Hosts },
                         design_brief_json = new { type = "string", minLength = 2, maxLength = 65536 },
                         candidate_json = new { type = "string", minLength = 2, maxLength = 65536 }
                     },
-                    required = new[] { "host", "design_brief_json", "candidate_json" },
+                    required = new[] { "design_brief_json", "candidate_json" },
                     additionalProperties = false
                 },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
@@ -885,7 +884,7 @@ internal static class Program
             "nextai.classify_slab_panel_behaviour" => StructuralDesignContract.ClassifySlabPanelBehaviour(GetRequiredString(arguments, "panel_json")),
             "nextai.validate_structural_design_brief" => StructuralDesignContract.ValidateDesignBrief(GetRequiredString(arguments, "design_brief_json")),
             "nextai.validate_structural_calculation_candidate" => StructuralDesignContract.ValidateCalculationCandidate(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),
-            "nextai.prepare_structural_drawing_intent" => StructuralDesignContract.PrepareNativeDrawingIntent(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json"), RequiredHost(arguments)),
+            "nextai.prepare_structural_drawing_intent" => StructuralDesignContract.PrepareWorkspaceDrawingIntent(GetRequiredString(arguments, "design_brief_json"), GetRequiredString(arguments, "candidate_json")),
             "nextai.build_structural_sheet_register" => StructuralDesignContract.BuildSheetRegister(GetRequiredString(arguments, "design_brief_json")),
             "nextai.build_4d_construction_schedule" => StructuralDesignContract.Build4DSchedule(GetRequiredString(arguments, "schedule_json")),
             _ => CallDiscoveredNativeTool(name, arguments)

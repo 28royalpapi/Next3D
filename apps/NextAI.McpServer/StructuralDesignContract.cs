@@ -15,7 +15,7 @@ namespace NextAI.McpServer;
 internal static class StructuralDesignContract
 {
     private static readonly HashSet<string> Hosts = new(StringComparer.Ordinal)
-        { "autocad", "revit", "freecad", "bimcraft" };
+        { "nextai_workspace", "autocad", "revit", "freecad", "bimcraft" };
     private static readonly HashSet<string> BuildingTypes = new(StringComparer.Ordinal)
         { "bungalow", "multi_storey_residential", "mansion_or_large_residence", "commercial", "industrial", "mixed_use", "other" };
     private static readonly HashSet<string> Scopes = new(StringComparer.Ordinal)
@@ -1343,8 +1343,13 @@ internal static class StructuralDesignContract
     public static object WorkflowContract() => new
     {
         schema_version = "nextai.structural-workflow.v1",
-        objective = "The external model calculates; NextAI structural design enforces the structural workflow and prepares native drawing intent.",
-        supported_hosts = new[] { "autocad", "revit", "freecad", "bimcraft" },
+        objective = "The standalone NextAI workspace owns structural design intake, engineering rules, calculation-candidate validation and reviewable structural drawing intent.",
+        execution_surface = "nextai_standalone_workspace",
+        supported_project_context_hosts = new[] { "nextai_workspace", "autocad", "revit", "freecad", "bimcraft" },
+        architectural_native_integrations = new[] { "autocad", "revit", "freecad", "bimcraft" },
+        structural_native_host_execution_available = false,
+        deferred_native_structural_execution_hosts = new[] { "autocad", "revit", "freecad", "bimcraft" },
+        workspace_structural_outputs = new[] { "design_briefs", "validated_calculation_candidates", "member_and_reinforcement_geometry_intent", "draft_sheet_registers", "calculation_and_review_reports" },
         building_types = BuildingTypes.OrderBy(x => x, StringComparer.Ordinal).ToArray(),
         supported_structural_systems_v1 = new[] { "reinforced_concrete_frame", "reinforced_concrete_wall" },
         rule = "A bungalow, mansion or commercial label never selects member sizes. Use measured spans, grids, levels, supports, loads, structural system and the user-selected design basis.",
@@ -1352,8 +1357,8 @@ internal static class StructuralDesignContract
         {
             storeys_above_ground = "Explicit non-negative integer; do not infer it from a name or visual label.",
             storey_count = "Occupied floor count including ground; must equal storeys_above_ground + 1.",
-            occupied_floor_level_ids = "Explicit ordered list of source-backed native level IDs from ground upward; each must match an actual native model level and measured elevations must increase.",
-            additional_native_levels = "Native model may contain separate roof, basement or other reference levels; these do not increase occupied storey count unless explicitly listed in occupied_floor_level_ids.",
+            occupied_floor_level_ids = "Explicit ordered list of source-backed project/workspace level IDs from ground upward; each must match the project model and measured elevations must increase.",
+            additional_native_levels = "The workspace project may contain separate roof, basement or other reference levels; these do not increase occupied storey count unless explicitly listed in occupied_floor_level_ids.",
             bungalow = "One occupied ground level and zero storeys above ground; no intermediate suspended floor slab."
         },
         slab_role_contract = new
@@ -1425,7 +1430,7 @@ internal static class StructuralDesignContract
             errors.Add("A multi-storey residential building must identify at least one occupied storey above ground.");
 
         var native = Child(project, "native_model");
-        if (!Hosts.Contains(Text(native, "host_id"))) errors.Add("native_model.host_id must be one of the four supported hosts.");
+        if (!Hosts.Contains(Text(native, "host_id"))) errors.Add("native_model.host_id must be nextai_workspace or identify one of the four supported architectural source hosts.");
         foreach (var key in new[] { "host_version", "document_id" })
             if (string.IsNullOrWhiteSpace(Text(native, key))) errors.Add("native_model." + key + " is required.");
         if (!IsHash(Text(native, "document_sha256"))) errors.Add("native_model.document_sha256 must be a lowercase SHA-256.");
@@ -2138,14 +2143,13 @@ internal static class StructuralDesignContract
         };
     }
 
-    public static object PrepareNativeDrawingIntent(string briefJson, string candidateJson, string host)
+    public static object PrepareWorkspaceDrawingIntent(string briefJson, string candidateJson)
     {
-        if (!Hosts.Contains(host)) throw new InvalidOperationException("host must be AutoCAD, Revit, FreeCAD or BIMCraft.");
         using var briefDoc = JsonDocument.Parse(briefJson);
         using var candidateDoc = JsonDocument.Parse(candidateJson);
         var validation = JsonSerializer.SerializeToElement(ValidateCalculationCandidate(briefJson, candidateJson));
         if (Text(validation, "status") != "candidate_structure_valid")
-            return new { status = "blocked", validation, native_mutation_permitted = false };
+            return new { status = "blocked", validation, workspace_output_permitted = false, native_mutation_permitted = false };
 
         var members = new List<object>();
         var bars = new List<object>();
@@ -2184,21 +2188,18 @@ internal static class StructuralDesignContract
 
         return new
         {
-            status = "native_structural_drawing_intent_prepared",
-            schema_version = "nextai.native-structural-drawing-intent.v1",
-            target_host = host,
+            status = "workspace_structural_drawing_intent_prepared",
+            schema_version = "nextai.workspace-structural-drawing-intent.v1",
+            target_surface = "nextai_standalone_workspace",
             source_candidate_sha256 = Hash(candidateJson),
-            native_model_document_sha256 = Text(Child(Child(briefDoc.RootElement, "project"), "native_model"), "document_sha256"),
+            source_project_document_sha256 = Text(Child(Child(briefDoc.RootElement, "project"), "native_model"), "document_sha256"),
             structural_members = members,
             reinforcement_bar_paths = bars,
-            required_native_capabilities = new[]
-            {
-                "create_or_update_structural_member", "create_3d_reinforcement_bar_or_swept_solid",
-                "create_structural_tags_and_dimensions", "create_sections_and_rebar_schedules"
-            },
-            live_native_tool_discovery_required = true,
-            unsupported_capabilities_must_block_instead_of_fallback = true,
-            next_step = "Discover exact live native tool IDs/schemas, then request local approval through nextai.request_native_action_sequence. Do not report drawing complete without verified host receipts.",
+            workspace_review_required = true,
+            native_host_execution_available = false,
+            deferred_native_structural_execution_hosts = new[] { "autocad", "revit", "freecad", "bimcraft" },
+            next_step = "Keep this structured intent in the standalone NextAI workspace for review and workspace-side presentation. Do not compile it into or submit it to any native host action sequence; native structural and rebar integrations are deferred in this release.",
+            workspace_output_permitted = true,
             native_mutation_permitted = false,
             engineering_design_approved = false,
             issue_for_construction = false

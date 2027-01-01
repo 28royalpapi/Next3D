@@ -1443,6 +1443,10 @@ public sealed class BIMCraftMcpService : IDisposable
         if (string.IsNullOrWhiteSpace(commandId) || commandId == "undo" ||
             !arguments.TryGetProperty("params", out JsonElement parameters))
             throw new InvalidDataException("BIMCraft native execution requires a live command ID and parameter object; undo must use the dedicated receipt-bound action.");
+        if (string.Equals(commandId, "rebar_detail", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                "BIMCraft native structural/rebar mutation is deferred in this NextAI release. Continue structural work in the standalone NextAI workspace; architectural native commands remain available.");
+
         Dictionary<string, JsonElement> records = LoadCommandRecords();
         if (BimCraftStructuralCommandContracts.Supports(commandId))
             BimCraftStructuralCommandContracts.Validate(commandId, parameters, records[commandId]);

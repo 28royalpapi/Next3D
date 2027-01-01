@@ -69,6 +69,15 @@ class BimCraftStructuralCommandContractTests(unittest.TestCase):
         self.assertIn("BIMCraft accepts an element ID or GUID as input", self.service)
         self.assertIn("BimCraftStructuralCommandContracts.ValidateSteelListReadbackCommand", self.service)
 
+    def test_current_release_blocks_native_rebar_detail_before_bimcraft_execute(self):
+        marker = 'if (string.Equals(commandId, "rebar_detail", StringComparison.OrdinalIgnoreCase))'
+        self.assertIn(marker, self.service)
+        guard = self.service.index(marker)
+        execute = self.service.index('CallTool("execute", arguments.Clone())')
+        self.assertLess(guard, execute)
+        self.assertIn("deferred in this NextAI release", self.service)
+        self.assertIn("standalone NextAI workspace", self.service)
+
     def test_detail_views_are_native_objects_but_save_reopen_is_not_claimed(self):
         self.assertIn('"views"', self.service)
         self.assertIn('save_reopen = "not_performed"', self.service)
