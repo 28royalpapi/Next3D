@@ -18,6 +18,7 @@ from typing import Any
 
 import torch
 from torch import nn
+from huggingface_hub import snapshot_download
 
 
 def assignment(tree: ast.Module, name: str) -> Any:
@@ -393,6 +394,7 @@ def generate_case(
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", required=True, type=Path)
+    parser.add_argument("--adapter-dir", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--limit", type=int, default=20)
     parser.add_argument("--max-new-tokens", type=int, default=2048)
@@ -406,11 +408,14 @@ def main() -> int:
     sys.path.insert(0, str(universal))
     provenance_path = repo_root / "training/nextai/operator_phase3/phase2_final_adapter_provenance.v1.json"
     provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
-    base = provenance["base_model"]
-    model_id = base["model_id"]
-    model_revision = base["revision"]
-    adapter_dir = Path(args.adapter_dir).resolve()
-    model_snapshot = Path(args.model_snapshot).resolve()
+    training = provenance["training"]
+    model_id = training["base_model"]
+    model_revision = "2fc06364715b967f1860aea9cf38778875588b17"
+    adapter_dir = args.adapter_dir.resolve()
+    model_snapshot = Path(snapshot_download(
+        repo_id=model_id,
+        revision=model_revision,
+    )).resolve()
     processor = AutoProcessor.from_pretrained(str(adapter_dir), trust_remote_code=False)
     model = AutoModelForImageTextToText.from_pretrained(
         str(model_snapshot), torch_dtype=torch.bfloat16, low_cpu_mem_usage=True,
@@ -424,18 +429,24 @@ def main() -> int:
     started = time.time()
     for index, case in enumerate(cases, 1):
         case_started = time.time()
-        generated, response = generate_case(
-            model, processor, system_prompt, tool_schemas, case, args.max_new_tokens
-        )
+        try:
+            generated, response = generate_case(
+                model, processor, system_prompt, tool_schemas, case, args.max_new_tokens
+            )
+            parse_error = None
+        except Exception as exc:
+            generated = ""
+            response = {}
+            parse_error = f"{type(exc).__name__}: {exc}"
         updates = response.get("brief_updates")
-        if not isinstance(updates, dict):
-            raise ValueError(f"{case['case_id']}: response lacks object brief_updates.")
-        plan = response.get("plan")
+        updates = updates if isinstance(updates, dict) else {}
+        plan = response.get("plan") if isinstance(response, dict) else None
         validation = tool_plan_validation(updates, plan, case, repo_root)
         records.append({
             **case,
             "response": response,
             "raw_model_response": generated,
+            "parse_error": parse_error,
             "validation": validation,
             "elapsed_seconds": round(time.time() - case_started, 3),
         })
@@ -451,7 +462,7 @@ def main() -> int:
         "execution_mode": "actual_phase2_adapter_inference_with_production_system_prompt_and_native_tool_schemas",
         "model_id": model_id,
         "model_revision": model_revision,
-        "adapter_sha256": provenance["files"]["adapter_model.safetensors"]["sha256"],
+        "adapter_sha256": provenance["final_adapter"]["adapter_model_sha256"],
         "case_count": len(records),
         "accepted_case_count": pass_count,
         "acceptance_rate": pass_count / len(records) if records else 0.0,
