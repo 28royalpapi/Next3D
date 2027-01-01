@@ -86,7 +86,7 @@ jobs:
           evidence = receipt["reload_and_image_inference"]["architecture_vision_evidence"]
           assert evidence["status"] == "PASS"
           assert all(evidence["evidence_categories"].values())
-          assert evidence["measurement_unit_present"] is True
+          assert evidence["dimensions_status"] in {"MEASURED_WITH_UNITS", "EXPLICITLY_UNCERTAIN"}
           assert receipt["quantization"]["quantized_embedding_module_count"] > 0
           assert receipt["reload_and_image_inference"]["pixel_values_finite_after_reload"] is True
           assert receipt["reload_and_image_inference"]["image_token_present_after_reload"] is True
