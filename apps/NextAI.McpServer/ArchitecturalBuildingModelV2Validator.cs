@@ -206,8 +206,6 @@ internal static class ArchitecturalBuildingModelV2Validator
             $"Building '{buildingId}' footprint is outside the site boundary.");
 
         ValidateGrids(building, context, buildingId);
-        ValidateComponentInstances(building, "roof_forms", "roof", buildingFrame, footprint, context, buildingId);
-        ValidateComponentInstances(building, "facade_components", "facade_system", buildingFrame, footprint, context, buildingId);
         JsonElement levels = RequiredArray(building, "levels");
         Require(levels.GetArrayLength() > 0, $"Building '{buildingId}' requires at least one level.");
         Require(levels.GetArrayLength() <= 1000, $"Building '{buildingId}' has too many levels.");
@@ -288,6 +286,33 @@ internal static class ArchitecturalBuildingModelV2Validator
                 }
                 _ = Number(route, "clear_width_mm", positive: true);
             }
+        }
+
+        // Register every semantic component identity before validating dependencies.
+        // This allows roofs/facades/floor build-ups to refer to level objects and
+        // to one another without depending on JSON declaration order.
+        RegisterComponentInstanceIds(building, "roof_forms", context, buildingId);
+        RegisterComponentInstanceIds(building, "facade_components", context, buildingId);
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            string levelId = GetString(level, "id");
+            RegisterComponentInstanceIds(level, "floor_build_ups", context, levelId);
+            RegisterComponentInstanceIds(level, "ceiling_systems", context, levelId);
+            RegisterComponentInstanceIds(level, "facade_components", context, levelId);
+            RegisterComponentInstanceIds(level, "component_instances", context, levelId);
+        }
+
+        ValidateComponentInstances(building, "roof_forms", "roof", buildingFrame, siteGeometry, context, buildingId);
+        ValidateComponentInstances(building, "facade_components", "facade_system", buildingFrame, footprint, context, buildingId);
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            string levelId = GetString(level, "id");
+            string levelFrame = GetString(level, "coordinate_frame_id");
+            LevelGeometry state = levelStates[levelId];
+            ValidateComponentInstances(level, "floor_build_ups", "floor_build_up", levelFrame, state.Plate, context, levelId);
+            ValidateComponentInstances(level, "ceiling_systems", "ceiling_system", levelFrame, state.Plate, context, levelId);
+            ValidateComponentInstances(level, "facade_components", "facade_system", levelFrame, state.Plate, context, levelId);
+            ValidateComponentInstances(level, "component_instances", null, levelFrame, state.Plate, context, levelId);
         }
     }
 
@@ -463,11 +488,6 @@ internal static class ArchitecturalBuildingModelV2Validator
             context.VoidCount++;
         }
 
-        ValidateComponentInstances(level, "floor_build_ups", "floor_build_up", frameId, state.Plate, context, levelId);
-        ValidateComponentInstances(level, "ceiling_systems", "ceiling_system", frameId, state.Plate, context, levelId);
-        ValidateComponentInstances(level, "facade_components", "facade_system", frameId, state.Plate, context, levelId);
-        ValidateComponentInstances(level, "component_instances", null, frameId, state.Plate, context, levelId);
-
         foreach (JsonElement route in routes.EnumerateArray())
             _ = Number(route, "clear_width_mm", positive: true);
     }
@@ -510,6 +530,22 @@ internal static class ArchitecturalBuildingModelV2Validator
                 $"Wall '{wallId}' layer thickness sum {sum:g} mm does not match declared wall thickness {wallThickness:g} mm.");
     }
 
+    private static void RegisterComponentInstanceIds(
+        JsonElement owner, string property, ValidationContext context, string ownerId)
+    {
+        if (!owner.TryGetProperty(property, out JsonElement components) ||
+            components.ValueKind == JsonValueKind.Null)
+            return;
+        Require(components.ValueKind == JsonValueKind.Array,
+            $"{ownerId}.{property} must be an array.");
+        CheckArrayLimit(components, ownerId + "." + property);
+        foreach (JsonElement component in components.EnumerateArray())
+        {
+            string id = NonEmpty(component, "id", ownerId + "." + property + ".id");
+            AddId(context, id, ownerId + "." + property + ".id");
+        }
+    }
+
     private static void ValidateComponentInstances(
         JsonElement owner, string property, string? expectedType, string frameId,
         List<PolygonComponent> parentGeometry, ValidationContext context, string ownerId)
@@ -523,7 +559,8 @@ internal static class ArchitecturalBuildingModelV2Validator
         foreach (JsonElement component in components.EnumerateArray())
         {
             string id = NonEmpty(component, "id", ownerId + "." + property + ".id");
-            AddId(context, id, ownerId + "." + property + ".id");
+            Require(context.ObjectIds.Contains(id),
+                $"Component '{id}' was not registered in the project object identity set.");
             string profileId = NonEmpty(component, "component_profile_id", ownerId + "." + property + ".component_profile_id");
             string componentType = GetString(component, "component_type");
             string actualType = ArchitecturalComponentProfileCatalog.GetComponentType(profileId);
