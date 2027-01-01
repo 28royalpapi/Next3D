@@ -29,6 +29,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.program = PROGRAM.read_text(encoding="utf-8")
+        cls.v2_validator = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalBuildingModelV2Validator.cs").read_text(encoding="utf-8")
         cls.project = PROJECT.read_text(encoding="utf-8")
         cls.runtime = GOVERNANCE_RUNTIME.read_text(encoding="utf-8")
         cls.registry = json.loads(RULEBOOK_REGISTRY.read_text(encoding="utf-8"))
@@ -79,9 +80,9 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn('name = "nextai.validate_architectural_building_model_v2"', self.program)
         self.assertIn('"nextai.validate_architectural_building_model_v2" => ArchitecturalBuildingModelV2Validator.Validate(', self.program)
         self.assertIn("building_model_json", self.program)
-        self.assertIn('code_compliance_status = "NOT_ASSESSED"', self.program)
-        self.assertIn('native_execution_status = "NOT_EXECUTED"', self.program)
-        self.assertIn("mutation_permitted = false", self.program)
+        self.assertIn('code_compliance_status = "NOT_ASSESSED"', self.v2_validator)
+        self.assertIn('native_execution_status = "NOT_EXECUTED"', self.v2_validator)
+        self.assertIn("mutation_permitted = false", self.v2_validator)
         self.assertIn("ArchitecturalBuildingModelV2Validator", self.program)
 
     def test_semantic_building_model_v2_contract_is_read_only_and_separate_from_v1_compiler(self):
@@ -90,9 +91,9 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("NextAI.McpServer.architectural-building-model.v2.schema.json", self.program)
         self.assertIn("architectural-building-model.v2.schema.json", self.project)
         self.assertIn("mutation_permitted", self.program)
-        self.assertIn("Do not send v2 data to nextai.request_building_model", self.program)
+        self.assertIn("Never send v2 data to the v1 nextai.request_building_model", self.program)
         self.assertIn("only for designs exactly represented by the v1 rectangular room/floor contract", self.program)
-        self.assertIn("not yet an MCP runtime validation tool", self.program)
+        self.assertIn("nextai.validate_architectural_building_model_v2", self.program)
         self.assertIn("private static JsonElement LoadArchitecturalBuildingModelV2Schema()", self.program)
 
     def test_governance_catalogue_is_model_independent_and_status_honest(self):
