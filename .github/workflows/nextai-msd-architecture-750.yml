@@ -151,6 +151,58 @@ jobs:
             --output artifacts/nextai-msd-architecture-750-complete.zip \
             --receipt artifacts/nextai-msd-architecture-750-release-receipt.json
 
+      - name: Upload independent monochrome architectural drawing inputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-msd-architectural-drawing-renders
+          path: artifacts/nextai-msd-architectural-drawings/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload geometry-aligned semantic masks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-msd-architecture-semantic-masks
+          path: artifacts/nextai-msd-architecture-semantic-masks/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the reproducible 750-building corpus
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-msd-architecture-750-corpus
+          path: |
+            artifacts/nextai-msd-architecture-750.zip
+            artifacts/nextai-msd-architecture-750/manifest.json
+            artifacts/nextai-msd-architecture-750/ATTRIBUTION.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload complete corpus release and clean-extraction receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-msd-architecture-750-complete-release
+          path: |
+            artifacts/nextai-msd-architecture-750-complete.zip
+            artifacts/nextai-msd-architecture-750-release-receipt.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload source hashes and acquisition evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-msd-architecture-acquisition-evidence
+          path: |
+            msd-source/
+            artifacts/nextai-msd-architecture-750/manifest.json
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Install CPU segmentation-training runtime
         run: |
           python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
@@ -250,15 +302,6 @@ jobs:
           }, indent=2))
           PY
 
-      - name: Upload independent monochrome architectural drawing inputs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextai-msd-architectural-drawing-renders
-          path: artifacts/nextai-msd-architectural-drawings/
-          if-no-files-found: warn
-          retention-days: 30
-
       - name: Upload architecture perception model and held-out evaluation
         if: always()
         uses: actions/upload-artifact@v4
@@ -268,45 +311,3 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Upload geometry-aligned semantic masks
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextai-msd-architecture-semantic-masks
-          path: artifacts/nextai-msd-architecture-semantic-masks/
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload the reproducible 750-building corpus
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextai-msd-architecture-750-corpus
-          path: |
-            artifacts/nextai-msd-architecture-750.zip
-            artifacts/nextai-msd-architecture-750/manifest.json
-            artifacts/nextai-msd-architecture-750/ATTRIBUTION.txt
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Upload complete corpus release and clean-extraction receipt
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextai-msd-architecture-750-complete-release
-          path: |
-            artifacts/nextai-msd-architecture-750-complete.zip
-            artifacts/nextai-msd-architecture-750-release-receipt.json
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Upload source hashes and acquisition evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextai-msd-architecture-acquisition-evidence
-          path: |
-            msd-source/
-            artifacts/nextai-msd-architecture-750/manifest.json
-          if-no-files-found: warn
-          retention-days: 30
