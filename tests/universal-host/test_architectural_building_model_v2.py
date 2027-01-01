@@ -242,6 +242,20 @@ class ArchitecturalBuildingModelV2Tests(unittest.TestCase):
         self.assertIn("polygon", self.schema["$defs"]["geometry"]["properties"]["kind"]["enum"])
         self.assertIn("multipolygon", self.schema["$defs"]["geometry"]["properties"]["kind"]["enum"])
 
+    def test_l_shaped_multilevel_sample_conforms_to_the_model_facing_schema(self):
+        validator = Draft202012Validator(self.schema)
+        errors = sorted(
+            validator.iter_errors(sample_model()),
+            key=lambda error: list(map(str, error.absolute_path)),
+        )
+        self.assertEqual(
+            errors, [],
+            "\\n".join(
+                ".".join(map(str, error.absolute_path)) + ": " + error.message
+                for error in errors
+            ),
+        )
+
     def test_l_shaped_rooms_with_holes_and_two_levels_validate_and_area_is_derived(self):
         result = validate_architectural_building_model_v2(sample_model())
         self.assertEqual(result["building_count"], 1)
