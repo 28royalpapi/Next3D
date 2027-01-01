@@ -1,0 +1,88 @@
+name: NextAI MSD 750-building architecture dataset acquisition
+
+on:
+  push:
+    branches: [nextai-phase3-action-planning-20261228]
+    paths:
+      - "training/nextai/operator_phase3/acquire_msd_architecture_750.py"
+      - ".github/workflows/nextai-msd-architecture-750.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-msd-architecture-750
+  cancel-in-progress: false
+
+jobs:
+  acquire-and-validate:
+    name: Acquire, split, hash and validate 750 building groups
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out the pinned NextAI branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Parquet and image validation dependencies
+        run: python -m pip install --disable-pip-version-check pyarrow==23.0.1 Pillow==12.1.0
+
+      - name: Download source Parquet files and assemble 750 unique building groups
+        run: |
+          python training/nextai/operator_phase3/acquire_msd_architecture_750.py \
+            --work-dir msd-source \
+            --output-dir artifacts/nextai-msd-architecture-750
+
+      - name: Verify package hashes and split integrity
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+
+          root = Path("artifacts/nextai-msd-architecture-750")
+          manifest = json.loads((root / "manifest.json").read_text())
+          assert manifest["status"] == "PASS"
+          assert manifest["building_group_count"] == 750
+          assert manifest["split_counts"] == {"train": 600, "validation": 75, "test": 75}
+          for rel, expected in manifest["image_sha256"].items():
+              path = root / rel
+              assert path.is_file()
+              assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, rel
+          record_path = root / "records.jsonl"
+          assert hashlib.sha256(record_path.read_bytes()).hexdigest() == manifest["record_sha256"]
+          print(json.dumps({
+              "status": "PASS",
+              "building_groups": manifest["building_group_count"],
+              "split_counts": manifest["split_counts"],
+              "images_verified": len(manifest["image_sha256"]),
+              "record_sha256_verified": True,
+          }, indent=2))
+          PY
+
+      - name: Upload the reproducible 750-building corpus
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-msd-architecture-750-corpus
+          path: |
+            artifacts/nextai-msd-architecture-750.zip
+            artifacts/nextai-msd-architecture-750/manifest.json
+            artifacts/nextai-msd-architecture-750/ATTRIBUTION.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload source hashes and acquisition evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-msd-architecture-acquisition-evidence
+          path: |
+            msd-source/
+            artifacts/nextai-msd-architecture-750/manifest.json
+          if-no-files-found: warn
+          retention-days: 30
