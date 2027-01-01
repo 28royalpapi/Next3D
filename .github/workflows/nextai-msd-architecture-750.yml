@@ -90,6 +90,11 @@ jobs:
           assert manifest["status"] == "PASS"
           assert manifest["schema_version"] == "nextai.architectural-drawing-render-manifest.v3"
           assert manifest["renderer_version"] == "nextai-cad-plan-renderer.v3"
+          assert manifest["staircase_area_source_policy"] == "UNIQUE_VALID_GEOMETRY_FROM_EXPLICIT_STAIR_AREAS_AND_ROOM_POLYGONS_LABELLED_STAIRS_OR_STAIRCASE"
+          assert all(
+              item["staircase_area_count"] == item["staircase_area_explicit_source_count"] + item["staircase_area_room_label_source_count"]
+              for item in manifest["rendered_images"]
+          )
           assert manifest["plan_image_count"] == 1525
           assert manifest["building_groups_by_split"] == {"train": 600, "validation": 75, "test": 75}
           assert manifest["semantic_room_output_used_as_input"] is False
@@ -208,13 +213,14 @@ jobs:
           python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
           python -m pip install --disable-pip-version-check scipy==1.17.1
 
-      - name: Test original-resolution validation threshold calibration
+      - name: Test architecture source alignment and validation calibration
         run: |
-          python -m unittest discover -s tests/nextai -p "test_architecture_perception_calibration.py" -v
+          python -m unittest discover -s tests/nextai -p "test_architecture_*.py" -v
 
       - name: Train six-class architecture perception model and evaluate held-out buildings
         run: |
           python -m py_compile \
+            training/nextai/operator_phase3/architecture_staircase_geometry.py \
             training/nextai/operator_phase3/render_architectural_drawings.py \
             training/nextai/operator_phase3/build_architecture_semantic_masks.py \
             training/nextai/operator_phase3/train_architecture_perception.py \
