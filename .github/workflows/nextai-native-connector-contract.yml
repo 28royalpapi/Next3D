@@ -52,6 +52,7 @@ on:
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
       - "tests/nextai/test_nextai_multistorey_building_acceptance.py"
       - "tests/nextai/test_nextai_native_geometry_workspace.py"
+      - "tests/nextai/test_workspace_structural_scene.py"
       - "tests/nextai/test_geometry_design_intent_contract.py"
       - "tests/nextai/test_geometry_design_compiler.py"
       - "tests/nextai/test_freecad_native_viewport_feedback.py"
@@ -129,6 +130,7 @@ on:
       - "tests/nextai/test_native_connector_acceptance_receipt_contract.py"
       - "tests/nextai/test_nextai_multistorey_building_acceptance.py"
       - "tests/nextai/test_nextai_native_geometry_workspace.py"
+      - "tests/nextai/test_workspace_structural_scene.py"
       - "tests/nextai/test_geometry_design_intent_contract.py"
       - "tests/nextai/test_geometry_design_compiler.py"
       - "tests/nextai/test_freecad_native_viewport_feedback.py"
@@ -196,6 +198,7 @@ jobs:
           python -m unittest discover -s tests/universal-host -p 'test_phase3_native_tool_schema_broker.py' -v
           python -m unittest discover -s tests/nextai -p 'test_native_connector_acceptance_receipt_contract.py' -v
           python -m unittest discover -s tests/nextai -p 'test_nextai_native_geometry_workspace.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_workspace_structural_scene.py' -v
           python -m unittest discover -s tests/nextai -p 'test_bimcraft_mep_command_contracts.py' -v
           python -m unittest discover -s tests/nextai -p 'test_bimcraft_structural_command_contracts.py' -v
           python -m unittest discover -s tests/nextai -p 'test_nextai_shared_engineering_playbook.py' -v
@@ -887,12 +890,15 @@ jobs:
             "nextai.validate_structural_design_brief",
             "nextai.validate_structural_calculation_candidate",
             "nextai.prepare_structural_drawing_intent",
+            "nextai.workspace_structural_scene_status",
+            "nextai.publish_workspace_structural_scene",
+            "nextai.clear_workspace_structural_scene",
             "nextai.build_structural_sheet_register",
             "nextai.build_4d_construction_schedule"
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 34 -or $missingTools.Count -gt 0) {
+          if ($tools.Count -ne 37 -or $missingTools.Count -gt 0) {
             throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
           }
 
