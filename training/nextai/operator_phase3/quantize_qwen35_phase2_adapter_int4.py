@@ -96,10 +96,23 @@ def main() -> int:
 
         from huggingface_hub import snapshot_download
         from peft import PeftModel
-        from transformers import AutoModelForImageTextToText, AutoProcessor, TorchAoConfig
-        from torchao.quantization import Int4WeightOnlyConfig, quantize_
-        from torchao.quantization.quantize_.workflows import Int4PackingFormat
+        import torchao
+        from transformers import (
+            AutoConfig,
+            AutoModelForImageTextToText,
+            AutoProcessor,
+            GenerationConfig,
+        )
+        from torchao.prototype.quantization.int4 import (
+            Int4OpaqueTensor,
+            Int4WeightOnlyOpaqueTensorConfig,
+        )
+        from torchao.quantization import quantize_
 
+        if torchao.__version__ != "0.17.0":
+            raise RuntimeError(
+                f"CPU INT4 workflow requires torchao==0.17.0, got {torchao.__version__}"
+            )
         torch.set_num_threads(2)
         snapshot_path = Path(snapshot_download(
             repo_id=MODEL_ID,
@@ -124,9 +137,12 @@ def main() -> int:
         if any(parameter.device.type != "cpu" for parameter in model.parameters()):
             raise RuntimeError("Merged base/adapter model is not fully on CPU.")
 
-        config = Int4WeightOnlyConfig(
+        # TorchAO's CPU A16W4 path uses Int4OpaqueTensor, not the generic
+        # Int4PlainInt32Tensor/PLAIN_INT32 path (which is unsupported on CPU).
+        config = Int4WeightOnlyOpaqueTensorConfig(
             group_size=128,
-            int4_packing_format=Int4PackingFormat.PLAIN_INT32,
+            int4_choose_qparams_algorithm="tinygemm",
+            set_inductor_config=False,
         )
         quantize_(model, config)
         quantized_modules = [
@@ -135,66 +151,142 @@ def main() -> int:
                 "module_type": type(module).__name__,
                 "weight_type": type(module.weight).__name__,
                 "weight_module": type(module.weight).__module__,
+                "weight_shape": list(module.weight.shape),
             }
             for name, module in model.named_modules()
             if isinstance(module, torch.nn.Linear)
-            and (
-                "torchao" in type(module.weight).__module__.lower()
-                or "int4" in type(module.weight).__name__.lower()
-            )
+            and isinstance(module.weight, Int4OpaqueTensor)
         ]
         if not quantized_modules:
-            raise RuntimeError("TorchAO did not convert any linear weights to an INT4 representation.")
-        # Save the exact TorchAO config so Transformers can reconstruct INT4 tensors
-        # when the artifact is reloaded on the same CPU device.
-        model.config.quantization_config = TorchAoConfig(quant_type=config).to_dict()
-
+            raise RuntimeError("TorchAO CPU path converted no linear weights to Int4OpaqueTensor.")
+        remaining_linear_modules = [
+            name for name, module in model.named_modules()
+            if isinstance(module, torch.nn.Linear)
+            and not isinstance(module.weight, Int4OpaqueTensor)
+        ]
+        state_path = output_dir / "model_state.pt"
         if output_dir.exists():
             import shutil
             shutil.rmtree(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
-        model.save_pretrained(
-            output_dir,
-            safe_serialization=True,
-        )
+        # Opaque CPU INT4 tensors are not supported by Transformers' safetensors
+        # flattening route. Persist the exact tensor-subclass state_dict with
+        # torch.save and re-create the module graph before loading it.
+        model.config.save_pretrained(output_dir)
+        if getattr(model, "generation_config", None) is not None:
+            model.generation_config.save_pretrained(output_dir)
         processor.save_pretrained(output_dir)
+        torch.save(model.state_dict(), state_path)
+        quantization_metadata = {
+            "schema_version": "nextai.torchao-cpu-int4-package.v1",
+            "model_id": MODEL_ID,
+            "model_revision": MODEL_REVISION,
+            "torch_version": torch.__version__,
+            "torchao_version": torchao.__version__,
+            "quantized_tensor_type": "torchao.prototype.quantization.int4.Int4OpaqueTensor",
+            "config_type": "torchao.prototype.quantization.int4.Int4WeightOnlyOpaqueTensorConfig",
+            "scheme": "CPU A16W4 INT4 weight-only, tinygemm, group_size=128",
+            "activation_dtype": "bfloat16",
+            "state_dict_format": "PyTorch torch.save state_dict; tensor subclass payloads preserved",
+            "state_dict_file": "model_state.pt",
+            "state_dict_sha256": sha256_file(state_path),
+            "converted_module_count": len(quantized_modules),
+            "converted_module_sample": quantized_modules[:30],
+            "unconverted_linear_module_count": len(remaining_linear_modules),
+            "unconverted_linear_module_sample": remaining_linear_modules[:60],
+        }
+        (output_dir / "quantization_metadata.json").write_text(
+            json.dumps(quantization_metadata, indent=2, ensure_ascii=False) + "\\n",
+            encoding="utf-8",
+        )
         model_files = directory_inventory(output_dir)
         package_bytes = sum(item["bytes"] for item in model_files)
-        safetensors_bytes = sum(
-            item["bytes"] for item in model_files
-            if item["path"].endswith(".safetensors")
-        )
+        state_bytes = state_path.stat().st_size
         receipt["quantization"] = {
             "status": "PASS",
             "backend": "TorchAO",
-            "scheme": "INT4 weight-only, group_size=128, CPU PLAIN_INT32 packing",
+            "scheme": quantization_metadata["scheme"],
+            "tensor_type": quantization_metadata["quantized_tensor_type"],
             "converted_module_count": len(quantized_modules),
             "converted_module_sample": quantized_modules[:30],
-            "save_pretrained_safetensors": True,
+            "unconverted_linear_module_count": len(remaining_linear_modules),
+            "state_dict_file": "model_state.pt",
+            "state_dict_bytes": state_bytes,
+            "state_dict_sha256": sha256_file(state_path),
+            "save_pretrained_safetensors": False,
+            "serialization_format": "torch.save_state_dict",
         }
         receipt["package"] = {
             "directory": str(output_dir),
             "total_bytes": package_bytes,
             "total_mib": round(package_bytes / (1024 * 1024), 3),
-            "safetensors_bytes": safetensors_bytes,
+            "state_dict_bytes": state_bytes,
             "max_allowed_bytes": MAX_PACKAGE_BYTES,
             "under_800_mib": package_bytes <= MAX_PACKAGE_BYTES,
             "files": model_files,
         }
+        if package_bytes > MAX_PACKAGE_BYTES:
+            raise RuntimeError(
+                f"Complete CPU INT4 package is {package_bytes} bytes, above the unchanged "
+                f"{MAX_PACKAGE_BYTES}-byte limit."
+            )
 
         del model, base_model
+        import gc
+        gc.collect()
+        # Rebuild the same architecture from the saved config without loading any
+        # base weights, transform the matching linears to CPU INT4, then load the
+        # exact saved quantized state. The model package is therefore self-contained.
         reloaded_processor = AutoProcessor.from_pretrained(
             str(output_dir),
             trust_remote_code=False,
         )
-        reloaded = AutoModelForImageTextToText.from_pretrained(
+        reloaded_config = AutoConfig.from_pretrained(
             str(output_dir),
-            torch_dtype=torch.bfloat16,
-            low_cpu_mem_usage=True,
-            device_map="cpu",
             trust_remote_code=False,
         )
+        reloaded = AutoModelForImageTextToText.from_config(
+            reloaded_config,
+            torch_dtype=torch.bfloat16,
+            trust_remote_code=False,
+        ).to("cpu")
+        reloaded_config_int4 = Int4WeightOnlyOpaqueTensorConfig(
+            group_size=128,
+            int4_choose_qparams_algorithm="tinygemm",
+            set_inductor_config=False,
+        )
+        quantize_(reloaded, reloaded_config_int4)
+        quantized_reload_module_count = sum(
+            1 for _name, module in reloaded.named_modules()
+            if isinstance(module, torch.nn.Linear)
+            and isinstance(module.weight, Int4OpaqueTensor)
+        )
+        if quantized_reload_module_count != len(quantized_modules):
+            raise RuntimeError(
+                "Fresh architecture reconstruction quantized a different number of modules: "
+                f"{quantized_reload_module_count} != {len(quantized_modules)}"
+            )
+        expected_state_sha256 = sha256_file(state_path)
+        if expected_state_sha256 != quantization_metadata["state_dict_sha256"]:
+            raise RuntimeError("Saved INT4 state_dict SHA-256 changed before reload.")
+        saved_state = torch.load(
+            state_path,
+            map_location="cpu",
+            weights_only=False,
+        )
+        incompatible = reloaded.load_state_dict(saved_state, strict=True)
+        if incompatible.missing_keys or incompatible.unexpected_keys:
+            raise RuntimeError(
+                "Reconstructed INT4 model state is incomplete: "
+                f"missing={incompatible.missing_keys}, unexpected={incompatible.unexpected_keys}"
+            )
+        del saved_state
+        gc.collect()
         reloaded.eval()
+        reloaded.generation_config = GenerationConfig.from_pretrained(
+            str(output_dir),
+            trust_remote_code=False,
+        )
         with Image.open(image_path) as source:
             source_image = source.convert("RGB")
             image = ImageOps.pad(
@@ -254,7 +346,7 @@ def main() -> int:
             raise RuntimeError("Quantized image-conditioned model returned an empty response.")
         decoder = json.JSONDecoder()
         generated_json = None
-        for match in re.finditer(r"\{", generated):
+        for match in re.finditer(r"\\{", generated):
             try:
                 candidate, _end = decoder.raw_decode(generated[match.start():])
             except json.JSONDecodeError:
@@ -286,6 +378,9 @@ def main() -> int:
             "processor_class_after_reload": type(reloaded_processor).__name__,
             "pixel_values_finite_after_reload": True,
             "image_token_present_after_reload": True,
+            "quantized_modules_after_rebuild": quantized_reload_module_count,
+            "state_dict_strict_reload": True,
+            "state_dict_sha256_verified_before_reload": expected_state_sha256,
             "input_image_sha256": sha256_file(image_path),
             "input_image_dimensions_px": list(image.size),
             "package_bytes_after_reload": after_reload_bytes,
