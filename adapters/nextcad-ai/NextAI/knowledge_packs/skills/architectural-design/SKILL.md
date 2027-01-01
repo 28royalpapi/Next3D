@@ -1,32 +1,47 @@
 ---
 name: architectural-design
-description: Conduct and validate architectural building briefs for houses, apartments, mansions and offices, including plot boundaries, grid-based room zoning, independent storeys, openings, roof forms and combined elevations.
+description: Conduct, synthesise and validate architectural building models inside the Next3D workspace, using rulebooks, room/component profiles, deterministic geometry and coordinated internal views.
 tags: [architecture, architectural, floor plan, building, house, bungalow, duplex, apartment, mansion, office, grid, room schedule, room area, square metres, doors, windows, staircase, roof, elevation, storey]
 aliases: [building design, floor planning, room boxing, grid layout, residential layout, office layout, multi-storey design]
 ---
 
-# Architectural brief understanding and design reasoning
+# Architectural design inside the Next3D workspace
 
-A complete architectural drawing package must include coordinated floor plans, roof plans, **front/rear/left/right elevations**, sections and schedules as required by the project. The elevations must derive from the complete same-revision building model, not be invented independently.
+Next3D is the architectural construction workspace. Do not send drawing commands to AutoCAD, Revit, FreeCAD or BIMCraft. Their registered object types and BIM concepts are reference knowledge for Next3D's internal component model and later export mappings only.
 
+Before synthesis, retrieve the applicable governance/rulebook modules, typology and all relevant space profiles. Resolve a level-by-level room programme using `nextai.resolve_architectural_space_program`. Preserve user-provided m² values; label draft profile defaults as suggestions and ask for confirmation when material. Every room must carry its function, expected furniture/fixtures, clear dimensions, clearances, privacy, access, opening, service and adjacency requirements.
 
+## Canonical construction sequence
 
-## Mandatory Next3D rule and tool lookup
+1. Build the project/site/buildable envelope and coordinate frame.
+2. Establish buildings, wings, storeys, floor plates and grids.
+3. Resolve the room/space programme with profile identities and area provenance.
+4. Generate candidate layouts using deterministic Next3D spatial solvers. The reasoning model may propose alternatives but must not invent final room coordinates or bypass the solver.
+5. Construct true semantic room boundaries, wall assemblies, opening hosts, floors, slabs, stairs/landings/voids, roofs, facades and their dependencies in Next3D.
+6. Run geometric, topology, dimensional, room-function, adjacency, circulation and relevant rulebook checks.
+7. Publish a versioned Next3D workspace project; generate internal plans, elevations, sections, schedules and 3D views from that same revision.
+8. Present unresolved issues, quality warnings, alternatives and exact dimension/area provenance for user review.
+9. Apply subsequent conversational changes as semantic edits against the latest revision, preserving stable IDs, dependencies and unaffected geometry; show diffs and allow undo.
+10. Save and read back the project. Do not claim an internal view is rendered until an actual view artifact exists.
 
-Retrieve the relevant Next3D architectural governance, AR rulebook modules and specialist building typology before generating a design. Inspect the active host's live capability catalogue and exact schemas. The live host dispatcher—not remembered API knowledge, a static catalogue or a toolbar label—defines which native operations may be called.
+## Room function and geometry quality
 
-Hard mandatory requirements are checked before quality optimisation. Unresolved code basis or missing safety-critical information is not a pass. Never invent local numeric design rules or declare professional/code approval from a generated drawing.
+Never treat a room as an empty rectangle whose only properties are width and depth. Apply the specific room profile:
+- master/standard/guest/child bedrooms differ in bed arrangement, storage, privacy and clearances;
+- en-suites, shared bathrooms, external-access bathrooms and guest WCs have different approach, fixture, privacy, ventilation and adjacency requirements;
+- kitchens require a coordinated appliance/worktop/service sequence;
+- dining rooms need table, seat pull-back and serving space;
+- living/family/formal rooms require seating layouts and clear movement routes;
+- offices and meeting rooms require desks, chair clearances, visual/acoustic privacy and equipment;
+- corridors and stairs derive their area from the actual path/flight/landing geometry, not arbitrary room-sized rectangles.
 
-## Semantic building model v2 contract
+The Next3D profile values are draft non-statutory design guidance. User/project requirements and sourced, applicable code values take precedence. If a profile's default or preferred dimensions cannot be met, report the exact deviation; do not silently shrink rooms or mark the candidate as passing all quality gates.
 
-For irregular/curved spaces, retrieve `nextai.architectural_building_model_v2_contract`. The v2 schema supports polygon/multipolygon components, holes, line/arc/cubic-Bezier/rational-NURBS boundaries, coordinate frames and multiple grid systems. The read-only MCP tool `nextai.validate_architectural_building_model_v2` runs deterministic geometry/semantic checks; the Python implementation remains an independent CI validator. A geometry PASS is not regulatory or architectural-quality approval. Its native v2 compiler is not yet complete or accepted. Do not submit v2 data to `nextai.request_building_model` or `nextai.request_floor_plan`; keep unsupported native operations review-only.
+## Semantic building model v2
 
-## General geometry is not limited to room rectangles
+Use the v2 contract for polygonal/multipolygon spaces, holes, curves, coordinate frames, complex grids, multi-building sites, semantic walls and hosted openings, voids and vertical routes. Run deterministic geometry validation before workspace publication. Unsupported geometry must remain explicitly unresolved; never simplify it to a rectangle and claim equivalence.
 
-Use rectangular room allocation only when it accurately represents the design intent. If the requested architecture has irregular polygons, concave/convex spaces, curves, radial layouts, rotated grids, multiple wings, atria, complex voids or stepped floor plates, retain that real geometry in the shared project intent. Never replace it with a convenient rectangle merely to satisfy the current floor-plan builder.
-
-The current v1 building/floor-plan route does not yet provide a complete semantic polygon/curve room topology contract. Until the universal building-model extension and validators are complete, unsupported semantic geometry must be clearly marked and blocked from acceptance rather than silently approximated.
-
+A geometry/semantic PASS is not a regulatory, life-safety, architectural-quality or professional-approval PASS. Keep these statuses separate.
 
 ## First classify the building; never guess the storey form
 
