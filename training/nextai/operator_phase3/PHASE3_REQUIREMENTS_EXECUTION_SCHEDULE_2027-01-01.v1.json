@@ -1,0 +1,473 @@
+{
+  "schema_version": "nextai.phase3.requirements-execution-schedule.v1",
+  "schedule_id": "NEXTAI-PHASE3-2027-01-01",
+  "created_at": "2027-01-01",
+  "timezone": "Africa/Lagos",
+  "owner": "NextAI implementation workstream",
+  "objective": "Complete requirements 3, 4, 6, 10 and 14 before opening the frozen implementation requirements 2, 5, 7, 8 and 9.",
+  "working_rules": [
+    "Requirements 2, 5, 7, 8 and 9 remain frozen until requirements 3, 4, 6 and 10 pass their evidence gates.",
+    "A source list, code scaffold, proposed plan, compilation result, or CI success alone never constitutes completion.",
+    "All source files must have file-level provenance, licence evidence, SHA-256 and building-level split isolation.",
+    "A model is not vision-compatible until a real image-conditioned model run records the processor, projector, model and adapter lineage.",
+    "No GPU training or Kaggle submission occurs before the complete dataset manifest and zero-optimizer multimodal smoke test pass.",
+    "The held-out building groups are never used for training, gradient updates or prompt-tuning.",
+    "Native desktop work remains separate: compilation or planning evidence cannot be relabelled as AutoCAD, Revit, FreeCAD or BIMCraft acceptance."
+  ],
+  "baseline": {
+    "repository": "https://github.com/28royalpapi/Next3D",
+    "pull_request": 25,
+    "branch": "nextai-phase3-action-planning-20261228",
+    "last_verified_commit": "f6ad9801434ec2890868d2fc358488d2df3ff320",
+    "phase2_lineage_target": "verified Phase 2 final adapter at cumulative step 16000",
+    "phase3_training_target": {
+      "additional_optimizer_steps": 6000,
+      "cumulative_optimizer_steps": 22000
+    },
+    "architecture_dataset_target": {
+      "train_building_groups": 600,
+      "validation_building_groups": 75,
+      "test_building_groups": 75,
+      "total_unique_building_groups": 750
+    }
+  },
+  "gates": [
+    {
+      "id": "G0",
+      "name": "Repository and CI baseline",
+      "requirements": [
+        1
+      ],
+      "target_start": "2027-01-01",
+      "target_end": "2027-01-01",
+      "status": "PASS_PREVIOUSLY",
+      "exit_evidence": [
+        "Live PR head and branch identified",
+        "Repository policy and handoff read",
+        "Exact-head CI state refreshed"
+      ]
+    },
+    {
+      "id": "G1",
+      "name": "Acquire and admit architectural image dataset",
+      "requirements": [
+        3
+      ],
+      "target_start": "2027-01-01",
+      "target_end": "2027-01-04",
+      "depends_on": [
+        "G0"
+      ],
+      "status": "IN_PROGRESS",
+      "deliverables": [
+        "750 unique building groups with 600/75/75 building-level splits",
+        "Original source image bytes and paired geometry/semantic outputs",
+        "File-level source metadata, CC BY 4.0 attribution and SHA-256 manifest",
+        "Corruption, duplicate and cross-split leakage audit"
+      ],
+      "exit_criteria": [
+        "Exactly 750 unique source building groups are present",
+        "Each group retains source plan images and source geometry/labels",
+        "All source Parquet and every retained raster image are hash-pinned",
+        "No site/building key or source image occurs in more than one split",
+        "Wall, room, door, window and staircase-area labels are present",
+        "Package independently verifies from a clean extraction",
+        "Rendered-from-geometry references are explicitly identified as such and are not misrepresented as authored drawing scans"
+      ]
+    },
+    {
+      "id": "G2",
+      "name": "Implement and test architectural semantic understanding",
+      "requirements": [
+        4
+      ],
+      "target_start": "2027-01-04",
+      "target_end": "2027-01-08",
+      "depends_on": [
+        "G1"
+      ],
+      "status": "NOT_STARTED",
+      "deliverables": [
+        "Normalized architectural geometry interpretation module",
+        "Wall, room, opening, door, window and staircase semantic extraction",
+        "Per-sheet coordinate frame and declared level identities",
+        "Held-out 75-building evaluation receipt"
+      ],
+      "exit_criteria": [
+        "Real image input reaches the selected vision/perception path",
+        "Output labels are mapped to walls, rooms, openings and staircase areas without guessed classes",
+        "Room boundaries are closed and level-bound",
+        "Openings are assigned to a host wall or returned as uncertain",
+        "Stair connections require explicit distinct levels; stair-area labels are not mislabeled as stair-flight geometry",
+        "Held-out metrics include per-class precision, recall and F1, polygon IoU and topology errors",
+        "Every tested building is from the held-out split and has source-to-result provenance"
+      ]
+    },
+    {
+      "id": "G3",
+      "name": "Complete written architectural brief to plan",
+      "requirements": [
+        6
+      ],
+      "target_start": "2027-01-04",
+      "target_end": "2027-01-09",
+      "depends_on": [
+        "G0"
+      ],
+      "status": "NOT_STARTED",
+      "deliverables": [
+        "Natural-language brief extraction into confirmed requirements",
+        "Clarification interview for missing dimensions and design decisions",
+        "Validated geometry and floor-plan action-plan output",
+        "Twenty end-to-end brief evaluation cases"
+      ],
+      "exit_criteria": [
+        "Unedited natural-language brief is accepted as input without requiring user-authored JSON",
+        "Missing or contradictory data causes specific clarification questions, not invented values",
+        "Twenty cases span bungalow, detached house, duplex, multi-storey and custom-space programmes",
+        "Cases include two to ten bedrooms, multiple bathrooms, central/dog-leg stairs, doors, windows and at least two storeys",
+        "All completed plans pass dimensional, room-boundary, no-overlap and circulation validation",
+        "The generated plan contains a host-neutral geometry contract and dependency-ordered host action-plan payload",
+        "Output is saved as a reproducible JSON/SVG evaluation artifact"
+      ]
+    },
+    {
+      "id": "G4",
+      "name": "Prove model and vision compatibility",
+      "requirements": [
+        10
+      ],
+      "target_start": "2027-01-08",
+      "target_end": "2027-01-11",
+      "depends_on": [
+        "G1"
+      ],
+      "status": "NOT_STARTED",
+      "deliverables": [
+        "Pinned model/processor compatibility record",
+        "Real image-conditioned forward pass",
+        "Phase 2 adapter and vision-projector lineage receipt",
+        "Zero-optimizer training smoke-test receipt"
+      ],
+      "exit_criteria": [
+        "Exact Qwen3.5 model revision and processor revision are pinned",
+        "Model and processor load successfully in the actual NextAI runtime target",
+        "A 512x512 architectural source image produces non-empty pixel_values and image tokens",
+        "Vision projector is present, loaded and included in adapter lineage",
+        "A real image-conditioned forward and backward smoke test completes with zero optimizer steps",
+        "A short image generation/inference run produces a parseable structured response",
+        "Model, projector, tokenizer, processor and adapter hashes are recorded",
+        "Deployment footprint and quantization are measured; compatibility cannot be declared from config metadata alone"
+      ]
+    },
+    {
+      "id": "G5",
+      "name": "Priority-gate review",
+      "requirements": [
+        3,
+        4,
+        6,
+        10,
+        14
+      ],
+      "target_start": "2027-01-12",
+      "target_end": "2027-01-12",
+      "depends_on": [
+        "G1",
+        "G2",
+        "G3",
+        "G4"
+      ],
+      "status": "NOT_STARTED",
+      "exit_evidence": [
+        "All four priority requirement manifests report PASS",
+        "No outstanding critical blocker remains",
+        "Exact CI and artifact receipts are linked",
+        "Frozen requirements remain untouched until this review passes"
+      ]
+    },
+    {
+      "id": "G6",
+      "name": "Complete raster-to-vector reconstruction",
+      "requirements": [
+        5
+      ],
+      "target_start": "2027-01-13",
+      "target_end": "2027-01-18",
+      "depends_on": [
+        "G5"
+      ],
+      "status": "FROZEN_UNTIL_G5",
+      "exit_criteria": [
+        "Unseen source raster plans are reconstructed into editable vector geometry",
+        "Dimensions, wall/room boundaries, openings and coordinate transforms are verified",
+        "No scale is invented when missing",
+        "Held-out results meet the project geometry acceptance thresholds"
+      ]
+    },
+    {
+      "id": "G7",
+      "name": "Complete architectural operator planning and runtime",
+      "requirements": [
+        2
+      ],
+      "target_start": "2027-01-13",
+      "target_end": "2027-01-21",
+      "depends_on": [
+        "G5",
+        "G2",
+        "G3",
+        "G4"
+      ],
+      "status": "FROZEN_UNTIL_G5",
+      "exit_criteria": [
+        "Observe, interpret, clarify, plan, approve, execute, inspect and correct are connected end-to-end",
+        "Current drawing and project identity stay bound to each action",
+        "No mutation is allowed without explicit approval"
+      ]
+    },
+    {
+      "id": "G8",
+      "name": "Four-host native operation intelligence",
+      "requirements": [
+        7
+      ],
+      "target_start": "2027-01-17",
+      "target_end": "2027-01-23",
+      "depends_on": [
+        "G7"
+      ],
+      "status": "FROZEN_UNTIL_G5",
+      "exit_criteria": [
+        "Exact live capability/schema evidence is recorded for AutoCAD, Revit, FreeCAD and BIMCraft",
+        "Each host has independent native tool IDs and schema hashes",
+        "Unsupported actions fail closed"
+      ]
+    },
+    {
+      "id": "G9",
+      "name": "Native operator execution and correction",
+      "requirements": [
+        8
+      ],
+      "target_start": "2027-01-20",
+      "target_end": "2027-01-27",
+      "depends_on": [
+        "G7",
+        "G8"
+      ],
+      "status": "FROZEN_UNTIL_G5",
+      "exit_criteria": [
+        "Actual host create/edit/select/undo actions have native receipts",
+        "Before/after geometry and object identities are verified",
+        "Partial failures roll back or remain explicitly incomplete"
+      ]
+    },
+    {
+      "id": "G10",
+      "name": "Four-host desktop acceptance",
+      "requirements": [
+        9
+      ],
+      "target_start": "2027-01-24",
+      "target_end": "2027-01-31",
+      "depends_on": [
+        "G8",
+        "G9"
+      ],
+      "status": "FROZEN_UNTIL_G5",
+      "exit_criteria": [
+        "Installed AutoCAD, Revit, FreeCAD and BIMCraft are tested independently",
+        "Each host saves, closes, reopens and passes native read-back checks",
+        "No host acceptance is inferred from compilation or mocks"
+      ]
+    },
+    {
+      "id": "G11",
+      "name": "Complete immutable architectural training corpus",
+      "requirements": [
+        11
+      ],
+      "target_start": "2027-01-15",
+      "target_end": "2027-01-31",
+      "depends_on": [
+        "G1",
+        "G2",
+        "G3",
+        "G7",
+        "G8",
+        "G9"
+      ],
+      "status": "NOT_STARTED",
+      "exit_criteria": [
+        "Full signed-off record budget and exact source requirements pass",
+        "Human review, paired-host coverage and building-level split isolation pass",
+        "Write-once manifest, SHA-256 sidecar and independent verifier pass"
+      ]
+    },
+    {
+      "id": "G12",
+      "name": "Kaggle publication and readiness",
+      "requirements": [
+        12
+      ],
+      "target_start": "2027-02-01",
+      "target_end": "2027-02-03",
+      "depends_on": [
+        "G4",
+        "G11"
+      ],
+      "status": "BLOCKED_UNTIL_G11_G4",
+      "exit_criteria": [
+        "Exact private dataset is published and downloadable by Kaggle",
+        "Preflight returns PASS and training_submission_allowed=true",
+        "Phase 2 adapter lineage and T4 hardware pass",
+        "Kernel push has a real submission receipt"
+      ]
+    },
+    {
+      "id": "G13",
+      "name": "Architectural evaluation and blind challenges",
+      "requirements": [
+        13
+      ],
+      "target_start": "2027-02-04",
+      "target_end": "2027-02-07",
+      "depends_on": [
+        "G2",
+        "G3",
+        "G4",
+        "G11"
+      ],
+      "status": "NOT_STARTED",
+      "exit_criteria": [
+        "Held-out building test is never used for gradient updates",
+        "Two blind reconstruction challenges pass their dimensional and semantic checks",
+        "Model metrics and failure cases are reported from actual outputs"
+      ]
+    },
+    {
+      "id": "G14",
+      "name": "Full execution schedule",
+      "requirements": [
+        14
+      ],
+      "target_start": "2027-01-01",
+      "target_end": "2027-01-01",
+      "depends_on": [
+        "G0"
+      ],
+      "status": "DELIVERABLE_THIS_COMMIT",
+      "exit_evidence": [
+        "This versioned schedule covers all 16 requirements",
+        "Dependencies, target dates, exit criteria and freeze rules are explicit",
+        "Priority gate and critical path are specified"
+      ]
+    },
+    {
+      "id": "G15",
+      "name": "Architectural scope boundary",
+      "requirements": [
+        15
+      ],
+      "target_start": "2027-01-01",
+      "target_end": "2027-01-01",
+      "depends_on": [
+        "G0"
+      ],
+      "status": "AGREED_PREVIOUSLY",
+      "exit_evidence": [
+        "Architecture-only phase remains separate from deferred structural-design scope"
+      ]
+    },
+    {
+      "id": "G16",
+      "name": "Final evidence report and phase closeout",
+      "requirements": [
+        16
+      ],
+      "target_start": "2027-02-08",
+      "target_end": "2027-02-09",
+      "depends_on": [
+        "G10",
+        "G12",
+        "G13"
+      ],
+      "status": "NOT_STARTED",
+      "exit_criteria": [
+        "All 16 requirements are reconciled against receipts",
+        "Training submission and training results are distinguished",
+        "All four host acceptance outcomes and remaining limitations are stated",
+        "No claim exceeds captured evidence"
+      ]
+    }
+  ],
+  "critical_path": [
+    "G1",
+    "G2",
+    "G4",
+    "G5",
+    "G7",
+    "G8",
+    "G9",
+    "G10",
+    "G16"
+  ],
+  "parallel_tracks": [
+    {
+      "name": "Architecture data and perception",
+      "gates": [
+        "G1",
+        "G2"
+      ],
+      "priority": true
+    },
+    {
+      "name": "Written brief and spatial design",
+      "gates": [
+        "G3"
+      ],
+      "priority": true
+    },
+    {
+      "name": "Model and vision runtime",
+      "gates": [
+        "G4"
+      ],
+      "priority": true
+    },
+    {
+      "name": "Native operator work after priority gate",
+      "gates": [
+        "G6",
+        "G7",
+        "G8",
+        "G9",
+        "G10"
+      ],
+      "blocked_until": [
+        "G5"
+      ]
+    },
+    {
+      "name": "Training admission and evaluation",
+      "gates": [
+        "G11",
+        "G12",
+        "G13"
+      ],
+      "blocked_until": [
+        "G1",
+        "G2",
+        "G3",
+        "G4"
+      ]
+    }
+  ],
+  "review_policy": {
+    "check_in_frequency": "At every gate transition and every CI run",
+    "completion_rule": "A requirement is COMPLETE only when every exit criterion has a linked reproducible receipt or artifact.",
+    "schedule_change_rule": "If a source, licence, host runtime or model test fails, revise dates and dependencies; never reduce acceptance criteria or relabel a blocker as complete.",
+    "training_submission_rule": "No Kaggle submission until G11 and G4 pass and the Kaggle preflight says PASS."
+  }
+}
