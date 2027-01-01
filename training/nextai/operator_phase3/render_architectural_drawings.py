@@ -110,7 +110,7 @@ def render_plan(record,plan,destination,seed_base=20270101):
   if rings and len(rings[0])>=3:
    x0,y0,x1,y1=bbox(rings[0])
    if x1-x0>=18 and y1-y0>=12: d.text(pos,abbrev,fill=0,font=font_for(8 if x1-x0>28 and y1-y0>20 else 6),anchor="mm")
-  room_labels.append({"label":label,"centroid_px":[pos[0],pos[1]})
+  room_labels.append({"label":label,"centroid_px":[pos[0],pos[1]]})
  if walls:
   bounds=unary_union(walls).bounds; note=f"{bounds[2]-bounds[0]:.2f} m x {bounds[3]-bounds[1]:.2f} m"
   d.rectangle((2,2,min(170,8+len(note)*5),13),fill=255); d.text((5,4),note,fill=0,font=font_for(7))
