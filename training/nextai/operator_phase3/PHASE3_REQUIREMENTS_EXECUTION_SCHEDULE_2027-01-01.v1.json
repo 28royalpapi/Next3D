@@ -176,14 +176,21 @@
         "Cases include two to ten bedrooms, multiple bathrooms, central/dog-leg stairs, doors, windows and at least two storeys",
         "All completed plans pass dimensional, room-boundary, no-overlap and circulation validation",
         "The generated plan contains a host-neutral geometry contract and dependency-ordered host action-plan payload",
-        "Output is saved as a reproducible JSON/SVG evaluation artifact"
+        "Output is saved as a reproducible JSON/SVG evaluation artifact",
+        "Every evaluated floor marks exactly one explicit is_entry room; the ground-floor entry has a physical exterior door.",
+        "Every room is reachable from that floor's entry root through validated internal doors on actual shared room boundaries; disconnected rooms fail acceptance.",
+        "For each duplex storey transition, the staircase names the exact adjacent source_level_id and upper_level_id, has positive clear width/tread/landing dimensions, and its building-coordinate stairwell rectangle fits both floor plates and the first-floor stair-hall room.",
+        "The receipt records per-floor circulation reachability and the inter-storey stair-transition geometry checks; a model response with unreachable rooms or misaligned stairs is a failed case."
       ],
       "exit_evidence": [
         "Evaluation script: training/nextai/operator_phase3/evaluate_written_brief_to_plan.py",
         "Production system prompt and tool schema are loaded from the current repository files, not copied into the test harness.",
         "Every case must pass the deterministic next-question gate, semantic plan validation, exact room/bedroom/bathroom counts, floor contract and per-level opening counts.",
         "A green runtime step with failed cases does not constitute acceptance; accepted_case_count must equal 20 and SVG evidence must be present.",
-        "New clarification evaluator added at training/nextai/operator_phase3/evaluate_written_brief_clarifications.py; no model-run receipt exists yet, so the clarification criterion remains open."
+        "New clarification evaluator added at training/nextai/operator_phase3/evaluate_written_brief_clarifications.py; no model-run receipt exists yet, so the clarification criterion remains open.",
+        "Circulation is enforced by adapters/universal-host/floorplan_contract.py::validate_room_circulation and the model evaluator records circulation_validation for every accepted floor.",
+        "Unit tests prove connected entry-to-room paths, disconnected-room rejection, exactly-one entry-room enforcement, and upper-floor stair-hall routing.",
+        "The 20-case evaluator records stair_transition_validation with exact adjacent floor IDs, stairwell footprint checks against both floor plates, and containment in the upper Stair Hall."
       ]
     },
     {
