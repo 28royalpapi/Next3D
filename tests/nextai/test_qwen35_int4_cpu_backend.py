@@ -52,7 +52,7 @@ class TorchAOCPUInt4BackendTests(unittest.TestCase):
             ).cpu()
             quantize_(
                 restored,
-                Int8WeightOnlyConfig(group_size=128),
+                Int8WeightOnlyConfig(),
                 filter_fn=lambda module, _fqn: isinstance(module, torch.nn.Embedding),
             )
             incompatible = restored.load_state_dict(saved_state, strict=True, assign=True)
