@@ -16,6 +16,11 @@ WORKSPACE_XAML = ROOT / "apps" / "NextAI.Desktop" / "MainWindow.xaml"
 WORKSPACE_CODE = ROOT / "apps" / "NextAI.Desktop" / "MainWindow.xaml.cs"
 CAPABILITY_MATRIX = ROOT / "docs" / "next-ai" / "CAPABILITY_MATRIX.md"
 DESKTOP_README = ROOT / "apps" / "NextAI.Desktop" / "README.md"
+AUTOCAD_DISPATCHER = ROOT / "adapters" / "autocad" / "NextAI.AutoCAD" / "AutoCADNativeToolDispatcher.cs"
+REVIT_DISPATCHER = ROOT / "adapters" / "revit" / "NextAI.Revit" / "RevitNativeToolDispatcher.cs"
+FREECAD_DISPATCHER = ROOT / "adapters" / "freecad" / "NextAIWorkbench" / "native_action_dispatcher.py"
+REVIT_FLOORPLAN = ROOT / "adapters" / "revit" / "NextAI.Revit" / "FloorPlanBuilder.cs"
+FREECAD_FLOORPLAN = ROOT / "adapters" / "freecad" / "NextAIWorkbench" / "floorplan_builder.py"
 
 
 class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
@@ -31,6 +36,11 @@ class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
         cls.workspace_code = WORKSPACE_CODE.read_text(encoding="utf-8")
         cls.capability_matrix = CAPABILITY_MATRIX.read_text(encoding="utf-8")
         cls.desktop_readme = DESKTOP_README.read_text(encoding="utf-8")
+        cls.autocad_dispatcher = AUTOCAD_DISPATCHER.read_text(encoding="utf-8")
+        cls.revit_dispatcher = REVIT_DISPATCHER.read_text(encoding="utf-8")
+        cls.freecad_dispatcher = FREECAD_DISPATCHER.read_text(encoding="utf-8")
+        cls.revit_floorplan = REVIT_FLOORPLAN.read_text(encoding="utf-8")
+        cls.freecad_floorplan = FREECAD_FLOORPLAN.read_text(encoding="utf-8")
 
     def test_structural_workflow_is_owned_by_the_standalone_workspace(self):
         self.assertIn('execution_surface = "nextai_standalone_workspace"', self.contract)
@@ -116,6 +126,22 @@ class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
         self.assertIn("Native structural member creation, structural drawing mutation and reinforcement/rebar editing are disabled/deferred", self.workspace_code)
         self.assertIn("source capability inventory, not a promise", self.capability_matrix)
         self.assertIn("architecture-only native integrations", self.desktop_readme)
+
+    def test_autocad_revit_and_freecad_dispatchers_do_not_expose_structural_create_routes(self):
+        forbidden_native_routes = (
+            "create_structural_member", "create_structural_column", "create_beam",
+            "create_footing", "create_rebar", "create_reinforcement",
+            "structural.create_member", "structural.create_rebar",
+        )
+        for host, source in (
+            ("AutoCAD", self.autocad_dispatcher),
+            ("Revit", self.revit_dispatcher),
+            ("FreeCAD", self.freecad_dispatcher),
+        ):
+            for route in forbidden_native_routes:
+                self.assertNotIn(route, source, f"{host} must not expose {route} in this release")
+        self.assertIn("StructuralType.NonStructural", self.revit_floorplan)
+        self.assertIn('"structural_design": "not_included"', self.freecad_floorplan)
 
     def test_product_documentation_preserves_architecture_integrations_and_defers_native_structure(self):
         for host in ("AutoCAD", "Revit", "FreeCAD", "BIMCraft"):
