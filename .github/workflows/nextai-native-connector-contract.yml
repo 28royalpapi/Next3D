@@ -441,7 +441,7 @@ jobs:
           $messages += $structuralCandidateCall
           $structuralDrawingCall = @{
             jsonrpc = "2.0"; id = 22; method = "tools/call"
-            params = @{ name = "nextai.prepare_structural_drawing_intent"; arguments = @{ host = "autocad"; design_brief_json = "{}"; candidate_json = "{}" } }
+            params = @{ name = "nextai.prepare_structural_drawing_intent"; arguments = @{ design_brief_json = "{}"; candidate_json = "{}" } }
           } | ConvertTo-Json -Depth 30 -Compress
           $messages += $structuralDrawingCall
           $structuralSheetsCall = @{
@@ -703,7 +703,7 @@ jobs:
           $messages += $structuralValidCandidateCall
           $structuralPrepareCall = @{
             jsonrpc = "2.0"; id = 27; method = "tools/call"
-            params = @{ name = "nextai.prepare_structural_drawing_intent"; arguments = @{ host = "revit"; design_brief_json = $structuralBriefJson; candidate_json = $structuralCandidateJson } }
+            params = @{ name = "nextai.prepare_structural_drawing_intent"; arguments = @{ design_brief_json = $structuralBriefJson; candidate_json = $structuralCandidateJson } }
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $structuralPrepareCall
           $structuralRegisterCall = @{
@@ -712,7 +712,7 @@ jobs:
           } | ConvertTo-Json -Depth 30 -Compress
           $messages += $structuralRegisterCall
 
-          # A failed required check must block both candidate validation and native drawing intent.
+          # A failed required check must block both candidate validation and workspace drawing intent.
           $failedStructuralCandidate = $structuralCandidate | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
           $failedStructuralCandidate.members[0].reported_checks.flexure_x.status = "reported_fail"
           $failedStructuralCandidateJson = ConvertTo-Json -InputObject $failedStructuralCandidate -Depth 40 -Compress
@@ -723,7 +723,7 @@ jobs:
           $messages += $failedStructuralValidationCall
           $failedStructuralDrawingCall = @{
             jsonrpc = "2.0"; id = 30; method = "tools/call"
-            params = @{ name = "nextai.prepare_structural_drawing_intent"; arguments = @{ host = "revit"; design_brief_json = $structuralBriefJson; candidate_json = $failedStructuralCandidateJson } }
+            params = @{ name = "nextai.prepare_structural_drawing_intent"; arguments = @{ design_brief_json = $structuralBriefJson; candidate_json = $failedStructuralCandidateJson } }
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $failedStructuralDrawingCall
           $invalidProgressSchedule = '{"activities":[{"activity_id":"bad-progress","name":"Bad progress timestamp","quantity":10,"production_role":"PLANT-OP","role_productivity_per_person_day":{"PLANT-OP":10},"crew_counts":{"PLANT-OP":1},"predecessors":[],"native_element_ids":["native-bad-progress"],"equipment_ids":[],"progress_percent":20,"progress_updated_at_utc":"2026-12-30T16:00:00+01:00"}]}'
@@ -1560,12 +1560,20 @@ jobs:
             pathCount = @($structuralDrawingIntent.reinforcement_bar_paths).Count
             nativeMutationPermitted = $structuralDrawingIntent.native_mutation_permitted
             issueForConstruction = $structuralDrawingIntent.issue_for_construction
+            targetSurface = $structuralDrawingIntent.target_surface
+            nativeHostExecutionAvailable = $structuralDrawingIntent.native_host_execution_available
+            deferredNativeHosts = @($structuralDrawingIntent.deferred_native_structural_execution_hosts).Count
+            workspaceOutputPermitted = $structuralDrawingIntent.workspace_output_permitted
             message = $structuralDrawingIntent.message
             validationStatus = $structuralDrawingIntent.validation.status
           } | ConvertTo-Json -Depth 8 -Compress
           Write-Host "NEXTAI_STRUCTURAL_DRAWING_INTENT_DIAGNOSTIC=$structuralDrawingIntentSummary"
           if ($responses[26].id -ne 27 -or $responses[26].result.isError -eq $true -or
-              $structuralDrawingIntent.status -ne "native_structural_drawing_intent_prepared" -or
+              $structuralDrawingIntent.status -ne "workspace_structural_drawing_intent_prepared" -or
+              $structuralDrawingIntent.target_surface -ne "nextai_standalone_workspace" -or
+              $structuralDrawingIntent.native_host_execution_available -ne $false -or
+              @($structuralDrawingIntent.deferred_native_structural_execution_hosts).Count -ne 4 -or
+              $structuralDrawingIntent.workspace_output_permitted -ne $true -or
               @($structuralDrawingIntent.reinforcement_bar_paths).Count -ne 4 -or
               $structuralDrawingIntent.native_mutation_permitted -ne $false -or
               $structuralDrawingIntent.issue_for_construction -ne $false) {
@@ -1576,7 +1584,7 @@ jobs:
               $structuralRegister.sheets.Count -ne 9 -or $structuralRegister.generation_status -ne "not_generated") {
             throw "NEXTAI_STRUCTURAL did not create the two-level slab sheet register as a draft."
           }
-          Write-Host "NEXTAI_STRUCTURAL_VALID_STRUCTURAL_BRIEF_FOUR_WAY_SLAB_AND_NATIVE_INTENT=PASS"
+          Write-Host "NEXTAI_STRUCTURAL_VALID_STRUCTURAL_BRIEF_FOUR_WAY_SLAB_AND_WORKSPACE_INTENT=PASS"
           Write-Host "NEXTAI_STRUCTURAL_MCP_STRUCTURAL_AND_4D_CONTRACT=PASS"
           if ($responses[28].id -ne 29 -or $responses[28].result.structuredContent.status -ne "candidate_blocked" -or
               $responses[28].result.structuredContent.draft_drawing_plan_allowed -ne $false -or
@@ -1585,7 +1593,7 @@ jobs:
           }
           if ($responses[29].id -ne 30 -or $responses[29].result.structuredContent.status -ne "blocked" -or
               $responses[29].result.structuredContent.native_mutation_permitted -ne $false) {
-            throw "NextAI allowed native drawing intent from a failed structural candidate."
+            throw "NextAI allowed workspace structural intent from a failed structural candidate."
           }
           Write-Host "NEXTAI_STRUCTURAL_FAILED_CHECK_BLOCKED=PASS"
           if ($responses[30].id -ne 31 -or $responses[30].result.isError -ne $true) {
