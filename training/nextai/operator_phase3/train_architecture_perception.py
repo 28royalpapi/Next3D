@@ -330,8 +330,15 @@ def evaluate(
     image_size: int,
     device: torch.device,
     prediction_dir: Path | None = None,
+    decision_thresholds: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     dataset = PlanDataset(samples, image_size, augment=False)
+    thresholds = {
+        name: float((decision_thresholds or {}).get(name, 0.5))
+        for name in CLASSES
+    }
+    if any(not math.isfinite(value) or not 0.0 < value < 1.0 for value in thresholds.values()):
+        raise ValueError("Every calibrated class threshold must be finite and strictly between 0 and 1.")
     loader = DataLoader(dataset, batch_size=1, shuffle=False, num_workers=0)
     class_counts = {name: [0, 0, 0, 0] for name in CLASSES}
     per_plan = []
@@ -348,7 +355,10 @@ def evaluate(
                 logits, size=(512, 512), mode="bilinear", align_corners=False
             )
             prediction_probability = torch.sigmoid(logits_512)[0].cpu().numpy().astype(np.float32)
-            prediction = prediction_probability >= 0.5
+            prediction = np.stack([
+                prediction_probability[channel] >= thresholds[name]
+                for channel, name in enumerate(CLASSES)
+            ])
             target = np.load(sample["mask_path"], allow_pickle=False)["masks"] > 0
             class_metrics = {}
             component_errors = {}
@@ -413,9 +423,102 @@ def evaluate(
     return {
         "plan_count": all_predictions,
         "building_group_count": len(by_group),
+        "decision_thresholds": thresholds,
         "pixel_metrics_by_class": overall,
         "per_building_group_mean_dice": group_metrics,
         "per_plan_metrics": per_plan,
+    }
+
+
+def calibrate_decision_thresholds(
+    model: nn.Module,
+    samples: list[dict[str, Any]],
+    image_size: int,
+    device: torch.device,
+) -> dict[str, Any]:
+    """Calibrate one operating threshold per class using validation data only.
+
+    Probabilities are binned into 256 reproducible levels. For each candidate
+    cutoff, pooled validation Dice is computed from positive/negative histograms.
+    The held-out test set is never read by this calibration function.
+    """
+    if not samples:
+        raise ValueError("Threshold calibration requires a non-empty validation split.")
+    dataset = PlanDataset(samples, image_size, augment=False)
+    loader = DataLoader(dataset, batch_size=1, shuffle=False, num_workers=0)
+    positive_histograms = {name: np.zeros(256, dtype=np.int64) for name in CLASSES}
+    negative_histograms = {name: np.zeros(256, dtype=np.int64) for name in CLASSES}
+    positive_pixels = {name: 0 for name in CLASSES}
+
+    model.eval()
+    with torch.inference_mode():
+        for _, (images, targets) in zip(samples, loader):
+            logits = model(images.to(device))
+            logits_512 = nn.functional.interpolate(
+                logits, size=(512, 512), mode="bilinear", align_corners=False
+            )
+            probabilities = torch.sigmoid(logits_512)[0].cpu().numpy().astype(np.float32)
+            # floor(p * 256) makes an integer cutoff exactly equivalent to
+            # p >= cutoff / 256, avoiding inconsistent rounded probabilities.
+            probability_bins = np.minimum(
+                (np.clip(probabilities, 0.0, 1.0) * 256.0).astype(np.uint16),
+                255,
+            ).astype(np.uint8)
+            truth = targets[0].cpu().numpy() >= 0.5
+            for channel, name in enumerate(CLASSES):
+                foreground_bins = probability_bins[channel][truth[channel]]
+                background_bins = probability_bins[channel][~truth[channel]]
+                positive_histograms[name] += np.bincount(
+                    foreground_bins, minlength=256
+                )
+                negative_histograms[name] += np.bincount(
+                    background_bins, minlength=256
+                )
+                positive_pixels[name] += int(truth[channel].sum())
+
+    candidate_cutoffs = list(range(8, 249, 2))
+    thresholds: dict[str, float] = {}
+    calibration_results: dict[str, Any] = {}
+    for name in CLASSES:
+        positives = positive_histograms[name]
+        negatives = negative_histograms[name]
+        total_positive = int(positives.sum())
+        if total_positive <= 0:
+            raise ValueError(f"Validation split has no positive ground-truth pixels for {name}.")
+        true_positives_by_cutoff = np.cumsum(positives[::-1])[::-1]
+        false_positives_by_cutoff = np.cumsum(negatives[::-1])[::-1]
+        best = None
+        for cutoff in candidate_cutoffs:
+            tp = int(true_positives_by_cutoff[cutoff])
+            fp = int(false_positives_by_cutoff[cutoff])
+            fn = total_positive - tp
+            dice = (2.0 * tp + 1.0) / (2.0 * tp + fp + fn + 1.0)
+            candidate = (dice, -abs(cutoff - 128), cutoff, tp, fp, fn)
+            if best is None or candidate > best:
+                best = candidate
+        assert best is not None
+        best_dice, _, best_cutoff, tp, fp, fn = best
+        thresholds[name] = best_cutoff / 256.0
+        calibration_results[name] = {
+            "decision_threshold": thresholds[name],
+            "validation_pooled_dice_at_threshold": float(best_dice),
+            "validation_true_positive_pixels": tp,
+            "validation_false_positive_pixels": fp,
+            "validation_false_negative_pixels": fn,
+            "validation_ground_truth_positive_pixels": total_positive,
+            "candidate_cutoffs_evaluated": len(candidate_cutoffs),
+            "threshold_search_at_boundary": best_cutoff in {candidate_cutoffs[0], candidate_cutoffs[-1]},
+        }
+
+    return {
+        "status": "PASS",
+        "method": "per_class_pooled_dice_maximization_on_validation_split_only",
+        "validation_plan_count": len(samples),
+        "validation_building_group_count": len({item["group_id"] for item in samples}),
+        "candidate_cutoff_bins": candidate_cutoffs,
+        "test_split_used_for_calibration": False,
+        "thresholds": thresholds,
+        "per_class": calibration_results,
     }
 
 
@@ -510,10 +613,17 @@ def main() -> int:
 
     checkpoint = torch.load(best_path, map_location="cpu", weights_only=True)
     model.load_state_dict(checkpoint["model_state_dict"])
-    validation_metrics = evaluate(model, samples["validation"], args.image_size, device)
+    threshold_calibration = calibrate_decision_thresholds(
+        model, samples["validation"], args.image_size, device
+    )
+    validation_metrics = evaluate(
+        model, samples["validation"], args.image_size, device,
+        decision_thresholds=threshold_calibration["thresholds"],
+    )
     test_metrics = evaluate(
         model, samples["test"], args.image_size, device,
         prediction_dir=output / "test_predictions",
+        decision_thresholds=threshold_calibration["thresholds"],
     )
     quality_thresholds = {
         "wall": 0.60,
@@ -550,6 +660,7 @@ def main() -> int:
         "data_provenance": provenance,
         "training": {"history": history},
         "validation": validation_metrics,
+        "decision_threshold_calibration": threshold_calibration,
         "held_out_test": test_metrics,
         "quality_thresholds": quality_thresholds,
         "quality_results": {
@@ -580,7 +691,8 @@ def main() -> int:
         "test_plan_count": test_metrics["plan_count"],
         "test_building_group_count": test_metrics["building_group_count"],
         "test_dice": measured,
-        "thresholds": quality_thresholds,
+        "decision_thresholds": threshold_calibration["thresholds"],
+        "quality_thresholds": quality_thresholds,
         "checkpoint_sha256": receipt["model"]["checkpoint_sha256"],
     }, indent=2))
     return 0
