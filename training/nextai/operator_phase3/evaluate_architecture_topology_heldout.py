@@ -177,7 +177,7 @@ def main() -> int:
                     encoding="utf-8",
                 )
 
-                level_statuses[report["level_binding"]["status"]] += 1
+                level_statuses[report["source_level_metadata_audit"]["status"]] += 1
                 rooms = report["room_regions"]["components"]
                 room_component_count += len(rooms)
                 room_unclosed_count += sum(
@@ -195,7 +195,7 @@ def main() -> int:
                 plan_summaries.append({
                     "group_id": group_id,
                     "plan_id": plan_id,
-                    "level_binding_status": report["level_binding"]["status"],
+                    "source_level_metadata_audit_status": report["source_level_metadata_audit"]["status"],
                     "room_component_count": len(rooms),
                     "unclosed_room_boundary_count": sum(
                         item.get("boundary_trace_status") != "PASS_CLOSED_PIXEL_CELL_RINGS"
@@ -214,21 +214,24 @@ def main() -> int:
         "SOURCE_FLOOR_AND_ELEVATION_VERIFIED",
         "FLOOR_ID_ONLY_ELEVATION_UNAVAILABLE",
     }
-    level_binding_pass = bool(level_statuses) and set(level_statuses).issubset(level_states_allowed)
+    source_level_metadata_audit_pass = bool(level_statuses) and set(level_statuses).issubset(level_states_allowed)
     room_boundary_pass = room_component_count > 0 and room_unclosed_count == 0 and room_truncated_count == 0
     status = (
         "PASS" if tested_plans == 142 and len(tested_groups) == 75
-        and level_binding_pass and room_boundary_pass else "NOT_YET_PASSED"
+        and source_level_metadata_audit_pass and room_boundary_pass else "NOT_YET_PASSED"
     )
     receipt = {
         "schema_version": "nextai.architecture-heldout-topology-evaluation.v1",
         "status": status,
+        "evaluation_scope": "PREDICTED_SINGLE_PLAN_SEMANTIC_COMPONENTS_AND_PIXEL_BOUNDARIES_PLUS_SOURCE_SIDE_CAR_LEVEL_METADATA_AUDIT_ONLY",
         "tested_building_groups": len(tested_groups),
         "tested_plan_count": tested_plans,
         "expected_building_groups": 75,
         "expected_plan_count": 142,
-        "level_binding_status_counts": dict(level_statuses),
-        "level_binding_pass": level_binding_pass,
+        "source_level_metadata_status_counts": dict(level_statuses),
+        "source_level_metadata_audit_pass": source_level_metadata_audit_pass,
+        "model_level_binding_inference_status": "NOT_EVALUATED_BY_SIX_CLASS_SEGMENTER",
+        "model_inter_storey_stair_connection_inference_status": "NOT_EVALUATED_BY_SIX_CLASS_SEGMENTER",
         "room_component_count": room_component_count,
         "room_boundary_unclosed_count": room_unclosed_count,
         "room_boundary_truncated_count": room_truncated_count,
@@ -237,6 +240,8 @@ def main() -> int:
         "opening_to_wall_candidate_status_counts": dict(opening_statuses),
         "opening_host_wall_identity_claimed": False,
         "stair_flight_geometry_claimed": False,
+        "model_level_binding_inferred": False,
+        "model_inter_storey_stair_connection_inferred": False,
         "coordinate_space": "512x512 pixels; no physical scale or native CAD geometry inferred",
         "source_manifest_sha256": sha256_file(dataset_manifest_path),
         "drawing_manifest_sha256": sha256_file(drawing_manifest_path),
