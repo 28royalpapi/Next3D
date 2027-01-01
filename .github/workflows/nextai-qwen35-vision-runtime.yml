@@ -1,11 +1,17 @@
 name: Qwen35 vision smoke test
 
+permissions:
+  contents: read
+  actions: read
+
 on:
   push:
     branches:
       - nextai-phase3-action-planning-20261228
     paths:
       - training/nextai/operator_phase3/verify_qwen35_vision_runtime.py
+      - training/nextai/operator_phase3/phase2_final_adapter_provenance.v1.json
+      - scripts/export_nextai_phase2_local_model.py
       - .github/workflows/nextai-qwen35-vision-runtime.yml
       - training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png
   workflow_dispatch:
@@ -22,10 +28,26 @@ jobs:
       - name: Install pinned multimodal runtime
         run: |
           python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1
-          python -m pip install --disable-pip-version-check "transformers @ git+https://github.com/huggingface/transformers.git@bca8e2bce57fcb10b418a54c37b8585d35449c16" accelerate safetensors sentencepiece pillow tiktoken einops
-      - name: Run image-conditioned generation
+          python -m pip install --disable-pip-version-check "transformers @ git+https://github.com/huggingface/transformers.git@bca8e2bce57fcb10b418a54c37b8585d35449c16" peft==0.22.0 accelerate safetensors sentencepiece pillow tiktoken einops
+      - name: Recover hash-pinned Phase 2 multimodal adapter
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python training/nextai/operator_phase3/verify_qwen35_vision_runtime.py --image training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png --output qwen35-vision-runtime-receipt.json
+          curl --location --fail --silent --show-error \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/28royalpapi/Next3D/actions/artifacts/17927949245/zip \
+            --output nextai-phase2-output.zip
+          echo "241bb6598f5f67f370da7bbdba6f8cfbaa2ad004a0fd3626cf88cbdaa5c9c0d6  nextai-phase2-output.zip" | sha256sum --check
+          python scripts/export_nextai_phase2_local_model.py \
+            --artifact-zip nextai-phase2-output.zip \
+            --output-dir phase2-recovery
+      - name: Run image-conditioned Phase 2 adapter smoke
+        run: |
+          python training/nextai/operator_phase3/verify_qwen35_vision_runtime.py \
+            --image training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png \
+            --adapter-dir phase2-recovery/adapter \
+            --output qwen35-vision-runtime-receipt.json
       - name: Upload receipt
         if: always()
         uses: actions/upload-artifact@v4
