@@ -866,6 +866,7 @@ jobs:
             "nextai.get_architectural_rulebook",
             "nextai.get_building_typology",
             "nextai.architectural_building_model_v2_contract",
+            "nextai.validate_architectural_building_model_v2",
             "nextai.workspace_status",
             "nextai.list_native_tools",
             "nextai.native_capability_catalog",
