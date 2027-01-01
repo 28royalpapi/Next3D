@@ -175,6 +175,7 @@ def main():
  manifest={"schema_version":"nextai.architectural-drawing-render-manifest.v3","status":"PASS",
   "renderer_version":"nextai-cad-plan-renderer.v3","renderer_source_sha256":sha256_file(Path(__file__)),
   "staircase_area_source_policy":"UNIQUE_VALID_GEOMETRY_FROM_EXPLICIT_STAIR_AREAS_AND_ROOM_POLYGONS_LABELLED_STAIRS_OR_STAIRCASE",
+  "staircase_geometry_helper_sha256":sha256_file(Path(__file__).with_name("architecture_staircase_geometry.py")),
   "source_corpus_manifest_sha256":sha256_file(src/"manifest.json"),"source_records_sha256":sm["record_sha256"],
   "plan_image_count":len(rows),"building_groups_by_split":{k:len(v) for k,v in groups.items()},
   "semantic_room_output_used_as_input":False,"structural_input_used_as_input":False,
