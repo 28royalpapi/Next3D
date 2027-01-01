@@ -73,7 +73,7 @@ jobs:
           }, indent=2))
           PY
 
-      - name: Build five-class geometry-aligned semantic masks
+      - name: Build six-class geometry-aligned semantic masks
         run: |
           python training/nextai/operator_phase3/build_architecture_semantic_masks.py \
             --dataset-root artifacts/nextai-msd-architecture-750 \
