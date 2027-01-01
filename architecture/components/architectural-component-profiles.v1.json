@@ -22,7 +22,7 @@
         "healthcare"
       ],
       "geometry": "A continuous wall path with an explicit internal/external face, total thickness, vertical extent, base/top constraints and joined corners. The component must preserve room-side and weather-side faces.",
-      "nominal_total_thickness_mm": 300,
+      "nominal_total_thickness_mm": 380,
       "thickness_range_mm": [
         250,
         450
@@ -251,7 +251,7 @@
         "healthcare"
       ],
       "geometry": "A wall assembly around bathroom, shower or wet-room spaces with a designated waterproofed face, floor-to-wall junction and penetration locations.",
-      "nominal_total_thickness_mm": 150,
+      "nominal_total_thickness_mm": 149,
       "thickness_range_mm": [
         100,
         225
