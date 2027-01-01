@@ -906,8 +906,7 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
     for opening in plan.get("openings", []):
         room_id = str(opening.get("room_id") or "")
         side = str(opening.get("wall") or "").casefold()
-        if room_id in requested_wall_sides and side in {"north", "south", "east", "west"}:
-            requested_wall_sides[room_id].add(side)
+        if room_id in opening_wall_sides and side in {"north", "south", "east", "west"}:
             opening_wall_sides[room_id].add(side)
 
     def edge_for(room: Mapping[str, Any], side: str) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -936,10 +935,8 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
     # Explicit room wall sides may also define a wall where no neighbouring
     # named space is present (for example, a room facing an unprogrammed lobby).
     for room in rooms:
-        explicit_sides = set(room.get("wall_sides") or [])
-        required_sides = explicit_sides | opening_wall_sides[room["id"]]
-        for side in sorted(required_sides):
-            if room.get("wall_sides") is not None or side in opening_wall_sides[room["id"]]:
+        if room.get("wall_sides") is not None:
+            for side in sorted(requested_wall_sides[room["id"]]):
                 add_internal_edge(room, side)
 
     # Derive the shared portions of adjacent spaces, not the unused remainder
@@ -970,11 +967,15 @@ def wall_segments(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
                 first.get("wall_sides") is not None
                 or second.get("wall_sides") is not None
             )
-            requested = (
+            requested_by_plan = (
                 first_side in requested_wall_sides[first["id"]]
                 or second_side in requested_wall_sides[second["id"]]
             )
-            if explicit_on_either_side and not requested:
+            required_by_opening = (
+                first_side in opening_wall_sides[first["id"]]
+                or second_side in opening_wall_sides[second["id"]]
+            )
+            if explicit_on_either_side and not (requested_by_plan or required_by_opening):
                 continue
             if first_side in {"east", "west"}:
                 x = (ax1 + bx0) / 2.0 if first_side == "east" else (bx1 + ax0) / 2.0
