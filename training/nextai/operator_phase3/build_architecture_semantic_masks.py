@@ -219,6 +219,12 @@ def main() -> int:
     drawing_manifest = json.loads(drawing_manifest_path.read_text(encoding="utf-8"))
     if drawing_manifest.get("status") != "PASS" or drawing_manifest.get("plan_image_count") != 1525:
         raise ValueError("Rendered architectural drawing manifest is not a 1,525-plan PASS package.")
+    if drawing_manifest.get("renderer_version") != "nextai-cad-plan-renderer.v3":
+        raise ValueError("Semantic masks require the aligned staircase renderer v3.")
+    if drawing_manifest.get("staircase_area_source_policy") != (
+        "UNIQUE_VALID_GEOMETRY_FROM_EXPLICIT_STAIR_AREAS_AND_ROOM_POLYGONS_LABELLED_STAIRS_OR_STAIRCASE"
+    ):
+        raise ValueError("Drawing staircase geometry sources do not match the semantic-mask contract.")
     if drawing_manifest.get("semantic_room_output_used_as_input") is not False or drawing_manifest.get("structural_input_used_as_input") is not False:
         raise ValueError("Rendered drawing manifest indicates semantic/structural raster leakage.")
     if drawing_manifest.get("source_corpus_manifest_sha256") != sha256_file(root / "manifest.json"):
@@ -269,6 +275,7 @@ def main() -> int:
         "source_corpus_manifest_sha256": sha256_file(root / "manifest.json"),
         "source_records_sha256": manifest["record_sha256"],
         "source_drawing_manifest_sha256": sha256_file(drawing_manifest_path),
+        "staircase_area_source_policy": drawing_manifest["staircase_area_source_policy"],
         "renderer_source_sha256": drawing_manifest["renderer_source_sha256"],
         "building_groups_by_split": {key: len(value) for key, value in group_sets.items()},
         "plan_masks": len(outputs),
@@ -279,7 +286,7 @@ def main() -> int:
             "image_frame": "512x512 source-geometry coordinate frame shared with independent monochrome CAD-style drawing render",
             "pixel_mapping": "nearest source coordinate-axis sample",
             "host_wall_assignment": "not inferred; opening geometry is a separate class",
-            "stair_semantics": "explicit staircase areas plus source Stairs room polygons; not stair-flight or landing geometry",
+            "stair_semantics": "unique validated source geometry from explicit staircase areas and Stairs/Staircase room polygons, shared exactly with renderer; not stair-flight or landing geometry",
             "room_semantics": "interior rooms exclude Balcony/Terrace and Stairs labels; these are separate channels",
         },
         "masks": outputs,
