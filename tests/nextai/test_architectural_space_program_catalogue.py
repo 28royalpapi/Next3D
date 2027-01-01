@@ -1,0 +1,117 @@
+from __future__ import annotations
+
+import json
+import sys
+import unittest
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+
+ROOT = Path(__file__).resolve().parents[2]
+UNIVERSAL = ROOT / "adapters" / "universal-host"
+if str(UNIVERSAL) not in sys.path:
+    sys.path.insert(0, str(UNIVERSAL))
+
+from area_aware_floorplan_solver import FloorplanSolveError, solve_floorplan  # noqa: E402
+
+
+CATALOGUE = ROOT / "architecture" / "space-program" / "residential-and-workplace-room-profiles.v1.json"
+SCHEMA = ROOT / "schemas" / "nextai-architectural-space-profile-catalogue.v1.schema.json"
+
+
+class ArchitecturalSpaceProgramCatalogueTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.catalogue = json.loads(CATALOGUE.read_text(encoding="utf-8"))
+        cls.schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+
+    def test_profile_catalogue_conforms_to_schema_and_has_unique_ids(self):
+        Draft202012Validator.check_schema(self.schema)
+        errors = sorted(Draft202012Validator(self.schema).iter_errors(self.catalogue),
+                        key=lambda error: list(map(str, error.absolute_path)))
+        self.assertEqual(errors, [], "\n".join(error.message for error in errors))
+        profiles = self.catalogue["profiles"]
+        self.assertEqual(self.catalogue["profile_count"], len(profiles))
+        ids = [profile["profile_id"] for profile in profiles]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertGreaterEqual(len(profiles), 20)
+
+    def test_suggested_areas_are_draft_non_statutory_and_confirmation_required(self):
+        self.assertIn("not statutory", self.catalogue["area_values_policy"].lower())
+        for profile in self.catalogue["profiles"]:
+            self.assertFalse(profile["statutory"])
+            self.assertTrue(profile["requires_project_confirmation"])
+            self.assertEqual(profile["status"], "draft_design_guideline")
+            area = profile["default_target_area_m2"]
+            band = profile["recommended_area_range_m2"]
+            if area is not None:
+                self.assertGreater(area, 0)
+                self.assertIsNotNone(band)
+                self.assertLessEqual(band[0], area)
+                self.assertGreaterEqual(band[1], area)
+
+    def test_master_bedroom_profile_supplies_rich_guidance_and_proposed_area(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
+            "entry_room_id": "master",
+            "entry_side": "south",
+            "room_program": [
+                {"id": "master", "name": "Master Bedroom", "profile_id": "master_bedroom"}
+            ],
+        })
+        self.assertEqual(result["room_profile_catalogue_version"],
+                         "nextai.architectural-space-program-catalogue.v1")
+        room = next(item for item in result["placements"] if item["id"] == "master")
+        self.assertAlmostEqual(room["target_area_m2"], 21.0, places=3)
+        self.assertEqual(room["target_area_source"], "next3d_draft_profile_suggestion_unconfirmed")
+        self.assertEqual(room["room_profile_id"], "master_bedroom")
+        self.assertIn("king_or_queen_bed", room["furniture_equipment"])
+        self.assertIn("wardrobe_operating_zone", [item["item"] for item in room["clearance_targets"]])
+        self.assertTrue(room["layout_guidance"])
+        self.assertTrue(result["room_profile_area_defaults_are_unconfirmed_guidance"])
+        self.assertFalse(result["external_cad_bim_execution"])
+
+    def test_explicit_area_overrides_profile_default_and_out_of_band_is_only_a_warning(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 8000, "depth_mm": 8000},
+            "entry_room_id": "master",
+            "entry_side": "south",
+            "room_program": [
+                {"id": "master", "name": "Master Bedroom", "profile_id": "master_bedroom",
+                 "target_area_m2": 28.0}
+            ],
+        })
+        room = next(item for item in result["placements"] if item["id"] == "master")
+        self.assertAlmostEqual(room["target_area_m2"], 28.0)
+        self.assertEqual(room["target_area_source"], "user_supplied_target")
+        self.assertIsNotNone(room["area_guideline_warning"])
+        self.assertTrue(result["room_profile_guideline_warnings"])
+
+    def test_profile_aliases_resolve_without_name_substring_heuristics(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 8000},
+            "entry_room_id": "bath",
+            "entry_side": "south",
+            "room_program": [
+                {"id": "bath", "name": "Family Bathroom", "room_type": "bathroom"}
+            ],
+        })
+        room = next(item for item in result["placements"] if item["id"] == "bath")
+        self.assertEqual(room["room_profile_id"], "shared_bathroom")
+        self.assertIn("wc", room["furniture_equipment"])
+        self.assertTrue(room["service_requirements"])
+
+    def test_corridor_profile_requires_route_or_explicit_area_instead_of_inventing_one(self):
+        with self.assertRaisesRegex(FloorplanSolveError, "no Next3D profile default"):
+            solve_floorplan({
+                "floor_plate": {"width_mm": 10000, "depth_mm": 8000},
+                "entry_room_id": "corridor",
+                "entry_side": "south",
+                "room_program": [
+                    {"id": "corridor", "name": "Main Corridor", "profile_id": "corridor"}
+                ],
+            })
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
