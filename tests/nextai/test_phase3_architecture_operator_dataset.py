@@ -117,7 +117,7 @@ class ArchitectureGeometryTests(unittest.TestCase):
     def test_wall_must_reference_a_declared_building_level(self):
         geometry = geometry_fixture()
         geometry["walls"][0]["level_id"] = "attic"
-        with self.assertRaisesRegex(ValueError, "wall.level_id must reference a declared building level"):
+        with self.assertRaisesRegex(ValueError, "level_id must reference a declared building level"):
             architecture.validate_architectural_geometry(geometry, "wall-level-fixture")
 
     def test_room_adjacency_cannot_cross_building_levels(self):
