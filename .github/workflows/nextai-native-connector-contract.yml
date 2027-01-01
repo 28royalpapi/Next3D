@@ -942,6 +942,7 @@ jobs:
             throw "The empty BS 8110 method library did not fail closed."
           }
           $projectSelectedMethodLibrary = $playbookResponses[3].result.structuredContent
+          Write-Host ("NEXTAI_PROJECT_SELECTED_METHOD_LIBRARY_SMOKE_RESPONSE=" + ($projectSelectedMethodLibrary | ConvertTo-Json -Depth 20 -Compress))
           if ($projectSelectedMethodLibrary.status -ne "no_verified_method_pack_installed" -or
               $projectSelectedMethodLibrary.code_profile_id -ne "eurocode2-national-implementation" -or
               $projectSelectedMethodLibrary.standard_title -ne "Smoke-test national implementation of EN 1992-1-1" -or
