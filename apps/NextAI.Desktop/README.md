@@ -1,6 +1,10 @@
 # NextAI for Windows
 
-Standalone Windows engineering assistant. It does not require Next3D.
+Standalone Windows engineering workspace. It does not require AutoCAD, Revit, FreeCAD or BIMCraft to be open for a workspace design request.
+
+**Release boundary:** structural design and engineering rules run in this standalone workspace. AutoCAD, Revit, FreeCAD and BIMCraft remain architecture-only native integrations in this release. Native structural member creation, structural drawing mutation and reinforcement/rebar editing are disabled/deferred in all four hosts. Imported host geometry may be used as read-only project context.
+
+Architecture support is still bounded by the exact live tools advertised by each installed host and requires end-to-end native acceptance; this README does not claim every architecture workflow is already accepted.
 
 Place the verified runtime under `runtime\NextAI` beside NextAI.exe or at
 `%LOCALAPPDATA%\NextAI\runtime\NextAI`. The app verifies the 6,000-step receipt,

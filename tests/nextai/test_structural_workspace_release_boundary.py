@@ -12,6 +12,10 @@ BIMCRAFT_SERVICE = ROOT / "apps" / "NextAI.Desktop" / "BIMCraftMcpService.cs"
 METHOD_LIBRARY = ROOT / "training" / "nextai" / "operator_phase3" / "structural_calculation_method_library.v1.json"
 README = ROOT / "README.md"
 STRUCTURAL_DOC = ROOT / "apps" / "NextAI" / "STRUCTURAL_DESIGN.md"
+WORKSPACE_XAML = ROOT / "apps" / "NextAI.Desktop" / "MainWindow.xaml"
+WORKSPACE_CODE = ROOT / "apps" / "NextAI.Desktop" / "MainWindow.xaml.cs"
+CAPABILITY_MATRIX = ROOT / "docs" / "next-ai" / "CAPABILITY_MATRIX.md"
+DESKTOP_README = ROOT / "apps" / "NextAI.Desktop" / "README.md"
 
 
 class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
@@ -23,6 +27,10 @@ class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
         cls.method_library = json.loads(METHOD_LIBRARY.read_text(encoding="utf-8"))
         cls.readme = README.read_text(encoding="utf-8")
         cls.structural_doc = STRUCTURAL_DOC.read_text(encoding="utf-8")
+        cls.workspace_xaml = WORKSPACE_XAML.read_text(encoding="utf-8")
+        cls.workspace_code = WORKSPACE_CODE.read_text(encoding="utf-8")
+        cls.capability_matrix = CAPABILITY_MATRIX.read_text(encoding="utf-8")
+        cls.desktop_readme = DESKTOP_README.read_text(encoding="utf-8")
 
     def test_structural_workflow_is_owned_by_the_standalone_workspace(self):
         self.assertIn('execution_surface = "nextai_standalone_workspace"', self.contract)
@@ -70,6 +78,15 @@ class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
         self.assertEqual(self.method_library["method_packs"], [])
         self.assertIn("zero admitted verified method packs", self.readme)
         self.assertIn("zero admitted verified method packs", self.structural_doc)
+
+    def test_desktop_ui_and_capability_docs_explain_workspace_architecture_boundary(self):
+        self.assertIn("ARCHITECTURE HOST", self.workspace_xaml)
+        self.assertIn("Structural design stays in the NextAI workspace", self.workspace_xaml)
+        self.assertIn("four architecture integrations", self.workspace_xaml)
+        self.assertIn("Structural design requests stay in the standalone NextAI workspace", self.workspace_code)
+        self.assertIn("Native structural member creation, structural drawing mutation and reinforcement/rebar editing are disabled/deferred", self.workspace_code)
+        self.assertIn("source capability inventory, not a promise", self.capability_matrix)
+        self.assertIn("architecture-only native integrations", self.desktop_readme)
 
     def test_product_documentation_preserves_architecture_integrations_and_defers_native_structure(self):
         for host in ("AutoCAD", "Revit", "FreeCAD", "BIMCraft"):

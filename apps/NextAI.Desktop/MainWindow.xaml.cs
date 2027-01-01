@@ -1088,14 +1088,14 @@ public partial class MainWindow : Window
         });
         panel.Children.Add(new TextBlock
         {
-            Text = "The local NextAI model has not been started and is not required. Connect ChatGPT or another reasoning client to the local NextAI MCP server. The reasoning client interprets the request and prepares the design; NextAI discovers the active host's exact native tools, validates the proposed plan and asks for approval here.",
+            Text = "The local NextAI model has not been started and is not required. Connect ChatGPT or another reasoning client to the local NextAI MCP server. Structural design requests stay in the standalone NextAI workspace. For architecture requests, NextAI discovers the selected host's exact native tools, validates the proposed plan and asks for approval here.",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 12, 0, 0),
             Foreground = new SolidColorBrush(Color.FromRgb(190, 205, 218))
         });
         panel.Children.Add(new TextBlock
         {
-            Text = "Native CAD/BIM changes still execute inside AutoCAD, Revit, FreeCAD or BIMCraft. A proposal is not a completed drawing: wait for the native host's verified receipt.",
+            Text = "In this release, only supported architectural operations are sent to AutoCAD, Revit, FreeCAD or BIMCraft. Structural member and reinforcement mutation is unavailable in those hosts; use the standalone NextAI workspace. A proposal is not a completed architectural drawing: wait for the host's verified receipt.",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 14, 0, 0),
             Foreground = new SolidColorBrush(Color.FromRgb(142, 164, 182))
