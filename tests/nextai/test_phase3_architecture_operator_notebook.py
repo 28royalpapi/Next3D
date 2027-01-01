@@ -6,7 +6,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 NOTEBOOK = ROOT / "training" / "nextai" / "kaggle-operator-phase3-architecture-6000" / "nextai_phase3_architecture_operator_6000.ipynb"
 METADATA = NOTEBOOK.with_name("kernel-metadata.json")
-EXPECTED_SOURCE_COMMIT = "aea0e7e97dfe791d8df287c380ddf6a416cd9168"
+EXPECTED_SOURCE_COMMIT = "e4663134a2ec440069da6b62d1f1956ae78b24b6"
 EXPECTED_DATASET = "habeeblateef/nextai-phase3-architecture-operator-6000"
 
 def src(notebook: dict, index: int) -> str:

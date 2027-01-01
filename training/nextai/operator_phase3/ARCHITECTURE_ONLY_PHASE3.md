@@ -57,3 +57,5 @@ Do not run training until:
 5. the T4 and zero-update multimodal smoke test pass.
 
 The Kaggle preflight workflow never pushes a kernel and never starts GPU work. A blocked result is expected until the rights-approved corpus and private dataset exist.
+
+- The architecture-only SFT converter is isolated in `prepare_architecture_operator_sft_impl.py`; the shared mixed-domain `prepare_action_plan_sft.py` remains pinned to its original immutable contents.
