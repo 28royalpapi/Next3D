@@ -14,6 +14,11 @@ import numpy as np
 from PIL import Image, ImageDraw
 from shapely import wkt as shapely_wkt
 
+try:
+    from .architecture_staircase_geometry import staircase_area_sources
+except ImportError:  # direct script execution from the workflow
+    from architecture_staircase_geometry import staircase_area_sources
+
 CLASSES = ("wall", "room", "door", "window", "staircase_area", "balcony")
 WIDTH = 512
 HEIGHT = 512
@@ -113,17 +118,16 @@ def class_entities(semantic: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
         if str(item.get("room_label") or item.get("source_entity_subtype") or "").casefold()
         in {"balcony", "terrace"}
     ]
-    stair_room_areas = [
-        item for item in source_areas
-        if str(item.get("room_label") or item.get("source_entity_subtype") or "").casefold()
-        in {"stairs", "staircase"}
+    staircase_areas = [
+        entity
+        for entity, _source_kind, _geometry in staircase_area_sources(semantic)
     ]
     return {
         "wall": semantic.get("walls", []),
         "room": interior_rooms,
         "door": [item for item in openings if item.get("semantic_class") in {"door", "entrance_door"}],
         "window": [item for item in openings if item.get("semantic_class") == "window"],
-        "staircase_area": semantic.get("stair_areas", []) + stair_room_areas,
+        "staircase_area": staircase_areas,
         "balcony": balconies,
     }
 
