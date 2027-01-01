@@ -1258,7 +1258,16 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
                 "space_type": item["space_type"],
                 "is_entry": item["id"] == entry_id,
                 "target_area_m2": item["area_m2"],
-                "adjacent_to": list(item["must_be_adjacent_to"]),
+                # Only relationships already achieved by the candidate geometry
+                # are sent into the strict floor-plan contract. Unmet programme
+                # requirements remain in unmet_required_adjacencies below and
+                # keep the overall candidate in review status; they must not be
+                # converted into a false geometric adjacency.
+                "adjacent_to": [
+                    adjacent_id for adjacent_id in item["must_be_adjacent_to"]
+                    if adjacent_id in placements
+                    and _shared_wall(placements[item["id"]], placements[adjacent_id]) >= access_width
+                ],
                 **({"ensuite_for_room_id": item["ensuite_for_room_id"]}
                    if item.get("ensuite_for_room_id") is not None else {}),
                 **({"window_exception": item["window_exception"]}
