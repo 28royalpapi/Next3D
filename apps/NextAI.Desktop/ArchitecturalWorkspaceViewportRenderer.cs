@@ -1,0 +1,841 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+
+namespace NextAI.Desktop;
+
+/// <summary>
+/// First internal architectural renderer for the canonical Next3D workspace model.
+/// It renders plans from semantic polygons/walls/openings/voids and an axonometric
+/// wireframe from the same level geometry. It never reads or commands an external host.
+/// </summary>
+internal static class ArchitecturalWorkspaceViewportRenderer
+{
+    private readonly record struct P3(double X, double Y, double Z)
+    {
+        public static P3 operator +(P3 a, P3 b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
+        public static P3 operator -(P3 a, P3 b) => new(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+        public static P3 operator *(P3 a, double scale) => new(a.X * scale, a.Y * scale, a.Z * scale);
+    }
+
+    private sealed record PolygonShape(List<P3> Outer, List<List<P3>> Holes, string Id, string Label);
+    private sealed record WallShape(string Id, string Type, double Thickness, double Height, List<P3> Path);
+    private sealed record OpeningShape(string Id, string Kind, string HostWallId, double Station, double Width, double Height, double Sill);
+    private sealed record LevelPanel(
+        string BuildingId,
+        string BuildingName,
+        string LevelId,
+        string LevelName,
+        double Elevation,
+        List<PolygonShape> FloorPlates,
+        List<PolygonShape> Spaces,
+        List<WallShape> Walls,
+        List<OpeningShape> Openings,
+        List<PolygonShape> Voids,
+        List<PolygonShape> Stairs);
+
+    private sealed record Frame(string Id, string? Parent, double[]? Transform);
+
+    public static string Render(
+        Canvas canvas,
+        JsonDocument projectDocument,
+        bool isometric,
+        double yawRadians,
+        double pitchRadians,
+        double zoom,
+        double panX,
+        double panY)
+    {
+        if (canvas.ActualWidth < 100 || canvas.ActualHeight < 100) return string.Empty;
+        JsonElement root = projectDocument.RootElement;
+        JsonElement manifest = root.GetProperty("manifest");
+        JsonElement model = root.GetProperty("model");
+        string projectId = ReadString(manifest, "project_id");
+        string projectName = ReadString(manifest, "project_name");
+        int revision = ReadInt(manifest, "current_revision");
+        string modelHash = ReadString(root, "model_sha256");
+
+        var frames = ReadFrames(model.GetProperty("coordinate_frames"));
+        string siteFrameId = ReadString(model.GetProperty("site"), "coordinate_frame_id");
+        var panels = ReadPanels(model, frames, siteFrameId);
+
+        canvas.Children.Clear();
+        if (panels.Count == 0)
+        {
+            AddNotice(canvas, "ARCHITECTURAL WORKSPACE PROJECT STORED\n\n" +
+                "The project has no renderable building levels. NextAI will not invent a footprint, room plan or wall geometry.\n\n" +
+                "Add a building with at least one floor plate to the canonical project model.");
+            return RenderKey(projectId, revision, modelHash, isometric, yawRadians, pitchRadians, zoom, panX, panY, canvas);
+        }
+
+        if (isometric)
+            RenderAxonometric(canvas, panels, yawRadians, pitchRadians, zoom, panX, panY);
+        else
+            RenderFloorPlans(canvas, panels, zoom, panX, panY);
+
+        int buildingCount = model.GetProperty("buildings").GetArrayLength();
+        int levelCount = panels.Count;
+        int roomCount = panels.Sum(item => item.Spaces.Count);
+        int wallCount = panels.Sum(item => item.Walls.Count);
+        int openingCount = panels.Sum(item => item.Openings.Count);
+        int voidCount = panels.Sum(item => item.Voids.Count);
+        int stairCount = panels.Sum(item => item.Stairs.Count);
+
+        AddOverlay(canvas,
+            "NEXT3D WORKSPACE  ·  " + projectName + "  ·  REV " + revision.ToString(CultureInfo.InvariantCulture) +
+            "  ·  " + (isometric ? "3D AXONOMETRIC" : "LEVEL FLOOR PLANS"));
+        AddFooter(canvas,
+            buildingCount.ToString(CultureInfo.InvariantCulture) + " BUILDINGS  ·  " +
+            levelCount.ToString(CultureInfo.InvariantCulture) + " LEVELS  ·  " +
+            roomCount.ToString(CultureInfo.InvariantCulture) + " SPACES  ·  " +
+            wallCount.ToString(CultureInfo.InvariantCulture) + " WALL PATHS  ·  " +
+            openingCount.ToString(CultureInfo.InvariantCulture) + " HOSTED OPENINGS  ·  " +
+            voidCount.ToString(CultureInfo.InvariantCulture) + " VOIDS  ·  " +
+            stairCount.ToString(CultureInfo.InvariantCulture) + " VERTICAL ROUTES  ·  INTERNAL GEOMETRY PREVIEW — REVIEW REQUIRED");
+
+        return RenderKey(projectId, revision, modelHash, isometric, yawRadians, pitchRadians, zoom, panX, panY, canvas);
+    }
+
+    private static List<LevelPanel> ReadPanels(JsonElement model, Dictionary<string, Frame> frames, string siteFrameId)
+    {
+        var result = new List<LevelPanel>();
+        int buildingsSeen = 0;
+        foreach (JsonElement building in model.GetProperty("buildings").EnumerateArray())
+        {
+            buildingsSeen++;
+            string buildingId = ReadString(building, "id");
+            string buildingName = ReadString(building, "name");
+            foreach (JsonElement level in building.GetProperty("levels").EnumerateArray())
+            {
+                string levelId = ReadString(level, "id");
+                string levelName = ReadString(level, "name");
+                string frameId = ReadString(level, "coordinate_frame_id");
+                double elevation = ReadDouble(level, "elevation_mm");
+
+                var floorPlates = ReadPolygons(level.GetProperty("floor_plate"), "floor-plate", "Floor plate", frames, frameId, siteFrameId);
+                var spaces = new List<PolygonShape>();
+                foreach (JsonElement space in level.GetProperty("spaces").EnumerateArray())
+                {
+                    string id = ReadString(space, "id");
+                    string name = ReadString(space, "name");
+                    spaces.AddRange(ReadPolygons(space.GetProperty("geometry"), id, name, frames, frameId, siteFrameId));
+                }
+
+                var walls = new List<WallShape>();
+                foreach (JsonElement wall in level.GetProperty("walls").EnumerateArray())
+                {
+                    string id = ReadString(wall, "id");
+                    string type = ReadString(wall, "wall_type");
+                    double thickness = ReadDouble(wall, "thickness_mm");
+                    double height = ReadDouble(wall, "height_mm");
+                    List<P3> local = FlattenPath(wall.GetProperty("geometry"));
+                    List<P3> points = local.Select(point => TransformToSite(point, frames, frameId, siteFrameId)).ToList();
+                    if (points.Count >= 2)
+                        walls.Add(new WallShape(id, type, thickness, height, points));
+                }
+
+                var openings = new List<OpeningShape>();
+                foreach (JsonElement opening in level.GetProperty("openings").EnumerateArray())
+                {
+                    openings.Add(new OpeningShape(
+                        ReadString(opening, "id"),
+                        ReadString(opening, "kind"),
+                        ReadString(opening, "host_wall_id"),
+                        ReadDouble(opening, "station_mm"),
+                        ReadDouble(opening, "width_mm"),
+                        ReadDouble(opening, "height_mm"),
+                        opening.TryGetProperty("sill_height_mm", out JsonElement sill) && sill.ValueKind == JsonValueKind.Number
+                            ? sill.GetDouble() : 0));
+                }
+
+                var voids = new List<PolygonShape>();
+                foreach (JsonElement item in level.GetProperty("voids").EnumerateArray())
+                {
+                    string id = ReadString(item, "id");
+                    string kind = ReadString(item, "kind");
+                    voids.AddRange(ReadPolygons(item.GetProperty("geometry"), id, kind, frames, frameId, siteFrameId));
+                }
+
+                var stairs = new List<PolygonShape>();
+                foreach (JsonElement route in level.GetProperty("vertical_routes").EnumerateArray())
+                {
+                    string id = ReadString(route, "id");
+                    string kind = ReadString(route, "kind");
+                    stairs.AddRange(ReadPolygons(route.GetProperty("footprint"), id, kind + " · " + ReadString(route, "stair_shape"), frames, frameId, siteFrameId));
+                }
+
+                result.Add(new LevelPanel(buildingId, buildingName, levelId, levelName, elevation,
+                    floorPlates, spaces, walls, openings, voids, stairs));
+            }
+        }
+        return result;
+    }
+
+    private static void RenderFloorPlans(Canvas canvas, List<LevelPanel> panels, double zoom, double panX, double panY)
+    {
+        var bounds = panels.Select(GetPlanBounds).ToArray();
+        double maxPanelWidth = bounds.Max(b => Math.Max(1, b.MaxX - b.MinX));
+        const double panelGap = 5000;
+        var all = new List<P3>();
+        for (int i = 0; i < panels.Count; i++)
+        {
+            double shift = i * (maxPanelWidth + panelGap);
+            all.AddRange(GetPanelPoints(panels[i]).Select(point => new P3(point.X + shift, point.Y, 0)));
+        }
+        if (all.Count == 0)
+        {
+            AddNotice(canvas, "No explicit floor-plate geometry is stored in this Next3D project.");
+            return;
+        }
+
+        double minX = all.Min(p => p.X), minY = all.Min(p => p.Y);
+        double maxX = all.Max(p => p.X), maxY = all.Max(p => p.Y);
+        var map = BuildTransform(canvas, all, zoom, panX, panY, false, 0, 0);
+        double scale = map.Scale;
+
+        for (int i = 0; i < panels.Count; i++)
+        {
+            LevelPanel panel = panels[i];
+            double shift = i * (maxPanelWidth + panelGap);
+            Point ToCanvas(P3 p) => map.Project(new P3(p.X + shift, p.Y, 0));
+            DrawPolygons(canvas, panel.FloorPlates, ToCanvas, new SolidColorBrush(Color.FromArgb(10, 125, 166, 194)),
+                new SolidColorBrush(Color.FromRgb(139, 165, 185)), 1.6, false);
+            DrawPolygons(canvas, panel.Spaces, ToCanvas, new SolidColorBrush(Color.FromArgb(48, 54, 139, 173)),
+                new SolidColorBrush(Color.FromRgb(97, 165, 199)), 1.1, true);
+
+            foreach (WallShape wall in panel.Walls)
+            {
+                var path = new Polyline
+                {
+                    Points = new PointCollection(wall.Path.Select(ToCanvas)),
+                    Stroke = wall.Type == "external" ? new SolidColorBrush(Color.FromRgb(222, 232, 240)) :
+                        new SolidColorBrush(Color.FromRgb(139, 173, 195)),
+                    StrokeThickness = Math.Max(2.2, wall.Thickness * scale),
+                    StrokeLineJoin = PenLineJoin.Round,
+                    Fill = Brushes.Transparent,
+                    ToolTip = wall.Type + " wall · " + wall.Id + " · " +
+                        wall.Thickness.ToString("0", CultureInfo.InvariantCulture) + " mm thick"
+                };
+                canvas.Children.Add(path);
+            }
+
+            foreach (OpeningShape opening in panel.Openings)
+            {
+                WallShape? wall = panel.Walls.FirstOrDefault(item => item.Id == opening.HostWallId);
+                if (wall is null) continue;
+                List<P3> segment = SlicePath(wall.Path, opening.Station, opening.Width);
+                if (segment.Count < 2) continue;
+                var line = new Polyline
+                {
+                    Points = new PointCollection(segment.Select(ToCanvas)),
+                    Stroke = opening.Kind == "door"
+                        ? new SolidColorBrush(Color.FromRgb(242, 187, 103))
+                        : new SolidColorBrush(Color.FromRgb(119, 214, 223)),
+                    StrokeThickness = Math.Max(3.0, 3.5 * scale),
+                    StrokeLineJoin = PenLineJoin.Round,
+                    ToolTip = opening.Kind + " · " + opening.Id + " · hosted by " + opening.HostWallId
+                };
+                canvas.Children.Add(line);
+            }
+
+            DrawPolygons(canvas, panel.Voids, ToCanvas, Brushes.Transparent,
+                new SolidColorBrush(Color.FromRgb(218, 154, 88)), 1.5, true, dashed: true);
+            DrawPolygons(canvas, panel.Stairs, ToCanvas, Brushes.Transparent,
+                new SolidColorBrush(Color.FromRgb(211, 165, 107)), 2.0, true);
+
+            foreach (PolygonShape space in panel.Spaces)
+            {
+                if (space.Outer.Count < 3) continue;
+                P3 centroid = PolygonCentroid(space.Outer);
+                Point position = ToCanvas(centroid);
+                var label = new TextBlock
+                {
+                    Text = space.Label,
+                    Foreground = new SolidColorBrush(Color.FromRgb(231, 240, 247)),
+                    FontSize = 10,
+                    Background = new SolidColorBrush(Color.FromArgb(220, 8, 17, 26)),
+                    Padding = new Thickness(4, 2, 4, 2),
+                    IsHitTestVisible = false,
+                    ToolTip = "Space " + space.Id
+                };
+                Canvas.SetLeft(label, position.X + 4);
+                Canvas.SetTop(label, position.Y - 8);
+                canvas.Children.Add(label);
+            }
+
+            P3 centre = GetPanelCentre(panel);
+            Point titlePoint = ToCanvas(new P3(centre.X, bounds[i].MaxY + Math.Max(1000, (bounds[i].MaxY - bounds[i].MinY) * 0.08), 0));
+            AddPanelTitle(canvas, ToCanvas(centre), panel.BuildingName + " · " + panel.LevelName + " (" +
+                panel.Elevation.ToString("0", CultureInfo.InvariantCulture) + " mm)");
+        }
+    }
+
+    private static void RenderAxonometric(Canvas canvas, List<LevelPanel> panels,
+        double yaw, double pitch, double zoom, double panX, double panY)
+    {
+        var all = new List<P3>();
+        foreach (LevelPanel panel in panels)
+        {
+            foreach (PolygonShape floor in panel.FloorPlates)
+                all.AddRange(floor.Outer);
+            foreach (WallShape wall in panel.Walls)
+            {
+                foreach (P3 point in wall.Path)
+                {
+                    all.Add(point);
+                    all.Add(new P3(point.X, point.Y, point.Z + wall.Height));
+                    P3 normal = WallNormalAt(wall.Path, point) * (wall.Thickness / 2.0);
+                    all.Add(new P3(point.X + normal.X, point.Y + normal.Y, point.Z + wall.Height));
+                    all.Add(new P3(point.X - normal.X, point.Y - normal.Y, point.Z + wall.Height));
+                }
+            }
+        }
+        if (all.Count == 0)
+        {
+            AddNotice(canvas, "The Next3D model contains no geometry that can be rendered in 3D yet.");
+            return;
+        }
+
+        var map = BuildTransform(canvas, all, zoom, panX, panY, true, yaw, pitch);
+        foreach (LevelPanel panel in panels)
+        {
+            foreach (PolygonShape floor in panel.FloorPlates)
+                DrawPath3D(canvas, floor.Outer, map.Project, new SolidColorBrush(Color.FromRgb(111, 145, 166)), 1.2, true);
+
+            foreach (WallShape wall in panel.Walls)
+            {
+                DrawExtrudedWall(canvas, wall, map.Project);
+            }
+
+            foreach (PolygonShape stair in panel.Stairs)
+                DrawPath3D(canvas, stair.Outer, map.Project, new SolidColorBrush(Color.FromRgb(211, 165, 107)), 2, true);
+            foreach (PolygonShape hole in panel.Voids)
+                DrawPath3D(canvas, hole.Outer, map.Project, new SolidColorBrush(Color.FromRgb(218, 154, 88)), 1.5, true, dashed: true);
+        }
+    }
+
+    private sealed record ViewMap(double Scale, Func<P3, Point> Project);
+
+    private static ViewMap BuildTransform(Canvas canvas, List<P3> points,
+        double zoom, double panX, double panY, bool isometric, double yaw, double pitch)
+    {
+        Point ProjectRaw(P3 point)
+        {
+            if (!isometric) return new Point(point.X, point.Y);
+            double horizontal = point.X * Math.Cos(yaw) + point.Y * Math.Sin(yaw);
+            double depth = -point.X * Math.Sin(yaw) + point.Y * Math.Cos(yaw);
+            double vertical = depth * Math.Cos(pitch) - point.Z * Math.Sin(pitch);
+            return new Point(horizontal, vertical);
+        }
+        Point[] projected = points.Select(ProjectRaw).ToArray();
+        double minX = projected.Min(p => p.X), maxX = projected.Max(p => p.X);
+        double minY = projected.Min(p => p.Y), maxY = projected.Max(p => p.Y);
+        const double padding = 54;
+        double rangeX = Math.Max(1, maxX - minX), rangeY = Math.Max(1, maxY - minY);
+        double fit = Math.Min((canvas.ActualWidth - padding * 2) / rangeX,
+                              (canvas.ActualHeight - padding * 2) / rangeY);
+        double scale = Math.Max(0.00001, fit * zoom);
+        double drawnWidth = rangeX * scale, drawnHeight = rangeY * scale;
+        double offsetX = (canvas.ActualWidth - drawnWidth) / 2 + panX;
+        double offsetY = (canvas.ActualHeight - drawnHeight) / 2 - panY;
+        return new ViewMap(scale, point =>
+        {
+            Point raw = ProjectRaw(point);
+            return new Point(offsetX + (raw.X - minX) * scale,
+                canvas.ActualHeight - offsetY - (raw.Y - minY) * scale);
+        });
+    }
+
+    private static void DrawPolygons(Canvas canvas, IEnumerable<PolygonShape> polygons,
+        Func<P3, Point> toCanvas, Brush fill, Brush stroke, double strokeWidth,
+        bool addHoles, bool dashed = false)
+    {
+        foreach (PolygonShape polygon in polygons)
+        {
+            DrawPolygonPath(canvas, polygon.Outer, toCanvas, fill, stroke, strokeWidth, dashed,
+                polygon.Label + " · " + polygon.Id);
+            if (addHoles)
+                foreach (List<P3> hole in polygon.Holes)
+                    DrawPolygonPath(canvas, hole, toCanvas, Brushes.Transparent, stroke,
+                        Math.Max(1, strokeWidth), true, "Internal void · " + polygon.Id);
+        }
+    }
+
+    private static void DrawPolygonPath(Canvas canvas, List<P3> points, Func<P3, Point> toCanvas,
+        Brush fill, Brush stroke, double strokeWidth, bool dashed, string tooltip)
+    {
+        if (points.Count < 3) return;
+        var shape = new Polyline
+        {
+            Points = new PointCollection(points.Select(toCanvas).Append(toCanvas(points[0]))),
+            Stroke = stroke,
+            StrokeThickness = strokeWidth,
+            StrokeLineJoin = PenLineJoin.Round,
+            StrokeDashArray = dashed ? new DoubleCollection { 5, 3 } : null,
+            Fill = Brushes.Transparent,
+            ToolTip = tooltip
+        };
+        canvas.Children.Add(shape);
+        if (fill != Brushes.Transparent)
+        {
+            var polygon = new System.Windows.Shapes.Polygon
+            {
+                Points = new PointCollection(points.Select(toCanvas)),
+                Stroke = Brushes.Transparent,
+                Fill = fill,
+                IsHitTestVisible = false
+            };
+            canvas.Children.Insert(Math.Max(0, canvas.Children.Count - 1), polygon);
+        }
+    }
+
+    private static void DrawPath3D(Canvas canvas, List<P3> points, Func<P3, Point> toCanvas,
+        Brush stroke, double thickness, bool closed, bool dashed = false)
+    {
+        if (points.Count < 2) return;
+        var projected = points.Select(toCanvas).ToList();
+        if (closed) projected.Add(projected[0]);
+        canvas.Children.Add(new Polyline
+        {
+            Points = new PointCollection(projected),
+            Stroke = stroke,
+            StrokeThickness = thickness,
+            StrokeDashArray = dashed ? new DoubleCollection { 5, 3 } : null,
+            StrokeLineJoin = PenLineJoin.Round,
+            Fill = Brushes.Transparent,
+            IsHitTestVisible = false
+        });
+    }
+
+    private static void DrawExtrudedWall(Canvas canvas, WallShape wall, Func<P3, Point> toCanvas)
+    {
+        if (wall.Path.Count < 2 || wall.Height <= 0 || wall.Thickness <= 0) return;
+        for (int i = 0; i < wall.Path.Count - 1; i++)
+        {
+            P3 a = wall.Path[i], b = wall.Path[i + 1];
+            P3 direction = b - a;
+            double length = Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y);
+            if (length <= 1e-6) continue;
+            P3 normal = new(-direction.Y / length * wall.Thickness / 2.0,
+                             direction.X / length * wall.Thickness / 2.0, 0);
+            P3 a1 = a + normal, b1 = b + normal, a2 = a - normal, b2 = b - normal;
+            P3 a1Top = new(a1.X, a1.Y, a.Z + wall.Height);
+            P3 b1Top = new(b1.X, b1.Y, b.Z + wall.Height);
+            P3 a2Top = new(a2.X, a2.Y, a.Z + wall.Height);
+            P3 b2Top = new(b2.X, b2.Y, b.Z + wall.Height);
+            Brush stroke = wall.Type == "external" ? new SolidColorBrush(Color.FromRgb(204, 220, 232)) :
+                new SolidColorBrush(Color.FromRgb(128, 174, 198));
+            DrawPath3D(canvas, new List<P3> { a1, b1 }, toCanvas, stroke, 1.8, false);
+            DrawPath3D(canvas, new List<P3> { a2, b2 }, toCanvas, stroke, 1.8, false);
+            DrawPath3D(canvas, new List<P3> { a1Top, b1Top }, toCanvas, stroke, 1.8, false);
+            DrawPath3D(canvas, new List<P3> { a2Top, b2Top }, toCanvas, stroke, 1.8, false);
+            DrawPath3D(canvas, new List<P3> { a1, a1Top }, toCanvas, stroke, 1.1, false);
+            DrawPath3D(canvas, new List<P3> { b1, b1Top }, toCanvas, stroke, 1.1, false);
+            DrawPath3D(canvas, new List<P3> { a2, a2Top }, toCanvas, stroke, 1.1, false);
+            DrawPath3D(canvas, new List<P3> { b2, b2Top }, toCanvas, stroke, 1.1, false);
+        }
+    }
+
+    private static List<PolygonShape> ReadPolygons(JsonElement geometry, string id, string label,
+        Dictionary<string, Frame> frames, string frameId, string siteFrameId)
+    {
+        var output = new List<PolygonShape>();
+        if (geometry.ValueKind != JsonValueKind.Object ||
+            !geometry.TryGetProperty("components", out JsonElement components) ||
+            components.ValueKind != JsonValueKind.Array) return output;
+        int index = 0;
+        foreach (JsonElement component in components.EnumerateArray())
+        {
+            if (!component.TryGetProperty("outer_ring", out JsonElement outerRing)) continue;
+            List<P3> outer = FlattenRing(outerRing);
+            if (outer.Count < 3) continue;
+            var holes = new List<List<P3>>();
+            if (component.TryGetProperty("holes", out JsonElement holeArray) &&
+                holeArray.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement hole in holeArray.EnumerateArray())
+                {
+                    List<P3> points = FlattenRing(hole);
+                    if (points.Count >= 3) holes.Add(points.Select(point =>
+                        TransformToSite(point, frames, frameId, siteFrameId)).ToList());
+                }
+            }
+            output.Add(new PolygonShape(
+                outer.Select(point => TransformToSite(point, frames, frameId, siteFrameId)).ToList(),
+                holes, id + (index == 0 ? "" : "-" + index.ToString(CultureInfo.InvariantCulture)),
+                label));
+            index++;
+        }
+        return output;
+    }
+
+    private static List<P3> FlattenRing(JsonElement ring)
+    {
+        var points = new List<P3>();
+        if (ReadString(ring, "kind") == "linear")
+        {
+            if (ring.TryGetProperty("points", out JsonElement items) && items.ValueKind == JsonValueKind.Array)
+                foreach (JsonElement item in items.EnumerateArray())
+                    if (TryPoint(item, out P3 point)) points.Add(point);
+        }
+        else if (ReadString(ring, "kind") == "curve_chain" &&
+                 ring.TryGetProperty("segments", out JsonElement segments) &&
+                 segments.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement segment in segments.EnumerateArray())
+            {
+                List<P3> part = FlattenSegment(segment);
+                if (part.Count < 2) continue;
+                if (points.Count == 0) points.AddRange(part);
+                else if (Distance(points[^1], part[0]) < 5.0) points.AddRange(part.Skip(1));
+                else points.AddRange(part);
+            }
+        }
+        if (points.Count >= 3 && Distance(points[0], points[^1]) > 1e-6)
+            points.Add(points[0]);
+        if (points.Count > 1 && Distance(points[0], points[^1]) <= 1e-6)
+            points.RemoveAt(points.Count - 1);
+        return points;
+    }
+
+    private static List<P3> FlattenPath(JsonElement path)
+    {
+        var points = new List<P3>();
+        if (!path.TryGetProperty("segments", out JsonElement segments) ||
+            segments.ValueKind != JsonValueKind.Array) return points;
+        foreach (JsonElement segment in segments.EnumerateArray())
+        {
+            List<P3> part = FlattenSegment(segment);
+            if (part.Count < 2) continue;
+            if (points.Count == 0) points.AddRange(part);
+            else if (Distance(points[^1], part[0]) < 5.0) points.AddRange(part.Skip(1));
+            else points.AddRange(part);
+        }
+        return points;
+    }
+
+    private static List<P3> FlattenSegment(JsonElement segment)
+    {
+        string kind = ReadString(segment, "kind");
+        if (kind == "line" && TryPoint(segment.GetProperty("start_mm"), out P3 start) &&
+            TryPoint(segment.GetProperty("end_mm"), out P3 end))
+            return new List<P3> { start, end };
+
+        if (kind == "arc")
+        {
+            if (!TryPoint(segment.GetProperty("center_mm"), out P3 centre)) return new();
+            double radius = ReadDouble(segment, "radius_mm");
+            double startAngle = ReadDouble(segment, "start_angle_degrees") * Math.PI / 180.0;
+            double sweep = ReadDouble(segment, "sweep_angle_degrees") * Math.PI / 180.0;
+            if (radius <= 0 || Math.Abs(sweep) <= 1e-8) return new();
+            int count = Math.Max(8, Math.Min(512, (int)Math.Ceiling(Math.Abs(sweep) / (Math.PI / 36))));
+            return Enumerable.Range(0, count + 1).Select(i =>
+            {
+                double angle = startAngle + sweep * i / count;
+                return new P3(centre.X + radius * Math.Cos(angle), centre.Y + radius * Math.Sin(angle), 0);
+            }).ToList();
+        }
+
+        if (kind == "cubic_bezier" &&
+            segment.TryGetProperty("control_points_mm", out JsonElement controls) &&
+            controls.ValueKind == JsonValueKind.Array && controls.GetArrayLength() == 4 &&
+            TryPoint(controls[0], out P3 p0) && TryPoint(controls[1], out P3 p1) &&
+            TryPoint(controls[2], out P3 p2) && TryPoint(controls[3], out P3 p3))
+        {
+            return Enumerable.Range(0, 33).Select(i =>
+            {
+                double t = i / 32.0, u = 1 - t;
+                return new P3(
+                    u * u * u * p0.X + 3 * u * u * t * p1.X + 3 * u * t * t * p2.X + t * t * t * p3.X,
+                    u * u * u * p0.Y + 3 * u * u * t * p1.Y + 3 * u * t * t * p2.Y + t * t * t * p3.Y,
+                    0);
+            }).ToList();
+        }
+
+        if (kind == "nurbs")
+            return FlattenNurbs(segment);
+        return new List<P3>();
+    }
+
+    private static List<P3> FlattenNurbs(JsonElement segment)
+    {
+        if (!segment.TryGetProperty("degree", out JsonElement degreeNode) || !degreeNode.TryGetInt32(out int degree) ||
+            !segment.TryGetProperty("control_points_mm", out JsonElement cp) || cp.ValueKind != JsonValueKind.Array ||
+            !segment.TryGetProperty("knots", out JsonElement knotNode) || knotNode.ValueKind != JsonValueKind.Array)
+            return new();
+        var controls = cp.EnumerateArray().Select(item => TryPoint(item, out P3 point) ? point : new P3(double.NaN, double.NaN, 0)).ToArray();
+        if (degree < 1 || degree > 15 || controls.Length < degree + 1 ||
+            controls.Any(item => !double.IsFinite(item.X) || !double.IsFinite(item.Y))) return new();
+        var knots = knotNode.EnumerateArray().Select(item => item.ValueKind == JsonValueKind.Number ? item.GetDouble() : double.NaN).ToArray();
+        if (knots.Length != controls.Length + degree + 1 || knots.Any(item => !double.IsFinite(item)) ||
+            knots.Zip(knots.Skip(1), (a,b) => a <= b).Any(ok => !ok)) return new();
+        var weights = segment.TryGetProperty("weights", out JsonElement weightsNode) &&
+                      weightsNode.ValueKind == JsonValueKind.Array
+            ? weightsNode.EnumerateArray().Select(item => item.GetDouble()).ToArray()
+            : Enumerable.Repeat(1.0, controls.Length).ToArray();
+        if (weights.Length != controls.Length || weights.Any(item => !double.IsFinite(item) || item <= 0)) return new();
+        double start = knots[degree], end = knots[controls.Length];
+        if (end <= start) return new();
+        return Enumerable.Range(0, 49).Select(i =>
+        {
+            double u = start + (end - start) * i / 48.0;
+            int span = FindKnotSpan(u, degree, controls.Length - 1, knots);
+            var work = new (double X, double Y, double W)[degree + 1];
+            for (int j = 0; j <= degree; j++)
+            {
+                int idx = span - degree + j;
+                work[j] = (controls[idx].X * weights[idx], controls[idx].Y * weights[idx], weights[idx]);
+            }
+            for (int r = 1; r <= degree; r++)
+                for (int j = degree; j >= r; j--)
+                {
+                    int idx = span - degree + j;
+                    double denom = knots[idx + degree + 1 - r] - knots[idx];
+                    double alpha = Math.Abs(denom) < 1e-12 ? 0 : (u - knots[idx]) / denom;
+                    var a = work[j - 1]; var b = work[j];
+                    work[j] = ((1-alpha)*a.X+alpha*b.X,(1-alpha)*a.Y+alpha*b.Y,(1-alpha)*a.W+alpha*b.W);
+                }
+            var v = work[degree];
+            return v.W <= 1e-12 ? new P3(double.NaN,double.NaN,0) : new P3(v.X/v.W,v.Y/v.W,0);
+        }).Where(p => double.IsFinite(p.X) && double.IsFinite(p.Y)).ToList();
+    }
+
+    private static int FindKnotSpan(double u, int degree, int n, double[] knots)
+    {
+        if (u >= knots[n + 1]) return n;
+        if (u <= knots[degree]) return degree;
+        int low = degree, high = n + 1, mid = (low + high) / 2;
+        while (u < knots[mid] || u >= knots[mid + 1])
+        {
+            if (u < knots[mid]) high = mid;
+            else low = mid;
+            mid = (low + high) / 2;
+        }
+        return mid;
+    }
+
+    private static Dictionary<string, Frame> ReadFrames(JsonElement array)
+    {
+        var result = new Dictionary<string, Frame>(StringComparer.Ordinal);
+        foreach (JsonElement item in array.EnumerateArray())
+        {
+            string id = ReadString(item, "id");
+            string? parent = item.TryGetProperty("parent_frame_id", out JsonElement parentValue) &&
+                parentValue.ValueKind == JsonValueKind.String ? parentValue.GetString() : null;
+            double[]? transform = item.TryGetProperty("transform_to_parent", out JsonElement matrix) &&
+                matrix.ValueKind == JsonValueKind.Array ? matrix.EnumerateArray().Select(x => x.GetDouble()).ToArray() : null;
+            result[id] = new Frame(id, parent, transform);
+        }
+        return result;
+    }
+
+    private static P3 TransformToSite(P3 point, Dictionary<string, Frame> frames, string frameId, string siteFrameId)
+    {
+        string current = frameId;
+        P3 value = point;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        while (!string.Equals(current, siteFrameId, StringComparison.Ordinal))
+        {
+            if (!seen.Add(current) || !frames.TryGetValue(current, out Frame? frame) ||
+                frame.Parent is null || frame.Transform is null || frame.Transform.Length != 16)
+                break;
+            double[] m = frame.Transform;
+            value = new P3(
+                m[0] * value.X + m[1] * value.Y + m[2] * value.Z + m[3],
+                m[4] * value.X + m[5] * value.Y + m[6] * value.Z + m[7],
+                m[8] * value.X + m[9] * value.Y + m[10] * value.Z + m[11]);
+            current = frame.Parent;
+        }
+        return value;
+    }
+
+    private static List<P3> SlicePath(List<P3> path, double start, double width)
+    {
+        var result = new List<P3>();
+        if (path.Count < 2 || start < 0 || width <= 0) return result;
+        double position = 0, end = start + width;
+        P3? startPoint = null, endPoint = null;
+        for (int i = 0; i < path.Count - 1; i++)
+        {
+            P3 a = path[i], b = path[i + 1];
+            double length = Distance(a, b);
+            if (length <= 1e-9) continue;
+            double segmentStart = position, segmentEnd = position + length;
+            if (startPoint is null && start <= segmentEnd)
+                startPoint = Lerp(a, b, Math.Max(0, Math.Min(1, (start - segmentStart) / length)));
+            if (startPoint is not null && segmentStart <= end)
+            {
+                if (result.Count == 0) result.Add(startPoint.Value);
+                if (segmentEnd <= end) result.Add(b);
+                else
+                {
+                    endPoint = Lerp(a, b, Math.Max(0, Math.Min(1, (end - segmentStart) / length)));
+                    result.Add(endPoint.Value);
+                    break;
+                }
+            }
+            position = segmentEnd;
+        }
+        return result;
+    }
+
+    private static (double MinX, double MinY, double MaxX, double MaxY) GetPlanBounds(LevelPanel panel)
+    {
+        List<P3> points = GetPanelPoints(panel).ToList();
+        if (points.Count == 0) return (0, 0, 1, 1);
+        return (points.Min(p => p.X), points.Min(p => p.Y), points.Max(p => p.X), points.Max(p => p.Y));
+    }
+
+    private static IEnumerable<P3> GetPanelPoints(LevelPanel panel)
+    {
+        foreach (PolygonShape shape in panel.FloorPlates.Concat(panel.Spaces).Concat(panel.Voids).Concat(panel.Stairs))
+        {
+            foreach (P3 p in shape.Outer) yield return p;
+            foreach (var hole in shape.Holes)
+                foreach (P3 p in hole) yield return p;
+        }
+        foreach (WallShape wall in panel.Walls)
+            foreach (P3 point in wall.Path) yield return point;
+    }
+
+    private static P3 GetPanelCentre(LevelPanel panel)
+    {
+        List<P3> points = GetPanelPoints(panel).ToList();
+        if (points.Count == 0) return new P3(0, 0, 0);
+        return new P3(points.Average(p => p.X), points.Average(p => p.Y), 0);
+    }
+
+    private static P3 PolygonCentroid(List<P3> points) =>
+        new(points.Take(Math.Max(1, points.Count)).Average(p => p.X),
+            points.Take(Math.Max(1, points.Count)).Average(p => p.Y), 0);
+
+    private static P3 WallNormalAt(List<P3> path, P3 point)
+    {
+        if (path.Count < 2) return new P3(0, 0, 0);
+        P3 direction = path[^1] - path[0];
+        double length = Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y);
+        return length <= 1e-8 ? new P3(0, 0, 0) :
+            new P3(-direction.Y / length, direction.X / length, 0);
+    }
+
+    private static double Distance(P3 a, P3 b)
+    {
+        double dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
+        return Math.Sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private static P3 Lerp(P3 a, P3 b, double t) => a + (b - a) * t;
+
+    private static string ReadString(JsonElement item, string property)
+        => item.ValueKind == JsonValueKind.Object && item.TryGetProperty(property, out JsonElement value) &&
+           value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+
+    private static double ReadDouble(JsonElement item, string property)
+        => item.ValueKind == JsonValueKind.Object && item.TryGetProperty(property, out JsonElement value) &&
+           value.ValueKind == JsonValueKind.Number ? value.GetDouble() : 0;
+
+    private static int ReadInt(JsonElement item, string property)
+        => item.ValueKind == JsonValueKind.Object && item.TryGetProperty(property, out JsonElement value) &&
+           value.TryGetInt32(out int result) ? result : 0;
+
+    private static bool TryPoint(JsonElement item, out P3 point)
+    {
+        if (item.ValueKind == JsonValueKind.Array && item.GetArrayLength() is 2 or 3)
+        {
+            double z = item.GetArrayLength() == 3 ? item[2].GetDouble() : 0;
+            point = new P3(item[0].GetDouble(), item[1].GetDouble(), z);
+            return double.IsFinite(point.X) && double.IsFinite(point.Y) && double.IsFinite(point.Z);
+        }
+        point = new P3(0, 0, 0);
+        return false;
+    }
+
+    private static double[]? ReadVector(JsonElement array)
+    {
+        if (array.ValueKind != JsonValueKind.Array) return null;
+        return array.EnumerateArray().Select(item => item.GetDouble()).ToArray();
+    }
+
+    private static void AddNotice(Canvas canvas, string text)
+    {
+        canvas.Children.Clear();
+        canvas.Children.Add(new TextBlock
+        {
+            Text = text,
+            Foreground = new SolidColorBrush(Color.FromRgb(145, 165, 183)),
+            FontSize = 13,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = Math.Max(300, canvas.ActualWidth - 96),
+            Margin = new Thickness(30, 72, 30, 30)
+        });
+    }
+
+    private static void AddOverlay(Canvas canvas, string text)
+    {
+        var label = new TextBlock
+        {
+            Text = text,
+            Foreground = new SolidColorBrush(Color.FromRgb(150, 174, 193)),
+            FontSize = 10,
+            Background = new SolidColorBrush(Color.FromArgb(220, 8, 15, 23)),
+            Padding = new Thickness(8, 5, 8, 5),
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(label, 10);
+        Canvas.SetTop(label, 10);
+        canvas.Children.Add(label);
+    }
+
+    private static void AddFooter(Canvas canvas, string text)
+    {
+        var label = new TextBlock
+        {
+            Text = text,
+            Foreground = new SolidColorBrush(Color.FromRgb(144, 170, 190)),
+            FontSize = 9,
+            Background = new SolidColorBrush(Color.FromArgb(220, 8, 15, 23)),
+            Padding = new Thickness(8, 5, 8, 5),
+            IsHitTestVisible = false,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = Math.Max(300, canvas.ActualWidth - 24)
+        };
+        Canvas.SetLeft(label, 10);
+        Canvas.SetBottom(label, 10);
+        canvas.Children.Add(label);
+    }
+
+    private static void AddPanelTitle(Canvas canvas, Point position, string text)
+    {
+        var label = new TextBlock
+        {
+            Text = text,
+            Foreground = new SolidColorBrush(Color.FromRgb(205, 220, 233)),
+            FontSize = 10,
+            Background = new SolidColorBrush(Color.FromArgb(220, 8, 15, 23)),
+            Padding = new Thickness(5, 3, 5, 3),
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(label, position.X + 8);
+        Canvas.SetTop(label, position.Y - 24);
+        canvas.Children.Add(label);
+    }
+
+    private static string RenderKey(string projectId, int revision, string hash,
+        bool isometric, double yaw, double pitch, double zoom, double panX, double panY, Canvas canvas) =>
+        string.Join("|", "architecture", projectId, revision, hash, isometric ? "iso" : "plan",
+            yaw.ToString("0.0000", CultureInfo.InvariantCulture),
+            pitch.ToString("0.0000", CultureInfo.InvariantCulture),
+            zoom.ToString("0.0000", CultureInfo.InvariantCulture),
+            panX.ToString("0.0", CultureInfo.InvariantCulture),
+            panY.ToString("0.0", CultureInfo.InvariantCulture),
+            canvas.ActualWidth.ToString("0.0", CultureInfo.InvariantCulture),
+            canvas.ActualHeight.ToString("0.0", CultureInfo.InvariantCulture));
+
+    private sealed record Frame(string Id, string? Parent, double[]? Transform);
+}
