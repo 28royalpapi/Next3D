@@ -505,6 +505,7 @@ internal static class ArchitecturalBuildingModelV2Validator
     {
         Require(context.Frames.ContainsKey(frameId), $"{label} references unknown coordinate frame '{frameId}'.");
         List<PolygonComponent> local = ParseGeometry(geometry, context.Tolerance, label);
+        context.PolygonCount += local.Count;
         return local.Select(component => new PolygonComponent(
             component.Outer.Select(p => TransformToSite(context, frameId, p)).ToList(),
             component.Holes.Select(h => h.Select(p => TransformToSite(context, frameId, p)).ToList()).ToList(),
