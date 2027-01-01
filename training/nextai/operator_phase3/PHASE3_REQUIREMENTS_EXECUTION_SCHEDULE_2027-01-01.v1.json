@@ -85,7 +85,7 @@
       "depends_on": [
         "G0"
       ],
-      "status": "IN_PROGRESS",
+      "status": "COMPLETE",
       "deliverables": [
         "750 unique building groups with 600/75/75 building-level splits",
         "Original source image bytes and paired geometry/semantic outputs",
@@ -102,16 +102,16 @@
         "Rendered-from-geometry references are explicitly identified as such and are not misrepresented as authored drawing scans"
       ],
       "exit_evidence": [
-        "Run 53144922605 completed source acquisition for 750 unique site/building groups with 600/75/75 split, verified source Parquet and image hashes, rendered 1,525 monochrome CAD-style plan inputs, and generated 1,525 geometry-aligned six-class masks. The run is still in its perception-training step; its final artifacts have not yet uploaded.",
-        "The drawing inputs are geometry-rendered references from audited WKT, not original architect-authored scans; this provenance is recorded in the dataset and drawing manifests.",
-        "Run 53141806702 was cancelled during perception training and is not accepted as a complete corpus release.",
-        "A fail-closed release packager was added. It verifies all source/drawing/mask relationships, six Parquet shards, every retained raster, label pixels, and clean-extraction SHA-256 integrity before the training step. The clean-extraction receipt is still pending from a current run."
+        "Independent release workflow 53148814386 completed successfully on source commit 8f269881dea247485141f7d71b777365747e89fd and uploaded release artifact 18405227632.",
+        "Release receipt reports 750 unique site/building groups split 600/75/75, 1,525 source plan records split 1,234/149/142, 3,050 retained source raster images, six pinned source Parquet shards, 1,525 CAD-style plan drawings and 1,525 six-class geometry-derived masks.",
+        "All source Parquet shards and retained raster assets are hash-pinned; source records, plan identities and group IDs are validated; no site/building group or plan identity crosses train/validation/test.",
+        "All six mask classes have non-zero positive-pixel totals: wall 24,091,655; room 108,001,846; door 2,468,621; window 3,957,991; staircase_area 5,394,868; balcony 13,835,176.",
+        "The 6,113-file release passed ZIP CRC, clean extraction into a fresh directory, all packaged-file SHA-256 verification and a second structural validation of the extracted dataset, drawings and masks.",
+        "The downloaded release artifact was independently checked: both ZIP layers pass CRC, embedded release receipt matches the nested package SHA-256, and all 6,112 entries listed in release_manifest.json were independently re-hashed with zero missing or mismatching hashes.",
+        "Model-facing images are explicitly documented as CAD-style plan renders generated from audited source WKT, not scans or photographs of original architect-authored drawings; source and attribution are CC BY 4.0.",
+        "The verified release is available as GitHub Actions artifact 18405227632 from workflow 53148814386."
       ],
-      "pending_evidence": [
-        "Complete the current dataset workflow without cancellation and upload the release package, semantic masks, source shards and receipt.",
-        "Download the uploaded full corpus ZIP, independently extract it and re-check the receipt and hashes outside the producing job.",
-        "Reconcile duplicate source runs and retain one immutable source/building split manifest as the authoritative release."
-      ]
+      "pending_evidence": []
     },
     {
       "id": "G2",
@@ -152,7 +152,9 @@
         "The topology interpreter traces pixel-cell room contours and treats opening-to-wall proximity as candidate-only. It does not claim native host-wall identity, room naming or room-to-room connectivity.",
         "Floor/elevation metadata comes from the ground-truth source-geometry sidecar, not from model output. The report now explicitly records model_level_binding_inferred=false and model_inter_storey_stair_connection_inferred=false.",
         "Stair labels represent areas only. Flights, treads, risers, landings, headroom and cross-floor stair connectivity are not learned from the current six-class model.",
-        "No held-out segmentation metrics or completed topology receipt have yet been accepted."
+        "No held-out segmentation metrics or completed topology receipt have yet been accepted.",
+        "Legacy CPU training run 53144922605 produced predictions and per-class held-out metrics for all 142 plans from 75 held-out building groups, but model_quality_status was NOT_YET_PASSED: wall Dice 0.8966/0.60, room 0.9419/0.60, door 0.5972/0.45, window 0.7887/0.45, staircase area 0.3148/0.40 (FAIL), balcony 0.5622/0.45. The workflow correctly failed the acceptance assertion; these metrics are not accepted as a model pass.",
+        "A validation-only per-class decision-threshold calibration is implemented in train_architecture_perception.py. It searches 121 cutoffs using only the 149 validation plans, applies those thresholds to validation reporting and held-out predictions, and records that the test split is never used for calibration."
       ],
       "pending_evidence": [
         "Finish training, generate predictions for all 142 test plans from 75 never-trained building groups, and pass every per-class Dice threshold.",
@@ -160,7 +162,8 @@
         "Resolve ambiguous door/window host-wall identity or return explicit uncertainty; never claim a nearest wall candidate is a verified host.",
         "Report per-class precision, recall, Dice/F1, polygon IoU and topology failures from predictions, not source sidecars alone.",
         "Verify that each held-out prediction receipt preserves the exact source plan and floor metadata and that the model does not claim floor identity or stair connections from pixels alone.",
-        "Verify opening-to-wall candidates remain unverified/uncertain unless an authoritative relationship is present."
+        "Verify opening-to-wall candidates remain unverified/uncertain unless an authoritative relationship is present.",
+        "Rerun the CPU segmenter with validation-only class threshold calibration (run 53150695989 was pending at the time of this schedule revision); accept only if every held-out class still meets its unchanged Dice threshold and held-out topology checks pass."
       ]
     },
     {
@@ -204,7 +207,11 @@
         "New clarification evaluator added at training/nextai/operator_phase3/evaluate_written_brief_clarifications.py; no model-run receipt exists yet, so the clarification criterion remains open.",
         "Circulation is enforced by adapters/universal-host/floorplan_contract.py::validate_room_circulation and the model evaluator records circulation_validation for every accepted floor.",
         "Unit tests prove connected entry-to-room paths, disconnected-room rejection, exactly-one entry-room enforcement, and upper-floor stair-hall routing.",
-        "The 20-case evaluator records stair_transition_validation with exact adjacent floor IDs, stairwell footprint checks against both floor plates, and containment in the upper Stair Hall."
+        "The 20-case evaluator records stair_transition_validation with exact adjacent floor IDs, stairwell footprint checks against both floor plates, and containment in the upper Stair Hall.",
+        "The current model-driven case generator no longer supplies fixed room rectangles or preassigned grids: all 20 briefs require room_by_room model-authored geometry and the evaluator rejects repeated normalized layouts. Actual-model receipts are still pending."
+      ],
+      "pending_evidence": [
+        "Finish a non-cancelled Qwen runtime run on the latest room-by-room evaluator, obtain 20/20 actual model cases, and run all missing/contradictory-brief clarification tests."
       ]
     },
     {
@@ -239,13 +246,15 @@
       "exit_evidence": [
         "The prior pinned Phase 2 image-conditioned smoke run passed; it recovered the hash-pinned adapter, performed real image-conditioned forward/backward with finite visual and language LoRA gradients, zero optimizer updates and valid structured JSON.",
         "Latest run 53147878795 (commit 4a973c56) independently completed pinned runtime installation, adapter recovery, image-conditioned smoke and production intake/evaluator compilation; the 20 actual model-generated brief-to-plan cases are still running.",
-        "Clarification tests and the INT4 quantize/save/reload/image-test have not yet run in this latest attempt; no new package-size or reload receipt is accepted."
+        "Clarification tests and the INT4 quantize/save/reload/image-test have not yet run in this latest attempt; no new package-size or reload receipt is accepted.",
+        "Run 53147878795 generated a valid image-conditioned response with image tokens and finite pixel_values; the adapter had finite gradients in 96 visual and 372 language LoRA parameters, with zero optimizer updates. The workflow was cancelled during the 20-case brief run, so this is image-path smoke evidence only."
       ],
       "pending_evidence": [
         "Complete the actual 20-case written-brief-to-plan run with 20 accepted cases and all JSON/SVG receipts.",
         "Pass the actual-model missing/contradictory-brief clarification cases.",
         "Quantize the recovered model, save and reload it, rerun image-conditioned inference, and record the exact package size and all component hashes.",
-        "Confirm the deployment package meets the 800 MiB target or record the measured shortfall without lowering the criterion silently."
+        "Confirm the deployment package meets the 800 MiB target or record the measured shortfall without lowering the criterion silently.",
+        "Complete the non-cancelled 20-case and clarification run, then complete INT4 save/reload/image inference and measure the full model+processor+adapter package against the 800 MiB target."
       ]
     },
     {
@@ -584,7 +593,7 @@
     "training_submission_rule": "No Kaggle submission until G1/G2/G3/G4 and the full immutable training corpus (G11) pass, then rerun Kaggle preflight and require training_submission_allowed=true."
   },
   "schedule_revision": "1.2.0",
-  "updated_at": "2027-01-01T14:00:00+01:00",
+  "updated_at": "2027-01-01T14:20:00+01:00",
   "resource_plan": {
     "policy": "Free/public resources only; no paid API, paid HF endpoint, Firecrawl or Tavily credits.",
     "acquisition": "Public HF dataset at immutable commit; GitHub Actions Ubuntu runner; source hashes and attribution recorded.",
