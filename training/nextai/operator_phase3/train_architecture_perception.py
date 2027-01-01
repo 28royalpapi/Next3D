@@ -175,6 +175,14 @@ def collect_samples(dataset_root: Path, drawing_root: Path, mask_root: Path) -> 
         raise ValueError("Dataset manifest is not the independently validated 750-building corpus.")
     if drawing_manifest.get("status") != "PASS" or drawing_manifest.get("plan_image_count") != 1525:
         raise ValueError("Architectural drawing manifest is not the complete 1,525-plan rendered package.")
+    if drawing_manifest.get("renderer_version") != "nextai-cad-plan-renderer.v2":
+        raise ValueError("Architectural drawing package was not produced by the corrected v2 renderer.")
+    if drawing_manifest.get("source_row_id_used_as_floor_id") is not False:
+        raise ValueError("Drawing renderer incorrectly binds a source row ID as a floor ID.")
+    if drawing_manifest.get("stair_flight_geometry_rendered") is not False:
+        raise ValueError("Drawing renderer must not synthesize stair-flight geometry from area-only labels.")
+    if drawing_manifest.get("room_type_labels_printed_in_model_input") is not False:
+        raise ValueError("Room-type ground truth must not be printed into model input pixels.")
     if drawing_manifest.get("semantic_room_output_used_as_input") is not False or drawing_manifest.get("structural_input_used_as_input") is not False:
         raise ValueError("Semantic target or structural skeleton leaked into the rendered architecture drawing inputs.")
     if drawing_manifest.get("source_corpus_manifest_sha256") != sha256_file(dataset_root / "manifest.json"):
@@ -258,7 +266,6 @@ def collect_samples(dataset_root: Path, drawing_root: Path, mask_root: Path) -> 
                     "source_elevation_m": drawing.get("source_elevation_m"),
                     "mask_path": mask_root / mask_item["mask_path"],
                     "mask_sha256": mask_item["mask_sha256"],
-                    "source_geometry": plan.get("semantic_geometry"),
                 })
     if mask_by_plan or drawing_by_plan:
         raise ValueError(f"Unpaired drawings or semantic masks remain: masks={len(mask_by_plan)}, drawings={len(drawing_by_plan)}.")

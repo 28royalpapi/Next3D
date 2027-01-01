@@ -87,9 +87,16 @@ jobs:
           root = Path("artifacts/nextai-msd-architectural-drawings")
           manifest = json.loads((root / "architectural_drawing_manifest.json").read_text())
           assert manifest["status"] == "PASS"
+          assert manifest["schema_version"] == "nextai.architectural-drawing-render-manifest.v2"
+          assert manifest["renderer_version"] == "nextai-cad-plan-renderer.v2"
           assert manifest["plan_image_count"] == 1525
           assert manifest["building_groups_by_split"] == {"train": 600, "validation": 75, "test": 75}
           assert manifest["semantic_room_output_used_as_input"] is False
+          assert manifest["room_type_labels_printed_in_model_input"] is False
+          assert manifest["source_row_id_used_as_floor_id"] is False
+          assert manifest["stair_flight_geometry_rendered"] is False
+          assert len(manifest["level_binding_status_counts"]) > 0
+          assert all("level_binding_status" in item for item in manifest["rendered_images"])
           assert manifest["structural_input_used_as_input"] is False
           assert len(manifest["rendered_images"]) == 1525
           for item in manifest["rendered_images"]:

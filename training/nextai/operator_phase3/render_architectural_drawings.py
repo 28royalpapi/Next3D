@@ -66,8 +66,8 @@ def render_plan(record,plan,destination,seed_base=20270101):
   if g.is_empty or not g.is_valid: raise ValueError("Invalid wall geometry.")
   walls.append(g); draw_geom(d,g,x,y,0,0,wall_width)
  for entity in semantic.get("voids_and_shafts",[]):
-  g=wkt.loads(entity["source_wkt"]); draw_geom(d,g,x,y,255,0,fine)
-  c=g.representative_point(); d.text(to_px((c.x,c.y),x,y),"VOID",fill=0,font=font_for(7),anchor="mm")
+  g=wkt.loads(entity["source_wkt"])
+  draw_geom(d,g,x,y,255,0,fine)
  doors=windows=0
  for entity in semantic.get("openings",[]):
   kind=entity.get("semantic_class")
@@ -165,13 +165,16 @@ def main():
     rel=Path("drawings")/split/f"{group}_plan-{plan['plan_id']}_architectural_drawing.png"
     item=render_plan(record,plan,out/rel,args.seed); item["path"]=rel.as_posix(); rows.append(item)
  if len(rows)!=1525 or {k:len(v) for k,v in groups.items()}!={"train":600,"validation":75,"test":75}: raise ValueError("Rendered image group/plan totals do not match 600/75/75 and 1,525.")
- manifest={"schema_version":"nextai.architectural-drawing-render-manifest.v1","status":"PASS",
-  "renderer_version":"nextai-cad-plan-renderer.v1","renderer_source_sha256":sha256_file(Path(__file__)),
+ manifest={"schema_version":"nextai.architectural-drawing-render-manifest.v2","status":"PASS",
+  "renderer_version":"nextai-cad-plan-renderer.v2","renderer_source_sha256":sha256_file(Path(__file__)),
   "source_corpus_manifest_sha256":sha256_file(src/"manifest.json"),"source_records_sha256":sm["record_sha256"],
   "plan_image_count":len(rows),"building_groups_by_split":{k:len(v) for k,v in groups.items()},
   "semantic_room_output_used_as_input":False,"structural_input_used_as_input":False,
-  "inputs":"audited source WKT walls, rooms, openings and staircase areas plus source room-type labels",
-  "output_style":"monochrome CAD-style plan with wall footprints, door/window apertures, room labels and staircase-area symbols",
+  "room_type_labels_printed_in_model_input":False,"source_row_id_used_as_floor_id":False,
+  "stair_flight_geometry_rendered":False,
+  "inputs":"audited source WKT wall, room, opening, staircase-area and void geometry; room-type labels are retained only in the sidecar metadata and are not drawn into model input pixels",
+  "output_style":"monochrome CAD-style plan linework with wall footprints, door/window apertures and staircase-area outlines; no synthetic stair treads, direction arrows or room/void text labels",
+  "level_binding_status_counts":{status:sum(1 for row in rows if row["level_binding_status"]==status) for status in sorted({row["level_binding_status"] for row in rows})},
   "rendered_images":rows}
  (out/"architectural_drawing_manifest.json").write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
  print(json.dumps({"status":"PASS","plan_image_count":len(rows),"building_groups_by_split":manifest["building_groups_by_split"],"renderer_source_sha256":manifest["renderer_source_sha256"]},indent=2))
