@@ -103,3 +103,8 @@ If validation fails, correct the proposal and ask only for any unresolved decisi
 ## Engineering boundaries
 
 This workflow creates architectural geometry and room-space objects. Do not claim structural adequacy, code compliance, fire/life-safety compliance, accessibility compliance or construction readiness without the jurisdiction, applicable standard, required calculations and independent review. Never silently invent site dimensions, setbacks, room dimensions, materials or code assumptions.
+
+
+## Elevations and coordinated drawing package
+
+For a complete multi-storey building, elevations are generated from the same complete building model as the floor plans. Include front, rear, left and right **elevations**, as required by the project, together with sections and roof plans. Verify that every storey, each upper-floor setback, hosted opening, visible stair/slab condition and top roof is represented. Keep elevations, plans and schedules tied to the same model revision; do not invent facade geometry independently of the building model.
