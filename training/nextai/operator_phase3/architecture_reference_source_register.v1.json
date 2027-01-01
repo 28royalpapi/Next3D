@@ -185,12 +185,53 @@
       "admission_status": "CANDIDATE_REVIEW_REQUIRED",
       "training_allowed": false,
       "blockers": [
-        "Human visual review of each derived architecture floor view and confirmation that the view preserves the IFC geometry without misleading projection omissions.",
         "Verify source-coordinate and level alignment between the IFC entities and each derived floor-view image before building image-to-geometry records.",
         "Create and independently review one separate architecture action plan for each of AutoCAD, Revit, FreeCAD and BIMCraft; no four-host reference plans are currently approved.",
         "This is one building group only and cannot satisfy the 750-building-group training target.",
-        "Preserve the required BSI (2020) attribution, CC BY 4.0 licence link and change notices in every redistributed source-derived dataset or asset."
-      ]
+        "Preserve the required BSI (2020) attribution, CC BY 4.0 licence link and change notices in every redistributed source-derived dataset or asset.",
+        "Independent human review of the rendered views remains outstanding; this assistant preliminary visual inspection is not a human approval.",
+        "The current projections are too sparse for standalone construction-drawing/raster-to-vector supervision: they lack readable dimension annotations and clearly rendered conventional opening/stair symbols. A richer view renderer or genuine source-authored floor-plan sheets are required."
+      ],
+      "visual_review": {
+        "status": "ASSISTANT_PRELIMINARY_VISUAL_REVIEW_ONLY",
+        "reviewer_scope": "Image-level inspection of the generated PNG outputs; not independent human review or training approval.",
+        "source_view_workflow_run": 53118603012,
+        "source_view_artifact_id": 18392444145,
+        "source_audit_workflow_run": 53118603000,
+        "source_audit_artifact_id": 18393172911,
+        "views": [
+          {
+            "level": "Level 1",
+            "elevation_m": 0,
+            "png": "architecture-level-1.png",
+            "width_px": 2520,
+            "height_px": 1800,
+            "sha256": "a1c4de3aa76b1f89ccae1f6d43fdb942ec157c458b1e14e64588c3f802fa2622",
+            "segment_count": 856,
+            "geometry_success_count": 37,
+            "assigned_product_count": 103
+          },
+          {
+            "level": "Level 2",
+            "elevation_m": 3.1,
+            "png": "architecture-level-2.png",
+            "width_px": 2520,
+            "height_px": 1800,
+            "sha256": "5bed54be1e14b1716bcbf6eeb2887d8a7f700274b6a1ea49b9b76e978cf3c8b5",
+            "segment_count": 1316,
+            "geometry_success_count": 45,
+            "assigned_product_count": 103
+          }
+        ],
+        "findings": [
+          "Both projections show wall-line geometry and room labels; the Level 1 view includes living, kitchen, foyer, bathroom and stair labels, while Level 2 shows bedrooms, bathrooms, utility and hallways.",
+          "The projections are sparse model-derived views, not authored architectural sheets. No readable dimension strings or conventional dimension annotations are present.",
+          "Door/window objects are counted in the IFC, but their conventional 2D symbols and door-swing arcs are not clearly represented in these projections.",
+          "The stair geometry is not legible as a complete annotated dog-leg/half-turn stair drawing from the PNGs alone, despite two IfcStair/IfcStairFlight objects in the source model.",
+          "The PNGs visibly label themselves as model-derived review views and not construction drawings."
+        ],
+        "decision": "Keep as an IFC-derived geometry cross-check candidate. Do not use these two PNGs as standalone positive raster-to-vector training inputs or as proof of a dimensioned architectural drawing."
+      }
     }
   ],
   "status": "NO_SOURCE_CURRENTLY_ADMITTED_FOR_PRODUCTION_TRAINING"

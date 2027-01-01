@@ -362,6 +362,12 @@ class ArchitectureSourceRegisterTests(unittest.TestCase):
             candidate["source_files"][0]["source_file_sha256"],
             "b347a2c8aa8fff6db896a4417a9c50c22ac0ccd7c5cfc22b99b8d29336c606ed",
         )
+        self.assertEqual(
+            candidate["visual_review"]["status"],
+            "ASSISTANT_PRELIMINARY_VISUAL_REVIEW_ONLY",
+        )
+        self.assertFalse(candidate["training_allowed"])
+        self.assertTrue(any("too sparse" in item for item in candidate["blockers"]))
 
 
 class ArchitectureTrainerModeTests(unittest.TestCase):
