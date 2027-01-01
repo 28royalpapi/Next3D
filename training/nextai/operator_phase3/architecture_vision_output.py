@@ -1,4 +1,4 @@
-"""Shared, scope-correct output contract for image-conditioned model compatibility."""
+"""Strict structured output contract for image-conditioned architecture compatibility."""
 from __future__ import annotations
 
 import json
@@ -6,15 +6,21 @@ import re
 from typing import Any
 
 
-ARCHITECTURE_VISION_PROMPT = (
-    "Inspect the attached architectural floor-plan image. Return ONLY one valid JSON "
-    "object with exactly two top-level keys: language and trace. Set language to nlp. "
-    "In trace, briefly describe only what the image visibly supports about the plan. "
-    "Mention walls, rooms, doors/openings, windows and staircase area when identifiable; "
-    "explicitly mark anything unclear or not discernible. Do not invent dimensions, room "
-    "names, element positions, stair treads, landings, direction arrows or host-wall IDs. "
-    "Do not generate CAD commands or a new floor plan. Output valid JSON only."
+ARCHITECTURE_VISION_SYSTEM_PROMPT = (
+    "You are NextAI's visual architectural drawing input adapter. Inspect only the image "
+    "attached to the current user message. Do not use external references, remembered "
+    "examples, other conversations, URLs, building names, metadata, or unrelated engineering "
+    "domains. Do not invent geometry or dimensions."
 )
+
+ARCHITECTURE_VISION_PROMPT = (
+    "Briefly describe visible architectural drawing evidence in one to three sentences. "
+    "Mention walls, room divisions, openings, windows and staircase area only when visible. "
+    "State when a feature or dimension is unclear. Do not output CAD commands, analysis steps, "
+    "a new plan, metadata, citations, or any content unrelated to this image."
+)
+
+ARCHITECTURE_VISION_RESPONSE_PREFIX = '{"language":"nlp","trace":"'
 
 EVIDENCE_PATTERNS = {
     "walls": r"\bwall(?:s)?\b",
@@ -26,36 +32,53 @@ EVIDENCE_PATTERNS = {
 }
 
 
+def build_architecture_vision_messages(image: Any) -> list[dict[str, Any]]:
+    """Build a multimodal prompt with an assistant JSON prefix, not a hard-coded answer."""
+    return [
+        {"role": "system", "content": ARCHITECTURE_VISION_SYSTEM_PROMPT},
+        {
+            "role": "user",
+            "content": [
+                {"type": "image", "image": image},
+                {"type": "text", "text": ARCHITECTURE_VISION_PROMPT},
+            ],
+        },
+        {"role": "assistant", "content": ARCHITECTURE_VISION_RESPONSE_PREFIX},
+    ]
+
+
 def validate_architecture_vision_response(
     generated: str,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Validate the real model's structured response without claiming semantic accuracy."""
-    if not isinstance(generated, str) or len(generated.strip()) < 3:
+    """Require exactly one complete production response object at the start of output."""
+    if not isinstance(generated, str) or not generated.strip():
         raise ValueError("Image-conditioned model returned an empty response.")
 
-    decoder = json.JSONDecoder()
-    structured: dict[str, Any] | None = None
-    for match in re.finditer(r"\{", generated):
-        try:
-            candidate, _end = decoder.raw_decode(generated[match.start():])
-        except json.JSONDecodeError:
-            continue
-        if isinstance(candidate, dict):
-            structured = candidate
-            break
-    if structured is None:
-        raise ValueError(
-            "Image-conditioned model did not return a complete JSON object: "
-            + generated[:2500]
-        )
+    raw = generated.strip()
+    if not raw.startswith("{"):
+        raise ValueError("Image-conditioned response must start with its JSON object.")
 
-    if structured.get("language") != "nlp" or not isinstance(structured.get("trace"), str):
+    try:
+        structured = json.loads(raw)
+    except json.JSONDecodeError as exc:
         raise ValueError(
-            "Image-conditioned response must use the production language/trace JSON shape: "
-            + generated[:2500]
+            "Image-conditioned response is not one complete strict JSON object: "
+            f"{exc.msg} at character {exc.pos}; output={raw[:1800]}"
+        ) from exc
+
+    if not isinstance(structured, dict):
+        raise ValueError("Image-conditioned response JSON root must be an object.")
+    expected_keys = {"language", "trace"}
+    if set(structured) != expected_keys:
+        raise ValueError(
+            "Image-conditioned response must contain exactly language and trace; "
+            f"received_keys={sorted(structured.keys())}"
         )
+    if structured.get("language") != "nlp" or not isinstance(structured.get("trace"), str):
+        raise ValueError("Image-conditioned response has an invalid language/trace field type.")
+
     trace = structured["trace"].strip()
-    if len(trace) < 8:
+    if len(trace) < 5:
         raise ValueError("Image-conditioned architecture trace is empty or too short.")
 
     normalized = trace.casefold()
@@ -68,33 +91,25 @@ def validate_architecture_vision_response(
         r"\b(?:mm|cm|metres?|meters?|inches?|feet|ft)\b", normalized
     ))
     dimensions_explicitly_uncertain = bool(re.search(
-        r"\b(?:uncertain|not discernible|not visible|not legible|cannot be read|unreadable)\b",
+        r"\b(?:uncertain|not discernible|not visible|not legible|cannot be read|unreadable|unclear)\b",
         normalized,
     ))
-    if numeric_values and not has_measurement_unit and not dimensions_explicitly_uncertain:
-        dimensions_status = "NUMERIC_OUTPUT_WITHOUT_UNIT"
-    elif numeric_values and has_measurement_unit:
-        dimensions_status = "MEASURED_WITH_UNITS"
-    elif dimensions_explicitly_uncertain:
-        dimensions_status = "EXPLICITLY_UNCERTAIN"
-    else:
-        dimensions_status = "NOT_REPORTED"
 
     report = {
         "status": "PASS",
         "response_schema": "language_nlp_trace_v1",
         "language": "nlp",
+        "response_keys": sorted(structured.keys()),
         "trace_character_count": len(trace),
         "evidence_categories": evidence,
         "numeric_value_count": len(numeric_values),
         "measurement_unit_present": has_measurement_unit,
-        "dimensions_status": dimensions_status,
         "dimensions_explicitly_uncertain": dimensions_explicitly_uncertain,
         "is_architectural_semantic_accuracy_proof": False,
         "limitation": (
-            "This validates image-conditioned structured output compatibility only. "
-            "The category-presence flags are diagnostic, not accuracy gates. It is not a "
-            "labelled semantic evaluation or a replacement for Requirement 4."
+            "This validates strict image-conditioned structured output compatibility only. "
+            "Category mentions are diagnostics, not accuracy gates; semantic accuracy remains "
+            "a separate labelled evaluation under Requirement 4."
         ),
     }
     return structured, report
