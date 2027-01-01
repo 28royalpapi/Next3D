@@ -103,6 +103,14 @@ jobs:
               "saved_file_inventory_preserved": receipt["reload_and_image_inference"]["saved_file_inventory_preserved"],
           }, indent=2))
           PY
+      - name: Upload small INT4 diagnostic receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-qwen35-int4-diagnostic
+          path: qwen35-phase2-int4-package-receipt.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Upload INT4 package and exact size/hash receipt
         if: always()
         uses: actions/upload-artifact@v4
