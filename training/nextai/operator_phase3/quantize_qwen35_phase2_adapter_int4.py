@@ -234,16 +234,28 @@ def main() -> int:
             raise RuntimeError("Quantized image-conditioned model returned an empty response.")
         after_reload_files = directory_inventory(output_dir)
         after_reload_bytes = sum(item["bytes"] for item in after_reload_files)
+        saved_inventory = [
+            (item["path"], item["bytes"], item["sha256"]) for item in model_files
+        ]
+        reloaded_inventory = [
+            (item["path"], item["bytes"], item["sha256"]) for item in after_reload_files
+        ]
+        inventory_preserved = saved_inventory == reloaded_inventory
+        receipt["package"]["total_bytes_after_reload"] = after_reload_bytes
+        receipt["package"]["file_inventory_unchanged_after_reload"] = inventory_preserved
         receipt["reload_and_image_inference"] = {
             "status": "PASS",
             "generated_text": generated,
             "input_image_sha256": sha256_file(image_path),
             "input_image_dimensions_px": list(image.size),
             "package_bytes_after_reload": after_reload_bytes,
+            "saved_file_inventory_preserved": inventory_preserved,
         }
         receipt["status"] = (
             "PASS"
             if package_bytes <= MAX_PACKAGE_BYTES
+            and after_reload_bytes <= MAX_PACKAGE_BYTES
+            and inventory_preserved
             and receipt["quantization"]["status"] == "PASS"
             and receipt["reload_and_image_inference"]["status"] == "PASS"
             else "NOT_YET_PASSED"
@@ -276,7 +288,7 @@ def main() -> int:
         "reload_and_image_inference": receipt.get("reload_and_image_inference", {}).get("status"),
         "elapsed_seconds": receipt["elapsed_seconds"],
     }, indent=2))
-    return 0
+    return 0 if receipt["status"] == "PASS" else 1
 
 
 if __name__ == "__main__":
