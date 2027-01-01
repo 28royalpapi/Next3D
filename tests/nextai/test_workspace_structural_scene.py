@@ -66,6 +66,8 @@ class WorkspaceStructuralSceneTests(unittest.TestCase):
             self.assertIn(tool, self.mcp)
         self.assertIn("StructuralDesignContract.PrepareWorkspaceDrawingIntent(briefJson, candidateJson)", self.mcp)
         self.assertIn("WorkspaceStructuralSceneStore.Publish(drawingIntentJson)", self.mcp)
+        self.assertIn("Only when nextai.prepare_structural_drawing_intent returns workspace_structural_drawing_intent_prepared", self.mcp)
+        self.assertIn("Never invent missing beam/column placements", self.mcp)
         self.assertIn("WorkspaceStructuralSceneStore.Status()", self.mcp)
         self.assertIn("WorkspaceStructuralSceneStore.Clear()", self.mcp)
         self.assertIn("workspace_scene_published = false", self.mcp)
