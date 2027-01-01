@@ -75,6 +75,15 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
             1,
         )
 
+    def test_semantic_building_model_v2_runtime_validator_is_read_only_and_exposed(self):
+        self.assertIn('name = "nextai.validate_architectural_building_model_v2"', self.program)
+        self.assertIn('"nextai.validate_architectural_building_model_v2" => ArchitecturalBuildingModelV2Validator.Validate(', self.program)
+        self.assertIn("building_model_json", self.program)
+        self.assertIn('code_compliance_status = "NOT_ASSESSED"', self.program)
+        self.assertIn('native_execution_status = "NOT_EXECUTED"', self.program)
+        self.assertIn("mutation_permitted = false", self.program)
+        self.assertIn("ArchitecturalBuildingModelV2Validator", self.program)
+
     def test_semantic_building_model_v2_contract_is_read_only_and_separate_from_v1_compiler(self):
         self.assertIn('name = "nextai.architectural_building_model_v2_contract"', self.program)
         self.assertIn('"nextai.architectural_building_model_v2_contract" => LoadArchitecturalBuildingModelV2Schema()', self.program)
