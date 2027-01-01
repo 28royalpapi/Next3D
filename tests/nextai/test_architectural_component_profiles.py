@@ -31,7 +31,8 @@ class ArchitecturalComponentProfileTests(unittest.TestCase):
         types={item["component_type"] for item in self.catalogue["profiles"]}
         self.assertEqual(types,{
             "wall_assembly","door","window","stair",
-            "floor_build_up","roof","facade_system","ceiling_system"
+            "floor_build_up","roof","facade_system","ceiling_system",
+            "furniture","kitchen_fixture","sanitary_fixture","laundry_fixture"
         })
         for category in types:
             self.assertTrue(any(item["component_type"]==category for item in self.catalogue["profiles"]))
