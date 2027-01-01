@@ -958,6 +958,25 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $suggestedProgramCall
 
+          # Reject impossible room-area bounds, missing adjacency targets and
+          # direct adjacency that violates a room profile's separation guidance.
+          $constraintProgram = @{
+            schema_version = "nextai.architectural-space-program-request.v1"
+            project_id = "runtime-smoke-project"
+            building_id = "runtime-smoke-building"
+            level_id = "ground"
+            building_use = "residential"
+            rooms = @(
+              @{ id = "master"; name = "Master Bedroom"; profile_id = "master_bedroom"; target_area_m2 = 24.0; min_area_m2 = 25.0; max_area_m2 = 30.0; adjacent_to = @("kitchen", "missing-room") },
+              @{ id = "kitchen"; name = "Kitchen"; profile_id = "kitchen"; target_area_m2 = 14.0 }
+            )
+          } | ConvertTo-Json -Depth 20 -Compress
+          $constraintProgramCall = @{
+            jsonrpc = "2.0"; id = 50; method = "tools/call"
+            params = @{ name = "nextai.resolve_architectural_space_program"; arguments = @{ request_json = $constraintProgram } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $constraintProgramCall
+
           # Resolve a wall-assembly profile and the dog-leg stair profile through
           # the actual MCP runtime. These are Next3D component semantics, not
           # external CAD/BIM commands.
@@ -976,7 +995,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 49) { throw "MCP stdio returned $($responses.Count) responses; expected 49 (notification has no response)." }
+          if ($responses.Count -ne 50) { throw "MCP stdio returned $($responses.Count) responses; expected 50 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1139,6 +1158,17 @@ jobs:
           Write-Host "NEXT3D_MASTER_BEDROOM_PROFILE_LOOKUP=PASS"
           Write-Host "NEXT3D_ARCHITECTURAL_SPACE_PROGRAM_EXPLICIT_AREAS=PASS"
           Write-Host "NEXT3D_ARCHITECTURAL_SPACE_PROGRAM_SUGGESTION_CONFIRMATION=PASS"
+          $constraintResponse = $responses | Where-Object { $_.id -eq 50 } | Select-Object -First 1
+          $constraints = $constraintResponse.result.structuredContent
+          if ($null -eq $constraintResponse -or
+              $constraints.status -ne "REQUIRES_USER_CONFIRMATION" -or
+              $constraints.solver_may_proceed -ne $false -or
+              $constraints.unresolved_items.Count -lt 3 -or
+              @($constraints.requested_relationship_checks | Where-Object { $_.status -eq "UNRESOLVED_TARGET" }).Count -ne 1) {
+            throw ("Architectural room constraints or adjacency governance failed: " +
+              ($constraints | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_ARCHITECTURAL_SPACE_PROGRAM_AREA_AND_ADJACENCY_GATES=PASS"
           $dogLegResponse = $responses | Where-Object { $_.id -eq 48 } | Select-Object -First 1
           $dogLeg = $dogLegResponse.result.structuredContent.component_profile
           if ($null -eq $dogLegResponse -or
