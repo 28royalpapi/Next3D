@@ -1,0 +1,179 @@
+name: NextAI immutable 750-building architecture corpus release
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - "training/nextai/operator_phase3/acquire_msd_architecture_750.py"
+      - "training/nextai/operator_phase3/render_architectural_drawings.py"
+      - "training/nextai/operator_phase3/build_architecture_semantic_masks.py"
+      - "training/nextai/operator_phase3/package_architecture_corpus_release.py"
+      - ".github/workflows/nextai-architecture-corpus-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-architecture-corpus-release-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Acquire, package and clean-verify the immutable corpus
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out pinned NextAI source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned source and geometry dependencies
+        run: |
+          python -m pip install --disable-pip-version-check \
+            pyarrow==23.0.1 Pillow==12.1.0 shapely==2.1.2 numpy==2.4.1
+
+      - name: Acquire 750 unique building groups and source rasters
+        run: |
+          python training/nextai/operator_phase3/acquire_msd_architecture_750.py \
+            --work-dir msd-source \
+            --output-dir artifacts/nextai-msd-architecture-750
+
+      - name: Verify source manifest, building split and all retained raster hashes
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("artifacts/nextai-msd-architecture-750")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          assert manifest["status"] == "PASS"
+          assert manifest["building_group_count"] == 750
+          assert manifest["split_counts"] == {"train": 600, "validation": 75, "test": 75}
+          assert manifest["plan_record_count"] == {"train": 1234, "validation": 149, "test": 142}
+          for relative, expected in manifest["image_sha256"].items():
+              path = root / relative
+              assert path.is_file(), relative
+              assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, relative
+          records = root / "records.jsonl"
+          assert hashlib.sha256(records.read_bytes()).hexdigest() == manifest["record_sha256"]
+          assert len(manifest["source_bundle"]["source_files"]) == 6
+          for relative, metadata in manifest["source_bundle"]["source_files"].items():
+              source = Path(relative)
+              assert source.is_file(), relative
+              assert source.stat().st_size == metadata["bytes"], relative
+              assert hashlib.sha256(source.read_bytes()).hexdigest() == metadata["sha256"], relative
+          print(json.dumps({
+              "status": "PASS",
+              "building_groups": manifest["building_group_count"],
+              "split_counts": manifest["split_counts"],
+              "plan_record_counts": manifest["plan_record_count"],
+              "source_raster_hashes": len(manifest["image_sha256"]),
+              "source_parquet_shards": len(manifest["source_bundle"]["source_files"]),
+          }, indent=2))
+          PY
+
+      - name: Render independent monochrome CAD-style drawing inputs
+        run: |
+          python training/nextai/operator_phase3/render_architectural_drawings.py \
+            --dataset-root artifacts/nextai-msd-architecture-750 \
+            --output-root artifacts/nextai-msd-architectural-drawings
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("artifacts/nextai-msd-architectural-drawings")
+          manifest = json.loads((root / "architectural_drawing_manifest.json").read_text(encoding="utf-8"))
+          assert manifest["status"] == "PASS"
+          assert manifest["plan_image_count"] == 1525
+          assert manifest["building_groups_by_split"] == {"train": 600, "validation": 75, "test": 75}
+          assert manifest["semantic_room_output_used_as_input"] is False
+          assert manifest["structural_input_used_as_input"] is False
+          assert manifest["room_type_labels_printed_in_model_input"] is False
+          assert manifest["stair_flight_geometry_rendered"] is False
+          for item in manifest["rendered_images"]:
+              path = root / item["path"]
+              assert path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"]
+          print(json.dumps({"status":"PASS","rendered_plans":len(manifest["rendered_images"]),"raster_provenance":"geometry_rendered_reference_not_original_authored_scan"},indent=2))
+          PY
+
+      - name: Build six-class geometry-derived masks paired to each drawing
+        run: |
+          python training/nextai/operator_phase3/build_architecture_semantic_masks.py \
+            --dataset-root artifacts/nextai-msd-architecture-750 \
+            --drawing-root artifacts/nextai-msd-architectural-drawings \
+            --output-root artifacts/nextai-msd-architecture-semantic-masks
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("artifacts/nextai-msd-architecture-semantic-masks")
+          manifest = json.loads((root / "semantic_masks" / "manifest.json").read_text(encoding="utf-8"))
+          drawing_root = Path("artifacts/nextai-msd-architectural-drawings")
+          assert manifest["status"] == "PASS" and manifest["plan_masks"] == 1525
+          assert manifest["class_order"] == ["wall","room","door","window","staircase_area","balcony"]
+          assert manifest["building_groups_by_split"] == {"train": 600, "validation": 75, "test": 75}
+          for item in manifest["masks"]:
+              mask = root / item["mask_path"]
+              drawing = drawing_root / item["source_image_path"]
+              assert mask.is_file() and hashlib.sha256(mask.read_bytes()).hexdigest() == item["mask_sha256"]
+              assert drawing.is_file() and hashlib.sha256(drawing.read_bytes()).hexdigest() == item["source_image_sha256"]
+              assert item["source_image_path"].endswith("_architectural_drawing.png")
+          print(json.dumps({"status":"PASS","semantic_masks":manifest["plan_masks"],"classes":manifest["class_order"]},indent=2))
+          PY
+
+      - name: Build complete immutable package and clean-extraction verification receipt
+        run: |
+          python -m py_compile training/nextai/operator_phase3/package_architecture_corpus_release.py
+          python training/nextai/operator_phase3/package_architecture_corpus_release.py \
+            --dataset-root artifacts/nextai-msd-architecture-750 \
+            --source-root msd-source \
+            --drawing-root artifacts/nextai-msd-architectural-drawings \
+            --mask-root artifacts/nextai-msd-architecture-semantic-masks \
+            --output artifacts/nextai-msd-architecture-750-complete.zip \
+            --receipt artifacts/nextai-msd-architecture-750-release-receipt.json
+          python - <<'PY'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          package = Path("artifacts/nextai-msd-architecture-750-complete.zip")
+          receipt = json.loads(Path("artifacts/nextai-msd-architecture-750-release-receipt.json").read_text())
+          assert receipt["status"] == "PASS"
+          assert receipt["unique_building_groups"] == 750
+          assert receipt["groups_by_split"] == {"train":600,"validation":75,"test":75}
+          assert receipt["rendered_plan_inputs"] == 1525
+          assert receipt["six_class_masks"] == 1525
+          assert receipt["clean_extraction_structural_revalidation"] == "PASS"
+          assert receipt["all_packaged_file_sha256_checks"] == "PASS"
+          assert hashlib.sha256(package.read_bytes()).hexdigest() == receipt["package_sha256"]
+          with zipfile.ZipFile(package) as archive:
+              assert archive.testzip() is None
+              assert "README.md" in archive.namelist()
+              assert "release_manifest.json" in archive.namelist()
+          print(json.dumps({"status":"PASS","package":str(package),"bytes":package.stat().st_size,"sha256":receipt["package_sha256"],"clean_extraction":"PASS"},indent=2))
+          PY
+
+      - name: Upload complete corpus release
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-msd-architecture-750-complete-release
+          path: |
+            artifacts/nextai-msd-architecture-750-complete.zip
+            artifacts/nextai-msd-architecture-750-release-receipt.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload source and intermediate audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-msd-architecture-750-release-audit
+          path: |
+            artifacts/nextai-msd-architecture-750/manifest.json
+            artifacts/nextai-msd-architecture-750/ATTRIBUTION.txt
+            artifacts/nextai-msd-architectural-drawings/architectural_drawing_manifest.json
+            artifacts/nextai-msd-architecture-semantic-masks/semantic_masks/manifest.json
+          if-no-files-found: warn
+          retention-days: 30
