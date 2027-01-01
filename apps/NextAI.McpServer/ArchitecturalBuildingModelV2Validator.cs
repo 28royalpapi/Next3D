@@ -788,33 +788,54 @@ internal static class ArchitecturalBuildingModelV2Validator
     private static double PathLength(List<P2> path) =>
         path.Zip(path.Skip(1), (a, b) => Distance(a, b)).Sum();
 
+    private static IEnumerable<(int I, int J, P2 A, P2 B, P2 C, P2 D)> CandidateSegmentPairs(
+        List<P2> a, List<P2> b, double tolerance)
+    {
+        var indexedB = Enumerable.Range(0, b.Count - 1)
+            .Select(j =>
+            {
+                P2 c = b[j], d = b[j + 1];
+                return (MinX: Math.Min(c.X, d.X), MaxX: Math.Max(c.X, d.X),
+                    MinY: Math.Min(c.Y, d.Y), MaxY: Math.Max(c.Y, d.Y),
+                    J: j, C: c, D: d);
+            })
+            .OrderBy(item => item.MinX)
+            .ToArray();
+        foreach (int i in Enumerable.Range(0, a.Count - 1))
+        {
+            P2 p = a[i], q = a[i + 1];
+            double minX = Math.Min(p.X, q.X), maxX = Math.Max(p.X, q.X);
+            double minY = Math.Min(p.Y, q.Y), maxY = Math.Max(p.Y, q.Y);
+            foreach (var item in indexedB)
+            {
+                if (item.MinX > maxX + tolerance) break;
+                if (item.MaxX < minX - tolerance ||
+                    item.MaxY < minY - tolerance ||
+                    item.MinY > maxY + tolerance) continue;
+                yield return (i, item.J, p, q, item.C, item.D);
+            }
+        }
+    }
+
     private static bool SelfIntersects(List<P2> ring, double tolerance)
     {
-        for (int i = 0; i < ring.Count - 1; i++)
-        for (int j = i + 1; j < ring.Count - 1; j++)
+        foreach (var pair in CandidateSegmentPairs(ring, ring, tolerance))
         {
-            if (j == i + 1 || (i == 0 && j == ring.Count - 2)) continue;
-            if (SegmentsIntersect(ring[i], ring[i + 1], ring[j], ring[j + 1], tolerance))
+            if (pair.J <= pair.I || pair.J == pair.I + 1 ||
+                (pair.I == 0 && pair.J == ring.Count - 2)) continue;
+            if (SegmentsIntersect(pair.A, pair.B, pair.C, pair.D, tolerance))
                 return true;
         }
         return false;
     }
 
-    private static bool RingsIntersect(List<P2> a, List<P2> b, double tolerance)
-    {
-        for (int i = 0; i < a.Count - 1; i++)
-        for (int j = 0; j < b.Count - 1; j++)
-            if (SegmentsIntersect(a[i], a[i + 1], b[j], b[j + 1], tolerance)) return true;
-        return false;
-    }
+    private static bool RingsIntersect(List<P2> a, List<P2> b, double tolerance) =>
+        CandidateSegmentPairs(a, b, tolerance)
+            .Any(pair => SegmentsIntersect(pair.A, pair.B, pair.C, pair.D, tolerance));
 
-    private static bool RingsProperlyCross(List<P2> a, List<P2> b, double tolerance)
-    {
-        for (int i = 0; i < a.Count - 1; i++)
-        for (int j = 0; j < b.Count - 1; j++)
-            if (ProperSegmentsCross(a[i], a[i + 1], b[j], b[j + 1], tolerance)) return true;
-        return false;
-    }
+    private static bool RingsProperlyCross(List<P2> a, List<P2> b, double tolerance) =>
+        CandidateSegmentPairs(a, b, tolerance)
+            .Any(pair => ProperSegmentsCross(pair.A, pair.B, pair.C, pair.D, tolerance));
 
     private static bool SegmentsIntersect(P2 a, P2 b, P2 c, P2 d, double tolerance)
     {
@@ -923,6 +944,13 @@ internal static class ArchitecturalBuildingModelV2Validator
         Require(m.Length == 16 && Math.Abs(m[12]) <= 1e-8 && Math.Abs(m[13]) <= 1e-8 &&
                 Math.Abs(m[14]) <= 1e-8 && Math.Abs(m[15] - 1) <= 1e-8,
             $"{label} must be a 4x4 affine homogeneous transform.");
+        // v2 plan-space rings are 2D. Until tilted/sloped plane geometry has
+        // a full 3D surface contract, reject tilt rather than project it into
+        // XY and silently report a distorted area.
+        Require(Math.Abs(m[2]) <= 1e-8 && Math.Abs(m[6]) <= 1e-8 &&
+                Math.Abs(m[8]) <= 1e-8 && Math.Abs(m[9]) <= 1e-8 &&
+                Math.Abs(m[10] - 1.0) <= 1e-8,
+            $"{label} must preserve horizontal plan planes; tilted frames require a future 3D surface contract.");
         var columns = new[]
         {
             new[] { m[0], m[4], m[8] },
