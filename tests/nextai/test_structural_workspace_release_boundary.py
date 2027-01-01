@@ -68,6 +68,8 @@ class StructuralWorkspaceReleaseBoundaryTests(unittest.TestCase):
         self.assertIn("MethodCheckResolvesToPack", self.contract)
         self.assertIn("structural_drawing_intent_permitted = errors.Count == 0", self.contract)
         self.assertIn("method_library = MethodLibrarySummary()", self.contract)
+        self.assertIn("unspecified_project_numerical_design_permitted = false", self.contract)
+        self.assertIn("requires_exact_project_code_profile_standard_edition_national_annex_id_and_edition_member_family_and_pack_sha256_lookup", self.contract)
         self.assertEqual(self.method_library["method_packs"], [])
         self.assertIn("no admitted verified normative method pack", self.contract.lower())
 

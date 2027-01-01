@@ -184,8 +184,9 @@ internal static class StructuralDesignContract
             status = registry.Status,
             error = registry.Error,
             verified_method_pack_count = registry.VerifiedPacks.Length,
-            numeric_structural_design_permitted = registry.VerifiedPacks.Length > 0,
-            method_pack_selection_requires_exact_profile_edition_family_and_hash = true,
+            numerical_design_permission = "requires_exact_project_code_profile_standard_edition_national_annex_id_and_edition_member_family_and_pack_sha256_lookup",
+            unspecified_project_numerical_design_permitted = false,
+            method_pack_selection_requires_exact_profile_title_edition_national_annex_family_and_hash = true,
             verified_method_packs = registry.VerifiedPacks.Select(pack => new
             {
                 method_pack_id = Text(pack, "method_pack_id"),
