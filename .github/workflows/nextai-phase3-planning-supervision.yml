@@ -35,6 +35,10 @@ on:
       - "tests/universal-host/test_host_handoff.py"
       - "adapters/universal-host/floorplan_contract.py"
       - "adapters/universal-host/area_aware_floorplan_solver.py"
+      - "adapters/universal-host/design_intake.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
+      - "tests/nextai/test_design_intake.py"
+      - "tests/nextai/test_phase3_written_brief_to_plan_cases.py"
       - ".github/workflows/nextai-phase3-planning-supervision.yml"
   push:
     branches:
@@ -68,6 +72,10 @@ on:
       - "tests/universal-host/test_host_handoff.py"
       - "adapters/universal-host/floorplan_contract.py"
       - "adapters/universal-host/area_aware_floorplan_solver.py"
+      - "adapters/universal-host/design_intake.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
+      - "tests/nextai/test_design_intake.py"
+      - "tests/nextai/test_phase3_written_brief_to_plan_cases.py"
       - ".github/workflows/nextai-phase3-planning-supervision.yml"
   workflow_dispatch:
 
@@ -110,6 +118,8 @@ jobs:
             training/nextai/operator_phase3/extract_amatect_plans.py \
             training/nextai/operator_phase3/interpret_architecture_topology.py \
             training/nextai/operator_phase3/evaluate_written_brief_clarifications.py \
+            training/nextai/operator_phase3/evaluate_written_brief_to_plan.py \
+            adapters/universal-host/design_intake.py \
             training/nextai/operator_phase3/evaluate_architecture_topology_heldout.py \
             training/nextai/operator_phase3/validate_structural_method_pack.py
       - name: Recompute byte-level hashes of approved reference PNGs
@@ -215,6 +225,14 @@ jobs:
           python -m unittest discover \
             -s tests/nextai \
             -p "test_area_aware_floorplan_solver.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_design_intake.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_written_brief_to_plan_cases.py" \
             -v
           python -m unittest discover \
             -s tests/universal-host \
