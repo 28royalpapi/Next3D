@@ -1626,3 +1626,38 @@ Checkpoint before this fix: d3e08b8459ed1f5c7cfd1b35baf0c68938934529 on nextai-p
 - Kaggle's published staff guidance says the weekly GPU quota resets Saturday 00:00 UTC (01:00 WAT). Actual account quota/reset countdown must still be read from the signed-in Kaggle account page; this repository cannot infer the account's remaining hours from a CI authentication result.
 
 This checkpoint records the cause and the implementation change; rerun the affected workflow and verify its exact-head result before marking the VTT archive index green. No Kaggle training was submitted.
+
+
+## 2027-01-01 — standalone workspace structural concept path
+
+### Product boundary
+
+- Next3D is the product; NextAI is its conversational operator. The black standalone workspace is the primary drawing/model surface and does not require AutoCAD, Revit, FreeCAD or BIMCraft to be open.
+- AutoCAD, Revit, FreeCAD and BIMCraft remain architecture-only native integrations. Hidden typed host tools continue to require the existing approval/receipt/readback flow. Do not delete these adapters or expose host toolbars in the standalone workspace.
+- Structural member/rebar actions must not be queued to any of the four native hosts. Structural geometry is stored and rendered in the standalone workspace only.
+
+### Workspace structural scene
+
+- Local scene path: `%LOCALAPPDATA%\NextAI\handoff\workspace\structural-scene.json`. The store uses an atomic local write and a SHA-256 envelope; readback checks the inner scene hash and receipt scene ID/time.
+- MCP scene tools: `nextai.workspace_structural_scene_status`, `nextai.publish_workspace_structural_scene`, and `nextai.clear_workspace_structural_scene`. Calculation-candidate publication re-runs the existing source/document/code-basis and candidate validator; it cannot bypass the verified-method-pack gate.
+- Blank-project conceptual tools: `nextai.prepare_workspace_structural_project` validates the user brief and returns the exact `project_json_sha256`; `nextai.publish_workspace_structural_concept` requires the same raw brief and an external candidate echoing that hash and selected provider/model IDs.
+- Project brief requires millimetre units, a simple footprint polygon, 1–100 strictly increasing explicit floor/roof elevations, jurisdiction/code/edition, structural system, selected external provider/model and explicit data-sharing consent.
+- Concept candidate currently supports beams/columns (explicit 3D centreline plus rectangular section) and slabs (explicit horizontal polygon and thickness). The scene store validates type/level identity, finite coordinates, section dimensions, column level-to-level continuity, beam/slab placement and footprint containment; it builds wireframe geometry only.
+- Conceptual scene flags are fixed to `conceptual_only=true`, `calculation_verified=false`, `engineering_design_approved=false`, `issue_for_construction=false`, `native_host_execution_available=false`, and `native_mutation_permitted=false`. No loads, capacities, stability, deflection, punching shear, rebar design or code compliance are calculated by this route.
+- Geometry budgets: up to 5,000 members; 20,000 reinforcement paths; 4,096 vertices/bar; 200,000 total reinforcement vertices; 200,000 conceptual wireframe vertices; and 400,000 conceptual wireframe edges. Scene file cap is 16 MiB. Conceptual mesh edges are checked against the source project footprint at publish and readback. The desktop polls the selected viewport using its existing two-second refresh timer.
+
+### Structural calculation gate
+
+The structural normative method library still has zero admitted verified method packs. Do not claim BS 8110/Eurocode numerical verification or issue construction drawings from incomplete method packs. Independent benchmark traces, exact code editions/National Annexes and an admitted method registry remain required. Concept geometry is a separate draft path; it must never be promoted to verified calculation output by labeling.
+
+### Architecture acceptance
+
+The recent Windows/native connector workflow has previously passed desktop/MCP build, MCP stdio discovery, AutoCAD 2027 build, Revit 2021–2027 builds, typed handoff and FreeCAD syntax/contract checks. These are build/contract results only. Installed-host GUI operations, select/create/edit, undo, save, close/reopen remain outstanding before claiming native architectural acceptance across all versions.
+
+### Phase 3 training and Kaggle
+
+Keep the approved training configuration at 6,000 additional updates / 22,000 cumulative and the 2,400/298/298 split. The latest confirmed no-submit Kaggle preflight receipt is blocked because the private Phase 3 dataset is not visible to Kaggle; repository audit also found no assembled Phase 3 JSONL/Parquet/archive splits and the assembly runbook lists incomplete reviewed source bundles. Do not submit a kernel, download data or start GPU training until the correct reviewed corpus, manifests, source hashes and split isolation pass. Do not weaken the gate or fabricate training records.
+
+### Verification note
+
+After the latest scene-store and project-brief updates, re-run the exact-branch Windows/MCP connector workflow and inspect its job logs. A workflow marked green may still contain a blocked Kaggle preflight receipt; inspect the artifact contents and training permission fields separately. Preserve the draft status of PR #25; do not merge or mark ready without user direction.
