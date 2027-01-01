@@ -226,19 +226,21 @@ class ArchitecturalContractTests(unittest.TestCase):
         self.assertEqual(partitions[0]["start_mm"], [4000.0, 0.0])
         self.assertEqual(partitions[0]["end_mm"], [4000.0, 6000.0])
 
-    def test_opening_forces_its_host_wall_even_without_explicit_wall_sides(self):
+    def test_internal_door_forces_its_shared_host_wall_when_otherwise_open(self):
         spec = plan([
-            room("private", "Private Room", 1000, 1000, 3000, 3000),
+            room("private", "Private Room", 0, 0, 4000, 6000, wall_sides=[]),
+            room("lobby", "Lobby", 4000, 0, 4000, 6000, wall_sides=[]),
         ])
         spec["openings"] = [{
             "id": "door-1", "kind": "door", "preset": "Simple door",
             "room_id": "private", "wall": "east", "offset_mm": 500,
             "width_mm": 900, "height_mm": 2100, "sill_height_mm": 0,
+            "destination_room_id": "lobby", "placement_context": "internal_door",
         }]
         partitions = [item for item in wall_segments(spec) if item["kind"] == "partition"]
         self.assertEqual(len(partitions), 1)
-        self.assertEqual(partitions[0]["start_mm"], [4000.0, 1000.0])
-        self.assertEqual(partitions[0]["end_mm"], [4000.0, 4000.0])
+        self.assertEqual(partitions[0]["start_mm"], [4000.0, 0.0])
+        self.assertEqual(partitions[0]["end_mm"], [4000.0, 6000.0])
 
     def test_invalid_wall_side_is_rejected(self):
         spec = plan([room("living", "Living Room", 0, 0, 4000, 3000, wall_sides=["diagonal"])])
