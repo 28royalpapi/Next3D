@@ -131,6 +131,8 @@ internal static class Program
                 serverInfo = new { name = ServerName, version = ServerVersion },
                 instructions =
                     "NextAI is a local-first Windows CAD/BIM operator. Use exact live host tools only. " +
+                    "For every architectural task, retrieve nextai.get_architectural_governance, the applicable nextai.get_architectural_rulebook modules, and nextai.get_building_typology for the building use. Then inspect nextai.native_capability_catalog and nextai.list_native_tools for the active host. Use only the exact live, fresh, schema-hash-verified tools supplied in MCP tools/list; never invent or substitute host commands. The live host dispatcher is authoritative; static catalogues and toolbar observations are not callable permissions. " +
+                    "Follow mandatory architectural rules as non-compensatory gates. Keep unknowns unresolved, ask for missing safety-critical inputs, and do not claim compliance from a model response or geometry preview. Use the shared building model and the host's real floor-plan/edit/stair/geometry tools; do not reduce irregular or complex designs to rectangular templates. " +
                     "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
                     "When FreeCAD is connected, call nextai.get_native_view_snapshot to inspect the actual current viewport before and after geometry work; compare the image with measured dimensions and verified native receipts before proposing corrections. " +
                     "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview, resolve its warnings and all assumed/unknown dimensions with the user, then build a complete nextai.building-model-intent.v1 and call nextai.inspect_building_execution_plan before nextai.request_building_model. " +
@@ -639,6 +641,52 @@ internal static class Program
             },
             new
             {
+                name = "nextai.get_architectural_governance",
+                title = "Get the installed Next3D architectural governance framework",
+                description =
+                    "Return the model-independent architectural governance framework, 24 rulebook modules, initial building typology IDs and draft-invariant lifecycle. This is installed Next3D system guidance, not model weights. Always retrieve it before architectural generation or editing. It does not grant native mutation authority or certify code compliance.",
+                inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.get_architectural_rulebook",
+                title = "Get one governed architectural rulebook module",
+                description =
+                    "Return the selected AR-01..AR-24 module, its repository implementation status and the currently registered core invariants for that module. Optionally bind the lookup to a building typology. Draft or partial rules are not active compliance rules; missing active requirements remain unresolved.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        rulebook_id = new { type = "string", pattern = "^AR-[0-9]{2}$" },
+                        building_type_id = new { type = "string", minLength = 1, maxLength = 80 }
+                    },
+                    required = new[] { "rulebook_id" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.get_building_typology",
+                title = "Get a specialist building-type and occupancy entry",
+                description =
+                    "Return one building-type catalogue entry and its associated architectural rulebook modules. Initial catalogue entries are not complete specialist packs; unresolved code, occupancy, fire, accessibility and operational requirements must not be assumed satisfied.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        building_type_id = new { type = "string", minLength = 1, maxLength = 80 }
+                    },
+                    required = new[] { "building_type_id" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.get_engineering_playbook",
                 title = "Get the shared Next3D engineering playbook",
                 description =
@@ -939,6 +987,11 @@ internal static class Program
             "nextai.recent_native_receipts" => RecentNativeReceipts(
                 RequiredHost(arguments),
                 GetInt(arguments, "limit", 10)),
+            "nextai.get_architectural_governance" => ArchitecturalGovernanceCatalog.GetGovernance(),
+            "nextai.get_architectural_rulebook" => ArchitecturalGovernanceCatalog.GetRulebook(
+                GetRequiredString(arguments, "rulebook_id"), GetString(arguments, "building_type_id")),
+            "nextai.get_building_typology" => ArchitecturalGovernanceCatalog.GetBuildingTypology(
+                GetRequiredString(arguments, "building_type_id")),
             "nextai.get_engineering_playbook" => EngineeringPlaybookCatalog.Get(GetRequiredString(arguments, "discipline")),
             "nextai.structural_workflow_contract" => StructuralDesignContract.WorkflowContract(),
             "nextai.get_structural_member_design_route" => EngineeringPlaybookCatalog.GetStructuralMemberDesignRoute(
