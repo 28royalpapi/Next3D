@@ -17,6 +17,7 @@ import zipfile
 
 import pyarrow.parquet as pq
 from PIL import Image
+from shapely import wkt as shapely_wkt
 
 DATASET_ID = "philippds/modified-swiss-dwellings-enriched"
 DATASET_REVISION = "fcf10091b7f8133a984cd5eb7778d48579f87673"
@@ -172,6 +173,117 @@ def validate_image(data: bytes, expected_format: str, context: str) -> tuple[int
         return image.width, image.height
 
 
+def normalize_architectural_entities(entities: list[dict]) -> dict:
+    """Convert source entity labels and WKT into explicit geometry semantics.
+
+    No door-to-wall relationship is fabricated: the source table does not
+    identify the exact host wall for each opening. Staircase rows remain
+    staircase-area boundaries; the dataset does not supply flight/landing
+    construction geometry.
+    """
+    result = {
+        "coordinate_units": "m",
+        "walls": [],
+        "rooms": [],
+        "openings": [],
+        "stair_areas": [],
+        "voids_and_shafts": [],
+        "unclassified": [],
+        "source_relationship_limitations": [],
+    }
+    counts = {key: 0 for key in (
+        "walls", "rooms", "doors", "windows", "other_openings",
+        "stair_areas", "voids_and_shafts", "unclassified"
+    )}
+    for entity in entities:
+        kind = str(entity.get("entity_type", "")).lower()
+        subtype = str(entity.get("entity_subtype", "")).upper()
+        raw_wkt = str(entity.get("geom", ""))
+        if not raw_wkt:
+            raise RuntimeError("A source geometry entity has an empty WKT geometry.")
+        geometry = shapely_wkt.loads(raw_wkt)
+        if geometry.is_empty or not geometry.is_valid:
+            raise RuntimeError(
+                f"Invalid source geometry for {kind}/{subtype} (id={entity.get('id')})."
+            )
+        if geometry.geom_type not in {
+            "Polygon", "MultiPolygon", "LineString", "MultiLineString"
+        }:
+            raise RuntimeError(
+                f"Unsupported source geometry type {geometry.geom_type} for {kind}/{subtype}."
+            )
+        measure = float(geometry.area if "Polygon" in geometry.geom_type else geometry.length)
+        if not measure > 0:
+            raise RuntimeError(f"Zero-measure geometry for {kind}/{subtype}.")
+        coordinates = json.loads(json.dumps(geometry.__geo_interface__))
+        normalized = {
+            "source_entity_id": int(entity.get("id", 0)),
+            "source_entity_type": kind,
+            "source_entity_subtype": subtype,
+            "source_floor_id": int(entity.get("floor_id", 0)),
+            "source_elevation_m": float(entity.get("elevation") or 0.0),
+            "source_height_m": float(entity.get("height") or 0.0),
+            "source_geometry_type": geometry.geom_type,
+            "source_geometry_measure_m2_or_m": measure,
+            "geometry": coordinates,
+            "source_wkt": raw_wkt,
+        }
+        if kind == "separator" and subtype == "WALL":
+            result["walls"].append(normalized)
+            counts["walls"] += 1
+        elif kind == "opening" and subtype in {"DOOR", "ENTRANCE_DOOR"}:
+            normalized.update({
+                "semantic_class": "door" if subtype == "DOOR" else "entrance_door",
+                "host_wall_id": None,
+                "host_wall_status": "not_explicitly_provided_by_source",
+            })
+            result["openings"].append(normalized)
+            counts["doors"] += 1
+        elif kind == "opening" and subtype == "WINDOW":
+            normalized.update({
+                "semantic_class": "window",
+                "host_wall_id": None,
+                "host_wall_status": "not_explicitly_provided_by_source",
+            })
+            result["openings"].append(normalized)
+            counts["windows"] += 1
+        elif kind == "opening":
+            normalized["semantic_class"] = "other_opening"
+            result["openings"].append(normalized)
+            counts["other_openings"] += 1
+        elif kind == "area" and subtype == "STAIRCASE":
+            normalized.update({
+                "semantic_class": "staircase_area",
+                "stair_flight_geometry_available": False,
+                "landing_geometry_available": False,
+            })
+            result["stair_areas"].append(normalized)
+            counts["stair_areas"] += 1
+        elif kind == "area" and subtype in {"VOID", "SHAFT"}:
+            normalized["semantic_class"] = subtype.lower()
+            result["voids_and_shafts"].append(normalized)
+            counts["voids_and_shafts"] += 1
+        elif kind == "area":
+            normalized["semantic_class"] = "room_or_usable_area"
+            normalized["room_label"] = str(entity.get("roomtype") or subtype.lower())
+            result["rooms"].append(normalized)
+            counts["rooms"] += 1
+        else:
+            result["unclassified"].append(normalized)
+            counts["unclassified"] += 1
+    if not result["walls"] or not result["rooms"] or not result["openings"]:
+        raise RuntimeError(f"Architectural semantic categories are incomplete: {counts}")
+    if counts["stair_areas"] == 0:
+        raise RuntimeError("No staircase area was found in this selected plan.")
+    result["source_relationship_limitations"] = [
+        "Opening-to-host-wall identifiers are not explicitly included in this source table.",
+        "Staircase labels describe an area boundary only; flight, riser, landing and handrail geometry are not established.",
+        "The normalized geometry preserves source coordinates in metres; no drawing scale or pixel transform is inferred here.",
+    ]
+    result["validated_entity_counts"] = counts
+    return result
+
+
 def write_json(path: Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -312,9 +424,11 @@ def build_package(
                         for label, pair in REQUIRED_LABELS.items():
                             if (kind, subtype) == pair:
                                 label_totals[label] += 1
+                    semantic_geometry = normalize_architectural_entities(geometries)
                     plan_data = {
                         "plan_id": plan_id,
                         "source_row_id": int(row["id"]),
+                        "semantic_geometry": semantic_geometry,
                         "elevations_m": row.get("graph_out_elevation", []),
                         "heights_m": row.get("graph_out_height", []),
                         "room_type_ids": row.get("graph_out_room_type", []),
