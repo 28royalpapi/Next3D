@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: nextai-msd-architecture-750
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   acquire-and-validate:
