@@ -77,7 +77,7 @@
    </Grid>
   </Border>
 
-  <!-- Host selection and utilities; no host toolbars are placed in the workspace chrome. -->
+  <!-- Legacy connector utilities are hidden during the internal architecture authoring phase. -->
   <Border Grid.Row="1" Background="#111B25" BorderBrush="#263746" BorderThickness="1"
           CornerRadius="10" Padding="10" Margin="0,10,0,10">
    <Grid>
@@ -87,7 +87,7 @@
      <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
           <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
     </Grid.ColumnDefinitions>
-    <TextBlock Text="ARCHITECTURE HOST" FontSize="9" FontWeight="Bold" Foreground="#7F95A8"
+    <TextBlock Text="NEXT3D PROJECT" FontSize="9" FontWeight="Bold" Foreground="#7F95A8"
                VerticalAlignment="Center" Margin="0,0,12,0"/>
     <ComboBox x:Name="HostSelector" Grid.Column="1" Height="32" Visibility="Collapsed"
               SelectionChanged="HostSelector_SelectionChanged"/>
@@ -111,9 +111,7 @@
    </Grid>
   </Border>
 
-  <!-- Black standalone workspace model by default. The scene comes from the local NextAI
-       workspace store; native architecture geometry is an optional separate visual reference.
-       No AutoCAD, Revit, FreeCAD or BIMCraft toolbars are shown to the user. -->
+  <!-- Canonical Next3D architectural scene and internal 2D/3D renderer. -->
   <Grid Grid.Row="2">
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="438"/></Grid.ColumnDefinitions>
    <Border Grid.Column="0" Background="#030609" BorderBrush="#1B2B38" BorderThickness="1"
@@ -131,24 +129,24 @@
      <ComboBox x:Name="ViewportSourceSelector" Width="190" Height="30"
                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,10,0,0"
                SelectedIndex="0" SelectionChanged="ViewportSourceSelector_SelectionChanged"
-               ToolTip="Choose the standalone workspace scene or a read-only visual snapshot of the selected architecture host. NextAI still uses approved hidden native tools for architecture.">
+               ToolTip="View the canonical Next3D architectural project in plan or axonometric projection.">
       <ComboBoxItem Content="WORKSPACE MODEL" Tag="workspace"/>
       
      </ComboBox>
-     <Button x:Name="ClearWorkspaceSceneButton" Content="CLEAR DRAFT"
+     <Button x:Name="ClearWorkspaceSceneButton" Visibility="Collapsed" Content="CLEAR STRUCTURAL DRAFT"
              HorizontalAlignment="Right" VerticalAlignment="Top"
              Margin="0,10,190,0" Padding="10,5"
              Background="#142231" Foreground="#D7E4EF"
              BorderBrush="#35516A" BorderThickness="1"
              Click="ClearWorkspaceScene_Click"
-             ToolTip="Clear only the saved standalone workspace structural draft; native host files are untouched."/>
+             ToolTip="Structural workspace controls remain deferred until architectural acceptance."/>
      <Button x:Name="NativeViewportFitButton" Content="FIT / RESET"
              HorizontalAlignment="Right" VerticalAlignment="Top"
              Margin="0,10,100,0" Padding="10,5"
              Background="#142231" Foreground="#D7E4EF"
              BorderBrush="#35516A" BorderThickness="1"
              Click="NativeViewportFit_Click"
-             ToolTip="Fit captured geometry and reset camera orbit, zoom and pan."/>
+             ToolTip="Fit the current Next3D architectural workspace model to the viewport."/>
      <ToggleButton x:Name="NativeViewportModeToggle" Content="3D VIEW"
                    HorizontalAlignment="Right" VerticalAlignment="Top"
                    Margin="0,10,10,0" Padding="10,5"
@@ -156,7 +154,7 @@
                    BorderBrush="#35516A" BorderThickness="1"
                    Checked="NativeViewportModeToggle_Checked"
                    Unchecked="NativeViewportModeToggle_Unchecked"
-                   ToolTip="Switch between plan and axonometric projections of the selected workspace or architecture-host view."/>
+                   ToolTip="Switch between Next3D architectural floor plans and axonometric 3D view."/>
      <TextBlock Text="Right-drag: orbit  ·  Middle-drag: pan  ·  Wheel: zoom"
                 HorizontalAlignment="Right" VerticalAlignment="Bottom"
                 Margin="0,0,12,10" Padding="8,5"
