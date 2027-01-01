@@ -17,7 +17,8 @@ import torch
 from PIL import Image, ImageOps
 
 from architecture_vision_output import (
-    ARCHITECTURE_VISION_PROMPT,
+    ARCHITECTURE_VISION_RESPONSE_PREFIX,
+    build_architecture_vision_messages,
     validate_architecture_vision_response,
 )
 
@@ -342,22 +343,12 @@ def main() -> int:
                 method=Image.Resampling.LANCZOS,
                 color="white",
             )
-        messages = [{
-            "role": "user",
-            "content": [
-                {"type": "image", "image": image},
-                {
-                    "type": "text",
-                    "text": (
-                        ARCHITECTURE_VISION_PROMPT
-                    ),
-                },
-            ],
-        }]
+        messages = build_architecture_vision_messages(image)
         model_inputs = reloaded_processor.apply_chat_template(
             messages,
             tokenize=True,
-            add_generation_prompt=True,
+            add_generation_prompt=False,
+            continue_final_message=True,
             return_tensors="pt",
             return_dict=True,
         )
@@ -377,16 +368,17 @@ def main() -> int:
         with torch.inference_mode():
             output_ids = reloaded.generate(
                 **model_inputs,
-                max_new_tokens=768,
+                max_new_tokens=192,
                 do_sample=False,
             )
         if output_ids.ndim != 2 or output_ids.shape[0] != 1:
             raise RuntimeError("Reloaded model returned an unexpected generation shape.")
-        generated = reloaded_processor.batch_decode(
+        generated_continuation = reloaded_processor.batch_decode(
             output_ids[:, input_ids.shape[1]:],
             skip_special_tokens=True,
             clean_up_tokenization_spaces=False,
-        )[0].strip()
+        )[0]
+        generated = ARCHITECTURE_VISION_RESPONSE_PREFIX + generated_continuation
         receipt["reload_and_image_inference"]["generated_text"] = generated
         receipt["reload_and_image_inference"]["generated_token_count"] = int(
             output_ids.shape[1] - input_ids.shape[1]
