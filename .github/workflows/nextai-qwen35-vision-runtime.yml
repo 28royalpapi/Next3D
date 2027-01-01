@@ -1,57 +1,32 @@
-name: NextAI Qwen3.5 image-conditioned runtime compatibility
+name: Qwen35 vision smoke test
 
 on:
   push:
-    branches: [nextai-phase3-action-planning-20261228]
+    branches:
+      - nextai-phase3-action-planning-20261228
     paths:
-      - "training/nextai/operator_phase3/verify_qwen35_vision_runtime.py"
-      - ".github/workflows/nextai-qwen35-vision-runtime.yml"
-      - "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png"
+      - training/nextai/operator_phase3/verify_qwen35_vision_runtime.py
+      - .github/workflows/nextai-qwen35-vision-runtime.yml
+      - training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png
   workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: nextai-qwen35-vision-runtime
-  cancel-in-progress: false
 
 jobs:
   image-conditioned-runtime:
-    name: Load pinned model, processor and generate from an architectural plan
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    env:
-      HF_HOME: ${{ runner.temp }}/hf-cache
-      HF_HUB_DISABLE_TELEMETRY: "1"
-      HF_HUB_ENABLE_HF_TRANSFER: "0"
-      TOKENIZERS_PARALLELISM: "false"
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
-      - name: Check out the exact NextAI source revision
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Install CPU PyTorch
+      - name: Install pinned multimodal runtime
         run: |
           python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1
-
-      - name: Install pinned Transformers and multimodal runtime dependencies
+          python -m pip install --disable-pip-version-check "transformers @ git+https://github.com/huggingface/transformers.git@bca8e2bce57fcb10b418a54c37b8585d35449c16" accelerate safetensors sentencepiece pillow tiktoken einops
+      - name: Run image-conditioned generation
         run: |
-          python -m pip install --disable-pip-version-check \
-            "transformers @ git+https://github.com/huggingface/transformers.git@bca8e2bce57fcb10b418a54c37b8585d35449c16" \
-            accelerate safetensors sentencepiece pillow tiktoken einops
-
-      - name: Verify image-conditioned Qwen3.5 generation
-        run: |
-          python training/nextai/operator_phase3/verify_qwen35_vision_runtime.py \
-            --image training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png \
-            --output qwen35-vision-runtime-receipt.json
-
-      - name: Upload runtime compatibility receipt
+          python training/nextai/operator_phase3/verify_qwen35_vision_runtime.py --image training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png --output qwen35-vision-runtime-receipt.json
+      - name: Upload receipt
         if: always()
         uses: actions/upload-artifact@v4
         with:
