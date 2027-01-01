@@ -1,0 +1,422 @@
+{
+  "schema_version": "nextai.architectural-rulebook-registry.v1",
+  "created_at": "2027-01-01",
+  "status": "FOUNDATION_REGISTRY_ONLY_RULEBOOK_POPULATION_IN_PROGRESS",
+  "governing_framework": "docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+  "individual_rule_schema": "schemas/nextai-architectural-rule.v1.schema.json",
+  "rulebooks": [
+    {
+      "id": "AR-01",
+      "name": "Project brief and design basis",
+      "responsibility": "Project purpose, scope, design stage, owner requirements, deliverables, confirmed facts, assumptions and uncertainty.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/nextcad-ai/NextAI/knowledge_packs/skills/architectural-brief-and-spatial-planning/SKILL.md",
+        "adapters/universal-host/design_intake.py"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-02",
+      "name": "Jurisdiction, planning and code basis",
+      "responsibility": "Authority, planning conditions, adopted codes, exact editions, amendments, applicability, precedence and rule-source evidence.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "training/nextai/operator_phase3/engineering_discipline_code_profiles.v1.json",
+        "adapters/universal-host/design_intake.py"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-03",
+      "name": "Site planning and land-use",
+      "responsibility": "Survey, plot, topography, easements, setbacks, buildable envelope, site coverage, density, height, access and parking.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/universal-host/design_intake.py",
+        "adapters/universal-host/floorplan_contract.py"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-04",
+      "name": "Space programme and room data",
+      "responsibility": "Typed space schedules, room areas, clearances, occupancy, equipment, dimensions, room properties and floor-specific programmes.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/universal-host/design_intake.py",
+        "adapters/universal-host/floorplan_contract.py"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-05",
+      "name": "Spatial zoning and adjacency",
+      "responsibility": "Public/private/service/security zones, room adjacency, separation, workflow, privacy and operational relationships.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/universal-host/floorplan_contract.py",
+        "adapters/universal-host/design_intake.py"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-06",
+      "name": "Grids, coordinates and dimensional control",
+      "responsibility": "Irregular and orthogonal grids, coordinate frames, survey datums, transforms, dimensions, tolerances and grid-referenced edits.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/universal-host/floorplan_contract.py",
+        "adapters/universal-host/geometry-design-intent.schema.v1.json"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-07",
+      "name": "Walls, partitions and boundaries",
+      "responsibility": "Exterior and interior walls, room boundaries, shared partitions, wall continuity, wall assemblies, junctions and openings.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/universal-host/floorplan_contract.py",
+        "training/nextai/operator_phase3/phase3_architectural_principles_and_interactive_editing.md"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-08",
+      "name": "Doors, windows and openings",
+      "responsibility": "Host-wall identity, clear openings, leaf types, handing, swing, frames, glazing, sill/head, wall cuts, schedules and safe edits.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/universal-host/floorplan_contract.py",
+        "adapters/universal-host/building-model-intent.schema.v1.json"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-09",
+      "name": "Vertical circulation",
+      "responsibility": "Stairs, landings, headroom, stairwell/void coordination, lifts, ramps, escalators, shafts and level transitions.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/universal-host/staircase_design.py",
+        "training/nextai/operator_phase3/architecture_staircase_geometry.py"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-10",
+      "name": "Horizontal circulation and wayfinding",
+      "responsibility": "Entry-rooted route graphs, corridor access, turning, dead ends, wayfinding and occupant/service route separation.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/universal-host/floorplan_contract.py::validate_room_circulation"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-11",
+      "name": "Accessibility and inclusive design",
+      "responsibility": "Accessible entrances, paths, doors, sanitary spaces, lifts, ramps, parking, signage and emergency accessibility.",
+      "status": "not_yet_formalised",
+      "existing_assets": [],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-12",
+      "name": "Fire and life safety",
+      "responsibility": "Occupancy/risk classification, compartmentation, escape, exit capacity/separation, protected routes and emergency access.",
+      "status": "not_yet_formalised",
+      "existing_assets": [],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-13",
+      "name": "Roof, facade and envelope",
+      "responsibility": "Roof forms, facade systems, glazing, shading, weather protection, thermal envelope, drainage interfaces and maintenance.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/universal-host/floorplan_contract.py",
+        "adapters/universal-host/building-model-intent.schema.v1.json"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-14",
+      "name": "Daylight, ventilation and environmental quality",
+      "responsibility": "Daylight, glare, solar exposure, ventilation, thermal comfort, indoor air and energy-analysis interfaces.",
+      "status": "not_yet_formalised",
+      "existing_assets": [],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-15",
+      "name": "Acoustics and vibration",
+      "responsibility": "Room acoustic targets, noise zoning, sound insulation, reverberation and vibration-sensitive use.",
+      "status": "not_yet_formalised",
+      "existing_assets": [],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-16",
+      "name": "Building-services spatial coordination",
+      "responsibility": "Plant rooms, risers, shafts, ceiling zones, equipment access, service routes and penetration coordination.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/universal-host/building-model-intent.schema.v1.json",
+        "training/nextai/operator_phase3/NEXTAI_CROSS_DISCIPLINE_DRAWING_CURRICULUM.v1.json"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-17",
+      "name": "Parking, landscape and external works",
+      "responsibility": "Parking, loading, vehicle/pedestrian routes, emergency access, landscape, public realm and site furniture.",
+      "status": "not_yet_formalised",
+      "existing_assets": [],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-18",
+      "name": "Materials, finishes and maintainability",
+      "responsibility": "Material/finish schedules, hygiene, durability, fire/acoustic properties, accessibility and maintenance access.",
+      "status": "not_yet_formalised",
+      "existing_assets": [],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-19",
+      "name": "Sustainability, resilience and adaptability",
+      "responsibility": "Energy/carbon, water, passive design, climate resilience, reuse, flexibility and lifecycle performance.",
+      "status": "not_yet_formalised",
+      "existing_assets": [],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-20",
+      "name": "Building-type and occupancy specialists",
+      "responsibility": "Specialist operational flows, space programmes, hazards, equipment and sector-specific requirements.",
+      "status": "not_yet_formalised",
+      "existing_assets": [],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-21",
+      "name": "Drawing production and documentation",
+      "responsibility": "Plans, elevations, sections, schedules, details, scales, annotations, sheets and revision coordination.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/nextcad-ai/NextAI/knowledge_packs/skills/techdraw-engineering-documentation/SKILL.md"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-22",
+      "name": "BIM information and CAD interoperability",
+      "responsibility": "Shared model semantics, classifications, property sets, IFC/DXF/DWG/native mapping, import/export and round-trip acceptance.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "adapters/universal-host/geometry-design-intent.schema.v1.json",
+        "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeGeometrySnapshotStore.cs"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-23",
+      "name": "Conversational editing and revision control",
+      "responsibility": "Stable object selection, grid-based edits, dependency preservation, approval, undo, diffs and persistent project revisions.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "training/nextai/operator_phase3/phase3_architectural_principles_and_interactive_editing.md",
+        "adapters/universal-host/design_intake.py"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    },
+    {
+      "id": "AR-24",
+      "name": "Architectural QA and acceptance",
+      "responsibility": "Independent hard-rule checks, quality metrics, blind cases, typology/jurisdiction coverage and evidence-backed release gates.",
+      "status": "existing_partial",
+      "existing_assets": [
+        "training/nextai/operator_phase3/PHASE3_REQUIREMENTS_EXECUTION_SCHEDULE_2027-01-01.v1.json"
+      ],
+      "required_outputs": [
+        "machine_readable_rules",
+        "source_and_applicability_records",
+        "valid_invalid_boundary_and_exception_tests",
+        "implementation_and_evidence_status"
+      ],
+      "active_rules_count": 0,
+      "release_gate": "No rule is active for compliance decisions until source/applicability review, implementation verification and test review are complete."
+    }
+  ],
+  "governance": {
+    "hard_constraints_are_non_compensatory": true,
+    "code_values_require_verified_source_and_edition": true,
+    "unknown_inputs_must_not_pass_as_compliant": true,
+    "model_output_is_not_authoritative": true,
+    "structural_adequacy_is_out_of_architectural_scope": true,
+    "native_execution_and_interchange_require_independent_acceptance": true
+  }
+}
