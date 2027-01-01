@@ -148,8 +148,10 @@ def collect_samples(dataset_root: Path, mask_root: Path) -> tuple[dict[str, list
     groups_by_split = {
         split: set(dataset_manifest["group_ids_by_split"][split]) for split in SPLITS
     }
-    if any(groups_by_split[a] & groups_by_split[b] for a in SPLITS for b in SPLITS if a < b):
-        raise ValueError("Building-group split leakage detected.")
+    for index, first in enumerate(SPLITS):
+        for second in SPLITS[index + 1:]:
+            if groups_by_split[first] & groups_by_split[second]:
+                raise ValueError(f"Building-group split leakage detected: {first} / {second}.")
 
     mask_by_image = {}
     for item in mask_manifest["masks"]:
