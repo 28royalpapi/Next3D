@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import math
 import re
 import sys
 import time
@@ -477,6 +478,7 @@ def tool_plan_validation(
             "missing_question": missing,
             "semantic_plan_valid": False,
             "floor_contract_valid": False,
+            "circulation_valid": False,
             "reason": "The production intake still requires another user answer.",
             "confirmed_brief": brief,
         }
@@ -500,13 +502,20 @@ def tool_plan_validation(
         ]
     floor_results = []
     clean_floors = []
+    circulation_results = []
     actual_bedrooms = 0
     actual_bathrooms = 0
     for index, floor in enumerate(floors):
         level_id = expected["expected_levels"][index]
         try:
             clean = validate_floor_plan(floor)
+            circulation = validate_room_circulation(
+                clean,
+                require_exterior_entry=(index == 0),
+                entry_room_must_contain=("stair" if index > 0 else None),
+            )
             clean_floors.append(clean)
+            circulation_results.append(circulation)
             names = [
                 (str(room.get("id", "")) + " " + str(room.get("name", ""))).casefold()
                 for room in clean["rooms"]
@@ -528,10 +537,16 @@ def tool_plan_validation(
                 "door_count": actual_doors,
                 "window_count": actual_windows,
                 "opening_counts_match": opening_counts_match,
+                "circulation_valid": True,
+                "circulation": circulation,
                 "room_names": [room.get("name", room.get("id")) for room in clean["rooms"]],
             })
         except Exception as exc:
             clean_floors.append(None)
+            circulation_results.append({
+                "status": "NOT_PASSED",
+                "reason": f"{type(exc).__name__}: {exc}",
+            })
             floor_results.append({
                 "level": level_id,
                 "valid": False,
@@ -545,8 +560,97 @@ def tool_plan_validation(
         item.get("opening_counts_match", False)
         for item in floor_results if item.get("valid")
     ) and all(item.get("valid") for item in floor_results)
+    circulation_valid = (
+        len(circulation_results) == len(floors)
+        and all(item.get("status") == "PASS" for item in circulation_results)
+    )
+    stair_transition_validation = {
+        "status": "NOT_REQUIRED_SINGLE_STOREY",
+        "transitions": [],
+    }
+    if expected["expected_storeys"] > 1:
+        try:
+            building = step["args"]["building_spec"]
+            levels = building["levels"]
+            stairs = building["staircases"]
+            if len(stairs) != expected["expected_storeys"] - 1:
+                raise ValueError("There must be exactly one staircase between each adjacent pair of storeys.")
+            level_by_id = {str(level["level_id"]): level for level in levels}
+            transition_records = []
+            for index, stair in enumerate(stairs):
+                source_id = expected["expected_levels"][index]
+                upper_id = expected["expected_levels"][index + 1]
+                if str(stair.get("source_level_id", "")) != source_id or str(stair.get("upper_level_id", "")) != upper_id:
+                    raise ValueError(f"Stair transition {index + 1} must connect {source_id} to {upper_id}.")
+                try:
+                    rect = {key: float(stair["stairwell_rect"][key]) for key in ("x_mm", "y_mm", "width_mm", "depth_mm")}
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise ValueError(f"Stair transition {index + 1} has no complete numeric stairwell_rect.") from exc
+                if not all(math.isfinite(value) for value in rect.values()) or rect["width_mm"] <= 0 or rect["depth_mm"] <= 0:
+                    raise ValueError(f"Stair transition {index + 1} has invalid stairwell dimensions.")
+                if any(float(stair.get(key, 0)) <= 0 for key in ("clear_width_mm", "tread_depth_mm", "landing_depth_mm")):
+                    raise ValueError(f"Stair transition {index + 1} must state positive clear width, tread and landing dimensions.")
+                plates = {}
+                for level_id in (source_id, upper_id):
+                    plate = level_by_id[level_id]["floor_plate"]
+                    bounds = {
+                        "x_mm": float(plate["x_mm"]), "y_mm": float(plate["y_mm"]),
+                        "width_mm": float(plate["width_mm"]), "depth_mm": float(plate["depth_mm"]),
+                    }
+                    if (
+                        rect["x_mm"] < bounds["x_mm"] - 1.0
+                        or rect["y_mm"] < bounds["y_mm"] - 1.0
+                        or rect["x_mm"] + rect["width_mm"] > bounds["x_mm"] + bounds["width_mm"] + 1.0
+                        or rect["y_mm"] + rect["depth_mm"] > bounds["y_mm"] + bounds["depth_mm"] + 1.0
+                    ):
+                        raise ValueError(f"Stair transition {index + 1} is not contained by both adjacent floor plates.")
+                    plates[level_id] = bounds
+
+                upper_clean = clean_floors[index + 1]
+                if upper_clean is None:
+                    raise ValueError(f"Upper floor {upper_id} did not pass its floor-plan contract.")
+                entry_id = circulation_results[index + 1]["entry_room_id"]
+                stair_hall = next((room for room in upper_clean["rooms"] if str(room.get("id")) == entry_id), None)
+                if stair_hall is None:
+                    raise ValueError(f"Upper floor {upper_id} does not have a validated stair-hall entry room.")
+                local_rect = {
+                    "x_mm": rect["x_mm"] - plates[upper_id]["x_mm"],
+                    "y_mm": rect["y_mm"] - plates[upper_id]["y_mm"],
+                    "width_mm": rect["width_mm"],
+                    "depth_mm": rect["depth_mm"],
+                }
+                room_rect = stair_hall["rect"]
+                if (
+                    local_rect["x_mm"] < room_rect["x_mm"] - 1.0
+                    or local_rect["y_mm"] < room_rect["y_mm"] - 1.0
+                    or local_rect["x_mm"] + local_rect["width_mm"] > room_rect["x_mm"] + room_rect["width_mm"] + 1.0
+                    or local_rect["y_mm"] + local_rect["depth_mm"] > room_rect["y_mm"] + room_rect["depth_mm"] + 1.0
+                ):
+                    raise ValueError(f"Stair opening for {upper_id} must be contained inside the Stair Hall room.")
+                transition_records.append({
+                    "source_level_id": source_id,
+                    "upper_level_id": upper_id,
+                    "type": stair.get("type"),
+                    "stairwell_rect_building_coordinates": rect,
+                    "upper_level_stair_hall_room_id": entry_id,
+                    "upper_level_stair_hall_local_rect": local_rect,
+                    "contained_by_both_floor_plates": True,
+                    "contained_by_upper_stair_hall": True,
+                    "clear_width_mm": stair["clear_width_mm"],
+                    "tread_depth_mm": stair["tread_depth_mm"],
+                    "landing_depth_mm": stair["landing_depth_mm"],
+                })
+            stair_transition_validation = {"status": "PASS", "transitions": transition_records}
+        except Exception as exc:
+            stair_transition_validation = {
+                "status": "NOT_PASSED",
+                "reason": f"{type(exc).__name__}: {exc}",
+                "transitions": [],
+            }
     passed = (
-        all(item["valid"] for item in floor_results)
+        circulation_valid
+        and stair_transition_validation["status"] in {"PASS", "NOT_REQUIRED_SINGLE_STOREY"}
+        and all(item["valid"] for item in floor_results)
         and room_count_match
         and bedroom_count_match
         and bathroom_count_match
@@ -562,6 +666,10 @@ def tool_plan_validation(
         failed_checks.append(f"bathroom_count expected {expected.get('expected_bathrooms')} got {actual_bathrooms}")
     if not opening_count_match:
         failed_checks.append("one or more level-specific door/window counts differ from the brief")
+    if not circulation_valid:
+        failed_checks.append("one or more floors have an unreachable room or an invalid circulation root")
+    if stair_transition_validation["status"] not in {"PASS", "NOT_REQUIRED_SINGLE_STOREY"}:
+        failed_checks.append("the inter-storey staircase does not fit and connect both adjacent floors and the upper stair hall")
     return {
         "brief_complete": True,
         "missing_question": None,
@@ -569,6 +677,8 @@ def tool_plan_validation(
         "floor_contract_valid": passed,
         "reason": None if passed else "; ".join(failed_checks) or "One or more native floor-plan contracts rejected the model plan.",
         "floor_results": floor_results,
+        "circulation_validation": circulation_results,
+        "stair_transition_validation": stair_transition_validation,
         "actual_counts": {
             "storeys": len(floors),
             "rooms": actual_rooms,
@@ -586,6 +696,8 @@ def tool_plan_validation(
             "bedrooms": bedroom_count_match,
             "bathrooms": bathroom_count_match,
             "level_openings": opening_count_match,
+            "circulation": circulation_valid,
+            "stair_transitions": stair_transition_validation["status"] in {"PASS", "NOT_REQUIRED_SINGLE_STOREY"},
         },
         "confirmed_brief": brief,
     }
