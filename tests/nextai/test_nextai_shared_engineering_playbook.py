@@ -161,7 +161,12 @@ class SharedEngineeringPlaybookTests(unittest.TestCase):
         self.assertIn("method_source_sha256", contract)
         self.assertIn("resistance_or_limit_value", contract)
         self.assertIn("utilization does not reconcile", contract)
-        self.assertIn("source_bytes_not_resolved", contract)
+        self.assertIn("FindAdmittedMethodPack", contract)
+        self.assertIn("MethodCheckResolvesToPack", contract)
+        self.assertIn("method_pack_sha256", contract)
+        self.assertIn("method_reference_id", contract)
+        self.assertIn("reported PASS source reference/hash does not match", contract)
+        self.assertIn("no admitted verified normative method pack matches", contract)
 
     def test_column_action_classifier_is_next3d_owned_and_separates_concurrent_biaxial_from_uniaxial_envelopes(self):
         program = MCP_PROGRAM.read_text(encoding="utf-8")
