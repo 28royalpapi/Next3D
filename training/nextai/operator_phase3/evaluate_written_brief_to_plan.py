@@ -452,6 +452,26 @@ def write_floor_svg(
     }
 
 
+def normalized_layout_fingerprint(clean_floor: dict[str, Any]) -> str:
+    """Hash room rectangles normalized to the envelope, ignoring names and IDs."""
+    envelope = clean_floor["envelope"]
+    width = float(envelope["width_mm"])
+    depth = float(envelope["depth_mm"])
+    if width <= 0 or depth <= 0:
+        raise ValueError("A layout fingerprint needs a positive floor envelope.")
+    rectangles = []
+    for room in clean_floor["rooms"]:
+        rect = room["rect"]
+        rectangles.append([
+            round(float(rect["x_mm"]) / width, 4),
+            round(float(rect["y_mm"]) / depth, 4),
+            round(float(rect["width_mm"]) / width, 4),
+            round(float(rect["depth_mm"]) / depth, 4),
+        ])
+    payload = json.dumps(sorted(rectangles), separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def tool_plan_validation(
     updates: dict[str, Any],
     plan: Any,
@@ -462,7 +482,7 @@ def tool_plan_validation(
     if str(universal) not in sys.path:
         sys.path.insert(0, str(universal))
     import design_intake
-    from floorplan_contract import validate_floor_plan, validate_room_circulation
+    from floorplan_contract import validate_floor_plan, validate_room_circulation, wall_segments
 
     brief = design_intake.merge_confirmed_answers({}, updates)
     missing = design_intake.next_required_question(brief)
@@ -502,6 +522,17 @@ def tool_plan_validation(
     for index, floor in enumerate(floors):
         level_id = expected["expected_levels"][index]
         try:
+            if floor.get("grid") not in (None, {}):
+                raise ValueError(
+                    "This brief requested room_by_room geometry; NextAI must not invent an unrequested grid."
+                )
+            if any(
+                isinstance(room, dict) and room.get("grid_ref") is not None
+                for room in floor.get("rooms", [])
+            ):
+                raise ValueError(
+                    "This brief requested direct room rectangles, not grid-cell room references."
+                )
             clean = validate_floor_plan(floor)
             circulation = validate_room_circulation(
                 clean,
@@ -523,16 +554,30 @@ def tool_plan_validation(
                 actual_doors == expected_openings.get("doors", actual_doors)
                 and actual_windows == expected_openings.get("windows", actual_windows)
             )
+            expected_level_rooms = expected.get("expected_room_counts_by_level", {}).get(level_id)
+            level_room_count_match = (
+                expected_level_rooms is None or len(clean["rooms"]) == expected_level_rooms
+            )
+            measured_walls = wall_segments(clean)
             floor_results.append({
                 "level": level_id,
                 "valid": True,
                 "room_count": len(clean["rooms"]),
+                "expected_room_count": expected_level_rooms,
+                "level_room_count_match": level_room_count_match,
                 "opening_count": len(clean["openings"]),
                 "door_count": actual_doors,
                 "window_count": actual_windows,
                 "opening_counts_match": opening_counts_match,
                 "circulation_valid": True,
                 "circulation": circulation,
+                "wall_topology": {
+                    "exterior_wall_segments": sum(1 for wall in measured_walls if wall.get("kind") == "exterior"),
+                    "internal_partition_segments": sum(1 for wall in measured_walls if wall.get("kind") == "partition"),
+                    "total_unique_segments": len(measured_walls),
+                    "shared_boundaries_deduplicated_by_contract": True,
+                },
+                "layout_fingerprint": normalized_layout_fingerprint(clean),
                 "room_names": [room.get("name", room.get("id")) for room in clean["rooms"]],
             })
         except Exception as exc:
@@ -548,6 +593,12 @@ def tool_plan_validation(
             })
     actual_rooms = sum(len(clean["rooms"]) for clean in clean_floors if clean is not None)
     room_count_match = actual_rooms == expected.get("expected_rooms")
+    per_level_room_count_match = (
+        len(floor_results) == len(expected.get("expected_room_counts_by_level", {}))
+        and all(item.get("level_room_count_match", False)
+                for item in floor_results if item.get("valid"))
+        and all(item.get("valid") for item in floor_results)
+    )
     bedroom_count_match = actual_bedrooms == expected.get("expected_bedrooms")
     bathroom_count_match = actual_bathrooms == expected.get("expected_bathrooms")
     opening_count_match = all(
@@ -646,6 +697,7 @@ def tool_plan_validation(
         and stair_transition_validation["status"] in {"PASS", "NOT_REQUIRED_SINGLE_STOREY"}
         and all(item["valid"] for item in floor_results)
         and room_count_match
+        and per_level_room_count_match
         and bedroom_count_match
         and bathroom_count_match
         and opening_count_match
@@ -654,6 +706,8 @@ def tool_plan_validation(
     failed_checks = []
     if not room_count_match:
         failed_checks.append(f"room_count expected {expected.get('expected_rooms')} got {actual_rooms}")
+    if not per_level_room_count_match:
+        failed_checks.append("one or more floors have the wrong room count for that level")
     if not bedroom_count_match:
         failed_checks.append(f"bedroom_count expected {expected.get('expected_bedrooms')} got {actual_bedrooms}")
     if not bathroom_count_match:
@@ -672,6 +726,10 @@ def tool_plan_validation(
         "reason": None if passed else "; ".join(failed_checks) or "One or more native floor-plan contracts rejected the model plan.",
         "floor_results": floor_results,
         "circulation_validation": circulation_results,
+        "layout_fingerprint": hashlib.sha256(json.dumps(
+            [item.get("layout_fingerprint") for item in floor_results],
+            separators=(",", ":"), allow_nan=False,
+        ).encode("utf-8")).hexdigest() if all(item.get("layout_fingerprint") for item in floor_results) else None,
         "stair_transition_validation": stair_transition_validation,
         "actual_counts": {
             "storeys": len(floors),
@@ -687,6 +745,7 @@ def tool_plan_validation(
         },
         "count_checks": {
             "rooms": room_count_match,
+            "rooms_by_level": per_level_room_count_match,
             "bedrooms": bedroom_count_match,
             "bathrooms": bathroom_count_match,
             "level_openings": opening_count_match,
@@ -727,8 +786,14 @@ def generate_case(
         + "\n\nUser request:\n" + case["user_request"]
         + "\n\nConfirmed architectural brief so far (JSON; retained user answers):\n{}"
         + "\n\nExtract all facts stated in this user turn into brief_updates. "
-        "Do not omit storeys, floor plates, grid axes, room allocations, level dimensions, "
-        "opening counts, roof, vertical circulation or approval choices. "
+        "Do not omit storeys, floor plates, level dimensions, room programmes, opening counts, "
+        "roof, vertical circulation or approval choices. Do not invent grid fields when the "
+        "confirmed floor_layout_mode is room_by_room. No room or stairwell coordinates are supplied: "
+        "derive an original room arrangement from the room-area targets, level footprints, adjacency, "
+        "entry, privacy and daylight requirements. Put each generated room rectangle directly in "
+        "floor_plan.rooms[].rect. Do not force rooms into equal grid cells or copy a standard template. "
+        "For a multi-storey brief, generate a distinct room arrangement on every floor and place the "
+        "stairwell only after checking both floor plates and the upper Stair Hall. "
         "Return exactly one JSON object with keys message (string), brief_updates (object), and plan (array). "
         "In brief_updates use only the exact production intake field names: building_type, building_form, storeys, "
         "space_program_mode, plot_dimensions_mm, site_dimensions_mm, scale_mode, building_floor_plate, "
@@ -879,11 +944,59 @@ def main() -> int:
             "svg_artifacts": svg_artifacts,
             "elapsed_seconds": round(time.time() - case_started, 3),
         })
+    # A repeated normalized room arrangement for cases with the same
+    # storey/room-count structure is a hard failure, not an accepted template.
+    geometry_groups: dict[str, list[dict[str, Any]]] = {}
+    for item in records:
+        validation = item["validation"]
+        validation["layout_diversity_valid"] = False
+        fingerprint = validation.get("layout_fingerprint")
+        if not fingerprint:
+            continue
+        group_key = json.dumps({
+            "storeys": item["expected_storeys"],
+            "room_counts_by_level": item.get("expected_room_counts_by_level", {}),
+        }, sort_keys=True, separators=(",", ":"))
+        geometry_groups.setdefault(group_key, []).append(item)
+    duplicate_layout_cases = []
+    unique_layout_fingerprints = set()
+    compared_layout_groups = 0
+    for group in geometry_groups.values():
+        fingerprints: dict[str, list[dict[str, Any]]] = {}
+        for item in group:
+            fingerprint = item["validation"]["layout_fingerprint"]
+            fingerprints.setdefault(fingerprint, []).append(item)
+            unique_layout_fingerprints.add(fingerprint)
+        if len(group) > 1:
+            compared_layout_groups += 1
+        for repeated in fingerprints.values():
+            if len(repeated) > 1:
+                duplicate_layout_cases.extend(item["case_id"] for item in repeated)
+            else:
+                repeated[0]["validation"]["layout_diversity_valid"] = True
+        if len(group) == 1:
+            group[0]["validation"]["layout_diversity_valid"] = True
+    duplicate_layout_cases = sorted(set(duplicate_layout_cases))
+    for item in records:
+        if item["case_id"] in duplicate_layout_cases:
+            item["validation"]["layout_diversity_valid"] = False
+            reason = item["validation"].get("reason") or ""
+            item["validation"]["reason"] = (
+                reason + "; " if reason else ""
+            ) + "layout geometry repeats another case with the same storey/room-count structure"
+
+    layout_diversity_status = (
+        "PASS"
+        if len(records) == args.limit
+        and all(item["validation"].get("layout_diversity_valid") for item in records)
+        else "NOT_YET_PASSED"
+    )
     pass_count = sum(
         1 for item in records
         if item["validation"]["brief_complete"]
         and item["validation"]["semantic_plan_valid"]
         and item["validation"]["floor_contract_valid"]
+        and item["validation"].get("layout_diversity_valid")
     )
     receipt = {
         "schema_version": "nextai.written-brief-to-native-plan-evaluation.v1",
@@ -895,6 +1008,13 @@ def main() -> int:
         "case_count": len(records),
         "accepted_case_count": pass_count,
         "acceptance_rate": pass_count / len(records) if records else 0.0,
+        "geometry_diversity": {
+            "status": layout_diversity_status,
+            "case_groups_compared": compared_layout_groups,
+            "unique_normalized_layout_fingerprints": len(unique_layout_fingerprints),
+            "duplicate_geometry_cases": duplicate_layout_cases,
+            "rule": "A case fails if its normalized room rectangles exactly repeat another case with the same storey count and per-level room counts.",
+        },
         "svg_artifact_count": sum(
             1 for item in records for artifact in item.get("svg_artifacts", [])
             if artifact.get("path") and artifact.get("sha256")
@@ -916,18 +1036,21 @@ def main() -> int:
             if item["validation"]["brief_complete"]
             and item["validation"]["semantic_plan_valid"]
             and item["validation"]["floor_contract_valid"]
+            and item["validation"].get("layout_diversity_valid")
         ],
         "failed_cases": [
             {
                 "case_id": item["case_id"],
                 "reason": item["validation"].get("reason"),
                 "missing_question": item["validation"].get("missing_question"),
+                "layout_diversity_valid": item["validation"].get("layout_diversity_valid", False),
             }
             for item in records
             if not (
                 item["validation"]["brief_complete"]
                 and item["validation"]["semantic_plan_valid"]
                 and item["validation"]["floor_contract_valid"]
+                and item["validation"].get("layout_diversity_valid")
             )
         ],
         "records": records,
