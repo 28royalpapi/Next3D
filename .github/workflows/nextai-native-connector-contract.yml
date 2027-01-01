@@ -868,10 +868,24 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $v2ValidationCall
 
+          # Exercise the same MCP validator with a four-segment rational NURBS
+          # boundary (a circular gallery); this proves the runtime curve path.
+          $v2NurbsModelJson = Get-Content -Raw -LiteralPath "tests/fixtures/architectural-building-model-v2-nurbs-smoke.json"
+          $v2NurbsValidationCall = @{
+            jsonrpc = "2.0"
+            id = 41
+            method = "tools/call"
+            params = @{
+              name = "nextai.validate_architectural_building_model_v2"
+              arguments = @{ building_model_json = $v2NurbsModelJson }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2NurbsValidationCall
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 40) { throw "MCP stdio returned $($responses.Count) responses; expected 40 (notification has no response)." }
+          if ($responses.Count -ne 41) { throw "MCP stdio returned $($responses.Count) responses; expected 41 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -947,6 +961,20 @@ jobs:
           }
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NET_AREA_M2=$($livingArea[0].area_m2)"
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_UNRESOLVED_ITEMS=$($unresolved.Count)"
+          $nurbsResponse = $responses | Where-Object { $_.id -eq 41 } | Select-Object -First 1
+          if ($null -eq $nurbsResponse -or $nurbsResponse.result.isError -eq $true) {
+            throw "The rational NURBS v2 MCP validation call did not complete successfully."
+          }
+          $nurbsValidation = $nurbsResponse.result.structuredContent
+          $nurbsArea = @($nurbsValidation.space_areas_m2 | Where-Object { $_.space_id -eq "nurbs-gallery" })
+          if ($nurbsValidation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $nurbsArea.Count -ne 1 -or
+              [Math]::Abs([double]$nurbsArea[0].area_m2 - 50.265) -gt 0.08 -or
+              $nurbsValidation.mutation_permitted -ne $false) {
+            throw ("The rational NURBS MCP validation result is invalid: " +
+              ($nurbsValidation | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2=$($nurbsArea[0].area_m2)"
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_MCP_RUNTIME=PASS"
 
           # External reasoning clients retrieve the same versioned Next3D playbook
