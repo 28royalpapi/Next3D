@@ -78,8 +78,8 @@ def grid_layout(
     expected_spaces = []
     columns = len(x_coords) - 1
     rows = len(y_coords) - 1
-    if len(names) != columns * rows:
-        raise ValueError("Case generator requires one named space for every grid cell.")
+    if len(names) > columns * rows:
+        raise ValueError("Case generator has more named spaces than available grid cells.")
     for index, (room_id, room_name) in enumerate(names):
         row_index = index // columns
         col_index = index % columns
@@ -155,123 +155,165 @@ UPPER_OFFSETS = [
 
 
 def make_cases() -> list[dict[str, Any]]:
-    cases = []
+    """Build 20 explicit, varied single- and multi-storey architectural briefs."""
+    cases: list[dict[str, Any]] = []
     roof_types = ["gable", "hip", "flat", "shed", "mansard"]
-    for index, rooms in enumerate(ROOM_SETS):
-        plot_width = 12000 + (index % 3) * 1000
-        plot_depth = 10000 + (index % 2) * 1000
-        plate_width, plate_depth = 9000, 7000
-        offset_x = (plot_width - plate_width) // 2
-        offset_y = (plot_depth - plate_depth) // 2
-        layout, spaces = grid_layout(
-            "ground", [0, 3000, 6000, 9000], [0, 3500, 7000], rooms
+
+    def spaces_for_bedrooms(count: int, *, include_stair_hall: bool = False) -> list[tuple[str, str]]:
+        rooms = [(f"bedroom_{index:02d}", f"Bedroom {index}") for index in range(1, count + 1)]
+        bath_count = 2 if count >= 4 else 1
+        rooms.extend((f"bathroom_{index:02d}", f"Bathroom {index}") for index in range(1, bath_count + 1))
+        rooms.extend([
+            ("living_room", "Living Room"),
+            ("kitchen", "Kitchen"),
+            ("dining_room", "Dining Room"),
+            ("family_corridor", "Family Corridor"),
+        ])
+        if include_stair_hall:
+            rooms.append(("stair_hall", "Stair Hall"))
+        return rooms
+
+    single_bedroom_counts = [2, 3, 4, 5, 6, 7, 8, 9, 10, 2]
+    for index, bedroom_count in enumerate(single_bedroom_counts):
+        plot_width = 16000
+        plot_depth = 16000
+        plate_width = 12000
+        plate_depth = 12000
+        offset_x = 2000
+        offset_y = 2000
+        rooms = spaces_for_bedrooms(bedroom_count)
+        x_coords = [0, 3000, 6000, 9000, 12000]
+        y_coords = [0, 3000, 6000, 9000, 12000]
+        layout, _ = grid_layout("ground", x_coords, y_coords, rooms)
+        room_allocation_text = "; ".join(
+            f"{room_id}: X {layout['grid_room_allocations'][i]['x_start']}-"
+            f"{layout['grid_room_allocations'][i]['x_end']}, Y "
+            f"{layout['grid_room_allocations'][i]['y_start']}-"
+            f"{layout['grid_room_allocations'][i]['y_end']}"
+            for i, (room_id, _) in enumerate(rooms)
         )
-        room_program = [
-            {"id": room_id, "name": name, "space_type": "room"}
-            for room_id, name in rooms
-        ]
+        door_count = bedroom_count + 2
+        window_count = bedroom_count + 2
+        building_name = "Bungalow" if index % 2 == 0 else "Detached House"
         brief = (
-            f"Design a one-storey detached residential bungalow called Bungalow {index + 1}. "
-            f"This is a bungalow, ground floor only, not a multi-storey building. "
-            f"The measured plot is {plot_width} mm wide by {plot_depth} mm deep. "
-            f"The measured building footprint is {plate_width} mm wide by {plate_depth} mm deep, "
-            f"positioned at X={offset_x} mm and Y={offset_y} mm from the plot origin. "
-            f"Use millimetres, scale_mode=scaled and actual measured dimensions. The wall clear height is 3000 mm, "
-            f"floor-to-floor reference is 3300 mm, slab is 150 mm, services zone is 150 mm, "
-            f"and proposed wall thickness is 200 mm. "
-            f"Use scale_mode=scaled. Use a custom room programme with these exact spaces: "
+            f"Design a one-storey detached residential {building_name.lower()} named "
+            f"{building_name} {index + 1}. It is ground floor only, not a multi-storey building. "
+            f"The measured plot is {plot_width} x {plot_depth} mm. The independently measured "
+            f"building floor plate is {plate_width} x {plate_depth} mm at X={offset_x},Y={offset_y} "
+            "from the plot origin. Use scale_mode=scaled and floor_layout_mode=grid. "
+            "All dimensions are millimetres. Wall clear height 3000 mm; floor-to-floor reference "
+            "3300 mm; slab 150 mm; ceiling/services zone 150 mm; proposed wall thickness 200 mm. "
+            f"Use a custom room programme with exactly {bedroom_count} bedrooms and "
+            f"{2 if bedroom_count >= 4 else 1} bathrooms. The complete named room programme is: "
             + "; ".join(f"{room_id} named {name}" for room_id, name in rooms)
-            + ". Use a grid-based room layout. The X grid coordinates are A=0, B=3000, C=6000, D=9000 mm. "
-            "The Y grid coordinates are 1=0, 2=3500, 3=7000 mm. "
-            "Allocate every room exactly once in row order: "
-            + "; ".join(
+            + ". Use the independent grid X axes A=0,B=3000,C=6000,D=9000,E=12000 mm and "
+            "Y axes 1=0,2=3000,3=6000,4=9000,5=12000 mm. Allocate every named room exactly once "
+            "using these room-grid assignments in order: " + room_allocation_text
+            + f". Confirm {door_count} doors and {window_count} windows. May NextAI propose the "
+            "sizes and positions for every opening, and mark all proposed values as proposed? "
+            f"The roof form is {roof_types[index % len(roof_types)]}. Confirm there are no "
+            "floor-to-ceiling openings and provide an empty list. Set services_requested to "
+            "architectural_only. Do not add unrequested bedrooms or bathrooms."
+        )
+        cases.append({
+            "case_id": f"detached-{index+1:02d}",
+            "building_class": "single_storey_bungalow_or_detached_house",
+            "user_request": brief,
+            "expected_storeys": 1,
+            "expected_rooms": len(rooms),
+            "expected_bedrooms": bedroom_count,
+            "expected_bathrooms": 2 if bedroom_count >= 4 else 1,
+            "expected_levels": ["ground"],
+            "expected_openings_by_level": {"ground": {"doors": door_count, "windows": window_count}},
+        })
+
+    duplex_bedroom_counts = [3, 4, 5, 6, 7, 8, 9, 10, 4, 6]
+    for index, total_bedrooms in enumerate(duplex_bedroom_counts):
+        ground_bedrooms = (total_bedrooms + 1) // 2
+        first_bedrooms = total_bedrooms - ground_bedrooms
+        ground_rooms = spaces_for_bedrooms(ground_bedrooms)
+        first_rooms = [
+            (f"first_bedroom_{n:02d}", f"First Floor Bedroom {n}")
+            for n in range(1, first_bedrooms + 1)
+        ]
+        first_rooms.extend([
+            ("first_bathroom", "First Floor Bathroom"),
+            ("upper_lounge", "Upper Family Lounge"),
+            ("study", "Study"),
+            ("stair_hall", "Stair Hall"),
+        ])
+        plot_width = plot_depth = 16000
+        ground_width = ground_depth = 12000
+        first_width = first_depth = 10000
+        first_x = 3000 + (index % 2) * 500
+        first_y = 3000 + (index % 3) * 500
+        gx = [0, 3000, 6000, 9000, 12000]
+        gy = [0, 3000, 6000, 9000, 12000]
+        fx = [0, 2500, 5000, 7500, 10000]
+        fy = [0, 2500, 5000, 7500, 10000]
+        ground_layout, _ = grid_layout("ground", gx, gy, ground_rooms)
+        first_layout, _ = grid_layout("first", fx, fy, first_rooms)
+
+        def allocation_text(layout: dict[str, Any], rooms: list[tuple[str, str]]) -> str:
+            return "; ".join(
                 f"{room_id}: X {layout['grid_room_allocations'][i]['x_start']}-"
                 f"{layout['grid_room_allocations'][i]['x_end']}, Y "
                 f"{layout['grid_room_allocations'][i]['y_start']}-"
                 f"{layout['grid_room_allocations'][i]['y_end']}"
                 for i, (room_id, _) in enumerate(rooms)
             )
-            + f". Confirm there are {len(rooms)-1} doors and {len(rooms)} windows. "
-            f"May NextAI propose their sizes and positions, clearly marked proposed. "
-            f"The roof form is {roof_types[index % len(roof_types)]}. "
-            "Confirm floor_to_ceiling_openings_confirmed=true with an empty floor-to-ceiling-opening list. "
-            "Set floor_layout_mode=grid. Prepare architectural drawings only; services_requested=['architectural_only']."
-        )
-        cases.append({
-            "case_id": f"bungalow-{index+1:02d}",
-            "building_class": "single_storey",
-            "user_request": brief,
-            "expected_storeys": 1,
-            "expected_rooms": len(rooms),
-            "expected_levels": ["ground"],
-        })
 
-    for index, (ground_rooms, upper_rooms, offsets) in enumerate(
-        zip(ROOM_SETS, UPPER_ROOM_SETS, UPPER_OFFSETS)
-    ):
-        plot_width, plot_depth = 12000, 12000
-        ground_width, ground_depth = 10000, 10000
-        upper_width, upper_depth = 8000, 8000
-        off_x, off_y = offsets
-        ground_layout, ground_spaces = grid_layout(
-            "ground", [0, 3333, 6666, 10000], [0, 5000, 10000], ground_rooms
-        )
-        upper_layout, upper_spaces = grid_layout(
-            "first", [0, 2666, 5333, 8000], [0, 4000, 8000], upper_rooms
-        )
-        combined = ground_rooms + upper_rooms
-        prompt = (
-            f"Design a two-storey detached residential duplex called Duplex {index + 1}; "
-            "explicitly two storeys: ground floor and first floor. The measured plot is 12000 x 12000 mm. "
-            f"The ground floor plate is 10000 x 10000 mm at X=0,Y=0. "
-            f"The first floor plate is 8000 x 8000 mm at X={off_x},Y={off_y} relative to the plot. "
-            "Keep the upper floor smaller and independently set back; do not copy the ground-floor plate. "
-            "Use upper_floor_strategy=independent_setback_with_different_room_program. "
-            "The measured buildable site footprint is 10000 x 10000 mm. Use scale_mode=scaled, "
-            "floor_layout_mode=grid and millimetres. Ground-to-first floor-to-floor height is 3600 mm. "
-            "Ground floor vertical dimensions: floor-to-floor 3600, clear ceiling 3000, "
-            "slab 200, service zone 400 mm. First floor: floor-to-floor 3300, clear ceiling 2800, "
-            "slab 200, service zone 300 mm. Use proposed wall thickness 200 mm on both levels. "
-            "Use the custom room programme. "
-            "Ground floor rooms: "
+        ground_doors = ground_bedrooms + 3
+        first_doors = max(3, first_bedrooms + 2)
+        ground_windows = ground_bedrooms + 2
+        first_windows = max(3, first_bedrooms + 2)
+        brief = (
+            f"Design a two-storey detached residential duplex named Duplex {index + 1}. "
+            "It has exactly two storeys: ground and first floor. The measured plot is "
+            "16000 x 16000 mm and the measured buildable site footprint is 12000 x 12000 mm. "
+            f"The ground-floor plate is {ground_width} x {ground_depth} mm at X=0,Y=0. "
+            f"The independently set-back first-floor plate is {first_width} x {first_depth} mm "
+            f"at X={first_x},Y={first_y}; do not duplicate the ground floor plate. "
+            "Use scale_mode=scaled, floor_layout_mode=grid and millimetres. "
+            f"Ground floor vertical dimensions: floor-to-floor 3600 mm, clear ceiling 3000 mm, "
+            "slab 200 mm, services zone 400 mm. First floor: floor-to-floor 3300 mm, "
+            "clear ceiling 2800 mm, slab 200 mm, services zone 300 mm. Proposed wall thickness "
+            "is 200 mm on both levels. Use separate custom room programmes. Ground-floor rooms: "
             + "; ".join(f"{room_id} named {name}" for room_id, name in ground_rooms)
-            + ". First floor rooms, separately and not copied: "
-            + "; ".join(f"{room_id} named {name}" for room_id, name in upper_rooms)
-            + ". Ground-floor grid X axes A=0,B=3333,C=6666,D=10000 mm; "
-            "Y axes 1=0,2=5000,3=10000 mm. Allocate its six rooms row by row to "
-            + "; ".join(
-                f"{room_id} X {ground_layout['grid_room_allocations'][i]['x_start']}-"
-                f"{ground_layout['grid_room_allocations'][i]['x_end']} and Y "
-                f"{ground_layout['grid_room_allocations'][i]['y_start']}-"
-                f"{ground_layout['grid_room_allocations'][i]['y_end']}"
-                for i, (room_id, _) in enumerate(ground_rooms)
-            )
-            + ". First-floor grid X axes A=0,B=2666,C=5333,D=8000 mm; "
-            "Y axes 1=0,2=4000,3=8000 mm. Allocate its six rooms row by row to "
-            + "; ".join(
-                f"{room_id} X {upper_layout['grid_room_allocations'][i]['x_start']}-"
-                f"{upper_layout['grid_room_allocations'][i]['x_end']} and Y "
-                f"{upper_layout['grid_room_allocations'][i]['y_start']}-"
-                f"{upper_layout['grid_room_allocations'][i]['y_end']}"
-                for i, (room_id, _) in enumerate(upper_rooms)
-            )
-            + ". Confirm one central Nigerian dog-leg staircase, clear width 1000 mm, "
-            "with one stair transition from ground to first floor. Allow the system to size the stair flight "
-            "using the floor-to-floor height and mark generated stair footprint proposed. "
-            "Set stair_type=dog_leg, stair_preference=dog_leg, stair_location=central, stairs=true, elevator=false. "
-            "Confirm upper_floor_voids_confirmed=true with an empty list, and floor_to_ceiling_openings_confirmed=true with an empty list. "
-            "The ground floor has five doors and six windows; "
-            "the first floor has five doors and six windows. May NextAI propose all opening sizes and positions, "
-            f"clearly marked proposed. The roof is {roof_types[index % len(roof_types)]}. "
-            "Set services_requested=['architectural_only']. Prepare architectural drawings only."
+            + ". First-floor rooms: "
+            + "; ".join(f"{room_id} named {name}" for room_id, name in first_rooms)
+            + f". The total bedroom count is exactly {total_bedrooms} across both floors, with "
+            f"{2 if total_bedrooms >= 4 else 2} bathrooms. Ground-floor grid X axes "
+            "A=0,B=3000,C=6000,D=9000,E=12000 mm and Y axes 1=0,2=3000,3=6000,4=9000,5=12000 mm. "
+            "First-floor local grid X axes A=0,B=2500,C=5000,D=7500,E=10000 mm and Y axes "
+            "1=0,2=2500,3=5000,4=7500,5=10000 mm. Assign the complete ground-floor room programme "
+            "exactly once in row order: " + allocation_text(ground_layout, ground_rooms)
+            + ". Assign the first-floor room programme exactly once in row order: "
+            + allocation_text(first_layout, first_rooms)
+            + ". Confirm one central Nigerian dog-leg staircase linking ground to first floor, "
+            "clear width 1000 mm, no lift. Calculate risers, treads and landing from the 3600 mm "
+            "floor-to-floor height. Mark the proposed stair footprint for user approval. "
+            "Confirm upper_floor_voids_confirmed=true with an empty list and "
+            "floor_to_ceiling_openings_confirmed=true with an empty list. "
+            f"The ground floor has {ground_doors} doors and {ground_windows} windows; "
+            f"the first floor has {first_doors} doors and {first_windows} windows. "
+            "NextAI may propose their sizes and positions; mark each proposed. "
+            f"The roof is {roof_types[index % len(roof_types)]}. "
+            "Set services_requested to architectural_only. Do not add unrequested storeys or rooms."
         )
         cases.append({
             "case_id": f"duplex-{index+1:02d}",
-            "building_class": "two_storey",
-            "user_request": prompt,
+            "building_class": "two_storey_duplex",
+            "user_request": brief,
             "expected_storeys": 2,
-            "expected_rooms": len(ground_rooms) + len(upper_rooms),
+            "expected_rooms": len(ground_rooms) + len(first_rooms),
+            "expected_bedrooms": total_bedrooms,
+            "expected_bathrooms": 2 if total_bedrooms >= 4 else 2,
             "expected_levels": ["ground", "first"],
+            "expected_openings_by_level": {
+                "ground": {"doors": ground_doors, "windows": ground_windows},
+                "first": {"doors": first_doors, "windows": first_windows},
+            },
         })
     return cases
 
