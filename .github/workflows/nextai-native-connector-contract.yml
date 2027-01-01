@@ -862,6 +862,10 @@ jobs:
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
+            "nextai.get_architectural_governance",
+            "nextai.get_architectural_rulebook",
+            "nextai.get_building_typology",
+            "nextai.architectural_building_model_v2_contract",
             "nextai.workspace_status",
             "nextai.list_native_tools",
             "nextai.native_capability_catalog",
@@ -904,8 +908,9 @@ jobs:
           )
           $toolNames = @($tools | ForEach-Object { $_.name })
           $missingTools = @($expectedTools | Where-Object { $_ -notin $toolNames })
-          if ($tools.Count -ne 39 -or $missingTools.Count -gt 0) {
-            throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', ')."
+          $duplicateTools = @($toolNames | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
+          if ($missingTools.Count -gt 0 -or $duplicateTools.Count -gt 0 -or $tools.Count -lt $expectedTools.Count) {
+            throw "MCP tool inventory is incomplete. Count=$($tools.Count); missing=$($missingTools -join ', '); duplicate=$($duplicateTools -join ', ')."
           }
 
           # External reasoning clients retrieve the same versioned Next3D playbook
