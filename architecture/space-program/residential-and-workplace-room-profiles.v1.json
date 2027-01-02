@@ -830,7 +830,9 @@
         }
       ],
       "relationships": {
-        "must": [],
+        "must": [
+          "served_bedroom"
+        ],
         "preferred": [],
         "separate_from": [
           "kitchen",
