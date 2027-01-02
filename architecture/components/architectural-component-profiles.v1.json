@@ -2086,6 +2086,21 @@
       "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
       "export_semantics": [
         "CAD/BIM mappings are deferred and must be separately verified"
+      ],
+      "clearance_rules": [
+        {
+          "rule_id": "wardrobe_to_bed_operating_clearance",
+          "relation": "minimum_edge_to_edge",
+          "target_component_profile_ids": [
+            "king_bed",
+            "queen_bed",
+            "single_bed"
+          ],
+          "minimum_clearance_mm": 900,
+          "basis_key": "preferred_access_clearances_mm.operating_zone",
+          "guidance_status": "draft_non_statutory",
+          "missing_target_policy": "warning_review_required"
+        }
       ]
     },
     {
@@ -2313,6 +2328,20 @@
       "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
       "export_semantics": [
         "CAD/BIM mappings are deferred and must be separately verified"
+      ],
+      "clearance_rules": [
+        {
+          "rule_id": "coffee_table_to_sofa_clearance",
+          "relation": "minimum_edge_to_edge",
+          "target_component_profile_ids": [
+            "sofa_three_seater",
+            "sofa_two_seater"
+          ],
+          "minimum_clearance_mm": 450,
+          "basis_key": "preferred_access_clearances_mm.sofa_edge",
+          "guidance_status": "draft_non_statutory",
+          "missing_target_policy": "warning_review_required"
+        }
       ]
     },
     {
