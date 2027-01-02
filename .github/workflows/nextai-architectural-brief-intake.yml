@@ -113,18 +113,28 @@ jobs:
             }
           } | ConvertTo-Json -Depth 30 -Compress
 
+          $regionalStyleBrief = @{
+            schema_version = "nextai.architectural-design-brief.v1"
+            building_use = "residential"
+            design_preferences = @{
+              architectural_character = "Swahili coastal architectural tradition"
+              form_preferences = @("courtyard", "veranda")
+            }
+          } | ConvertTo-Json -Depth 30 -Compress
+
           $messages = @(
             (@{ jsonrpc = "2.0"; id = 1; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $partialBrief } } } | ConvertTo-Json -Depth 40 -Compress),
             (@{ jsonrpc = "2.0"; id = 2; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $conceptReadyBrief } } } | ConvertTo-Json -Depth 40 -Compress),
             (@{ jsonrpc = "2.0"; id = 3; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $mixedUseBrief } } } | ConvertTo-Json -Depth 40 -Compress),
             (@{ jsonrpc = "2.0"; id = 4; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $sportsVenueBrief } } } | ConvertTo-Json -Depth 40 -Compress),
-            (@{ jsonrpc = "2.0"; id = 5; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $ovalStadiumBrief } } } | ConvertTo-Json -Depth 40 -Compress)
+            (@{ jsonrpc = "2.0"; id = 5; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $ovalStadiumBrief } } } | ConvertTo-Json -Depth 40 -Compress),
+            (@{ jsonrpc = "2.0"; id = 6; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $regionalStyleBrief } } } | ConvertTo-Json -Depth 40 -Compress)
           )
 
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP brief-intake runtime exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 5) { throw "Expected four MCP brief-assessment responses; received $($responses.Count)." }
+          if ($responses.Count -ne 6) { throw "Expected four MCP brief-assessment responses; received $($responses.Count)." }
 
           $partial = ($responses | Where-Object { $_.id -eq 1 }).result.structuredContent
           if ($partial.status -ne "BRIEF_REQUIRES_USER_INPUT" -or
@@ -175,5 +185,11 @@ jobs:
             throw ("Continuous oval stadium without ellipse axes, tier/row/aisle inputs and concourse depth was not blocked: " + ($oval | ConvertTo-Json -Depth 40 -Compress))
           }
           Write-Host "NEXT3D_STADIUM_OVAL_BOWL_GEOMETRY_AND_SEATING_BRIEF_REQUIRED=PASS"
+
+          $regionalStyle = ($responses | Where-Object { $_.id -eq 6 }).result.structuredContent
+          if (@($regionalStyle.questions | Where-Object { $_.question_id -eq "ARCHITECTURAL_PRECEDENTS_AND_FIDELITY" }).Count -ne 1) {
+            throw ("A named regional style without references/fidelity/cultural context did not trigger the refinement question: " + ($regionalStyle | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_ARCHITECTURAL_PRECEDENT_AND_FIDELITY_QUESTION=PASS"
 
           Write-Host "NEXT3D_ARCHITECTURAL_BRIEF_INTAKE_RUNTIME=PASS"
