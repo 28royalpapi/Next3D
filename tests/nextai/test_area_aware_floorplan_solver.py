@@ -408,10 +408,10 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
     def test_unknown_area_reserve_is_rejected_instead_of_classified_by_name_tokens(self):
         with self.assertRaisesRegex(FloorplanSolveError, "no registered Next3D reserve profile/category"):
             solve_floorplan({
-                "floor_plate": {"width_mm": 5000, "depth_mm": 5000},
+                "floor_plate": {"width_mm": 8000, "depth_mm": 8000},
                 "area_reserves_m2": {"miscellaneous contingency": 2},
                 "room_program": [
-                    {"id": "living", "name": "Living Room", "target_area_m2": 10}
+                    {"id": "living", "name": "Living Room", "target_area_m2": 20}
                 ],
             })
 
