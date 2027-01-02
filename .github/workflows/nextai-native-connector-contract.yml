@@ -1093,6 +1093,101 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $invalidEnsuiteCall
 
+          # Room profiles are use-specific. A residential bedroom profile cannot
+          # silently be assigned to an office room.
+          $officeProfileProgram = @{
+            schema_version = "nextai.architectural-space-program-request.v1"
+            project_id = "runtime-smoke-project"
+            building_id = "runtime-smoke-building"
+            level_id = "ground"
+            building_use = "office"
+            rooms = @(
+              @{ id = "office-bedroom"; name = "Bedroom"; profile_id = "master_bedroom"; target_area_m2 = 24.0 }
+            )
+          } | ConvertTo-Json -Depth 20 -Compress
+          $officeProfileCall = @{
+            jsonrpc = "2.0"; id = 93; method = "tools/call"
+            params = @{ name = "nextai.resolve_architectural_space_program"; arguments = @{ request_json = $officeProfileProgram } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $officeProfileCall
+
+          # A malformed explicit target must not fall back to the profile's 21 m² suggestion.
+          $invalidAreaProgram = @{
+            schema_version = "nextai.architectural-space-program-request.v1"
+            project_id = "runtime-smoke-project"
+            building_id = "runtime-smoke-building"
+            level_id = "ground"
+            building_use = "residential"
+            rooms = @(
+              @{ id = "master"; name = "Master Bedroom"; profile_id = "master_bedroom"; target_area_m2 = "24.0" }
+            )
+          } | ConvertTo-Json -Depth 20 -Compress
+          $invalidAreaCall = @{
+            jsonrpc = "2.0"; id = 94; method = "tools/call"
+            params = @{ name = "nextai.resolve_architectural_space_program"; arguments = @{ request_json = $invalidAreaProgram } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $invalidAreaCall
+
+          # Mixed-use planning requires an explicit room-by-room functional use.
+          $mixedUseMissingFunctionProgram = @{
+            schema_version = "nextai.architectural-space-program-request.v1"
+            project_id = "runtime-smoke-project"
+            building_id = "runtime-smoke-building"
+            level_id = "ground"
+            building_use = "mixed_use"
+            rooms = @(
+              @{ id = "mixed-bedroom"; name = "Residential Bedroom"; profile_id = "master_bedroom"; target_area_m2 = 24.0 }
+            )
+          } | ConvertTo-Json -Depth 20 -Compress
+          $mixedUseMissingFunctionCall = @{
+            jsonrpc = "2.0"; id = 95; method = "tools/call"
+            params = @{ name = "nextai.resolve_architectural_space_program"; arguments = @{ request_json = $mixedUseMissingFunctionProgram } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $mixedUseMissingFunctionCall
+
+          $mixedUseResolvedProgram = @{
+            schema_version = "nextai.architectural-space-program-request.v1"
+            project_id = "runtime-smoke-project"
+            building_id = "runtime-smoke-building"
+            level_id = "ground"
+            building_use = "mixed_use"
+            rooms = @(
+              @{ id = "mixed-bedroom"; name = "Residential Bedroom"; profile_id = "master_bedroom"; functional_use = "residential"; target_area_m2 = 24.0 }
+            )
+          } | ConvertTo-Json -Depth 20 -Compress
+          $mixedUseResolvedCall = @{
+            jsonrpc = "2.0"; id = 96; method = "tools/call"
+            params = @{ name = "nextai.resolve_architectural_space_program"; arguments = @{ request_json = $mixedUseResolvedProgram } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $mixedUseResolvedCall
+
+          # The room set may geometrically fit while remaining disconnected from
+          # the declared entry. Such a candidate must remain in review.
+          $disconnectedPlan = @{
+            schema_version = "nextai.orthogonal-polygonal-space-plan-request.v1"
+            project_id = "runtime-smoke-project"
+            building_id = "runtime-smoke-building"
+            level_id = "ground"
+            building_use = "residential"
+            units = "mm"
+            floor_plate = @{
+              outer_boundary_mm = @(@(0.0, 0.0), @(12000.0, 0.0), @(12000.0, 8000.0), @(0.0, 8000.0))
+              holes = @()
+            }
+            rooms = @(
+              @{ id = "entry"; name = "Entry"; target_area_m2 = 16.0; preferred_aspect_ratio = 1.0; separate_from_space_ids = @("isolated") },
+              @{ id = "isolated"; name = "Isolated Room"; target_area_m2 = 12.0; preferred_aspect_ratio = 1.0; separate_from_space_ids = @("entry") }
+            )
+            entry_space_id = "entry"
+            minimum_shared_wall_mm = 900.0
+            maximum_search_nodes = 12000
+          } | ConvertTo-Json -Depth 30 -Compress
+          $disconnectedPlanCall = @{
+            jsonrpc = "2.0"; id = 97; method = "tools/call"
+            params = @{ name = "nextai.solve_orthogonal_polygonal_space_plan"; arguments = @{ request_json = $disconnectedPlan } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $disconnectedPlanCall
+
           $workspacePlanViewCall = @{
             jsonrpc = "2.0"; id = 52; method = "tools/call"
             params = @{
@@ -1287,7 +1382,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 70) { throw "MCP stdio returned $($responses.Count) responses; expected 70 (notification has no response)." }
+          if ($responses.Count -ne 75) { throw "MCP stdio returned $($responses.Count) responses; expected 75 (notification has no response)." }
           $qualityReviewResponse = $responses | Where-Object { $_.id -eq 92 } | Select-Object -First 1
           $qualityReview = $qualityReviewResponse.result.structuredContent
           $qualityBasisGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "project_code_basis" })
@@ -1708,6 +1803,56 @@ jobs:
               ($constraints | ConvertTo-Json -Depth 50 -Compress))
           }
           Write-Host "NEXT3D_ARCHITECTURAL_SPACE_PROGRAM_AREA_AND_ADJACENCY_GATES=PASS"
+
+          $officeProfileResponse = $responses | Where-Object { $_.id -eq 93 } | Select-Object -First 1
+          $officeProfile = $officeProfileResponse.result.structuredContent
+          if ($null -eq $officeProfileResponse -or
+              $officeProfile.status -ne "REQUIRES_USER_CONFIRMATION" -or
+              $officeProfile.solver_may_proceed -ne $false -or
+              @($officeProfile.profile_applicability_checks | Where-Object { $_.status -eq "PROFILE_NOT_APPLICABLE_TO_BUILDING_USE" }).Count -ne 1) {
+            throw ("A residential room profile was not blocked for office use: " + ($officeProfile | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_PROFILE_BUILDING_USE_COMPATIBILITY=PASS"
+
+          $invalidAreaResponse = $responses | Where-Object { $_.id -eq 94 } | Select-Object -First 1
+          $invalidArea = $invalidAreaResponse.result.structuredContent
+          if ($null -eq $invalidAreaResponse -or
+              $invalidArea.status -ne "REQUIRES_USER_CONFIRMATION" -or
+              $invalidArea.solver_may_proceed -ne $false -or
+              $invalidArea.rooms[0].area_source -ne "invalid_explicit_value" -or
+              $null -ne $invalidArea.rooms[0].target_area_m2) {
+            throw ("Malformed explicit room area was replaced or accepted: " + ($invalidArea | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_EXPLICIT_AREA_FAIL_CLOSED=PASS"
+
+          $mixedMissingResponse = $responses | Where-Object { $_.id -eq 95 } | Select-Object -First 1
+          $mixedMissing = $mixedMissingResponse.result.structuredContent
+          if ($null -eq $mixedMissingResponse -or
+              $mixedMissing.status -ne "REQUIRES_USER_CONFIRMATION" -or
+              $mixedMissing.solver_may_proceed -ne $false -or
+              @($mixedMissing.profile_applicability_checks | Where-Object { $_.status -eq "ROOM_FUNCTIONAL_USE_REQUIRED" }).Count -ne 1) {
+            throw ("Mixed-use room without functional_use was not blocked: " + ($mixedMissing | ConvertTo-Json -Depth 40 -Compress))
+          }
+          $mixedResolvedResponse = $responses | Where-Object { $_.id -eq 96 } | Select-Object -First 1
+          $mixedResolved = $mixedResolvedResponse.result.structuredContent
+          if ($null -eq $mixedResolvedResponse -or
+              $mixedResolved.status -ne "PROGRAM_READY_FOR_SPATIAL_PLANNING" -or
+              @($mixedResolved.profile_applicability_checks | Where-Object { $_.status -eq "PROFILE_APPLICABLE_TO_BUILDING_USE" }).Count -ne 1) {
+            throw ("Mixed-use room with an explicit residential functional use was not resolved: " + ($mixedResolved | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_MIXED_USE_ROOM_FUNCTION_GOVERNANCE=PASS"
+
+          $disconnectedResponse = $responses | Where-Object { $_.id -eq 97 } | Select-Object -First 1
+          $disconnected = $disconnectedResponse.result.structuredContent
+          if ($null -eq $disconnectedResponse -or
+              $disconnected.status -ne "CANDIDATE_LAYOUT_REQUIRES_REVIEW" -or
+              $disconnected.adjacency_graph_connectivity.status -ne "DISCONNECTED_OR_INCOMPLETE" -or
+              $disconnected.adjacency_graph_connectivity.shared_boundary_topology -ne "DISCONNECTED" -or
+              $disconnected.adjacency_graph_connectivity.walkable_access_status -ne "NOT_ASSESSED_DOORS_AND_OPENINGS_NOT_MODELED") {
+            throw ("Disconnected architectural room topology was incorrectly accepted: " + ($disconnected | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_DISCONNECTED_ROOM_TOPOLOGY_GATE=PASS"
+
           $dogLegResponse = $responses | Where-Object { $_.id -eq 48 } | Select-Object -First 1
           $dogLeg = $dogLegResponse.result.structuredContent.component_profile
           if ($null -eq $dogLegResponse -or
