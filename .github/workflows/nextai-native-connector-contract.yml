@@ -1535,10 +1535,26 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $v2ClearanceCall
 
+          $v2OverlapModel = $v2SmokeModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $sofa = $v2OverlapModel.buildings[0].levels[0].spaces[0].furniture_and_fixtures |
+            Where-Object { $_.id -eq "sofa-main" } | Select-Object -First 1
+          $overlap = $sofa | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+          $overlap.id = "sofa-overlap"
+          $v2OverlapModel.buildings[0].levels[0].spaces[0].furniture_and_fixtures += $overlap
+          $v2OverlapJson = ConvertTo-Json -InputObject $v2OverlapModel -Depth 80 -Compress
+          $v2OverlapCall = @{
+            jsonrpc = "2.0"; id = 107; method = "tools/call"
+            params = @{
+              name = "nextai.validate_architectural_building_model_v2"
+              arguments = @{ building_model_json = $v2OverlapJson }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2OverlapCall
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 84) { throw "MCP stdio returned $($responses.Count) responses; expected 84 (notification has no response)." }
+          if ($responses.Count -ne 85) { throw "MCP stdio returned $($responses.Count) responses; expected 85 (notification has no response)." }
           $workspaceScheduleResponse = $responses | Where-Object { $_.id -eq 105 } | Select-Object -First 1
           $workspaceSchedules = $workspaceScheduleResponse.result.structuredContent
           if ($null -eq $workspaceScheduleResponse -or
@@ -1655,6 +1671,20 @@ jobs:
               ($clearanceResult | ConvertTo-Json -Depth 50 -Compress))
           }
           Write-Host "NEXT3D_ROOM_FURNITURE_CLEARANCE_RULE_RUNTIME=PASS"
+
+          $overlapResponse = $responses | Where-Object { $_.id -eq 107 } | Select-Object -First 1
+          $overlapResult = $overlapResponse.result.structuredContent
+          $overlapWarnings = @($overlapResult.warnings | Where-Object {
+            $_ -like "*Furniture/fixture footprints 'sofa-main' and 'sofa-overlap' overlap*"
+          })
+          if ($null -eq $overlapResponse -or
+              $overlapResult.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $overlapWarnings.Count -ne 1 -or
+              $overlapResult.mutation_permitted -ne $false) {
+            throw ("A duplicated furniture footprint was not reported as an architectural clash warning: " +
+              ($overlapResult | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_ROOM_FURNITURE_OVERLAP_RUNTIME=PASS"
 
           $concaveResponse = $responses | Where-Object { $_.id -eq 99 } | Select-Object -First 1
           $concave = $concaveResponse.result.structuredContent
