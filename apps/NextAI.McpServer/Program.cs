@@ -138,7 +138,7 @@ internal static class Program
                     "This active workstream is architecture only. Do not initiate structural design/calculation/reinforcement workflows or structural tools until the user explicitly opens the structural phase after architectural acceptance. No Kaggle/model training is required for this architecture execution path. " +
                     "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
                     "Inspect Next3D's own internal 2D/3D workspace views and compare them with the canonical semantic model, actual dimensions and revision validation. Do not rely on a connected external application's viewport to judge the canonical project. " +
-                    "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview and resolve its warnings and assumptions. Use the versioned Next3D room-profile catalogue and deterministic internal layout/geometry solver for suitable rectilinear briefs; preserve irregular or curved geometry in the v2 semantic model. Do not use legacy host-compiled v1 request_building_model/request_floor_plan routes for architecture authoring. Until a supported internal spatial constructor exists for a requested geometry family, retain it as review-only and report the missing solver capability explicitly. " +
+                    "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview and resolve its warnings and assumptions. Resolve every room programme before geometry. For orthogonal concave floor plates with optional internal holes, call nextai.solve_orthogonal_polygonal_space_plan with explicit area targets and review its bounded candidate placements; this preview supports rectangular room regions only and does not construct walls, doors, windows, furniture or circulation. Preserve all exact source coordinates and geometry in the v2 semantic model. Sloped or curved floor plates and non-rectangular room regions remain review-only until their matching internal solver is implemented. Do not use legacy host-compiled v1 request_building_model/request_floor_plan routes for architecture authoring. " +
                     "For general geometry designs, use the Next3D geometry contract and validator to check coordinate frames, references, assumptions and component dependencies without authorising writes. " +
                     "For general 3D primitive design tasks, call nextai.geometry_design_contract, prepare a complete nextai.geometry-design-intent.v1 document, call nextai.compile_geometry_design, then submit only its returned actions to nextai.request_native_action_sequence. " +
                     "Do not use the primitive compiler for unsupported curves, feature graphs, constraints or dimensions; report those limitations and use exact live native tools or ask for clarification. " +
@@ -418,6 +418,24 @@ internal static class Program
                     properties = new
                     {
                         request_json = new { type = "string", minLength = 2, maxLength = 2097152 }
+                    },
+                    required = new[] { "request_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.solve_orthogonal_polygonal_space_plan",
+                title = "Generate a review-only layout inside an orthogonal polygonal floor plate",
+                description =
+                    "Run NextAI's deterministic bounded room-placement planner for simple orthogonal concave floor plates with optional internal holes. Supply explicit room target_area_m2 values, exact profile IDs where applicable, preferred_aspect_ratio for custom rooms, and relationship constraints. It creates axis-aligned rectangular room-region candidates only; it does not create walls, doors, windows, furniture, corridors, stairs or native objects. It rejects sloped/curved boundaries, never writes the canonical project, and never assesses code compliance, accessibility, fire safety or professional approval. Run nextai.resolve_architectural_space_program first.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        request_json = new { type = "string", minLength = 2, maxLength = 60000 }
                     },
                     required = new[] { "request_json" },
                     additionalProperties = false
@@ -1230,6 +1248,8 @@ internal static class Program
             "nextai.get_architectural_space_profile" => ArchitecturalSpaceProgramCatalog.GetProfile(
                 GetRequiredString(arguments, "profile_id")),
             "nextai.resolve_architectural_space_program" => ArchitecturalSpaceProgramCatalog.ResolveProgram(
+                GetRequiredString(arguments, "request_json")),
+            "nextai.solve_orthogonal_polygonal_space_plan" => ArchitecturalOrthogonalPolygonPlanner.Solve(
                 GetRequiredString(arguments, "request_json")),
             "nextai.architectural_building_model_v2_contract" => LoadArchitecturalBuildingModelV2Schema(),
             "nextai.building_model_contract" => BuildingModelContract(),
