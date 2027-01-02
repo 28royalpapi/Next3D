@@ -236,17 +236,48 @@ internal static class ArchitecturalBriefIntakeService
         JsonElement entry = Object(root, "entry");
         string entryLevel = Text(entry, "level_id");
         string entrySide = Text(entry, "side");
+        string entrySpaceId = Text(entry, "space_id");
         bool hasEntryPoint = Property(entry, "point_mm").ValueKind == JsonValueKind.Array;
+        bool entrySpaceAssigned = rooms.ValueKind == JsonValueKind.Array &&
+            rooms.EnumerateArray().Any(room =>
+                string.Equals(Text(room, "id"), entrySpaceId, StringComparison.Ordinal) &&
+                string.Equals(Text(room, "level_id"), entryLevel, StringComparison.Ordinal));
         if (entry.ValueKind != JsonValueKind.Object ||
             (string.IsNullOrWhiteSpace(entryLevel) && !hasEntryPoint) ||
-            (string.IsNullOrWhiteSpace(entrySide) && !hasEntryPoint))
+            (string.IsNullOrWhiteSpace(entrySide) && !hasEntryPoint) ||
+            !entrySpaceAssigned)
         {
             Add(questions, "ENTRY_AND_APPROACH", "circulation_and_access", "blocking",
-                "Where should the main entrance be, and how does a person approach it from the site?",
-                "The building needs a user-confirmed entry location and level before circulation, privacy gradients and room access can be planned.",
-                new[] { "entry.level_id", "entry.side", "entry.point_mm", "entry.approach" },
-                new[] { "A level ID plus a side or exact point in millimetres, and a short description of the external approach." },
+                "Where should the main entrance be, which room does it enter first, and how does a person approach it from the site?",
+                "The building needs a user-confirmed entrance position and an explicitly identified room that acts as the circulation origin. A side/point alone does not identify which room is served.",
+                new[] { "entry.level_id", "entry.side", "entry.point_mm", "entry.space_id", "entry.approach" },
+                new[] { "A level ID, a side or exact point in millimetres, the ID of the room directly served by the entrance, and a short description of the external approach." },
                 true, false);
+        }
+
+        if (levels.ValueKind == JsonValueKind.Array && levels.GetArrayLength() > 1)
+        {
+            var missingArrivalSpaces = new List<string>();
+            foreach (JsonElement level in levels.EnumerateArray())
+            {
+                string levelId = Text(level, "id");
+                string arrivalSpaceId = Text(level, "circulation_origin_space_id");
+                if (string.IsNullOrWhiteSpace(arrivalSpaceId) ||
+                    rooms.ValueKind != JsonValueKind.Array ||
+                    !rooms.EnumerateArray().Any(room =>
+                        string.Equals(Text(room, "id"), arrivalSpaceId, StringComparison.Ordinal) &&
+                        string.Equals(Text(room, "level_id"), levelId, StringComparison.Ordinal)))
+                    missingArrivalSpaces.Add(string.IsNullOrWhiteSpace(levelId) ? "(unnamed level)" : levelId);
+            }
+            if (missingArrivalSpaces.Count > 0)
+            {
+                Add(questions, "LEVEL_CIRCULATION_ORIGINS", "circulation_and_access", "blocking",
+                    "For each floor, which room or landing is the arrival point from the stairs/lift and the start of that level's circulation?",
+                    "A multi-storey building needs an explicit arrival space on every level. NextAI must not choose a bedroom, corridor or stair landing by guessing from the room name.",
+                    new[] { "levels[].circulation_origin_space_id", "rooms[].level_id" },
+                    new[] { "Provide a real room/landing ID already assigned to each level: " + string.Join(", ", missingArrivalSpaces.Distinct(StringComparer.Ordinal)) },
+                    true, false);
+            }
         }
 
         JsonElement preferences = Object(root, "design_preferences");
