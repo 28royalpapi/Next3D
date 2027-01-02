@@ -134,7 +134,7 @@ internal static class Program
                     "For every architectural task, retrieve nextai.get_architectural_governance, the applicable nextai.get_architectural_rulebook modules, nextai.get_building_typology, and the relevant nextai.get_architectural_space_profile or nextai.get_architectural_space_profiles. Resolve the room/space programme with nextai.resolve_architectural_space_program before geometric synthesis. Preserve each room's function, target square metres, soft area band, furniture/fixtures, clearances, privacy, adjacencies, openings and service requirements. Explicit user/project areas override draft room-profile recommendations. Any draft suggested area or external-access assumption must remain proposed until confirmed. " +
                     "Retrieve relevant component profiles using nextai.get_architectural_component_profile or nextai.get_architectural_component_profiles. Resolve wall assemblies, doors/windows, stair forms, floor build-ups, roof forms, facade systems and ceilings into typed Next3D semantic objects with explicit geometry, layer/build-up, dependency and quality-check data. Component profiles are draft non-statutory guidance; project specifications and verified rulebook values take precedence. Never invent fire ratings, acoustic ratings, stair code limits, structural sizing or tested product performance. " +
                     "Follow mandatory architectural rules as non-compensatory gates. Keep unknowns unresolved and ask focused questions. Build one host-independent semantic building model with exact millimetre geometry. Use nextai.architectural_building_model_v2_contract for polygonal, curved, multi-building or complex geometry, then call nextai.validate_architectural_building_model_v2. Repair every geometry/semantic FAIL before publishing. A geometry PASS is not code, life-safety or architectural-quality approval; those remain separate rulebook and professional-review gates. " +
-                    "Publish validated candidates to nextai.publish_architectural_workspace_model_v2 and inspect them through nextai.get_architectural_workspace_project. This writes a reviewable revision into the Next3D workspace only. Do not call nextai.native_capability_catalog, nextai.list_native_tools, nextai.request_building_model, nextai.request_floor_plan or native host action tools to construct architecture. Export to CAD/BIM formats is a later, separately verified exchange stage. " +
+                    "Publish validated candidates to nextai.publish_architectural_workspace_model_v2 and inspect them through nextai.get_architectural_workspace_project. Then retrieve a per-level 2D vector review drawing through nextai.get_architectural_workspace_plan_view and verify that rendered rooms, walls and openings agree with the saved semantic geometry. This writes a reviewable revision into the Next3D workspace only. Do not call nextai.native_capability_catalog, nextai.list_native_tools, nextai.request_building_model, nextai.request_floor_plan or native host action tools to construct architecture. Export to CAD/BIM formats is a later, separately verified exchange stage. " +
                     "This active workstream is architecture only. Do not initiate structural design/calculation/reinforcement workflows or structural tools until the user explicitly opens the structural phase after architectural acceptance. No Kaggle/model training is required for this architecture execution path. " +
                     "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
                     "Inspect Next3D's own internal 2D/3D workspace views and compare them with the canonical semantic model, actual dimensions and revision validation. Do not rely on a connected external application's viewport to judge the canonical project. " +
@@ -457,6 +457,27 @@ internal static class Program
                         revision = new { type = "integer", minimum = 1 }
                     },
                     required = new[] { "project_id" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.get_architectural_workspace_plan_view",
+                title = "Render an internal Next3D floor-plan view",
+                description =
+                    "Generate a read-only SVG floor-plan review drawing directly from a saved Next3D semantic building-model v2 revision. Supports polygon and multipolygon room boundaries, holes, tolerance-sampled arcs/Bezier/NURBS, wall centreline strokes, door/window opening symbols, voids and same-coordinate-frame straight x/y grids. Wall-solid offsets, interactive WPF viewport editing, furniture symbols, stairs, sections, elevations, reflected ceiling plans and 3D rendering are not included in this v1 renderer. The SVG is a review view, not construction documentation or code approval.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        project_id = new { type = "string", minLength = 1, maxLength = 80, pattern = "^[A-Za-z0-9_-]+$" },
+                        building_id = new { type = "string", minLength = 1, maxLength = 120 },
+                        level_id = new { type = "string", minLength = 1, maxLength = 120 },
+                        revision = new { type = "integer", minimum = 1 }
+                    },
+                    required = new[] { "project_id", "building_id", "level_id" },
                     additionalProperties = false
                 },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
@@ -1131,6 +1152,11 @@ internal static class Program
                 GetRequiredString(arguments, "building_model_json")),
             "nextai.get_architectural_workspace_project" => ArchitecturalWorkspaceProjectStore.GetProject(
                 GetRequiredString(arguments, "project_id"), GetInt(arguments, "revision", 0)),
+            "nextai.get_architectural_workspace_plan_view" => ArchitecturalWorkspaceProjectStore.GetPlanView(
+                GetRequiredString(arguments, "project_id"),
+                GetRequiredString(arguments, "building_id"),
+                GetRequiredString(arguments, "level_id"),
+                GetInt(arguments, "revision", 0)),
             "nextai.list_architectural_workspace_projects" => ArchitecturalWorkspaceProjectStore.ListProjects(),
             "nextai.get_architectural_component_profiles" => ArchitecturalComponentProfileCatalog.GetProfilesByType(
                 GetString(arguments, "component_type")),
