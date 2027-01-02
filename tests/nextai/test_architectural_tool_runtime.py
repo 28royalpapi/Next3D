@@ -388,6 +388,34 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn('id = 92; method = "tools/call"', workflow)
         self.assertIn("NEXT3D_ARCHITECTURAL_DESIGN_QUALITY_REVIEW=PASS", workflow)
 
+    def test_architectural_code_basis_requires_exact_edition_and_amendment_disposition(self):
+        schema_path = ROOT / "adapters" / "universal-host" / "architectural-building-model.v2.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        properties = schema["$defs"]["project"]["properties"]
+        self.assertEqual(properties["code_edition"]["type"], ["string", "null"])
+        self.assertIn("Exact selected code/standard edition", properties["code_edition"]["description"])
+        self.assertEqual(properties["code_amendments_status"]["enum"], [
+            "confirmed_none", "listed", "unknown", "not_applicable"
+        ])
+        self.assertTrue(properties["code_amendment_ids"]["uniqueItems"])
+
+        validator = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalBuildingModelV2Validator.cs").read_text(encoding="utf-8")
+        self.assertIn('OptionalString(project, "code_edition")', validator)
+        self.assertIn('GetString(project, "code_amendments_status")', validator)
+        self.assertIn('code_amendments_status=listed requires one or more exact code_amendment_ids', validator)
+        self.assertIn('code_edition")', validator)
+        self.assertIn("Exact edition of the selected building-code/standard basis is not recorded.", validator)
+        self.assertIn("Jurisdictional amendment status is unknown", validator)
+        self.assertIn("confirmed_none", validator)
+        self.assertIn("not_applicable", validator)
+
+        review = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalDesignQualityReview.cs").read_text(encoding="utf-8")
+        self.assertIn('Text(project, "code_edition")', review)
+        self.assertIn('Text(project, "code_amendments_status")', review)
+        self.assertIn('amendmentsStatus == "listed" && amendmentIdsPresent', review)
+        self.assertIn("exact code/standard edition", review)
+        self.assertIn("confirmed amendment disposition and exact amendment identifiers", review)
+
     def test_governance_catalogue_is_model_independent_and_status_honest(self):
         self.assertEqual(len(self.registry["rulebooks"]), 24)
         self.assertEqual(len(self.typologies["types"]), 25)
