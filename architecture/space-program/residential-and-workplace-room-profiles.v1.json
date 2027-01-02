@@ -3,7 +3,7 @@
   "catalogue_status": "draft_design_guideline_library",
   "area_values_policy": "Indicative Next3D design-starting recommendations only. They are not statutory minimums, not universal code limits, and not a substitute for a client brief or a source-verified jurisdictional rule. Explicit user/project areas always override these recommendations.",
   "numeric_review_status": "not_independently_reviewed",
-  "profile_count": 26,
+  "profile_count": 38,
   "profiles": [
     {
       "profile_id": "master_bedroom",
@@ -2010,6 +2010,1068 @@
         "Noise-sensitive adjoining spaces have been reviewed.",
         "Ventilation and heat-removal provisions are coordinated.",
         "Structural capacity for heavy equipment and impact activities is separately reviewed."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "classroom",
+      "label": "General teaching classroom",
+      "aliases": [
+        "classroom",
+        "teaching room",
+        "general classroom"
+      ],
+      "applicable_building_uses": [
+        "education",
+        "school",
+        "training"
+      ],
+      "zone": "public_learning",
+      "privacy": "low",
+      "default_target_area_m2": 54,
+      "recommended_area_range_m2": [
+        42,
+        72
+      ],
+      "preferred_aspect_ratio": 1.5,
+      "preferred_clear_dimensions_mm": {
+        "width": 9000,
+        "depth": 6000
+      },
+      "furniture_equipment": [
+        "student_desks_and_chairs_for_confirmed_occupancy",
+        "teacher_station",
+        "teaching_wall_or_display",
+        "teaching_material_storage",
+        "accessible_student_position"
+      ],
+      "layout_guidance": [
+        "Set the number and type of student places from the approved teaching brief rather than assuming a class size.",
+        "Provide teacher sightlines to all student work positions and display surfaces.",
+        "Coordinate daylight, glare control, acoustic absorption and ventilation with the teaching mode and orientation.",
+        "Provide a legible route from the entrance to teaching positions without creating dead-end furniture traps.",
+        "Coordinate flexible furniture layouts, ICT, power and teaching-wall equipment."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_access_route_design_target",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "between_furniture_rows_design_target",
+          "preferred_mm": 900
+        },
+        {
+          "item": "teacher_display_work_zone_design_target",
+          "preferred_mm": 1200
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "staff_room",
+          "store_room"
+        ],
+        "separate_from": [
+          "plant_room",
+          "noisy_service_room"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Prioritise balanced daylight and controllable glare at desks and display surfaces.",
+        "ventilation": "Determine outdoor-air provision from the applicable occupancy and mechanical design basis.",
+        "acoustic": "Review reverberation and sound insulation against the applicable education brief and standards."
+      },
+      "service_requirements": [
+        "mechanical_ventilation_or_verified_natural_ventilation_strategy",
+        "teaching_power_and_data",
+        "controllable_lighting",
+        "teaching_display_connectivity",
+        "acoustic_treatment"
+      ],
+      "quality_checks": [
+        "Room occupancy and teaching layout are confirmed.",
+        "Every student position has a usable view of the teaching surface.",
+        "Furniture arrangement preserves accessible circulation.",
+        "Daylight glare and thermal conditions are reviewed.",
+        "Ventilation and acoustic design are coordinated."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "teaching_laboratory",
+      "label": "Teaching laboratory",
+      "aliases": [
+        "teaching laboratory",
+        "school laboratory",
+        "science lab",
+        "laboratory classroom"
+      ],
+      "applicable_building_uses": [
+        "education",
+        "research",
+        "training"
+      ],
+      "zone": "controlled_learning",
+      "privacy": "medium",
+      "default_target_area_m2": 72,
+      "recommended_area_range_m2": [
+        50,
+        120
+      ],
+      "preferred_aspect_ratio": 1.6,
+      "preferred_clear_dimensions_mm": {
+        "width": 9600,
+        "depth": 6000
+      },
+      "furniture_equipment": [
+        "laboratory_benches_for_confirmed_experiment_type",
+        "demonstration_station",
+        "hand_wash_points_as_required_by_risk_assessment",
+        "lockable_equipment_storage",
+        "waste_and_material_storage"
+      ],
+      "layout_guidance": [
+        "Confirm the discipline, experiment types, class size and hazard assessment before fixing benches and services.",
+        "Separate clean preparation, student work, demonstration and storage functions where the brief requires them.",
+        "Coordinate service outlets, sinks, local exhaust, gas, power and emergency equipment with the selected laboratory systems.",
+        "Keep equipment maintenance access and safe movement clear of workstations.",
+        "Hazardous material stores and specialist extraction require separate risk-based design and review."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_lab_circulation_design_target",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "bench_working_clearance_design_target",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "equipment_service_access_design_target",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "store_room",
+          "plant_room"
+        ],
+        "separate_from": [
+          "food_preparation_room",
+          "quiet_study"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Control glare and direct solar gain at laboratory worktops.",
+        "ventilation": "Select ventilation and extraction from the laboratory risk assessment and applicable technical standards.",
+        "acoustic": "Review equipment noise and speech intelligibility."
+      },
+      "service_requirements": [
+        "discipline_specific_power_and_data",
+        "water_and_drainage_where_required",
+        "local_exhaust_or_fume_control_when_required",
+        "emergency_safety_systems_from_risk_assessment",
+        "controlled_material_storage"
+      ],
+      "quality_checks": [
+        "Laboratory discipline and risk assessment are confirmed.",
+        "Bench and equipment dimensions come from selected product data.",
+        "Service coordination is complete.",
+        "Emergency equipment and egress routes remain accessible.",
+        "No hazardous-material performance is assumed without specialist review."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "clinic_consultation_room",
+      "label": "Clinic consultation and examination room",
+      "aliases": [
+        "consultation room",
+        "exam room",
+        "clinic examination room",
+        "doctor consultation room"
+      ],
+      "applicable_building_uses": [
+        "healthcare",
+        "clinic",
+        "primary_care"
+      ],
+      "zone": "clinical",
+      "privacy": "high",
+      "default_target_area_m2": 14,
+      "recommended_area_range_m2": [
+        12,
+        20
+      ],
+      "preferred_aspect_ratio": 1.3,
+      "preferred_clear_dimensions_mm": {
+        "width": 4550,
+        "depth": 3500
+      },
+      "furniture_equipment": [
+        "examination_couch",
+        "clinician_workstation",
+        "patient_and_companion_seating",
+        "clinical_handwash_and_supply_points_as_required",
+        "secure_clinical_storage"
+      ],
+      "layout_guidance": [
+        "Confirm whether the room is consultation-only, examination, treatment or a combined use.",
+        "Arrange the couch, clinician workstation and patient seating to preserve observation and clear staff access.",
+        "Provide privacy at the entrance and during examination; review acoustic privacy and visual screening.",
+        "Coordinate cleanability, hand hygiene, clinical equipment and waste handling with infection-control requirements.",
+        "Provide accessible approach and use zones based on the selected jurisdiction and healthcare brief."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_access_route_design_target",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "equipment_access_design_target",
+          "preferred_mm": 900
+        },
+        {
+          "item": "patient_transfer_zone_project_defined",
+          "preferred_mm": 1200
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "waiting_area",
+          "accessible_toilet_room",
+          "clinical_store"
+        ],
+        "separate_from": [
+          "public_food_preparation",
+          "plant_room"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Provide controllable daylight without compromising examination conditions or privacy.",
+        "ventilation": "Determine ventilation and pressure requirements from the healthcare use and infection-control brief.",
+        "acoustic": "Provide confidential speech privacy based on the applicable healthcare brief."
+      },
+      "service_requirements": [
+        "clinical_power_and_data",
+        "hand_hygiene_facilities_as_required",
+        "mechanical_ventilation_basis_confirmed",
+        "clinical_waste_route",
+        "cleanable_finishes"
+      ],
+      "quality_checks": [
+        "Clinical function and room occupancy are confirmed.",
+        "Examination couch and equipment data are selected.",
+        "Patient and staff routes are workable.",
+        "Privacy and infection-control requirements are coordinated.",
+        "Accessibility is checked against the selected jurisdiction."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "inpatient_patient_room",
+      "label": "Single-patient inpatient bedroom",
+      "aliases": [
+        "patient bedroom",
+        "patient room",
+        "hospital bedroom",
+        "inpatient room"
+      ],
+      "applicable_building_uses": [
+        "healthcare",
+        "hospital",
+        "inpatient_care"
+      ],
+      "zone": "clinical",
+      "privacy": "high",
+      "default_target_area_m2": 20,
+      "recommended_area_range_m2": [
+        16,
+        30
+      ],
+      "preferred_aspect_ratio": 1.25,
+      "preferred_clear_dimensions_mm": {
+        "width": 5000,
+        "depth": 4000
+      },
+      "furniture_equipment": [
+        "single_patient_bed",
+        "clinical_bedside_equipment",
+        "staff_observation_and_work_position",
+        "visitor_chair",
+        "clinical_storage",
+        "patient_belongings_storage"
+      ],
+      "layout_guidance": [
+        "This profile assumes one patient bed; multi-bed rooms require a separate occupancy and privacy programme.",
+        "Coordinate patient, staff, visitor and bed-transfer zones around the selected bed and equipment dimensions.",
+        "Preserve staff access to both sides of the bed where required by the clinical operating model.",
+        "Coordinate ensuite or shared sanitary access, observation, nurse-call, medical services and infection-control needs.",
+        "Confirm whether the room is isolation, high-dependency, bariatric or another specialist type before design."
+      ],
+      "clearance_targets": [
+        {
+          "item": "bed_access_and_staff_work_zone_project_defined",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "primary_access_route_design_target",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "equipment_service_access_design_target",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "accessible_toilet_room",
+          "nurse_station",
+          "clinical_store"
+        ],
+        "separate_from": [
+          "plant_room",
+          "public_food_preparation"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Provide patient-centred daylight and controllable glare.",
+        "ventilation": "Set ventilation and pressure requirements from the clinical use and infection-control strategy.",
+        "acoustic": "Protect patient rest and confidential clinical conversations."
+      },
+      "service_requirements": [
+        "nurse_call_and_clinical_power",
+        "medical_gas_if_required_by_care_model",
+        "clinical_handwash_and_waste_strategy",
+        "mechanical_ventilation_basis_confirmed",
+        "accessible_sanitary_access"
+      ],
+      "quality_checks": [
+        "Single-patient occupancy assumption is confirmed.",
+        "Bed, equipment and staff workflow fit the space.",
+        "Clinical services and nurse-call are coordinated.",
+        "Privacy, infection control and acoustics are reviewed.",
+        "Accessibility and specialist clinical requirements are separately validated."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "accessible_toilet_room",
+      "label": "Accessible toilet room",
+      "aliases": [
+        "accessible toilet",
+        "universal toilet room",
+        "accessible wc",
+        "wheelchair accessible wc"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "workplace",
+        "education",
+        "healthcare",
+        "hospitality",
+        "retail",
+        "assembly"
+      ],
+      "zone": "sanitary",
+      "privacy": "high",
+      "default_target_area_m2": null,
+      "recommended_area_range_m2": [
+        4.5,
+        8
+      ],
+      "preferred_aspect_ratio": 1,
+      "preferred_clear_dimensions_mm": {
+        "width": 3000,
+        "depth": 2500
+      },
+      "furniture_equipment": [
+        "wc_pan_and_approach_zone",
+        "basin_and_reach_zone",
+        "grab_rail_layout_for_selected_code",
+        "door_and_latch_clearance",
+        "emergency_call_if_required"
+      ],
+      "layout_guidance": [
+        "The dimensions in this draft profile are only a starting design envelope and are not a substitute for the selected accessibility standard.",
+        "Lay out the turning space, transfer side, basin approach, door swing and grab rails from the exact jurisdictional requirements and product data.",
+        "Confirm whether the room is unisex, single-user, assisted-use or part of a larger accessible changing/shower facility.",
+        "Avoid placing dispensers, bins or door hardware inside required clear manoeuvring areas.",
+        "Coordinate emergency assistance, privacy, signage, drainage and maintainability."
+      ],
+      "clearance_targets": [
+        {
+          "item": "wheelchair_turning_envelope_code_defined",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "transfer_side_clearance_code_defined",
+          "preferred_mm": 900
+        },
+        {
+          "item": "door_clear_opening_code_defined",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "public_access_route",
+          "reception_waiting_area"
+        ],
+        "separate_from": [
+          "food_preparation_room",
+          "clean_supply_store"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Privacy and glare control take priority; provide daylight where suitable.",
+        "ventilation": "Provide verified ventilation and odour control to the applicable code and project brief.",
+        "acoustic": "Maintain privacy while preserving alarm audibility where emergency systems are provided."
+      },
+      "service_requirements": [
+        "accessible_plumbing_fixtures",
+        "drainage_and_floor_falls",
+        "ventilation_and_odour_control",
+        "emergency_assistance_when_required",
+        "accessible_signage_and_hardware"
+      ],
+      "quality_checks": [
+        "The governing accessibility standard and edition are identified.",
+        "Turning, approach, transfer and door clearances are checked from the chosen code.",
+        "Fixture, grab-rail and accessory positions are coordinated.",
+        "Emergency assistance and signage requirements are assessed.",
+        "The completed layout is measured against clear usable spaces, not nominal room area."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "hotel_guest_room",
+      "label": "Hotel guest bedroom",
+      "aliases": [
+        "hotel guest room",
+        "hotel bedroom",
+        "guest accommodation room"
+      ],
+      "applicable_building_uses": [
+        "hospitality",
+        "hotel",
+        "serviced_apartment"
+      ],
+      "zone": "private_accommodation",
+      "privacy": "high",
+      "default_target_area_m2": 24,
+      "recommended_area_range_m2": [
+        18,
+        35
+      ],
+      "preferred_aspect_ratio": 1.3,
+      "preferred_clear_dimensions_mm": {
+        "width": 5000,
+        "depth": 3850
+      },
+      "furniture_equipment": [
+        "bed_and_bedside_tables",
+        "wardrobe_and_luggage_storage",
+        "desk_or_dressing_surface_if_required",
+        "guest_seating_if_programmed",
+        "ensuite_or_shared_sanitary_access"
+      ],
+      "layout_guidance": [
+        "Confirm room category, bed type, guest capacity and whether an ensuite is included in the room area.",
+        "Provide a clear route from entrance to bed, wardrobe and sanitary area without furniture conflicts.",
+        "Coordinate luggage storage, housekeeping access, acoustic privacy and room-service requirements.",
+        "Use a separate accessible guest-room profile or project-specific access layout where required.",
+        "Coordinate controls, lighting scenes, sockets, data and ventilation with the operator's room standard."
+      ],
+      "clearance_targets": [
+        {
+          "item": "bedside_access_design_target",
+          "preferred_mm": 900
+        },
+        {
+          "item": "wardrobe_operating_zone_design_target",
+          "preferred_mm": 900
+        },
+        {
+          "item": "primary_guest_route_design_target",
+          "preferred_mm": 1000
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "ensuite_bathroom",
+          "housekeeping_store",
+          "lift_lobby"
+        ],
+        "separate_from": [
+          "plant_room",
+          "service_workshop"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Provide controllable daylight and appropriate privacy.",
+        "ventilation": "Coordinate guest comfort, noise and energy strategy.",
+        "acoustic": "Review separation from corridors, lifts, plant and adjacent rooms."
+      },
+      "service_requirements": [
+        "guest_lighting_and_controls",
+        "power_and_data",
+        "ventilation_and_thermal_comfort",
+        "housekeeping_access",
+        "access_control_if_required"
+      ],
+      "quality_checks": [
+        "Guest capacity and room category are confirmed.",
+        "Bed, storage and circulation are coordinated.",
+        "Ensuite inclusion is explicit.",
+        "Acoustic and privacy review is complete.",
+        "Accessible room provision is addressed separately where required."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "reception_waiting_area",
+      "label": "Reception and waiting area",
+      "aliases": [
+        "waiting area",
+        "reception waiting",
+        "clinic waiting room",
+        "public reception"
+      ],
+      "applicable_building_uses": [
+        "healthcare",
+        "workplace",
+        "hospitality",
+        "education",
+        "public_building"
+      ],
+      "zone": "public",
+      "privacy": "low",
+      "default_target_area_m2": 24,
+      "recommended_area_range_m2": [
+        15,
+        80
+      ],
+      "preferred_aspect_ratio": 1.5,
+      "preferred_clear_dimensions_mm": {
+        "width": 6000,
+        "depth": 4000
+      },
+      "furniture_equipment": [
+        "reception_desk",
+        "waiting_seats_for_confirmed_occupancy",
+        "queue_management",
+        "wheelchair_waiting_positions",
+        "information_and_signage"
+      ],
+      "layout_guidance": [
+        "Determine area from occupancy, arrival patterns, queue length and dwell time rather than a fixed area per building.",
+        "Maintain a clear public route from entrance to reception and onward to destinations.",
+        "Separate private staff work from public queueing and waiting where possible.",
+        "Provide a range of seating and accessible positions without narrowing circulation.",
+        "Coordinate visibility, privacy, security, acoustic comfort and digital check-in systems."
+      ],
+      "clearance_targets": [
+        {
+          "item": "main_public_route_design_target",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "queue_clearance_design_target",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "accessible_waiting_position_project_defined",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "accessible_toilet_room",
+          "public_circulation",
+          "consultation_room"
+        ],
+        "separate_from": [
+          "plant_room",
+          "clinical_waste_store"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Provide legible entrance daylight and avoid glare on screens.",
+        "ventilation": "Size ventilation for peak arrival and waiting occupancy.",
+        "acoustic": "Provide speech clarity while protecting private reception conversations."
+      },
+      "service_requirements": [
+        "reception_power_and_data",
+        "queue_or_checkin_system",
+        "public_information_signage",
+        "ventilation_and_thermal_comfort",
+        "security_and_access_control_if_required"
+      ],
+      "quality_checks": [
+        "Peak occupancy and queue behaviour are defined.",
+        "Accessible routes and waiting positions are included.",
+        "Reception desk and privacy needs are addressed.",
+        "Public and restricted staff circulation are separated.",
+        "Security, signage and acoustic conditions are reviewed."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "restaurant_dining_room",
+      "label": "Restaurant dining room",
+      "aliases": [
+        "restaurant dining area",
+        "dining hall",
+        "restaurant seating"
+      ],
+      "applicable_building_uses": [
+        "hospitality",
+        "restaurant",
+        "assembly"
+      ],
+      "zone": "public_dining",
+      "privacy": "low",
+      "default_target_area_m2": 60,
+      "recommended_area_range_m2": [
+        40,
+        120
+      ],
+      "preferred_aspect_ratio": 1.67,
+      "preferred_clear_dimensions_mm": {
+        "width": 10000,
+        "depth": 6000
+      },
+      "furniture_equipment": [
+        "tables_and_seating_for_confirmed_cover_count",
+        "host_or_wait_station_if_required",
+        "accessible_dining_positions",
+        "service_route_to_kitchen"
+      ],
+      "layout_guidance": [
+        "Confirm covers, table mix, seating style, service model and peak occupancy before fixing the plan.",
+        "Coordinate guest circulation, staff service routes, accessible seating and queue/waiting positions.",
+        "Avoid crossing hot-food routes with principal guest movement where practicable.",
+        "Review acoustic comfort, lighting scenes, daylight and visual connection to the kitchen or exterior.",
+        "Provide clear routes to sanitary facilities and exits under the governing code; this profile does not calculate egress."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_guest_route_design_target",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "table_service_route_design_target",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "local_table_access_design_target",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "commercial_kitchen",
+          "accessible_toilet_room",
+          "reception_waiting_area"
+        ],
+        "separate_from": [
+          "waste_store",
+          "plant_room"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Balance daylight and glare with dining atmosphere.",
+        "ventilation": "Coordinate comfort ventilation with kitchen extract and odour control.",
+        "acoustic": "Review reverberation and table-to-table speech comfort."
+      },
+      "service_requirements": [
+        "lighting_and_scene_control",
+        "ventilation_and_thermal_comfort",
+        "staff_service_route",
+        "fire_alarm_and_egress_coordination",
+        "cleanable_finishes"
+      ],
+      "quality_checks": [
+        "Cover count and table schedule are confirmed.",
+        "Staff and guest routes are coordinated.",
+        "Accessible seating and routes are included.",
+        "Kitchen interfaces and food-service workflow are reviewed.",
+        "Life-safety egress is checked separately against the selected code."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "commercial_kitchen",
+      "label": "Commercial kitchen",
+      "aliases": [
+        "commercial kitchen",
+        "restaurant kitchen",
+        "food production kitchen"
+      ],
+      "applicable_building_uses": [
+        "hospitality",
+        "restaurant",
+        "institutional_food_service"
+      ],
+      "zone": "back_of_house",
+      "privacy": "medium",
+      "default_target_area_m2": 40,
+      "recommended_area_range_m2": [
+        25,
+        100
+      ],
+      "preferred_aspect_ratio": 1.6,
+      "preferred_clear_dimensions_mm": {
+        "width": 8000,
+        "depth": 5000
+      },
+      "furniture_equipment": [
+        "cooking_line_from_equipment_schedule",
+        "preparation_benches",
+        "wash_up_and_pot_wash",
+        "cold_and_dry_storage",
+        "waste_and_cleaning_stations"
+      ],
+      "layout_guidance": [
+        "Set out the kitchen from a verified equipment schedule and food-production workflow.",
+        "Separate receiving, storage, preparation, cooking, service, washing and waste paths as required by the operation.",
+        "Coordinate hood/extract, make-up air, grease management, drainage, floor falls, fire suppression and cleanability with specialists.",
+        "Maintain equipment installation, maintenance and cleaning access.",
+        "Avoid assuming equipment dimensions or extract performance before product selection."
+      ],
+      "clearance_targets": [
+        {
+          "item": "main_kitchen_work_route_design_target",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "equipment_operating_clearance_design_target",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "maintenance_access_project_defined",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "restaurant_dining_room",
+          "dry_store",
+          "cold_store",
+          "waste_store"
+        ],
+        "separate_from": [
+          "public_waiting_area",
+          "guest_bedroom"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Use controlled daylight where it does not impair food safety or temperature control.",
+        "ventilation": "Mechanical extract and make-up air require equipment-specific design.",
+        "acoustic": "Review equipment and extract fan noise to adjacent occupancies."
+      },
+      "service_requirements": [
+        "commercial_cooking_power_or_fuel",
+        "mechanical_extract_and_makeup_air",
+        "grease_and_drainage_systems",
+        "fire_suppression_where_required",
+        "wash_and_hygiene_facilities"
+      ],
+      "quality_checks": [
+        "Equipment schedule and cooking process are confirmed.",
+        "Receiving-to-waste workflow is mapped.",
+        "Extract, make-up air and grease systems are coordinated.",
+        "Fire protection and hygiene are reviewed by competent specialists.",
+        "Equipment installation and maintenance clearances are preserved."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "retail_sales_floor",
+      "label": "Retail sales floor",
+      "aliases": [
+        "retail shop floor",
+        "sales floor",
+        "shop sales area",
+        "retail sales area"
+      ],
+      "applicable_building_uses": [
+        "retail",
+        "commercial",
+        "mixed_use"
+      ],
+      "zone": "public_retail",
+      "privacy": "low",
+      "default_target_area_m2": 80,
+      "recommended_area_range_m2": [
+        30,
+        250
+      ],
+      "preferred_aspect_ratio": 1.6,
+      "preferred_clear_dimensions_mm": {
+        "width": 12000,
+        "depth": 7500
+      },
+      "furniture_equipment": [
+        "display_fixture_layout_for_merchandise_plan",
+        "checkout_or_service_counter",
+        "queue_area",
+        "accessible_display_and_reach_positions",
+        "stock_access"
+      ],
+      "layout_guidance": [
+        "Confirm merchandise type, fixture dimensions, customer profile and checkout/service strategy.",
+        "Set aisle arrangement and fixture heights from the selected retail standard and accessibility requirements.",
+        "Separate customer circulation, queueing, staff replenishment and delivery paths where the operation requires.",
+        "Provide clear sightlines, intuitive wayfinding, accessible reach and safe display stability.",
+        "Coordinate lighting, glare, security, fire protection and changing seasonal display layouts."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_customer_route_design_target",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "secondary_customer_aisle_design_target",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "checkout_queue_route_design_target",
+          "preferred_mm": 1200
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "stock_room",
+          "accessible_toilet_room",
+          "reception_waiting_area"
+        ],
+        "separate_from": [
+          "plant_room",
+          "waste_store"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Control direct glare and protect merchandise from unwanted solar gain.",
+        "ventilation": "Size comfort ventilation from peak occupancy and lighting/equipment heat gains.",
+        "acoustic": "Review public address and ambient sound."
+      },
+      "service_requirements": [
+        "retail_lighting_and_controls",
+        "checkout_power_and_data",
+        "security_and_access_control",
+        "stock_replenishment_access",
+        "ventilation_and_thermal_comfort"
+      ],
+      "quality_checks": [
+        "Merchandise and fixture plan are confirmed.",
+        "Customer and replenishment routes are separated where required.",
+        "Accessible aisles, reach and service points are reviewed.",
+        "Queueing and egress conflicts are assessed.",
+        "Display stability, security and lighting are coordinated."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "warehouse_storage_bay",
+      "label": "Warehouse storage and handling bay",
+      "aliases": [
+        "warehouse bay",
+        "storage bay",
+        "warehouse area",
+        "goods storage zone"
+      ],
+      "applicable_building_uses": [
+        "industrial",
+        "warehouse",
+        "logistics"
+      ],
+      "zone": "industrial_storage",
+      "privacy": "low",
+      "default_target_area_m2": 150,
+      "recommended_area_range_m2": [
+        60,
+        500
+      ],
+      "preferred_aspect_ratio": 1.5,
+      "preferred_clear_dimensions_mm": {
+        "width": 15000,
+        "depth": 10000
+      },
+      "furniture_equipment": [
+        "racking_system_from_supplier_layout",
+        "forklift_or_handling_equipment_envelope",
+        "goods_staging_area",
+        "loading_and_unloading_interface",
+        "fire_and_access_routes"
+      ],
+      "layout_guidance": [
+        "Confirm pallet sizes, racking configuration, storage height, handling equipment, throughput and loading strategy before fixing the bay.",
+        "Set aisle and turning geometry from the selected handling equipment data, not a generic width assumption.",
+        "Coordinate dock levellers, vehicle approaches, door clearances, staging, pedestrian segregation and emergency access.",
+        "Fire strategy, storage commodity classification, sprinkler obstructions and compartmentation require separate specialist review.",
+        "Heavy rack loads and concentrated equipment loads require structural review; this profile does not assess slab capacity."
+      ],
+      "clearance_targets": [
+        {
+          "item": "forklift_aisle_from_selected_equipment",
+          "preferred_mm": 3500
+        },
+        {
+          "item": "pedestrian_route_project_defined",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "racking_service_clearance_supplier_defined",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "loading_bay",
+          "goods_receiving",
+          "dispatch_area",
+          "plant_room"
+        ],
+        "separate_from": [
+          "public_waiting_area",
+          "office_quiet_room"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Provide controlled daylight without glare or overheating in handling areas.",
+        "ventilation": "Coordinate indoor air quality, smoke control and thermal conditions with the warehouse use.",
+        "acoustic": "Review noise at offices and public boundaries."
+      },
+      "service_requirements": [
+        "handling_equipment_power_or_charging",
+        "fire_protection_strategy",
+        "loading_dock_and_vehicle_access",
+        "goods_tracking_and_data",
+        "ventilation_and_smoke_strategy"
+      ],
+      "quality_checks": [
+        "Storage commodity and racking system are confirmed.",
+        "Handling equipment turning and aisle envelopes are verified.",
+        "Pedestrian and vehicle routes are separated.",
+        "Fire and smoke strategy is separately assessed.",
+        "Structural loads from racking and equipment are referred to structural design."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "plant_room",
+      "label": "Building plant and services room",
+      "aliases": [
+        "plant room",
+        "mechanical plant room",
+        "services plant room",
+        "equipment room"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "workplace",
+        "education",
+        "healthcare",
+        "hospitality",
+        "industrial",
+        "mixed_use"
+      ],
+      "zone": "building_services",
+      "privacy": "high",
+      "default_target_area_m2": null,
+      "recommended_area_range_m2": [
+        8,
+        60
+      ],
+      "preferred_aspect_ratio": 1.4,
+      "preferred_clear_dimensions_mm": {
+        "width": 6000,
+        "depth": 4250
+      },
+      "furniture_equipment": [
+        "selected_mechanical_electrical_equipment",
+        "manufacturer_service_envelopes",
+        "maintenance_and_replacement_route",
+        "control_panels_and_access",
+        "drainage_and_housekeeping_provisions"
+      ],
+      "layout_guidance": [
+        "Do not size a plant room from a generic area alone; use the selected equipment schedule, distribution routes and future replacement strategy.",
+        "Provide safe access to all service faces, lifting paths and replacement openings.",
+        "Coordinate ventilation, heat rejection, acoustic isolation, drainage, floor loading and fire separation with the specialist design.",
+        "Keep electrical, mechanical and water systems separated where required by their governing standards.",
+        "Identify access restrictions, roof plant routes and maintenance operations early."
+      ],
+      "clearance_targets": [
+        {
+          "item": "manufacturer_service_clearance",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "equipment_replacement_route",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "maintenance_access_route",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "service_shaft",
+          "loading_or_maintenance_access"
+        ],
+        "separate_from": [
+          "bedroom_standard",
+          "master_bedroom",
+          "classroom",
+          "clinic_consultation_room"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Natural daylight is not normally a sizing driver; safe service lighting is required.",
+        "ventilation": "Ventilation and heat rejection are based on selected equipment performance.",
+        "acoustic": "Provide noise/vibration isolation appropriate to adjoining occupancies."
+      },
+      "service_requirements": [
+        "mechanical_ventilation_and_heat_rejection",
+        "power_and_controls",
+        "drainage_and_leak_management",
+        "equipment_lifting_and_replacement_access",
+        "fire_and_acoustic_separation"
+      ],
+      "quality_checks": [
+        "Equipment schedule and manufacturer dimensions are available.",
+        "Maintenance and replacement access are demonstrated.",
+        "Heat rejection, drainage and noise are coordinated.",
+        "Fire separation and equipment safety requirements are assessed.",
+        "Structural support and anchorage are passed to structural design."
       ],
       "status": "draft_design_guideline",
       "statutory": false,
