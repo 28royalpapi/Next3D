@@ -135,11 +135,20 @@ internal static class ArchitecturalBuildingModelV2Validator
         string? authority = OptionalString(project, "authority");
         string? codeBasis = OptionalString(project, "code_basis_id");
         string? codeEdition = OptionalString(project, "code_edition");
-        string amendmentsStatus = GetString(project, "code_amendments_status");
-        Require(amendmentsStatus is "" or "confirmed_none" or "listed" or "unknown" or "not_applicable",
+        string amendmentsStatus = OptionalString(project, "code_amendments_status") ?? "unknown";
+        Require(amendmentsStatus is "confirmed_none" or "listed" or "unknown" or "not_applicable",
             "project.code_amendments_status must be confirmed_none, listed, unknown or not_applicable when supplied.");
-        bool amendmentIdsPresent = project.TryGetProperty("code_amendment_ids", out JsonElement amendmentIds) &&
-            amendmentIds.ValueKind == JsonValueKind.Array && amendmentIds.GetArrayLength() > 0;
+        bool amendmentIdsPresent = false;
+        if (project.TryGetProperty("code_amendment_ids", out JsonElement amendmentIds))
+        {
+            Require(amendmentIds.ValueKind == JsonValueKind.Array,
+                "project.code_amendment_ids must be an array when supplied.");
+            amendmentIdsPresent = amendmentIds.GetArrayLength() > 0;
+            foreach (JsonElement amendmentId in amendmentIds.EnumerateArray())
+                Require(amendmentId.ValueKind == JsonValueKind.String &&
+                        !string.IsNullOrWhiteSpace(amendmentId.GetString()),
+                    "project.code_amendment_ids must contain non-empty exact amendment identifiers.");
+        }
         if (amendmentsStatus == "listed")
             Require(amendmentIdsPresent,
                 "project.code_amendments_status=listed requires one or more exact code_amendment_ids.");
