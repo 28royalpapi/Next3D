@@ -46,6 +46,7 @@ class ArchitecturalBriefIntakeContractTests(unittest.TestCase):
             "ENTRY_AND_APPROACH",
             "LEVEL_CIRCULATION_ORIGINS",
             "ARCHITECTURAL_CHARACTER",
+            "ARCHITECTURAL_PRECEDENTS_AND_FIDELITY",
             "SITE_ENVIRONMENT",
             "ACCESSIBILITY_NEEDS",
             "SPORTS_VENUE_TYPE_AND_ACTIVITY",
@@ -69,6 +70,14 @@ class ArchitecturalBriefIntakeContractTests(unittest.TestCase):
         self.assertIn("STADIUM_OVAL_BOWL_GEOMETRY_AND_SEATING_BRIEF", self.service)
         self.assertIn("inner_semimajor_axis_mm", self.service)
         self.assertIn("venue.curve_tolerance_mm", self.service)
+
+    def test_style_intent_requires_reference_fidelity_and_cultural_context(self):
+        self.assertIn("A country is not a style", self.service)
+        self.assertIn("ARCHITECTURAL_PRECEDENTS_AND_FIDELITY", self.service)
+        self.assertIn("design_reference_precedents", self.service)
+        self.assertIn("design_fidelity", self.service)
+        self.assertIn("regional_cultural_context", self.service)
+        self.assertIn("Do not infer climate or site measurements", self.service)
 
     def test_mcp_runtime_tests_partial_concept_ready_and_mixed_use_briefs(self):
         self.assertIn("NEXT3D_PARTIAL_BRIEF_ASKS_FOCUSED_QUESTIONS=PASS", self.workflow)
