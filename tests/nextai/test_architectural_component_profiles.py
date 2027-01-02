@@ -69,6 +69,32 @@ class ArchitecturalComponentProfileTests(unittest.TestCase):
             self.assertTrue(any("void" in value.lower() for value in params|set(stair["dependencies"])))
             self.assertTrue(stair["unresolved"])
 
+    def test_profile_declared_clearance_rules_are_typed_and_source_keyed(self):
+        profiles = {item["profile_id"]: item for item in self.catalogue["profiles"]}
+        self.assertIn("coffee_table", profiles)
+        self.assertIn("wardrobe_straight", profiles)
+        rules = [
+            rule
+            for profile in profiles.values()
+            for rule in profile.get("clearance_rules", [])
+        ]
+        self.assertGreaterEqual(len(rules), 2)
+        rule_ids = [rule["rule_id"] for rule in rules]
+        self.assertEqual(len(rule_ids), len(set(rule_ids)))
+        for rule in rules:
+            self.assertEqual(rule["relation"], "minimum_edge_to_edge")
+            self.assertEqual(rule["guidance_status"], "draft_non_statutory")
+            self.assertEqual(rule["missing_target_policy"], "warning_review_required")
+            self.assertGreater(rule["minimum_clearance_mm"], 0)
+            self.assertTrue(rule["basis_key"].startswith("preferred_access_clearances_mm."))
+            self.assertTrue(set(rule["target_component_profile_ids"]).issubset(profiles))
+        coffee = profiles["coffee_table"]["clearance_rules"][0]
+        self.assertEqual(coffee["minimum_clearance_mm"], profiles["coffee_table"]["preferred_access_clearances_mm"]["sofa_edge"])
+        self.assertIn("sofa_three_seater", coffee["target_component_profile_ids"])
+        wardrobe = profiles["wardrobe_straight"]["clearance_rules"][0]
+        self.assertEqual(wardrobe["minimum_clearance_mm"], profiles["wardrobe_straight"]["preferred_access_clearances_mm"]["operating_zone"])
+        self.assertTrue(set(wardrobe["target_component_profile_ids"]).issubset(profiles))
+
     def test_component_profiles_do_not_invent_statutory_or_structural_values(self):
         for item in self.catalogue["profiles"]:
             self.assertFalse(item["statutory"])
