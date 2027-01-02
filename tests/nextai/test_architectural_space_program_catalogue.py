@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -179,6 +180,100 @@ class ArchitecturalSpaceProgramCatalogueTests(unittest.TestCase):
                 ],
             })
 
+
+    def test_plan_script_uses_the_same_versioned_profile_catalogue_as_the_python_and_mcp_solvers(self):
+        script = r"""
+const base = new URL("file://" + process.cwd() + "/");
+const catalogueApi = await import(new URL("adapters/universal-host/architectural_space_profile_catalogue.mjs", base));
+const solver = await import(new URL("adapters/universal-host/planscript_spatial_solver.mjs", base));
+const catalogue = catalogueApi.loadArchitecturalSpaceProfileCatalogue();
+const master = catalogueApi.resolveArchitecturalSpaceProfile("master suite");
+const zones = catalogueApi.getArchitecturalSolverLayoutZones();
+const normalised = solver.parseAndValidateIntent({
+  units: "m",
+  footprint: { kind: "rect", min: [0, 0], max: [20, 20] },
+  rooms: [{
+    id: "master",
+    label: "Master Bedroom",
+    profile_id: "master_bedroom",
+    type: "bedroom",
+    targetArea: 21,
+    needsAccessFrom: [],
+    adjacentTo: []
+  }]
+});
+const room = normalised.rooms[0];
+const overridden = solver.parseAndValidateIntent({
+  units: "m",
+  footprint: { kind: "rect", min: [0, 0], max: [20, 20] },
+  rooms: [{
+    id: "master",
+    label: "Master Bedroom",
+    profile_id: "master_bedroom",
+    targetArea: 21,
+    aspect: 1.4,
+    minWidth: 2.8,
+    minHeight: 3.2,
+    preferredBands: ["center"],
+    preferredDepths: ["front"]
+  }]
+}).rooms[0];
+let customRoomNeedsExplicitConstraints = false;
+try {
+  solver.parseAndValidateIntent({
+    units: "m",
+    footprint: { kind: "rect", min: [0, 0], max: [20, 20] },
+    rooms: [{ id: "custom", label: "Unlisted Space", type: "custom", targetArea: 12 }]
+  });
+} catch {
+  customRoomNeedsExplicitConstraints = true;
+}
+process.stdout.write(JSON.stringify({
+  catalogue_schema: catalogue.schema_version,
+  profile_count: catalogue.profile_count,
+  master_profile_id: master?.profile_id,
+  master_solver_class: room.type,
+  master_profile_id_on_room: room.profileId,
+  master_aspect: room.aspect,
+  master_min_width_m: room.minWidth,
+  master_min_depth_m: room.minHeight,
+  master_bands: room.preferredBands,
+  master_depths: room.preferredDepths,
+  master_exterior_window_preference: room.solverExteriorWindowPreference,
+  layout_zone_ids: zones.x_bands.map(item => item.id),
+  override_aspect: overridden.aspect,
+  override_min_width_m: overridden.minWidth,
+  override_min_depth_m: overridden.minHeight,
+  override_bands: overridden.preferredBands,
+  custom_room_needs_explicit_constraints: customRoomNeedsExplicitConstraints
+}));
+"""
+        completed = subprocess.run(
+            ["node", "--input-type=module", "-e", script],
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["catalogue_schema"], "nextai.architectural-space-program-catalogue.v1")
+        self.assertEqual(result["profile_count"], self.catalogue["profile_count"])
+        self.assertEqual(result["master_profile_id"], "master_bedroom")
+        self.assertEqual(result["master_solver_class"], "bedroom")
+        self.assertEqual(result["master_profile_id_on_room"], "master_bedroom")
+        self.assertAlmostEqual(result["master_aspect"], 1.25)
+        self.assertAlmostEqual(result["master_min_width_m"], 2.6)
+        self.assertAlmostEqual(result["master_min_depth_m"], 3.1)
+        self.assertEqual(result["master_bands"], ["private", "center"])
+        self.assertEqual(result["master_depths"], ["middle", "rear"])
+        self.assertTrue(result["master_exterior_window_preference"])
+        self.assertEqual(result["layout_zone_ids"], ["private", "center", "public"])
+        self.assertAlmostEqual(result["override_aspect"], 1.4)
+        self.assertAlmostEqual(result["override_min_width_m"], 2.8)
+        self.assertAlmostEqual(result["override_min_depth_m"], 3.2)
+        self.assertEqual(result["override_bands"], ["center"])
+        self.assertTrue(result["custom_room_needs_explicit_constraints"])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
