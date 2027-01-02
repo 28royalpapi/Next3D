@@ -1517,10 +1517,28 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $workspaceScheduleCall
 
+          # Move the coffee table closer to the sofa than its profile's
+          # declared 450 mm draft edge-to-edge clearance recommendation.
+          $v2ClearanceModel = $v2SmokeModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $coffeeTable = $v2ClearanceModel.buildings[0].levels[0].spaces[0].furniture_and_fixtures |
+            Where-Object { $_.id -eq "coffee-table-main" } | Select-Object -First 1
+          $coffeeTable.geometry.components[0].outer_ring.points = @(
+            @(3600,1150), @(4800,1150), @(4800,1750), @(3600,1750)
+          )
+          $v2ClearanceJson = ConvertTo-Json -InputObject $v2ClearanceModel -Depth 80 -Compress
+          $v2ClearanceCall = @{
+            jsonrpc = "2.0"; id = 106; method = "tools/call"
+            params = @{
+              name = "nextai.validate_architectural_building_model_v2"
+              arguments = @{ building_model_json = $v2ClearanceJson }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2ClearanceCall
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 83) { throw "MCP stdio returned $($responses.Count) responses; expected 83 (notification has no response)." }
+          if ($responses.Count -ne 84) { throw "MCP stdio returned $($responses.Count) responses; expected 84 (notification has no response)." }
           $workspaceScheduleResponse = $responses | Where-Object { $_.id -eq 105 } | Select-Object -First 1
           $workspaceSchedules = $workspaceScheduleResponse.result.structuredContent
           if ($null -eq $workspaceScheduleResponse -or
@@ -1625,6 +1643,18 @@ jobs:
               ($unknownUsage | ConvertTo-Json -Depth 40 -Compress))
           }
           Write-Host "NEXT3D_UNKNOWN_USAGE_ZONE_REFERENCE_REJECTED=PASS"
+
+          $clearanceResponse = $responses | Where-Object { $_.id -eq 106 } | Select-Object -First 1
+          $clearanceResult = $clearanceResponse.result.structuredContent
+          $clearanceWarnings = @($clearanceResult.warnings | Where-Object { $_ -like "*coffee_table_to_sofa_clearance*" })
+          if ($null -eq $clearanceResponse -or
+              $clearanceResult.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $clearanceWarnings.Count -ne 1 -or
+              $clearanceResult.mutation_permitted -ne $false) {
+            throw ("The profile-derived sofa/table clearance warning was not emitted for the deliberately reduced clearance: " +
+              ($clearanceResult | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_ROOM_FURNITURE_CLEARANCE_RULE_RUNTIME=PASS"
 
           $concaveResponse = $responses | Where-Object { $_.id -eq 99 } | Select-Object -First 1
           $concave = $concaveResponse.result.structuredContent
