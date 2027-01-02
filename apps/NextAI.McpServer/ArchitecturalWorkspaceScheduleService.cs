@@ -53,6 +53,22 @@ internal static class ArchitecturalWorkspaceScheduleService
         var usageZoneRows = new List<object>();
         var levelAccessRows = Items(validation, "level_access_connectivity").Select(item => item.Clone()).ToArray();
         var unresolved = new List<string>();
+        foreach (JsonElement access in levelAccessRows)
+        {
+            string levelId = Text(access, "level_id");
+            string status = Text(access, "status");
+            if (status == "ORIGIN_NOT_DECLARED")
+                unresolved.Add($"{levelId}: circulation origin is not declared; room access cannot be assessed.");
+            else if (status == "DISCONNECTED_OR_INCOMPLETE")
+            {
+                JsonElement unreachable = access.TryGetProperty("unreachable_space_ids", out JsonElement ids) &&
+                    ids.ValueKind == JsonValueKind.Array ? ids : default;
+                string roomIds = unreachable.ValueKind == JsonValueKind.Array
+                    ? string.Join(", ", unreachable.EnumerateArray().Select(item => item.GetString() ?? string.Empty))
+                    : string.Empty;
+                unresolved.Add($"{levelId}: rooms are not connected to the declared circulation origin: {roomIds}.");
+            }
+        }
 
         int buildingCount = 0;
         int levelCount = 0;
