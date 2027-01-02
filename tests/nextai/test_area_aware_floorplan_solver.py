@@ -166,6 +166,61 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
             [],
         )
 
+    def test_profile_window_proposal_is_used_with_explicit_provenance(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
+            "entry_room_id": "living",
+            "entry_side": "south",
+            "room_program": [
+                {"id": "living", "name": "Living Room", "profile_id": "living_room",
+                 "target_area_m2": 100}
+            ],
+        })
+        window = next(
+            opening for opening in result["native_floor_plan_contract"]["openings"]
+            if opening["kind"] == "window"
+        )
+        self.assertEqual(window["proposal_id"], "legacy_habitable_window")
+        self.assertEqual(window["proposal_source"], "next3d_room_profile_proposal_unreviewed")
+        self.assertEqual(window["proposal_status"], "legacy_draft_design_proposal_unreviewed")
+        self.assertEqual((window["width_mm"], window["height_mm"], window["sill_height_mm"]),
+                         (1200, 1200, 900))
+        report = result["window_placement"]
+        self.assertFalse(report["window_placement_policy"]["statutory"])
+        self.assertTrue(report["window_placement_policy"]["requires_project_confirmation"])
+        self.assertEqual(report["window_placement_policy"]["corner_clearance_source"],
+                         "next3d_legacy_draft_solver_policy_unconfirmed")
+        self.assertEqual(len(report["window_proposals_used"]), 1)
+
+    def test_room_window_proposal_override_beats_profile_proposal_without_claiming_review(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
+            "entry_room_id": "living",
+            "entry_side": "south",
+            "room_program": [
+                {"id": "living", "name": "Living Room", "profile_id": "living_room",
+                 "target_area_m2": 100,
+                 "window_proposal": {
+                     "width_mm": 1500, "height_mm": 1350, "sill_height_mm": 850,
+                     "preset": "Project specified, not approved",
+                 }}
+            ],
+            "window_corner_clearance_mm": 450,
+            "window_to_opening_clearance_mm": 500,
+        })
+        window = next(
+            opening for opening in result["native_floor_plan_contract"]["openings"]
+            if opening["kind"] == "window"
+        )
+        self.assertEqual((window["width_mm"], window["height_mm"], window["sill_height_mm"]),
+                         (1500, 1350, 850))
+        self.assertEqual(window["proposal_source"], "room_project_supplied")
+        self.assertEqual(window["proposal_status"], "project_supplied_unreviewed")
+        self.assertEqual(result["window_placement"]["window_placement_policy"]["corner_clearance_mm"], 450)
+        self.assertEqual(result["window_placement"]["window_placement_policy"]["window_to_opening_clearance_mm"], 500)
+        self.assertEqual(result["window_placement"]["window_placement_policy"]["corner_clearance_source"],
+                         "project_supplied")
+
     def test_existing_user_exterior_window_is_preserved_without_duplication(self):
         result = solve_floorplan({
             "floor_plate": {"width_mm": 10000, "depth_mm": 8000},
