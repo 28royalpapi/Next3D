@@ -1921,5 +1921,18 @@
       "statutory": false,
       "requires_project_confirmation": true
     }
-  ]
+  ],
+  "relationship_roles": {
+    "served_bedroom": {
+      "relationship_type": "serves",
+      "source_reference_property": "ensuite_for_room_id",
+      "allowed_target_profile_ids": [
+        "master_bedroom",
+        "bedroom_standard",
+        "guest_bedroom",
+        "child_bedroom"
+      ],
+      "description": "An ensuite is explicitly associated with one identified bedroom. The referenced space must have a bedroom profile; room existence alone is insufficient."
+    }
+  }
 }
