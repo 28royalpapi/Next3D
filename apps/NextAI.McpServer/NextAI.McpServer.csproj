@@ -54,6 +54,8 @@
                       LogicalName="NextAI.McpServer.sports-venue-space-programme.v1.json" />
     <EmbeddedResource Include="../../schemas/nextai-sports-venue-space-programme.v1.schema.json"
                       LogicalName="NextAI.McpServer.nextai-sports-venue-space-programme.v1.schema.json" />
+    <EmbeddedResource Include="../../schemas/nextai-architectural-design-brief.v1.schema.json"
+                      LogicalName="NextAI.McpServer.nextai-architectural-design-brief.v1.schema.json" />
     <EmbeddedResource Include="../../architecture/space-program/residential-and-workplace-room-profiles.v1.json"
                       LogicalName="NextAI.McpServer.residential-and-workplace-room-profiles.v1.json" />
     <EmbeddedResource Include="../../schemas/nextai-architectural-space-profile-catalogue.v1.schema.json"
