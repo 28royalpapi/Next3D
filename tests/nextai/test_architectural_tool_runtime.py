@@ -211,7 +211,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("ExpiresAtUtc", service)
         self.assertIn("expectedCurrentRevision", store)
         self.assertIn("expectedCurrentModelSha256", store)
-        self.assertIn("preview-first", self.program.lower())
+        self.assertIn("first call nextai.preview_architectural_workspace_edit", self.program.lower())
         self.assertIn('name = "nextai.preview_architectural_workspace_edit"', self.program)
         self.assertIn('name = "nextai.apply_architectural_workspace_edit"', self.program)
         self.assertIn("nextai-architectural-workspace-edit-request.v1.schema.json", self.project)
