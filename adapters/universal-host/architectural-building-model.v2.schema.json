@@ -954,6 +954,14 @@
             "$ref": "#/$defs/componentInstance"
           },
           "maxItems": 10000
+        },
+        "usage_zone_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120,
+          "description": "Explicit link from this space to one building usage zone. Required by runtime validation when a building declares multiple usage zones; never inferred from the room name."
         }
       }
     },
