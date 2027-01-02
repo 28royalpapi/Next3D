@@ -318,13 +318,11 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             // Display actual project grid geometry in site coordinates. Axis
             // identity remains bound to the model grid/axis IDs for selection
             // and future editing; radial/freeform axes are reported, not faked.
-            double gridExtent = Math.Sqrt(
-                (bounds[i].MaxX - bounds[i].MinX) * (bounds[i].MaxX - bounds[i].MinX) +
-                (bounds[i].MaxY - bounds[i].MinY) * (bounds[i].MaxY - bounds[i].MinY)) * 1.75 + 1000;
             foreach (GridAxisShape axis in panel.GridAxes)
             {
-                P3 start = axis.Point - axis.Direction * gridExtent;
-                P3 end = axis.Point + axis.Direction * gridExtent;
+                if (!TryClipGridAxisToBounds(axis.Point, axis.Direction, bounds[i],
+                    out P3 start, out P3 end))
+                    continue;
                 var gridLine = new Polyline
                 {
                     Points = new PointCollection(new[] { ToCanvas(start), ToCanvas(end) }),
@@ -1095,6 +1093,41 @@ internal static class ArchitecturalWorkspaceViewportRenderer
     {
         if (array.ValueKind != JsonValueKind.Array) return null;
         return array.EnumerateArray().Select(item => item.GetDouble()).ToArray();
+    }
+
+    private static bool TryClipGridAxisToBounds(P3 point, P3 direction,
+        (double MinX, double MinY, double MaxX, double MaxY) bounds,
+        out P3 start, out P3 end)
+    {
+        // Liang-Barsky/slab clipping keeps the grid axis and its label within the
+        // rendered level bounds. It works for rotated and skewed line directions.
+        double minimum = double.NegativeInfinity;
+        double maximum = double.PositiveInfinity;
+        if (!ClipAxis(point.X, direction.X, bounds.MinX, bounds.MaxX, ref minimum, ref maximum) ||
+            !ClipAxis(point.Y, direction.Y, bounds.MinY, bounds.MaxY, ref minimum, ref maximum) ||
+            !double.IsFinite(minimum) || !double.IsFinite(maximum) || maximum <= minimum)
+        {
+            start = new P3(0, 0, 0);
+            end = new P3(0, 0, 0);
+            return false;
+        }
+
+        start = point + direction * minimum;
+        end = point + direction * maximum;
+        return true;
+    }
+
+    private static bool ClipAxis(double origin, double direction, double minimumBound, double maximumBound,
+        ref double minimum, ref double maximum)
+    {
+        if (Math.Abs(direction) <= 1e-10)
+            return origin >= minimumBound && origin <= maximumBound;
+        double first = (minimumBound - origin) / direction;
+        double second = (maximumBound - origin) / direction;
+        if (first > second) (first, second) = (second, first);
+        minimum = Math.Max(minimum, first);
+        maximum = Math.Min(maximum, second);
+        return maximum >= minimum;
     }
 
     private static void AddSelectionOverlay(Canvas canvas, string objectId, string objectType, bool isometric)
