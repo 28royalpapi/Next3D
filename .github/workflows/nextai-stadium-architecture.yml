@@ -172,7 +172,7 @@ jobs:
           }
           $unsupported = $responses[5].result.structuredContent
           if ($responses[5].result.isError -ne $true -or
-              $unsupported.message -notmatch "only supports four_independent_stands") {
+              $unsupported.message -notmatch "supports only four_independent_stands") {
             throw ("Unsupported stadium bowl form was not rejected: " + ($unsupported | ConvertTo-Json -Depth 25 -Compress))
           }
           Write-Host "NEXTAI_STADIUM_MCP_TOOL_DISCOVERY=PASS"
