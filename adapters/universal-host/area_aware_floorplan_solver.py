@@ -994,11 +994,24 @@ def _automatic_exterior_window_openings(
             str(resolved_proposal.get("privacy_strategy")).casefold()
             if resolved_proposal.get("privacy_strategy") else None
         )
+        has_project_override = bool(proposal_override or override_group)
         proposal_source = (
-            "project_window_proposal_override" if proposal_override or override_group
+            "project_window_proposal_override" if has_project_override
             else item.get("window_proposal_source")
         )
-        proposal_status = str(resolved_proposal.get("value_status") or "project_supplied_unreviewed")
+        # A project override must not inherit the profile's legacy-draft label.
+        # An explicitly supplied value_status remains authoritative, but cannot
+        # convert a proposal into an approved or code-verified opening.
+        explicit_override_status = (
+            proposal_override.get("value_status")
+            if isinstance(proposal_override, Mapping) and proposal_override.get("value_status")
+            else (override_group.get("value_status") if override_group.get("value_status") else None)
+        )
+        proposal_status = str(
+            explicit_override_status
+            or ("project_supplied_unreviewed" if has_project_override
+                else resolved_proposal.get("value_status") or "legacy_draft_design_proposal_unreviewed")
+        )
         if resolved_proposal.get("dimension_status") != "proposed":
             proposal_status = "project_supplied_not_yet_professionally_verified"
         if sill_height + window_height > wall_height_mm + 1e-6:
