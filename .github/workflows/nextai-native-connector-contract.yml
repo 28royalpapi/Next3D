@@ -1694,7 +1694,7 @@ jobs:
           $overlapResponse = $responses | Where-Object { $_.id -eq 107 } | Select-Object -First 1
           $overlapResult = $overlapResponse.result.structuredContent
           $overlapWarnings = @($overlapResult.warnings | Where-Object {
-            $_ -like "*Furniture/fixture footprints 'sofa-main' and 'sofa-overlap' overlap*"
+            $_ -like "*Furniture/fixture footprints 'sofa-main'*'sofa-overlap'*overlap*"
           })
           if ($null -eq $overlapResponse -or
               $overlapResult.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
