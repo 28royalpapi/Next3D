@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 
@@ -119,6 +120,7 @@ internal static class ArchitecturalDesignQualityReview
 
                 JsonElement buildings = model.GetProperty("buildings");
                 int spaceCount = 0, openingCount = 0, wallCount = 0, multiLevelBuildingCount = 0;
+                int wallsWithoutLayerStack = 0;
                 int roomsRequiringDaylight = 0, roomsWithModeledDaylightOpening = 0;
                 int roomsWithProfile = 0, roomsWithoutProfile = 0;
                 foreach (JsonElement building in buildings.EnumerateArray())
@@ -201,12 +203,6 @@ internal static class ArchitecturalDesignQualityReview
                                         hasWindow = true;
                                         string operable = Text(opening, "operable_type");
                                         if (operable.Length > 0 && operable != "fixed") operableWindow = true;
-                                        if (Text(opening, "dimension_status") is not ("confirmed" or "measured"))
-                                            Add("WINDOW_DIMENSIONS_UNCONFIRMED", "openings_daylight", "review", "opening",
-                                                Text(opening, "id"), "Window dimensions are not confirmed",
-                                                $"The window serving '{spaceName}' is marked '{Text(opening, "dimension_status")}'.",
-                                                "Opening dimension provenance in the semantic model.",
-                                                "Confirm surveyed or project-specified window width, height and sill/head levels.");
                                     }
                                     if (hasWindow)
                                     {
@@ -283,11 +279,14 @@ internal static class ArchitecturalDesignQualityReview
                                 JsonElement layers = wall.TryGetProperty("layer_stack", out JsonElement layerNode)
                                     ? layerNode : default;
                                 if (layers.ValueKind != JsonValueKind.Array || layers.GetArrayLength() == 0)
+                                {
+                                    wallsWithoutLayerStack++;
                                     Add("WALL_ASSEMBLY_NOT_DEFINED", "material_assemblies", "review", "wall",
                                         Text(wall, "id"), "Wall build-up is not defined",
                                         $"The {wallType} wall has thickness and geometry but no explicit layer stack.",
                                         "Semantic wall layer-stack data; this does not infer thermal, acoustic, fire or moisture performance.",
                                         "Define the wall's component layers, materials, thicknesses and separately verified performance requirements.");
+                                }
                             }
                         }
                     }
@@ -308,7 +307,9 @@ internal static class ArchitecturalDesignQualityReview
                 gateStatuses["room_programme_alignment"] = roomsWithoutProfile > 0 ? "REVIEW" : "PROFILE_MATCHED";
                 gateStatuses["openings_and_daylight"] = roomsRequiringDaylight > roomsWithModeledDaylightOpening
                     ? "REVIEW" : "MODELLED_OPENINGS_PRESENT";
-                gateStatuses["wall_assemblies"] = "REVIEW_IF_UNDEFINED";
+                gateStatuses["wall_assemblies"] = wallsWithoutLayerStack > 0
+                    ? "REVIEW_LAYER_STACK_MISSING"
+                    : wallCount > 0 ? "LAYER_STACKS_DEFINED_NOT_PERFORMANCE_VERIFIED" : "NO_WALLS_IN_MODEL";
                 gateStatuses["life_safety_accessibility_and_code_compliance"] = "NOT_ASSESSED";
                 gateStatuses["professional_approval"] = "NOT_PROVIDED";
 
@@ -328,12 +329,14 @@ internal static class ArchitecturalDesignQualityReview
                     summary = new
                     {
                         building_count = buildings.GetArrayLength(),
+                        multi_level_building_count = multiLevelBuildingCount,
                         space_count = spaceCount,
                         rooms_with_registered_profile = roomsWithProfile,
                         rooms_without_registered_profile = roomsWithoutProfile,
                         rooms_requiring_daylight_guidance = roomsRequiringDaylight,
                         rooms_with_modelled_daylight_openings = roomsWithModeledDaylightOpening,
                         walls_reviewed = wallCount,
+                        walls_without_defined_layer_stack = wallsWithoutLayerStack,
                         openings_reviewed = openingCount,
                         blocking_findings = blockingCount,
                         major_findings = majorCount,
