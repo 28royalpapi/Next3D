@@ -136,6 +136,7 @@ internal static class ArchitecturalDesignQualityReview
                 int roomsWithoutUsageZone = 0, roomsWithProfileUseConflict = 0, usageZonesWithoutConfirmedOccupancy = 0;
                 int doorsWithoutClearWidth = 0, doorsWithoutSwingEnvelope = 0, doorsWithUnconfirmedSwingEnvelope = 0;
                 int windowsWithUnconfirmedDimensions = 0;
+                int levelsWithoutCirculationOrigin = 0, levelsWithDisconnectedAccess = 0, levelsWithConnectedModeledAccess = 0;
                 foreach (JsonElement building in buildings.EnumerateArray())
                 {
                     JsonElement levels = building.GetProperty("levels");
@@ -414,6 +415,41 @@ internal static class ArchitecturalDesignQualityReview
                     }
                 }
 
+                JsonElement levelAccessReports = validation.TryGetProperty("level_access_connectivity", out JsonElement accessNode) &&
+                    accessNode.ValueKind == JsonValueKind.Array ? accessNode : default;
+                if (levelAccessReports.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement access in levelAccessReports.EnumerateArray())
+                    {
+                        string levelId = Text(access, "level_id");
+                        string accessStatus = Text(access, "status");
+                        string originId = Text(access, "origin_space_id");
+                        if (accessStatus == "ORIGIN_NOT_DECLARED")
+                        {
+                            levelsWithoutCirculationOrigin++;
+                            Add("LEVEL_CIRCULATION_ORIGIN_NOT_DECLARED", "circulation_access", "review", "level",
+                                levelId, "Level circulation origin is not declared",
+                                $"Level '{levelId}' has no user-confirmed circulation_origin_space_id. NextAI cannot determine whether all rooms connect to the entry or arrival point.",
+                                "Explicit level.circulation_origin_space_id in the canonical v2 semantic model.",
+                                "Confirm the entrance lobby/foyer on the entry level, and the stair/lift arrival lobby on each upper level. Do not infer it from the room name.");
+                        }
+                        else if (accessStatus == "DISCONNECTED_OR_INCOMPLETE")
+                        {
+                            levelsWithDisconnectedAccess++;
+                            string unreachable = string.Join(", ", ReadStringArray(access, "unreachable_space_ids"));
+                            Add("LEVEL_ROOM_ACCESS_NETWORK_DISCONNECTED", "circulation_access", "review", "level",
+                                levelId, "Some rooms are not connected to the declared circulation origin",
+                                $"Level '{levelId}' origin '{originId}' cannot reach: {unreachable}. The graph considers only explicit doors and open_connections.",
+                                "Validated shared room boundaries plus modeled door host-space relationships and explicit open_connections.",
+                                "Review the floor plan and add real door/open-passage geometry or revise the room arrangement. Do not fabricate corridors or access links.");
+                        }
+                        else if (accessStatus == "CONNECTED_BY_MODELED_DOORS_AND_OPEN_PASSAGES")
+                        {
+                            levelsWithConnectedModeledAccess++;
+                        }
+                    }
+                }
+
                 foreach (JsonElement warning in validation.GetProperty("warnings").EnumerateArray())
                 {
                     string message = warning.GetString() ?? string.Empty;
@@ -440,6 +476,11 @@ internal static class ArchitecturalDesignQualityReview
                 gateStatuses["door_openings_and_clearances"] =
                     doorsWithoutClearWidth > 0 || doorsWithoutSwingEnvelope > 0 || doorsWithUnconfirmedSwingEnvelope > 0
                         ? "REVIEW" : "OPENING_DATA_RECORDED_NOT_ACCESSIBILITY_VERIFIED";
+                gateStatuses["room_circulation_connectivity"] =
+                    levelsWithDisconnectedAccess > 0 ? "REVIEW_DISCONNECTED" :
+                    levelsWithoutCirculationOrigin > 0 ? "REVIEW_ORIGIN_NOT_DECLARED" :
+                    levelsWithConnectedModeledAccess > 0 ? "MODELED_CONNECTIONS_CONNECTED_NOT_CLEARANCE_VERIFIED" :
+                    "NOT_ASSESSED";
                 gateStatuses["wall_assemblies"] = wallsWithoutLayerStack > 0
                     ? "REVIEW_LAYER_STACK_MISSING"
                     : wallCount > 0 ? "LAYER_STACKS_DEFINED_NOT_PERFORMANCE_VERIFIED" : "NO_WALLS_IN_MODEL";
@@ -478,6 +519,9 @@ internal static class ArchitecturalDesignQualityReview
                         doors_without_swing_envelope = doorsWithoutSwingEnvelope,
                         doors_with_unconfirmed_swing_envelope = doorsWithUnconfirmedSwingEnvelope,
                         windows_with_unconfirmed_dimensions = windowsWithUnconfirmedDimensions,
+                        levels_without_circulation_origin = levelsWithoutCirculationOrigin,
+                        levels_with_disconnected_access = levelsWithDisconnectedAccess,
+                        levels_with_connected_modeled_access = levelsWithConnectedModeledAccess,
                         walls_reviewed = wallCount,
                         walls_without_defined_layer_stack = wallsWithoutLayerStack,
                         openings_reviewed = openingCount,
@@ -491,6 +535,7 @@ internal static class ArchitecturalDesignQualityReview
                     {
                         "jurisdiction-specific statutory compliance and planning permission",
                         "fire strategy, escape-distance and occupant-load calculations",
+                        "cross-level stair/lift landing connectivity and verified accessible route widths",
                         "accessible route, turning-circle and sanitary-facility compliance",
                         "calculated daylight factor, illuminance, solar gain and natural-ventilation rates",
                         "thermal, acoustic, moisture and whole-life performance",
