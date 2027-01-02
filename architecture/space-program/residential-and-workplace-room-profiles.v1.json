@@ -86,7 +86,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "bedroom",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2600,
+        "depth": 3100
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "bedroom_standard",
@@ -164,7 +178,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "bedroom",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2000,
+        "depth": 2300
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "guest_bedroom",
@@ -239,7 +267,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "bedroom",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1950,
+        "depth": 2300
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "child_bedroom",
@@ -314,7 +356,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "bedroom",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1950,
+        "depth": 2200
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "living_room",
@@ -400,7 +456,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "living",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2750,
+        "depth": 3650
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "formal_sitting_room",
@@ -474,7 +544,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "living",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2600,
+        "depth": 3400
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "family_lounge",
@@ -548,7 +632,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "living",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2450,
+        "depth": 3100
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "dining_room",
@@ -620,7 +718,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "dining",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2200,
+        "depth": 2800
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "kitchen",
@@ -706,7 +818,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "kitchen",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2150,
+        "depth": 2750
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "pantry",
@@ -768,7 +894,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "storage",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1150,
+        "depth": 1650
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "ensuite_bathroom",
@@ -861,7 +1001,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "bath",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1450,
+        "depth": 1700
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "shared_bathroom",
@@ -943,7 +1097,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "bath",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1350,
+        "depth": 1650
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "external_access_bathroom",
@@ -1019,7 +1187,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "bath",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1250,
+        "depth": 1550
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "guest_wc",
@@ -1096,7 +1278,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "bath",
+      "solver_preferred_bands": [
+        "center",
+        "public"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 900,
+        "depth": 1300
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "laundry",
@@ -1175,7 +1371,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "storage",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1450,
+        "depth": 1700
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "study",
@@ -1248,7 +1458,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "office",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1800,
+        "depth": 2150
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "home_office",
@@ -1323,7 +1547,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "office",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1950,
+        "depth": 2350
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "foyer",
@@ -1396,7 +1634,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "foyer",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1450,
+        "depth": 1950
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "store_room",
@@ -1460,7 +1712,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "storage",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1000,
+        "depth": 1350
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "stairwell",
@@ -1536,7 +1802,19 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "stairwell",
+      "solver_preferred_bands": [
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1550,
+        "depth": 2450
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "verandah",
@@ -1602,7 +1880,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1550,
+        "depth": 3250
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "balcony",
@@ -1668,7 +1960,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1000,
+        "depth": 2600
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "corridor",
@@ -1728,7 +2034,19 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "hall",
+      "solver_preferred_bands": [
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 900,
+        "depth": 1300
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "office_private",
@@ -1799,7 +2117,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "office",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1950,
+        "depth": 2350
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "meeting_room_6p",
@@ -1870,7 +2202,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "office",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2100,
+        "depth": 2750
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "fitness_room",
@@ -1960,7 +2306,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2950,
+        "depth": 1950
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "classroom",
@@ -2045,7 +2405,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 5850,
+        "depth": 3900
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "teaching_laboratory",
@@ -2130,7 +2504,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 6250,
+        "depth": 3900
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "clinic_consultation_room",
@@ -2216,7 +2604,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "office",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2950,
+        "depth": 2300
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "inpatient_patient_room",
@@ -2303,7 +2705,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "bedroom",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 3250,
+        "depth": 2600
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "accessible_toilet_room",
@@ -2391,7 +2807,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "bath",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1950,
+        "depth": 1650
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "hotel_guest_room",
@@ -2476,7 +2906,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "bedroom",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 3250,
+        "depth": 2500
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "reception_waiting_area",
@@ -2564,7 +3008,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 3900,
+        "depth": 2600
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "restaurant_dining_room",
@@ -2650,7 +3108,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "dining",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 6500,
+        "depth": 3900
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "commercial_kitchen",
@@ -2735,7 +3207,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "kitchen",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 5200,
+        "depth": 3250
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "retail_sales_floor",
@@ -2822,7 +3308,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 7800,
+        "depth": 4900
+      },
+      "solver_exterior_window_preference": true
     },
     {
       "profile_id": "warehouse_storage_bay",
@@ -2906,7 +3406,20 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "storage",
+      "solver_preferred_bands": [
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 9750,
+        "depth": 6500
+      },
+      "solver_exterior_window_preference": false
     },
     {
       "profile_id": "plant_room",
@@ -2997,7 +3510,21 @@
       ],
       "status": "draft_design_guideline",
       "statutory": false,
-      "requires_project_confirmation": true
+      "requires_project_confirmation": true,
+      "solver_class": "storage",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 3900,
+        "depth": 2750
+      },
+      "solver_exterior_window_preference": false
     }
   ],
   "relationship_roles": {
@@ -3071,5 +3598,37 @@
         "walls_and_structure"
       ]
     }
-  ]
+  ],
+  "solver_layout_zones": {
+    "schema_version": "nextai.architectural-solver-layout-zones.v1",
+    "intent": "Non-statutory search preferences only. These proportions organise candidates for review and are not room, corridor, fire, accessibility or code dimensions.",
+    "x_bands": [
+      {
+        "id": "private",
+        "ratio": 0.34
+      },
+      {
+        "id": "center",
+        "ratio": 0.32
+      },
+      {
+        "id": "public",
+        "ratio": 0.34
+      }
+    ],
+    "y_depths": [
+      {
+        "id": "front",
+        "ratio": 0.3333333333333333
+      },
+      {
+        "id": "middle",
+        "ratio": 0.3333333333333333
+      },
+      {
+        "id": "rear",
+        "ratio": 0.3333333333333333
+      }
+    ]
+  }
 }
