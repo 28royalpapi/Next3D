@@ -330,21 +330,26 @@ internal static class ArchitecturalWorkspaceEditService
 
     private static int RequiredInt(JsonElement value, string property)
     {
-        Require(value.TryGetProperty(property, out JsonElement node) &&
-                node.ValueKind == JsonValueKind.Number && node.TryGetInt32(out int result),
-            $"'{property}' must be a whole number.");
+        if (!value.TryGetProperty(property, out JsonElement node) ||
+            node.ValueKind != JsonValueKind.Number || !node.TryGetInt32(out int result))
+            throw new InvalidDataException($"'{property}' must be a whole number.");
         return result;
     }
 
-    private static double RequiredPositive(JsonElement value, string property) =>
-        ReadPositive(value.TryGetProperty(property, out JsonElement node) ? node : default, property);
+    private static double RequiredPositive(JsonElement value, string property)
+    {
+        if (!value.TryGetProperty(property, out JsonElement node))
+            throw new InvalidDataException($"'{property}' must be a finite positive number.");
+        return ReadPositive(node, property);
+    }
 
     private static double RequiredPositiveOrZero(JsonElement value, string property)
     {
-        Require(value.TryGetProperty(property, out JsonElement node) && node.ValueKind == JsonValueKind.Number,
-            $"'{property}' must be a finite non-negative number.");
+        if (!value.TryGetProperty(property, out JsonElement node) || node.ValueKind != JsonValueKind.Number)
+            throw new InvalidDataException($"'{property}' must be a finite non-negative number.");
         double number = node.GetDouble();
-        Require(double.IsFinite(number) && number >= 0, $"'{property}' must be a finite non-negative number.");
+        if (!double.IsFinite(number) || number < 0)
+            throw new InvalidDataException($"'{property}' must be a finite non-negative number.");
         return number;
     }
 
