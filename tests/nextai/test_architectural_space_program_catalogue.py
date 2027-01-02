@@ -97,12 +97,14 @@ class ArchitecturalSpaceProgramCatalogueTests(unittest.TestCase):
         self.assertEqual(len(ids), len(profiles))
         aliases = [alias.casefold() for profile in profiles for alias in profile["aliases"]]
         self.assertEqual(len(aliases), len(set(aliases)))
+        relationship_roles = set(self.catalogue.get("relationship_roles", {}))
         for profile in profiles:
             relationships = profile["relationships"]
             for relationship_name in ("must", "preferred", "separate_from"):
                 for target_profile_id in relationships.get(relationship_name, []):
-                    self.assertIn(target_profile_id, ids,
-                                  f"{profile['profile_id']} references unknown {relationship_name} profile {target_profile_id}")
+                    allowed_targets = ids | relationship_roles if relationship_name == "must" else ids
+                    self.assertIn(target_profile_id, allowed_targets,
+                                  f"{profile['profile_id']} references unknown {relationship_name} profile/role {target_profile_id}")
             self.assertEqual(profile["status"], "draft_design_guideline")
             self.assertFalse(profile["statutory"])
             self.assertTrue(profile["requires_project_confirmation"])
