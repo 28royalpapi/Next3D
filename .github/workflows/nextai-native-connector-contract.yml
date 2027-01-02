@@ -1089,6 +1089,35 @@ jobs:
           } | ConvertTo-Json -Depth 30 -Compress
           $messages += $workspaceAfterPreviewCall
 
+          # Preview a real room-owned component edit. Move the coffee-table
+          # footprint while preserving its semantic profile and explicit height.
+          $v2ComponentEditModel = $v2SmokeModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $componentEditSpace = @($v2ComponentEditModel.buildings[0].levels[0].spaces |
+            Where-Object { $_.id -eq "space-living" })[0]
+          $componentEditTable = @($componentEditSpace.furniture_and_fixtures |
+            Where-Object { $_.id -eq "coffee-table-main" })[0]
+          $componentEditTable.geometry.components[0].outer_ring.points[0][0] = 3950
+          $componentEditTable.geometry.components[0].outer_ring.points[3][0] = 3950
+          $componentEditRequest = @{
+            schema_version = "nextai.architectural-workspace-edit-request.v1"
+            project_id = "runtime-smoke-project"
+            expected_revision = 1
+            expected_model_sha256 = $v2BuildingModelHash
+            operations = @(
+              @{ operation = "replace_space_component_geometry"; building_id = "runtime-smoke-building"; level_id = "ground"; space_id = "space-living"; component_id = "coffee-table-main"; geometry = $componentEditTable.geometry }
+            )
+          } | ConvertTo-Json -Depth 50 -Compress
+          $componentEditPreviewCall = @{
+            jsonrpc = "2.0"; id = 59; method = "tools/call"
+            params = @{ name = "nextai.preview_architectural_workspace_edit"; arguments = @{ request_json = $componentEditRequest } }
+          } | ConvertTo-Json -Depth 50 -Compress
+          $messages += $componentEditPreviewCall
+          $workspaceAfterComponentPreviewCall = @{
+            jsonrpc = "2.0"; id = 60; method = "tools/call"
+            params = @{ name = "nextai.get_architectural_workspace_project"; arguments = @{ project_id = "runtime-smoke-project" } }
+          } | ConvertTo-Json -Depth 30 -Compress
+          $messages += $workspaceAfterComponentPreviewCall
+
           # Resolve a wall-assembly profile and the dog-leg stair profile through
           # the actual MCP runtime. These are Next3D component semantics, not
           # external CAD/BIM commands.
@@ -1107,7 +1136,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 58) { throw "MCP stdio returned $($responses.Count) responses; expected 58 (notification has no response)." }
+          if ($responses.Count -ne 60) { throw "MCP stdio returned $($responses.Count) responses; expected 60 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1290,6 +1319,27 @@ jobs:
             throw ("Next3D preview-first edit contract failed or preview mutated the saved revision: " +
               ($editPreview | ConvertTo-Json -Depth 50 -Compress))
           }
+          $componentEditPreviewResponse = $responses | Where-Object { $_.id -eq 59 } | Select-Object -First 1
+          $componentEditPreview = $componentEditPreviewResponse.result.structuredContent
+          $afterComponentPreviewResponse = $responses | Where-Object { $_.id -eq 60 } | Select-Object -First 1
+          $afterComponentPreview = $afterComponentPreviewResponse.result.structuredContent
+          if ($null -eq $componentEditPreviewResponse -or
+              $componentEditPreviewResponse.result.isError -eq $true -or
+              $componentEditPreview.status -ne "architectural_edit_preview_ready" -or
+              $componentEditPreview.approval_required -ne $true -or
+              $componentEditPreview.canonical_project_mutated -ne $false -or
+              $componentEditPreview.saved_revision_created -ne $false -or
+              $componentEditPreview.changes.Count -ne 1 -or
+              $componentEditPreview.changes[0].operation -ne "replace_space_component_geometry" -or
+              $componentEditPreview.changes[0].object_id -ne "space-living/coffee-table-main" -or
+              $componentEditPreview.proposed_geometry_validation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $null -eq $afterComponentPreviewResponse -or
+              $afterComponentPreview.manifest.current_revision -ne 1 -or
+              $afterComponentPreview.model.buildings[0].levels[0].spaces[0].furniture_and_fixtures[1].geometry.components[0].outer_ring.points[0][0] -ne 3850) {
+            throw ("Next3D room-component edit preview mutated the canonical project or failed geometry validation: " +
+              ($componentEditPreview | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_ROOM_COMPONENT_TYPED_EDIT_PREVIEW_NO_MUTATION=PASS"
           Write-Host "NEXT3D_ARCHITECTURAL_EDIT_PREVIEW_NO_MUTATION=PASS"
           $planViewResponse = $responses | Where-Object { $_.id -eq 52 } | Select-Object -First 1
           $planView = $planViewResponse.result.structuredContent
