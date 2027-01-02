@@ -249,6 +249,7 @@ def _pack(
     width: float,
     depth: float,
     minimum_shared_wall_mm: float = 0.0,
+    candidate_is_valid: Any | None = None,
 ) -> dict[str, Rect] | None:
     free = [Rect(0.0, 0.0, width, depth)]
     placed: dict[str, Rect] = {}
@@ -324,6 +325,7 @@ def _pack(
                                 for free_area in free
                             )
                             or any(_intersects(candidate, existing) for existing in placed.values())
+                            or (candidate_is_valid is not None and not candidate_is_valid(candidate))
                         ):
                             continue
                         if any(
@@ -343,6 +345,9 @@ def _pack(
             for free_index, area in enumerate(free):
                 for candidate_width, candidate_depth, rotated in ((w, d, False), (d, w, True)):
                     if candidate_width <= area.width_mm + EPSILON_MM and candidate_depth <= area.depth_mm + EPSILON_MM:
+                        candidate = Rect(area.x_mm, area.y_mm, candidate_width, candidate_depth)
+                        if candidate_is_valid is not None and not candidate_is_valid(candidate):
+                            continue
                         leftover_w = area.width_mm - candidate_width
                         leftover_d = area.depth_mm - candidate_depth
                         short_fit = min(leftover_w, leftover_d)
@@ -1074,6 +1079,11 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
     plate = spec.get("floor_plate")
     if not isinstance(plate, Mapping):
         raise FloorplanSolveError("floor_plate with width_mm and depth_mm is required.")
+    if plate.get("geometry") is not None:
+        # Imported lazily to avoid a cycle: the polygon planner reuses the
+        # rectangular packer's deterministic search and profile preparation.
+        from polygon_floorplate_solver import solve_polygon_floorplate
+        return solve_polygon_floorplate(spec)
     width = _number(plate.get("width_mm"), "floor_plate.width_mm", minimum=1500.0)
     depth = _number(plate.get("depth_mm"), "floor_plate.depth_mm", minimum=1500.0)
     try:
