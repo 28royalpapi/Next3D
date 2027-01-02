@@ -1153,6 +1153,7 @@ jobs:
               $v2Validation.architectural_review_status -ne "REQUIRES_FURTHER_REVIEW" -or
               $livingArea.Count -ne 1 -or
               [Math]::Abs([double]$livingArea[0].area_m2 - 80.0) -gt 0.001 -or
+              $v2Validation.furniture_fixture_count -ne 2 -or
               $unresolved.Count -lt 3) {
             throw ("The v2 MCP validation result did not preserve geometry, area or unresolved-code/no-mutation gates: " +
               ($v2Validation | ConvertTo-Json -Depth 50 -Compress))
@@ -1187,6 +1188,7 @@ jobs:
               $sceneCounts.building_count -ne 1 -or
               $sceneCounts.level_count -ne 1 -or
               $sceneCounts.space_count -ne 1 -or
+              $sceneCounts.furniture_fixture_count -ne 2 -or
               $sceneCounts.wall_count -ne 1 -or
               $sceneCounts.opening_count -ne 1) {
             throw ("Next3D workspace publish did not persist the expected semantic scene: " +
@@ -1236,6 +1238,10 @@ jobs:
               $planView.renderer_id -ne "next3d.internal.svg_floor_plan.v1" -or
               -not $planView.svg.StartsWith("<?xml") -or
               -not $planView.svg.Contains('id="space-space-living"') -or
+              -not $planView.svg.Contains('id="space-component-sofa-main"') -or
+              -not $planView.svg.Contains('id="space-component-coffee-table-main"') -or
+              -not $planView.svg.Contains('data-component-profile-id="sofa_three_seater"') -or
+              $planView.object_counts.furniture_fixture_count -ne 2 -or
               -not $planView.svg.Contains('id="wall-wall-south"') -or
               -not $planView.svg.Contains('id="opening-entry-door"') -or
               -not $planView.svg.Contains('id="grid-main-grid-A"') -or
