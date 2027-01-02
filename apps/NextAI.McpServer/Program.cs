@@ -140,7 +140,7 @@ internal static class Program
                     "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
                     "Inspect Next3D's own internal 2D/3D workspace views and compare them with the canonical semantic model, actual dimensions and revision validation. Do not rely on a connected external application's viewport to judge the canonical project. " +
                     "Call nextai.preview_sketch_geometry for the read-only normalised millimetre preview and resolve its warnings and assumptions. Resolve every room programme before geometry. For orthogonal concave floor plates with optional internal holes, call nextai.solve_orthogonal_polygonal_space_plan with explicit area targets and review its bounded candidate placements; this preview supports rectangular room regions only and does not construct walls, doors, windows, furniture or circulation. Preserve all exact source coordinates and geometry in the v2 semantic model. Sloped or curved floor plates and non-rectangular room regions remain review-only until their matching internal solver is implemented. Do not use legacy host-compiled v1 request_building_model/request_floor_plan routes for architecture authoring. " +
-                    "For parametric architectural shapes, call nextai.generate_architectural_parametric_geometry. It constructs exact regular polygons (3–128 sides), custom concave polygon rings and holes, circles, ellipses, rounded rectangles, circular sectors and annular sectors in millimetres. Insert the returned geometry into the correct semantic object and coordinate frame, then run the v2 geometry/semantic validator. This constructor does not position rooms, solve spatial relationships, add walls/openings or publish a project; those remain separate planning and workspace steps. " +
+                    "For stadium architecture, first clarify the sport, field-of-play dimensions/orientation, site boundary, target spectator capacity, stand form, seat pitch, row depth, riser, aisle arrangement, tier offsets and concourse requirements. Never infer these dimensions or silently substitute a layout. For the explicitly supported independent four-stand form, call nextai.plan_stadium_architecture only after those inputs are supplied. The result generates parametric seating-row, tier and back-of-stand concourse plan geometry with computed capacity; continuous curved bowls, horseshoe/corner seating, roof, sightlines, crowd-flow, accessibility and code compliance are not implemented by this v1 planner. Preserve its review-only and unassessed statuses. For parametric architectural shapes, call nextai.generate_architectural_parametric_geometry. It constructs exact regular polygons (3–128 sides), custom concave polygon rings and holes, circles, ellipses, rounded rectangles, circular sectors and annular sectors in millimetres. Insert the returned geometry into the correct semantic object and coordinate frame, then run the v2 geometry/semantic validator. This constructor does not position rooms, solve spatial relationships, add walls/openings or publish a project; those remain separate planning and workspace steps. " +
                     "For general geometry designs, use the Next3D geometry contract and validator to check coordinate frames, references, assumptions and component dependencies without authorising writes. " +
                     "For general 3D primitive design tasks, call nextai.geometry_design_contract, prepare a complete nextai.geometry-design-intent.v1 document, call nextai.compile_geometry_design, then submit only its returned actions to nextai.request_native_action_sequence. " +
                     "Do not use the primitive compiler for unsupported curves, feature graphs, constraints or dimensions; report those limitations and use exact live native tools or ask for clarification. " +
@@ -474,6 +474,24 @@ internal static class Program
                     properties = new
                     {
                         request_json = new { type = "string", minLength = 2, maxLength = 60000 }
+                    },
+                    required = new[] { "request_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.plan_stadium_architecture",
+                title = "Generate a review-only parametric stadium seating and concourse plan",
+                description =
+                    "Generate four independent straight-sided stadium stands from explicit project-supplied field dimensions, site boundary, target capacity, tier rows, front offsets, seat pitch, row depth, riser height and aisle dimensions. Returns row footprints, seat-array instance parameters, seat counts, tier elevations and back-of-stand concourse zones. All dimensions are inputs, not statutory defaults. This v1 does not generate continuous curved/oval/horseshoe bowls, corner seating, roofs, rooms/facilities or individual chair solids; it does not assess sightlines, C-values, egress, crowd flow, accessibility quotas or code compliance, and it performs no structural design. It never mutates the canonical project.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        request_json = new { type = "string", minLength = 2, maxLength = 2097152 }
                     },
                     required = new[] { "request_json" },
                     additionalProperties = false
@@ -1314,6 +1332,8 @@ internal static class Program
             "nextai.generate_architectural_parametric_geometry" => ArchitecturalParametricGeometry.Generate(
                 GetRequiredString(arguments, "request_json")),
             "nextai.solve_orthogonal_polygonal_space_plan" => ArchitecturalOrthogonalPolygonPlanner.Solve(
+                GetRequiredString(arguments, "request_json")),
+            "nextai.plan_stadium_architecture" => StadiumArchitecturePlanner.Plan(
                 GetRequiredString(arguments, "request_json")),
             "nextai.architectural_building_model_v2_contract" => LoadArchitecturalBuildingModelV2Schema(),
             "nextai.building_model_contract" => BuildingModelContract(),
