@@ -12,6 +12,9 @@ on:
       - "adapters/universal-host/mep_network_coordination.py"
       - "adapters/universal-host/multistorey_mep.py"
       - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/universal-host/area_aware_floorplan_solver.py"
+      - "adapters/universal-host/polygon_floorplate_solver.py"
+      - "tests/nextai/test_area_aware_floorplan_solver.py"
       - "adapters/universal-host/building_model_intent.py"
       - "adapters/universal-host/building-model-intent.schema.v1.json"
       - "adapters/universal-host/geometry-design-intent.schema.v1.json"
@@ -189,6 +192,8 @@ jobs:
           python -m unittest discover -s tests/universal-host -p 'test_sketch_reconstruction.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_building_model_intent.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_floorplan_openings.py' -v
+          PYTHONPATH=adapters/universal-host python -m unittest discover -s tests/nextai -p 'test_area_aware_floorplan_solver.py' -v
+          python -m py_compile adapters/universal-host/area_aware_floorplan_solver.py adapters/universal-host/polygon_floorplate_solver.py
           PYTHONPATH=adapters/universal-host python -m unittest discover -s tests/universal-host -p 'test_floorplan_edit_contract.py' -v
           python -m unittest discover -s tests/universal-host -p 'test_host_floorplan_source_contract.py' -v
           python -m py_compile adapters/universal-host/floorplan_contract.py
