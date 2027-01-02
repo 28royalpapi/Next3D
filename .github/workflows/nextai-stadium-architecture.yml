@@ -177,9 +177,9 @@ jobs:
           }
           $languageCatalogue = $responses[8].result.structuredContent
           if ($responses[8].result.isError -eq $true -or
-              $languageCatalogue.profile_count -ne 12 -or
+              $languageCatalogue.profile_count -ne 20 -or
               $languageCatalogue.catalogue.catalogue_status -ne "source_backed_starter_lexicon_open_world_not_exhaustive" -or
-              $languageCatalogue.catalogue.profiles.Count -ne 12 -or
+              $languageCatalogue.catalogue.profiles.Count -ne 20 -or
               $languageCatalogue.location_policy -notmatch "A country is not an architectural style") {
             throw ("The design-language catalogue failed its runtime contract: " + ($languageCatalogue | ConvertTo-Json -Depth 35 -Compress))
           }
