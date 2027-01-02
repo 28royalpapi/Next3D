@@ -879,6 +879,23 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $v2ValidationCall
 
+          # Move the coffee-table footprint inward by 50 mm to create a
+          # deliberate 400 mm sofa-edge clearance. The profile rule requires
+          # 450 mm as draft design guidance and must produce a review warning.
+          $v2ClearanceShortfallModel = $v2SmokeModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $clearanceSpace = @($v2ClearanceShortfallModel.buildings[0].levels[0].spaces |
+            Where-Object { $_.id -eq "space-living" })[0]
+          $clearanceCoffeeTable = @($clearanceSpace.furniture_and_fixtures |
+            Where-Object { $_.id -eq "coffee-table-main" })[0]
+          $clearanceCoffeeTable.geometry.components[0].outer_ring.points[0][0] = 3800
+          $clearanceCoffeeTable.geometry.components[0].outer_ring.points[3][0] = 3800
+          $v2ClearanceShortfallJson = ConvertTo-Json -InputObject $v2ClearanceShortfallModel -Depth 80 -Compress
+          $v2ClearanceShortfallCall = @{
+            jsonrpc = "2.0"; id = 57; method = "tools/call"
+            params = @{ name = "nextai.validate_architectural_building_model_v2"; arguments = @{ building_model_json = $v2ClearanceShortfallJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2ClearanceShortfallCall
+
           # Exercise the same MCP validator with a four-segment rational NURBS
           # boundary (a circular gallery); this proves the runtime curve path.
           $v2NurbsModelJson = Get-Content -Raw -LiteralPath "tests/fixtures/architectural-building-model-v2-nurbs-smoke.json"
@@ -1072,7 +1089,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 56) { throw "MCP stdio returned $($responses.Count) responses; expected 56 (notification has no response)." }
+          if ($responses.Count -ne 57) { throw "MCP stdio returned $($responses.Count) responses; expected 57 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1158,6 +1175,20 @@ jobs:
             throw ("The v2 MCP validation result did not preserve geometry, area or unresolved-code/no-mutation gates: " +
               ($v2Validation | ConvertTo-Json -Depth 50 -Compress))
           }
+          $clearanceResponse = $responses | Where-Object { $_.id -eq 57 } | Select-Object -First 1
+          $clearanceValidation = $clearanceResponse.result.structuredContent
+          $clearanceWarnings = @($clearanceValidation.warnings | Where-Object { $_ -like "*coffee_table_to_sofa_clearance*" })
+          if ($null -eq $clearanceResponse -or
+              $clearanceResponse.result.isError -eq $true -or
+              $clearanceValidation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $clearanceValidation.furniture_fixture_count -ne 2 -or
+              $clearanceWarnings.Count -ne 1 -or
+              $clearanceWarnings[0] -notmatch "400 mm" -or
+              $clearanceValidation.mutation_permitted -ne $false) {
+            throw ("Profile-driven furniture clearance warning was not produced as expected: " +
+              ($clearanceValidation | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_PROFILE_DRIVEN_FURNITURE_CLEARANCE_WARNING=PASS"
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NET_AREA_M2=$($livingArea[0].area_m2)"
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_UNRESOLVED_ITEMS=$($unresolved.Count)"
           $nurbsResponse = $responses | Where-Object { $_.id -eq 41 } | Select-Object -First 1
