@@ -307,6 +307,7 @@ jobs:
               $result.site_envelope.site_fit -ne $true -or
               $result.seating_row_count -ne 30 -or
               $result.tiers.Count -ne 2 -or
+              $result.front_of_bowl_transition.zone_id -ne "front-of-bowl-transition" -or
               $result.inter_tier_landings.Count -ne 1 -or
               $result.architectural_scope.analytic_elliptical_bowl_geometry_generated -ne $true -or
               $result.architectural_scope.seat_instances_are_parametric_arrays -ne $true -or
@@ -320,6 +321,11 @@ jobs:
           if ($result.tiers[0].seat_count -ne 16272 -or
               $result.tiers[1].seat_count -ne 13002 -or
               $result.tiers[0].rows[0].geometry.kind -ne "ellipse_annulus_band" -or
+              $result.front_of_bowl_transition.geometry.kind -ne "ellipse_annulus_band" -or
+              $result.inter_tier_landings[0].geometry.kind -ne "ellipse_annulus_band" -or
+              $result.front_of_bowl_transition.area_m2 -le 0 -or
+              $result.inter_tier_landings[0].area_m2 -le 0 -or
+              $result.area_budget.grand_total_reported_zone_area_m2 -le $result.area_budget.field_of_play_m2 -or
               $result.concourse.geometry.kind -ne "ellipse_annulus_band" -or
               $result.site_envelope.curve_sample_count -lt 128) {
             throw ("Oval-bowl tier, row or concourse geometry did not match independent expectations: " +
