@@ -29,22 +29,29 @@ function indexUnique(items, keySelector, kind) {
 export function loadArchitecturalSpaceProfileCatalogue() {
   if (cachedCatalogue) return cachedCatalogue;
   const parsed = JSON.parse(readFileSync(fileURLToPath(catalogueUrl), "utf8"));
-  if (parsed.schema_version !== "nextai.architectural-space-profile-catalogue.v1" ||
+  if (parsed.schema_version !== "nextai.architectural-space-program-catalogue.v1" ||
       !Array.isArray(parsed.profiles) ||
       !Array.isArray(parsed.reserve_profiles) ||
-      !Array.isArray(parsed.distributed_reserve_categories)) {
-    throw new Error("The versioned Next3D architectural space-profile catalogue is incomplete.");
+      !Array.isArray(parsed.distributed_reserve_categories) ||
+      !parsed.solver_layout_zones ||
+      !Array.isArray(parsed.solver_layout_zones.x_bands) ||
+      !Array.isArray(parsed.solver_layout_zones.y_depths)) {
+    throw new Error("The versioned Next3D architectural space-program catalogue is incomplete or missing solver zoning data.");
   }
   if (parsed.profile_count !== parsed.profiles.length) {
     throw new Error("The Next3D room profile_count does not match the registered profile collection.");
   }
-  cachedCatalogue = parsed;
-  cachedProfileIndex = indexUnique(parsed.profiles,
+  // Build both indices before publishing the cache. A duplicate/ambiguous
+  // reference must fail closed without leaving a partially initialised cache.
+  const profileIndex = indexUnique(parsed.profiles,
     profile => [profile.profile_id, profile.label, ...(profile.aliases ?? [])], "room-profile");
-  cachedReserveIndex = indexUnique([
+  const reserveIndex = indexUnique([
     ...parsed.reserve_profiles.map(profile => ({ ...profile, catalogue_kind: "spatial_zone" })),
     ...parsed.distributed_reserve_categories.map(profile => ({ ...profile, catalogue_kind: "distributed_allowance" }))
   ], profile => [profile.profile_id ?? profile.category_id, profile.label, ...(profile.aliases ?? [])], "area-reserve");
+  cachedProfileIndex = profileIndex;
+  cachedReserveIndex = reserveIndex;
+  cachedCatalogue = parsed;
   return cachedCatalogue;
 }
 
