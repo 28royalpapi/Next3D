@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SERVICE = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalBriefIntakeService.cs"
 PROGRAM = ROOT / "apps" / "NextAI.McpServer" / "Program.cs"
 WORKFLOW = ROOT / ".github" / "workflows" / "nextai-architectural-brief-intake.yml"
+SCHEMA = ROOT / "schemas" / "nextai-architectural-design-brief.v1.schema.json"
 
 
 class ArchitecturalBriefIntakeContractTests(unittest.TestCase):
@@ -16,6 +17,31 @@ class ArchitecturalBriefIntakeContractTests(unittest.TestCase):
         cls.service = SERVICE.read_text(encoding="utf-8")
         cls.program = PROGRAM.read_text(encoding="utf-8")
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
+        cls.schema = __import__("json").loads(SCHEMA.read_text(encoding="utf-8"))
+
+    def test_versioned_brief_schema_covers_global_style_context_and_venue_geometry(self):
+        self.assertEqual(self.schema["$id"], "nextai.architectural-design-brief.v1")
+        self.assertFalse(self.schema["additionalProperties"])
+        props = self.schema["properties"]
+        self.assertTrue({
+            "building_use", "project", "site", "levels", "rooms", "entry",
+            "design_preferences", "environmental_context", "accessibility_needs", "venue"
+        }.issubset(props))
+        design = props["design_preferences"]["properties"]
+        self.assertTrue({
+            "architectural_character", "form_preferences", "design_reference_precedents",
+            "design_fidelity", "regional_cultural_context", "material_craft_preferences",
+            "preserve_features", "reinterpret_features", "avoid_features", "unresolved_features"
+        }.issubset(design))
+        venue = props["venue"]["properties"]
+        self.assertTrue({
+            "venue_type", "sport_ids", "field_of_play", "target_spectator_capacity",
+            "stand_configuration", "inner_semimajor_axis_mm", "inner_semiminor_axis_mm",
+            "tiers", "concourse_depth_mm", "curve_tolerance_mm"
+        }.issubset(venue))
+        policy = self.schema["x-nextai-policy"]
+        self.assertIn("must not be used to infer", policy["no_inferred_defaults"])
+        self.assertIn("not code-compliant", policy["regulatory_separation"])
 
     def test_brief_assessor_is_a_read_only_mcp_tool(self):
         self.assertIn('name = "nextai.assess_architectural_design_brief"', self.program)
