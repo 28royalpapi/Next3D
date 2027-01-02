@@ -64,12 +64,12 @@ class ArchitecturalCirculationConnectivityTests(unittest.TestCase):
         self.assertIn("entry.space_id", self.brief)
         self.assertIn("LEVEL_CIRCULATION_ORIGINS", self.brief)
         self.assertIn("circulation_origin_space_id", self.brief)
-        self.assertIn("stair/lift", self.brief)
+        self.assertIn("stairs/lift", self.brief)
 
     def test_model_instructions_and_mcp_validator_describe_circulation_contract(self):
         self.assertIn("circulation_origin_space_id", self.program)
         self.assertIn("open_connections", self.program)
-        self.assertIn("geometric adjacency is never treated as access", self.program)
+        self.assertIn("Geometric adjacency without a modeled opening is not treated as access", self.validator)
         self.assertIn("cross-level stair/vertical-route links, plus per-level circulation connectivity", self.program)
 
     def test_runtime_acceptance_proves_disconnected_and_connected_cases(self):
