@@ -857,6 +857,9 @@ jobs:
           # Exercise the real model-facing v2 validator through MCP with a
           # hash-pinned semantic architectural fixture. This is read-only.
           $v2BuildingModelJson = Get-Content -Raw -LiteralPath "tests/fixtures/architectural-building-model-v2-smoke.json"
+          $v2BuildingModelHash = [Convert]::ToHexString(
+            [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($v2BuildingModelJson))
+          ).ToLowerInvariant()
           $v2ValidationCall = @{
             jsonrpc = "2.0"
             id = 40
@@ -1021,6 +1024,28 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $workspaceNurbsViewCall
 
+          # Preview a semantic room rename using the exact hash of the published
+          # revision. Preview must not mutate the project or consume the approval.
+          $architecturalEditRequest = @{
+            schema_version = "nextai.architectural-workspace-edit-request.v1"
+            project_id = "runtime-smoke-project"
+            expected_revision = 1
+            expected_model_sha256 = $v2BuildingModelHash
+            operations = @(
+              @{ operation = "rename_space"; building_id = "runtime-smoke-building"; level_id = "ground"; object_id = "space-living"; name = "Living Room — preview only" }
+            )
+          } | ConvertTo-Json -Depth 30 -Compress
+          $editPreviewCall = @{
+            jsonrpc = "2.0"; id = 55; method = "tools/call"
+            params = @{ name = "nextai.preview_architectural_workspace_edit"; arguments = @{ request_json = $architecturalEditRequest } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $editPreviewCall
+          $workspaceAfterPreviewCall = @{
+            jsonrpc = "2.0"; id = 56; method = "tools/call"
+            params = @{ name = "nextai.get_architectural_workspace_project"; arguments = @{ project_id = "runtime-smoke-project" } }
+          } | ConvertTo-Json -Depth 30 -Compress
+          $messages += $workspaceAfterPreviewCall
+
           # Resolve a wall-assembly profile and the dog-leg stair profile through
           # the actual MCP runtime. These are Next3D component semantics, not
           # external CAD/BIM commands.
@@ -1039,7 +1064,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 54) { throw "MCP stdio returned $($responses.Count) responses; expected 54 (notification has no response)." }
+          if ($responses.Count -ne 56) { throw "MCP stdio returned $($responses.Count) responses; expected 56 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1056,6 +1081,8 @@ jobs:
             "nextai.publish_architectural_workspace_model_v2",
             "nextai.get_architectural_workspace_project",
             "nextai.get_architectural_workspace_plan_view",
+            "nextai.preview_architectural_workspace_edit",
+            "nextai.apply_architectural_workspace_edit",
             "nextai.list_architectural_workspace_projects",
             "nextai.workspace_status",
             "nextai.list_native_tools",
@@ -1171,6 +1198,29 @@ jobs:
           }
           Write-Host "NEXT3D_ARCHITECTURAL_WORKSPACE_PUBLISH=PASS"
           Write-Host "NEXT3D_ARCHITECTURAL_WORKSPACE_READBACK=PASS"
+          $editPreviewResponse = $responses | Where-Object { $_.id -eq 55 } | Select-Object -First 1
+          $editPreview = $editPreviewResponse.result.structuredContent
+          $projectAfterPreviewResponse = $responses | Where-Object { $_.id -eq 56 } | Select-Object -First 1
+          $projectAfterPreview = $projectAfterPreviewResponse.result.structuredContent
+          if ($null -eq $editPreviewResponse -or
+              $editPreview.status -ne "architectural_edit_preview_ready" -or
+              $editPreview.approval_required -ne $true -or
+              $editPreview.canonical_project_mutated -ne $false -or
+              $editPreview.saved_revision_created -ne $false -or
+              $editPreview.base_model_sha256 -ne $v2BuildingModelHash -or
+              $editPreview.proposed_model_sha256 -eq $v2BuildingModelHash -or
+              $editPreview.changes.Count -ne 1 -or
+              $editPreview.changes[0].before -ne "Living Room" -or
+              $editPreview.changes[0].after -ne "Living Room — preview only" -or
+              $editPreview.approval_phrase -ne ("APPLY " + $editPreview.preview_id) -or
+              $editPreview.proposed_geometry_validation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $null -eq $projectAfterPreviewResponse -or
+              $projectAfterPreview.manifest.current_revision -ne 1 -or
+              $projectAfterPreview.model.buildings[0].levels[0].spaces[0].name -ne "Living Room") {
+            throw ("Next3D preview-first edit contract failed or preview mutated the saved revision: " +
+              ($editPreview | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_ARCHITECTURAL_EDIT_PREVIEW_NO_MUTATION=PASS"
           $planViewResponse = $responses | Where-Object { $_.id -eq 52 } | Select-Object -First 1
           $planView = $planViewResponse.result.structuredContent
           if ($null -eq $planViewResponse -or
