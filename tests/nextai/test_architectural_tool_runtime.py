@@ -82,7 +82,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("tests/fixtures/architectural-building-model-v2-nurbs-smoke.json", workflow)
         self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
         self.assertIn("NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 79", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 83", workflow)
         planner = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalOrthogonalPolygonPlanner.cs").read_text(encoding="utf-8")
         self.assertIn("sharedBoundaryGraphConnected", planner)
         self.assertIn("walkable_access_status", planner)
@@ -440,7 +440,30 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("NEXT3D_CONCAVE_ORTHOGONAL_FLOORPLATE_ROOM_PLAN=PASS", workflow)
         self.assertIn("NEXT3D_INTERNAL_FLOORPLATE_VOID_EXCLUSION=PASS", workflow)
         self.assertIn("NEXT3D_SLOPED_FLOORPLATE_FAIL_CLOSED=PASS", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 79", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 83", workflow)
+
+    def test_workspace_schedules_are_derived_from_saved_geometry_validated_revision(self):
+        service_path = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceScheduleService.cs"
+        self.assertTrue(service_path.is_file())
+        service = service_path.read_text(encoding="utf-8")
+        self.assertIn("ArchitecturalWorkspaceProjectStore.GetProject(projectId, revision)", service)
+        self.assertIn("validated_net_polygon_area_after_holes", service)
+        self.assertIn("room_schedule = roomRows", service)
+        self.assertIn("wall_schedule = wallRows", service)
+        self.assertIn("door_window_schedule = openingRows", service)
+        self.assertIn("furniture_fixture_schedule = fixtureRows", service)
+        self.assertIn("vertical_circulation_schedule = verticalRouteRows", service)
+        self.assertIn("unresolved_items = unresolved", service)
+        self.assertIn('code_compliance_status = "NOT_ASSESSED"', service)
+        self.assertIn('native_host_execution_status = "NOT_EXECUTED"', service)
+        self.assertIn("mutation_permitted = false", service)
+        self.assertIn('name = "nextai.get_architectural_workspace_schedules"', self.program)
+        self.assertIn('"nextai.get_architectural_workspace_schedules" => ArchitecturalWorkspaceScheduleService.GetSchedules(', self.program)
+        self.assertIn("get_architectural_workspace_schedules", self.program.lower())
+        workflow = (ROOT / ".github" / "workflows" / "nextai-native-connector-contract.yml").read_text(encoding="utf-8")
+        self.assertIn('id = 105; method = "tools/call"', workflow)
+        self.assertIn("NEXT3D_ARCHITECTURAL_WORKSPACE_SCHEDULES_FROM_CANONICAL_MODEL=PASS", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 83", workflow)
 
     def test_architectural_code_basis_requires_exact_edition_and_amendment_disposition(self):
         schema_path = ROOT / "adapters" / "universal-host" / "architectural-building-model.v2.schema.json"
