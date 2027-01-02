@@ -82,7 +82,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("tests/fixtures/architectural-building-model-v2-nurbs-smoke.json", workflow)
         self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
         self.assertIn("NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 57", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 58", workflow)
         self.assertIn("NEXT3D_DOG_LEG_STAIR_COMPONENT_PROFILE=PASS", workflow)
         self.assertIn("NEXT3D_WALL_ASSEMBLY_COMPONENT_PROFILES=PASS", workflow)
         self.assertIn('component_profile_id = "dog_leg_stair"', workflow)
@@ -146,6 +146,8 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("$planView.object_counts.furniture_fixture_count -ne 2", workflow)
         self.assertIn("coffee_table_to_sofa_clearance", (ROOT / "architecture" / "components" / "architectural-component-profiles.v1.json").read_text(encoding="utf-8"))
         self.assertIn("NEXT3D_PROFILE_DRIVEN_FURNITURE_CLEARANCE_WARNING=PASS", workflow)
+        self.assertIn("NEXT3D_FURNITURE_ROOM_BOUNDARY_REJECTION=PASS", workflow)
+        self.assertIn("$outsideRoomValidation.validation_status -ne \"FAIL\"", workflow)
         self.assertIn("$clearanceWarnings[0] -notmatch \"400 mm\"", workflow)
 
     def test_semantic_building_model_v2_runtime_validator_is_read_only_and_exposed(self):
