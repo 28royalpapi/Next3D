@@ -53,7 +53,9 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         double pitchRadians,
         double zoom,
         double panX,
-        double panY)
+        double panY,
+        string? selectedObjectId = null,
+        Action<string, string>? onObjectSelected = null)
     {
         if (canvas.ActualWidth < 100 || canvas.ActualHeight < 100) return string.Empty;
         JsonElement root = projectDocument.RootElement;
@@ -81,7 +83,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         if (isometric)
             RenderAxonometric(canvas, panels, yawRadians, pitchRadians, zoom, panX, panY);
         else
-            RenderFloorPlans(canvas, panels, zoom, panX, panY);
+            RenderFloorPlans(canvas, panels, zoom, panX, panY, selectedObjectId, onObjectSelected);
 
         int buildingCount = model.GetProperty("buildings").GetArrayLength();
         int levelCount = panels.Count;
@@ -105,6 +107,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             panels.Sum(item => item.GridAxes.Count).ToString(CultureInfo.InvariantCulture) + " GRID AXES  ·  INTERNAL GEOMETRY PREVIEW — REVIEW REQUIRED");
         foreach (string warning in panels.SelectMany(item => item.GridWarnings).Distinct(StringComparer.Ordinal))
             AddGridWarning(canvas, warning);
+        if (!string.IsNullOrWhiteSpace(selectedObjectId))
+            AddSelectionOverlay(canvas, selectedObjectId, isometric);
 
         return RenderKey(projectId, revision, modelHash, isometric, yawRadians, pitchRadians, zoom, panX, panY, canvas);
     }
@@ -279,7 +283,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         return result;
     }
 
-    private static void RenderFloorPlans(Canvas canvas, List<LevelPanel> panels, double zoom, double panX, double panY)
+    private static void RenderFloorPlans(Canvas canvas, List<LevelPanel> panels, double zoom, double panX, double panY,
+        string? selectedObjectId, Action<string, string>? onObjectSelected)
     {
         var bounds = panels.Select(GetPlanBounds).ToArray();
         double maxPanelWidth = bounds.Max(b => Math.Max(1, b.MaxX - b.MinX));
@@ -322,11 +327,20 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 var gridLine = new Polyline
                 {
                     Points = new PointCollection(new[] { ToCanvas(start), ToCanvas(end) }),
-                    Stroke = new SolidColorBrush(Color.FromArgb(150, 106, 144, 171)),
-                    StrokeThickness = 1.0,
+                    Stroke = axis.GridId + "/" + axis.AxisId == selectedObjectId
+                        ? new SolidColorBrush(Color.FromRgb(255, 194, 93))
+                        : new SolidColorBrush(Color.FromArgb(150, 106, 144, 171)),
+                    StrokeThickness = axis.GridId + "/" + axis.AxisId == selectedObjectId ? 2.8 : 1.0,
                     StrokeDashArray = new DoubleCollection { 4, 4 },
                     ToolTip = "Grid " + axis.GridId + " · " + axis.AxisId + " · " + axis.GridKind,
-                    IsHitTestVisible = true
+                    IsHitTestVisible = true,
+                    Tag = axis.GridId + "/" + axis.AxisId,
+                    Cursor = System.Windows.Input.Cursors.Hand
+                };
+                gridLine.MouseLeftButtonDown += (_, e) =>
+                {
+                    onObjectSelected?.Invoke(axis.GridId + "/" + axis.AxisId, "grid_axis");
+                    e.Handled = true;
                 };
                 canvas.Children.Add(gridLine);
 
@@ -347,20 +361,32 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             }
 
             DrawPolygons(canvas, panel.Spaces, ToCanvas, new SolidColorBrush(Color.FromArgb(48, 54, 139, 173)),
-                new SolidColorBrush(Color.FromRgb(97, 165, 199)), 1.1, true);
+                new SolidColorBrush(Color.FromRgb(97, 165, 199)), 1.1, true,
+                selectedObjectId, onObjectSelected, "space");
 
             foreach (WallShape wall in panel.Walls)
             {
                 var path = new Polyline
                 {
                     Points = new PointCollection(wall.Path.Select(ToCanvas)),
-                    Stroke = wall.Type == "external" ? new SolidColorBrush(Color.FromRgb(222, 232, 240)) :
-                        new SolidColorBrush(Color.FromRgb(139, 173, 195)),
-                    StrokeThickness = Math.Max(2.2, wall.Thickness * scale),
+                    Stroke = wall.Id == selectedObjectId
+                        ? new SolidColorBrush(Color.FromRgb(255, 194, 93))
+                        : wall.Type == "external" ? new SolidColorBrush(Color.FromRgb(222, 232, 240)) :
+                            new SolidColorBrush(Color.FromRgb(139, 173, 195)),
+                    StrokeThickness = wall.Id == selectedObjectId
+                        ? Math.Max(3.8, wall.Thickness * scale * 1.25)
+                        : Math.Max(2.2, wall.Thickness * scale),
                     StrokeLineJoin = PenLineJoin.Round,
                     Fill = Brushes.Transparent,
                     ToolTip = wall.Type + " wall · " + wall.Id + " · " +
-                        wall.Thickness.ToString("0", CultureInfo.InvariantCulture) + " mm thick"
+                        wall.Thickness.ToString("0", CultureInfo.InvariantCulture) + " mm thick",
+                    Tag = wall.Id,
+                    Cursor = System.Windows.Input.Cursors.Hand
+                };
+                path.MouseLeftButtonDown += (_, e) =>
+                {
+                    onObjectSelected?.Invoke(wall.Id, "wall");
+                    e.Handled = true;
                 };
                 canvas.Children.Add(path);
             }
@@ -374,20 +400,31 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 var line = new Polyline
                 {
                     Points = new PointCollection(segment.Select(ToCanvas)),
-                    Stroke = opening.Kind == "door"
-                        ? new SolidColorBrush(Color.FromRgb(242, 187, 103))
-                        : new SolidColorBrush(Color.FromRgb(119, 214, 223)),
-                    StrokeThickness = Math.Max(3.0, 3.5 * scale),
+                    Stroke = opening.Id == selectedObjectId
+                        ? new SolidColorBrush(Color.FromRgb(255, 194, 93))
+                        : opening.Kind == "door"
+                            ? new SolidColorBrush(Color.FromRgb(242, 187, 103))
+                            : new SolidColorBrush(Color.FromRgb(119, 214, 223)),
+                    StrokeThickness = opening.Id == selectedObjectId ? 5.5 : Math.Max(3.0, 3.5 * scale),
                     StrokeLineJoin = PenLineJoin.Round,
-                    ToolTip = opening.Kind + " · " + opening.Id + " · hosted by " + opening.HostWallId
+                    ToolTip = opening.Kind + " · " + opening.Id + " · hosted by " + opening.HostWallId,
+                    Tag = opening.Id,
+                    Cursor = System.Windows.Input.Cursors.Hand
+                };
+                line.MouseLeftButtonDown += (_, e) =>
+                {
+                    onObjectSelected?.Invoke(opening.Id, opening.Kind);
+                    e.Handled = true;
                 };
                 canvas.Children.Add(line);
             }
 
             DrawPolygons(canvas, panel.Voids, ToCanvas, Brushes.Transparent,
-                new SolidColorBrush(Color.FromRgb(218, 154, 88)), 1.5, true, dashed: true);
+                new SolidColorBrush(Color.FromRgb(218, 154, 88)), 1.5, true,
+                selectedObjectId, onObjectSelected, "void", dashed: true);
             DrawPolygons(canvas, panel.Stairs, ToCanvas, Brushes.Transparent,
-                new SolidColorBrush(Color.FromRgb(211, 165, 107)), 2.0, true);
+                new SolidColorBrush(Color.FromRgb(211, 165, 107)), 2.0, true,
+                selectedObjectId, onObjectSelected, "vertical_route");
 
             foreach (PolygonShape space in panel.Spaces)
             {
@@ -495,12 +532,17 @@ internal static class ArchitecturalWorkspaceViewportRenderer
 
     private static void DrawPolygons(Canvas canvas, IEnumerable<PolygonShape> polygons,
         Func<P3, Point> toCanvas, Brush fill, Brush stroke, double strokeWidth,
-        bool addHoles, bool dashed = false)
+        bool addHoles, string? selectedObjectId = null,
+        Action<string, string>? onObjectSelected = null, string objectType = "space",
+        bool dashed = false)
     {
         foreach (PolygonShape polygon in polygons)
         {
-            DrawPolygonPath(canvas, polygon.Outer, toCanvas, fill, stroke, strokeWidth, dashed,
-                polygon.Label + " · " + polygon.Id);
+            bool selected = string.Equals(polygon.Id, selectedObjectId, StringComparison.Ordinal);
+            Brush objectStroke = selected ? new SolidColorBrush(Color.FromRgb(255, 194, 93)) : stroke;
+            DrawPolygonPath(canvas, polygon.Outer, toCanvas, fill, objectStroke,
+                selected ? Math.Max(2.8, strokeWidth * 2.2) : strokeWidth, dashed,
+                polygon.Label + " · " + polygon.Id, polygon.Id, objectType, onObjectSelected);
             if (addHoles)
                 foreach (List<P3> hole in polygon.Holes)
                 {
@@ -508,8 +550,9 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                     // outlining it, so the filled room does not cover the hole.
                     DrawPolygonFill(canvas, hole, toCanvas,
                         new SolidColorBrush(Color.FromRgb(3, 6, 9)));
-                    DrawPolygonPath(canvas, hole, toCanvas, Brushes.Transparent, stroke,
-                        Math.Max(1, strokeWidth), true, "Internal void · " + polygon.Id);
+                    DrawPolygonPath(canvas, hole, toCanvas, Brushes.Transparent, objectStroke,
+                        Math.Max(1, strokeWidth), true, "Internal void · " + polygon.Id,
+                        polygon.Id, objectType, onObjectSelected);
                 }
         }
     }
@@ -527,7 +570,9 @@ internal static class ArchitecturalWorkspaceViewportRenderer
     }
 
     private static void DrawPolygonPath(Canvas canvas, List<P3> points, Func<P3, Point> toCanvas,
-        Brush fill, Brush stroke, double strokeWidth, bool dashed, string tooltip)
+        Brush fill, Brush stroke, double strokeWidth, bool dashed, string tooltip,
+        string? objectId = null, string objectType = "space",
+        Action<string, string>? onObjectSelected = null)
     {
         if (points.Count < 3) return;
         var shape = new Polyline
@@ -538,8 +583,16 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             StrokeLineJoin = PenLineJoin.Round,
             StrokeDashArray = dashed ? new DoubleCollection { 5, 3 } : null,
             Fill = Brushes.Transparent,
-            ToolTip = tooltip
+            ToolTip = tooltip,
+            Tag = objectId,
+            Cursor = objectId is null ? System.Windows.Input.Cursors.Arrow : System.Windows.Input.Cursors.Hand
         };
+        if (objectId is not null)
+            shape.MouseLeftButtonDown += (_, e) =>
+            {
+                onObjectSelected?.Invoke(objectId, objectType);
+                e.Handled = true;
+            };
         canvas.Children.Add(shape);
         if (fill != Brushes.Transparent)
         {
@@ -1043,6 +1096,23 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         return array.EnumerateArray().Select(item => item.GetDouble()).ToArray();
     }
 
+    private static void AddSelectionOverlay(Canvas canvas, string objectId, bool isometric)
+    {
+        var label = new TextBlock
+        {
+            Text = "NEXT3D SELECTION  ·  " + objectId +
+                (isometric ? "  ·  switch to PLAN VIEW for semantic selection" : "  ·  selected in internal model only"),
+            Foreground = new SolidColorBrush(Color.FromRgb(255, 222, 166)),
+            FontSize = 10,
+            Background = new SolidColorBrush(Color.FromArgb(230, 52, 39, 22)),
+            Padding = new Thickness(8, 5, 8, 5),
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(label, 10);
+        Canvas.SetTop(label, 44);
+        canvas.Children.Add(label);
+    }
+
     private static void AddGridWarning(Canvas canvas, string text)
     {
         var label = new TextBlock
@@ -1134,6 +1204,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             zoom.ToString("0.0000", CultureInfo.InvariantCulture),
             panX.ToString("0.0", CultureInfo.InvariantCulture),
             panY.ToString("0.0", CultureInfo.InvariantCulture),
+            selectedObjectId ?? "",
             canvas.ActualWidth.ToString("0.0", CultureInfo.InvariantCulture),
             canvas.ActualHeight.ToString("0.0", CultureInfo.InvariantCulture));
 
