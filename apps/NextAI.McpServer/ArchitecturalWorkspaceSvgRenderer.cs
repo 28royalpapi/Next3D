@@ -170,9 +170,9 @@ internal static class ArchitecturalWorkspaceSvgRenderer
             wallCount++;
         }
 
-        // Opening intervals are cut out of their host wall strokes. Door leaves,
-        // swing arcs and window marks remain symbolic plan graphics, not joinery
-        // fabrication details.
+        // Opening intervals are cut out of their host wall strokes. A door
+        // swing is drawn only from its explicit semantic room-side polygon;
+        // unknown hinge/swing geometry is not inferred from wall orientation.
         int openingCount = 0;
         JsonElement openings = level.GetProperty("openings");
         foreach (JsonElement opening in openings.EnumerateArray())
@@ -204,18 +204,36 @@ internal static class ArchitecturalWorkspaceSvgRenderer
             Point normal = new(-tangent.Y, tangent.X);
             if (kind == "door")
             {
-                bool leftHand = !string.Equals(Text(opening, "handing"), "right", StringComparison.OrdinalIgnoreCase);
-                Point hinge = leftHand ? start : end;
-                Point free = leftHand ? end : start;
-                double swing = string.Equals(Text(opening, "swing"), "outward", StringComparison.OrdinalIgnoreCase) ? -1.0 : 1.0;
-                Point leafEnd = hinge + normal * (width * swing);
-                svg.Append("<path d=\"M").Append(F(hinge.X)).Append(' ').Append(F(-hinge.Y))
-                    .Append(" L").Append(F(leafEnd.X)).Append(' ').Append(F(-leafEnd.Y))
+                // The wall opening is known, but an absolute hinge side and swept
+                // area are not inferred from wall-normal direction or handing.
+                // Render only the supplied swing envelope when it exists.
+                bool hasSwingGeometry = opening.TryGetProperty("swing_clearance_geometry", out JsonElement swingGeometryNode) &&
+                    swingGeometryNode.ValueKind == JsonValueKind.Object;
+                string swingSpaceId = Text(opening, "swing_space_id");
+                string swingGeometryStatus = Text(opening, "swing_geometry_status");
+                string swingType = Text(opening, "swing");
+                if (hasSwingGeometry)
+                {
+                    List<Polygon> swingGeometry = ReadPolygons(
+                        swingGeometryNode, tolerance, "door[" + id + "].swing_clearance_geometry");
+                    svg.Append("<g id=\"door-swing-zone-").Append(XmlId(id))
+                        .Append("\" data-object-id=\"").Append(Xml(id))
+                        .Append("\" data-object-type=\"door_swing_zone\" data-space-id=\"")
+                        .Append(Xml(swingSpaceId)).Append("\" data-geometry-status=\"")
+                        .Append(Xml(swingGeometryStatus)).Append("\" opacity=\"0.78\">");
+                    AppendPolygon(svg, swingGeometry, "#f4c889", "#c0843d", Math.Max(18, fontSize * 0.055));
+                    svg.Append("</g>");
+                }
+                else if (swingType is "inward" or "outward")
+                {
+                    warnings.Add("Door '" + id + "' declares a " + swingType +
+                        " swing but has no explicit room-side swing polygon; no swing arc was inferred.");
+                }
+
+                // Show the leaf in its opening line only. This does not imply a
+                // hinge side, handing direction or swept-area clearance.
+                svg.Append("<path d=\"").Append(PolylinePath(slice))
                     .Append("\" fill=\"none\" stroke=\"#334155\" stroke-width=\"28\"/>");
-                svg.Append("<path d=\"M").Append(F(free.X)).Append(' ').Append(F(-free.Y))
-                    .Append(" A").Append(F(width)).Append(' ').Append(F(width)).Append(" 0 0 ")
-                    .Append(swing > 0 ? "1 " : "0 ").Append(F(leafEnd.X)).Append(' ').Append(F(-leafEnd.Y))
-                    .Append("\" fill=\"none\" stroke=\"#64748b\" stroke-width=\"18\" stroke-dasharray=\"70 35\"/>");
                 Point label = (start + end) * 0.5;
                 svg.Append("<text transform=\"translate(").Append(F(label.X)).Append(',')
                     .Append(F(-label.Y)).Append(") scale(1,-1)\" text-anchor=\"middle\" ")
