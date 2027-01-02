@@ -1506,10 +1506,50 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $v2UnknownUsageZoneCall
 
+          # Schedules must be generated from the saved semantic revision and
+          # from the geometry validator's measured net area, not room-name guesses.
+          $workspaceScheduleCall = @{
+            jsonrpc = "2.0"; id = 105; method = "tools/call"
+            params = @{
+              name = "nextai.get_architectural_workspace_schedules"
+              arguments = @{ project_id = "runtime-smoke-project" }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $workspaceScheduleCall
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 82) { throw "MCP stdio returned $($responses.Count) responses; expected 82 (notification has no response)." }
+          if ($responses.Count -ne 83) { throw "MCP stdio returned $($responses.Count) responses; expected 83 (notification has no response)." }
+          $workspaceScheduleResponse = $responses | Where-Object { $_.id -eq 105 } | Select-Object -First 1
+          $workspaceSchedules = $workspaceScheduleResponse.result.structuredContent
+          if ($null -eq $workspaceScheduleResponse -or
+              $workspaceScheduleResponse.result.isError -eq $true -or
+              $workspaceSchedules.schema_version -ne "nextai.architectural-workspace-schedules.v1" -or
+              $workspaceSchedules.schedule_status -ne "DRAFT_SCHEDULES_FROM_CANONICAL_MODEL" -or
+              $workspaceSchedules.source.project_id -ne "runtime-smoke-project" -or
+              $workspaceSchedules.source.revision -ne 1 -or
+              $workspaceSchedules.source.model_sha256 -ne $v2BuildingModelHash -or
+              $workspaceSchedules.source.geometry_semantic_validation -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $workspaceSchedules.summary.building_count -ne 1 -or
+              $workspaceSchedules.summary.level_count -ne 1 -or
+              $workspaceSchedules.summary.room_count -ne 1 -or
+              $workspaceSchedules.summary.wall_count -ne 1 -or
+              $workspaceSchedules.summary.opening_count -ne 1 -or
+              $workspaceSchedules.room_schedule.Count -ne 1 -or
+              $workspaceSchedules.room_schedule[0].space_id -ne "space-living" -or
+              [Math]::Abs([double]$workspaceSchedules.room_schedule[0].net_area_m2 - 80.0) -gt 0.001 -or
+              $workspaceSchedules.room_schedule[0].area_basis -ne "validated_net_polygon_area_after_holes" -or
+              $workspaceSchedules.wall_schedule.Count -ne 1 -or
+              $workspaceSchedules.door_window_schedule.Count -ne 1 -or
+              $workspaceSchedules.mutation_permitted -ne $false -or
+              $workspaceSchedules.native_host_execution_status -ne "NOT_EXECUTED" -or
+              $workspaceSchedules.code_compliance_status -ne "NOT_ASSESSED") {
+            throw ("Next3D schedules were not derived from the exact saved, geometry-validated project revision: " +
+              ($workspaceSchedules | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_ARCHITECTURAL_WORKSPACE_SCHEDULES_FROM_CANONICAL_MODEL=PASS"
+
           $qualityReviewResponse = $responses | Where-Object { $_.id -eq 92 } | Select-Object -First 1
           $qualityReview = $qualityReviewResponse.result.structuredContent
           $qualityBasisGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "project_code_basis" })
