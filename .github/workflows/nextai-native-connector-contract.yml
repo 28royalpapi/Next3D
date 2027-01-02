@@ -1469,6 +1469,9 @@ jobs:
               $planView.object_counts.furniture_fixture_count -ne 2 -or
               -not $planView.svg.Contains('id="wall-wall-south"') -or
               -not $planView.svg.Contains('id="opening-entry-door"') -or
+              -not $planView.svg.Contains('id="door-swing-zone-entry-door"') -or
+              -not $planView.svg.Contains('data-space-id="space-living"') -or
+              -not $planView.svg.Contains('data-geometry-status="proposed"') -or
               -not $planView.svg.Contains('id="grid-main-grid-A"') -or
               -not $planView.svg.Contains('id="grid-main-grid-1"') -or
               $planView.object_counts.space_count -ne 1 -or
