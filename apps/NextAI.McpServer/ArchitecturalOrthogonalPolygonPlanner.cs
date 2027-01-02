@@ -295,7 +295,9 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
         bool entryTouches = entrySpaceId is not null &&
             solution.TryGetValue(entrySpaceId, out Rectangle entryRect) &&
             TouchesOuterBoundary(entryRect, outer);
-        string status = solved && unmet.Count == 0
+        bool sharedBoundaryGraphConnected = entrySpaceId is not null && unreachable.Length == 0;
+        string status = solved && unmet.Count == 0 &&
+            (entrySpaceId is null || sharedBoundaryGraphConnected)
             ? "CANDIDATE_LAYOUT_READY_FOR_REVIEW"
             : "CANDIDATE_LAYOUT_REQUIRES_REVIEW";
 
@@ -345,6 +347,9 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
                 entry_touches_outer_boundary = entryTouches,
                 reachable_space_ids = reachable.OrderBy(id => id, StringComparer.Ordinal).ToArray(),
                 unreachable_space_ids = unreachable,
+                shared_boundary_topology = entrySpaceId is null ? "NOT_ASSESSED_ENTRY_SPACE_NOT_PROVIDED" :
+                    sharedBoundaryGraphConnected ? "CONNECTED" : "DISCONNECTED",
+                walkable_access_status = "NOT_ASSESSED_DOORS_AND_OPENINGS_NOT_MODELED",
                 doors_and_openings_verified = false
             },
             planning_assumptions = new[]
