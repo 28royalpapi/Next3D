@@ -189,7 +189,74 @@
             "unknown"
           ]
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "code_basis_id"
+            ],
+            "properties": {
+              "code_basis_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "code_edition": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "code_amendments_status"
+            ],
+            "properties": {
+              "code_amendments_status": {
+                "const": "listed"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "code_amendment_ids"
+            ],
+            "properties": {
+              "code_amendment_ids": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "code_amendments_status"
+            ],
+            "properties": {
+              "code_amendments_status": {
+                "enum": [
+                  "confirmed_none",
+                  "not_applicable"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "code_amendment_ids": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
     },
     "coordinateFrame": {
       "type": "object",
