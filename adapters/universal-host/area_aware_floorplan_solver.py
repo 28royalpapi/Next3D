@@ -118,6 +118,27 @@ def _load_space_profiles() -> tuple[dict[str, dict[str, Any]], dict[str, str], d
             "solver_access_policy.default_minimum_shared_wall_mm", minimum=1.0)
     _number(policy.get("default_ensuite_door_width_mm"),
             "solver_access_policy.default_ensuite_door_width_mm", minimum=1.0)
+    window_policy = catalogue.get("solver_window_placement_policy")
+    if not isinstance(window_policy, Mapping) or window_policy.get("schema_version") != "nextai.architectural-solver-window-placement-policy.v1":
+        raise FloorplanSolveError("The versioned Next3D solver window-placement policy is missing or invalid.")
+    if window_policy.get("statutory") is not False or window_policy.get("requires_project_confirmation") is not True:
+        raise FloorplanSolveError("Next3D solver window-placement policy must remain non-statutory and user-confirmed.")
+    for key in ("default_corner_clearance_mm", "default_window_to_opening_clearance_mm"):
+        _number(window_policy.get(key), "solver_window_placement_policy." + key, minimum=0.0)
+    for profile_id, profile in profiles.items():
+        proposal = profile.get("solver_window_proposal")
+        if proposal is not None:
+            if not isinstance(proposal, Mapping):
+                raise FloorplanSolveError(f"Next3D room profile '{profile_id}' has an invalid solver_window_proposal.")
+            if proposal.get("dimension_status") != "proposed" or proposal.get("value_status") != "legacy_draft_design_proposal_unreviewed":
+                raise FloorplanSolveError(f"Next3D room profile '{profile_id}' window proposal must remain an unreviewed proposal.")
+            if proposal.get("statutory") is not False or proposal.get("requires_project_confirmation") is not True:
+                raise FloorplanSolveError(f"Next3D room profile '{profile_id}' window proposal must remain non-statutory and user-confirmed.")
+            for key in ("width_mm", "height_mm"):
+                _number(proposal.get(key), f"{profile_id}.solver_window_proposal.{key}", minimum=1.0)
+            _number(proposal.get("sill_height_mm"), f"{profile_id}.solver_window_proposal.sill_height_mm", minimum=0.0)
+            if not str(proposal.get("preset") or "").strip():
+                raise FloorplanSolveError(f"Next3D room profile '{profile_id}' window proposal requires a preset.")
     return profiles, aliases, catalogue
 
 
@@ -522,6 +543,14 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
             "ensuite_for_room_id": served_bedroom_id,
             "window_exception": dict(room["window_exception"]) if isinstance(room.get("window_exception"), Mapping) else None,
             "preferred_window_wall": str(room.get("preferred_window_wall") or "").strip().casefold() or None,
+            "window_proposal": {
+                **(dict(profile.get("solver_window_proposal") or {}) if profile else {}),
+                **(dict(room.get("window_proposal") or {}) if isinstance(room.get("window_proposal"), Mapping) else {}),
+            } or None,
+            "window_proposal_source": (
+                "room_project_supplied" if isinstance(room.get("window_proposal"), Mapping)
+                else ("next3d_room_profile_proposal_unreviewed" if profile and profile.get("solver_window_proposal") else "no_profile_window_proposal")
+            ),
         })
 
     rooms_by_id = {room["id"]: room for room in rooms}
@@ -903,22 +932,27 @@ def _automatic_exterior_window_openings(
     general_defaults = spec.get("residential_window_defaults") or {}
     sanitary_defaults = spec.get("sanitary_window_defaults") or {}
     if not isinstance(general_defaults, Mapping) or not isinstance(sanitary_defaults, Mapping):
-        raise FloorplanSolveError("Residential and sanitary window defaults must be objects.")
-    corner_clearance = _number(spec.get("window_corner_clearance_mm", 300), "window_corner_clearance_mm", minimum=0)
-    opening_clearance = _number(spec.get("window_to_opening_clearance_mm", 300), "window_to_opening_clearance_mm", minimum=0)
+        raise FloorplanSolveError("Residential and sanitary window overrides must be objects.")
+    _, _, catalogue = _load_space_profiles()
+    placement_policy = catalogue["solver_window_placement_policy"]
+    corner_clearance = _number(
+        spec.get("window_corner_clearance_mm", placement_policy["default_corner_clearance_mm"]),
+        "window_corner_clearance_mm", minimum=0
+    )
+    opening_clearance = _number(
+        spec.get("window_to_opening_clearance_mm", placement_policy["default_window_to_opening_clearance_mm"]),
+        "window_to_opening_clearance_mm", minimum=0
+    )
 
     generated = []
     unresolved = []
     exceptions = []
     side_order = ("south", "north", "east", "west")
-    sanitary_tokens = ("bathroom", "toilet", "ensuite", "en-suite", " wc")
-    non_room_tokens = ("stairwell", "corridor", "circulation", "store room", "storage", "shaft", "void")
 
     for room_id, item in room_by_id.items():
         name = str(item["name"])
         space_type = str(item["space_type"]).casefold()
-        lowered = name.casefold()
-        if space_type in {"stair", "lift", "corridor", "shaft", "void"} or any(token in lowered for token in non_room_tokens):
+        if space_type in {"stair", "lift", "corridor", "shaft", "void"}:
             continue
         if room_id in existing_exterior_rooms:
             continue
@@ -926,22 +960,46 @@ def _automatic_exterior_window_openings(
             exceptions.append(room_id)
             continue
 
-        sanitary = (
-            space_type in {"bathroom", "toilet", "wc", "ensuite", "ensuite_bathroom"}
-            or any(token in lowered for token in sanitary_tokens)
-        )
-        defaults = sanitary_defaults if sanitary else general_defaults
-        default_width = 600.0 if sanitary else 1200.0
-        default_height = 600.0 if sanitary else 1200.0
-        default_sill = 1500.0 if sanitary else 900.0
-        window_width = _number(defaults.get("width_mm", default_width), f"{room_id}.window_width_mm", minimum=300)
-        window_height = _number(defaults.get("height_mm", default_height), f"{room_id}.window_height_mm", minimum=300)
-        sill_height = _number(defaults.get("sill_height_mm", default_sill), f"{room_id}.window_sill_height_mm", minimum=0)
-        preset = str(defaults.get("preset") or "Fixed").strip()
+        proposal = item.get("window_proposal")
+        if not isinstance(proposal, Mapping):
+            unresolved.append({
+                "room_id": room_id,
+                "room_name": name,
+                "reason": "the room profile has no versioned window proposal; supply a project-confirmed window proposal or an approved no-window exception",
+            })
+            continue
+        # Legacy named overrides remain supported only as explicit project inputs.
+        # Which override group applies comes from the typed proposal ID, never room-name guessing.
+        proposal_id = str(proposal.get("proposal_id") or "")
+        override_group = sanitary_defaults if proposal_id == "legacy_sanitary_window" else general_defaults
+        explicit_proposal_override = spec.get("window_proposal_overrides") or {}
+        if not isinstance(explicit_proposal_override, Mapping):
+            raise FloorplanSolveError("window_proposal_overrides must be a profile/proposal-keyed object.")
+        proposal_override = explicit_proposal_override.get(proposal_id, {})
+        if not isinstance(proposal_override, Mapping):
+            raise FloorplanSolveError(f"window_proposal_overrides.{proposal_id} must be an object.")
+        resolved_proposal = {
+            **dict(proposal),
+            **dict(override_group),
+            **dict(proposal_override),
+        }
+        window_width = _number(resolved_proposal.get("width_mm"), f"{room_id}.window_width_mm", minimum=1.0)
+        window_height = _number(resolved_proposal.get("height_mm"), f"{room_id}.window_height_mm", minimum=1.0)
+        sill_height = _number(resolved_proposal.get("sill_height_mm"), f"{room_id}.window_sill_height_mm", minimum=0.0)
+        preset = str(resolved_proposal.get("preset") or "").strip()
+        if not preset:
+            raise FloorplanSolveError(f"{room_id} window proposal must identify its window preset.")
         privacy = (
-            str(defaults.get("privacy_strategy") or "high_sill_and_obscure_glazing").casefold()
-            if sanitary else None
+            str(resolved_proposal.get("privacy_strategy")).casefold()
+            if resolved_proposal.get("privacy_strategy") else None
         )
+        proposal_source = (
+            "project_window_proposal_override" if proposal_override or override_group
+            else item.get("window_proposal_source")
+        )
+        proposal_status = str(resolved_proposal.get("value_status") or "project_confirmed_proposal")
+        if resolved_proposal.get("dimension_status") != "proposed":
+            proposal_status = "project_supplied_not_yet_professionally_verified"
         if sill_height + window_height > wall_height_mm + 1e-6:
             unresolved.append({
                 "room_id": room_id,
@@ -1034,6 +1092,9 @@ def _automatic_exterior_window_openings(
             "wall": wall,
             "offset_mm": offset,
             "dimension_status": "proposed",
+            "proposal_id": proposal_id,
+            "proposal_source": proposal_source,
+            "proposal_status": proposal_status,
             "placement_source": "automatic_measured_exterior_wall_placement",
             "privacy_strategy": privacy,
         }
@@ -1053,17 +1114,30 @@ def _automatic_exterior_window_openings(
         "rooms_with_existing_exterior_windows": sorted(existing_exterior_rooms),
         "rooms_with_approved_no_window_exceptions": sorted(exceptions),
         "rooms_without_a_usable_exterior_window_run": unresolved,
-        "design_dimensions_basis": "NextAI proposed house-style defaults; verify against project brief and local daylight/ventilation/planning requirements",
-        "default_habitable_window_mm": {
-            "width_mm": _number(general_defaults.get("width_mm", 1200), "residential_window_defaults.width_mm", minimum=300),
-            "height_mm": _number(general_defaults.get("height_mm", 1200), "residential_window_defaults.height_mm", minimum=300),
-            "sill_height_mm": _number(general_defaults.get("sill_height_mm", 900), "residential_window_defaults.sill_height_mm", minimum=0),
+        "design_dimensions_basis": "Versioned Next3D room-profile window proposals. Legacy dimensions and placement clearances are unreviewed non-statutory proposals; confirm project dimensions and applicable daylight, ventilation, fire-safety, privacy and planning requirements.",
+        "window_placement_policy": {
+            "schema_version": placement_policy.get("schema_version"),
+            "value_status": placement_policy.get("value_status"),
+            "statutory": placement_policy.get("statutory"),
+            "requires_project_confirmation": placement_policy.get("requires_project_confirmation"),
+            "corner_clearance_mm": corner_clearance,
+            "corner_clearance_source": "project_supplied" if "window_corner_clearance_mm" in spec else "next3d_legacy_draft_solver_policy_unconfirmed",
+            "window_to_opening_clearance_mm": opening_clearance,
+            "window_to_opening_clearance_source": "project_supplied" if "window_to_opening_clearance_mm" in spec else "next3d_legacy_draft_solver_policy_unconfirmed",
         },
-        "default_sanitary_window_mm": {
-            "width_mm": _number(sanitary_defaults.get("width_mm", 600), "sanitary_window_defaults.width_mm", minimum=300),
-            "height_mm": _number(sanitary_defaults.get("height_mm", 600), "sanitary_window_defaults.height_mm", minimum=300),
-            "sill_height_mm": _number(sanitary_defaults.get("sill_height_mm", 1500), "sanitary_window_defaults.sill_height_mm", minimum=0),
-        },
+        "window_proposals_used": [
+            {
+                "room_id": opening["room_id"],
+                "proposal_id": opening.get("proposal_id"),
+                "proposal_source": opening.get("proposal_source"),
+                "proposal_status": opening.get("proposal_status"),
+                "width_mm": opening["width_mm"],
+                "height_mm": opening["height_mm"],
+                "sill_height_mm": opening["sill_height_mm"],
+                "privacy_strategy": opening.get("privacy_strategy"),
+            }
+            for opening in generated
+        ],
     }
     return openings, report
 
