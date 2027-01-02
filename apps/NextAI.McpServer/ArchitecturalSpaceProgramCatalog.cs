@@ -118,6 +118,7 @@ internal static class ArchitecturalSpaceProgramCatalog
         var unresolved = new List<string>();
         var warnings = new List<string>();
         var relationshipChecks = new List<object>();
+        var profileApplicabilityChecks = new List<object>();
         double totalArea = 0;
         int profileDefaults = 0;
         int profiledRoomCount = 0;
@@ -143,6 +144,60 @@ internal static class ArchitecturalSpaceProgramCatalog
                 }
             }
             profileIdByRoom[id] = profileId;
+
+            string? requestedFunctionalUse = OptionalText(room, "functional_use");
+            string? effectiveFunctionalUse = requestedFunctionalUse;
+            if (string.Equals(buildingUse, "mixed_use", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(requestedFunctionalUse))
+                    unresolved.Add(id + ": mixed-use projects must declare this room's functional_use before its profile can be checked or spatial planning can begin.");
+            }
+            else if (string.IsNullOrWhiteSpace(effectiveFunctionalUse))
+            {
+                effectiveFunctionalUse = buildingUse;
+            }
+
+            if (profile.ValueKind == JsonValueKind.Object)
+            {
+                string applicabilityStatus;
+                string[] allowedUses = profile.TryGetProperty("applicable_building_uses", out JsonElement applicableUses) &&
+                    applicableUses.ValueKind == JsonValueKind.Array
+                    ? applicableUses.EnumerateArray().Select(item => item.GetString() ?? string.Empty)
+                        .Where(item => item.Length > 0).ToArray()
+                    : Array.Empty<string>();
+
+                if (string.IsNullOrWhiteSpace(effectiveFunctionalUse))
+                {
+                    applicabilityStatus = "ROOM_FUNCTIONAL_USE_REQUIRED";
+                }
+                else if (allowedUses.Length == 0)
+                {
+                    applicabilityStatus = "PROFILE_APPLICABILITY_UNDECLARED";
+                    unresolved.Add(id + ": profile '" + profileId + "' has no declared applicable_building_uses; review its scope before planning.");
+                }
+                else if (allowedUses.Contains(effectiveFunctionalUse, StringComparer.OrdinalIgnoreCase))
+                {
+                    applicabilityStatus = "PROFILE_APPLICABLE_TO_BUILDING_USE";
+                }
+                else
+                {
+                    applicabilityStatus = "PROFILE_NOT_APPLICABLE_TO_BUILDING_USE";
+                    unresolved.Add(id + ": profile '" + profileId + "' is not declared for room functional use '" +
+                        effectiveFunctionalUse + "'. Select an appropriate profile or confirm a specialist/custom room definition.");
+                }
+
+                profileApplicabilityChecks.Add(new
+                {
+                    space_id = id,
+                    profile_id = profileId,
+                    building_use = buildingUse,
+                    functional_use = effectiveFunctionalUse,
+                    allowed_building_uses = allowedUses,
+                    status = applicabilityStatus,
+                    statutory = false
+                });
+            }
+
             var requestedAdjacency = new HashSet<string>(StringComparer.Ordinal);
             if (room.TryGetProperty("adjacent_to", out JsonElement adjacency))
             {
@@ -166,11 +221,17 @@ internal static class ArchitecturalSpaceProgramCatalog
 
             double area;
             string areaSource;
-            if (room.TryGetProperty("target_area_m2", out JsonElement suppliedArea) &&
-                suppliedArea.ValueKind == JsonValueKind.Number)
+            bool hasExplicitTargetArea = room.TryGetProperty("target_area_m2", out JsonElement suppliedArea);
+            if (hasExplicitTargetArea && suppliedArea.ValueKind == JsonValueKind.Number)
             {
                 area = Positive(suppliedArea.GetDouble(), id + ".target_area_m2");
                 areaSource = "user_or_project_supplied";
+            }
+            else if (hasExplicitTargetArea)
+            {
+                area = 0;
+                areaSource = "invalid_explicit_value";
+                unresolved.Add(id + ": target_area_m2 was explicitly supplied but is not a JSON number. Correct the value; NextAI will not replace a malformed explicit value with a profile suggestion.");
             }
             else if (profile.ValueKind == JsonValueKind.Object &&
                      profile.TryGetProperty("default_target_area_m2", out JsonElement defaultArea) &&
@@ -250,6 +311,7 @@ internal static class ArchitecturalSpaceProgramCatalog
                 id,
                 name,
                 profile_id = profileId,
+                functional_use = effectiveFunctionalUse,
                 target_area_m2 = area > 0 ? area : (double?)null,
                 requested_min_area_m2 = requestedMinimum,
                 requested_max_area_m2 = requestedMaximum,
@@ -399,6 +461,7 @@ internal static class ArchitecturalSpaceProgramCatalog
             total_target_room_area_m2 = Math.Round(totalArea, 3),
             target_areas_by_room_id = areaByRoom,
             requested_relationship_checks = relationshipChecks,
+            profile_applicability_checks = profileApplicabilityChecks,
             rooms = resolved,
             unresolved_items = unresolved,
             design_guideline_warnings = warnings,
