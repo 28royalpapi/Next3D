@@ -478,9 +478,14 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
                 raise FloorplanSolveError(
                     f"En-suite '{room['name']}' references unknown bedroom '{served_id}'."
                 )
-            if served["space_type"] not in {"bedroom", "master_bedroom"}:
+            _, _, space_catalogue = _load_space_profiles()
+            served_bedroom_role = space_catalogue.get("relationship_roles", {}).get("served_bedroom", {})
+            allowed_served_profiles = set(served_bedroom_role.get("allowed_target_profile_ids", []))
+            if not served.get("profile_id") or served["profile_id"] not in allowed_served_profiles:
                 raise FloorplanSolveError(
-                    f"En-suite '{room['name']}' must reference a bedroom or master_bedroom."
+                    f"En-suite '{room['name']}' must reference a room whose registered profile is one of "
+                    f"{sorted(allowed_served_profiles)}; '{served_id}' resolves to "
+                    f"'{served.get('profile_id') or 'unprofiled'}'."
                 )
         for required_id in room["must_be_adjacent_to"]:
             if required_id not in rooms_by_id and required_id not in seen:
