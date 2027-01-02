@@ -1248,6 +1248,9 @@ public partial class MainWindow : Window
     private string? _selectedNativeObjectId;
     private string? _selectedNativeHostId;
     private string? _selectedNativeDocumentId;
+    private string? _selectedArchitecturalObjectId;
+    private string? _selectedArchitecturalObjectType;
+    private string? _selectedArchitecturalFingerprint;
     private bool _nativeViewportIsometric;
     private string _lastViewportRenderKey = string.Empty;
     private string _lastArchitectureRenderProbe = string.Empty;
@@ -1260,6 +1263,31 @@ public partial class MainWindow : Window
     private bool _nativeViewportPanDragging;
     private Point _nativeViewportLastPointer;
     private long _lastViewportInteractionRenderTicks;
+
+    private void NativeViewportSurface_LeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        // A semantic object handles its own click. A click on the empty canvas
+        // clears selection without touching the saved project revision.
+        if (!ReferenceEquals(e.OriginalSource, NativeViewportSurface)) return;
+        if (_selectedArchitecturalObjectId is null) return;
+        _selectedArchitecturalObjectId = null;
+        _selectedArchitecturalObjectType = null;
+        _selectedArchitecturalFingerprint = null;
+        _lastArchitectureRenderProbe = string.Empty;
+        _lastViewportRenderKey = string.Empty;
+        RefreshNativeViewport();
+    }
+
+    private void SelectArchitecturalWorkspaceObject(string objectId, string objectType, string modelFingerprint)
+    {
+        if (string.IsNullOrWhiteSpace(objectId) || string.IsNullOrWhiteSpace(objectType)) return;
+        _selectedArchitecturalObjectId = objectId;
+        _selectedArchitecturalObjectType = objectType;
+        _selectedArchitecturalFingerprint = modelFingerprint;
+        _lastArchitectureRenderProbe = string.Empty;
+        _lastViewportRenderKey = string.Empty;
+        RefreshNativeViewport();
+    }
 
     private void NativeViewportSurface_SizeChanged(object sender, SizeChangedEventArgs e)
         => RefreshNativeViewport();
@@ -1430,9 +1458,20 @@ public partial class MainWindow : Window
         // The structural scene fallback remains separate and is not mixed into
         // architectural floor plans or elevations.
         string architectureFingerprint = ArchitecturalWorkspaceSceneStore.GetLatestRevisionFingerprint();
+        if (!string.IsNullOrWhiteSpace(_selectedArchitecturalObjectId) &&
+            !string.Equals(_selectedArchitecturalFingerprint, architectureFingerprint, StringComparison.Ordinal))
+        {
+            // A semantic ID selected in an older model revision is no longer an
+            // approved edit target. Clear it rather than silently retargeting.
+            _selectedArchitecturalObjectId = null;
+            _selectedArchitecturalObjectType = null;
+            _selectedArchitecturalFingerprint = null;
+        }
         if (!string.IsNullOrWhiteSpace(architectureFingerprint))
         {
             string architectureProbe = string.Join("|", architectureFingerprint,
+                _selectedArchitecturalObjectId ?? "",
+                _selectedArchitecturalObjectType ?? "",
                 _nativeViewportIsometric ? "iso" : "plan",
                 _nativeViewportYawRadians.ToString("0.0000", CultureInfo.InvariantCulture),
                 _nativeViewportPitchRadians.ToString("0.0000", CultureInfo.InvariantCulture),
@@ -1450,7 +1489,10 @@ public partial class MainWindow : Window
                 _lastViewportRenderKey = ArchitecturalWorkspaceViewportRenderer.Render(
                     NativeViewportSurface, architecturalProject,
                     _nativeViewportIsometric, _nativeViewportYawRadians, _nativeViewportPitchRadians,
-                    _nativeViewportZoom, _nativeViewportPanX, _nativeViewportPanY);
+                    _nativeViewportZoom, _nativeViewportPanX, _nativeViewportPanY,
+                    _selectedArchitecturalObjectId, _selectedArchitecturalObjectType,
+                    (objectId, objectType) => SelectArchitecturalWorkspaceObject(
+                        objectId, objectType, architectureFingerprint));
                 _lastArchitectureRenderProbe = architectureProbe;
                 return;
             }
