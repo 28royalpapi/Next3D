@@ -44,7 +44,8 @@ internal static class ArchitecturalBuildingModelV2Validator
         public List<string> Warnings { get; } = new();
         public List<string> UnresolvedRequirements { get; } = new();
         public List<object> SpaceAreaReports { get; } = new();
-        public int PolygonCount { get; set; }
+        public List<object> LevelAccessReports { get; } = new();
+        public int PolygonCount { get; set;}
         public int SpaceCount { get; set; }
         public int FurnitureFixtureCount { get; set; }
         public int RemovedFurnitureFixtureCount { get; set; }
@@ -82,6 +83,7 @@ internal static class ArchitecturalBuildingModelV2Validator
                 polygon_component_count = context.PolygonCount,
                 geometry_tolerance_mm = context.Tolerance,
                 space_areas_m2 = context.SpaceAreaReports,
+                level_access_connectivity = context.LevelAccessReports,
                 unresolved_requirements = context.UnresolvedRequirements,
                 architectural_review_status = context.UnresolvedRequirements.Count > 0
                     ? "REQUIRES_FURTHER_REVIEW"
@@ -728,6 +730,8 @@ internal static class ArchitecturalBuildingModelV2Validator
                     $"Openings '{ordered[i - 1].Id}' and '{ordered[i].Id}' overlap on wall '{entry.Key}'.");
         }
 
+        ValidateLevelAccessConnectivity(level, openings, state, context, levelId);
+
         foreach (JsonElement item in voids.EnumerateArray())
         {
             string id = NonEmpty(item, "id", "void.id");
@@ -743,6 +747,138 @@ internal static class ArchitecturalBuildingModelV2Validator
 
         foreach (JsonElement route in routes.EnumerateArray())
             _ = Number(route, "clear_width_mm", positive: true);
+    }
+
+
+    /// <summary>
+    /// Builds a review-grade per-level access graph exclusively from explicit
+    /// modeled doors and explicit open passages. Geometric adjacency alone is
+    /// not treated as a usable route, and this check is not accessibility approval.
+    /// </summary>
+    private static void ValidateLevelAccessConnectivity(
+        JsonElement level,
+        JsonElement openings,
+        LevelGeometry state,
+        ValidationContext context,
+        string levelId)
+    {
+        var graph = state.Spaces.Keys.ToDictionary(
+            id => id, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
+        var connectionKinds = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
+        void AddConnection(string a, string b, string kind, string sourceId, bool requireSharedBoundary)
+        {
+            Require(graph.ContainsKey(a), $"Level '{levelId}' access connection '{sourceId}' references unknown space '{a}'.");
+            Require(graph.ContainsKey(b), $"Level '{levelId}' access connection '{sourceId}' references unknown space '{b}'.");
+            Require(!string.Equals(a, b, StringComparison.Ordinal),
+                $"Level '{levelId}' access connection '{sourceId}' cannot connect a space to itself.");
+            double shared = SharedBoundaryLength(state.Spaces[a], state.Spaces[b], context.Tolerance);
+            if (requireSharedBoundary)
+                Require(shared > context.Tolerance,
+                    $"Level '{levelId}' open connection '{sourceId}' has no shared physical boundary between '{a}' and '{b}'.");
+            if (shared <= context.Tolerance) return;
+
+            graph[a].Add(b);
+            graph[b].Add(a);
+            string key = string.CompareOrdinal(a, b) < 0 ? a + "::" + b : b + "::" + a;
+            if (!connectionKinds.TryGetValue(key, out HashSet<string>? kinds))
+                connectionKinds[key] = kinds = new HashSet<string>(StringComparer.Ordinal);
+            kinds.Add(kind);
+        }
+
+        // A modeled door connects room-side spaces explicitly declared on its host wall.
+        // An external door with one host space does not invent an internal destination.
+        foreach (JsonElement opening in openings.EnumerateArray())
+        {
+            if (!string.Equals(GetString(opening, "kind"), "door", StringComparison.Ordinal))
+                continue;
+            string openingId = GetString(opening, "id");
+            string wallId = GetString(opening, "host_wall_id");
+            if (!state.Walls.TryGetValue(wallId, out WallGeometry? hostWall) || hostWall.HostSpaces.Count < 2)
+                continue;
+
+            string[] hosts = hostWall.HostSpaces.OrderBy(value => value, StringComparer.Ordinal).ToArray();
+            for (int i = 0; i < hosts.Length; i++)
+                for (int j = i + 1; j < hosts.Length; j++)
+                    AddConnection(hosts[i], hosts[j], "modeled_door", openingId, requireSharedBoundary: false);
+        }
+
+        // Open/unpartitioned passages must be explicitly declared and have
+        // a real shared boundary between the referenced semantic room polygons.
+        JsonElement openConnections = level.TryGetProperty("open_connections", out JsonElement connectionsNode) &&
+            connectionsNode.ValueKind == JsonValueKind.Array ? connectionsNode : default;
+        if (openConnections.ValueKind == JsonValueKind.Array)
+        {
+            CheckArrayLimit(openConnections, $"level[{levelId}].open_connections");
+            foreach (JsonElement connection in openConnections.EnumerateArray())
+            {
+                string id = NonEmpty(connection, "id", "open_connection.id");
+                AddId(context, id, "open_connection.id");
+                string a = NonEmpty(connection, "space_a_id", $"open_connection[{id}].space_a_id");
+                string b = NonEmpty(connection, "space_b_id", $"open_connection[{id}].space_b_id");
+                string kind = NonEmpty(connection, "connection_type", $"open_connection[{id}].connection_type");
+                Require(kind is "open_passage" or "unpartitioned" or "other",
+                    $"Open connection '{id}' has an unsupported connection_type.");
+                AddConnection(a, b, "open_" + kind, id, requireSharedBoundary: true);
+            }
+        }
+
+        string originId = OptionalString(level, "circulation_origin_space_id") ?? string.Empty;
+        var reachable = new HashSet<string>(StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(originId))
+        {
+            Require(graph.ContainsKey(originId),
+                $"Level '{levelId}' circulation_origin_space_id '{originId}' does not identify a space on this level.");
+            var pending = new Queue<string>();
+            pending.Enqueue(originId);
+            while (pending.Count > 0)
+            {
+                string current = pending.Dequeue();
+                if (!reachable.Add(current)) continue;
+                foreach (string next in graph[current])
+                    if (!reachable.Contains(next)) pending.Enqueue(next);
+            }
+        }
+
+        string[] unreachable = string.IsNullOrWhiteSpace(originId)
+            ? Array.Empty<string>()
+            : graph.Keys.Where(id => !reachable.Contains(id))
+                .OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        string status = string.IsNullOrWhiteSpace(originId)
+            ? "ORIGIN_NOT_DECLARED"
+            : unreachable.Length == 0
+                ? "CONNECTED_BY_MODELED_DOORS_AND_OPEN_PASSAGES"
+                : "DISCONNECTED_OR_INCOMPLETE";
+
+        if (status == "ORIGIN_NOT_DECLARED")
+            context.Warnings.Add(
+                $"Level '{levelId}' has no circulation_origin_space_id. Internal room access connectivity cannot be assessed until the user confirms the entry/arrival space.");
+        else if (status == "DISCONNECTED_OR_INCOMPLETE")
+            context.Warnings.Add(
+                $"Level '{levelId}' has spaces not connected to circulation origin '{originId}' through modeled doors or explicit open passages: {string.Join(", ", unreachable)}.");
+
+        context.LevelAccessReports.Add(new
+        {
+            level_id = levelId,
+            origin_space_id = string.IsNullOrWhiteSpace(originId) ? null : originId,
+            status,
+            space_count = graph.Count,
+            modeled_connection_count = connectionKinds.Count,
+            modeled_door_connection_count = connectionKinds.Values.Count(kinds => kinds.Contains("modeled_door")),
+            explicit_open_passage_connection_count = connectionKinds.Values.Count(kinds =>
+                kinds.Any(kind => kind.StartsWith("open_", StringComparison.Ordinal))),
+            reachable_space_ids = reachable.OrderBy(id => id, StringComparer.Ordinal).ToArray(),
+            unreachable_space_ids = unreachable,
+            modeled_connection_types = connectionKinds
+                .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => new { space_pair = pair.Key, connection_types = pair.Value.OrderBy(value => value, StringComparer.Ordinal).ToArray() })
+                .ToArray(),
+            vertical_route_connectivity = "NOT_ASSESSED_CROSS_LEVEL_LANDING_LINKS_NOT_MODELED_BY_THIS_CHECK",
+            physical_route_clearances = "NOT_ASSESSED",
+            accessibility_compliance = "NOT_ASSESSED",
+            fire_escape_compliance = "NOT_ASSESSED",
+            basis = "Only explicit door host-space relationships and user-declared open_connections are considered. Geometric adjacency without a modeled opening is not treated as access."
+        });
     }
 
     private static void ValidateOptionalComponentProfile(
