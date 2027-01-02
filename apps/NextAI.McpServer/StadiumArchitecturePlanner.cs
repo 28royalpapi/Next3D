@@ -252,14 +252,28 @@ internal static class StadiumArchitecturePlanner
             .Select(item => item.Id)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
+        var overlapPairs = new List<object>();
+        for (int i = 0; i < allFootprints.Count; i++)
+        for (int j = i + 1; j < allFootprints.Count; j++)
+        {
+            if (PolygonInteriorsOverlap(allFootprints[i].Points, allFootprints[j].Points))
+                overlapPairs.Add(new
+                {
+                    geometry_a = allFootprints[i].Id,
+                    geometry_b = allFootprints[j].Id
+                });
+        }
         bool siteFit = pitchInside && failedFootprints.Length == 0;
+        bool internalGeometryClear = overlapPairs.Count == 0;
         int generatedCapacity = checked((int)totalSeats);
         bool capacityMet = generatedCapacity >= targetCapacity;
         string status = !siteFit
             ? "CANDIDATE_BLOCKED_BY_SITE_ENVELOPE"
-            : !capacityMet
-                ? "CANDIDATE_REQUIRES_CAPACITY_REDESIGN"
-                : "CANDIDATE_LAYOUT_READY_FOR_REVIEW";
+            : !internalGeometryClear
+                ? "CANDIDATE_BLOCKED_BY_STAND_OVERLAP"
+                : !capacityMet
+                    ? "CANDIDATE_REQUIRES_CAPACITY_REDESIGN"
+                    : "CANDIDATE_LAYOUT_READY_FOR_REVIEW";
 
         return new
         {
@@ -300,7 +314,9 @@ internal static class StadiumArchitecturePlanner
                 pitch_inside_site = pitchInside,
                 all_seating_rows_and_concourses_inside_site = failedFootprints.Length == 0,
                 site_fit = siteFit,
-                out_of_site_geometry_ids = failedFootprints
+                out_of_site_geometry_ids = failedFootprints,
+                stand_and_pitch_geometry_interiors_do_not_overlap = internalGeometryClear,
+                overlapping_geometry_pairs = overlapPairs
             },
             area_budget = new
             {
@@ -435,19 +451,53 @@ internal static class StadiumArchitecturePlanner
 
     private static bool PolygonSamplesInside(Point2[] polygon, Ring boundary)
     {
+        // A point-sampling-only check can miss a narrow concave site notch between
+        // samples. Require strict interior samples and reject every boundary
+        // intersection so the whole connected footprint remains in the site.
         for (int i = 0; i < polygon.Length; i++)
         {
             Point2 a = polygon[i], b = polygon[(i + 1) % polygon.Length];
-            if (PointLocation(a, boundary.Points) < 0) return false;
+            if (PointLocation(a, boundary.Points) != 1) return false;
             foreach (double fraction in new[] { 0.25, 0.5, 0.75 })
             {
                 Point2 sample = new(a.X + (b.X - a.X) * fraction,
                     a.Y + (b.Y - a.Y) * fraction);
-                if (PointLocation(sample, boundary.Points) < 0) return false;
+                if (PointLocation(sample, boundary.Points) != 1) return false;
+            }
+            for (int j = 0; j < boundary.Points.Count; j++)
+            {
+                Point2 c = boundary.Points[j], d = boundary.Points[(j + 1) % boundary.Points.Count];
+                if (SegmentsIntersect(a, b, c, d)) return false;
             }
         }
         Point2 centre = new(polygon.Average(point => point.X), polygon.Average(point => point.Y));
-        return PointLocation(centre, boundary.Points) >= 0;
+        return PointLocation(centre, boundary.Points) == 1;
+    }
+
+    private static bool PolygonInteriorsOverlap(Point2[] first, Point2[] second)
+    {
+        for (int i = 0; i < first.Length; i++)
+        for (int j = 0; j < second.Length; j++)
+        {
+            Point2 a = first[i], b = first[(i + 1) % first.Length];
+            Point2 c = second[j], d = second[(j + 1) % second.Length];
+            int o1 = Orientation(a, b, c), o2 = Orientation(a, b, d);
+            int o3 = Orientation(c, d, a), o4 = Orientation(c, d, b);
+            if (o1 * o2 < 0 && o3 * o4 < 0) return true;
+        }
+
+        return InteriorSamples(first).Any(point => PointLocation(point, second) == 1) ||
+            InteriorSamples(second).Any(point => PointLocation(point, first) == 1);
+    }
+
+    private static IEnumerable<Point2> InteriorSamples(Point2[] polygon)
+    {
+        yield return new Point2(polygon.Average(point => point.X), polygon.Average(point => point.Y));
+        for (int i = 0; i < polygon.Length; i++)
+        {
+            Point2 a = polygon[i], b = polygon[(i + 1) % polygon.Length];
+            yield return new Point2((a.X + b.X) / 2.0, (a.Y + b.Y) / 2.0);
+        }
     }
 
     private static Ring ReadRing(JsonElement array, string label)
