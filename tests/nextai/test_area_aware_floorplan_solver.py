@@ -299,6 +299,40 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
                          and result["native_floor_plan_contract"]["residential_window_policy"]["status"] != "complete")
         self.assertEqual({item["room_id"] for item in annotations}, {item["id"] for item in rooms})
 
+    def test_unregistered_space_requires_explicit_project_aspect_ratio(self):
+        with self.assertRaisesRegex(FloorplanSolveError, "no registered Next3D room profile"):
+            solve_floorplan({
+                "floor_plate": {"width_mm": 5000, "depth_mm": 5000},
+                "room_program": [
+                    {"id": "prototype-lab", "name": "Prototype Lab", "target_area_m2": 16}
+                ],
+            })
+
+    def test_unregistered_space_can_only_use_a_clearly_explicit_project_aspect_ratio(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 5000, "depth_mm": 5000},
+            "entry_room_id": "prototype-lab",
+            "entry_side": "south",
+            "room_program": [
+                {"id": "prototype-lab", "name": "Prototype Lab", "target_area_m2": 16,
+                 "preferred_aspect_ratio": 1.6}
+            ],
+        })
+        self.assertIn(result["status"], {"PASS", "CONCEPT_LAYOUT_REQUIRES_REVIEW"})
+        placement = next(item for item in result["placements"] if item["id"] == "prototype-lab")
+        self.assertIsNone(placement["room_profile_id"])
+        self.assertAlmostEqual(placement["target_area_m2"], 16.0, places=3)
+
+    def test_unknown_area_reserve_is_rejected_instead_of_classified_by_name_tokens(self):
+        with self.assertRaisesRegex(FloorplanSolveError, "no registered Next3D reserve profile/category"):
+            solve_floorplan({
+                "floor_plate": {"width_mm": 5000, "depth_mm": 5000},
+                "area_reserves_m2": {"miscellaneous contingency": 2},
+                "room_program": [
+                    {"id": "living", "name": "Living Room", "target_area_m2": 10}
+                ],
+            })
+
     def test_overallocated_room_programme_is_flagged_without_auto_shrinking(self):
         result = solve_floorplan({
             "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
