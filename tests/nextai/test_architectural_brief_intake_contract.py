@@ -52,7 +52,7 @@ class ArchitecturalBriefIntakeContractTests(unittest.TestCase):
             self.assertIn('"' + question_id + '"', self.service)
 
     def test_brief_gate_accepts_freeform_geometry_intent_without_defaulting_to_rectangles(self):
-        self.assertIn("regular polygons, radial/courtyard forms, curved or freeform geometry", self.service)
+        self.assertIn("regular polygons, radial forms, courtyards, wings, curves, freeform geometry", self.service)
         self.assertIn("regular polygons, triangles, pentagons, hexagons, radial/courtyard forms, curved or freeform geometry", self.program)
 
     def test_mcp_runtime_tests_partial_concept_ready_and_mixed_use_briefs(self):
