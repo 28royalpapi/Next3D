@@ -38,7 +38,7 @@ class StadiumOvalBowlModelCompilerTests(unittest.TestCase):
             "seat_elevation_mm = seatElevation",
         ):
             self.assertIn(token, self.compiler)
-        self.assertIn('"component_instances"', self.compiler)
+        self.assertIn("component_instances = seatingComponents", self.compiler)
 
     def test_compiler_calls_the_real_building_model_v2_validator(self):
         self.assertIn("ArchitecturalBuildingModelV2Validator.Validate(modelJson)", self.compiler)
