@@ -1267,6 +1267,32 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
           if ($responses.Count -ne 69) { throw "MCP stdio returned $($responses.Count) responses; expected 69 (notification has no response)." }
+          $qualityReviewResponse = $responses | Where-Object { $_.id -eq 92 } | Select-Object -First 1
+          $qualityReview = $qualityReviewResponse.result.structuredContent
+          $qualityBasisGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "project_code_basis" })
+          $qualityGeometryGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "geometry_semantic_integrity" })
+          $qualityFindingIds = @($qualityReview.findings | ForEach-Object { $_.finding_id })
+          if ($null -eq $qualityReviewResponse -or
+              $qualityReviewResponse.result.isError -eq $true -or
+              $qualityReview.schema_version -ne "nextai.architectural-design-quality-review.v1" -or
+              $qualityReview.review_status -ne "BLOCKED_PENDING_PROJECT_BASIS" -or
+              $qualityReview.geometry_semantic_validation -ne "PASS" -or
+              $qualityReview.score -ne $null -or
+              $qualityReview.score_policy -notmatch "No compensating aggregate score" -or
+              $qualityBasisGate.Count -ne 1 -or $qualityBasisGate[0].status -ne "BLOCKED" -or
+              $qualityGeometryGate.Count -ne 1 -or $qualityGeometryGate[0].status -ne "PASS" -or
+              "SPACE_AREA_OUTSIDE_GUIDELINE" -notin $qualityFindingIds -or
+              "DAYLIGHT_OPENING_NOT_MODELLED" -notin $qualityFindingIds -or
+              "DOOR_SWING_ENVELOPE_UNCONFIRMED" -notin $qualityFindingIds -or
+              $qualityReview.code_compliance_status -ne "NOT_ASSESSED" -or
+              $qualityReview.fire_life_safety_status -ne "NOT_ASSESSED" -or
+              $qualityReview.accessibility_status -ne "NOT_ASSESSED" -or
+              $qualityReview.structural_adequacy_status -ne "NOT_IN_SCOPE" -or
+              $qualityReview.mutation_permitted -ne $false) {
+            throw ("Next3D architectural quality review did not preserve its non-compensatory gates or explicit unassessed scope: " +
+              ($qualityReview | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_ARCHITECTURAL_QUALITY_REVIEW_RUNTIME=PASS"
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
