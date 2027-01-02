@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nextai.stadium-oval-bowl-request.v1",
+  "title": "NextAI continuous elliptical stadium bowl request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "units",
+    "project_id",
+    "building_id",
+    "level_id",
+    "venue_name",
+    "sport_id",
+    "target_spectator_capacity",
+    "site",
+    "field_of_play",
+    "bowl_orientation_degrees",
+    "inner_semimajor_axis_mm",
+    "inner_semiminor_axis_mm",
+    "concourse_depth_mm",
+    "curve_tolerance_mm",
+    "tiers"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.stadium-oval-bowl-request.v1"
+    },
+    "units": {
+      "const": "mm"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "building_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "level_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "venue_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sport_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_spectator_capacity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 250000
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "boundary_mm"
+      ],
+      "properties": {
+        "boundary_mm": {
+          "$ref": "#/$defs/ring"
+        }
+      }
+    },
+    "field_of_play": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "length_mm",
+        "width_mm",
+        "centre_mm"
+      ],
+      "properties": {
+        "length_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 250000
+        },
+        "width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 150000
+        },
+        "centre_mm": {
+          "$ref": "#/$defs/point"
+        },
+        "orientation_degrees": {
+          "type": "number",
+          "default": 0
+        }
+      }
+    },
+    "bowl_orientation_degrees": {
+      "type": "number"
+    },
+    "inner_semimajor_axis_mm": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 250000
+    },
+    "inner_semiminor_axis_mm": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 200000
+    },
+    "concourse_depth_mm": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 50000
+    },
+    "curve_tolerance_mm": {
+      "type": "number",
+      "minimum": 10,
+      "maximum": 250,
+      "description": "User-selected maximum segment length for conservative sampled site-envelope checking; analytic output geometry remains parametric."
+    },
+    "tiers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/$defs/tier"
+      }
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "ring": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 10000,
+      "items": {
+        "$ref": "#/$defs/point"
+      }
+    },
+    "tier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tier_id",
+        "row_count",
+        "front_offset_mm",
+        "row_depth_mm",
+        "riser_height_mm",
+        "seat_pitch_mm"
+      ],
+      "properties": {
+        "tier_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "row_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "front_offset_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "description": "Concentric axis expansion from the inner bowl ellipse to the first seating row."
+        },
+        "row_depth_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3000
+        },
+        "riser_height_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1500
+        },
+        "seat_pitch_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "base_elevation_mm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000,
+          "default": 0
+        },
+        "aisle_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0
+        },
+        "aisle_width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "aisle_count": {
+                "minimum": 1
+              }
+            },
+            "required": [
+              "aisle_count"
+            ]
+          },
+          "then": {
+            "required": [
+              "aisle_width_mm"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "x-nextai-policy": {
+    "scope": "Parametric continuous concentric elliptical bowl concept with ring-band seating rows, tier elevations, parametric seat bay descriptors and a back-of-bowl concourse annulus.",
+    "geometry": "Analytic ellipse-annulus geometry is emitted with exact centre, orientation and semi-axis values. Curve sampling is bounded and used only for conservative site-fit checks.",
+    "capacity": "Seat counts use the Ramanujan ellipse-circumference approximation and user-supplied seat pitch/aisle inputs; capacity is an early concept estimate, not an approved seating schedule.",
+    "not_assessed": [
+      "sightlines and C-values",
+      "vomitory and exit positions",
+      "egress and crowd movement",
+      "accessible seating quotas and routes",
+      "sanitary fixture counts",
+      "jurisdictional code compliance",
+      "roof/facilities geometry",
+      "structural design"
+    ],
+    "unsupported_forms": [
+      "asymmetric or multi-centre bowls",
+      "horseshoe/open-ended bowls",
+      "freeform bowls",
+      "corner stand geometry"
+    ]
+  }
+}
