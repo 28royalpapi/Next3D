@@ -857,6 +857,53 @@
             "$ref": "#/$defs/componentInstance"
           },
           "maxItems": 100000
+        },
+        "circulation_origin_space_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120,
+          "description": "Explicit room/space that is the user-confirmed start of this level's internal circulation graph (e.g. entry lobby on the entrance level or stair/lift arrival lobby on an upper level). Never inferred from room names. Missing origin keeps circulation unverified."
+        },
+        "open_connections": {
+          "type": "array",
+          "maxItems": 100000,
+          "description": "Explicit open passages/unpartitioned transitions between spaces on this level. These links add connectivity only when the referenced spaces share an actual validated geometric boundary; they do not create door or wall geometry.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "space_a_id",
+              "space_b_id",
+              "connection_type"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "space_a_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "space_b_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "connection_type": {
+                "enum": [
+                  "open_passage",
+                  "unpartitioned",
+                  "other"
+                ]
+              }
+            }
+          }
         }
       }
     },
