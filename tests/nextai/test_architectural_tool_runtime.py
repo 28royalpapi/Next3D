@@ -186,6 +186,25 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("no swing arc was inferred", renderer)
         self.assertNotIn("Point leafEnd = hinge + normal", renderer)
 
+    def test_preliminary_architectural_quality_review_is_separate_and_non_compensatory(self):
+        service = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalDesignQualityReview.cs").read_text(encoding="utf-8")
+        self.assertIn('name = "nextai.review_architectural_design_quality"', self.program)
+        self.assertIn('"nextai.review_architectural_design_quality" => ArchitecturalDesignQualityReview.Review(', self.program)
+        self.assertIn("score = (double?)null", service)
+        self.assertIn("score_policy", service)
+        self.assertIn("PROJECT_DESIGN_BASIS_INCOMPLETE", service)
+        self.assertIn("DOOR_SWING_ENVELOPE_MISSING", service)
+        self.assertIn("DAYLIGHT_OPENING_NOT_MODELLED", service)
+        self.assertIn("WALL_ASSEMBLY_NOT_DEFINED", service)
+        self.assertIn("life_safety_accessibility_and_code_compliance", service)
+        self.assertIn('"fire strategy, escape-distance and occupant-load calculations"', service)
+        self.assertIn('"accessible route, turning-circle and sanitary-facility compliance"', service)
+        self.assertIn('code_compliance_status = "NOT_ASSESSED"', service)
+        self.assertIn('fire_life_safety_status = "NOT_ASSESSED"', service)
+        self.assertIn('accessibility_status = "NOT_ASSESSED"', service)
+        self.assertIn('structural_adequacy_status = "NOT_IN_SCOPE"', service)
+        self.assertIn('mutation_permitted = false', service)
+
     def test_semantic_building_model_v2_runtime_validator_is_read_only_and_exposed(self):
         self.assertIn('name = "nextai.validate_architectural_building_model_v2"', self.program)
         self.assertIn('"nextai.validate_architectural_building_model_v2" => ArchitecturalBuildingModelV2Validator.Validate(', self.program)
