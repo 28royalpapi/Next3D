@@ -133,12 +133,37 @@ internal static class ArchitecturalDesignQualityReview
                 int roomsRequiringDaylight = 0, roomsWithModeledDaylightOpening = 0;
                 int roomsWithoutModeledDaylightOpening = 0, roomsOutsideAreaGuideline = 0, roomsWithoutNetArea = 0;
                 int roomsWithProfile = 0, roomsWithoutProfile = 0;
+                int roomsWithoutUsageZone = 0, roomsWithProfileUseConflict = 0, usageZonesWithoutConfirmedOccupancy = 0;
                 int doorsWithoutClearWidth = 0, doorsWithoutSwingEnvelope = 0, doorsWithUnconfirmedSwingEnvelope = 0;
                 int windowsWithUnconfirmedDimensions = 0;
                 foreach (JsonElement building in buildings.EnumerateArray())
                 {
                     JsonElement levels = building.GetProperty("levels");
+                    JsonElement usageZones = building.TryGetProperty("usage_zones", out JsonElement usageZoneNode) &&
+                        usageZoneNode.ValueKind == JsonValueKind.Array
+                            ? usageZoneNode : default;
+                    var usageZonesById = usageZones.ValueKind == JsonValueKind.Array
+                        ? usageZones.EnumerateArray().ToDictionary(
+                            zone => Text(zone, "id"), zone => zone, StringComparer.Ordinal)
+                        : new Dictionary<string, JsonElement>(StringComparer.Ordinal);
                     if (levels.GetArrayLength() > 1) multiLevelBuildingCount++;
+                    if (usageZones.ValueKind != JsonValueKind.Array || usageZones.GetArrayLength() == 0)
+                    {
+                        Add("BUILDING_USAGE_ZONES_MISSING", "room_programme", "blocker", "building",
+                            Text(building, "id"), "Building use and occupancy zones are not classified",
+                            "No explicit building usage zones are recorded, so room-profile applicability and occupancy-specific architectural checks cannot be selected.",
+                            "Canonical building semantic model usage_zones collection.",
+                            "Classify the building into explicit use/occupancy zones and assign each space to its zone before code-aware architectural review.");
+                    }
+                    else
+                    {
+                        foreach (JsonElement zone in usageZones.EnumerateArray())
+                        {
+                            if (Text(zone, "occupancy_status") != "confirmed" ||
+                                string.IsNullOrWhiteSpace(Text(zone, "occupancy_class")))
+                                usageZonesWithoutConfirmedOccupancy++;
+                        }
+                    }
                     foreach (JsonElement level in levels.EnumerateArray())
                     {
                         JsonElement spaces = level.GetProperty("spaces");
@@ -170,6 +195,76 @@ internal static class ArchitecturalDesignQualityReview
                             {
                                 roomsWithProfile++;
                                 JsonElement profile = profiles[profileId];
+
+                                JsonElement assignedUsageZone = default;
+                                bool usageZoneResolved = false;
+                                string requestedUsageZoneId = Text(space, "usage_zone_id");
+                                if (requestedUsageZoneId.Length > 0)
+                                {
+                                    usageZoneResolved = usageZonesById.TryGetValue(requestedUsageZoneId, out assignedUsageZone);
+                                }
+                                else if (usageZonesById.Count == 1)
+                                {
+                                    // One building-wide usage zone is an unambiguous project classification.
+                                    // Mixed-use buildings must identify the room's exact zone.
+                                    assignedUsageZone = usageZonesById.Values.Single();
+                                    usageZoneResolved = true;
+                                }
+
+                                if (!usageZoneResolved)
+                                {
+                                    roomsWithoutUsageZone++;
+                                    Add("SPACE_USAGE_ZONE_UNASSIGNED", "room_programme", usageZonesById.Count > 1 ? "blocker" : "blocker",
+                                        "space", spaceId, "Space is not assigned to a building use zone",
+                                        $"Space '{spaceName}' has no valid usage_zone_id. The room's applicable building use cannot be determined without a declared usage-zone relationship.",
+                                        "Explicit semantic space.usage_zone_id and building.usage_zones relationships.",
+                                        "Assign the space to one exact building usage zone; do not infer mixed-use zone membership from its name.");
+                                }
+                                else
+                                {
+                                    string buildingUse = Text(assignedUsageZone, "building_use");
+                                    bool confirmedOccupancy = Text(assignedUsageZone, "occupancy_status") == "confirmed" &&
+                                        !string.IsNullOrWhiteSpace(Text(assignedUsageZone, "occupancy_class"));
+                                    if (!confirmedOccupancy)
+                                    {
+                                        Add("SPACE_USAGE_ZONE_OCCUPANCY_UNCONFIRMED", "room_programme", "blocker",
+                                            "space", spaceId, "Space use-zone occupancy is not confirmed",
+                                            $"Space '{spaceName}' belongs to usage zone '{Text(assignedUsageZone, "id")}', but the zone's occupancy classification is not confirmed.",
+                                            "Building usage-zone occupancy_status and occupancy_class fields.",
+                                            "Confirm the occupancy class with the project brief and applicable authority before applying occupancy-specific architectural rules.");
+                                    }
+                                    string[] allowedUses = profile.TryGetProperty("applicable_building_uses", out JsonElement useArray) &&
+                                        useArray.ValueKind == JsonValueKind.Array
+                                        ? useArray.EnumerateArray().Select(item => item.GetString() ?? string.Empty)
+                                            .Where(value => value.Length > 0).ToArray()
+                                        : Array.Empty<string>();
+                                    if (buildingUse == "mixed_use" || buildingUse.Length == 0)
+                                    {
+                                        Add("SPACE_USAGE_ZONE_USE_UNRESOLVED", "room_programme", "blocker",
+                                            "space", spaceId, "Space usage zone is too broad for profile applicability",
+                                            $"Space '{spaceName}' is assigned to usage zone '{Text(assignedUsageZone, "id")}' with building_use '{buildingUse}', which is not a specific room functional use.",
+                                            "Explicit building usage-zone building_use value.",
+                                            "Assign the space to a more specific use zone such as residential, office, education or healthcare.");
+                                    }
+                                    else if (allowedUses.Length == 0)
+                                    {
+                                        Add("SPACE_PROFILE_APPLICABILITY_UNDECLARED", "room_programme", "review",
+                                            "space", spaceId, "Room profile applicability is not declared",
+                                            $"Profile '{profileId}' has no applicable_building_uses declaration.",
+                                            "Versioned Next3D room-profile catalogue.",
+                                            "Review and register the profile's supported building uses before relying on its defaults.");
+                                    }
+                                    else if (!allowedUses.Contains(buildingUse, StringComparer.OrdinalIgnoreCase))
+                                    {
+                                        roomsWithProfileUseConflict++;
+                                        Add("SPACE_PROFILE_NOT_APPLICABLE_TO_BUILDING_USE", "room_programme", "blocker",
+                                            "space", spaceId, "Room profile does not match the declared building use",
+                                            $"Space '{spaceName}' uses profile '{profileId}', whose declared applicable uses are [{string.Join(", ", allowedUses)}], but its assigned usage zone is '{buildingUse}'.",
+                                            "Room profile applicable_building_uses compared with the assigned building usage zone.",
+                                            "Choose a room profile compatible with this usage zone or correct the confirmed building/space use classification.");
+                                    }
+                                }
+
                                 if (areaBySpace.TryGetValue(spaceId, out double actualArea))
                                 {
                                     if (profile.TryGetProperty("recommended_area_range_m2", out JsonElement band) &&
@@ -331,6 +426,10 @@ internal static class ArchitecturalDesignQualityReview
                 }
 
                 gateStatuses["geometry_semantic_integrity"] = "PASS";
+                gateStatuses["space_usage_zone_alignment"] =
+                    roomsWithoutUsageZone > 0 || roomsWithProfileUseConflict > 0
+                        ? "BLOCKED" : usageZonesWithoutConfirmedOccupancy > 0
+                            ? "REVIEW" : "USAGE_ZONE_PROFILE_ALIGNMENT_RECORDED";
                 gateStatuses["room_programme_alignment"] =
                     roomsWithoutProfile > 0 || roomsOutsideAreaGuideline > 0 || roomsWithoutNetArea > 0
                         ? "REVIEW" : "PROFILE_MATCHED_WITHIN_DRAFT_AREA_GUIDANCE";
@@ -367,6 +466,9 @@ internal static class ArchitecturalDesignQualityReview
                         space_count = spaceCount,
                         rooms_with_registered_profile = roomsWithProfile,
                         rooms_without_registered_profile = roomsWithoutProfile,
+                        rooms_without_usage_zone = roomsWithoutUsageZone,
+                        rooms_with_profile_use_conflict = roomsWithProfileUseConflict,
+                        usage_zones_without_confirmed_occupancy = usageZonesWithoutConfirmedOccupancy,
                         rooms_requiring_daylight_guidance = roomsRequiringDaylight,
                         rooms_with_modelled_daylight_openings = roomsWithModeledDaylightOpening,
                         rooms_without_modelled_daylight_opening = roomsWithoutModeledDaylightOpening,
