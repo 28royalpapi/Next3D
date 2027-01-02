@@ -48,6 +48,8 @@ internal static class ArchitecturalWorkspaceScheduleService
         var levelComponentRows = new List<object>();
         var roofRows = new List<object>();
         var facadeRows = new List<object>();
+        var gridAxisRows = new List<object>();
+        var usageZoneRows = new List<object>();
         var unresolved = new List<string>();
 
         int buildingCount = 0;
@@ -57,6 +59,56 @@ internal static class ArchitecturalWorkspaceScheduleService
         {
             buildingCount++;
             string buildingId = Text(building, "id");
+
+            foreach (JsonElement zone in Items(building, "usage_zones"))
+            {
+                string zoneId = Text(zone, "id");
+                string occupancyStatus = Text(zone, "occupancy_status");
+                string? occupancyClass = OptionalText(zone, "occupancy_class");
+                if (occupancyStatus != "confirmed" || string.IsNullOrWhiteSpace(occupancyClass))
+                    unresolved.Add($"{buildingId}/{zoneId}: usage zone occupancy classification is not confirmed.");
+                usageZoneRows.Add(new
+                {
+                    building_id = buildingId,
+                    usage_zone_id = zoneId,
+                    building_use = Text(zone, "building_use"),
+                    occupancy_class = occupancyClass,
+                    occupancy_status = occupancyStatus,
+                    area_geometry = zone.TryGetProperty("area_geometry", out JsonElement zoneGeometry) &&
+                        zoneGeometry.ValueKind == JsonValueKind.Object ? zoneGeometry.Clone() : (JsonElement?)null,
+                    source_status = occupancyStatus == "confirmed" && !string.IsNullOrWhiteSpace(occupancyClass)
+                        ? "PROJECT_OCCUPANCY_CONFIRMED"
+                        : "OCCUPANCY_CLASSIFICATION_UNCONFIRMED"
+                });
+            }
+
+            foreach (JsonElement grid in Items(building, "grids"))
+            {
+                string gridId = Text(grid, "id");
+                foreach (JsonElement axis in Items(grid, "axes"))
+                {
+                    gridAxisRows.Add(new
+                    {
+                        building_id = buildingId,
+                        grid_id = gridId,
+                        grid_kind = Text(grid, "kind"),
+                        coordinate_frame_id = Text(grid, "coordinate_frame_id"),
+                        origin_mm = grid.TryGetProperty("origin_mm", out JsonElement origin) && origin.ValueKind == JsonValueKind.Array
+                            ? origin.Clone() : (JsonElement?)null,
+                        x_axis_vector = grid.TryGetProperty("x_axis_vector", out JsonElement xAxis) && xAxis.ValueKind == JsonValueKind.Array
+                            ? xAxis.Clone() : (JsonElement?)null,
+                        y_axis_vector = grid.TryGetProperty("y_axis_vector", out JsonElement yAxis) && yAxis.ValueKind == JsonValueKind.Array
+                            ? yAxis.Clone() : (JsonElement?)null,
+                        axis_id = Text(axis, "id"),
+                        axis_kind = Text(axis, "axis_kind"),
+                        coordinate = OptionalNumber(axis, "coordinate"),
+                        angle_degrees = OptionalNumber(axis, "angle_degrees"),
+                        radius_mm = OptionalNumber(axis, "radius_mm"),
+                        label = OptionalText(axis, "label")
+                    });
+                }
+            }
+
             foreach (JsonElement level in Items(building, "levels"))
             {
                 levelCount++;
@@ -96,7 +148,8 @@ internal static class ArchitecturalWorkspaceScheduleService
                         space_id = spaceId,
                         name = spaceName,
                         space_type = spaceType,
-                        room_profile_status = profileRegistered ? "EXACT_PROFILE_ID_REGISTERED" : "CUSTOM_OR_UNMATCHED_PROFILE",
+                        usage_zone_id = OptionalText(space, "usage_zone_id"),
+                        room_profile_status = profileRegistered ? "REGISTERED_PROFILE_ID_OR_ALIAS" : "CUSTOM_OR_UNMATCHED_PROFILE",
                         net_area_m2 = hasMeasuredNetArea ? measuredNetArea : (double?)null,
                         area_basis = hasMeasuredNetArea ? "validated_net_polygon_area_after_holes" : "NOT_AVAILABLE",
                         target_area_m2 = targetArea,
@@ -305,6 +358,8 @@ internal static class ArchitecturalWorkspaceScheduleService
                 floor_ceiling_component_count = levelComponentRows.Count,
                 roof_count = roofRows.Count,
                 facade_component_count = facadeRows.Count,
+                grid_axis_count = gridAxisRows.Count,
+                usage_zone_count = usageZoneRows.Count,
                 rooms_with_unmatched_profile = unmatchedProfileCount,
                 unresolved_item_count = unresolved.Count
             },
@@ -317,6 +372,8 @@ internal static class ArchitecturalWorkspaceScheduleService
             floor_ceiling_component_schedule = levelComponentRows,
             roof_schedule = roofRows,
             facade_schedule = facadeRows,
+            grid_schedule = gridAxisRows,
+            usage_zone_schedule = usageZoneRows,
             unresolved_items = unresolved,
             code_compliance_status = "NOT_ASSESSED",
             fire_life_safety_status = "NOT_ASSESSED",
