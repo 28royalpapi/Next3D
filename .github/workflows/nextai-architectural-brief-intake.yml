@@ -5,12 +5,16 @@ on:
     branches: [nextai-phase3-action-planning-20261228]
     paths:
       - "apps/NextAI.McpServer/ArchitecturalBriefIntakeService.cs"
+      - "schemas/nextai-architectural-design-brief.v1.schema.json"
+      - "tests/nextai/test_architectural_brief_intake_contract.py"
       - "apps/NextAI.McpServer/Program.cs"
       - ".github/workflows/nextai-architectural-brief-intake.yml"
       - "tests/nextai/test_architectural_brief_intake_contract.py"
   pull_request:
     paths:
       - "apps/NextAI.McpServer/ArchitecturalBriefIntakeService.cs"
+      - "schemas/nextai-architectural-design-brief.v1.schema.json"
+      - "tests/nextai/test_architectural_brief_intake_contract.py"
       - "apps/NextAI.McpServer/Program.cs"
       - ".github/workflows/nextai-architectural-brief-intake.yml"
       - "tests/nextai/test_architectural_brief_intake_contract.py"
@@ -33,7 +37,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run architectural brief-intake contract tests
-        run: python -m unittest discover -s tests/nextai -p "test_architectural_brief_intake_contract.py" -v
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_architectural_brief_intake_contract.py" -v
+          python -m json.tool schemas/nextai-architectural-design-brief.v1.schema.json > $null
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
