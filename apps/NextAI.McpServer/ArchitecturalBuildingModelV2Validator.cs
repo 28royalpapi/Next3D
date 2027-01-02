@@ -642,6 +642,56 @@ internal static class ArchitecturalBuildingModelV2Validator
                 clearWidth.ValueKind == JsonValueKind.Number)
                 Require(clearWidth.GetDouble() <= width + context.Tolerance,
                     $"Opening '{id}' clear width exceeds its geometric width.");
+
+            bool hasSwingSpace = opening.TryGetProperty("swing_space_id", out JsonElement swingSpaceNode) &&
+                swingSpaceNode.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(swingSpaceNode.GetString());
+            bool hasSwingGeometry = opening.TryGetProperty("swing_clearance_geometry", out JsonElement swingGeometryNode) &&
+                swingGeometryNode.ValueKind != JsonValueKind.Null;
+            string swingType = GetString(opening, "swing");
+            bool hingedSwing = GetString(opening, "kind") == "door" && swingType is "inward" or "outward";
+            Require(hasSwingSpace == hasSwingGeometry,
+                $"Door '{id}' must provide both swing_space_id and swing_clearance_geometry when declaring a swing envelope.");
+            if (hasSwingSpace && hasSwingGeometry)
+            {
+                string swingSpaceId = swingSpaceNode.GetString()!;
+                Require(state.Spaces.TryGetValue(swingSpaceId, out PolygonComponent[]? swingParent),
+                    $"Door '{id}' swing_space_id '{swingSpaceId}' does not identify a space on level '{levelId}'.");
+                if (wall.HostSpaces.Count > 0)
+                    Require(wall.HostSpaces.Contains(swingSpaceId),
+                        $"Door '{id}' swings into '{swingSpaceId}', but that space is not registered against host wall '{hostId}'.");
+                else
+                    context.Warnings.Add($"Door '{id}' swing side could not be cross-checked against host wall '{hostId}' because the wall has no host_space_ids.");
+                List<PolygonComponent> swingGeometry = GeometryToSite(
+                    swingGeometryNode, context, frameId, $"opening[{id}].swing_clearance_geometry");
+                Require(ContainedBy(swingParent!.ToList(), swingGeometry, context.Tolerance),
+                    $"Door '{id}' swing clearance envelope extends outside declared swing space '{swingSpaceId}'.");
+                JsonElement swingSpace = spaces.EnumerateArray().Single(item => GetString(item, "id") == swingSpaceId);
+                if (swingSpace.TryGetProperty("furniture_and_fixtures", out JsonElement swingFurniture) &&
+                    swingFurniture.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement component in swingFurniture.EnumerateArray())
+                    {
+                        if (GetString(component, "status") == "removed") continue;
+                        string componentId = GetString(component, "id");
+                        List<PolygonComponent> componentGeometry = GeometryToSite(
+                            RequiredObject(component, "geometry"), context, frameId,
+                            $"space[{swingSpaceId}].furniture_and_fixtures[{componentId}].geometry");
+                        if (Overlaps(swingGeometry, componentGeometry, context.Tolerance))
+                            context.Warnings.Add(
+                                $"Door '{id}' swing clearance envelope overlaps active furniture/fixture '{componentId}' in room '{swingSpaceId}'. Review the door approach and furniture layout.");
+                    }
+                }
+                string swingStatus = GetString(opening, "swing_geometry_status");
+                Require(swingStatus is "confirmed" or "proposed" or "assumed" or "unknown",
+                    $"Door '{id}' swing_geometry_status must be confirmed, proposed, assumed or unknown.");
+                if (swingStatus != "confirmed")
+                    context.Warnings.Add($"Door '{id}' has an explicit swing envelope with status '{swingStatus}'; confirm the hinge side and swept-area geometry.");
+            }
+            else if (hingedSwing)
+            {
+                context.Warnings.Add(
+                    $"Door '{id}' is marked '{swingType}' but has no explicit room-side swing clearance geometry. The renderer will not guess its swing side and furniture clearance is not assessed.");
+            }
             context.OpeningCount++;
         }
         foreach (var entry in openingIntervals)
