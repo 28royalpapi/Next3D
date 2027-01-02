@@ -72,6 +72,66 @@ internal static class ArchitecturalBriefIntakeService
         }
         facts["building_use"] = string.IsNullOrWhiteSpace(buildingUse) ? null : buildingUse;
 
+        if (string.Equals(buildingUse, "sports_recreation", StringComparison.OrdinalIgnoreCase))
+        {
+            JsonElement venue = Object(root, "venue");
+            string venueType = Text(venue, "venue_type");
+            JsonElement sportIds = Array(venue, "sport_ids");
+            string[] confirmedSports = sportIds.ValueKind == JsonValueKind.Array
+                ? sportIds.EnumerateArray()
+                    .Where(item => item.ValueKind == JsonValueKind.String)
+                    .Select(item => item.GetString() ?? string.Empty)
+                    .Where(item => !string.IsNullOrWhiteSpace(item))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray()
+                : Array.Empty<string>();
+
+            if (string.IsNullOrWhiteSpace(venueType) || confirmedSports.Length == 0)
+            {
+                Add(questions, "SPORTS_VENUE_TYPE_AND_ACTIVITY", "specialist_venue_definition", "blocking",
+                    "What kind of sports or recreation facility is this, and which sports or activities must it support?",
+                    "Sports/recreation covers very different buildings: football or athletics stadiums, indoor arenas, gyms, pools, courts and multi-sport facilities have different field dimensions, user groups, support spaces and circulation. NextAI must not assume that every sports project is a football stadium.",
+                    new[] { "venue.venue_type", "venue.sport_ids", "venue.primary_activity_description" },
+                    new[] { "A precise venue type (for example stadium, indoor arena, gymnasium, swimming centre or multi-sport hall), the sports/activities, and the primary event or operating mode." },
+                    true, false);
+            }
+
+            facts["venue_type"] = string.IsNullOrWhiteSpace(venueType) ? null : venueType;
+            facts["sport_ids"] = confirmedSports;
+
+            bool isStadium = venueType.Contains("stadium", StringComparison.OrdinalIgnoreCase);
+            if (isStadium)
+            {
+                JsonElement field = Object(venue, "field_of_play");
+                bool fieldDimensionsReady =
+                    IsPositiveNumber(Property(field, "length_mm")) &&
+                    IsPositiveNumber(Property(field, "width_mm"));
+                JsonElement centre = Property(field, "centre_mm");
+                bool centreReady = centre.ValueKind == JsonValueKind.Array &&
+                    centre.GetArrayLength() == 2 &&
+                    centre.EnumerateArray().All(IsFiniteNumber);
+                bool orientationReady = IsFiniteNumber(Property(field, "orientation_degrees"));
+                bool capacityReady = IsPositiveNumber(Property(venue, "target_spectator_capacity"));
+                string standConfiguration = Text(venue, "stand_configuration");
+                if (!fieldDimensionsReady || !centreReady || !orientationReady ||
+                    !capacityReady || string.IsNullOrWhiteSpace(standConfiguration))
+                {
+                    var missingVenueFacts = new List<string>();
+                    if (!fieldDimensionsReady) missingVenueFacts.Add("confirmed field-of-play length and width in millimetres");
+                    if (!centreReady) missingVenueFacts.Add("the field centre in the declared site coordinate frame");
+                    if (!orientationReady) missingVenueFacts.Add("the field orientation relative to site north");
+                    if (!capacityReady) missingVenueFacts.Add("target spectator capacity");
+                    if (string.IsNullOrWhiteSpace(standConfiguration)) missingVenueFacts.Add("the intended stand/bowl configuration");
+                    Add(questions, "STADIUM_FIELD_AND_SPECTATOR_BRIEF", "specialist_venue_definition", "blocking",
+                        "Please define the stadium's field of play and spectator brief before seating geometry is generated.",
+                        "The pitch/track size, orientation, target capacity and stand arrangement control the complete stadium footprint. A generic rectangle or guessed 10,000-seat bowl would be misleading.",
+                        new[] { "venue.field_of_play.length_mm", "venue.field_of_play.width_mm", "venue.field_of_play.centre_mm", "venue.field_of_play.orientation_degrees", "venue.target_spectator_capacity", "venue.stand_configuration", "venue.tiers", "venue.concourse_requirements" },
+                        new[] { "Confirm " + string.Join("; ", missingVenueFacts) + ". Also state tier count, row depth, seat pitch, aisle strategy, vomitory positions and concourse requirements, or explicitly mark any item not yet decided." },
+                        true, false);
+                }
+            }
+        }
+
         JsonElement site = Object(root, "site");
         JsonElement boundary = site.ValueKind == JsonValueKind.Object ? Property(site, "boundary_mm") : default;
         bool validBoundary = ValidateBoundary(boundary, out double siteAreaM2, out string boundaryIssue);
