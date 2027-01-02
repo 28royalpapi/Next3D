@@ -131,6 +131,7 @@ internal static class Program
                 serverInfo = new { name = ServerName, version = ServerVersion },
                 instructions =
                     "Next3D is its own local-first architectural design and geometry workspace. The canonical building model, walls, spaces, openings, stairs, levels, grids and 3D geometry are created and stored inside Next3D. AutoCAD, Revit, FreeCAD and BIMCraft are not the construction workspace and must not receive drawing commands in this architecture workflow. Their registered object types and modelling concepts inform Next3D's export/interoperability mappings later. " +
+                    "Before proposing a design, call nextai.assess_architectural_design_brief with the information already supplied by the user. Ask the returned highest-priority next_questions conversationally, no more than three at a time; do not present a long questionnaire when one focused question will resolve the next blocker. Preserve answers as explicit project data and rerun the assessment. Do not invent a site boundary, storey count, room area, level assignment, room function, entry position or mixed-use zone. Do not begin spatial synthesis while can_begin_concept_planning is false. A missing code edition blocks code-aware review, not an explicitly labelled early concept. Ask for the user's intended architectural character and form: regular polygons, triangles, pentagons, hexagons, radial/courtyard forms, curved or freeform geometry are valid design intents where supported by the semantic geometry contract; never silently reduce them to a generic rectangle. " +
                     "For every architectural task, retrieve nextai.get_architectural_governance, the applicable nextai.get_architectural_rulebook modules, nextai.get_building_typology, and the relevant nextai.get_architectural_space_profile or nextai.get_architectural_space_profiles. Resolve the room/space programme with nextai.resolve_architectural_space_program before geometric synthesis. Preserve each room's function, target square metres, soft area band, furniture/fixtures, clearances, privacy, adjacencies, openings and service requirements. Explicit user/project areas override draft room-profile recommendations. For mixed-use buildings, declare functional_use for every room. The room-programme resolver checks each selected profile against its declared applicable building uses and blocks mismatches. Any draft suggested area or external-access assumption must remain proposed until confirmed. " +
                     "Retrieve relevant component profiles using nextai.get_architectural_component_profile or nextai.get_architectural_component_profiles. Resolve wall assemblies, doors/windows, stair forms, floor build-ups, roof forms, facade systems and ceilings into typed Next3D semantic objects with explicit geometry, layer/build-up, dependency and quality-check data. Component profiles are draft non-statutory guidance; project specifications and verified rulebook values take precedence. Never invent fire ratings, acoustic ratings, stair code limits, structural sizing or tested product performance. " +
                     "Follow mandatory architectural rules as non-compensatory gates. Keep unknowns unresolved and ask focused questions. Build one host-independent semantic building model with exact millimetre geometry. Use nextai.architectural_building_model_v2_contract for polygonal, curved, multi-building or complex geometry, then call nextai.validate_architectural_building_model_v2 and nextai.review_architectural_design_quality. Repair every geometry/semantic FAIL, resolve project-basis blockers and address design-quality findings before advancing the design stage. The quality review uses non-compensatory gates and deliberately calculates no aggregate quality score. A geometry PASS or preliminary quality screen is not code, life-safety, accessibility, environmental or professional approval; those remain separate source-verified rulebook and professional-review gates. " +
@@ -420,6 +421,24 @@ internal static class Program
                         request_json = new { type = "string", minLength = 2, maxLength = 2097152 }
                     },
                     required = new[] { "request_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.assess_architectural_design_brief",
+                title = "Assess an architectural brief and return the next user questions",
+                description =
+                    "Run a deterministic completeness gate on a partial or complete architectural design brief. Checks building use, measured site boundary, north/orientation, storeys and level elevations, room functions and areas, mixed-use zones, room-level assignments, entrance/approach, user design character, environmental context, accessibility needs and the exact regulatory basis. Returns the highest-priority next questions (up to three) plus all outstanding questions. Concept-planning blockers are separate from information required only for code-aware review. It never invents missing values, creates geometry, publishes a project or permits mutation. Supply schema_version=nextai.architectural-design-brief.v1 and the information already known; partial briefs are valid.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        brief_json = new { type = "string", minLength = 2, maxLength = 2097152 }
+                    },
+                    required = new[] { "brief_json" },
                     additionalProperties = false
                 },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
@@ -1271,6 +1290,8 @@ internal static class Program
                 GetRequiredString(arguments, "profile_id")),
             "nextai.resolve_architectural_space_program" => ArchitecturalSpaceProgramCatalog.ResolveProgram(
                 GetRequiredString(arguments, "request_json")),
+            "nextai.assess_architectural_design_brief" => ArchitecturalBriefIntakeService.Assess(
+                GetRequiredString(arguments, "brief_json")),
             "nextai.solve_orthogonal_polygonal_space_plan" => ArchitecturalOrthogonalPolygonPlanner.Solve(
                 GetRequiredString(arguments, "request_json")),
             "nextai.architectural_building_model_v2_contract" => LoadArchitecturalBuildingModelV2Schema(),
