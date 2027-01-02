@@ -90,6 +90,23 @@ class ArchitecturalSpaceProgramCatalogueTests(unittest.TestCase):
         self.assertIn("structural_coordination_allowance", distributed)
         self.assertIn("walls_and_structure", distributed["wall_and_structure_allowance"]["aliases"])
 
+    def test_profile_catalogue_has_unique_ids_and_resolvable_relationship_targets(self):
+        profiles = self.catalogue["profiles"]
+        ids = {profile["profile_id"] for profile in profiles}
+        self.assertEqual(self.catalogue["profile_count"], len(profiles))
+        self.assertEqual(len(ids), len(profiles))
+        aliases = [alias.casefold() for profile in profiles for alias in profile["aliases"]]
+        self.assertEqual(len(aliases), len(set(aliases)))
+        for profile in profiles:
+            relationships = profile["relationships"]
+            for relationship_name in ("must", "preferred", "separate_from"):
+                for target_profile_id in relationships.get(relationship_name, []):
+                    self.assertIn(target_profile_id, ids,
+                                  f"{profile['profile_id']} references unknown {relationship_name} profile {target_profile_id}")
+            self.assertEqual(profile["status"], "draft_design_guideline")
+            self.assertFalse(profile["statutory"])
+            self.assertTrue(profile["requires_project_confirmation"])
+
     def test_room_solver_has_no_generic_room_or_reserve_aspect_fallbacks(self):
         source = (UNIVERSAL / "area_aware_floorplan_solver.py").read_text(encoding="utf-8")
         self.assertNotIn("SPATIAL_RESERVE_ASPECTS", source)
