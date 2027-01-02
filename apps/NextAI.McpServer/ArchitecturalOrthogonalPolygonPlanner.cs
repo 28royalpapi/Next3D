@@ -738,7 +738,8 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
                 points[j], points[(j + 1) % points.Count]),
                 label + " self-intersects or touches itself at non-adjacent edges.");
         }
-        double area = Math.Abs(SignedArea(points));
+        // Coordinates are millimetres; all public floor-plate area fields are square metres.
+        double area = Math.Abs(SignedArea(points)) / 1_000_000.0;
         Require(area > Epsilon, label + " must enclose a positive area.");
         return new Ring(points, area);
     }
