@@ -134,7 +134,7 @@ internal static class Program
                     "For every architectural task, retrieve nextai.get_architectural_governance, the applicable nextai.get_architectural_rulebook modules, nextai.get_building_typology, and the relevant nextai.get_architectural_space_profile or nextai.get_architectural_space_profiles. Resolve the room/space programme with nextai.resolve_architectural_space_program before geometric synthesis. Preserve each room's function, target square metres, soft area band, furniture/fixtures, clearances, privacy, adjacencies, openings and service requirements. Explicit user/project areas override draft room-profile recommendations. For mixed-use buildings, declare functional_use for every room. The room-programme resolver checks each selected profile against its declared applicable building uses and blocks mismatches. Any draft suggested area or external-access assumption must remain proposed until confirmed. " +
                     "Retrieve relevant component profiles using nextai.get_architectural_component_profile or nextai.get_architectural_component_profiles. Resolve wall assemblies, doors/windows, stair forms, floor build-ups, roof forms, facade systems and ceilings into typed Next3D semantic objects with explicit geometry, layer/build-up, dependency and quality-check data. Component profiles are draft non-statutory guidance; project specifications and verified rulebook values take precedence. Never invent fire ratings, acoustic ratings, stair code limits, structural sizing or tested product performance. " +
                     "Follow mandatory architectural rules as non-compensatory gates. Keep unknowns unresolved and ask focused questions. Build one host-independent semantic building model with exact millimetre geometry. Use nextai.architectural_building_model_v2_contract for polygonal, curved, multi-building or complex geometry, then call nextai.validate_architectural_building_model_v2 and nextai.review_architectural_design_quality. Repair every geometry/semantic FAIL, resolve project-basis blockers and address design-quality findings before advancing the design stage. The quality review uses non-compensatory gates and deliberately calculates no aggregate quality score. A geometry PASS or preliminary quality screen is not code, life-safety, accessibility, environmental or professional approval; those remain separate source-verified rulebook and professional-review gates. " +
-                    "Publish validated candidates to nextai.publish_architectural_workspace_model_v2 and inspect them through nextai.get_architectural_workspace_project. Then retrieve a per-level 2D vector review drawing through nextai.get_architectural_workspace_plan_view and verify that rendered rooms, walls and openings agree with the saved semantic geometry. This writes a reviewable revision into the Next3D workspace only. For user-requested changes to a saved project, first call nextai.preview_architectural_workspace_edit with the current revision and model hash, show the exact before/after changes and validation outcome, and ask for explicit user approval. Never call nextai.apply_architectural_workspace_edit until the user has approved that exact preview and approval phrase; the apply tool rechecks the base revision/hash under the project lock. Do not call nextai.native_capability_catalog, nextai.list_native_tools, nextai.request_building_model, nextai.request_floor_plan or native host action tools to construct architecture. Export to CAD/BIM formats is a later, separately verified exchange stage. " +
+                    "Publish validated candidates to nextai.publish_architectural_workspace_model_v2 and inspect them through nextai.get_architectural_workspace_project. Then retrieve a per-level 2D vector review drawing through nextai.get_architectural_workspace_plan_view and verify that rendered rooms, walls and openings agree with the saved semantic geometry. Use nextai.get_architectural_workspace_schedules on that same saved revision to produce room, wall, door/window, furniture/fixture, vertical-circulation, floor/ceiling, roof and facade schedules. Resolve missing source dimensions rather than filling them with guesses. This writes a reviewable revision into the Next3D workspace only. For user-requested changes to a saved project, first call nextai.preview_architectural_workspace_edit with the current revision and model hash, show the exact before/after changes and validation outcome, and ask for explicit user approval. Never call nextai.apply_architectural_workspace_edit until the user has approved that exact preview and approval phrase; the apply tool rechecks the base revision/hash under the project lock. Do not call nextai.native_capability_catalog, nextai.list_native_tools, nextai.request_building_model, nextai.request_floor_plan or native host action tools to construct architecture. Export to CAD/BIM formats is a later, separately verified exchange stage. " +
                     "This active workstream is architecture only. Do not initiate structural design/calculation/reinforcement workflows or structural tools until the user explicitly opens the structural phase after architectural acceptance. No Kaggle/model training is required for this architecture execution path. " +
                     "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
                     "Inspect Next3D's own internal 2D/3D workspace views and compare them with the canonical semantic model, actual dimensions and revision validation. Do not rely on a connected external application's viewport to judge the canonical project. " +
@@ -496,6 +496,25 @@ internal static class Program
                         revision = new { type = "integer", minimum = 1 }
                     },
                     required = new[] { "project_id", "building_id", "level_id" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.get_architectural_workspace_schedules",
+                title = "Generate model-derived architectural schedules",
+                description =
+                    "Generate read-only level, room, wall, door/window, furniture/fixture, vertical-circulation, floor/ceiling, roof and facade schedules from a saved Next3D semantic model revision. Net room areas are taken only from the canonical geometry validator's polygon areas after holes. The schedules preserve model dimension/approval status and list missing door clear widths, hinged-door swing envelopes, unregistered room profiles and undefined wall layer stacks. They do not infer missing dimensions, product performance, code compliance or professional approval.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        project_id = new { type = "string", minLength = 1, maxLength = 80, pattern = "^[A-Za-z0-9_-]+$" },
+                        revision = new { type = "integer", minimum = 1 }
+                    },
+                    required = new[] { "project_id" },
                     additionalProperties = false
                 },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
@@ -1232,6 +1251,9 @@ internal static class Program
                 GetRequiredString(arguments, "project_id"),
                 GetRequiredString(arguments, "building_id"),
                 GetRequiredString(arguments, "level_id"),
+                GetInt(arguments, "revision", 0)),
+            "nextai.get_architectural_workspace_schedules" => ArchitecturalWorkspaceScheduleService.GetSchedules(
+                GetRequiredString(arguments, "project_id"),
                 GetInt(arguments, "revision", 0)),
             "nextai.preview_architectural_workspace_edit" => ArchitecturalWorkspaceEditService.Preview(
                 GetRequiredString(arguments, "request_json")),
