@@ -443,7 +443,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         listed_without_ids["project"]["code_amendments_status"] = "listed"
         listed_without_ids.pop("code_amendment_ids", None)
         self.assertTrue(any(
-            list(error.absolute_path) == ["project", "code_amendment_ids"]
+            error.validator == "required" and "code_amendment_ids" in error.message
             for error in validator.iter_errors(listed_without_ids)
         ))
 
