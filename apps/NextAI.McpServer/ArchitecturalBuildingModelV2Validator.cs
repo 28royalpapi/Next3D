@@ -392,6 +392,77 @@ internal static class ArchitecturalBuildingModelV2Validator
             placed.Add((id, profileId, componentType, geometry));
             context.FurnitureFixtureCount++;
         }
+
+        // Component-specific clearance checks are declared in the versioned
+        // profile catalogue. These are draft design-review recommendations,
+        // not statutory limits. Unknown/missing placement relationships remain
+        // visible as warnings rather than being silently assumed satisfied.
+        foreach (var component in placed)
+        {
+            JsonElement profile = ArchitecturalComponentProfileCatalog.GetProfileDefinition(component.ProfileId);
+            if (!profile.TryGetProperty("clearance_rules", out JsonElement clearanceRules) ||
+                clearanceRules.ValueKind == JsonValueKind.Null)
+                continue;
+            Require(clearanceRules.ValueKind == JsonValueKind.Array,
+                $"Component profile '{component.ProfileId}'.clearance_rules must be an array.");
+            foreach (JsonElement rule in clearanceRules.EnumerateArray())
+            {
+                string ruleId = NonEmpty(rule, "rule_id", $"component_profile[{component.ProfileId}].clearance_rule.rule_id");
+                Require(GetString(rule, "relation") == "minimum_edge_to_edge",
+                    $"Clearance rule '{ruleId}' uses an unsupported geometric relation.");
+                Require(GetString(rule, "guidance_status") == "draft_non_statutory",
+                    $"Clearance rule '{ruleId}' must explicitly remain draft non-statutory guidance.");
+                double minimum = Number(rule, "minimum_clearance_mm", positive: true);
+                JsonElement targetProfiles = RequiredArray(rule, "target_component_profile_ids");
+                var allowedProfiles = targetProfiles.EnumerateArray()
+                    .Select(item => item.ValueKind == JsonValueKind.String ? item.GetString() ?? string.Empty : string.Empty)
+                    .Where(value => value.Length > 0).ToHashSet(StringComparer.Ordinal);
+                Require(allowedProfiles.Count > 0 && allowedProfiles.Count == targetProfiles.GetArrayLength(),
+                    $"Clearance rule '{ruleId}' must declare one or more exact target component profile IDs.");
+                var targets = placed.Where(other => other.Id != component.Id && allowedProfiles.Contains(other.ProfileId)).ToArray();
+                if (targets.Length == 0)
+                {
+                    context.Warnings.Add(
+                        $"Furniture/fixture '{component.Id}' ({component.ProfileId}) has clearance rule '{ruleId}' but no target component from the declared profile set is present in room '{spaceId}'. The relationship remains unverified.");
+                    continue;
+                }
+                foreach (var target in targets)
+                {
+                    double actual = MinimumBoundaryDistance(component.Geometry, target.Geometry, context.Tolerance);
+                    if (actual + context.Tolerance < minimum)
+                    {
+                        string basis = OptionalString(rule, "basis_key") ?? "profile_clearance_guideline";
+                        context.Warnings.Add(
+                            $"Draft placement clearance '{ruleId}' between '{component.Id}' ({component.ProfileId}) and '{target.Id}' ({target.ProfileId}) is {actual:0.##} mm; profile guidance is at least {minimum:0.##} mm ({basis}). This is a design-review warning, not a code failure.");
+                    }
+                }
+            }
+        }
+    }
+
+    private static double MinimumBoundaryDistance(
+        IReadOnlyList<PolygonComponent> first, IReadOnlyList<PolygonComponent> second, double tolerance)
+    {
+        double minimum = double.PositiveInfinity;
+        foreach (PolygonComponent a in first)
+        foreach (PolygonComponent b in second)
+        {
+            IEnumerable<List<P2>> ringsA = new[] { a.Outer }.Concat(a.Holes);
+            IEnumerable<List<P2>> ringsB = new[] { b.Outer }.Concat(b.Holes);
+            foreach (List<P2> ringA in ringsA)
+            foreach (List<P2> ringB in ringsB)
+            for (int i = 0; i < ringA.Count - 1; i++)
+            for (int j = 0; j < ringB.Count - 1; j++)
+            {
+                P2 a0 = ringA[i], a1 = ringA[i + 1];
+                P2 b0 = ringB[j], b1 = ringB[j + 1];
+                if (SegmentsIntersect(a0, a1, b0, b1, tolerance)) return 0;
+                minimum = Math.Min(minimum, Math.Min(
+                    Math.Min(PointLineDistance(a0, b0, b1), PointLineDistance(a1, b0, b1)),
+                    Math.Min(PointLineDistance(b0, a0, a1), PointLineDistance(b1, a0, a1))));
+            }
+        }
+        return double.IsFinite(minimum) ? minimum : 0;
     }
 
     private static void ValidateLevel(JsonElement level, LevelGeometry state, ValidationContext context)
