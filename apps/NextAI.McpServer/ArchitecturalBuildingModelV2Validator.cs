@@ -1404,14 +1404,24 @@ internal static class ArchitecturalBuildingModelV2Validator
         components.Any(p => PointLocation(point, p.Outer, tolerance) >= 0 &&
             p.Holes.All(h => PointLocation(point, h, tolerance) < 0));
 
+    private static bool PointInComponent(P2 point, PolygonComponent component, double tolerance) =>
+        PointLocation(point, component.Outer, tolerance) == 1 &&
+        component.Holes.All(hole => PointLocation(point, hole, tolerance) < 0);
+
     private static bool Overlaps(IReadOnlyList<PolygonComponent> a, IReadOnlyList<PolygonComponent> b, double tolerance)
     {
         foreach (PolygonComponent x in a)
         foreach (PolygonComponent y in b)
         {
             if (RingsProperlyCross(x.Outer, y.Outer, tolerance)) return true;
-            if (InteriorSamples(x.Outer).Any(p => PointLocation(p, y.Outer, tolerance) == 1 && y.Holes.All(h => PointLocation(p, h, tolerance) < 0))) return true;
-            if (InteriorSamples(y.Outer).Any(p => PointLocation(p, x.Outer, tolerance) == 1 && x.Holes.All(h => PointLocation(p, h, tolerance) < 0))) return true;
+
+            // Samples must belong to the source component as well as the target.
+            // Without the source-hole test, a ring centroid inside its own void
+            // can be mistaken for occupied floor area (e.g. a pitch inside an oval bowl).
+            if (InteriorSamples(x.Outer).Any(p =>
+                PointInComponent(p, x, tolerance) && PointInComponent(p, y, tolerance))) return true;
+            if (InteriorSamples(y.Outer).Any(p =>
+                PointInComponent(p, y, tolerance) && PointInComponent(p, x, tolerance))) return true;
         }
         return false;
     }
