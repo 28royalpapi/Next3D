@@ -171,6 +171,23 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("Grid axis '", viewport)
         self.assertIn("GRID AXES", viewport)
 
+    def test_internal_wpf_viewport_selection_is_semantic_and_revision_bound(self):
+        viewport_path = ROOT / "apps" / "NextAI.Desktop" / "ArchitecturalWorkspaceViewportRenderer.cs"
+        viewport = viewport_path.read_text(encoding="utf-8")
+        self.assertIn("Action<string, string>? onObjectSelected", viewport)
+        self.assertIn("NEXT3D SELECTION", viewport)
+        self.assertIn('onObjectSelected?.Invoke(wall.Id, "wall")', viewport)
+        self.assertIn('onObjectSelected?.Invoke(opening.Id, opening.Kind)', viewport)
+        self.assertIn('onObjectSelected?.Invoke(axis.GridId + "/" + axis.AxisId, "grid_axis")', viewport)
+        self.assertIn("selectedObjectId", viewport)
+        desktop = (ROOT / "apps" / "NextAI.Desktop" / "MainWindow.xaml.cs").read_text(encoding="utf-8")
+        self.assertIn("SelectArchitecturalWorkspaceObject(", desktop)
+        self.assertIn("_selectedArchitecturalFingerprint", desktop)
+        self.assertIn("A semantic ID selected in an older model revision is no longer an", desktop)
+        self.assertIn("NativeViewportSurface_LeftButtonDown", desktop)
+        xaml = (ROOT / "apps" / "NextAI.Desktop" / "MainWindow.xaml").read_text(encoding="utf-8")
+        self.assertIn('MouseLeftButtonDown="NativeViewportSurface_LeftButtonDown"', xaml)
+
     def test_architectural_mcp_instructions_forbid_external_host_drawing_commands(self):
         self.assertIn("not the construction workspace", self.program)
         self.assertIn("must not receive drawing commands in this architecture workflow", self.program)
