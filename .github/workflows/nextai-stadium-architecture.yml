@@ -8,7 +8,12 @@ on:
     paths:
       - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
       - "apps/NextAI.McpServer/StadiumOvalBowlPlanner.cs"
+      - "apps/NextAI.McpServer/StadiumOvalBowlModelCompiler.cs"
       - "apps/NextAI.McpServer/ArchitecturalDesignLanguageCatalog.cs"
+      - "architecture/components/architectural-component-profiles.v1.json"
+      - "adapters/universal-host/architectural-building-model.v2.schema.json"
+      - "tests/nextai/test_stadium_oval_bowl_model_compiler.py"
+      - "tests/nextai/test_architectural_component_profiles.py"
       - "apps/NextAI.McpServer/SportsVenueSpaceProgramCatalog.cs"
       - "apps/NextAI.McpServer/NextAI.McpServer.csproj"
       - "apps/NextAI.McpServer/Program.cs"
@@ -29,7 +34,12 @@ on:
     paths:
       - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
       - "apps/NextAI.McpServer/StadiumOvalBowlPlanner.cs"
+      - "apps/NextAI.McpServer/StadiumOvalBowlModelCompiler.cs"
       - "apps/NextAI.McpServer/ArchitecturalDesignLanguageCatalog.cs"
+      - "architecture/components/architectural-component-profiles.v1.json"
+      - "adapters/universal-host/architectural-building-model.v2.schema.json"
+      - "tests/nextai/test_stadium_oval_bowl_model_compiler.py"
+      - "tests/nextai/test_architectural_component_profiles.py"
       - "apps/NextAI.McpServer/SportsVenueSpaceProgramCatalog.cs"
       - "apps/NextAI.McpServer/NextAI.McpServer.csproj"
       - "apps/NextAI.McpServer/Program.cs"
@@ -66,10 +76,14 @@ jobs:
         run: |
           python -m unittest discover -s tests/nextai -p 'test_stadium_architecture_contract.py' -v
           python -m unittest discover -s tests/nextai -p 'test_stadium_oval_bowl_contract.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_stadium_oval_bowl_model_compiler.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_architectural_component_profiles.py' -v
           python -m unittest discover -s tests/nextai -p 'test_architectural_design_language_catalogue.py' -v
           python -m unittest discover -s tests/nextai -p 'test_sports_venue_space_programme.py' -v
           python -m json.tool schemas/nextai-stadium-architecture-request.v1.schema.json > $null
           python -m json.tool schemas/nextai-stadium-oval-bowl-request.v1.schema.json > $null
+          python -m json.tool adapters/universal-host/architectural-building-model.v2.schema.json > $null
+          python -m json.tool architecture/components/architectural-component-profiles.v1.json > $null
           python -m json.tool schemas/nextai-architectural-design-language-catalogue.v1.schema.json > $null
           python -m json.tool architecture/design-languages/catalogue.v1.json > $null
           python -m json.tool tests/nextai/fixtures/stadium_oval_bowl_request.v1.json > $null
@@ -284,18 +298,23 @@ jobs:
             (@{
               jsonrpc = "2.0"; id = 6; method = "tools/call"
               params = @{ name = "nextai.plan_stadium_oval_bowl"; arguments = @{ request_json = $pitchNotContainedJson } }
+            } | ConvertTo-Json -Depth 20 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 7; method = "tools/call"
+              params = @{ name = "nextai.preview_stadium_oval_bowl_building_model_v2"; arguments = @{ request_json = $requestJson } }
             } | ConvertTo-Json -Depth 20 -Compress)
           )
           $raw = @($messages | dotnet $server)
           if ($LASTEXITCODE -ne 0) { throw "NextAI oval-bowl MCP runtime exited with code $LASTEXITCODE." }
           $responses = @($raw | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 6 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or
+          if ($responses.Count -ne 7 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or
               $responses[2].id -ne 3 -or $responses[3].id -ne 4 -or
-              $responses[4].id -ne 5 -or $responses[5].id -ne 6) {
+              $responses[4].id -ne 5 -or $responses[5].id -ne 6 -or $responses[6].id -ne 7) {
             throw "NextAI oval-bowl MCP smoke did not return all expected JSON-RPC responses."
           }
           $tool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.plan_stadium_oval_bowl" })
-          if ($tool.Count -ne 1) { throw "The continuous oval-bowl planner is not registered in local MCP tool discovery." }
+          $compilerTool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.preview_stadium_oval_bowl_building_model_v2" })
+          if ($tool.Count -ne 1 -or $compilerTool.Count -ne 1) { throw "The continuous oval-bowl planner or v2 preview compiler is not registered in local MCP tool discovery." }
 
           $result = $responses[2].result.structuredContent
           if ($responses[2].result.isError -eq $true -or
@@ -353,6 +372,37 @@ jobs:
               ($pitchResult | ConvertTo-Json -Depth 25 -Compress))
           }
 
+          $compiled = $responses[6].result.structuredContent
+          if ($responses[6].result.isError -eq $true -or
+              $compiled.compilation_status -ne "PREVIEW_MODEL_VALIDATED_READY_FOR_REVIEW" -or
+              $compiled.validation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $compiled.validation.building_count -ne 1 -or
+              $compiled.validation.level_count -ne 1 -or
+              $compiled.validation.space_count -ne 34 -or
+              $compiled.model_object_counts.spaces -ne 34 -or
+              $compiled.model_object_counts.parametric_seating_array_components -ne 30 -or
+              $compiled.model_scope.curved_seating_row_spaces -ne 30 -or
+              $compiled.model_scope.parametric_seat_array_descriptors -ne 30 -or
+              $compiled.model_scope.structural_design_performed -ne $false -or
+              $compiled.validation.code_compliance_status -ne "NOT_ASSESSED" -or
+              $compiled.validation.mutation_permitted -ne $false -or
+              $compiled.mutation_permitted -ne $false -or
+              $compiled.project_publication_status -ne "NOT_PUBLISHED" -or
+              $null -eq $compiled.v2_model) {
+            throw ("Stadium v2 preview did not pass the real geometry and semantic validator or violated its review-only contract: " +
+              ($compiled | ConvertTo-Json -Depth 35 -Compress))
+          }
+          if ($compiled.v2_model.buildings[0].levels[0].component_instances.Count -ne 30 -or
+              $compiled.v2_model.buildings[0].levels[0].spaces.Count -ne 34 -or
+              $compiled.v2_model.buildings[0].levels[0].spaces[0].space_type -ne "field_of_play") {
+            throw ("Stadium v2 model did not retain its field, spaces and seat-array components: " +
+              ($compiled.v2_model | ConvertTo-Json -Depth 35 -Compress))
+          }
+
+          Write-Host "NEXTAI_OVAL_BOWL_V2_PREVIEW_COMPILE=PASS"
+          Write-Host "NEXTAI_OVAL_BOWL_V2_GEOMETRY_AND_SEMANTIC_VALIDATION=PASS"
+          Write-Host "NEXTAI_OVAL_BOWL_V2_SEATING_ARRAY_COMPONENTS=PASS"
+          Write-Host "NEXTAI_OVAL_BOWL_V2_NO_PUBLICATION=PASS"
           Write-Host "NEXTAI_OVAL_BOWL_MCP_TOOL_DISCOVERY=PASS"
           Write-Host "NEXTAI_OVAL_BOWL_ANALYTIC_RING_GEOMETRY=PASS"
           Write-Host "NEXTAI_OVAL_BOWL_TIER_AND_ROW_GENERATION=PASS"
