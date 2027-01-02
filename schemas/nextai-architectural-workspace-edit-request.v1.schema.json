@@ -591,7 +591,8 @@
           "maxLength": 120
         },
         "swing_clearance_geometry": {
-          "$ref": "../../adapters/universal-host/architectural-building-model.v2.schema.json#/$defs/geometry"
+          "type": "object",
+          "description": "A polygon or multipolygon geometry object using the canonical architectural-building-model.v2 geometry contract. The complete proposed project is revalidated by the canonical model validator before preview approval."
         },
         "swing_geometry_status": {
           "enum": [
