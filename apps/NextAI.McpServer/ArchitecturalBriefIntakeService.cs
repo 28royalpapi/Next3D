@@ -209,7 +209,10 @@ internal static class ArchitecturalBriefIntakeService
         {
             JsonElement zones = Array(root, "usage_zones");
             var missingZoneRooms = new List<string>();
-            foreach (JsonElement room in rooms.ValueKind == JsonValueKind.Array ? rooms.EnumerateArray() : Enumerable.Empty<JsonElement>())
+            IEnumerable<JsonElement> roomItems = rooms.ValueKind == JsonValueKind.Array
+                ? rooms.EnumerateArray().ToArray()
+                : Enumerable.Empty<JsonElement>();
+            foreach (JsonElement room in roomItems)
             {
                 if (string.IsNullOrWhiteSpace(Text(room, "usage_zone_id")) &&
                     string.IsNullOrWhiteSpace(Text(room, "functional_use")))
@@ -275,8 +278,8 @@ internal static class ArchitecturalBriefIntakeService
 
         JsonElement accessNeeds = Object(root, "accessibility_needs");
         if (accessNeeds.ValueKind != JsonValueKind.Object ||
-            (accessNeeds.TryGetProperty("user_requirements", out JsonElement accessReq) &&
-             accessReq.ValueKind != JsonValueKind.Array))
+            !accessNeeds.TryGetProperty("user_requirements", out JsonElement accessReq) ||
+            accessReq.ValueKind != JsonValueKind.Array)
         {
             Add(questions, "ACCESSIBILITY_NEEDS", "occupancy_and_accessibility", "important",
                 "Are there any user-specific accessibility needs or mobility requirements that the design must accommodate?",
