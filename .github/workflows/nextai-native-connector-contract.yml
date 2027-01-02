@@ -1161,6 +1161,24 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $mixedUseResolvedCall
 
+          # A room-level functional-use override cannot silently turn a single-use
+          # residential project into a mixed-use programme.
+          $conflictingFunctionalUseProgram = @{
+            schema_version = "nextai.architectural-space-program-request.v1"
+            project_id = "runtime-smoke-project"
+            building_id = "runtime-smoke-building"
+            level_id = "ground"
+            building_use = "residential"
+            rooms = @(
+              @{ id = "misclassified-room"; name = "Master Bedroom"; profile_id = "master_bedroom"; functional_use = "office"; target_area_m2 = 24.0 }
+            )
+          } | ConvertTo-Json -Depth 20 -Compress
+          $conflictingFunctionalUseCall = @{
+            jsonrpc = "2.0"; id = 98; method = "tools/call"
+            params = @{ name = "nextai.resolve_architectural_space_program"; arguments = @{ request_json = $conflictingFunctionalUseProgram } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $conflictingFunctionalUseCall
+
           # The room set may geometrically fit while remaining disconnected from
           # the declared entry. Such a candidate must remain in review.
           $disconnectedPlan = @{
@@ -1382,7 +1400,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 75) { throw "MCP stdio returned $($responses.Count) responses; expected 75 (notification has no response)." }
+          if ($responses.Count -ne 76) { throw "MCP stdio returned $($responses.Count) responses; expected 76 (notification has no response)." }
           $qualityReviewResponse = $responses | Where-Object { $_.id -eq 92 } | Select-Object -First 1
           $qualityReview = $qualityReviewResponse.result.structuredContent
           $qualityBasisGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "project_code_basis" })
@@ -1841,6 +1859,16 @@ jobs:
             throw ("Mixed-use room with an explicit residential functional use was not resolved: " + ($mixedResolved | ConvertTo-Json -Depth 40 -Compress))
           }
           Write-Host "NEXT3D_MIXED_USE_ROOM_FUNCTION_GOVERNANCE=PASS"
+
+          $conflictingFunctionalUseResponse = $responses | Where-Object { $_.id -eq 98 } | Select-Object -First 1
+          $conflictingFunctionalUse = $conflictingFunctionalUseResponse.result.structuredContent
+          if ($null -eq $conflictingFunctionalUseResponse -or
+              $conflictingFunctionalUse.status -ne "REQUIRES_USER_CONFIRMATION" -or
+              $conflictingFunctionalUse.solver_may_proceed -ne $false -or
+              @($conflictingFunctionalUse.profile_applicability_checks | Where-Object { $_.status -eq "ROOM_FUNCTIONAL_USE_CONFLICTS_WITH_BUILDING_USE" }).Count -ne 1) {
+            throw ("Single-use project accepted a conflicting room functional use: " + ($conflictingFunctionalUse | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_SINGLE_USE_ROOM_FUNCTION_CONSISTENCY=PASS"
 
           $disconnectedResponse = $responses | Where-Object { $_.id -eq 97 } | Select-Object -First 1
           $disconnected = $disconnectedResponse.result.structuredContent
