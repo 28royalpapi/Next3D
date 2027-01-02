@@ -2037,7 +2037,7 @@
         "stairs_and_lift"
       ],
       "reserve_kind": "spatial_zone",
-      "space_type": "vertical_circulation_core",
+      "space_type": "stair",
       "preferred_aspect_ratio": 1.45,
       "description": "A conceptual spatial allowance for a coordinated stair/lift core. It is not a substitute for separately modelled stair and lift objects, shafts, landings, clearances or code checks."
     },
