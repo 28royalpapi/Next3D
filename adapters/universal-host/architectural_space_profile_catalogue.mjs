@@ -45,6 +45,25 @@ export function loadArchitecturalSpaceProfileCatalogue() {
       !(Number(parsed.solver_access_policy.default_ensuite_door_width_mm) > 0)) {
     throw new Error("The versioned Next3D architectural space-program catalogue is incomplete or missing solver zoning data.");
   }
+  const accessPolicy = parsed.solver_access_policy;
+  if (!accessPolicy ||
+      accessPolicy.schema_version !== "nextai.architectural-solver-access-policy.v1" ||
+      accessPolicy.statutory !== false ||
+      accessPolicy.requires_project_confirmation !== true) {
+    throw new Error("The shared Next3D solver access policy is missing, unsupported or not confirmation-gated.");
+  }
+  for (const field of [
+    "default_minimum_shared_wall_mm",
+    "default_ensuite_door_width_mm",
+    "default_internal_door_width_mm",
+    "default_exterior_entry_door_width_mm",
+    "default_window_opening_width_mm",
+  ]) {
+    const value = accessPolicy[field];
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+      throw new Error("Next3D solver access policy field '" + field + "' must be finite and positive.");
+    }
+  }
   if (parsed.profile_count !== parsed.profiles.length) {
     throw new Error("The Next3D room profile_count does not match the registered profile collection.");
   }
@@ -77,4 +96,8 @@ export function resolveArchitecturalReserveDefinition(reference) {
 export function getArchitecturalSolverLayoutZones() {
   const catalogue = loadArchitecturalSpaceProfileCatalogue();
   return catalogue.solver_layout_zones;
+}
+
+export function getArchitecturalSolverAccessPolicy() {
+  return loadArchitecturalSpaceProfileCatalogue().solver_access_policy;
 }
