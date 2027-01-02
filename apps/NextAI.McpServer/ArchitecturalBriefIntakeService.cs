@@ -138,18 +138,24 @@ internal static class ArchitecturalBriefIntakeService
                     var missingOvalFacts = new List<string>();
                     if (!IsFiniteNumber(Property(venue, "bowl_orientation_degrees")))
                         missingOvalFacts.Add("bowl orientation relative to the site coordinate frame");
-                    if (!IsPositiveNumber(Property(venue, "inner_semimajor_axis_mm")) ||
-                        !IsPositiveNumber(Property(venue, "inner_semiminor_axis_mm")))
+                    JsonElement semiMajor = Property(venue, "inner_semimajor_axis_mm");
+                    JsonElement semiMinor = Property(venue, "inner_semiminor_axis_mm");
+                    if (!IsPositiveNumber(semiMajor) || !IsPositiveNumber(semiMinor) ||
+                        (IsPositiveNumber(semiMajor) && IsPositiveNumber(semiMinor) &&
+                         semiMajor.GetDouble() < semiMinor.GetDouble()))
                         missingOvalFacts.Add("both inner elliptical bowl semi-axes, with semi-major axis not smaller than semi-minor axis");
                     if (!IsPositiveNumber(Property(venue, "concourse_depth_mm")))
                         missingOvalFacts.Add("back-of-bowl concourse depth");
-                    if (!IsPositiveNumber(Property(venue, "curve_tolerance_mm")))
-                        missingOvalFacts.Add("the curve-sampling tolerance for the site-envelope check");
+                    JsonElement curveTolerance = Property(venue, "curve_tolerance_mm");
+                    if (!IsPositiveNumber(curveTolerance) ||
+                        (IsPositiveNumber(curveTolerance) &&
+                         (curveTolerance.GetDouble() < 10 || curveTolerance.GetDouble() > 250)))
+                        missingOvalFacts.Add("a curve-sampling tolerance from 10 mm to 250 mm for the site-envelope check");
 
                     JsonElement ovalTiers = Array(venue, "tiers");
-                    if (ovalTiers.ValueKind != JsonValueKind.Array || ovalTiers.GetArrayLength() == 0)
+                    if (ovalTiers.ValueKind != JsonValueKind.Array || ovalTiers.GetArrayLength() is < 1 or > 4)
                     {
-                        missingOvalFacts.Add("at least one explicitly defined seating tier");
+                        missingOvalFacts.Add("between one and four explicitly defined seating tiers");
                     }
                     else
                     {
@@ -160,21 +166,40 @@ internal static class ArchitecturalBriefIntakeService
                             string tierId = Text(tier, "tier_id");
                             string label = string.IsNullOrWhiteSpace(tierId) ? "tier " + tierIndex : tierId;
                             if (string.IsNullOrWhiteSpace(tierId)) missingOvalFacts.Add(label + " stable tier ID");
-                            if (!IsPositiveNumber(Property(tier, "row_count")))
-                                missingOvalFacts.Add(label + " row count");
-                            if (!IsPositiveNumber(Property(tier, "front_offset_mm")))
-                                missingOvalFacts.Add(label + " front offset");
-                            if (!IsPositiveNumber(Property(tier, "row_depth_mm")))
-                                missingOvalFacts.Add(label + " row depth");
-                            if (!IsPositiveNumber(Property(tier, "riser_height_mm")))
-                                missingOvalFacts.Add(label + " riser height");
-                            if (!IsPositiveNumber(Property(tier, "seat_pitch_mm")))
-                                missingOvalFacts.Add(label + " seat pitch");
+                            JsonElement rowCount = Property(tier, "row_count");
+                            if (rowCount.ValueKind != JsonValueKind.Number ||
+                                !rowCount.TryGetInt32(out int rows) || rows < 1 || rows > 120)
+                                missingOvalFacts.Add(label + " integer row count from 1 to 120");
+                            JsonElement frontOffset = Property(tier, "front_offset_mm");
+                            if (!IsPositiveNumber(frontOffset) ||
+                                (IsPositiveNumber(frontOffset) && frontOffset.GetDouble() > 100000))
+                                missingOvalFacts.Add(label + " front offset within the supported range");
+                            JsonElement rowDepth = Property(tier, "row_depth_mm");
+                            if (!IsPositiveNumber(rowDepth) ||
+                                (IsPositiveNumber(rowDepth) && rowDepth.GetDouble() > 3000))
+                                missingOvalFacts.Add(label + " row depth within the supported range");
+                            JsonElement riser = Property(tier, "riser_height_mm");
+                            if (!IsPositiveNumber(riser) ||
+                                (IsPositiveNumber(riser) && riser.GetDouble() > 1500))
+                                missingOvalFacts.Add(label + " riser height within the supported range");
+                            JsonElement seatPitch = Property(tier, "seat_pitch_mm");
+                            if (!IsPositiveNumber(seatPitch) ||
+                                (IsPositiveNumber(seatPitch) && seatPitch.GetDouble() > 2000))
+                                missingOvalFacts.Add(label + " seat pitch within the supported range");
                             JsonElement aisleCount = Property(tier, "aisle_count");
-                            if (aisleCount.ValueKind == JsonValueKind.Number &&
-                                aisleCount.TryGetInt32(out int aisles) && aisles > 0 &&
-                                !IsPositiveNumber(Property(tier, "aisle_width_mm")))
-                                missingOvalFacts.Add(label + " aisle width for the stated aisle count");
+                            if (aisleCount.ValueKind != JsonValueKind.Undefined &&
+                                aisleCount.ValueKind != JsonValueKind.Null &&
+                                (aisleCount.ValueKind != JsonValueKind.Number ||
+                                 !aisleCount.TryGetInt32(out int aisles) || aisles < 0 || aisles > 100))
+                                missingOvalFacts.Add(label + " integer aisle count from 0 to 100");
+                            else if (aisleCount.ValueKind == JsonValueKind.Number &&
+                                aisleCount.TryGetInt32(out int aisleNumber) && aisleNumber > 0)
+                            {
+                                JsonElement aisleWidth = Property(tier, "aisle_width_mm");
+                                if (!IsPositiveNumber(aisleWidth) ||
+                                    (IsPositiveNumber(aisleWidth) && aisleWidth.GetDouble() > 10000))
+                                    missingOvalFacts.Add(label + " aisle width for the stated aisle count");
+                            }
                         }
                     }
 
