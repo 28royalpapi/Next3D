@@ -36,7 +36,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
     private sealed record GridAxisShape(
         string GridId, string AxisId, string GridKind, P3 Point, P3 Direction, string SelectionKey);
     private sealed record FurnitureFixtureShape(
-        string Id, string ProfileId, string ComponentType, List<PolygonShape> Geometries);
+        string Id, string ProfileId, string ComponentType, List<PolygonShape> Geometries,
+        double HeightMm, double BaseOffsetMm, string HeightStatus);
     private sealed record LevelPanel(
         string BuildingId,
         string BuildingName,
@@ -194,8 +195,14 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                             var componentGeometry = ReadPolygons(component.GetProperty("geometry"),
                                 componentId, profileId, frames, frameId, siteFrameId,
                                 MakeSelectionKey(buildingId, levelId, "space_component", componentId));
+                            JsonElement componentParameters = component.TryGetProperty("parameters", out JsonElement parameters)
+                                && parameters.ValueKind == JsonValueKind.Object ? parameters : default;
+                            double heightMm = ReadDouble(componentParameters, "height_mm");
+                            double baseOffsetMm = ReadDouble(componentParameters, "base_elevation_mm");
+                            string heightStatus = ReadString(componentParameters, "height_status");
                             furnitureFixtures.Add(new FurnitureFixtureShape(
-                                componentId, profileId, componentType, componentGeometry));
+                                componentId, profileId, componentType, componentGeometry,
+                                heightMm, baseOffsetMm, heightStatus));
                         }
                     }
                 }
@@ -604,8 +611,15 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             // Do not invent equipment heights or extrude unverified solids in the 3D view.
             foreach (FurnitureFixtureShape component in panel.FurnitureFixtures)
             foreach (PolygonShape geometry in component.Geometries)
-                DrawPath3D(canvas, geometry.Outer, map.Project,
-                    FurnitureFixtureBrush(component.ComponentType), 1.0, true);
+            {
+                Brush fixtureStroke = FurnitureFixtureBrush(component.ComponentType);
+                bool proposedHeight = component.HeightStatus != "confirmed";
+                if (component.HeightMm > 0)
+                    DrawExtrudedFurnitureFootprint(canvas, geometry, map.Project, fixtureStroke,
+                        component.HeightMm, component.BaseOffsetMm, proposedHeight);
+                else
+                    DrawPath3D(canvas, geometry.Outer, map.Project, fixtureStroke, 1.0, true);
+            }
             foreach (PolygonShape hole in panel.Voids)
                 DrawPath3D(canvas, hole.Outer, map.Project, new SolidColorBrush(Color.FromRgb(218, 154, 88)), 1.5, true, dashed: true);
         }
@@ -663,6 +677,27 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             e.Handled = true;
         };
         canvas.Children.Add(line);
+    }
+
+    private static void DrawExtrudedFurnitureFootprint(Canvas canvas, PolygonShape geometry,
+        Func<P3, Point> toCanvas, Brush stroke, double heightMm, double baseOffsetMm, bool dashed)
+    {
+        // Transparent review envelope from explicit stored footprint and height.
+        // It is not a product-solid or fabrication model.
+        DrawRing(geometry.Outer);
+        foreach (List<P3> hole in geometry.Holes) DrawRing(hole);
+
+        void DrawRing(List<P3> ring)
+        {
+            if (ring.Count < 3) return;
+            List<P3> baseRing = ring.Select(point => point + new P3(0, 0, baseOffsetMm)).ToList();
+            List<P3> topRing = baseRing.Select(point => point + new P3(0, 0, heightMm)).ToList();
+            DrawPath3D(canvas, baseRing, toCanvas, stroke, 1.1, true, dashed);
+            DrawPath3D(canvas, topRing, toCanvas, stroke, 1.3, true, dashed);
+            for (int i = 0; i < baseRing.Count - 1; i++)
+                DrawPath3D(canvas, new List<P3> { baseRing[i], topRing[i] }, toCanvas,
+                    stroke, 0.9, false, dashed);
+        }
     }
 
     private static Brush FurnitureFixtureBrush(string componentType) => componentType switch
@@ -1181,9 +1216,21 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         foreach (FurnitureFixtureShape component in panel.FurnitureFixtures)
         foreach (PolygonShape geometry in component.Geometries)
         {
-            foreach (P3 point in geometry.Outer) yield return point;
+            foreach (P3 point in geometry.Outer)
+            {
+                P3 basePoint = point + new P3(0, 0, component.BaseOffsetMm);
+                yield return basePoint;
+                if (component.HeightMm > 0)
+                    yield return basePoint + new P3(0, 0, component.HeightMm);
+            }
             foreach (List<P3> hole in geometry.Holes)
-                foreach (P3 point in hole) yield return point;
+                foreach (P3 point in hole)
+                {
+                    P3 basePoint = point + new P3(0, 0, component.BaseOffsetMm);
+                    yield return basePoint;
+                    if (component.HeightMm > 0)
+                        yield return basePoint + new P3(0, 0, component.HeightMm);
+                }
         }
         foreach (WallShape wall in panel.Walls)
             foreach (P3 point in wall.Path) yield return point;
