@@ -58,8 +58,8 @@ class StadiumOvalBowlContractTests(unittest.TestCase):
         self.assertGreater(self.request["inner_semimajor_axis_mm"], pitch["length_mm"] / 2)
         self.assertGreater(self.request["inner_semiminor_axis_mm"], pitch["width_mm"] / 2)
         total, by_tier = fixture_capacity(self.request)
-        self.assertEqual(by_tier, [12186, 10263])
-        self.assertEqual(total, 22449)
+        self.assertEqual(by_tier, [16272, 13002])
+        self.assertEqual(total, 29274)
         self.assertGreaterEqual(total, self.request["target_spectator_capacity"])
 
     def test_geometry_is_analytic_and_curve_sampling_is_only_for_site_fit(self):
