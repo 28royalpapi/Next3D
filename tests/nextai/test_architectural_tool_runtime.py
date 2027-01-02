@@ -281,7 +281,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("not_yet_rendered", renderer)
         self.assertIn("AppendHorizontalDimension", renderer)
         self.assertIn("AppendVerticalDimension", renderer)
-        self.assertIn('id = "dimension-"', renderer)
+        self.assertIn('svg.Append("<g id=\\"dimension-"', renderer)
         self.assertIn("axis_aligned_geometry_bounding_box_not_internal_clear_dimensions", renderer)
         self.assertIn("clear_dimensions_claimed = false", renderer)
         self.assertIn("room_bounding_extent_annotation_count", renderer)
