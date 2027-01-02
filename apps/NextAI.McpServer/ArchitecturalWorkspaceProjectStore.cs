@@ -28,7 +28,7 @@ internal static class ArchitecturalWorkspaceProjectStore
     private static string WorkspaceRoot =>
         Path.Combine(HostHandoffStore.RootDirectory, "workspace", "architecture");
 
-    public static object Publish(string modelJson)
+    public static object Publish(string modelJson, int? expectedCurrentRevision = null, string? expectedCurrentModelSha256 = null)
     {
         if (string.IsNullOrWhiteSpace(modelJson) ||
             Encoding.UTF8.GetByteCount(modelJson) > MaximumProjectBytes)
@@ -95,6 +95,21 @@ internal static class ArchitecturalWorkspaceProjectStore
                     };
                 }
                 priorDocument.Dispose();
+            }
+
+            if (expectedCurrentRevision.HasValue || expectedCurrentModelSha256 is not null)
+            {
+                if (priorDocument is null)
+                    throw new InvalidOperationException("The approved architectural edit is stale because the project no longer exists.");
+
+                if (!expectedCurrentRevision.HasValue || expectedCurrentModelSha256 is null ||
+                    previousRevision != expectedCurrentRevision.Value ||
+                    !string.Equals(previousHash, expectedCurrentModelSha256, StringComparison.Ordinal))
+                {
+                    priorDocument?.Dispose();
+                    throw new InvalidOperationException(
+                        "The approved architectural edit is stale: the current workspace revision or model hash changed after preview. Create a new preview before applying.");
+                }
             }
 
             if (previousRevision >= MaximumRevisions)
