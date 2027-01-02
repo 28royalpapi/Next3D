@@ -177,7 +177,10 @@ internal static class StadiumOvalBowlPlanner
                 double bayArcLength = usableCircumference / bayCount;
                 Require(usableCircumference > 0 && bayArcLength >= tier.SeatPitchMm,
                     tier.Id + " aisle widths leave insufficient circumference for at least one seat per bay.");
-                int seatsPerBay = (int)Math.Floor((bayArcLength + Epsilon) / tier.SeatPitchMm);
+                double rawSeatsPerBay = Math.Floor((bayArcLength + Epsilon) / tier.SeatPitchMm);
+                Require(rawSeatsPerBay is >= 1 and <= 250000,
+                    tier.Id + " produces an invalid or unbounded number of seats per bay.");
+                int seatsPerBay = (int)rawSeatsPerBay;
                 int rowSeats = checked(seatsPerBay * bayCount);
                 double seatArea = Math.PI * (midA * midB - (midA - tier.RowDepthMm / 2) * (midB - tier.RowDepthMm / 2)) / 1_000_000.0;
                 string rowId = tier.Id + "/row-" + (index + 1).ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
@@ -205,6 +208,8 @@ internal static class StadiumOvalBowlPlanner
                 rows.Add(row);
                 rowResults.Add(row);
                 tierSeatCount += rowSeats;
+                Require(totalSeatCount + tierSeatCount <= 1000000,
+                    "Generated stadium capacity exceeds the bounded result limit of 1,000,000 seat positions.");
                 tierArea += seatArea;
             }
 
@@ -256,6 +261,8 @@ internal static class StadiumOvalBowlPlanner
         double outerEnvelopeA = concourseOuterA + curveTolerance;
         double outerEnvelopeB = concourseOuterB + curveTolerance;
         int sampleCount = EllipseSampleCount(outerEnvelopeA, outerEnvelopeB, curveTolerance);
+        Require((long)sampleCount * siteBoundary.Points.Count <= 5000000,
+            "The site boundary and requested curve tolerance exceed the bounded geometry-validation workload. Simplify the site boundary or choose a coarser permitted curve tolerance.");
         Point2[] outerEnvelope = SampleEllipse(centre, outerEnvelopeA, outerEnvelopeB, bowlOrientation, sampleCount);
         bool siteFit = PolygonInsideSite(outerEnvelope, siteBoundary);
         string status = !siteFit
