@@ -79,18 +79,27 @@ internal static class ArchitecturalDesignQualityReview
                     !string.IsNullOrWhiteSpace(Text(project, "jurisdiction"));
                 bool authorityRecorded = !string.IsNullOrWhiteSpace(Text(project, "authority"));
                 bool codeBasisRecorded = !string.IsNullOrWhiteSpace(Text(project, "code_basis_id"));
-                if (!jurisdictionConfirmed || !authorityRecorded || !codeBasisRecorded)
+                bool codeEditionRecorded = !string.IsNullOrWhiteSpace(Text(project, "code_edition"));
+                string amendmentsStatus = Text(project, "code_amendments_status");
+                bool amendmentIdsPresent = project.TryGetProperty("code_amendment_ids", out JsonElement amendmentIds) &&
+                    amendmentIds.ValueKind == JsonValueKind.Array && amendmentIds.GetArrayLength() > 0;
+                bool amendmentsResolved = amendmentsStatus is "confirmed_none" or "not_applicable" ||
+                    (amendmentsStatus == "listed" && amendmentIdsPresent);
+                if (!jurisdictionConfirmed || !authorityRecorded || !codeBasisRecorded ||
+                    !codeEditionRecorded || !amendmentsResolved)
                 {
                     var missing = new List<string>();
                     if (!jurisdictionConfirmed) missing.Add("confirmed project jurisdiction");
                     if (!authorityRecorded) missing.Add("approving authority");
-                    if (!codeBasisRecorded) missing.Add("selected code basis, edition and amendments");
+                    if (!codeBasisRecorded) missing.Add("selected code/standard basis identifier");
+                    if (!codeEditionRecorded) missing.Add("exact code/standard edition");
+                    if (!amendmentsResolved) missing.Add("confirmed amendment disposition and exact amendment identifiers, if applicable");
                     Add("PROJECT_DESIGN_BASIS_INCOMPLETE", "project_basis", "blocker", "project",
                         Text(project, "id"), "Project design basis is incomplete",
                         "A code-aware architectural review cannot be selected until the following are recorded: " +
                         string.Join(", ", missing) + ".",
                         "Project-level information supplied in the semantic model.",
-                        "Record and confirm the jurisdiction, approving authority, and exact applicable code basis before regulatory checks.");
+                        "Record and confirm the jurisdiction, approving authority, exact code/standard edition, and whether jurisdictional amendments apply before regulatory checks.");
                     gateStatuses["project_code_basis"] = "BLOCKED";
                 }
                 else gateStatuses["project_code_basis"] = "RECORDED_NOT_YET_VERIFIED";
