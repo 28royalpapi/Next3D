@@ -134,12 +134,28 @@ internal static class ArchitecturalBuildingModelV2Validator
         string? jurisdiction = OptionalString(project, "jurisdiction");
         string? authority = OptionalString(project, "authority");
         string? codeBasis = OptionalString(project, "code_basis_id");
+        string? codeEdition = OptionalString(project, "code_edition");
+        string amendmentsStatus = GetString(project, "code_amendments_status");
+        Require(amendmentsStatus is "" or "confirmed_none" or "listed" or "unknown" or "not_applicable",
+            "project.code_amendments_status must be confirmed_none, listed, unknown or not_applicable when supplied.");
+        bool amendmentIdsPresent = project.TryGetProperty("code_amendment_ids", out JsonElement amendmentIds) &&
+            amendmentIds.ValueKind == JsonValueKind.Array && amendmentIds.GetArrayLength() > 0;
+        if (amendmentsStatus == "listed")
+            Require(amendmentIdsPresent,
+                "project.code_amendments_status=listed requires one or more exact code_amendment_ids.");
+        if (amendmentsStatus is "confirmed_none" or "not_applicable")
+            Require(!amendmentIdsPresent,
+                "project.code_amendment_ids must be empty when code amendments are confirmed absent or not applicable.");
         if (jurisdictionStatus != "confirmed" || string.IsNullOrWhiteSpace(jurisdiction))
             context.UnresolvedRequirements.Add("Project jurisdiction is not confirmed; code applicability cannot be assessed.");
         if (string.IsNullOrWhiteSpace(authority))
             context.UnresolvedRequirements.Add("Approving authority is not recorded.");
         if (string.IsNullOrWhiteSpace(codeBasis))
-            context.UnresolvedRequirements.Add("Selected building-code basis, edition and amendments are not recorded.");
+            context.UnresolvedRequirements.Add("Selected building-code/standard basis is not recorded.");
+        if (string.IsNullOrWhiteSpace(codeEdition))
+            context.UnresolvedRequirements.Add("Exact edition of the selected building-code/standard basis is not recorded.");
+        if (amendmentsStatus is not ("confirmed_none" or "listed" or "not_applicable"))
+            context.UnresolvedRequirements.Add("Jurisdictional amendment status is unknown; record the exact amendments or confirm that none apply.");
         if (context.UnresolvedRequirements.Count > 0)
             context.Warnings.Add("Geometry validation is independent of code compliance. Resolve the listed project-basis items before any regulatory review.");
 
