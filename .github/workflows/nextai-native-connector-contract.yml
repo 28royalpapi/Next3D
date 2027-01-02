@@ -1367,6 +1367,8 @@ jobs:
           Write-Host ("NEXTAI_V2_MCP_VALIDATION_RESPONSE=" + ($v2ValidationResponse | ConvertTo-Json -Depth 50 -Compress))
           $livingArea = @($v2Validation.space_areas_m2 | Where-Object { $_.space_id -eq "space-living" })
           $unresolved = @($v2Validation.unresolved_requirements)
+          $missingCodeEdition = @($unresolved | Where-Object { $_ -like "*Exact edition of the selected building-code/standard basis is not recorded*" })
+          $unknownAmendments = @($unresolved | Where-Object { $_ -like "*Jurisdictional amendment status is unknown*" })
           if ($v2Validation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
               $v2Validation.code_compliance_status -ne "NOT_ASSESSED" -or
               $v2Validation.native_execution_status -ne "NOT_EXECUTED" -or
@@ -1375,7 +1377,9 @@ jobs:
               $livingArea.Count -ne 1 -or
               [Math]::Abs([double]$livingArea[0].area_m2 - 80.0) -gt 0.001 -or
               $v2Validation.furniture_fixture_count -ne 2 -or
-              $unresolved.Count -lt 3) {
+              $unresolved.Count -lt 5 -or
+              $missingCodeEdition.Count -ne 1 -or
+              $unknownAmendments.Count -ne 1) {
             throw ("The v2 MCP validation result did not preserve geometry, area or unresolved-code/no-mutation gates: " +
               ($v2Validation | ConvertTo-Json -Depth 50 -Compress))
           }
@@ -1702,7 +1706,11 @@ jobs:
               $null -ne $qualityReview.score -or
               $qualityReview.mutation_permitted -ne $false -or
               $qualityReview.code_compliance_status -ne "NOT_ASSESSED" -or
-              @($qualityReview.findings | Where-Object { $_.finding_id -eq "PROJECT_DESIGN_BASIS_INCOMPLETE" }).Count -ne 1 -or
+              @($qualityReview.findings | Where-Object {
+                $_.finding_id -eq "PROJECT_DESIGN_BASIS_INCOMPLETE" -and
+                $_.message -like "*exact code/standard edition*" -and
+                $_.message -like "*confirmed amendment disposition and exact amendment identifiers*"
+              }).Count -ne 1 -or
               @($qualityReview.findings | Where-Object { $_.finding_id -eq "DAYLIGHT_OPENING_NOT_MODELLED" }).Count -ne 1 -or
               @($qualityReview.findings | Where-Object { $_.finding_id -eq "DOOR_SWING_ENVELOPE_UNCONFIRMED" }).Count -ne 1) {
             throw ("Next3D architectural design-quality review did not return the expected non-compensatory findings: " +
