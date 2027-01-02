@@ -12,6 +12,7 @@ on:
       - "apps/NextAI.McpServer/Program.cs"
       - ".github/workflows/nextai-architectural-parametric-geometry.yml"
       - "tests/nextai/test_architectural_parametric_geometry_contract.py"
+      - "tests/nextai/test_architectural_circulation_connectivity.py"
   pull_request:
     paths:
       - "apps/NextAI.McpServer/ArchitecturalParametricGeometry.cs"
@@ -22,6 +23,7 @@ on:
       - "apps/NextAI.McpServer/Program.cs"
       - ".github/workflows/nextai-architectural-parametric-geometry.yml"
       - "tests/nextai/test_architectural_parametric_geometry_contract.py"
+      - "tests/nextai/test_architectural_circulation_connectivity.py"
 
 permissions:
   contents: read
@@ -42,6 +44,8 @@ jobs:
           python-version: "3.12"
       - name: Run parametric geometry contract tests
         run: python -m unittest discover -s tests/nextai -p "test_architectural_parametric_geometry_contract.py" -v
+      - name: Run architectural circulation connectivity contract tests
+        run: python -m unittest discover -s tests/nextai -p "test_architectural_circulation_connectivity.py" -v
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
