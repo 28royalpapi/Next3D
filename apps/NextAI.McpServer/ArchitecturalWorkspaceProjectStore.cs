@@ -76,27 +76,6 @@ internal static class ArchitecturalWorkspaceProjectStore
                 {
                     history.AddRange(priorHistory.EnumerateArray().Select(item => item.Clone()));
                 }
-                if (string.Equals(previousHash, modelHash, StringComparison.Ordinal))
-                {
-                    priorDocument.Dispose();
-                    return new
-                    {
-                        status = "workspace_model_unchanged",
-                        workspace = "Next3D_internal_architectural_workspace",
-                        project_id = projectId,
-                        revision = previousRevision,
-                        model_sha256 = modelHash,
-                        validation_sha256 = validationHash,
-                        geometry_validation = validation,
-                        native_application_commands_used = false,
-                        native_host_execution_status = "NOT_EXECUTED",
-                        export_status = "NOT_REQUESTED",
-                        requires_architectural_review = true
-                    };
-                }
-                priorDocument.Dispose();
-            }
-
             if (expectedCurrentRevision.HasValue || expectedCurrentModelSha256 is not null)
             {
                 if (priorDocument is null)
@@ -105,12 +84,29 @@ internal static class ArchitecturalWorkspaceProjectStore
                 if (!expectedCurrentRevision.HasValue || expectedCurrentModelSha256 is null ||
                     previousRevision != expectedCurrentRevision.Value ||
                     !string.Equals(previousHash, expectedCurrentModelSha256, StringComparison.Ordinal))
-                {
-                    priorDocument?.Dispose();
                     throw new InvalidOperationException(
                         "The approved architectural edit is stale: the current workspace revision or model hash changed after preview. Create a new preview before applying.");
-                }
             }
+
+            if (string.Equals(previousHash, modelHash, StringComparison.Ordinal))
+            {
+                priorDocument?.Dispose();
+                return new
+                {
+                    status = "workspace_model_unchanged",
+                    workspace = "Next3D_internal_architectural_workspace",
+                    project_id = projectId,
+                    revision = previousRevision,
+                    model_sha256 = modelHash,
+                    validation_sha256 = validationHash,
+                    geometry_validation = validation,
+                    native_application_commands_used = false,
+                    native_host_execution_status = "NOT_EXECUTED",
+                    export_status = "NOT_REQUESTED",
+                    requires_architectural_review = true
+                };
+            }
+            priorDocument?.Dispose();
 
             if (previousRevision >= MaximumRevisions)
                 throw new InvalidOperationException("This workspace project reached the configured 2,000-revision limit.");
