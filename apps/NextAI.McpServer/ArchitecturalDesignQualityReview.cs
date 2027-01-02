@@ -131,7 +131,10 @@ internal static class ArchitecturalDesignQualityReview
                 int spaceCount = 0, openingCount = 0, wallCount = 0, multiLevelBuildingCount = 0;
                 int wallsWithoutLayerStack = 0;
                 int roomsRequiringDaylight = 0, roomsWithModeledDaylightOpening = 0;
+                int roomsWithoutModeledDaylightOpening = 0, roomsOutsideAreaGuideline = 0, roomsWithoutNetArea = 0;
                 int roomsWithProfile = 0, roomsWithoutProfile = 0;
+                int doorsWithoutClearWidth = 0, doorsWithoutSwingEnvelope = 0, doorsWithUnconfirmedSwingEnvelope = 0;
+                int windowsWithUnconfirmedDimensions = 0;
                 foreach (JsonElement building in buildings.EnumerateArray())
                 {
                     JsonElement levels = building.GetProperty("levels");
@@ -174,15 +177,19 @@ internal static class ArchitecturalDesignQualityReview
                                     {
                                         double min = band[0].GetDouble(), max = band[1].GetDouble();
                                         if (actualArea < min || actualArea > max)
+                                        {
+                                            roomsOutsideAreaGuideline++;
                                             Add("SPACE_AREA_OUTSIDE_GUIDELINE", "room_programme", "review", "space",
                                                 spaceId, "Room area is outside the profile guideline",
                                                 $"Measured net area is {actualArea.ToString("0.##", CultureInfo.InvariantCulture)} m²; the draft Next3D guideline band for '{profileId}' is {min.ToString("0.##", CultureInfo.InvariantCulture)}–{max.ToString("0.##", CultureInfo.InvariantCulture)} m².",
                                                 "Draft non-statutory room-profile guideline; not a building-code limit.",
                                                 "Review the client's brief, occupancy, furniture layout and usable clear dimensions. Keep the explicit project target unless the user approves a change.");
+                                        }
                                     }
                                 }
                                 else
                                 {
+                                    roomsWithoutNetArea++;
                                     Add("SPACE_NET_AREA_UNAVAILABLE", "room_programme", "review", "space",
                                         spaceId, "Net room area is unavailable to the review",
                                         "The geometry validator did not return a net area for this space.",
@@ -225,6 +232,7 @@ internal static class ArchitecturalDesignQualityReview
                                     }
                                     else
                                     {
+                                        roomsWithoutModeledDaylightOpening++;
                                         Add("DAYLIGHT_OPENING_NOT_MODELLED", "openings_daylight", "review", "space",
                                             spaceId, "Daylight provision is not demonstrated in the model",
                                             windowRelationshipUnresolved
@@ -246,11 +254,14 @@ internal static class ArchitecturalDesignQualityReview
                             {
                                 if (!opening.TryGetProperty("clear_opening_width_mm", out JsonElement clearWidth) ||
                                     clearWidth.ValueKind != JsonValueKind.Number)
+                                {
+                                    doorsWithoutClearWidth++;
                                     Add("DOOR_CLEAR_WIDTH_NOT_DECLARED", "circulation_access", "review", "opening",
                                         openingId, "Door clear opening width is not declared",
                                         "The model contains a geometric door width but no separate clear opening width.",
                                         "Door opening semantic data; no universal numeric threshold is inferred.",
                                         "Record the manufacturer's or project-confirmed clear opening width and assess it against the selected occupancy and accessibility rules.");
+                                }
                                 string swing = Text(opening, "swing");
                                 bool hinged = swing is "inward" or "outward";
                                 bool hasSwingEnvelope = opening.TryGetProperty("swing_space_id", out JsonElement swingSpace) &&
@@ -258,20 +269,27 @@ internal static class ArchitecturalDesignQualityReview
                                     opening.TryGetProperty("swing_clearance_geometry", out JsonElement swingGeometry) &&
                                     swingGeometry.ValueKind == JsonValueKind.Object;
                                 if (hinged && !hasSwingEnvelope)
+                                {
+                                    doorsWithoutSwingEnvelope++;
                                     Add("DOOR_SWING_ENVELOPE_MISSING", "circulation_access", "review", "opening",
                                         openingId, "Door swing envelope is not modelled",
                                         $"Door '{openingId}' declares a hinged swing but has no explicit room-side swept-area polygon. The renderer and validator will not guess its hinge side.",
                                         "Door swing geometry is optional in the schema but required to assess the declared swing side and its collisions.",
                                         "Add the explicit swing space and swept-area polygon; then review its overlap with active furniture and circulation.");
+                                }
                                 else if (hasSwingEnvelope && Text(opening, "swing_geometry_status") != "confirmed")
+                                {
+                                    doorsWithUnconfirmedSwingEnvelope++;
                                     Add("DOOR_SWING_ENVELOPE_UNCONFIRMED", "circulation_access", "review", "opening",
                                         openingId, "Door swing geometry needs confirmation",
                                         $"Door '{openingId}' swing envelope is marked '{Text(opening, "swing_geometry_status")}'.",
                                         "Swing-geometry provenance field in the semantic model.",
                                         "Confirm hinge location, handing, room-side reference and swept-area geometry.");
+                                }
                             }
                             else if (kind == "window" && dimensionStatus is not ("confirmed" or "measured"))
                             {
+                                windowsWithUnconfirmedDimensions++;
                                 Add("WINDOW_DIMENSIONS_UNCONFIRMED", "openings_daylight", "review", "opening",
                                     openingId, "Window dimensions are not confirmed",
                                     $"Window '{openingId}' is marked '{dimensionStatus}'.",
@@ -313,9 +331,16 @@ internal static class ArchitecturalDesignQualityReview
                 }
 
                 gateStatuses["geometry_semantic_integrity"] = "PASS";
-                gateStatuses["room_programme_alignment"] = roomsWithoutProfile > 0 ? "REVIEW" : "PROFILE_MATCHED";
-                gateStatuses["openings_and_daylight"] = roomsRequiringDaylight > roomsWithModeledDaylightOpening
-                    ? "REVIEW" : "MODELLED_OPENINGS_PRESENT";
+                gateStatuses["room_programme_alignment"] =
+                    roomsWithoutProfile > 0 || roomsOutsideAreaGuideline > 0 || roomsWithoutNetArea > 0
+                        ? "REVIEW" : "PROFILE_MATCHED_WITHIN_DRAFT_AREA_GUIDANCE";
+                gateStatuses["openings_and_daylight"] =
+                    roomsWithoutModeledDaylightOpening > 0 || windowsWithUnconfirmedDimensions > 0
+                        ? "REVIEW" : roomsRequiringDaylight > 0
+                            ? "WINDOWS_MODELLED_NOT_DAYLIGHT_SIMULATED" : "NO_DAYLIGHT_PROFILE_REQUIRING_OPENING";
+                gateStatuses["door_openings_and_clearances"] =
+                    doorsWithoutClearWidth > 0 || doorsWithoutSwingEnvelope > 0 || doorsWithUnconfirmedSwingEnvelope > 0
+                        ? "REVIEW" : "OPENING_DATA_RECORDED_NOT_ACCESSIBILITY_VERIFIED";
                 gateStatuses["wall_assemblies"] = wallsWithoutLayerStack > 0
                     ? "REVIEW_LAYER_STACK_MISSING"
                     : wallCount > 0 ? "LAYER_STACKS_DEFINED_NOT_PERFORMANCE_VERIFIED" : "NO_WALLS_IN_MODEL";
@@ -344,6 +369,13 @@ internal static class ArchitecturalDesignQualityReview
                         rooms_without_registered_profile = roomsWithoutProfile,
                         rooms_requiring_daylight_guidance = roomsRequiringDaylight,
                         rooms_with_modelled_daylight_openings = roomsWithModeledDaylightOpening,
+                        rooms_without_modelled_daylight_opening = roomsWithoutModeledDaylightOpening,
+                        rooms_outside_draft_area_guideline = roomsOutsideAreaGuideline,
+                        rooms_without_net_area = roomsWithoutNetArea,
+                        doors_without_clear_opening_width = doorsWithoutClearWidth,
+                        doors_without_swing_envelope = doorsWithoutSwingEnvelope,
+                        doors_with_unconfirmed_swing_envelope = doorsWithUnconfirmedSwingEnvelope,
+                        windows_with_unconfirmed_dimensions = windowsWithUnconfirmedDimensions,
                         walls_reviewed = wallCount,
                         walls_without_defined_layer_stack = wallsWithoutLayerStack,
                         openings_reviewed = openingCount,
