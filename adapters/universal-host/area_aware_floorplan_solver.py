@@ -994,7 +994,7 @@ def _automatic_exterior_window_openings(
             str(resolved_proposal.get("privacy_strategy")).casefold()
             if resolved_proposal.get("privacy_strategy") else None
         )
-        has_project_override = bool(proposal_override or override_group)
+        has_project_override = bool(proposal_override or override_group or item.get("window_proposal_source") == "room_project_supplied")
         proposal_source = (
             "project_window_proposal_override" if has_project_override
             else item.get("window_proposal_source")
