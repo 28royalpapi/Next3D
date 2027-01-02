@@ -14,7 +14,8 @@
     "relationship_roles",
     "reserve_profiles",
     "distributed_reserve_categories",
-    "solver_layout_zones"
+    "solver_layout_zones",
+    "solver_access_policy"
   ],
   "properties": {
     "schema_version": {
@@ -138,6 +139,45 @@
               }
             }
           }
+        }
+      }
+    },
+    "solver_access_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "default_minimum_shared_wall_mm",
+        "default_ensuite_door_width_mm",
+        "value_status",
+        "statutory",
+        "requires_project_confirmation",
+        "provenance_note"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "nextai.architectural-solver-access-policy.v1"
+        },
+        "default_minimum_shared_wall_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "default_ensuite_door_width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "value_status": {
+          "const": "legacy_draft_design_proposal_unreviewed"
+        },
+        "statutory": {
+          "const": false
+        },
+        "requires_project_confirmation": {
+          "const": true
+        },
+        "provenance_note": {
+          "type": "string",
+          "minLength": 100
         }
       }
     }
