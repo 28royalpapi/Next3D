@@ -6,6 +6,9 @@ on:
     paths:
       - "apps/NextAI.McpServer/ArchitecturalParametricGeometry.cs"
       - "apps/NextAI.McpServer/ArchitecturalBuildingModelV2Validator.cs"
+      - "apps/NextAI.McpServer/ArchitecturalDesignQualityReview.cs"
+      - "apps/NextAI.McpServer/ArchitecturalWorkspaceScheduleService.cs"
+      - "adapters/universal-host/architectural-building-model.v2.schema.json"
       - "apps/NextAI.McpServer/Program.cs"
       - ".github/workflows/nextai-architectural-parametric-geometry.yml"
       - "tests/nextai/test_architectural_parametric_geometry_contract.py"
@@ -13,6 +16,9 @@ on:
     paths:
       - "apps/NextAI.McpServer/ArchitecturalParametricGeometry.cs"
       - "apps/NextAI.McpServer/ArchitecturalBuildingModelV2Validator.cs"
+      - "apps/NextAI.McpServer/ArchitecturalDesignQualityReview.cs"
+      - "apps/NextAI.McpServer/ArchitecturalWorkspaceScheduleService.cs"
+      - "adapters/universal-host/architectural-building-model.v2.schema.json"
       - "apps/NextAI.McpServer/Program.cs"
       - ".github/workflows/nextai-architectural-parametric-geometry.yml"
       - "tests/nextai/test_architectural_parametric_geometry_contract.py"
@@ -59,7 +65,9 @@ jobs:
               @{ id = "concave-l"; shape_type = "custom_polygon"; points_mm = @(@(0,0),@(4000,0),@(4000,1500),@(1500,1500),@(1500,4000),@(0,4000)); holes_mm = @() },
               @{ id = "rounded-rectangle"; shape_type = "rounded_rectangle"; x_mm = 1000; y_mm = 1000; width_mm = 5000; height_mm = 3000; corner_radius_mm = 400 },
               @{ id = "sector"; shape_type = "arc_sector"; center_mm = @(5000,4000); outer_radius_mm = 2500; start_angle_degrees = 0; sweep_angle_degrees = 120 },
-              @{ id = "annular-sector"; shape_type = "annular_sector"; center_mm = @(5000,4000); outer_radius_mm = 2500; inner_radius_mm = 1200; start_angle_degrees = 20; sweep_angle_degrees = 140 }
+              @{ id = "annular-sector"; shape_type = "annular_sector"; center_mm = @(5000,4000); outer_radius_mm = 2500; inner_radius_mm = 1200; start_angle_degrees = 20; sweep_angle_degrees = 140 },
+              @{ id = "left-room"; shape_type = "custom_polygon"; points_mm = @(@(0,0),@(5000,0),@(5000,8000),@(0,8000)); holes_mm = @() },
+              @{ id = "right-room"; shape_type = "custom_polygon"; points_mm = @(@(5000,0),@(10000,0),@(10000,8000),@(5000,8000)); holes_mm = @() }
             )
           } | ConvertTo-Json -Depth 40 -Compress
 
@@ -77,7 +85,7 @@ jobs:
           $byId = @{}
           foreach ($shape in $shapeResult.shapes) { $byId[$shape.id] = $shape }
           if ($shapeResult.status -ne "PARAMETRIC_GEOMETRY_GENERATED" -or
-              $shapeResult.shape_count -ne 7 -or
+              $shapeResult.shape_count -ne 9 -or
               $byId["pentagon"].geometry.components[0].outer_ring.kind -ne "linear" -or
               $byId["pentagon"].geometry.components[0].outer_ring.points.Count -ne 5 -or
               $byId["ellipse"].geometry.components[0].outer_ring.kind -ne "curve_chain" -or
@@ -99,6 +107,8 @@ jobs:
           $pentagonSpace["maximum_area_m2"] = 9.0
           $pentagonSpace["boundary_wall_ids"] = @()
           $pentagonSpace["furniture_and_fixtures"] = @()
+          $level["circulation_origin_space_id"] = "space-living"
+          $level["open_connections"] = @()
           $ellipseSpace = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $pentagonSpace -Depth 50 -Compress) -AsHashtable
           $ellipseSpace["id"] = "ellipse-gallery"
           $ellipseSpace["name"] = "Elliptical Gallery"
@@ -127,8 +137,73 @@ jobs:
               $validation.polygon_component_count -lt 4 -or
               $validation.native_execution_status -ne "NOT_EXECUTED" -or
               $validation.code_compliance_status -ne "NOT_ASSESSED" -or
-              $validation.mutation_permitted -ne $false) {
+              $validation.mutation_permitted -ne $false -or
+              $validation.level_access_connectivity[0].status -ne "DISCONNECTED_OR_INCOMPLETE" -or
+              @($validation.level_access_connectivity[0].unreachable_space_ids | Where-Object { $_ -eq "ellipse-gallery" }).Count -ne 1) {
             throw ("Generated pentagon/ellipse geometry failed the semantic building validator: " + ($validation | ConvertTo-Json -Depth 60 -Compress))
           }
           Write-Host "NEXT3D_GENERATED_NONRECTANGULAR_ROOMS_VALIDATE_IN_V2=PASS"
+          Write-Host "NEXT3D_FREEFORM_ROOM_ACCESS_DISCONNECTION_DETECTED=PASS"
+
+          $reviewCall = @{
+            jsonrpc = "2.0"; id = 3; method = "tools/call"
+            params = @{ name = "nextai.review_architectural_design_quality"; arguments = @{ building_model_json = $modelJson } }
+          } | ConvertTo-Json -Depth 90 -Compress
+          $reviewOutput = $reviewCall | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "Architectural design-quality circulation review failed." }
+          $reviewResponses = @($reviewOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($reviewResponses.Count -ne 1 -or $reviewResponses[0].result.isError -eq $true) {
+            throw ("Architectural circulation quality review did not return one result: " + ($reviewResponses | ConvertTo-Json -Depth 50 -Compress))
+          }
+          $review = $reviewResponses[0].result.structuredContent
+          $circulationGate = @($review.gates | Where-Object { $_.gate_id -eq "room_circulation_connectivity" })
+          if ($circulationGate.Count -ne 1 -or
+              $circulationGate[0].status -ne "REVIEW_DISCONNECTED" -or
+              @($review.findings | Where-Object { $_.finding_id -eq "LEVEL_ROOM_ACCESS_NETWORK_DISCONNECTED" }).Count -ne 1) {
+            throw ("Quality review did not surface the disconnected freeform room network: " + ($review | ConvertTo-Json -Depth 60 -Compress))
+          }
+          Write-Host "NEXT3D_CIRCULATION_DISCONNECTION_QUALITY_FINDING=PASS"
+
+          $connectedModel = Get-Content "tests/fixtures/architectural-building-model-v2-smoke.json" -Raw | ConvertFrom-Json -AsHashtable
+          $connectedLevel = $connectedModel["buildings"][0]["levels"][0]
+          $leftRoom = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $connectedLevel["spaces"][0] -Depth 40 -Compress) -AsHashtable
+          $leftRoom["id"] = "left-room"
+          $leftRoom["name"] = "Left room"
+          $leftRoom["space_type"] = "custom"
+          $leftRoom["geometry"] = $byId["left-room"].geometry
+          $leftRoom["target_area_m2"] = 40
+          $leftRoom["minimum_area_m2"] = 39
+          $leftRoom["maximum_area_m2"] = 41
+          $leftRoom["boundary_wall_ids"] = @()
+          $leftRoom["furniture_and_fixtures"] = @()
+          $rightRoom = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $leftRoom -Depth 40 -Compress) -AsHashtable
+          $rightRoom["id"] = "right-room"
+          $rightRoom["name"] = "Right room"
+          $rightRoom["geometry"] = $byId["right-room"].geometry
+          $connectedLevel["spaces"] = @($leftRoom, $rightRoom)
+          $connectedLevel["walls"] = @()
+          $connectedLevel["openings"] = @()
+          $connectedLevel["circulation_origin_space_id"] = "left-room"
+          $connectedLevel["open_connections"] = @(@{
+            id = "open-passage-left-right"; space_a_id = "left-room"; space_b_id = "right-room"; connection_type = "open_passage"
+          })
+          $connectedModelJson = ConvertTo-Json -InputObject $connectedModel -Depth 80 -Compress
+          $connectedCall = @{
+            jsonrpc = "2.0"; id = 4; method = "tools/call"
+            params = @{ name = "nextai.validate_architectural_building_model_v2"; arguments = @{ building_model_json = $connectedModelJson } }
+          } | ConvertTo-Json -Depth 90 -Compress
+          $connectedOutput = $connectedCall | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "Connected open-passage validation MCP request failed." }
+          $connectedResponses = @($connectedOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($connectedResponses.Count -ne 1 -or $connectedResponses[0].result.isError -eq $true) {
+            throw ("Connected open-passage validator did not return one result: " + ($connectedResponses | ConvertTo-Json -Depth 50 -Compress))
+          }
+          $connected = $connectedResponses[0].result.structuredContent
+          if ($connected.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $connected.level_access_connectivity[0].status -ne "CONNECTED_BY_MODELED_DOORS_AND_OPEN_PASSAGES" -or
+              $connected.level_access_connectivity[0].explicit_open_passage_connection_count -ne 1 -or
+              $connected.level_access_connectivity[0].reachable_space_ids.Count -ne 2) {
+            throw ("Explicit open passage was not counted as a valid connected route: " + ($connected | ConvertTo-Json -Depth 60 -Compress))
+          }
+          Write-Host "NEXT3D_EXPLICIT_OPEN_PASSAGE_CONNECTIVITY=PASS"
           Write-Host "NEXT3D_ARCHITECTURAL_PARAMETRIC_GEOMETRY_RUNTIME=PASS"
