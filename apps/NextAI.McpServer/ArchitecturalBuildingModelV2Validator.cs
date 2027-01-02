@@ -321,14 +321,14 @@ internal static class ArchitecturalBuildingModelV2Validator
             foreach (JsonElement space in RequiredArray(level, "spaces").EnumerateArray())
             {
                 string spaceId = GetString(space, "id");
-                ValidateSpaceFurnitureAndFixtures(space, levelFrame, state.Spaces[spaceId],
+                ValidateSpaceFurnitureAndFixtures(space, levelFrame, state.Spaces[spaceId].ToList(),
                     context, buildingId, levelId);
             }
         }
     }
 
     private static void ValidateSpaceFurnitureAndFixtures(
-        JsonElement space, string frameId, IReadOnlyList<PolygonComponent> parentGeometry,
+        JsonElement space, string frameId, List<PolygonComponent> parentGeometry,
         ValidationContext context, string buildingId, string levelId)
     {
         if (!space.TryGetProperty("furniture_and_fixtures", out JsonElement components) ||
