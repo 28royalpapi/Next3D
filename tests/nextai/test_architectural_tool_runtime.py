@@ -563,6 +563,28 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn('structural_adequacy_status = "NOT_IN_SCOPE"', review)
         self.assertIn("mutation_permitted = false", review)
 
+    def test_spaces_are_linked_to_explicit_building_usage_zones_for_profile_applicability(self):
+        schema = json.loads(
+            (ROOT / "adapters" / "universal-host" / "architectural-building-model.v2.schema.json")
+            .read_text(encoding="utf-8")
+        )
+        usage_zone_field = schema["$defs"]["space"]["properties"]["usage_zone_id"]
+        self.assertEqual(usage_zone_field["type"], ["string", "null"])
+        self.assertIn("never inferred from the room name", usage_zone_field["description"])
+
+        validator = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalBuildingModelV2Validator.cs").read_text(encoding="utf-8")
+        self.assertIn("ValidateSpaceUsageZoneReferences(building, context, buildingId)", validator)
+        self.assertIn("references unknown building usage zone", validator)
+        self.assertIn("is not assigned to a usage zone", validator)
+
+        review = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalDesignQualityReview.cs").read_text(encoding="utf-8")
+        self.assertIn('Text(space, "usage_zone_id")', review)
+        self.assertIn("SPACE_USAGE_ZONE_UNASSIGNED", review)
+        self.assertIn("SPACE_PROFILE_NOT_APPLICABLE_TO_BUILDING_USE", review)
+        self.assertIn("SPACE_USAGE_ZONE_OCCUPANCY_UNCONFIRMED", review)
+        self.assertIn('gateStatuses["space_usage_zone_alignment"]', review)
+        self.assertIn("rooms_with_profile_use_conflict", review)
+
     def test_connected_host_dispatchers_define_the_current_source_inventory(self):
         autocad = registered_ids(AUTOCAD, r'DescribeTool\("([^"]+)"')
         revit = registered_ids(REVIT, r'DescribeTool\("([^"]+)"')
