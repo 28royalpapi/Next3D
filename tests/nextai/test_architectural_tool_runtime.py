@@ -186,6 +186,35 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("absolute swing side not projected without an explicit room-side reference", viewport)
         self.assertIn("AddPlanLine(", viewport)
 
+    def test_workspace_edits_are_typed_preview_first_and_revision_guarded(self):
+        service_path = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceEditService.cs"
+        service = service_path.read_text(encoding="utf-8")
+        store = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceProjectStore.cs").read_text(encoding="utf-8")
+        schema_path = ROOT / "schemas" / "nextai-architectural-workspace-edit-request.v1.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertEqual(schema["properties"]["schema_version"]["const"],
+                         "nextai.architectural-workspace-edit-request.v1")
+        supported = {
+            branch["properties"]["operation"]["const"]
+            for branch in schema["$defs"]["operation"]["oneOf"]
+        }
+        self.assertEqual(supported, {
+            "rename_space", "replace_space_geometry", "move_opening",
+            "resize_opening", "set_wall_thickness", "move_grid_axis"
+        })
+        self.assertIn("MaximumOperations = 50", service)
+        self.assertIn("ArchitecturalBuildingModelV2Validator.Validate(proposedModelJson)", service)
+        self.assertIn('string.Equals(approvalPhrase, "APPLY " + previewId, StringComparison.Ordinal)', service)
+        self.assertIn("preview.ExpectedRevision, preview.BaseModelSha256", service)
+        self.assertIn("Pending.TryRemove(previewId", service)
+        self.assertIn("ExpiresAtUtc", service)
+        self.assertIn("expectedCurrentRevision", store)
+        self.assertIn("expectedCurrentModelSha256", store)
+        self.assertIn("preview-first", self.program.lower())
+        self.assertIn('name = "nextai.preview_architectural_workspace_edit"', self.program)
+        self.assertIn('name = "nextai.apply_architectural_workspace_edit"', self.program)
+        self.assertIn("nextai-architectural-workspace-edit-request.v1.schema.json", self.project)
+
     def test_internal_wpf_viewport_selection_is_semantic_and_revision_bound(self):
         viewport_path = ROOT / "apps" / "NextAI.Desktop" / "ArchitecturalWorkspaceViewportRenderer.cs"
         viewport = viewport_path.read_text(encoding="utf-8")
