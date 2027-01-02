@@ -198,7 +198,7 @@
         {
           "id": "main-grid",
           "kind": "orthogonal",
-          "coordinate_frame_id": "building-frame",
+          "coordinate_frame_id": "ground-frame",
           "origin_mm": [
             0,
             0
