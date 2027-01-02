@@ -82,7 +82,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("tests/fixtures/architectural-building-model-v2-nurbs-smoke.json", workflow)
         self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
         self.assertIn("NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 60", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 62", workflow)
         self.assertIn("NEXT3D_DOG_LEG_STAIR_COMPONENT_PROFILE=PASS", workflow)
         self.assertIn("NEXT3D_WALL_ASSEMBLY_COMPONENT_PROFILES=PASS", workflow)
         self.assertIn('component_profile_id = "dog_leg_stair"', workflow)
@@ -161,6 +161,9 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("NEXT3D_PROFILE_DRIVEN_FURNITURE_CLEARANCE_WARNING=PASS", workflow)
         self.assertIn("NEXT3D_FURNITURE_ROOM_BOUNDARY_REJECTION=PASS", workflow)
         self.assertIn("NEXT3D_ROOM_COMPONENT_TYPED_EDIT_PREVIEW_NO_MUTATION=PASS", workflow)
+        self.assertIn("NEXT3D_ROOM_COMPONENT_ADD_REMOVE_VERTICAL_EDIT_PREVIEW_NO_MUTATION=PASS", workflow)
+        for operation in ("add_space_component", "remove_space_component", "set_space_component_vertical_extent"):
+            self.assertIn(f'operation = "{operation}"', workflow)
         self.assertIn('operation = "replace_space_component_geometry"', workflow)
         self.assertIn("$outsideRoomValidation.validation_status -ne \"FAIL\"", workflow)
         self.assertIn("$clearanceWarnings[0] -notmatch \"400 mm\"", workflow)
