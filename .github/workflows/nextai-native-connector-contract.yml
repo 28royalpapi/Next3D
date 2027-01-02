@@ -857,6 +857,14 @@ jobs:
           # Exercise the real model-facing v2 validator through MCP with a
           # hash-pinned semantic architectural fixture. This is read-only.
           $v2BuildingModelJson = Get-Content -Raw -LiteralPath "tests/fixtures/architectural-building-model-v2-smoke.json"
+          $v2SmokeModel = $v2BuildingModelJson | ConvertFrom-Json
+          $v2SmokeLevel = $v2SmokeModel.buildings | Where-Object { $_.id -eq "runtime-smoke-building" } |
+            ForEach-Object { $_.levels | Where-Object { $_.id -eq "ground" } }
+          $v2SmokeGrid = $v2SmokeModel.buildings | Where-Object { $_.id -eq "runtime-smoke-building" } |
+            ForEach-Object { $_.grids | Where-Object { $_.id -eq "main-grid" } }
+          if ($v2SmokeLevel.coordinate_frame_id -ne $v2SmokeGrid.coordinate_frame_id) {
+            throw "The SVG smoke grid must use the rendered level's coordinate frame."
+          }
           $v2BuildingModelHash = [Convert]::ToHexString(
             [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($v2BuildingModelJson))
           ).ToLowerInvariant()
