@@ -103,6 +103,7 @@ internal static class ArchitecturalWorkspaceSvgRenderer
             {
                 foreach (JsonElement component in furniture.EnumerateArray())
                 {
+                    if (Text(component, "status") == "removed") continue;
                     string componentId = Text(component, "id");
                     string componentType = Text(component, "component_type");
                     string profileId = Text(component, "component_profile_id");
