@@ -157,6 +157,11 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         validator = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalBuildingModelV2Validator.cs").read_text(encoding="utf-8")
         self.assertIn("FlattenPathForWorkspaceView", validator)
         self.assertIn("FlattenRingForWorkspaceView", validator)
+        fixture = json.loads((ROOT / "tests" / "fixtures" / "architectural-building-model-v2-smoke.json").read_text(encoding="utf-8"))
+        building = next(item for item in fixture["buildings"] if item["id"] == "runtime-smoke-building")
+        level = next(item for item in building["levels"] if item["id"] == "ground")
+        grid = next(item for item in building["grids"] if item["id"] == "main-grid")
+        self.assertEqual(grid["coordinate_frame_id"], level["coordinate_frame_id"])
 
     def test_internal_wpf_viewport_renders_project_grid_axes_without_faking_radial_grids(self):
         viewport_path = ROOT / "apps" / "NextAI.Desktop" / "ArchitecturalWorkspaceViewportRenderer.cs"
