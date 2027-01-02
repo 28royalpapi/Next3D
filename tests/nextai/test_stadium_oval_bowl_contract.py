@@ -84,7 +84,7 @@ class StadiumOvalBowlContractTests(unittest.TestCase):
             "code_compliance_status = \"NOT_ASSESSED\"",
             "sightline_status = \"NOT_ASSESSED\"",
             "accessible seating quotas",
-            "does not publish the canonical building model",
+            "never publishes or mutates the canonical building model",
         ):
             self.assertIn(token, self.planner)
 
