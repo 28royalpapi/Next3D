@@ -315,13 +315,95 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
             "entry_side": "south",
             "room_program": [
                 {"id": "prototype-lab", "name": "Prototype Lab", "target_area_m2": 16,
-                 "preferred_aspect_ratio": 1.6}
+                 "preferred_aspect_ratio": 1.6,
+                 "minimum_width_mm": 3000, "minimum_depth_mm": 3000}
             ],
         })
         self.assertIn(result["status"], {"PASS", "CONCEPT_LAYOUT_REQUIRES_REVIEW"})
         placement = next(item for item in result["placements"] if item["id"] == "prototype-lab")
         self.assertIsNone(placement["room_profile_id"])
         self.assertAlmostEqual(placement["target_area_m2"], 16.0, places=3)
+
+    def test_registered_room_uses_its_catalogue_minimum_clear_dimensions(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 8000, "depth_mm": 8000},
+            "entry_room_id": "master",
+            "entry_side": "south",
+            "room_program": [
+                {"id": "master", "name": "Master Bedroom", "profile_id": "master_bedroom",
+                 "target_area_m2": 21}
+            ],
+        })
+        room = next(item for item in result["placements"] if item["id"] == "master")
+        self.assertEqual(room["minimum_clear_dimensions_mm"], {"width": 2600.0, "depth": 3100.0})
+        self.assertEqual(
+            room["minimum_clear_dimensions_source"],
+            {
+                "width": "next3d_room_profile_solver_minimum_clear_dimensions",
+                "depth": "next3d_room_profile_solver_minimum_clear_dimensions",
+            },
+        )
+        self.assertGreaterEqual(room["width_mm"], 2600.0)
+        self.assertGreaterEqual(room["depth_mm"], 3100.0)
+
+    def test_custom_room_requires_explicit_minimum_clear_dimensions(self):
+        with self.assertRaisesRegex(FloorplanSolveError, "without complete minimum clear dimensions"):
+            solve_floorplan({
+                "floor_plate": {"width_mm": 8000, "depth_mm": 8000},
+                "room_program": [
+                    {"id": "prototype-lab", "name": "Prototype Lab", "target_area_m2": 16,
+                     "preferred_aspect_ratio": 1.6}
+                ],
+            })
+
+    def test_project_minimum_room_edge_is_explicitly_applied_to_custom_room(self):
+        result = solve_floorplan({
+            "floor_plate": {"width_mm": 8000, "depth_mm": 8000},
+            "minimum_room_edge_mm": 2400,
+            "entry_room_id": "prototype-lab",
+            "room_program": [
+                {"id": "prototype-lab", "name": "Prototype Lab", "target_area_m2": 16,
+                 "preferred_aspect_ratio": 1.6}
+            ],
+        })
+        room = next(item for item in result["placements"] if item["id"] == "prototype-lab")
+        self.assertEqual(room["minimum_clear_dimensions_mm"], {"width": 2400.0, "depth": 2400.0})
+        self.assertEqual(
+            room["minimum_clear_dimensions_source"],
+            {
+                "width": "project_minimum_room_edge_mm",
+                "depth": "project_minimum_room_edge_mm",
+            },
+        )
+
+    def test_solver_access_width_is_catalogue_policy_or_explicit_project_input(self):
+        proposed = solve_floorplan({
+            "floor_plate": {"width_mm": 8000, "depth_mm": 8000},
+            "entry_room_id": "living",
+            "room_program": [
+                {"id": "living", "name": "Living Room", "target_area_m2": 20}
+            ],
+        })
+        self.assertEqual(proposed["entry_access"]["minimum_shared_wall_for_access_mm"], 900.0)
+        self.assertEqual(
+            proposed["entry_access"]["minimum_shared_wall_for_access_source"],
+            "next3d_legacy_draft_solver_policy_unconfirmed",
+        )
+        self.assertFalse(proposed["entry_access"]["access_policy_statutory"])
+
+        explicit = solve_floorplan({
+            "floor_plate": {"width_mm": 8000, "depth_mm": 8000},
+            "entry_room_id": "living",
+            "minimum_shared_wall_for_access_mm": 850,
+            "ensuite_door_width_mm": 850,
+            "room_program": [
+                {"id": "living", "name": "Living Room", "target_area_m2": 20}
+            ],
+        })
+        self.assertEqual(explicit["entry_access"]["minimum_shared_wall_for_access_mm"], 850.0)
+        self.assertEqual(explicit["entry_access"]["minimum_shared_wall_for_access_source"], "user_or_project_supplied")
+        self.assertEqual(explicit["entry_access"]["ensuite_door_width_mm"], 850.0)
+        self.assertEqual(explicit["entry_access"]["ensuite_door_width_source"], "user_or_project_supplied")
 
     def test_unknown_area_reserve_is_rejected_instead_of_classified_by_name_tokens(self):
         with self.assertRaisesRegex(FloorplanSolveError, "no registered Next3D reserve profile/category"):
