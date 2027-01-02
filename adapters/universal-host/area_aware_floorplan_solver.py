@@ -22,8 +22,6 @@ from floorplan_contract import FloorPlanError, validate_floor_plan, wall_segment
 
 SCHEMA_VERSION = "nextai.area-aware-floorplan-layout.v1"
 EPSILON_MM = 1e-6
-DEFAULT_MIN_ACCESS_MM = 900.0
-DEFAULT_MIN_ROOM_EDGE_MM = 900.0
 
 SPACE_PROFILE_CATALOGUE_PATH = (
     Path(__file__).resolve().parents[2]
@@ -102,7 +100,30 @@ def _load_space_profiles() -> tuple[dict[str, dict[str, Any]], dict[str, str], d
                 aliases.setdefault(key, profile_id)
     if not profiles:
         raise FloorplanSolveError("The Next3D room-profile catalogue contains no profiles.")
+    for profile_id, profile in profiles.items():
+        minimums = profile.get("solver_minimum_clear_dimensions_mm")
+        if not isinstance(minimums, Mapping):
+            raise FloorplanSolveError(
+                f"Next3D room profile '{profile_id}' has no solver_minimum_clear_dimensions_mm."
+            )
+        for key in ("width", "depth"):
+            _number(minimums.get(key), f"{profile_id}.solver_minimum_clear_dimensions_mm.{key}", minimum=1.0)
+    policy = catalogue.get("solver_access_policy")
+    if not isinstance(policy, Mapping) or policy.get("schema_version") != "nextai.architectural-solver-access-policy.v1":
+        raise FloorplanSolveError("The versioned Next3D solver access policy is missing or invalid.")
+    if policy.get("statutory") is not False or policy.get("requires_project_confirmation") is not True:
+        raise FloorplanSolveError("Next3D solver access policy must remain non-statutory and user-confirmed.")
+    _number(policy.get("default_minimum_shared_wall_mm"),
+            "solver_access_policy.default_minimum_shared_wall_mm", minimum=1.0)
+    _number(policy.get("default_ensuite_door_width_mm"),
+            "solver_access_policy.default_ensuite_door_width_mm", minimum=1.0)
     return profiles, aliases, catalogue
+
+
+def _load_solver_access_policy() -> dict[str, Any]:
+    _, _, catalogue = _load_space_profiles()
+    policy = catalogue["solver_access_policy"]
+    return dict(policy)
 
 
 def _resolve_space_profile(value: Any) -> dict[str, Any] | None:
@@ -416,12 +437,29 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
                 f"{room_id} target {area:g} m² is outside the non-statutory Next3D "
                 f"draft guideline band {float(area_range[0]):g}–{float(area_range[1]):g} m²."
             )
-        min_room_edge = _number(
-            spec.get("minimum_room_edge_mm", DEFAULT_MIN_ROOM_EDGE_MM),
-            "minimum_room_edge_mm", minimum=1.0,
+        project_minimum_edge = spec.get("minimum_room_edge_mm")
+        if project_minimum_edge is not None:
+            project_minimum_edge = _number(
+                project_minimum_edge, "minimum_room_edge_mm", minimum=1.0
+            )
+        profile_minimums = profile.get("solver_minimum_clear_dimensions_mm") if profile else None
+        width_default = (
+            project_minimum_edge if project_minimum_edge is not None
+            else (profile_minimums.get("width") if isinstance(profile_minimums, Mapping) else None)
         )
-        min_width = _number(room.get("minimum_width_mm", min_room_edge), f"{room_id}.minimum_width_mm")
-        min_depth = _number(room.get("minimum_depth_mm", min_room_edge), f"{room_id}.minimum_depth_mm")
+        depth_default = (
+            project_minimum_edge if project_minimum_edge is not None
+            else (profile_minimums.get("depth") if isinstance(profile_minimums, Mapping) else None)
+        )
+        width_value = room.get("minimum_width_mm", width_default)
+        depth_value = room.get("minimum_depth_mm", depth_default)
+        if width_value is None or depth_value is None:
+            raise FloorplanSolveError(
+                f"{room_id} is a custom/unprofiled room without complete minimum clear dimensions. "
+                "Supply minimum_width_mm and minimum_depth_mm, or explicitly set the project minimum_room_edge_mm."
+            )
+        min_width = _number(width_value, f"{room_id}.minimum_width_mm", minimum=1.0)
+        min_depth = _number(depth_value, f"{room_id}.minimum_depth_mm", minimum=1.0)
         base_width, base_depth = _make_dimensions(area, aspect, width, depth, min_width, min_depth)
         room_type = str(room.get("room_type") or profile_id or "room").strip().casefold()
         is_ensuite = (
@@ -552,6 +590,7 @@ def _ensuite_internal_door_openings(
     placements: Mapping[str, Rect],
     existing_openings: list[Mapping[str, Any]],
     minimum_shared_wall_mm: float,
+    ensuite_door_width_mm: float,
     wall_height_mm: float,
 ) -> list[dict[str, Any]]:
     """Create a real wall-hosted internal door for every linked en-suite.
@@ -566,7 +605,11 @@ def _ensuite_internal_door_openings(
         for opening in result
         if str(opening.get("kind", "")).casefold() == "door"
     }
-    door_width = max(900.0, minimum_shared_wall_mm)
+    door_width = _number(
+        ensuite_door_width_mm, "ensuite_door_width_mm", minimum=1.0
+    )
+    if door_width > minimum_shared_wall_mm + EPSILON_MM:
+        minimum_shared_wall_mm = door_width
     if door_width > 4_000.0:
         raise FloorplanSolveError("The requested ensuite access width exceeds the supported door width.")
 
@@ -675,15 +718,15 @@ def _build_ensuite_packing_groups(
             )
 
         min_depth=max(
-            float(bedroom.get("minimum_depth_mm",DEFAULT_MIN_ROOM_EDGE_MM)),
-            float(ensuite.get("minimum_depth_mm",DEFAULT_MIN_ROOM_EDGE_MM)),
+            float(bedroom["minimum_depth_mm"]),
+            float(ensuite["minimum_depth_mm"]),
             minimum_access_wall_mm,
         )
         bedroom_area=float(bedroom["area_m2"])*1_000_000.0
         ensuite_area=float(ensuite["area_m2"])*1_000_000.0
         max_depth=min(
-            bedroom_area/float(bedroom.get("minimum_width_mm",DEFAULT_MIN_ROOM_EDGE_MM)),
-            ensuite_area/float(ensuite.get("minimum_width_mm",DEFAULT_MIN_ROOM_EDGE_MM)),
+            bedroom_area/float(bedroom["minimum_width_mm"]),
+            ensuite_area/float(ensuite["minimum_width_mm"]),
         )
         if min_depth>max_depth+EPSILON_MM:
             raise FloorplanSolveError(
@@ -1061,8 +1104,19 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
     entry_side = str(spec.get("entry_side") or "south").lower()
     if entry_side not in {"south", "north", "east", "west"}:
         raise FloorplanSolveError("entry_side must be south, north, east or west.")
-    access_width = _number(spec.get("minimum_shared_wall_for_access_mm", DEFAULT_MIN_ACCESS_MM),
-                           "minimum_shared_wall_for_access_mm", minimum=1.0)
+    access_policy = _load_solver_access_policy()
+    access_width_value = spec.get(
+        "minimum_shared_wall_for_access_mm",
+        access_policy["default_minimum_shared_wall_mm"],
+    )
+    access_width_source = (
+        "user_or_project_supplied"
+        if "minimum_shared_wall_for_access_mm" in spec
+        else "next3d_legacy_draft_solver_policy_unconfirmed"
+    )
+    access_width = _number(
+        access_width_value, "minimum_shared_wall_for_access_mm", minimum=1.0
+    )
 
     # Place each en-suite immediately after its served bedroom. This reserves
     # the required shared wall and door corridor before unrelated rooms fragment
@@ -1313,6 +1367,8 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
         placements,
         list(spec.get("openings") or []),
         access_width,
+        _number(spec.get("ensuite_door_width_mm", access_policy["default_ensuite_door_width_mm"]),
+                "ensuite_door_width_mm", minimum=1.0),
         _number(spec.get("wall_height_mm", 3000), "wall_height_mm", minimum=2000),
     )
     native_plan_input["openings"], automatic_window_report = _automatic_exterior_window_openings(
@@ -1447,6 +1503,17 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "all_placed_spaces_reachable_through_shared_walls": bool(all_reachable),
             "reachable_space_ids": reachable, "unreachable_space_ids": unreachable,
             "minimum_shared_wall_for_access_mm": access_width,
+        "minimum_shared_wall_for_access_source": access_width_source,
+        "access_policy_status": access_policy.get("value_status"),
+        "access_policy_statutory": access_policy.get("statutory"),
+        "ensuite_door_width_mm": _number(
+            spec.get("ensuite_door_width_mm", access_policy["default_ensuite_door_width_mm"]),
+            "ensuite_door_width_mm", minimum=1.0
+        ),
+        "ensuite_door_width_source": (
+            "user_or_project_supplied" if "ensuite_door_width_mm" in spec
+            else "next3d_legacy_draft_solver_policy_unconfirmed"
+        ),
         },
         "unmet_required_adjacencies": missing_required,
         "automatic_room_resizing": False,
