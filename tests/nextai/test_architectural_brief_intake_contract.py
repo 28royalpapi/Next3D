@@ -44,6 +44,7 @@ class ArchitecturalBriefIntakeContractTests(unittest.TestCase):
             "ROOM_LEVEL_ASSIGNMENTS",
             "MIXED_USE_ZONING",
             "ENTRY_AND_APPROACH",
+            "LEVEL_CIRCULATION_ORIGINS",
             "ARCHITECTURAL_CHARACTER",
             "SITE_ENVIRONMENT",
             "ACCESSIBILITY_NEEDS",
