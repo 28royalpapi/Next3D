@@ -428,6 +428,107 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
         self.assertEqual(result["placements"], [])
         self.assertFalse(result["automatic_room_resizing"])
 
+    @staticmethod
+    def _concave_l_shaped_floorplate():
+        return {
+            "geometry": {
+                "kind": "polygon",
+                "components": [{
+                    "outer_ring": {
+                        "kind": "linear",
+                        "points": [
+                            [0, 0], [12000, 0], [12000, 6000],
+                            [6000, 6000], [6000, 12000], [0, 12000],
+                        ],
+                    },
+                    "holes": [],
+                }],
+            }
+        }
+
+    def test_concave_polygon_floorplate_uses_true_area_and_contains_every_room_zone(self):
+        from polygon_floorplate_solver import _read_floorplate, _rect_inside_polygon
+
+        plate = self._concave_l_shaped_floorplate()
+        ring, width, depth, actual_area_m2, origin = _read_floorplate(plate["geometry"])
+        self.assertEqual((width, depth, origin), (12000.0, 12000.0, (0.0, 0.0)))
+        self.assertAlmostEqual(actual_area_m2, 108.0)
+        self.assertEqual(width * depth / 1_000_000.0, 144.0)
+
+        result = solve_floorplan({
+            "floor_plate": plate,
+            "entry_room_id": "entry",
+            "room_program": [
+                {"id": "entry", "name": "Entry", "target_area_m2": 20,
+                 "preferred_aspect_ratio": 1.0, "minimum_width_mm": 3000, "minimum_depth_mm": 3000},
+                {"id": "living", "name": "Living Room", "target_area_m2": 20,
+                 "preferred_aspect_ratio": 1.0, "minimum_width_mm": 3000, "minimum_depth_mm": 3000},
+                {"id": "kitchen", "name": "Kitchen", "target_area_m2": 20,
+                 "preferred_aspect_ratio": 1.0, "minimum_width_mm": 3000, "minimum_depth_mm": 3000},
+            ],
+        })
+        self.assertEqual(result["status"], "POLYGONAL_CONCEPT_LAYOUT_REQUIRES_GEOMETRY_REVIEW",
+                         json.dumps(result, indent=2))
+        self.assertEqual(result["workspace_status"], "POLYGONAL_LAYOUT_PREVIEW_ONLY")
+        self.assertAlmostEqual(result["area_budget"]["gross_floor_plate_area_m2"], 108.0)
+        self.assertAlmostEqual(result["area_budget"]["bounding_box_area_m2"], 144.0)
+        self.assertEqual(len(result["placements"]), 3)
+        for item in result["placements"]:
+            rect = Rect(item["x_mm"], item["y_mm"], item["width_mm"], item["depth_mm"])
+            self.assertTrue(_rect_inside_polygon(rect, ring), item)
+            self.assertAlmostEqual(rect.area_m2, item["target_area_m2"], places=3)
+        self.assertIsNone(result["native_floor_plan_contract"])
+        self.assertEqual(result["native_wall_segments"], [])
+
+    def test_polygon_floorplate_budget_uses_measured_perimeter_area_not_bounding_box(self):
+        result = solve_floorplan({
+            "floor_plate": self._concave_l_shaped_floorplate(),
+            "room_program": [{
+                "id": "large-room", "name": "Large Custom Room",
+                "target_area_m2": 110, "preferred_aspect_ratio": 1.0,
+                "minimum_width_mm": 5000, "minimum_depth_mm": 5000,
+            }],
+        })
+        self.assertEqual(result["status"], "AREA_BUDGET_EXCEEDED")
+        self.assertAlmostEqual(result["area_budget"]["gross_floor_plate_area_m2"], 108.0)
+        self.assertEqual(result["placements"], [])
+
+    def test_polygon_floorplate_rejects_self_intersection_holes_and_curved_edges(self):
+        cases = [
+            (
+                {"kind": "polygon", "components": [{
+                    "outer_ring": {"kind": "linear", "points": [[0, 0], [10000, 10000], [0, 10000], [10000, 0]]},
+                    "holes": [],
+                }]},
+                "self-intersects",
+            ),
+            (
+                {"kind": "polygon", "components": [{
+                    "outer_ring": {"kind": "linear", "points": [[0, 0], [10000, 0], [10000, 10000], [0, 10000]]},
+                    "holes": [{"kind": "linear", "points": [[3000, 3000], [4000, 3000], [4000, 4000], [3000, 4000]]}],
+                }]},
+                "does not yet support interior holes",
+            ),
+            (
+                {"kind": "polygon", "components": [{
+                    "outer_ring": {"kind": "curve_chain", "segments": []},
+                    "holes": [],
+                }]},
+                "straight linear segments",
+            ),
+        ]
+        for geometry, message in cases:
+            with self.subTest(message=message):
+                with self.assertRaisesRegex(FloorplanSolveError, message):
+                    solve_floorplan({
+                        "floor_plate": {"geometry": geometry},
+                        "room_program": [{
+                            "id": "living", "name": "Living Room", "target_area_m2": 10,
+                            "preferred_aspect_ratio": 1.0,
+                            "minimum_width_mm": 2000, "minimum_depth_mm": 2000,
+                        }],
+                    })
+
     def test_geometric_failure_is_separate_from_area_budget_surplus(self):
         result = solve_floorplan({
             "floor_plate": {"width_mm": 4000, "depth_mm": 4000},
