@@ -194,7 +194,37 @@
           }
         ]
       },
-      "grids": [],
+      "grids": [
+        {
+          "id": "main-grid",
+          "kind": "orthogonal",
+          "coordinate_frame_id": "building-frame",
+          "origin_mm": [
+            0,
+            0
+          ],
+          "x_axis_vector": [
+            1,
+            0
+          ],
+          "y_axis_vector": [
+            0,
+            1
+          ],
+          "axes": [
+            {
+              "id": "A",
+              "axis_kind": "x",
+              "coordinate": 4000
+            },
+            {
+              "id": "1",
+              "axis_kind": "y",
+              "coordinate": 5000
+            }
+          ]
+        }
+      ],
       "levels": [
         {
           "id": "ground",
