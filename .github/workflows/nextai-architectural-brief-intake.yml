@@ -89,16 +89,27 @@ jobs:
             entry = @{ level_id = "ground"; side = "south" }
           } | ConvertTo-Json -Depth 30 -Compress
 
+          $sportsVenueBrief = @{
+            schema_version = "nextai.architectural-design-brief.v1"
+            building_use = "sports_recreation"
+            site = @{ boundary_mm = @(@(0,0),@(180000,0),@(180000,140000),@(0,140000)); north_reference = "north points to positive Y" }
+            venue = @{
+              venue_type = "football_stadium"
+              sport_ids = @("association_football")
+            }
+          } | ConvertTo-Json -Depth 30 -Compress
+
           $messages = @(
             (@{ jsonrpc = "2.0"; id = 1; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $partialBrief } } } | ConvertTo-Json -Depth 40 -Compress),
             (@{ jsonrpc = "2.0"; id = 2; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $conceptReadyBrief } } } | ConvertTo-Json -Depth 40 -Compress),
-            (@{ jsonrpc = "2.0"; id = 3; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $mixedUseBrief } } } | ConvertTo-Json -Depth 40 -Compress)
+            (@{ jsonrpc = "2.0"; id = 3; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $mixedUseBrief } } } | ConvertTo-Json -Depth 40 -Compress),
+            (@{ jsonrpc = "2.0"; id = 4; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $sportsVenueBrief } } } | ConvertTo-Json -Depth 40 -Compress)
           )
 
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP brief-intake runtime exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 3) { throw "Expected three MCP brief-assessment responses; received $($responses.Count)." }
+          if ($responses.Count -ne 4) { throw "Expected four MCP brief-assessment responses; received $($responses.Count)." }
 
           $partial = ($responses | Where-Object { $_.id -eq 1 }).result.structuredContent
           if ($partial.status -ne "BRIEF_REQUIRES_USER_INPUT" -or
@@ -129,5 +140,15 @@ jobs:
             throw ("Mixed-use brief without explicit zoning was not blocked: " + ($mixed | ConvertTo-Json -Depth 40 -Compress))
           }
           Write-Host "NEXT3D_MIXED_USE_ZONE_ASSIGNMENT_REQUIRED=PASS"
+
+          $sports = ($responses | Where-Object { $_.id -eq 4 }).result.structuredContent
+          if ($sports.status -ne "BRIEF_REQUIRES_USER_INPUT" -or
+              $sports.can_begin_concept_planning -ne $false -or
+              @($sports.questions | Where-Object { $_.question_id -eq "STADIUM_FIELD_AND_SPECTATOR_BRIEF" -and $_.blocks_concept_planning -eq $true }).Count -ne 1 -or
+              $sports.geometry_created -ne $false -or
+              $sports.mutation_permitted -ne $false) {
+            throw ("Stadium brief without pitch geometry, capacity and stand configuration was not held for user input: " + ($sports | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_STADIUM_FIELD_AND_SPECTATOR_BRIEF_REQUIRED=PASS"
 
           Write-Host "NEXT3D_ARCHITECTURAL_BRIEF_INTAKE_RUNTIME=PASS"
