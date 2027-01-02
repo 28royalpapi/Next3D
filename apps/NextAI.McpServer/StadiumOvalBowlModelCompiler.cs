@@ -23,7 +23,7 @@ internal static class StadiumOvalBowlModelCompiler
     {
         object planObject = StadiumOvalBowlPlanner.Plan(requestJson);
         using JsonDocument planDocument = JsonDocument.Parse(JsonSerializer.Serialize(planObject));
-        JsonElement plan = planDocument.RootElement;
+        JsonElement plan = planDocument.RootElement.Clone();
         string planStatus = Text(plan, "status");
         if (planStatus != "CANDIDATE_LAYOUT_READY_FOR_REVIEW")
         {
@@ -250,7 +250,7 @@ internal static class StadiumOvalBowlModelCompiler
                 }
             },
             uncertainty_register = uncertainties,
-            planning_disposition = "actions_proposed",
+            planning_disposition = "requires_clarification",
             mutation_permitted = false
         };
 
