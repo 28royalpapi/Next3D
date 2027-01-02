@@ -996,7 +996,7 @@ def _automatic_exterior_window_openings(
         )
         has_project_override = bool(proposal_override or override_group or item.get("window_proposal_source") == "room_project_supplied")
         proposal_source = (
-            "project_window_proposal_override" if has_project_override
+            "project_window_proposal_override" if proposal_override or override_group
             else item.get("window_proposal_source")
         )
         # A project override must not inherit the profile's legacy-draft label.
