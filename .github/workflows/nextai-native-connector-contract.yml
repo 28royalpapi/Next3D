@@ -977,6 +977,23 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $constraintProgramCall
 
+          $invalidEnsuiteProgram = @{
+            schema_version = "nextai.architectural-space-program-request.v1"
+            project_id = "runtime-smoke-project"
+            building_id = "runtime-smoke-building"
+            level_id = "ground"
+            building_use = "residential"
+            rooms = @(
+              @{ id = "ensuite"; name = "Ensuite"; profile_id = "ensuite_bathroom"; ensuite_for_room_id = "kitchen"; target_area_m2 = 6.0 },
+              @{ id = "kitchen"; name = "Kitchen"; profile_id = "kitchen"; target_area_m2 = 14.0 }
+            )
+          } | ConvertTo-Json -Depth 20 -Compress
+          $invalidEnsuiteCall = @{
+            jsonrpc = "2.0"; id = 51; method = "tools/call"
+            params = @{ name = "nextai.resolve_architectural_space_program"; arguments = @{ request_json = $invalidEnsuiteProgram } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $invalidEnsuiteCall
+
           # Resolve a wall-assembly profile and the dog-leg stair profile through
           # the actual MCP runtime. These are Next3D component semantics, not
           # external CAD/BIM commands.
@@ -995,7 +1012,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 50) { throw "MCP stdio returned $($responses.Count) responses; expected 50 (notification has no response)." }
+          if ($responses.Count -ne 51) { throw "MCP stdio returned $($responses.Count) responses; expected 51 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1142,6 +1159,7 @@ jobs:
               [Math]::Abs([double]$resolved.total_target_room_area_m2 - 34.5) -gt 0.001 -or
               $resolved.rooms[0].area_source -ne "user_or_project_supplied" -or
               $resolved.rooms[1].profile_guidance.profile_id -ne "ensuite_bathroom" -or
+              @($resolved.requested_relationship_checks | Where-Object { $_.status -eq "REQUIRED_RELATIONSHIP_RESOLVED" }).Count -ne 1 -or
               $resolved.rooms[2].external_access_confirmed -ne $true) {
             throw ("Explicit architectural room-program resolution failed: " + ($resolved | ConvertTo-Json -Depth 50 -Compress))
           }
@@ -1155,6 +1173,15 @@ jobs:
             throw ("Unconfirmed master-bedroom profile area was not held for user confirmation: " +
               ($suggested | ConvertTo-Json -Depth 50 -Compress))
           }
+          $invalidEnsuiteResponse = $responses | Where-Object { $_.id -eq 51 } | Select-Object -First 1
+          $invalidEnsuite = $invalidEnsuiteResponse.result.structuredContent
+          if ($null -eq $invalidEnsuiteResponse -or
+              $invalidEnsuite.status -ne "REQUIRES_USER_CONFIRMATION" -or
+              $invalidEnsuite.solver_may_proceed -ne $false -or
+              @($invalidEnsuite.requested_relationship_checks | Where-Object { $_.status -eq "INCOMPATIBLE_TARGET_PROFILE" }).Count -ne 1) {
+            throw ("Ensuite relationship role accepted a non-bedroom target: " + ($invalidEnsuite | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_ENSUITE_TARGET_TYPE_GOVERNANCE=PASS"
           Write-Host "NEXT3D_MASTER_BEDROOM_PROFILE_LOOKUP=PASS"
           Write-Host "NEXT3D_ARCHITECTURAL_SPACE_PROGRAM_EXPLICIT_AREAS=PASS"
           Write-Host "NEXT3D_ARCHITECTURAL_SPACE_PROGRAM_SUGGESTION_CONFIRMATION=PASS"
