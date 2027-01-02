@@ -10,20 +10,20 @@
   "site": {
     "boundary_mm": [
       [
-        -110000,
-        -90000
+        -130000,
+        -110000
       ],
       [
-        110000,
-        -90000
+        130000,
+        -110000
       ],
       [
-        110000,
-        90000
+        130000,
+        110000
       ],
       [
-        -110000,
-        90000
+        -130000,
+        110000
       ]
     ]
   },
@@ -37,8 +37,8 @@
     "orientation_degrees": 0
   },
   "bowl_orientation_degrees": 0,
-  "inner_semimajor_axis_mm": 55000,
-  "inner_semiminor_axis_mm": 36000,
+  "inner_semimajor_axis_mm": 75000,
+  "inner_semiminor_axis_mm": 52000,
   "concourse_depth_mm": 8000,
   "curve_tolerance_mm": 100,
   "tiers": [
