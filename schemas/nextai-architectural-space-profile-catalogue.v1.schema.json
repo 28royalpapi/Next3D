@@ -10,7 +10,8 @@
     "area_values_policy",
     "numeric_review_status",
     "profile_count",
-    "profiles"
+    "profiles",
+    "relationship_roles"
   ],
   "properties": {
     "schema_version": {
@@ -39,6 +40,13 @@
       "minItems": 1,
       "items": {
         "$ref": "#/$defs/profile"
+      }
+    },
+    "relationship_roles": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/relationship_role"
       }
     }
   },
@@ -237,6 +245,41 @@
         },
         "requires_project_confirmation": {
           "const": true
+        }
+      }
+    },
+    "relationship_role": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "relationship_type",
+        "source_reference_property",
+        "allowed_target_profile_ids",
+        "description"
+      ],
+      "properties": {
+        "relationship_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "source_reference_property": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,79}$"
+        },
+        "allowed_target_profile_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,79}$"
+          }
+        },
+        "description": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 500
         }
       }
     }
