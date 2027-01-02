@@ -27,8 +27,8 @@ class ArchitecturalDesignLanguageCatalogueTests(unittest.TestCase):
         self.assertEqual(self.schema["$id"], self.catalogue["schema_version"])
         self.assertEqual(self.catalogue["catalogue_status"],
                          "source_backed_starter_lexicon_open_world_not_exhaustive")
-        self.assertEqual(self.catalogue["profile_count"], 12)
-        self.assertEqual(len(self.catalogue["profiles"]), 12)
+        self.assertEqual(self.catalogue["profile_count"], 20)
+        self.assertEqual(len(self.catalogue["profiles"]), 20)
         self.assertEqual(len({p["design_language_id"] for p in self.catalogue["profiles"]}), 12)
         self.assertIn("Any user-defined or hybrid language is valid",
                       self.catalogue["open_world_policy"])
@@ -50,6 +50,14 @@ class ArchitecturalDesignLanguageCatalogueTests(unittest.TestCase):
             "tropical_climate_responsive_design",
             "critical_regionalism",
             "open_user_defined_design_language",
+            "chinese_classical_gardens",
+            "japanese_wooden_architecture_and_gardens",
+            "great_zimbabwe_stone_urban_tradition",
+            "khmer_angkorian_architecture",
+            "mughal_charbagh_architecture",
+            "modernist_urbanism_brasilia",
+            "bauhaus_modern_design",
+            "mumbai_victorian_gothic_art_deco",
         }.issubset(ids))
 
     def test_profiles_have_cautions_and_citable_sources(self):
