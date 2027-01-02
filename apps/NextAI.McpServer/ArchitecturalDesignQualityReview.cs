@@ -436,7 +436,11 @@ internal static class ArchitecturalDesignQualityReview
                         else if (accessStatus == "DISCONNECTED_OR_INCOMPLETE")
                         {
                             levelsWithDisconnectedAccess++;
-                            string unreachable = string.Join(", ", ReadStringArray(access, "unreachable_space_ids"));
+                            JsonElement unreachableIds = access.TryGetProperty("unreachable_space_ids", out JsonElement idsNode) &&
+                                idsNode.ValueKind == JsonValueKind.Array ? idsNode : default;
+                            string unreachable = unreachableIds.ValueKind == JsonValueKind.Array
+                                ? string.Join(", ", unreachableIds.EnumerateArray().Select(item => item.GetString() ?? string.Empty))
+                                : string.Empty;
                             Add("LEVEL_ROOM_ACCESS_NETWORK_DISCONNECTED", "circulation_access", "review", "level",
                                 levelId, "Some rooms are not connected to the declared circulation origin",
                                 $"Level '{levelId}' origin '{originId}' cannot reach: {unreachable}. The graph considers only explicit doors and open_connections.",
