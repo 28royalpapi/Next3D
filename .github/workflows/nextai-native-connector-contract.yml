@@ -896,6 +896,24 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $v2ClearanceShortfallCall
 
+          # Move the sofa outside the parent room boundary. This must fail
+          # geometry validation and must never reach the workspace publisher.
+          $v2OutsideRoomModel = $v2SmokeModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $outsideRoomSpace = @($v2OutsideRoomModel.buildings[0].levels[0].spaces |
+            Where-Object { $_.id -eq "space-living" })[0]
+          $outsideRoomSofa = @($outsideRoomSpace.furniture_and_fixtures |
+            Where-Object { $_.id -eq "sofa-main" })[0]
+          $outsideRoomSofa.geometry.components[0].outer_ring.points[0][1] = 7600
+          $outsideRoomSofa.geometry.components[0].outer_ring.points[1][1] = 7600
+          $outsideRoomSofa.geometry.components[0].outer_ring.points[2][1] = 8500
+          $outsideRoomSofa.geometry.components[0].outer_ring.points[3][1] = 8500
+          $v2OutsideRoomJson = ConvertTo-Json -InputObject $v2OutsideRoomModel -Depth 80 -Compress
+          $v2OutsideRoomCall = @{
+            jsonrpc = "2.0"; id = 58; method = "tools/call"
+            params = @{ name = "nextai.validate_architectural_building_model_v2"; arguments = @{ building_model_json = $v2OutsideRoomJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2OutsideRoomCall
+
           # Exercise the same MCP validator with a four-segment rational NURBS
           # boundary (a circular gallery); this proves the runtime curve path.
           $v2NurbsModelJson = Get-Content -Raw -LiteralPath "tests/fixtures/architectural-building-model-v2-nurbs-smoke.json"
@@ -1089,7 +1107,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 57) { throw "MCP stdio returned $($responses.Count) responses; expected 57 (notification has no response)." }
+          if ($responses.Count -ne 58) { throw "MCP stdio returned $($responses.Count) responses; expected 58 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1188,7 +1206,18 @@ jobs:
             throw ("Profile-driven furniture clearance warning was not produced as expected: " +
               ($clearanceValidation | ConvertTo-Json -Depth 50 -Compress))
           }
+          $outsideRoomResponse = $responses | Where-Object { $_.id -eq 58 } | Select-Object -First 1
+          $outsideRoomValidation = $outsideRoomResponse.result.structuredContent
+          if ($null -eq $outsideRoomResponse -or
+              $outsideRoomResponse.result.isError -eq $true -or
+              $outsideRoomValidation.validation_status -ne "FAIL" -or
+              @($outsideRoomValidation.errors | Where-Object { $_ -like "*extends outside parent space 'space-living'*" }).Count -ne 1 -or
+              $outsideRoomValidation.mutation_permitted -ne $false) {
+            throw ("Room-boundary containment did not reject an outside furniture footprint: " +
+              ($outsideRoomValidation | ConvertTo-Json -Depth 50 -Compress))
+          }
           Write-Host "NEXT3D_PROFILE_DRIVEN_FURNITURE_CLEARANCE_WARNING=PASS"
+          Write-Host "NEXT3D_FURNITURE_ROOM_BOUNDARY_REJECTION=PASS"
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NET_AREA_M2=$($livingArea[0].area_m2)"
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_UNRESOLVED_ITEMS=$($unresolved.Count)"
           $nurbsResponse = $responses | Where-Object { $_.id -eq 41 } | Select-Object -First 1
