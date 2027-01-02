@@ -173,6 +173,19 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("TryClipGridAxisToBounds", viewport)
         self.assertIn("ClipAxis(", viewport)
 
+    def test_internal_wpf_viewport_uses_opening_metadata_for_door_and_window_symbols(self):
+        viewport_path = ROOT / "apps" / "NextAI.Desktop" / "ArchitecturalWorkspaceViewportRenderer.cs"
+        viewport = viewport_path.read_text(encoding="utf-8")
+        for field in ("ClearWidth", "LeafCount", "Swing", "Handing", "OperableType",
+                      "OpeningState", "DimensionStatus"):
+            self.assertIn(field, viewport)
+        self.assertIn("wallCut", viewport)
+        self.assertIn("frameOffset", viewport)
+        self.assertIn('opening.Kind == "window"', viewport)
+        self.assertIn('opening.Kind == "door"', viewport)
+        self.assertIn("absolute swing side not projected without an explicit room-side reference", viewport)
+        self.assertIn("AddPlanLine(", viewport)
+
     def test_internal_wpf_viewport_selection_is_semantic_and_revision_bound(self):
         viewport_path = ROOT / "apps" / "NextAI.Desktop" / "ArchitecturalWorkspaceViewportRenderer.cs"
         viewport = viewport_path.read_text(encoding="utf-8")
