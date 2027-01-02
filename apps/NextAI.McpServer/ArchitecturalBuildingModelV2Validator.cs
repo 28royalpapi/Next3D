@@ -710,6 +710,26 @@ internal static class ArchitecturalBuildingModelV2Validator
         return result;
     }
 
+    // Shared geometry sampling for internal workspace renderers. These methods use the
+    // same adaptive curve logic and tolerance as the canonical v2 validator.
+    public static double[][] FlattenRingForWorkspaceView(JsonElement ring, double toleranceMm)
+    {
+        Require(double.IsFinite(toleranceMm) && toleranceMm > 0,
+            "Workspace view curve tolerance must be a positive finite value.");
+        return FlattenRing(ring, toleranceMm, "workspace_view.ring")
+            .Select(point => new[] { point.X, point.Y }).ToArray();
+    }
+
+    public static double[][] FlattenPathForWorkspaceView(JsonElement segments, double toleranceMm)
+    {
+        Require(double.IsFinite(toleranceMm) && toleranceMm > 0,
+            "Workspace view curve tolerance must be a positive finite value.");
+        Require(segments.ValueKind == JsonValueKind.Array,
+            "Workspace view path segments must be an array.");
+        return FlattenSegmentSequence(segments, toleranceMm, "workspace_view.path")
+            .Select(point => new[] { point.X, point.Y }).ToArray();
+    }
+
     private static List<P2> FlattenRing(JsonElement ring, double tolerance, string label)
     {
         string kind = GetString(ring, "kind");
