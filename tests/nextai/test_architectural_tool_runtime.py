@@ -408,6 +408,31 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("non-compensatory gates", self.program)
         self.assertIn("tools/list", self.program)
 
+    def test_architectural_quality_review_is_registered_once_and_remains_non_compensatory(self):
+        self.assertEqual(
+            self.program.count('name = "nextai.review_architectural_design_quality"'),
+            1,
+            "The preliminary architectural quality tool must be registered exactly once.",
+        )
+        self.assertIn(
+            '"nextai.review_architectural_design_quality" => ArchitecturalDesignQualityReview.Review(',
+            self.program,
+        )
+        review_path = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalDesignQualityReview.cs"
+        review = review_path.read_text(encoding="utf-8")
+        self.assertIn("GEOMETRY_SEMANTIC_GATE_FAILED", review)
+        self.assertIn("PROJECT_DESIGN_BASIS_INCOMPLETE", review)
+        self.assertIn("SPACE_AREA_OUTSIDE_GUIDELINE", review)
+        self.assertIn("DAYLIGHT_OPENING_NOT_MODELLED", review)
+        self.assertIn("DOOR_SWING_ENVELOPE_MISSING", review)
+        self.assertIn("WALL_ASSEMBLY_NOT_DEFINED", review)
+        self.assertIn("score = (double?)null", review)
+        self.assertIn('code_compliance_status = "NOT_ASSESSED"', review)
+        self.assertIn('fire_life_safety_status = "NOT_ASSESSED"', review)
+        self.assertIn('accessibility_status = "NOT_ASSESSED"', review)
+        self.assertIn('structural_adequacy_status = "NOT_IN_SCOPE"', review)
+        self.assertIn("mutation_permitted = false", review)
+
     def test_connected_host_dispatchers_define_the_current_source_inventory(self):
         autocad = registered_ids(AUTOCAD, r'DescribeTool\("([^"]+)"')
         revit = registered_ids(REVIT, r'DescribeTool\("([^"]+)"')
