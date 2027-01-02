@@ -91,6 +91,7 @@ internal static class ArchitecturalSpaceProgramCatalog
             "The room programme must contain 1–500 explicitly identified spaces.");
 
         using JsonDocument catalogue = Load();
+        JsonElement relationshipRoles = catalogue.RootElement.GetProperty("relationship_roles");
         var profileById = catalogue.RootElement.GetProperty("profiles").EnumerateArray()
             .ToDictionary(item => item.GetProperty("profile_id").GetString()!, item => item.Clone(),
                 StringComparer.Ordinal);
@@ -215,14 +216,6 @@ internal static class ArchitecturalSpaceProgramCatalog
             }
 
             string? servedBedroom = OptionalText(room, "ensuite_for_room_id");
-            if (profileId == "ensuite_bathroom")
-            {
-                if (string.IsNullOrWhiteSpace(servedBedroom))
-                    unresolved.Add(id + ": an en-suite must identify the exact bedroom it serves.");
-                else if (!rooms.EnumerateArray().Any(candidate =>
-                    string.Equals(OptionalText(candidate, "id"), servedBedroom, StringComparison.Ordinal)))
-                    unresolved.Add(id + ": served bedroom '" + servedBedroom + "' is not present in this room programme.");
-            }
             if (profileId == "external_access_bathroom" &&
                 (!room.TryGetProperty("external_access_confirmed", out JsonElement external) ||
                  external.ValueKind != JsonValueKind.True))
@@ -308,9 +301,73 @@ internal static class ArchitecturalSpaceProgramCatalog
                 foreach (JsonElement requiredProfile in must.EnumerateArray())
                 {
                     string requiredId = requiredProfile.GetString() ?? string.Empty;
-                    bool present = profileIdByRoom.Values.Any(value => value == requiredId);
-                    if (!present)
-                        unresolved.Add(id + ": profile '" + profileId + "' requires a related '" + requiredId + "' space in the programme.");
+                    if (relationshipRoles.TryGetProperty(requiredId, out JsonElement roleDefinition))
+                    {
+                        string referenceProperty = RequiredText(roleDefinition, "source_reference_property");
+                        string? targetRoomId = OptionalText(room, referenceProperty);
+                        if (string.IsNullOrWhiteSpace(targetRoomId))
+                        {
+                            unresolved.Add(id + ": profile '" + profileId + "' requires relationship role '" +
+                                requiredId + "' through room field '" + referenceProperty + "'.");
+                            relationshipChecks.Add(new
+                            {
+                                relationship_role = requiredId,
+                                from_space_id = id,
+                                to_space_id = (string?)null,
+                                status = "MISSING_REQUIRED_RELATIONSHIP"
+                            });
+                            continue;
+                        }
+
+                        if (!profileIdByRoom.TryGetValue(targetRoomId, out string? targetProfileId))
+                        {
+                            unresolved.Add(id + ": relationship role '" + requiredId +
+                                "' references missing space '" + targetRoomId + "'.");
+                            relationshipChecks.Add(new
+                            {
+                                relationship_role = requiredId,
+                                from_space_id = id,
+                                to_space_id = targetRoomId,
+                                status = "UNRESOLVED_TARGET"
+                            });
+                            continue;
+                        }
+
+                        bool compatibleTarget = roleDefinition.GetProperty("allowed_target_profile_ids")
+                            .EnumerateArray()
+                            .Any(item => string.Equals(item.GetString(), targetProfileId, StringComparison.Ordinal));
+                        if (!compatibleTarget)
+                        {
+                            unresolved.Add(id + ": relationship role '" + requiredId + "' points to space '" +
+                                targetRoomId + "' with incompatible profile '" + (targetProfileId ?? "custom") + "'.");
+                            relationshipChecks.Add(new
+                            {
+                                relationship_role = requiredId,
+                                from_space_id = id,
+                                to_space_id = targetRoomId,
+                                target_profile_id = targetProfileId,
+                                status = "INCOMPATIBLE_TARGET_PROFILE"
+                            });
+                            continue;
+                        }
+
+                        relationshipChecks.Add(new
+                        {
+                            relationship_role = requiredId,
+                            relationship_type = Text(roleDefinition, "relationship_type"),
+                            from_space_id = id,
+                            to_space_id = targetRoomId,
+                            target_profile_id = targetProfileId,
+                            status = "REQUIRED_RELATIONSHIP_RESOLVED",
+                            geometry_and_access_must_still_be_validated = true
+                        });
+                    }
+                    else
+                    {
+                        bool present = profileIdByRoom.Values.Any(value => value == requiredId);
+                        if (!present)
+                            unresolved.Add(id + ": profile '" + profileId + "' requires a related '" + requiredId + "' space in the programme.");
+                    }
                 }
             }
             if (relationships.TryGetProperty("separate_from", out JsonElement separate) && separate.ValueKind == JsonValueKind.Array)
