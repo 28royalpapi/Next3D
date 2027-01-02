@@ -216,6 +216,59 @@ internal static class ArchitecturalWorkspaceEditService
                 AddChange(changes, index, kind, buildingId, levelId, objectId, "station_mm", before, after);
                 return;
             }
+            case "set_door_swing_clearance_geometry":
+            {
+                objectId = RequiredText(operation, "object_id");
+                key = $"{buildingId}/{levelId}/opening/{objectId}/{kind}";
+                EnsureUniqueOperation(seenOperations, key);
+                JsonObject opening = FindById(RequiredArray(level, "openings"), objectId, "opening");
+                Require(string.Equals(opening["kind"]?.GetValue<string>(), "door", StringComparison.Ordinal),
+                    $"Opening '{objectId}' is not a door and cannot receive a door swing envelope.");
+                string swingSpaceId = RequiredText(operation, "swing_space_id");
+                string geometryStatus = RequiredText(operation, "swing_geometry_status");
+                Require(geometryStatus is "confirmed" or "proposed" or "assumed" or "unknown",
+                    "swing_geometry_status must be confirmed, proposed, assumed or unknown.");
+                JsonNode geometry = operation.GetProperty("swing_clearance_geometry").ValueKind == JsonValueKind.Object
+                    ? JsonNode.Parse(operation.GetProperty("swing_clearance_geometry").GetRawText())!
+                    : throw new InvalidDataException("swing_clearance_geometry must be a JSON object.");
+                before = Sha256(opening["swing_clearance_geometry"]?.ToJsonString() ?? string.Empty);
+                after = Sha256(geometry.ToJsonString());
+                string priorSpace = opening["swing_space_id"]?.GetValue<string>() ?? "not_set";
+                string priorStatus = opening["swing_geometry_status"]?.GetValue<string>() ?? "not_set";
+                opening["swing_space_id"] = JsonValue.Create(swingSpaceId);
+                opening["swing_clearance_geometry"] = geometry;
+                opening["swing_geometry_status"] = JsonValue.Create(geometryStatus);
+                AddChange(changes, index, kind, buildingId, levelId, objectId,
+                    "swing_clearance_geometry_sha256", before, after);
+                AddChange(changes, index, kind, buildingId, levelId, objectId,
+                    "swing_space_id", priorSpace, swingSpaceId);
+                AddChange(changes, index, kind, buildingId, levelId, objectId,
+                    "swing_geometry_status", priorStatus, geometryStatus);
+                return;
+            }
+            case "clear_door_swing_clearance_geometry":
+            {
+                objectId = RequiredText(operation, "object_id");
+                key = $"{buildingId}/{levelId}/opening/{objectId}/{kind}";
+                EnsureUniqueOperation(seenOperations, key);
+                JsonObject opening = FindById(RequiredArray(level, "openings"), objectId, "opening");
+                Require(string.Equals(opening["kind"]?.GetValue<string>(), "door", StringComparison.Ordinal),
+                    $"Opening '{objectId}' is not a door and has no door swing envelope to clear.");
+                before = Sha256(opening["swing_clearance_geometry"]?.ToJsonString() ?? string.Empty);
+                after = "not_set";
+                string priorSpace = opening["swing_space_id"]?.GetValue<string>() ?? "not_set";
+                string priorStatus = opening["swing_geometry_status"]?.GetValue<string>() ?? "not_set";
+                opening.Remove("swing_space_id");
+                opening.Remove("swing_clearance_geometry");
+                opening.Remove("swing_geometry_status");
+                AddChange(changes, index, kind, buildingId, levelId, objectId,
+                    "swing_clearance_geometry_sha256", before, after);
+                AddChange(changes, index, kind, buildingId, levelId, objectId,
+                    "swing_space_id", priorSpace, "not_set");
+                AddChange(changes, index, kind, buildingId, levelId, objectId,
+                    "swing_geometry_status", priorStatus, "not_set");
+                return;
+            }
             case "resize_opening":
             {
                 objectId = RequiredText(operation, "object_id");
