@@ -134,7 +134,7 @@ internal static class Program
                     "For every architectural task, retrieve nextai.get_architectural_governance, the applicable nextai.get_architectural_rulebook modules, nextai.get_building_typology, and the relevant nextai.get_architectural_space_profile or nextai.get_architectural_space_profiles. Resolve the room/space programme with nextai.resolve_architectural_space_program before geometric synthesis. Preserve each room's function, target square metres, soft area band, furniture/fixtures, clearances, privacy, adjacencies, openings and service requirements. Explicit user/project areas override draft room-profile recommendations. Any draft suggested area or external-access assumption must remain proposed until confirmed. " +
                     "Retrieve relevant component profiles using nextai.get_architectural_component_profile or nextai.get_architectural_component_profiles. Resolve wall assemblies, doors/windows, stair forms, floor build-ups, roof forms, facade systems and ceilings into typed Next3D semantic objects with explicit geometry, layer/build-up, dependency and quality-check data. Component profiles are draft non-statutory guidance; project specifications and verified rulebook values take precedence. Never invent fire ratings, acoustic ratings, stair code limits, structural sizing or tested product performance. " +
                     "Follow mandatory architectural rules as non-compensatory gates. Keep unknowns unresolved and ask focused questions. Build one host-independent semantic building model with exact millimetre geometry. Use nextai.architectural_building_model_v2_contract for polygonal, curved, multi-building or complex geometry, then call nextai.validate_architectural_building_model_v2. Repair every geometry/semantic FAIL before publishing. A geometry PASS is not code, life-safety or architectural-quality approval; those remain separate rulebook and professional-review gates. " +
-                    "Publish validated candidates to nextai.publish_architectural_workspace_model_v2 and inspect them through nextai.get_architectural_workspace_project. Then retrieve a per-level 2D vector review drawing through nextai.get_architectural_workspace_plan_view and verify that rendered rooms, walls and openings agree with the saved semantic geometry. This writes a reviewable revision into the Next3D workspace only. Do not call nextai.native_capability_catalog, nextai.list_native_tools, nextai.request_building_model, nextai.request_floor_plan or native host action tools to construct architecture. Export to CAD/BIM formats is a later, separately verified exchange stage. " +
+                    "Publish validated candidates to nextai.publish_architectural_workspace_model_v2 and inspect them through nextai.get_architectural_workspace_project. Then retrieve a per-level 2D vector review drawing through nextai.get_architectural_workspace_plan_view and verify that rendered rooms, walls and openings agree with the saved semantic geometry. This writes a reviewable revision into the Next3D workspace only. For user-requested changes to a saved project, first call nextai.preview_architectural_workspace_edit with the current revision and model hash, show the exact before/after changes and validation outcome, and ask for explicit user approval. Never call nextai.apply_architectural_workspace_edit until the user has approved that exact preview and approval phrase; the apply tool rechecks the base revision/hash under the project lock. Do not call nextai.native_capability_catalog, nextai.list_native_tools, nextai.request_building_model, nextai.request_floor_plan or native host action tools to construct architecture. Export to CAD/BIM formats is a later, separately verified exchange stage. " +
                     "This active workstream is architecture only. Do not initiate structural design/calculation/reinforcement workflows or structural tools until the user explicitly opens the structural phase after architectural acceptance. No Kaggle/model training is required for this architecture execution path. " +
                     "For hand-drawn reconstruction: call nextai.select_sketch_image, then nextai.get_active_sketch_image to share the actual selected PNG/JPEG as an MCP image block; analyse the image visually, preserve unknowns instead of guessing, and return nextai.sketch-observation.v1 vector strokes with the source path/hash and user-confirmed calibration. " +
                     "Inspect Next3D's own internal 2D/3D workspace views and compare them with the canonical semantic model, actual dimensions and revision validation. Do not rely on a connected external application's viewport to judge the canonical project. " +
@@ -481,6 +481,44 @@ internal static class Program
                     additionalProperties = false
                 },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.preview_architectural_workspace_edit",
+                title = "Preview a revision-bound architectural workspace edit",
+                description =
+                    "Prepare, but do not save, a typed edit batch against the current Next3D project revision and model hash. Supported operations are rename_space, replace_space_geometry, move_opening, resize_opening, set_wall_thickness and move_grid_axis. The proposed model must pass the canonical v2 geometry/semantic validator. Returns a change summary, before/after hashes and an exact approval phrase. Preview expires after 15 minutes or an MCP server restart. This does not assess code compliance or structural adequacy.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        request_json = new { type = "string", minLength = 2, maxLength = 2097152 }
+                    },
+                    required = new[] { "request_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = false, openWorldHint = false }
+            },
+            new
+            {
+                name = "nextai.apply_architectural_workspace_edit",
+                title = "Apply an explicitly approved Next3D architectural edit",
+                description =
+                    "Create a new Next3D workspace revision from a previously validated edit preview. Requires the exact project ID, preview ID and approval phrase returned by preview_architectural_workspace_edit. The edit is rejected if the preview expires, the MCP server restarts, or the current revision/model hash differs from the preview base. Never call this tool unless the user has explicitly approved that exact preview.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        project_id = new { type = "string", minLength = 1, maxLength = 80 },
+                        preview_id = new { type = "string", minLength = 32, maxLength = 32 },
+                        approval_phrase = new { type = "string", minLength = 37, maxLength = 37 }
+                    },
+                    required = new[] { "project_id", "preview_id", "approval_phrase" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = false }
             },
             new
             {
@@ -1157,6 +1195,12 @@ internal static class Program
                 GetRequiredString(arguments, "building_id"),
                 GetRequiredString(arguments, "level_id"),
                 GetInt(arguments, "revision", 0)),
+            "nextai.preview_architectural_workspace_edit" => ArchitecturalWorkspaceEditService.Preview(
+                GetRequiredString(arguments, "request_json")),
+            "nextai.apply_architectural_workspace_edit" => ArchitecturalWorkspaceEditService.Apply(
+                GetRequiredString(arguments, "project_id"),
+                GetRequiredString(arguments, "preview_id"),
+                GetRequiredString(arguments, "approval_phrase")),
             "nextai.list_architectural_workspace_projects" => ArchitecturalWorkspaceProjectStore.ListProjects(),
             "nextai.get_architectural_component_profiles" => ArchitecturalComponentProfileCatalog.GetProfilesByType(
                 GetString(arguments, "component_type")),
