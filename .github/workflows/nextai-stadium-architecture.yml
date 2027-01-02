@@ -8,6 +8,7 @@ on:
     paths:
       - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
       - "apps/NextAI.McpServer/StadiumOvalBowlPlanner.cs"
+      - "apps/NextAI.McpServer/ArchitecturalDesignLanguageCatalog.cs"
       - "apps/NextAI.McpServer/SportsVenueSpaceProgramCatalog.cs"
       - "apps/NextAI.McpServer/NextAI.McpServer.csproj"
       - "apps/NextAI.McpServer/Program.cs"
@@ -16,6 +17,9 @@ on:
       - "tests/nextai/test_sports_venue_space_programme.py"
       - "schemas/nextai-stadium-architecture-request.v1.schema.json"
       - "schemas/nextai-stadium-oval-bowl-request.v1.schema.json"
+      - "schemas/nextai-architectural-design-language-catalogue.v1.schema.json"
+      - "architecture/design-languages/catalogue.v1.json"
+      - "tests/nextai/test_architectural_design_language_catalogue.py"
       - "tests/nextai/test_stadium_architecture_contract.py"
       - "tests/nextai/test_stadium_oval_bowl_contract.py"
       - "tests/nextai/fixtures/stadium_oval_bowl_request.v1.json"
@@ -25,6 +29,7 @@ on:
     paths:
       - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
       - "apps/NextAI.McpServer/StadiumOvalBowlPlanner.cs"
+      - "apps/NextAI.McpServer/ArchitecturalDesignLanguageCatalog.cs"
       - "apps/NextAI.McpServer/SportsVenueSpaceProgramCatalog.cs"
       - "apps/NextAI.McpServer/NextAI.McpServer.csproj"
       - "apps/NextAI.McpServer/Program.cs"
@@ -32,6 +37,9 @@ on:
       - "schemas/nextai-sports-venue-space-programme.v1.schema.json"
       - "schemas/nextai-stadium-architecture-request.v1.schema.json"
       - "schemas/nextai-stadium-oval-bowl-request.v1.schema.json"
+      - "schemas/nextai-architectural-design-language-catalogue.v1.schema.json"
+      - "architecture/design-languages/catalogue.v1.json"
+      - "tests/nextai/test_architectural_design_language_catalogue.py"
       - "tests/nextai/test_sports_venue_space_programme.py"
       - "tests/nextai/test_stadium_architecture_contract.py"
       - "tests/nextai/test_stadium_oval_bowl_contract.py"
@@ -58,9 +66,12 @@ jobs:
         run: |
           python -m unittest discover -s tests/nextai -p 'test_stadium_architecture_contract.py' -v
           python -m unittest discover -s tests/nextai -p 'test_stadium_oval_bowl_contract.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_architectural_design_language_catalogue.py' -v
           python -m unittest discover -s tests/nextai -p 'test_sports_venue_space_programme.py' -v
           python -m json.tool schemas/nextai-stadium-architecture-request.v1.schema.json > $null
           python -m json.tool schemas/nextai-stadium-oval-bowl-request.v1.schema.json > $null
+          python -m json.tool schemas/nextai-architectural-design-language-catalogue.v1.schema.json > $null
+          python -m json.tool architecture/design-languages/catalogue.v1.json > $null
           python -m json.tool tests/nextai/fixtures/stadium_oval_bowl_request.v1.json > $null
           python -m json.tool schemas/nextai-sports-venue-space-programme.v1.schema.json > $null
           python -m json.tool architecture/sports-venues/space-programme.v1.json > $null
@@ -107,15 +118,18 @@ jobs:
               params = @{ name = "nextai.plan_stadium_architecture"; arguments = @{ request_json = $unsupportedJson } }
             } | ConvertTo-Json -Depth 20 -Compress),
             (@{ jsonrpc = "2.0"; id = 7; method = "tools/call"; params = @{ name = "nextai.get_sports_venue_space_programme"; arguments = @{} } } | ConvertTo-Json -Depth 20 -Compress),
-            (@{ jsonrpc = "2.0"; id = 8; method = "tools/call"; params = @{ name = "nextai.get_sports_venue_space_profile"; arguments = @{ profile_id = "spectator_vomitory" } } } | ConvertTo-Json -Depth 20 -Compress)
+            (@{ jsonrpc = "2.0"; id = 8; method = "tools/call"; params = @{ name = "nextai.get_sports_venue_space_profile"; arguments = @{ profile_id = "spectator_vomitory" } } } | ConvertTo-Json -Depth 20 -Compress),
+            (@{ jsonrpc = "2.0"; id = 9; method = "tools/call"; params = @{ name = "nextai.get_architectural_design_language_catalogue"; arguments = @{} } } | ConvertTo-Json -Depth 20 -Compress),
+            (@{ jsonrpc = "2.0"; id = 10; method = "tools/call"; params = @{ name = "nextai.get_architectural_design_language_profile"; arguments = @{ design_language_id = "hausa_compound_tradition" } } } | ConvertTo-Json -Depth 20 -Compress)
           )
           $raw = @($messages | dotnet $server)
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP runtime exited with code $LASTEXITCODE." }
           $responses = @($raw | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 8 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or
+          if ($responses.Count -ne 10 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or
               $responses[2].id -ne 3 -or $responses[3].id -ne 4 -or
               $responses[4].id -ne 5 -or $responses[5].id -ne 6 -or
-              $responses[6].id -ne 7 -or $responses[7].id -ne 8) {
+              $responses[6].id -ne 7 -or $responses[7].id -ne 8 -or
+              $responses[8].id -ne 9 -or $responses[9].id -ne 10) {
             throw "NextAI stadium MCP smoke did not return all expected JSON-RPC responses."
           }
           $tool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.plan_stadium_architecture" })
@@ -140,6 +154,28 @@ jobs:
               $profile.profile.statutory -ne $false -or
               $profile.profile.access_class -ne "controlled_public") {
             throw ("The spectator vomitory profile failed its runtime contract: " + ($profile | ConvertTo-Json -Depth 25 -Compress))
+          }
+          $languageTool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.get_architectural_design_language_catalogue" })
+          $languageProfileTool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.get_architectural_design_language_profile" })
+          if ($languageTool.Count -ne 1 -or $languageProfileTool.Count -ne 1) {
+            throw "The architectural design-language catalogue tools are not registered in local MCP tool discovery."
+          }
+          $languageCatalogue = $responses[8].result.structuredContent
+          if ($responses[8].result.isError -eq $true -or
+              $languageCatalogue.profile_count -ne 12 -or
+              $languageCatalogue.catalogue.catalogue_status -ne "source_backed_starter_lexicon_open_world_not_exhaustive" -or
+              $languageCatalogue.catalogue.profiles.Count -ne 12 -or
+              $languageCatalogue.location_policy -notmatch "A country is not an architectural style") {
+            throw ("The design-language catalogue failed its runtime contract: " + ($languageCatalogue | ConvertTo-Json -Depth 35 -Compress))
+          }
+          $languageProfile = $responses[9].result.structuredContent
+          if ($responses[9].result.isError -eq $true -or
+              $languageProfile.status -ne "PROFILE_FOUND" -or
+              $languageProfile.profile.design_language_id -ne "hausa_compound_tradition" -or
+              $languageProfile.profile_status -ne "reference_lexicon_only_not_validated_design_or_code_rule" -or
+              $languageProfile.source_count -ne 2 -or
+              $languageProfile.profile.contextual_cautions -notmatch "Do not apply Hausa forms to every Nigerian project") {
+            throw ("The Hausa profile failed its runtime contract: " + ($languageProfile | ConvertTo-Json -Depth 35 -Compress))
           }
           $result = $responses[2].result.structuredContent
           if ($responses[2].result.isError -eq $true) {
@@ -192,6 +228,8 @@ jobs:
             throw ("Unsupported stadium bowl form was not rejected: " + ($unsupported | ConvertTo-Json -Depth 25 -Compress))
           }
           Write-Host "NEXTAI_STADIUM_MCP_TOOL_DISCOVERY=PASS"
+          Write-Host "NEXTAI_ARCHITECTURAL_DESIGN_LANGUAGE_12_PROFILE_CATALOGUE=PASS"
+          Write-Host "NEXTAI_ARCHITECTURAL_DESIGN_LANGUAGE_PROFILE_RETRIEVAL=PASS"
           Write-Host "NEXTAI_SPORTS_VENUE_28_PROFILE_PROGRAMME=PASS"
           Write-Host "NEXTAI_SPORTS_VENUE_PROFILE_LOOKUP=PASS"
           Write-Host "NEXTAI_STADIUM_SEATING_ROW_GEOMETRY=PASS"
