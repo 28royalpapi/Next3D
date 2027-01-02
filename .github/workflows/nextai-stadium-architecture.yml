@@ -46,7 +46,17 @@ jobs:
       - name: Exercise stadium seating generation through the actual MCP runtime
         shell: pwsh
         run: |
-          $requestJson = Get-Content -Raw -Path "tests/nextai/fixtures/stadium_architecture_four_stand_request.v1.json"
+          $request = Get-Content -Raw -Path "tests/nextai/fixtures/stadium_architecture_four_stand_request.v1.json" | ConvertFrom-Json -AsHashtable
+          $requestJson = ConvertTo-Json -InputObject $request -Depth 60 -Compress
+          $shortfallRequest = $request | ConvertTo-Json -Depth 60 | ConvertFrom-Json -AsHashtable
+          $shortfallRequest.target_spectator_capacity = 12000
+          $shortfallJson = ConvertTo-Json -InputObject $shortfallRequest -Depth 60 -Compress
+          $siteBlockedRequest = $request | ConvertTo-Json -Depth 60 | ConvertFrom-Json -AsHashtable
+          $siteBlockedRequest.site.boundary_mm = @(@(-60000,-45000),@(60000,-45000),@(60000,45000),@(-60000,45000))
+          $siteBlockedJson = ConvertTo-Json -InputObject $siteBlockedRequest -Depth 60 -Compress
+          $unsupportedRequest = $request | ConvertTo-Json -Depth 60 | ConvertFrom-Json -AsHashtable
+          $unsupportedRequest.stand_layout = "horseshoe_bowl"
+          $unsupportedJson = ConvertTo-Json -InputObject $unsupportedRequest -Depth 60 -Compress
           $server = "apps/NextAI.McpServer/bin/Release/net10.0-windows/NextAI.McpServer.dll"
           if (-not (Test-Path $server)) { throw "The local NextAI MCP server build output is missing." }
           $messages = @(
@@ -54,16 +64,31 @@ jobs:
               jsonrpc = "2.0"; id = 1; method = "initialize"
               params = @{ protocolVersion = "2025-11-25"; capabilities = @{}; clientInfo = @{ name = "nextai-stadium-architecture-ci"; version = "1.0" } }
             } | ConvertTo-Json -Depth 20 -Compress),
+            (@{ jsonrpc = "2.0"; method = "notifications/initialized" } | ConvertTo-Json -Depth 20 -Compress),
             (@{ jsonrpc = "2.0"; id = 2; method = "tools/list"; params = @{} } | ConvertTo-Json -Depth 20 -Compress),
             (@{
               jsonrpc = "2.0"; id = 3; method = "tools/call"
               params = @{ name = "nextai.plan_stadium_architecture"; arguments = @{ request_json = $requestJson } }
+            } | ConvertTo-Json -Depth 20 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 4; method = "tools/call"
+              params = @{ name = "nextai.plan_stadium_architecture"; arguments = @{ request_json = $shortfallJson } }
+            } | ConvertTo-Json -Depth 20 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 5; method = "tools/call"
+              params = @{ name = "nextai.plan_stadium_architecture"; arguments = @{ request_json = $siteBlockedJson } }
+            } | ConvertTo-Json -Depth 20 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 6; method = "tools/call"
+              params = @{ name = "nextai.plan_stadium_architecture"; arguments = @{ request_json = $unsupportedJson } }
             } | ConvertTo-Json -Depth 20 -Compress)
           )
           $raw = @($messages | dotnet $server)
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP runtime exited with code $LASTEXITCODE." }
           $responses = @($raw | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 3 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or $responses[2].id -ne 3) {
+          if ($responses.Count -ne 6 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or
+              $responses[2].id -ne 3 -or $responses[3].id -ne 4 -or
+              $responses[4].id -ne 5 -or $responses[5].id -ne 6) {
             throw "NextAI stadium MCP smoke did not return all expected JSON-RPC responses."
           }
           $tool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.plan_stadium_architecture" })
@@ -94,9 +119,37 @@ jobs:
               $standCapacity["east"] -ne 2100 -or $standCapacity["west"] -ne 2100) {
             throw ("Per-stand seating arithmetic is inconsistent: " + ($standCapacity | ConvertTo-Json -Compress))
           }
+          if ($result.site_envelope.stand_and_pitch_geometry_interiors_do_not_overlap -ne $true -or
+              $result.site_envelope.overlapping_geometry_pairs.Count -ne 0) {
+            throw ("Baseline seating and pitch geometry contains an overlap: " + ($result.site_envelope | ConvertTo-Json -Depth 20 -Compress))
+          }
+          $shortfall = $responses[3].result.structuredContent
+          if ($responses[3].result.isError -eq $true -or
+              $shortfall.status -ne "CANDIDATE_REQUIRES_CAPACITY_REDESIGN" -or
+              $shortfall.capacity.capacity_shortfall -ne 1200 -or
+              $shortfall.mutation_permitted -ne $false) {
+            throw ("Insufficient seating capacity did not fail closed: " + ($shortfall | ConvertTo-Json -Depth 25 -Compress))
+          }
+          $siteBlocked = $responses[4].result.structuredContent
+          if ($responses[4].result.isError -eq $true -or
+              $siteBlocked.status -ne "CANDIDATE_BLOCKED_BY_SITE_ENVELOPE" -or
+              $siteBlocked.site_envelope.pitch_inside_site -ne $true -or
+              $siteBlocked.site_envelope.all_seating_rows_and_concourses_inside_site -ne $false -or
+              $siteBlocked.site_envelope.out_of_site_geometry_ids.Count -eq 0) {
+            throw ("Out-of-site stadium seating was not blocked: " + ($siteBlocked | ConvertTo-Json -Depth 25 -Compress))
+          }
+          $unsupported = $responses[5].result.structuredContent
+          if ($responses[5].result.isError -ne $true -or
+              $unsupported.message -notmatch "only supports four_independent_stands") {
+            throw ("Unsupported stadium bowl form was not rejected: " + ($unsupported | ConvertTo-Json -Depth 25 -Compress))
+          }
           Write-Host "NEXTAI_STADIUM_MCP_TOOL_DISCOVERY=PASS"
           Write-Host "NEXTAI_STADIUM_SEATING_ROW_GEOMETRY=PASS"
           Write-Host "NEXTAI_STADIUM_PARAMETRIC_SEAT_ARRAYS=PASS"
           Write-Host "NEXTAI_STADIUM_CAPACITY_ARITHMETIC=PASS"
           Write-Host "NEXTAI_STADIUM_SITE_ENVELOPE=PASS"
+          Write-Host "NEXTAI_STADIUM_OVERLAPPING_GEOMETRY_FAIL_CLOSED=PASS"
+          Write-Host "NEXTAI_STADIUM_CAPACITY_SHORTFALL_FAIL_CLOSED=PASS"
+          Write-Host "NEXTAI_STADIUM_OUT_OF_SITE_FAIL_CLOSED=PASS"
+          Write-Host "NEXTAI_STADIUM_UNSUPPORTED_BOWL_FORM_REJECTED=PASS"
           Write-Host "NEXTAI_STADIUM_REVIEW_ONLY_AND_NO_STRUCTURAL_DESIGN=PASS"
