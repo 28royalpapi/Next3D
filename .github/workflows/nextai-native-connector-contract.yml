@@ -994,6 +994,33 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $invalidEnsuiteCall
 
+          $workspacePlanViewCall = @{
+            jsonrpc = "2.0"; id = 52; method = "tools/call"
+            params = @{
+              name = "nextai.get_architectural_workspace_plan_view"
+              arguments = @{ project_id = "runtime-smoke-project"; building_id = "runtime-smoke-building"; level_id = "ground" }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $workspacePlanViewCall
+
+          # Publish and render the curved NURBS gallery as a real Next3D view.
+          $workspaceNurbsPublishCall = @{
+            jsonrpc = "2.0"; id = 53; method = "tools/call"
+            params = @{
+              name = "nextai.publish_architectural_workspace_model_v2"
+              arguments = @{ building_model_json = $v2NurbsModelJson }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $workspaceNurbsPublishCall
+          $workspaceNurbsViewCall = @{
+            jsonrpc = "2.0"; id = 54; method = "tools/call"
+            params = @{
+              name = "nextai.get_architectural_workspace_plan_view"
+              arguments = @{ project_id = "nurbs-runtime-project"; building_id = "nurbs-building"; level_id = "ground" }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $workspaceNurbsViewCall
+
           # Resolve a wall-assembly profile and the dog-leg stair profile through
           # the actual MCP runtime. These are Next3D component semantics, not
           # external CAD/BIM commands.
@@ -1012,7 +1039,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 51) { throw "MCP stdio returned $($responses.Count) responses; expected 51 (notification has no response)." }
+          if ($responses.Count -ne 54) { throw "MCP stdio returned $($responses.Count) responses; expected 54 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1028,6 +1055,7 @@ jobs:
             "nextai.resolve_architectural_space_program",
             "nextai.publish_architectural_workspace_model_v2",
             "nextai.get_architectural_workspace_project",
+            "nextai.get_architectural_workspace_plan_view",
             "nextai.list_architectural_workspace_projects",
             "nextai.workspace_status",
             "nextai.list_native_tools",
@@ -1143,6 +1171,34 @@ jobs:
           }
           Write-Host "NEXT3D_ARCHITECTURAL_WORKSPACE_PUBLISH=PASS"
           Write-Host "NEXT3D_ARCHITECTURAL_WORKSPACE_READBACK=PASS"
+          $planViewResponse = $responses | Where-Object { $_.id -eq 52 } | Select-Object -First 1
+          $planView = $planViewResponse.result.structuredContent
+          if ($null -eq $planViewResponse -or
+              $planView.status -ne "RENDERED" -or
+              $planView.renderer_id -ne "next3d.internal.svg_floor_plan.v1" -or
+              -not $planView.svg.StartsWith("<?xml") -or
+              -not $planView.svg.Contains('id="space-space-living"') -or
+              -not $planView.svg.Contains('id="wall-wall-south"') -or
+              -not $planView.svg.Contains('id="opening-entry-door"') -or
+              $planView.object_counts.space_count -ne 1 -or
+              $planView.object_counts.wall_count -ne 1 -or
+              $planView.object_counts.opening_count -ne 1) {
+            throw ("Next3D internal floor-plan SVG render failed: " + ($planView | ConvertTo-Json -Depth 50 -Compress))
+          }
+          $nurbsPublishResponse = $responses | Where-Object { $_.id -eq 53 } | Select-Object -First 1
+          if ($null -eq $nurbsPublishResponse -or $nurbsPublishResponse.result.isError -eq $true) {
+            throw "Next3D curved architectural model publication failed."
+          }
+          $nurbsPlanResponse = $responses | Where-Object { $_.id -eq 54 } | Select-Object -First 1
+          $nurbsPlan = $nurbsPlanResponse.result.structuredContent
+          if ($null -eq $nurbsPlanResponse -or
+              $nurbsPlan.status -ne "RENDERED" -or
+              -not $nurbsPlan.svg.Contains('id="space-space-nurbs-gallery"') -or
+              $nurbsPlan.object_counts.space_count -ne 1) {
+            throw ("Next3D NURBS gallery view render failed: " + ($nurbsPlan | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_INTERNAL_SVG_FLOOR_PLAN_RENDER=PASS"
+          Write-Host "NEXT3D_INTERNAL_NURBS_GALLERY_RENDER=PASS"
           $masterProfileResponse = $responses | Where-Object { $_.id -eq 45 } | Select-Object -First 1
           $masterProfile = $masterProfileResponse.result.structuredContent.profile
           if ($null -eq $masterProfileResponse -or
