@@ -1725,7 +1725,10 @@ jobs:
           if ($null -eq $concaveResponse -or $concaveResponse.result.isError -eq $true -or
               $concave.status -ne "CANDIDATE_LAYOUT_READY_FOR_REVIEW" -or
               $concave.floor_plate.geometry_kind -ne "orthogonal_polygon_with_optional_holes" -or
+              [Math]::Abs([double]$concave.floor_plate.gross_area_m2 - 95.0) -gt 0.001 -or
               [Math]::Abs([double]$concave.floor_plate.usable_area_m2 - 95.0) -gt 0.001 -or
+              [Math]::Abs([double]$concave.area_budget.unallocated_usable_area_m2 - 55.0) -gt 0.001 -or
+              [Math]::Abs([double]$concave.area_budget.room_area_fraction - (40.0 / 95.0)) -gt 0.000001 -or
               $concave.placed_room_count -ne 2 -or $concave.requested_room_count -ne 2 -or
               $concaveRequired.Count -ne 1 -or
               $concave.adjacency_graph_connectivity.status -ne "CONNECTED_BY_SHARED_BOUNDARIES_ONLY" -or
@@ -1745,6 +1748,8 @@ jobs:
               [Math]::Abs([double]$holePlan.floor_plate.gross_area_m2 - 100.0) -gt 0.001 -or
               [Math]::Abs([double]$holePlan.floor_plate.hole_area_m2 - 4.0) -gt 0.001 -or
               [Math]::Abs([double]$holePlan.floor_plate.usable_area_m2 - 96.0) -gt 0.001 -or
+              [Math]::Abs([double]$holePlan.area_budget.unallocated_usable_area_m2 - 84.0) -gt 0.001 -or
+              [Math]::Abs([double]$holePlan.area_budget.room_area_fraction - 0.125) -gt 0.000001 -or
               $holePlan.placed_room_count -ne 1 -or $holePlan.floor_plate.holes.Count -ne 1 -or
               $holePlan.adjacency_graph_connectivity.entry_touches_outer_boundary -ne $true -or
               $holePlan.mutation_permitted -ne $false) {
