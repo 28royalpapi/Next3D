@@ -26,7 +26,11 @@ internal static class ArchitecturalWorkspaceViewportRenderer
 
     private sealed record PolygonShape(List<P3> Outer, List<List<P3>> Holes, string Id, string Label);
     private sealed record WallShape(string Id, string Type, double Thickness, double Height, List<P3> Path);
-    private sealed record OpeningShape(string Id, string Kind, string HostWallId, double Station, double Width, double Height, double Sill);
+    private sealed record OpeningShape(
+        string Id, string Kind, string HostWallId, double Station, double Width,
+        double Height, double Sill, double ClearWidth, int LeafCount,
+        string Swing, string Handing, string OperableType,
+        string OpeningState, string DimensionStatus);
     private sealed record GridAxisShape(string GridId, string AxisId, string GridKind, P3 Point, P3 Direction);
     private sealed record LevelPanel(
         string BuildingId,
@@ -190,7 +194,15 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                         ReadDouble(opening, "width_mm"),
                         ReadDouble(opening, "height_mm"),
                         opening.TryGetProperty("sill_height_mm", out JsonElement sill) && sill.ValueKind == JsonValueKind.Number
-                            ? sill.GetDouble() : 0));
+                            ? sill.GetDouble() : 0,
+                        opening.TryGetProperty("clear_opening_width_mm", out JsonElement clearWidth) &&
+                            clearWidth.ValueKind == JsonValueKind.Number ? clearWidth.GetDouble() : 0,
+                        Math.Max(1, ReadInt(opening, "leaf_count")),
+                        ReadString(opening, "swing"),
+                        ReadString(opening, "handing"),
+                        ReadString(opening, "operable_type"),
+                        ReadString(opening, "opening_state"),
+                        ReadString(opening, "dimension_status")));
                 }
 
                 var voids = new List<PolygonShape>();
@@ -396,26 +408,78 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 if (wall is null) continue;
                 List<P3> segment = SlicePath(wall.Path, opening.Station, opening.Width);
                 if (segment.Count < 2) continue;
-                var line = new Polyline
+                // Cut the host wall's drawn centreline stroke over the full opening
+                // interval before placing the actual plan symbol.
+                double wallStroke = Math.Max(2.2, wall.Thickness * scale);
+                var wallCut = new Polyline
                 {
                     Points = new PointCollection(segment.Select(ToCanvas)),
-                    Stroke = opening.Id == selectedObjectId
-                        ? new SolidColorBrush(Color.FromRgb(255, 194, 93))
-                        : opening.Kind == "door"
-                            ? new SolidColorBrush(Color.FromRgb(242, 187, 103))
-                            : new SolidColorBrush(Color.FromRgb(119, 214, 223)),
-                    StrokeThickness = opening.Id == selectedObjectId ? 5.5 : Math.Max(3.0, 3.5 * scale),
+                    Stroke = new SolidColorBrush(Color.FromRgb(3, 6, 9)),
+                    StrokeThickness = wallStroke + 2.0,
                     StrokeLineJoin = PenLineJoin.Round,
-                    ToolTip = opening.Kind + " · " + opening.Id + " · hosted by " + opening.HostWallId,
-                    Tag = opening.Id,
-                    Cursor = System.Windows.Input.Cursors.Hand
+                    IsHitTestVisible = false
                 };
-                line.MouseLeftButtonDown += (_, e) =>
+                canvas.Children.Add(wallCut);
+
+                Point startPoint = ToCanvas(segment[0]);
+                Point endPoint = ToCanvas(segment[^1]);
+                Vector tangent = endPoint - startPoint;
+                if (tangent.Length <= 1e-6) continue;
+                tangent.Normalize();
+                Vector normal = new(-tangent.Y, tangent.X);
+                bool selectedOpening = opening.Id == selectedObjectId;
+                Brush openingBrush = selectedOpening
+                    ? new SolidColorBrush(Color.FromRgb(255, 194, 93))
+                    : opening.Kind == "door"
+                        ? new SolidColorBrush(Color.FromRgb(242, 187, 103))
+                        : new SolidColorBrush(Color.FromRgb(119, 214, 223));
+
+                string openingTooltip = opening.Kind + " · " + opening.Id +
+                    " · host " + opening.HostWallId +
+                    " · " + opening.Width.ToString("0", CultureInfo.InvariantCulture) + " mm nominal" +
+                    (opening.ClearWidth > 0 ? " · " + opening.ClearWidth.ToString("0", CultureInfo.InvariantCulture) + " mm clear" : "") +
+                    " · " + opening.Height.ToString("0", CultureInfo.InvariantCulture) + " mm high" +
+                    " · sill " + opening.Sill.ToString("0", CultureInfo.InvariantCulture) + " mm" +
+                    " · state " + (opening.OpeningState.Length > 0 ? opening.OpeningState : "unspecified") +
+                    " · operability " + (opening.OperableType.Length > 0 ? opening.OperableType : "unspecified") +
+                    " · dimensions " + (opening.DimensionStatus.Length > 0 ? opening.DimensionStatus : "unspecified");
+
+                if (opening.Kind == "window")
                 {
-                    onObjectSelected?.Invoke(opening.Id, opening.Kind);
-                    e.Handled = true;
-                };
-                canvas.Children.Add(line);
+                    // Window frame lines sit inside the host wall thickness.
+                    double frameOffset = Math.Max(1.0, wallStroke * 0.30);
+                    AddPlanLine(canvas, startPoint + normal * frameOffset, endPoint + normal * frameOffset,
+                        openingBrush, selectedOpening ? 2.6 : 1.5, openingTooltip, opening.Id, onObjectSelected, "window");
+                    AddPlanLine(canvas, startPoint - normal * frameOffset, endPoint - normal * frameOffset,
+                        openingBrush, selectedOpening ? 2.6 : 1.5, openingTooltip, opening.Id, onObjectSelected, "window");
+                    AddPlanLine(canvas, startPoint - normal * (frameOffset * 1.6), startPoint + normal * (frameOffset * 1.6),
+                        openingBrush, selectedOpening ? 2.6 : 1.3, openingTooltip, opening.Id, onObjectSelected, "window");
+                    AddPlanLine(canvas, endPoint - normal * (frameOffset * 1.6), endPoint + normal * (frameOffset * 1.6),
+                        openingBrush, selectedOpening ? 2.6 : 1.3, openingTooltip, opening.Id, onObjectSelected, "window");
+                }
+                else if (opening.Kind == "door")
+                {
+                    // The closed leaf and jambs are drawn from the measured opening
+                    // width. Swing/handing are preserved in the tooltip; the model
+                    // has no explicit room-side vector, so no absolute swing arc is guessed.
+                    AddPlanLine(canvas, startPoint, endPoint, openingBrush,
+                        selectedOpening ? 3.0 : 1.8, openingTooltip +
+                        " · swing " + (opening.Swing.Length > 0 ? opening.Swing : "unspecified") +
+                        " · handing " + (opening.Handing.Length > 0 ? opening.Handing : "unspecified") +
+                        " · leaf count " + opening.LeafCount.ToString(CultureInfo.InvariantCulture) +
+                        " · absolute swing side not projected without an explicit room-side reference",
+                        opening.Id, onObjectSelected, "door");
+                    AddPlanLine(canvas, startPoint - normal * (wallStroke * 0.45), startPoint + normal * (wallStroke * 0.45),
+                        openingBrush, selectedOpening ? 2.8 : 1.5, openingTooltip, opening.Id, onObjectSelected, "door");
+                    AddPlanLine(canvas, endPoint - normal * (wallStroke * 0.45), endPoint + normal * (wallStroke * 0.45),
+                        openingBrush, selectedOpening ? 2.8 : 1.5, openingTooltip, opening.Id, onObjectSelected, "door");
+                }
+                else
+                {
+                    AddPlanLine(canvas, startPoint, endPoint, openingBrush,
+                        selectedOpening ? 3.0 : 1.5, openingTooltip + " · generic opening symbol",
+                        opening.Id, onObjectSelected, "opening");
+                }
             }
 
             DrawPolygons(canvas, panel.Voids, ToCanvas, Brushes.Transparent,
@@ -527,6 +591,28 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             return new Point(offsetX + (raw.X - minX) * scale,
                 canvas.ActualHeight - offsetY - (raw.Y - minY) * scale);
         });
+    }
+
+    private static void AddPlanLine(Canvas canvas, Point start, Point end, Brush stroke,
+        double thickness, string tooltip, string objectId,
+        Action<string, string>? onObjectSelected, string objectType)
+    {
+        var line = new Polyline
+        {
+            Points = new PointCollection(new[] { start, end }),
+            Stroke = stroke,
+            StrokeThickness = thickness,
+            StrokeLineJoin = PenLineJoin.Round,
+            ToolTip = tooltip,
+            Tag = objectId,
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        line.MouseLeftButtonDown += (_, e) =>
+        {
+            onObjectSelected?.Invoke(objectId, objectType);
+            e.Handled = true;
+        };
+        canvas.Children.Add(line);
     }
 
     private static void DrawPolygons(Canvas canvas, IEnumerable<PolygonShape> polygons,
