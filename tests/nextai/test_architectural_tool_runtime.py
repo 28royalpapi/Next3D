@@ -256,9 +256,15 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         }
         self.assertEqual(supported, {
             "rename_space", "replace_space_geometry", "move_opening",
-            "resize_opening", "set_wall_thickness", "move_grid_axis"
+            "resize_opening", "set_wall_thickness", "move_grid_axis",
+            "replace_space_component_geometry", "add_space_component",
+            "set_space_component_vertical_extent", "remove_space_component"
         })
         self.assertIn("MaximumOperations = 50", service)
+        for operation in ("replace_space_component_geometry", "add_space_component", "set_space_component_vertical_extent", "remove_space_component"):
+            self.assertIn(f'case "{operation}"', service)
+        self.assertIn("EnsureSpaceComponents", service)
+        self.assertIn("RequiredSpaceComponents", service)
         self.assertIn("ArchitecturalBuildingModelV2Validator.Validate(proposedModelJson)", service)
         self.assertIn("validationDocument.RootElement.Clone()", service)
         self.assertIn('string.Equals(approvalPhrase, "APPLY " + previewId, StringComparison.Ordinal)', service)
