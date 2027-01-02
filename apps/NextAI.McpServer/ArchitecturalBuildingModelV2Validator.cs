@@ -46,6 +46,7 @@ internal static class ArchitecturalBuildingModelV2Validator
         public List<object> SpaceAreaReports { get; } = new();
         public int PolygonCount { get; set; }
         public int SpaceCount { get; set; }
+        public int FurnitureFixtureCount { get; set; }
         public int WallCount { get; set; }
         public int OpeningCount { get; set; }
         public int VoidCount { get; set; }
@@ -71,6 +72,7 @@ internal static class ArchitecturalBuildingModelV2Validator
                 building_count = summary.BuildingCount,
                 level_count = summary.LevelCount,
                 space_count = context.SpaceCount,
+                furniture_fixture_count = context.FurnitureFixtureCount,
                 wall_count = context.WallCount,
                 opening_count = context.OpeningCount,
                 void_count = context.VoidCount,
@@ -296,6 +298,9 @@ internal static class ArchitecturalBuildingModelV2Validator
         foreach (JsonElement level in levels.EnumerateArray())
         {
             string levelId = GetString(level, "id");
+            foreach (JsonElement space in RequiredArray(level, "spaces").EnumerateArray())
+                RegisterComponentInstanceIds(space, "furniture_and_fixtures", context,
+                    "space[" + GetString(space, "id") + "]");
             RegisterComponentInstanceIds(level, "floor_build_ups", context, levelId);
             RegisterComponentInstanceIds(level, "ceiling_systems", context, levelId);
             RegisterComponentInstanceIds(level, "facade_components", context, levelId);
@@ -313,6 +318,79 @@ internal static class ArchitecturalBuildingModelV2Validator
             ValidateComponentInstances(level, "ceiling_systems", "ceiling_system", levelFrame, state.Plate, context, levelId);
             ValidateComponentInstances(level, "facade_components", "facade_system", levelFrame, state.Plate, context, levelId);
             ValidateComponentInstances(level, "component_instances", null, levelFrame, state.Plate, context, levelId);
+            foreach (JsonElement space in RequiredArray(level, "spaces").EnumerateArray())
+            {
+                string spaceId = GetString(space, "id");
+                ValidateSpaceFurnitureAndFixtures(space, levelFrame, state.Spaces[spaceId],
+                    context, buildingId, levelId);
+            }
+        }
+    }
+
+    private static void ValidateSpaceFurnitureAndFixtures(
+        JsonElement space, string frameId, IReadOnlyList<PolygonComponent> parentGeometry,
+        ValidationContext context, string buildingId, string levelId)
+    {
+        if (!space.TryGetProperty("furniture_and_fixtures", out JsonElement components) ||
+            components.ValueKind == JsonValueKind.Null)
+            return;
+        string spaceId = GetString(space, "id");
+        Require(components.ValueKind == JsonValueKind.Array,
+            $"Space '{spaceId}'.furniture_and_fixtures must be an array.");
+        CheckArrayLimit(components, $"space[{spaceId}].furniture_and_fixtures");
+        var placed = new List<(string Id, string ProfileId, string Type, List<PolygonComponent> Geometry)>();
+        foreach (JsonElement component in components.EnumerateArray())
+        {
+            string id = NonEmpty(component, "id", $"space[{spaceId}].furniture_and_fixtures.id");
+            Require(context.ObjectIds.Contains(id),
+                $"Furniture/fixture '{id}' was not registered in the project object identity set.");
+            string profileId = NonEmpty(component, "component_profile_id", $"furniture/fixture[{id}].component_profile_id");
+            string componentType = GetString(component, "component_type");
+            string actualType = ArchitecturalComponentProfileCatalog.GetComponentType(profileId);
+            Require(componentType == actualType,
+                $"Furniture/fixture '{id}' declares type '{componentType}' but profile '{profileId}' is '{actualType}'.");
+            Require(componentType is "furniture" or "kitchen_fixture" or "sanitary_fixture" or "laundry_fixture",
+                $"Space '{spaceId}' furniture_and_fixtures only accepts furniture and fixture component types; '{componentType}' is not valid.");
+
+            string dimensionStatus = NonEmpty(component, "dimension_status", $"furniture/fixture[{id}].dimension_status");
+            Require(dimensionStatus is "confirmed" or "measured" or "derived" or "proposed" or "assumed" or "unknown",
+                $"Furniture/fixture '{id}' has an invalid dimension_status.");
+            if (component.TryGetProperty("approval_status", out JsonElement approval) && approval.ValueKind != JsonValueKind.Null)
+            {
+                string value = approval.GetString() ?? string.Empty;
+                Require(value is "draft" or "proposed" or "reviewed" or "approved" or "rejected",
+                    $"Furniture/fixture '{id}' has an invalid approval_status.");
+            }
+            if (component.TryGetProperty("status", out JsonElement status) && status.ValueKind != JsonValueKind.Null)
+            {
+                string value = status.GetString() ?? string.Empty;
+                Require(value is "present" or "proposed" or "removed" or "unknown",
+                    $"Furniture/fixture '{id}' has an invalid status.");
+            }
+            if (component.TryGetProperty("parameters", out JsonElement parameters) && parameters.ValueKind != JsonValueKind.Null)
+                Require(parameters.ValueKind == JsonValueKind.Object,
+                    $"Furniture/fixture '{id}'.parameters must be an object.");
+
+            List<PolygonComponent> geometry = GeometryToSite(
+                RequiredObject(component, "geometry"), context, frameId,
+                $"space[{spaceId}].furniture_and_fixtures[{id}].geometry");
+            Require(ContainedBy(parentGeometry, geometry, context.Tolerance),
+                $"Furniture/fixture '{id}' extends outside parent space '{spaceId}' on level '{levelId}'.");
+            foreach (var existing in placed)
+            {
+                if (Overlaps(existing.Geometry, geometry, context.Tolerance))
+                    context.Warnings.Add(
+                        $"Furniture/fixture footprints '{existing.Id}' ({existing.ProfileId}) and '{id}' ({profileId}) overlap in space '{spaceId}'. Review fit, clearances and intended built-in/overlapping assemblies.");
+            }
+            foreach (string dependency in ReadStringArray(component, "depends_on"))
+                Require(context.ObjectIds.Contains(dependency),
+                    $"Furniture/fixture '{id}' depends on unknown/unconstructed object '{dependency}'.");
+            string? host = OptionalString(component, "host_object_id");
+            if (host is not null)
+                Require(context.ObjectIds.Contains(host),
+                    $"Furniture/fixture '{id}' references unknown host object '{host}'.");
+            placed.Add((id, profileId, componentType, geometry));
+            context.FurnitureFixtureCount++;
         }
     }
 
