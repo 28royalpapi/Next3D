@@ -29,7 +29,7 @@ class ArchitecturalDesignLanguageCatalogueTests(unittest.TestCase):
                          "source_backed_starter_lexicon_open_world_not_exhaustive")
         self.assertEqual(self.catalogue["profile_count"], 12)
         self.assertEqual(len(self.catalogue["profiles"]), 12)
-        self.assertEqual(len({p["design_language_id"] for p in self.catalogue["profiles"]), 12)
+        self.assertEqual(len({p["design_language_id"] for p in self.catalogue["profiles"]}), 12)
         self.assertIn("Any user-defined or hybrid language is valid",
                       self.catalogue["open_world_policy"])
         self.assertIn("A country is not an architectural style",
