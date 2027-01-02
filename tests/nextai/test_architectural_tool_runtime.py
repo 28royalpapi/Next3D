@@ -416,6 +416,54 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("exact code/standard edition", review)
         self.assertIn("confirmed amendment disposition and exact amendment identifiers", review)
 
+    def test_architectural_project_schema_enforces_code_edition_and_amendment_ids(self):
+        import importlib.util
+        self.assertTrue(importlib.util.find_spec("jsonschema"))
+        jsonschema = __import__("jsonschema")
+        schema = json.loads(
+            (ROOT / "adapters" / "universal-host" / "architectural-building-model.v2.schema.json")
+            .read_text(encoding="utf-8")
+        )
+        fixture = json.loads(
+            (ROOT / "tests" / "fixtures" / "architectural-building-model-v2-smoke.json")
+            .read_text(encoding="utf-8")
+        )
+        validator = jsonschema.Draft202012Validator(schema)
+        self.assertEqual(list(validator.iter_errors(fixture)), [])
+
+        missing_edition = json.loads(json.dumps(fixture))
+        missing_edition["project"]["code_basis_id"] = "example-code-basis"
+        missing_edition["project"]["code_edition"] = None
+        self.assertTrue(any(
+            list(error.absolute_path) == ["project", "code_edition"]
+            for error in validator.iter_errors(missing_edition)
+        ))
+
+        listed_without_ids = json.loads(json.dumps(fixture))
+        listed_without_ids["project"]["code_amendments_status"] = "listed"
+        listed_without_ids.pop("code_amendment_ids", None)
+        self.assertTrue(any(
+            list(error.absolute_path) == ["project", "code_amendment_ids"]
+            for error in validator.iter_errors(listed_without_ids)
+        ))
+
+        confirmed_none_with_ids = json.loads(json.dumps(fixture))
+        confirmed_none_with_ids["project"]["code_amendments_status"] = "confirmed_none"
+        confirmed_none_with_ids["project"]["code_amendment_ids"] = ["invented-amendment"]
+        self.assertTrue(any(
+            list(error.absolute_path) == ["project", "code_amendment_ids"]
+            for error in validator.iter_errors(confirmed_none_with_ids)
+        ))
+
+        explicitly_declared_basis = json.loads(json.dumps(fixture))
+        explicitly_declared_basis["project"].update({
+            "code_basis_id": "selected-code-basis",
+            "code_edition": "selected-edition",
+            "code_amendments_status": "listed",
+            "code_amendment_ids": ["amendment-1"],
+        })
+        self.assertEqual(list(validator.iter_errors(explicitly_declared_basis)), [])
+
     def test_governance_catalogue_is_model_independent_and_status_honest(self):
         self.assertEqual(len(self.registry["rulebooks"]), 24)
         self.assertEqual(len(self.typologies["types"]), 25)
