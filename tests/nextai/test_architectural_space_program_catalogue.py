@@ -114,9 +114,28 @@ class ArchitecturalSpaceProgramCatalogueTests(unittest.TestCase):
         source = (UNIVERSAL / "area_aware_floorplan_solver.py").read_text(encoding="utf-8")
         self.assertNotIn("SPATIAL_RESERVE_ASPECTS", source)
         self.assertNotIn("DISTRIBUTED_RESERVE_TOKENS", source)
+        self.assertNotIn("DEFAULT_MIN_ACCESS_MM", source)
+        self.assertNotIn("DEFAULT_MIN_ROOM_EDGE_MM", source)
         self.assertIn("_resolve_reserve_definition", source)
+        self.assertIn("_load_solver_access_policy", source)
         self.assertIn("no generic default is invented", source)
         self.assertIn("no registered Next3D reserve profile/category", source)
+        for profile in self.catalogue["profiles"]:
+            dimensions = profile["solver_minimum_clear_dimensions_mm"]
+            self.assertGreater(dimensions["width"], 0)
+            self.assertGreater(dimensions["depth"], 0)
+
+    def test_solver_access_policy_is_data_driven_non_statutory_and_unreviewed(self):
+        policy = self.catalogue["solver_access_policy"]
+        self.assertEqual(policy["schema_version"], "nextai.architectural-solver-access-policy.v1")
+        self.assertEqual(policy["value_status"], "legacy_draft_design_proposal_unreviewed")
+        self.assertFalse(policy["statutory"])
+        self.assertTrue(policy["requires_project_confirmation"])
+        self.assertGreater(policy["default_minimum_shared_wall_mm"], 0)
+        self.assertGreater(policy["default_ensuite_door_width_mm"], 0)
+        self.assertIn("not statutory minima", policy["provenance_note"].lower())
+        resolver = (UNIVERSAL / "architectural_space_profile_catalogue.mjs").read_text(encoding="utf-8")
+        self.assertIn("solver_access_policy.schema_version", resolver)
 
     def test_master_bedroom_profile_supplies_rich_guidance_and_proposed_area(self):
         result = solve_floorplan({
