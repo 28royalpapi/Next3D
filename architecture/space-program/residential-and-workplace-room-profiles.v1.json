@@ -3983,7 +3983,10 @@
     "value_status": "legacy_draft_design_proposal_unreviewed",
     "statutory": false,
     "requires_project_confirmation": true,
-    "provenance_note": "These two values are migrated from the previous Next3D internal solver defaults. They have not been independently reviewed, are not statutory minima or universal code requirements, and may be overridden by explicit project/user dimensions."
+    "provenance_note": "These two values are migrated from the previous Next3D internal solver defaults. They have not been independently reviewed, are not statutory minima or universal code requirements, and may be overridden by explicit project/user dimensions. The internal, exterior-entry and window widths are migrated from the former PlanScript fallback values. They remain unreviewed draft drawing presets, not verified clear-opening dimensions, products or statutory requirements.",
+    "default_internal_door_width_mm": 900,
+    "default_exterior_entry_door_width_mm": 1000,
+    "default_window_opening_width_mm": 1500
   },
   "solver_window_placement_policy": {
     "schema_version": "nextai.architectural-solver-window-placement-policy.v1",
