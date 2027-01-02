@@ -60,6 +60,18 @@ class ArchitecturalSpaceProgramCatalogueTests(unittest.TestCase):
         self.assertIn("must be separated from", source)
         self.assertIn("requested_relationship_checks", source)
 
+    def test_profiles_declare_applicable_uses_and_resolver_blocks_scope_mismatches(self):
+        profiles = self.catalogue["profiles"]
+        for profile in profiles:
+            self.assertTrue(profile.get("applicable_building_uses"),
+                            f"{profile['profile_id']} must declare applicable building uses")
+        source = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalSpaceProgramCatalog.cs").read_text(encoding="utf-8")
+        self.assertIn("PROFILE_NOT_APPLICABLE_TO_BUILDING_USE", source)
+        self.assertIn("ROOM_FUNCTIONAL_USE_REQUIRED", source)
+        self.assertIn("applicable_building_uses", source)
+        self.assertIn("invalid_explicit_value", source)
+        self.assertIn("profile_applicability_checks", source)
+
     def test_required_relationship_roles_are_typed_and_resolve_to_allowed_profiles(self):
         profiles = {profile["profile_id"] for profile in self.catalogue["profiles"]}
         roles = self.catalogue["relationship_roles"]
