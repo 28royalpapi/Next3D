@@ -72,7 +72,10 @@ internal static class ArchitecturalWorkspaceEditService
         string proposedModelJson = model.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
         object validationObject = ArchitecturalBuildingModelV2Validator.Validate(proposedModelJson);
         using JsonDocument validationDocument = JsonDocument.Parse(JsonSerializer.Serialize(validationObject));
-        JsonElement validation = validationDocument.RootElement;
+        // The preview response outlives validationDocument. Clone the element
+        // before disposing the document so MCP serialization cannot dereference
+        // a disposed JsonDocument.
+        JsonElement validation = validationDocument.RootElement.Clone();
         Require(Text(validation, "validation_status") == "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT",
             "The proposed edit does not pass Next3D geometry/semantic validation. No edit was saved. Validation: " +
             validation.GetRawText());
