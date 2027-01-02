@@ -9,7 +9,11 @@ on:
       - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
       - "apps/NextAI.McpServer/StadiumOvalBowlPlanner.cs"
       - "apps/NextAI.McpServer/ArchitecturalDesignQualityRubric.cs"
+      - "apps/NextAI.McpServer/ArchitecturalDesignReviewValidator.cs"
       - "architecture/design-quality/assessment-rubric.v1.json"
+      - "schemas/nextai-architectural-design-review.v1.schema.json"
+      - "tests/nextai/test_architectural_design_review_validator.py"
+      - "tests/nextai/fixtures/architectural_design_review_blocked.v1.json"
       - "schemas/nextai-architectural-design-quality-rubric.v1.schema.json"
       - "tests/nextai/test_architectural_design_quality_rubric.py"
       - "apps/NextAI.McpServer/StadiumOvalBowlModelCompiler.cs"
@@ -40,7 +44,11 @@ on:
       - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
       - "apps/NextAI.McpServer/StadiumOvalBowlPlanner.cs"
       - "apps/NextAI.McpServer/ArchitecturalDesignQualityRubric.cs"
+      - "apps/NextAI.McpServer/ArchitecturalDesignReviewValidator.cs"
       - "architecture/design-quality/assessment-rubric.v1.json"
+      - "schemas/nextai-architectural-design-review.v1.schema.json"
+      - "tests/nextai/test_architectural_design_review_validator.py"
+      - "tests/nextai/fixtures/architectural_design_review_blocked.v1.json"
       - "schemas/nextai-architectural-design-quality-rubric.v1.schema.json"
       - "tests/nextai/test_architectural_design_quality_rubric.py"
       - "apps/NextAI.McpServer/StadiumOvalBowlModelCompiler.cs"
@@ -86,6 +94,7 @@ jobs:
           python -m unittest discover -s tests/nextai -p 'test_stadium_architecture_contract.py' -v
           python -m unittest discover -s tests/nextai -p 'test_stadium_oval_bowl_contract.py' -v
           python -m unittest discover -s tests/nextai -p 'test_architectural_design_quality_rubric.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_architectural_design_review_validator.py' -v
           python -m unittest discover -s tests/nextai -p 'test_stadium_oval_bowl_model_compiler.py' -v
           python -m unittest discover -s tests/nextai -p 'test_architectural_component_profiles.py' -v
           python -m unittest discover -s tests/nextai -p 'test_architectural_design_language_catalogue.py' -v
@@ -94,6 +103,8 @@ jobs:
           python -m json.tool schemas/nextai-stadium-oval-bowl-request.v1.schema.json > $null
           python -m json.tool adapters/universal-host/architectural-building-model.v2.schema.json > $null
           python -m json.tool architecture/design-quality/assessment-rubric.v1.json > $null
+          python -m json.tool schemas/nextai-architectural-design-review.v1.schema.json > $null
+          python -m json.tool tests/nextai/fixtures/architectural_design_review_blocked.v1.json > $null
           python -m json.tool schemas/nextai-architectural-design-quality-rubric.v1.schema.json > $null
           python -m json.tool architecture/components/architectural-component-profiles.v1.json > $null
           python -m json.tool schemas/nextai-architectural-design-language-catalogue.v1.schema.json > $null
@@ -147,17 +158,18 @@ jobs:
             (@{ jsonrpc = "2.0"; id = 8; method = "tools/call"; params = @{ name = "nextai.get_sports_venue_space_profile"; arguments = @{ profile_id = "spectator_vomitory" } } } | ConvertTo-Json -Depth 20 -Compress),
             (@{ jsonrpc = "2.0"; id = 9; method = "tools/call"; params = @{ name = "nextai.get_architectural_design_language_catalogue"; arguments = @{} } } | ConvertTo-Json -Depth 20 -Compress),
             (@{ jsonrpc = "2.0"; id = 10; method = "tools/call"; params = @{ name = "nextai.get_architectural_design_language_profile"; arguments = @{ design_language_id = "hausa_compound_tradition" } } } | ConvertTo-Json -Depth 20 -Compress),
-            (@{ jsonrpc = "2.0"; id = 11; method = "tools/call"; params = @{ name = "nextai.get_architectural_design_quality_rubric"; arguments = @{} } } | ConvertTo-Json -Depth 20 -Compress)
+            (@{ jsonrpc = "2.0"; id = 11; method = "tools/call"; params = @{ name = "nextai.get_architectural_design_quality_rubric"; arguments = @{} } } | ConvertTo-Json -Depth 20 -Compress),
+            (@{ jsonrpc = "2.0"; id = 12; method = "tools/call"; params = @{ name = "nextai.validate_architectural_design_review"; arguments = @{ review_json = (Get-Content -Raw -Path "tests/nextai/fixtures/architectural_design_review_blocked.v1.json") } } } | ConvertTo-Json -Depth 20 -Compress)
           )
           $raw = @($messages | dotnet $server)
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP runtime exited with code $LASTEXITCODE." }
           $responses = @($raw | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 11 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or
+          if ($responses.Count -ne 12 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or
               $responses[2].id -ne 3 -or $responses[3].id -ne 4 -or
               $responses[4].id -ne 5 -or $responses[5].id -ne 6 -or
               $responses[6].id -ne 7 -or $responses[7].id -ne 8 -or
               $responses[8].id -ne 9 -or $responses[9].id -ne 10 -or
-              $responses[10].id -ne 11) {
+              $responses[10].id -ne 11 -or $responses[11].id -ne 12) {
             throw "NextAI stadium MCP smoke did not return all expected JSON-RPC responses."
           }
           $tool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.plan_stadium_architecture" })
@@ -267,6 +279,24 @@ jobs:
               $quality.decision_policy -notmatch "Do not calculate a compensating weighted score") {
             throw ("The architectural quality review rubric failed its local MCP runtime contract: " + ($quality | ConvertTo-Json -Depth 30 -Compress))
           }
+          $reviewTool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.validate_architectural_design_review" })
+          $review = $responses[11].result.structuredContent
+          if ($reviewTool.Count -ne 1 -or
+              $responses[11].result.isError -eq $true -or
+              $review.review_status -ne "COMPLETE" -or
+              $review.assessment_count -ne 26 -or
+              $review.candidate_status -ne "BLOCKED_BY_BLOCKING_FAILURE" -or
+              $review.blocking_failures.Count -ne 1 -or
+              $review.blocking_failures[0] -ne "functional_programme_completeness" -or
+              $review.weighted_score -ne $null -or
+              $review.statutory_compliance_status -ne "NOT_CERTIFIED_BY_THIS_REVIEW" -or
+              $review.mutation_permitted -ne $false -or
+              $review.project_publication_status -ne "NOT_PUBLISHED") {
+            throw ("The architectural design review validator did not enforce the expected non-compensatory blocking gate: " +
+              ($review | ConvertTo-Json -Depth 25 -Compress))
+          }
+          Write-Host "NEXTAI_ARCHITECTURAL_DESIGN_REVIEW_BLOCKING_GATE=PASS"
+
           Write-Host "NEXTAI_ARCHITECTURAL_DESIGN_QUALITY_26_CHECK_RUBRIC=PASS"
 
           Write-Host "NEXTAI_ARCHITECTURAL_DESIGN_LANGUAGE_20_PROFILE_CATALOGUE=PASS"
