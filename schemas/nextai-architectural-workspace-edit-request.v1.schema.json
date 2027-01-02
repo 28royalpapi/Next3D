@@ -59,6 +59,18 @@
         },
         {
           "$ref": "#/$defs/move_grid_axis"
+        },
+        {
+          "$ref": "#/$defs/replace_space_component_geometry"
+        },
+        {
+          "$ref": "#/$defs/add_space_component"
+        },
+        {
+          "$ref": "#/$defs/set_space_component_vertical_extent"
+        },
+        {
+          "$ref": "#/$defs/remove_space_component"
         }
       ]
     },
@@ -309,6 +321,230 @@
         "coordinate": {
           "type": "number",
           "minimum": 0
+        }
+      }
+    },
+    "replace_space_component_geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "space_id",
+        "component_id",
+        "geometry"
+      ],
+      "properties": {
+        "operation": {
+          "const": "replace_space_component_geometry"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "space_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "component_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "geometry": {
+          "type": "object"
+        }
+      }
+    },
+    "add_space_component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "space_id",
+        "component"
+      ],
+      "properties": {
+        "operation": {
+          "const": "add_space_component"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "space_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "component": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": [
+            "id",
+            "component_profile_id",
+            "component_type",
+            "geometry",
+            "dimension_status"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "component_profile_id": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "component_type": {
+              "enum": [
+                "furniture",
+                "kitchen_fixture",
+                "sanitary_fixture",
+                "laundry_fixture"
+              ]
+            },
+            "geometry": {
+              "type": "object"
+            },
+            "dimension_status": {
+              "enum": [
+                "confirmed",
+                "measured",
+                "derived",
+                "proposed",
+                "assumed",
+                "unknown"
+              ]
+            },
+            "approval_status": {
+              "enum": [
+                "draft",
+                "proposed",
+                "reviewed",
+                "approved",
+                "rejected"
+              ]
+            },
+            "status": {
+              "enum": [
+                "present",
+                "proposed",
+                "removed",
+                "unknown"
+              ]
+            },
+            "parameters": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "set_space_component_vertical_extent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "space_id",
+        "component_id",
+        "height_mm",
+        "height_status"
+      ],
+      "properties": {
+        "operation": {
+          "const": "set_space_component_vertical_extent"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "space_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "component_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "height_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height_status": {
+          "enum": [
+            "confirmed",
+            "proposed",
+            "assumed",
+            "unknown"
+          ]
+        },
+        "base_elevation_mm": {
+          "type": "number"
+        }
+      }
+    },
+    "remove_space_component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "space_id",
+        "component_id"
+      ],
+      "properties": {
+        "operation": {
+          "const": "remove_space_component"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "space_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "component_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
         }
       }
     }
