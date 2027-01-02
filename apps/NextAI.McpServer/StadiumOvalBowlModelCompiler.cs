@@ -112,7 +112,6 @@ internal static class StadiumOvalBowlModelCompiler
                 occupancy = (int?)seatCount
             });
 
-            JsonElement firstSeatBlock = row.GetProperty("seat_blocks")[0];
             int bayCount = Integer(row, "bay_count");
             seatingComponents.Add(new
             {
