@@ -82,7 +82,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("tests/fixtures/architectural-building-model-v2-nurbs-smoke.json", workflow)
         self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
         self.assertIn("NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 76", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 79", workflow)
         planner = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalOrthogonalPolygonPlanner.cs").read_text(encoding="utf-8")
         self.assertIn("sharedBoundaryGraphConnected", planner)
         self.assertIn("walkable_access_status", planner)
@@ -415,6 +415,31 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn('"nextai.review_architectural_design_quality"', workflow)
         self.assertIn('id = 92; method = "tools/call"', workflow)
         self.assertIn("NEXT3D_ARCHITECTURAL_DESIGN_QUALITY_REVIEW=PASS", workflow)
+
+    def test_orthogonal_polygonal_planner_has_profile_constraints_and_mcp_runtime_acceptance(self):
+        planner_path = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalOrthogonalPolygonPlanner.cs"
+        self.assertTrue(planner_path.is_file())
+        planner = planner_path.read_text(encoding="utf-8")
+        self.assertIn("solver_minimum_clear_dimensions_mm", planner)
+        self.assertIn("default_minimum_shared_wall_mm", planner)
+        self.assertIn("minimum_clear_width_mm = space.MinimumWidthMm", planner)
+        self.assertIn("minimum_clear_depth_mm = space.MinimumDepthMm", planner)
+        self.assertIn("rooms_require_profile_dimensions_or_explicit_project_minimum = true", planner)
+        self.assertIn("orthogonal_polygon_with_optional_holes", planner)
+        self.assertIn('native_execution_status = "NOT_EXECUTED"', planner)
+        self.assertIn("CANDIDATE_LAYOUT_READY_FOR_REVIEW", planner)
+        self.assertIn("contains a sloped edge", planner)
+
+        self.assertIn('name = "nextai.solve_orthogonal_polygonal_space_plan"', self.program)
+        self.assertIn('"nextai.solve_orthogonal_polygonal_space_plan" => ArchitecturalOrthogonalPolygonPlanner.Solve(', self.program)
+        workflow = (ROOT / ".github" / "workflows" / "nextai-native-connector-contract.yml").read_text(encoding="utf-8")
+        self.assertIn('id = 99; method = "tools/call"', workflow)
+        self.assertIn('id = 100; method = "tools/call"', workflow)
+        self.assertIn('id = 101; method = "tools/call"', workflow)
+        self.assertIn("NEXT3D_CONCAVE_ORTHOGONAL_FLOORPLATE_ROOM_PLAN=PASS", workflow)
+        self.assertIn("NEXT3D_INTERNAL_FLOORPLATE_VOID_EXCLUSION=PASS", workflow)
+        self.assertIn("NEXT3D_SLOPED_FLOORPLATE_FAIL_CLOSED=PASS", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 79", workflow)
 
     def test_architectural_code_basis_requires_exact_edition_and_amendment_disposition(self):
         schema_path = ROOT / "adapters" / "universal-host" / "architectural-building-model.v2.schema.json"
