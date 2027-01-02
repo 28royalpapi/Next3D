@@ -40,6 +40,10 @@ class StadiumOvalBowlModelCompilerTests(unittest.TestCase):
             self.assertIn(token, self.compiler)
         self.assertIn("component_instances = seatingComponents", self.compiler)
 
+    def test_compiler_clones_plan_json_before_returning_and_preserves_unresolved_gate(self):
+        self.assertIn("planDocument.RootElement.Clone()", self.compiler)
+        self.assertIn('planning_disposition = "requires_clarification"', self.compiler)
+
     def test_compiler_calls_the_real_building_model_v2_validator(self):
         self.assertIn("ArchitecturalBuildingModelV2Validator.Validate(modelJson)", self.compiler)
         self.assertIn("PASS_GEOMETRY_AND_SEMANTIC_CONTRACT", self.compiler)
