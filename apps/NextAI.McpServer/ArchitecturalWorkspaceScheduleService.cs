@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 
@@ -116,7 +117,7 @@ internal static class ArchitecturalWorkspaceScheduleService
                 string levelName = Text(level, "name");
                 var levelAreaKeys = areaByRoom.Keys
                     .Where(key => key.StartsWith(levelId + "::", StringComparison.Ordinal))
-                    .ToItems();
+                    .ToArray();
                 double levelNetRoomArea = levelAreaKeys.Sum(key => areaByRoom[key]);
 
                 int roomCount = 0;
@@ -394,7 +395,7 @@ internal static class ArchitecturalWorkspaceScheduleService
         if (owner.ValueKind == JsonValueKind.Object &&
             owner.TryGetProperty(property, out JsonElement value) &&
             value.ValueKind == JsonValueKind.Array)
-            return value.EnumerateItems().Select(item => item.Clone()).ToItems();
+            return value.EnumerateArray().Select(item => item.Clone()).ToArray();
         return System.Array.Empty<JsonElement>();
     }
 
