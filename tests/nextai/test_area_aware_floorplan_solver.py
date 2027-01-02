@@ -310,7 +310,7 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
 
     def test_unregistered_space_can_only_use_a_clearly_explicit_project_aspect_ratio(self):
         result = solve_floorplan({
-            "floor_plate": {"width_mm": 5000, "depth_mm": 5000},
+            "floor_plate": {"width_mm": 8000, "depth_mm": 8000},
             "entry_room_id": "prototype-lab",
             "entry_side": "south",
             "room_program": [
