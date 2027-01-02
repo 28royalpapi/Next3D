@@ -120,6 +120,8 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         for component in components:
             self.assertTrue({"id", "component_profile_id", "component_type", "geometry", "dimension_status"}.issubset(component))
             self.assertEqual(component["component_type"], profile_types[component["component_profile_id"]])
+            self.assertGreater(component["parameters"]["height_mm"], 0)
+            self.assertEqual(component["parameters"]["height_status"], "proposed")
         validator = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalBuildingModelV2Validator.cs").read_text(encoding="utf-8")
         store = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceProjectStore.cs").read_text(encoding="utf-8")
         renderer = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceSvgRenderer.cs").read_text(encoding="utf-8")
@@ -138,6 +140,9 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("FurnitureFixtureShape", viewport)
         self.assertIn('MakeSelectionKey(buildingId, levelId, "space_component", componentId)', viewport)
         self.assertIn("FurnitureFixtureBrush(component.ComponentType)", viewport)
+        self.assertIn("DrawExtrudedFurnitureFootprint", viewport)
+        self.assertIn("component.HeightStatus != \"confirmed\"", viewport)
+        self.assertIn("Transparent review envelope from explicit stored footprint and height", viewport)
         self.assertIn("Do not invent equipment heights or extrude unverified solids", viewport)
         self.assertIn("ROOM FIXTURES", viewport)
         self.assertIn('id="space-component-sofa-main"', workflow)
