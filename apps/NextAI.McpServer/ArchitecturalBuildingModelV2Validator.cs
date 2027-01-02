@@ -648,7 +648,7 @@ internal static class ArchitecturalBuildingModelV2Validator
             bool hasSwingGeometry = opening.TryGetProperty("swing_clearance_geometry", out JsonElement swingGeometryNode) &&
                 swingGeometryNode.ValueKind != JsonValueKind.Null;
             string swingType = GetString(opening, "swing");
-            bool hingedSwing = GetString(opening, "kind") == "door" && swingType is "inward" or "outward";
+            bool hingedSwing = GetString(opening, "kind") == "door" && (swingType is "inward" or "outward");
             Require(hasSwingSpace == hasSwingGeometry,
                 $"Door '{id}' must provide both swing_space_id and swing_clearance_geometry when declaring a swing envelope.");
             if (hasSwingSpace && hasSwingGeometry)
