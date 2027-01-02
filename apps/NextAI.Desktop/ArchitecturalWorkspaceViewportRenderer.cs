@@ -35,6 +35,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         string OpeningState, string DimensionStatus, string SelectionKey);
     private sealed record GridAxisShape(
         string GridId, string AxisId, string GridKind, P3 Point, P3 Direction, string SelectionKey);
+    private sealed record FurnitureFixtureShape(
+        string Id, string ProfileId, string ComponentType, List<PolygonShape> Geometries);
     private sealed record LevelPanel(
         string BuildingId,
         string BuildingName,
@@ -47,6 +49,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         List<OpeningShape> Openings,
         List<PolygonShape> Voids,
         List<PolygonShape> Stairs,
+        List<FurnitureFixtureShape> FurnitureFixtures,
         List<GridAxisShape> GridAxes,
         List<string> GridWarnings);
 
@@ -101,6 +104,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         int openingCount = panels.Sum(item => item.Openings.Count);
         int voidCount = panels.Sum(item => item.Voids.Count);
         int stairCount = panels.Sum(item => item.Stairs.Count);
+        int furnitureFixtureCount = panels.Sum(item => item.FurnitureFixtures.Count);
 
         AddOverlay(canvas,
             "NEXT3D WORKSPACE  ·  " + projectName + "  ·  REV " + revision.ToString(CultureInfo.InvariantCulture) +
@@ -113,6 +117,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             openingCount.ToString(CultureInfo.InvariantCulture) + " HOSTED OPENINGS  ·  " +
             voidCount.ToString(CultureInfo.InvariantCulture) + " VOIDS  ·  " +
             stairCount.ToString(CultureInfo.InvariantCulture) + " VERTICAL ROUTES  ·  " +
+            furnitureFixtureCount.ToString(CultureInfo.InvariantCulture) + " ROOM FIXTURES  ·  " +
             panels.Sum(item => item.GridAxes.Count).ToString(CultureInfo.InvariantCulture) + " GRID AXES  ·  INTERNAL GEOMETRY PREVIEW — REVIEW REQUIRED");
         foreach (string warning in panels.SelectMany(item => item.GridWarnings).Distinct(StringComparer.Ordinal))
             AddGridWarning(canvas, warning);
@@ -165,6 +170,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 var floorPlates = ReadPolygons(level.GetProperty("floor_plate"), "floor-plate", "Floor plate",
                     frames, frameId, siteFrameId, "");
                 var spaces = new List<PolygonShape>();
+                var furnitureFixtures = new List<FurnitureFixtureShape>();
                 foreach (JsonElement space in level.GetProperty("spaces").EnumerateArray())
                 {
                     string id = ReadString(space, "id");
@@ -177,6 +183,21 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                         areaLabel += "\\nNet area unresolved";
                     spaces.AddRange(ReadPolygons(space.GetProperty("geometry"), id, areaLabel,
                         frames, frameId, siteFrameId, MakeSelectionKey(buildingId, levelId, "space", id)));
+                    if (space.TryGetProperty("furniture_and_fixtures", out JsonElement components) &&
+                        components.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (JsonElement component in components.EnumerateArray())
+                        {
+                            string componentId = ReadString(component, "id");
+                            string profileId = ReadString(component, "component_profile_id");
+                            string componentType = ReadString(component, "component_type");
+                            var componentGeometry = ReadPolygons(component.GetProperty("geometry"),
+                                componentId, profileId, frames, frameId, siteFrameId,
+                                MakeSelectionKey(buildingId, levelId, "space_component", componentId));
+                            furnitureFixtures.Add(new FurnitureFixtureShape(
+                                componentId, profileId, componentType, componentGeometry));
+                        }
+                    }
                 }
 
                 var walls = new List<WallShape>();
@@ -305,7 +326,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 }
 
                 result.Add(new LevelPanel(buildingId, buildingName, levelId, levelName, elevation,
-                    floorPlates, spaces, walls, openings, voids, stairs, gridAxes, gridWarnings));
+                    floorPlates, spaces, walls, openings, voids, stairs, furnitureFixtures, gridAxes, gridWarnings));
             }
         }
         return result;
@@ -389,6 +410,14 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             DrawPolygons(canvas, panel.Spaces, ToCanvas, new SolidColorBrush(Color.FromArgb(48, 54, 139, 173)),
                 new SolidColorBrush(Color.FromRgb(97, 165, 199)), 1.1, true,
                 selectedObjectId, onObjectSelected, "space");
+
+            foreach (FurnitureFixtureShape component in panel.FurnitureFixtures)
+            {
+                DrawPolygons(canvas, component.Geometries, ToCanvas,
+                    FurnitureFixtureBrush(component.ComponentType),
+                    new SolidColorBrush(Color.FromRgb(174, 190, 207)),
+                    1.0, true, selectedObjectId, onObjectSelected, "space_component");
+            }
 
             foreach (WallShape wall in panel.Walls)
             {
@@ -571,6 +600,12 @@ internal static class ArchitecturalWorkspaceViewportRenderer
 
             foreach (PolygonShape stair in panel.Stairs)
                 DrawPath3D(canvas, stair.Outer, map.Project, new SolidColorBrush(Color.FromRgb(211, 165, 107)), 2, true);
+            // Room-owned furniture/fixture geometry is currently a 2D footprint only.
+            // Do not invent equipment heights or extrude unverified solids in the 3D view.
+            foreach (FurnitureFixtureShape component in panel.FurnitureFixtures)
+            foreach (PolygonShape geometry in component.Geometries)
+                DrawPath3D(canvas, geometry.Outer, map.Project,
+                    FurnitureFixtureBrush(component.ComponentType), 1.0, true);
             foreach (PolygonShape hole in panel.Voids)
                 DrawPath3D(canvas, hole.Outer, map.Project, new SolidColorBrush(Color.FromRgb(218, 154, 88)), 1.5, true, dashed: true);
         }
@@ -629,6 +664,15 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         };
         canvas.Children.Add(line);
     }
+
+    private static Brush FurnitureFixtureBrush(string componentType) => componentType switch
+    {
+        "furniture" => new SolidColorBrush(Color.FromRgb(91, 105, 181)),
+        "kitchen_fixture" => new SolidColorBrush(Color.FromRgb(189, 148, 64)),
+        "sanitary_fixture" => new SolidColorBrush(Color.FromRgb(63, 157, 173)),
+        "laundry_fixture" => new SolidColorBrush(Color.FromRgb(76, 153, 116)),
+        _ => new SolidColorBrush(Color.FromRgb(143, 153, 166))
+    };
 
     private static void DrawPolygons(Canvas canvas, IEnumerable<PolygonShape> polygons,
         Func<P3, Point> toCanvas, Brush fill, Brush stroke, double strokeWidth,
@@ -1133,6 +1177,13 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             foreach (P3 p in shape.Outer) yield return p;
             foreach (var hole in shape.Holes)
                 foreach (P3 p in hole) yield return p;
+        }
+        foreach (FurnitureFixtureShape component in panel.FurnitureFixtures)
+        foreach (PolygonShape geometry in component.Geometries)
+        {
+            foreach (P3 point in geometry.Outer) yield return point;
+            foreach (List<P3> hole in geometry.Holes)
+                foreach (P3 point in hole) yield return point;
         }
         foreach (WallShape wall in panel.Walls)
             foreach (P3 point in wall.Path) yield return point;
