@@ -170,6 +170,8 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("GridAxes", viewport)
         self.assertIn("Grid axis '", viewport)
         self.assertIn("GRID AXES", viewport)
+        self.assertIn("TryClipGridAxisToBounds", viewport)
+        self.assertIn("ClipAxis(", viewport)
 
     def test_internal_wpf_viewport_selection_is_semantic_and_revision_bound(self):
         viewport_path = ROOT / "apps" / "NextAI.Desktop" / "ArchitecturalWorkspaceViewportRenderer.cs"
