@@ -55,6 +55,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         double panX,
         double panY,
         string? selectedObjectId = null,
+        string? selectedObjectType = null,
         Action<string, string>? onObjectSelected = null)
     {
         if (canvas.ActualWidth < 100 || canvas.ActualHeight < 100) return string.Empty;
@@ -108,7 +109,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         foreach (string warning in panels.SelectMany(item => item.GridWarnings).Distinct(StringComparer.Ordinal))
             AddGridWarning(canvas, warning);
         if (!string.IsNullOrWhiteSpace(selectedObjectId))
-            AddSelectionOverlay(canvas, selectedObjectId, isometric);
+            AddSelectionOverlay(canvas, selectedObjectId, selectedObjectType ?? "semantic_object", isometric);
 
         return RenderKey(projectId, revision, modelHash, isometric, yawRadians, pitchRadians, zoom, panX, panY, canvas);
     }
@@ -1096,11 +1097,11 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         return array.EnumerateArray().Select(item => item.GetDouble()).ToArray();
     }
 
-    private static void AddSelectionOverlay(Canvas canvas, string objectId, bool isometric)
+    private static void AddSelectionOverlay(Canvas canvas, string objectId, string objectType, bool isometric)
     {
         var label = new TextBlock
         {
-            Text = "NEXT3D SELECTION  ·  " + objectId +
+            Text = "NEXT3D SELECTION  ·  " + objectType.ToUpperInvariant() + "  ·  " + objectId +
                 (isometric ? "  ·  switch to PLAN VIEW for semantic selection" : "  ·  selected in internal model only"),
             Foreground = new SolidColorBrush(Color.FromRgb(255, 222, 166)),
             FontSize = 10,
