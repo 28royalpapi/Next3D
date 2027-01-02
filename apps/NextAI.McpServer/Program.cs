@@ -494,7 +494,7 @@ internal static class Program
                 name = "nextai.get_architectural_design_language_catalogue",
                 title = "Retrieve the source-backed open-world architectural design-language lexicon",
                 description =
-                    "Return the 12-profile source-backed starter lexicon for European Gothic, Baroque and Neoclassical references; plural Islamic traditions; Hausa and Yoruba compound traditions; Swahili coastal precedents; Old Havana and Cubanacán precedents; climate-responsive tropical design; critical regionalism; and open user-defined/hybrid design language. Each profile has scope, documented spatial/form/envelope cues, contextual cautions and cited sources. This is not exhaustive, not a design generator and not a code rulebook. A country must never be treated as a style.",
+                    "Return the 20-profile source-backed starter lexicon for European Gothic, Baroque and Neoclassical references; plural Islamic traditions; Hausa and Yoruba compound traditions; Swahili coastal precedents; Old Havana and Cubanacán precedents; climate-responsive tropical design; critical regionalism; and open user-defined/hybrid design language. Each profile has scope, documented spatial/form/envelope cues, contextual cautions and cited sources. This is not exhaustive, not a design generator and not a code rulebook. A country must never be treated as a style.",
                 inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
             },
