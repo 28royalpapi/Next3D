@@ -158,6 +158,19 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("FlattenPathForWorkspaceView", validator)
         self.assertIn("FlattenRingForWorkspaceView", validator)
 
+    def test_internal_wpf_viewport_renders_project_grid_axes_without_faking_radial_grids(self):
+        viewport_path = ROOT / "apps" / "NextAI.Desktop" / "ArchitecturalWorkspaceViewportRenderer.cs"
+        self.assertTrue(viewport_path.is_file())
+        viewport = viewport_path.read_text(encoding="utf-8")
+        self.assertIn("GridAxisShape", viewport)
+        self.assertIn('gridKind is not ("orthogonal" or "rotated" or "skewed")', viewport)
+        self.assertIn("TransformToSite(localOrigin + localX", viewport)
+        self.assertIn("TransformToSite(localOrigin + localY", viewport)
+        self.assertIn("GRID VIEW LIMITATION", viewport)
+        self.assertIn("GridAxes", viewport)
+        self.assertIn("Grid axis '", viewport)
+        self.assertIn("GRID AXES", viewport)
+
     def test_architectural_mcp_instructions_forbid_external_host_drawing_commands(self):
         self.assertIn("not the construction workspace", self.program)
         self.assertIn("must not receive drawing commands in this architecture workflow", self.program)
