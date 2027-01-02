@@ -1254,7 +1254,7 @@ jobs:
           $nurbsPlan = $nurbsPlanResponse.result.structuredContent
           if ($null -eq $nurbsPlanResponse -or
               $nurbsPlan.status -ne "RENDERED" -or
-              -not $nurbsPlan.svg.Contains('id="space-space-nurbs-gallery"') -or
+              -not $nurbsPlan.svg.Contains('id="space-nurbs-gallery"') -or
               $nurbsPlan.object_counts.space_count -ne 1) {
             throw ("Next3D NURBS gallery view render failed: " + ($nurbsPlan | ConvertTo-Json -Depth 50 -Compress))
           }
