@@ -50,6 +50,7 @@ class ArchitecturalBriefIntakeContractTests(unittest.TestCase):
             "ACCESSIBILITY_NEEDS",
             "SPORTS_VENUE_TYPE_AND_ACTIVITY",
             "STADIUM_FIELD_AND_SPECTATOR_BRIEF",
+            "STADIUM_OVAL_BOWL_GEOMETRY_AND_SEATING_BRIEF",
             "REGULATORY_BASIS",
         ):
             self.assertIn('"' + question_id + '"', self.service)
@@ -64,6 +65,10 @@ class ArchitecturalBriefIntakeContractTests(unittest.TestCase):
         self.assertIn("venue.field_of_play.length_mm", self.service)
         self.assertIn("venue.target_spectator_capacity", self.service)
         self.assertIn("NextAI must not assume that every sports project is a football stadium", self.service)
+        self.assertIn('standConfiguration.Contains("elliptical"', self.service)
+        self.assertIn("STADIUM_OVAL_BOWL_GEOMETRY_AND_SEATING_BRIEF", self.service)
+        self.assertIn("inner_semimajor_axis_mm", self.service)
+        self.assertIn("venue.curve_tolerance_mm", self.service)
 
     def test_mcp_runtime_tests_partial_concept_ready_and_mixed_use_briefs(self):
         self.assertIn("NEXT3D_PARTIAL_BRIEF_ASKS_FOCUSED_QUESTIONS=PASS", self.workflow)
