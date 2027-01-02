@@ -384,8 +384,7 @@ jobs:
               $compiled.model_scope.curved_seating_row_spaces -ne 30 -or
               $compiled.model_scope.parametric_seat_array_descriptors -ne 30 -or
               $compiled.model_scope.structural_design_performed -ne $false -or
-              $compiled.validation.code_compliance_status -ne "NOT_ASSESSED" -or
-              $compiled.validation.mutation_permitted -ne $false -or
+              $compiled.code_compliance_status -ne "NOT_ASSESSED" -or
               $compiled.mutation_permitted -ne $false -or
               $compiled.project_publication_status -ne "NOT_PUBLISHED" -or
               $null -eq $compiled.v2_model) {
