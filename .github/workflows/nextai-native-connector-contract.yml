@@ -1536,6 +1536,10 @@ jobs:
               $workspaceSchedules.summary.room_count -ne 1 -or
               $workspaceSchedules.summary.wall_count -ne 1 -or
               $workspaceSchedules.summary.opening_count -ne 1 -or
+              $workspaceSchedules.summary.grid_axis_count -ne 2 -or
+              $workspaceSchedules.summary.usage_zone_count -ne 0 -or
+              $workspaceSchedules.grid_schedule.Count -ne 2 -or
+              $workspaceSchedules.usage_zone_schedule.Count -ne 0 -or
               $workspaceSchedules.room_schedule.Count -ne 1 -or
               $workspaceSchedules.room_schedule[0].space_id -ne "space-living" -or
               [Math]::Abs([double]$workspaceSchedules.room_schedule[0].net_area_m2 - 80.0) -gt 0.001 -or
