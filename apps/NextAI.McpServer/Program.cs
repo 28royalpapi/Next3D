@@ -574,6 +574,24 @@ internal static class Program
             },
             new
             {
+                name = "nextai.review_architectural_design_quality",
+                title = "Review architectural design quality in the Next3D workspace model",
+                description =
+                    "Run a separate preliminary architectural design-quality screen after the canonical geometry/semantic validator. Reviews project jurisdiction/code-basis readiness, room-profile matching and draft area bands, modeled daylight-window relationships, window dimension/operability provenance, door clear-opening and explicit swing-envelope data, and major wall assembly definition. Returns structured non-compensatory findings and gates; it does not calculate statutory compliance, fire strategy, accessibility, daylight performance, environmental performance, structural adequacy or professional approval. No aggregate quality score is produced and no mutation is permitted.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        building_model_json = new { type = "string", minLength = 2, maxLength = 1000000 }
+                    },
+                    required = new[] { "building_model_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.validate_architectural_building_model_v2",
                 title = "Validate semantic architectural building model v2 geometry",
                 description =
@@ -1185,6 +1203,8 @@ internal static class Program
             "nextai.inspect_geometry_design" => InspectGeometryDesign(arguments),
             "nextai.compile_geometry_design" => CompileGeometryDesign(arguments),
             "nextai.validate_architectural_building_model_v2" => ArchitecturalBuildingModelV2Validator.Validate(
+                GetRequiredString(arguments, "building_model_json")),
+            "nextai.review_architectural_design_quality" => ArchitecturalDesignQualityReview.Review(
                 GetRequiredString(arguments, "building_model_json")),
             "nextai.publish_architectural_workspace_model_v2" => ArchitecturalWorkspaceProjectStore.Publish(
                 GetRequiredString(arguments, "building_model_json")),
