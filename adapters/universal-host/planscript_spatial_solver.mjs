@@ -10,12 +10,12 @@
  */
 
 import {
+  getArchitecturalSolverAccessPolicy,
   getArchitecturalSolverLayoutZones,
   resolveArchitecturalSpaceProfile,
 } from "./architectural_space_profile_catalogue.mjs";
 
 const EPS = 1e-6;
-const MIN_ACCESS = 0.9;
 const BEAM_WIDTH = 72;
 const MAX_CANDIDATES_PER_STATE = 180;
 
@@ -298,11 +298,11 @@ function bandPenalty(room, rect, xBands, yBands) {
   return penalty;
 }
 
-function candidateScore(room, rect, placed, width, depth, xBands, yBands) {
+function candidateScore(room, rect, placed, width, depth, xBands, yBands, minimumSharedBoundaryM) {
   const links = [];
   for (const other of placed.values()) {
     const shared = sharedSide(rect, other.rect);
-    if (shared && shared.length >= MIN_ACCESS - EPS) links.push({id: other.id, length: shared.length});
+    if (shared && shared.length >= minimumSharedBoundaryM - EPS) links.push({id: other.id, length: shared.length});
   }
   const satisfiedRequired = room.needsAccessFrom.filter(id => links.some(link => link.id === id)).length;
   const satisfiedPreferred = room.adjacentTo.filter(id => links.some(link => link.id === id)).length;
@@ -321,7 +321,7 @@ function candidateScore(room, rect, placed, width, depth, xBands, yBands) {
   return {score, links};
 }
 
-function positionsFor(room, dims, placed, width, depth, xBands, yBands) {
+function positionsFor(room, dims, placed, width, depth, xBands, yBands, minimumSharedBoundaryM) {
   const xs = [0, width - dims.width];
   const ys = [0, depth - dims.depth];
   for (const band of xBands) xs.push(band.min, band.max - dims.width,
@@ -343,7 +343,7 @@ function positionsFor(room, dims, placed, width, depth, xBands, yBands) {
     if ([...placed.values()].some(other => overlap(rect, other.rect))) continue;
     if (room.mustTouchExterior && !touchesExterior(rect, width, depth)) continue;
     if (room.mustTouchEdge && !touchesEdge(rect, width, depth, String(room.mustTouchEdge).toLowerCase())) continue;
-    const scored = candidateScore(room, rect, placed, width, depth, xBands, yBands);
+    const scored = candidateScore(room, rect, placed, width, depth, xBands, yBands, minimumSharedBoundaryM);
     if (placed.size > 0 && scored.links.length === 0) continue;
     if (room.needsAccessFrom.some(id => placed.has(id)) &&
         !room.needsAccessFrom.every(id => !placed.has(id) ||
@@ -382,7 +382,7 @@ function stateSignature(state, order) {
   }).join("|");
 }
 
-function completeChecks(rooms, placed, width, depth, frontEdge) {
+function completeChecks(rooms, placed, width, depth, frontEdge, minimumSharedBoundaryM) {
   const missing = [];
   const graph = new Map(rooms.map(room => [room.id, new Set()]));
   for (const room of rooms) {
@@ -390,7 +390,7 @@ function completeChecks(rooms, placed, width, depth, frontEdge) {
     for (const otherId of room.needsAccessFrom) {
       const other = placed.get(otherId);
       if (!other || !sharedSide(current.rect, other.rect) ||
-          sharedSide(current.rect, other.rect).length < MIN_ACCESS - EPS)
+          sharedSide(current.rect, other.rect).length < minimumSharedBoundaryM - EPS)
         missing.push(room.id + " needs a shared access wall with " + otherId);
     }
     if (room.mustTouchExterior && !touchesExterior(current.rect, width, depth))
@@ -401,7 +401,7 @@ function completeChecks(rooms, placed, width, depth, frontEdge) {
       if (room.id >= other.id) continue;
       const otherPlacement = placed.get(other.id);
       const shared = sharedSide(current.rect, otherPlacement.rect);
-      if (shared && shared.length >= MIN_ACCESS - EPS) {
+      if (shared && shared.length >= minimumSharedBoundaryM - EPS) {
         graph.get(room.id).add(other.id);
         graph.get(other.id).add(room.id);
       }
@@ -434,12 +434,15 @@ function completeChecks(rooms, placed, width, depth, frontEdge) {
   return {ok: missing.length === 0, missing, graph};
 }
 
-function buildOpenings(rooms, placed, width, depth, frontEdge, defaults) {
+function buildOpenings(rooms, placed, width, depth, frontEdge, defaults, accessPolicy) {
   const result = [];
   const seenPairs = new Set();
-  const doorWidth = number(defaults.doorWidth, "defaults.doorWidth", 0.9);
-  const exteriorDoorWidth = number(defaults.exteriorDoorWidth, "defaults.exteriorDoorWidth", 1.0);
-  const windowWidth = number(defaults.windowWidth, "defaults.windowWidth", 1.5);
+  const doorWidth = number(defaults.doorWidth, "defaults.doorWidth",
+    Number(accessPolicy.default_internal_door_width_mm) / 1000);
+  const exteriorDoorWidth = number(defaults.exteriorDoorWidth, "defaults.exteriorDoorWidth",
+    Number(accessPolicy.default_exterior_entry_door_width_mm) / 1000);
+  const windowWidth = number(defaults.windowWidth, "defaults.windowWidth",
+    Number(accessPolicy.default_window_opening_width_mm) / 1000);
   const entry = rooms.find(room => room.hasExteriorDoor || room.mustTouchEdge ||
     /foyer|entrance|entry|lobby/.test(room.type + " " + room.label));
 
@@ -479,7 +482,7 @@ function buildOpenings(rooms, placed, width, depth, frontEdge, defaults) {
   return result;
 }
 
-function rankPartial(states, rooms, width, depth, xBands, yBands) {
+function rankPartial(states, rooms, width, depth, xBands, yBands, minimumSharedBoundaryM) {
   return states.map(state => {
     let score = state.score;
     const placed = state.placed;
@@ -488,7 +491,7 @@ function rankPartial(states, rooms, width, depth, xBands, yBands) {
       for (const preferredId of room.adjacentTo) {
         if (!placed.has(preferredId)) continue;
         const shared = sharedSide(placed.get(room.id).rect, placed.get(preferredId).rect);
-        if (shared && shared.length >= MIN_ACCESS - EPS) score += 1.25;
+        if (shared && shared.length >= minimumSharedBoundaryM - EPS) score += 1.25;
       }
     }
     // Keep free edge runs and room geometry coherent; avoid needless slivers.
@@ -508,6 +511,16 @@ export function solve(intent, options = {}) {
     const maxX = validated.footprint.max[0], maxY = validated.footprint.max[1];
     const width = maxX - minX, depth = maxY - minY;
     const rooms = validated.rooms;
+    const accessPolicy = getArchitecturalSolverAccessPolicy();
+    const requestedMinimumSharedWallMm = intent.minimumSharedWallMm ?? intent.minimum_shared_wall_mm;
+    const minimumSharedWallMm = number(
+      requestedMinimumSharedWallMm,
+      "minimumSharedWallMm",
+      Number(accessPolicy.default_minimum_shared_wall_mm)
+    );
+    if (minimumSharedWallMm <= 0 || minimumSharedWallMm > 10000)
+      throw new Error("minimumSharedWallMm must be positive and no greater than 10000 mm.");
+    const minimumSharedBoundaryM = minimumSharedWallMm / 1000;
     const totalTargets = rooms.reduce((sum, room) => sum + room.targetArea, 0);
     const totalMinimums = rooms.reduce((sum, room) => sum + room.minArea, 0);
     if (totalMinimums > width * depth + EPS)
@@ -537,9 +550,9 @@ export function solve(intent, options = {}) {
         const expanded = [];
         for (const state of beam) {
           for (const dims of dimensions) {
-            const candidates = positionsFor(room, dims, state.placed, width, depth, xBands, yBands);
+            const candidates = positionsFor(room, dims, state.placed, width, depth, xBands, yBands, minimumSharedBoundaryM);
             for (const candidate of candidates) {
-              const scored = candidateScore(room, candidate.rect, state.placed, width, depth, xBands, yBands);
+              const scored = candidateScore(room, candidate.rect, state.placed, width, depth, xBands, yBands, minimumSharedBoundaryM);
               const placed = new Map(state.placed);
               placed.set(room.id, {id: room.id, label: room.label, type: room.type,
                 profileId: room.profileId, rect: candidate.rect, targetArea: room.targetArea});
@@ -552,7 +565,7 @@ export function solve(intent, options = {}) {
           beam = [];
           break;
         }
-        const ranked = rankPartial(expanded, rooms, width, depth, xBands, yBands);
+        const ranked = rankPartial(expanded, rooms, width, depth, xBands, yBands, minimumSharedBoundaryM);
         const unique = new Set();
         beam = [];
         for (const item of ranked) {
@@ -566,12 +579,12 @@ export function solve(intent, options = {}) {
       for (const state of beam) {
         if (state.placed.size !== rooms.length) continue;
         const checks = completeChecks(rooms, state.placed, width, depth,
-          String(validated.frontEdge || "south").toLowerCase());
+          String(validated.frontEdge || "south").toLowerCase(), minimumSharedBoundaryM);
         if (!checks.ok) {
           failures.push(...checks.missing);
           continue;
         }
-        const finalScore = rankPartial([state], rooms, width, depth, xBands, yBands)[0].score;
+        const finalScore = rankPartial([state], rooms, width, depth, xBands, yBands, minimumSharedBoundaryM)[0].score;
         if (!best || finalScore > best.score) best = {state, score: finalScore, checks};
       }
     }
@@ -606,13 +619,20 @@ export function solve(intent, options = {}) {
       });
     }
     const openings = buildOpenings(rooms, best.state.placed, width, depth,
-      String(validated.frontEdge || "south").toLowerCase(), validated.defaults || {});
+      String(validated.frontEdge || "south").toLowerCase(), validated.defaults || {}, accessPolicy);
     const scriptObject = {
       schema: "nextai.planscript.spatial-layout.v1",
       units: "m",
       footprint: {min: [minX, minY], max: [maxX, maxY]},
       rooms: [...placed.values()],
       openings,
+      solver_access_policy: {
+        minimum_shared_wall_mm: minimumSharedWallMm,
+        source: requestedMinimumSharedWallMm == null
+          ? "catalogue_legacy_draft_policy_unconfirmed" : "user_or_project_override",
+        value_status: accessPolicy.value_status,
+        statutory: false
+      },
     };
     const planScript = JSON.stringify(scriptObject);
     const warnings = [
@@ -625,6 +645,17 @@ export function solve(intent, options = {}) {
       score: {total: Number(best.score.toFixed(3))},
       warnings,
       areaBudget: validated.areaBudget,
+      solverAccessPolicy: {
+        minimumSharedWallMm,
+        defaultInternalDoorWidthMm: Number(accessPolicy.default_internal_door_width_mm),
+        defaultExteriorEntryDoorWidthMm: Number(accessPolicy.default_exterior_entry_door_width_mm),
+        defaultWindowOpeningWidthMm: Number(accessPolicy.default_window_opening_width_mm),
+        source: requestedMinimumSharedWallMm == null
+          ? "catalogue_legacy_draft_policy_unconfirmed" : "user_or_project_override",
+        valueStatus: accessPolicy.value_status,
+        statutory: false,
+        requiresProjectConfirmation: true
+      },
       planScript,
     };
   } catch (error) {
