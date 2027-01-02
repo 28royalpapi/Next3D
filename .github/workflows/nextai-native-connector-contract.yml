@@ -1191,6 +1191,58 @@ jobs:
           } | ConvertTo-Json -Depth 30 -Compress
           $messages += $workspaceAfterComponentLifecyclePreviewCall
 
+          # Preview moving/updating the explicit room-side door swing envelope.
+          # The proposed footprint is reduced slightly but retains its room ID,
+          # and no saved revision is changed until exact approval is supplied.
+          $doorSwingEditModel = $v2SmokeModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $doorSwingEditOpening = @($doorSwingEditModel.buildings[0].levels[0].openings |
+            Where-Object { $_.id -eq "entry-door" })[0]
+          foreach ($swingPoint in $doorSwingEditOpening.swing_clearance_geometry.components[0].outer_ring.points) {
+            $swingPoint[0] = 1000 + (($swingPoint[0] - 1000) * 0.95)
+            $swingPoint[1] = $swingPoint[1] * 0.95
+          }
+          $doorSwingSetRequest = @{
+            schema_version = "nextai.architectural-workspace-edit-request.v1"
+            project_id = "runtime-smoke-project"
+            expected_revision = 1
+            expected_model_sha256 = $v2BuildingModelHash
+            operations = @(
+              @{ operation = "set_door_swing_clearance_geometry"; building_id = "runtime-smoke-building"; level_id = "ground"; object_id = "entry-door"; swing_space_id = "space-living"; swing_clearance_geometry = $doorSwingEditOpening.swing_clearance_geometry; swing_geometry_status = "proposed" }
+            )
+          } | ConvertTo-Json -Depth 60 -Compress
+          $doorSwingSetPreviewCall = @{
+            jsonrpc = "2.0"; id = 68; method = "tools/call"
+            params = @{ name = "nextai.preview_architectural_workspace_edit"; arguments = @{ request_json = $doorSwingSetRequest } }
+          } | ConvertTo-Json -Depth 60 -Compress
+          $messages += $doorSwingSetPreviewCall
+          $workspaceAfterDoorSwingSetCall = @{
+            jsonrpc = "2.0"; id = 69; method = "tools/call"
+            params = @{ name = "nextai.get_architectural_workspace_project"; arguments = @{ project_id = "runtime-smoke-project" } }
+          } | ConvertTo-Json -Depth 30 -Compress
+          $messages += $workspaceAfterDoorSwingSetCall
+
+          # Preview clearing the swing envelope as a separate, revision-bound
+          # alternative. A missing envelope becomes a visible validation warning.
+          $doorSwingClearRequest = @{
+            schema_version = "nextai.architectural-workspace-edit-request.v1"
+            project_id = "runtime-smoke-project"
+            expected_revision = 1
+            expected_model_sha256 = $v2BuildingModelHash
+            operations = @(
+              @{ operation = "clear_door_swing_clearance_geometry"; building_id = "runtime-smoke-building"; level_id = "ground"; object_id = "entry-door" }
+            )
+          } | ConvertTo-Json -Depth 60 -Compress
+          $doorSwingClearPreviewCall = @{
+            jsonrpc = "2.0"; id = 70; method = "tools/call"
+            params = @{ name = "nextai.preview_architectural_workspace_edit"; arguments = @{ request_json = $doorSwingClearRequest } }
+          } | ConvertTo-Json -Depth 60 -Compress
+          $messages += $doorSwingClearPreviewCall
+          $workspaceAfterDoorSwingClearCall = @{
+            jsonrpc = "2.0"; id = 71; method = "tools/call"
+            params = @{ name = "nextai.get_architectural_workspace_project"; arguments = @{ project_id = "runtime-smoke-project" } }
+          } | ConvertTo-Json -Depth 30 -Compress
+          $messages += $workspaceAfterDoorSwingClearCall
+
           # Resolve a wall-assembly profile and the dog-leg stair profile through
           # the actual MCP runtime. These are Next3D component semantics, not
           # external CAD/BIM commands.
@@ -1209,7 +1261,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 64) { throw "MCP stdio returned $($responses.Count) responses; expected 64 (notification has no response)." }
+          if ($responses.Count -ne 68) { throw "MCP stdio returned $($responses.Count) responses; expected 68 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1455,6 +1507,41 @@ jobs:
               ($componentLifecyclePreview | ConvertTo-Json -Depth 50 -Compress))
           }
           Write-Host "NEXT3D_ROOM_COMPONENT_ADD_REMOVE_VERTICAL_EDIT_PREVIEW_NO_MUTATION=PASS"
+          $doorSwingSetResponse = $responses | Where-Object { $_.id -eq 68 } | Select-Object -First 1
+          $doorSwingSetPreview = $doorSwingSetResponse.result.structuredContent
+          $afterDoorSwingSetResponse = $responses | Where-Object { $_.id -eq 69 } | Select-Object -First 1
+          $afterDoorSwingSet = $afterDoorSwingSetResponse.result.structuredContent
+          if ($null -eq $doorSwingSetResponse -or
+              $doorSwingSetResponse.result.isError -eq $true -or
+              $doorSwingSetPreview.status -ne "architectural_edit_preview_ready" -or
+              $doorSwingSetPreview.canonical_project_mutated -ne $false -or
+              $doorSwingSetPreview.changes[0].operation -ne "set_door_swing_clearance_geometry" -or
+              $doorSwingSetPreview.proposed_geometry_validation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $null -eq $afterDoorSwingSetResponse -or
+              $afterDoorSwingSet.manifest.current_revision -ne 1 -or
+              $afterDoorSwingSet.model.buildings[0].levels[0].openings[0].swing_clearance_geometry.components[0].outer_ring.points[1][0] -ne 2000) {
+            throw ("Door swing envelope edit preview failed or changed the canonical project: " +
+              ($doorSwingSetPreview | ConvertTo-Json -Depth 50 -Compress))
+          }
+          $doorSwingClearResponse = $responses | Where-Object { $_.id -eq 70 } | Select-Object -First 1
+          $doorSwingClearPreview = $doorSwingClearResponse.result.structuredContent
+          $afterDoorSwingClearResponse = $responses | Where-Object { $_.id -eq 71 } | Select-Object -First 1
+          $afterDoorSwingClear = $afterDoorSwingClearResponse.result.structuredContent
+          if ($null -eq $doorSwingClearResponse -or
+              $doorSwingClearResponse.result.isError -eq $true -or
+              $doorSwingClearPreview.status -ne "architectural_edit_preview_ready" -or
+              $doorSwingClearPreview.canonical_project_mutated -ne $false -or
+              $doorSwingClearPreview.changes[0].operation -ne "clear_door_swing_clearance_geometry" -or
+              $doorSwingClearPreview.proposed_geometry_validation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              @($doorSwingClearPreview.proposed_geometry_validation.warnings | Where-Object { $_ -like "*entry-door*no explicit room-side swing clearance geometry*" }).Count -ne 1 -or
+              $null -eq $afterDoorSwingClearResponse -or
+              $afterDoorSwingClear.manifest.current_revision -ne 1 -or
+              $afterDoorSwingClear.model.buildings[0].levels[0].openings[0].swing_clearance_geometry -eq $null) {
+            throw ("Door swing envelope clear preview failed or changed the canonical project: " +
+              ($doorSwingClearPreview | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_DOOR_SWING_TYPED_EDIT_PREVIEW_NO_MUTATION=PASS"
+          Write-Host "NEXT3D_DOOR_SWING_CLEAR_PREVIEW_NO_MUTATION=PASS"
           Write-Host "NEXT3D_ARCHITECTURAL_EDIT_PREVIEW_NO_MUTATION=PASS"
           $planViewResponse = $responses | Where-Object { $_.id -eq 52 } | Select-Object -First 1
           $planView = $planViewResponse.result.structuredContent
