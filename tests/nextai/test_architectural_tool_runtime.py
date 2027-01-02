@@ -108,6 +108,32 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn('native_execution_status -ne "NOT_EXECUTED"', workflow)
         self.assertIn('mutation_permitted -ne $false', workflow)
 
+    def test_room_furniture_and_fixtures_are_validated_counted_and_rendered(self):
+        fixture = json.loads((ROOT / "tests" / "fixtures" / "architectural-building-model-v2-smoke.json").read_text(encoding="utf-8"))
+        space = fixture["buildings"][0]["levels"][0]["spaces"][0]
+        components = space["furniture_and_fixtures"]
+        self.assertEqual({item["id"] for item in components}, {"sofa-main", "coffee-table-main"})
+        component_schema = json.loads(
+            (ROOT / "adapters" / "universal-host" / "architectural-building-model.v2.schema.json").read_text(encoding="utf-8")
+        )["$defs"]["componentInstance"]
+        for component in components:
+            Draft202012Validator = __import__("jsonschema").Draft202012Validator
+            self.assertEqual(list(Draft202012Validator(component_schema).iter_errors(component)), [])
+        validator = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalBuildingModelV2Validator.cs").read_text(encoding="utf-8")
+        store = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceProjectStore.cs").read_text(encoding="utf-8")
+        renderer = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceSvgRenderer.cs").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "nextai-native-connector-contract.yml").read_text(encoding="utf-8")
+        self.assertIn("ValidateSpaceFurnitureAndFixtures", validator)
+        self.assertIn("ContainedBy(parentGeometry, geometry", validator)
+        self.assertIn("FurnitureFixtureCount", validator)
+        self.assertIn("context.Warnings.Add", validator)
+        self.assertIn("furniture_fixture_count = furnitureFixtureCount", store)
+        self.assertIn("ComponentFill(componentType)", renderer)
+        self.assertIn('id="space-component-sofa-main"', workflow)
+        self.assertIn('id="space-component-coffee-table-main"', workflow)
+        self.assertIn("$v2Validation.furniture_fixture_count -ne 2", workflow)
+        self.assertIn("$planView.object_counts.furniture_fixture_count -ne 2", workflow)
+
     def test_semantic_building_model_v2_runtime_validator_is_read_only_and_exposed(self):
         self.assertIn('name = "nextai.validate_architectural_building_model_v2"', self.program)
         self.assertIn('"nextai.validate_architectural_building_model_v2" => ArchitecturalBuildingModelV2Validator.Validate(', self.program)
