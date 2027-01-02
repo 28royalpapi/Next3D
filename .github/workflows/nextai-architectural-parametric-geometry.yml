@@ -71,7 +71,7 @@ jobs:
               @{ id = "ellipse"; shape_type = "ellipse"; center_mm = @(7000,4000); major_radius_mm = 1800; minor_radius_mm = 900; rotation_degrees = 15 },
               @{ id = "circle"; shape_type = "circle"; center_mm = @(5000,4000); radius_mm = 750 },
               @{ id = "concave-l"; shape_type = "custom_polygon"; points_mm = @(@(0,0),@(4000,0),@(4000,1500),@(1500,1500),@(1500,4000),@(0,4000)); holes_mm = @() },
-              @{ id = "polygon-with-courtyard"; shape_type = "custom_polygon"; points_mm = @(@(0,0),@(6000,0),@(6000,6000),@(0,6000)); holes_mm = @(@(@(2000,2000),@(4000,2000),@(4000,4000),@(2000,4000))) },
+              @{ id = "polygon-with-courtyard"; shape_type = "custom_polygon"; points_mm = @(@(0,0),@(6000,0),@(6000,6000),@(0,6000)); holes_mm = ,@(@(2000,2000),@(4000,2000),@(4000,4000),@(2000,4000)) },
               @{ id = "rounded-rectangle"; shape_type = "rounded_rectangle"; x_mm = 1000; y_mm = 1000; width_mm = 5000; height_mm = 3000; corner_radius_mm = 400 },
               @{ id = "sector"; shape_type = "arc_sector"; center_mm = @(5000,4000); outer_radius_mm = 2500; start_angle_degrees = 0; sweep_angle_degrees = 120 },
               @{ id = "annular-sector"; shape_type = "annular_sector"; center_mm = @(5000,4000); outer_radius_mm = 2500; inner_radius_mm = 1200; start_angle_degrees = 20; sweep_angle_degrees = 140 },
