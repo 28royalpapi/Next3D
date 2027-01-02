@@ -78,7 +78,11 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
         JsonElement roomArray = RequiredArray(request, "rooms");
         Require(roomArray.GetArrayLength() is >= 1 and <= MaximumRooms,
             "The polygonal room programme must contain 1–80 explicitly identified rooms.");
-        var spaces = ReadSpaces(roomArray);
+        double? projectMinimumRoomEdge = OptionalPositive(request, "minimum_room_edge_mm");
+        if (projectMinimumRoomEdge.HasValue)
+            Require(projectMinimumRoomEdge.Value <= 10000,
+                "minimum_room_edge_mm is outside the supported planning range.");
+        var spaces = ReadSpaces(roomArray, projectMinimumRoomEdge);
         var byId = spaces.ToDictionary(item => item.Id, item => item, StringComparer.Ordinal);
         foreach (Space space in spaces)
         {
@@ -96,7 +100,18 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
         Require(totalRoomArea <= usableArea + Math.Max(0.001, usableArea * 1e-8),
             "The sum of room target areas exceeds the polygonal floor-plate area after holes.");
 
-        double minimumSharedWall = OptionalPositive(request, "minimum_shared_wall_mm") ?? 900.0;
+        using JsonDocument policyDocument = JsonDocument.Parse(JsonSerializer.Serialize(
+            ArchitecturalSpaceProgramCatalog.GetCatalogue()));
+        JsonElement policyRoot = policyDocument.RootElement.GetProperty("catalogue")
+            .GetProperty("solver_access_policy");
+        Require(Text(policyRoot, "schema_version") == "nextai.architectural-solver-access-policy.v1" &&
+                policyRoot.TryGetProperty("statutory", out JsonElement policyStatutory) &&
+                policyStatutory.ValueKind == JsonValueKind.False &&
+                policyRoot.TryGetProperty("requires_project_confirmation", out JsonElement policyConfirmation) &&
+                policyConfirmation.ValueKind == JsonValueKind.True,
+            "The shared Next3D solver access policy is missing, statutory or not confirmation-gated.");
+        double minimumSharedWall = OptionalPositive(request, "minimum_shared_wall_mm") ??
+            RequiredPositive(policyRoot, "default_minimum_shared_wall_mm");
         Require(minimumSharedWall <= 10000, "minimum_shared_wall_mm is outside the supported planning range.");
         string? entrySpaceId = OptionalText(request, "entry_space_id");
         if (entrySpaceId is not null)
@@ -268,6 +283,8 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
                 name = space.Name,
                 profile_id = space.ProfileId,
                 target_area_m2 = space.AreaM2,
+                minimum_clear_width_mm = space.MinimumWidthMm,
+                minimum_clear_depth_mm = space.MinimumDepthMm,
                 placement_area_m2 = Round(rect.AreaM2),
                 x_mm = Round(rect.X),
                 y_mm = Round(rect.Y),
@@ -329,6 +346,16 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
             placements,
             placed_room_count = placements.Length,
             requested_room_count = spaces.Count,
+            solver_access_policy = new
+            {
+                minimum_shared_wall_mm = minimumSharedWall,
+                minimum_shared_wall_source = request.TryGetProperty("minimum_shared_wall_mm", out _)
+                    ? "user_or_project_override" : "catalogue_legacy_draft_policy_unconfirmed",
+                value_status = Text(policyRoot, "value_status"),
+                statutory = false,
+                requires_project_confirmation = true,
+                rooms_require_profile_dimensions_or_explicit_project_minimum = true
+            },
             search = new
             {
                 nodes_examined = searchNodes,
@@ -377,7 +404,7 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
         };
     }
 
-    private static List<Space> ReadSpaces(JsonElement array)
+    private static List<Space> ReadSpaces(JsonElement array, double? projectMinimumRoomEdge)
     {
         using JsonDocument catalogueDocument = JsonDocument.Parse(JsonSerializer.Serialize(
             ArchitecturalSpaceProgramCatalog.GetCatalogue()));
@@ -419,8 +446,20 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
                 (profile.ValueKind == JsonValueKind.Object
                     ? RequiredPositive(profile, "preferred_aspect_ratio")
                     : throw new InvalidDataException(id + " is a custom room and must declare preferred_aspect_ratio."));
-            double minWidth = OptionalPositive(room, "minimum_width_mm") ?? 0;
-            double minDepth = OptionalPositive(room, "minimum_depth_mm") ?? 0;
+            JsonElement profileMinimums = profile.ValueKind == JsonValueKind.Object &&
+                profile.TryGetProperty("solver_minimum_clear_dimensions_mm", out JsonElement declaredMinimums) &&
+                declaredMinimums.ValueKind == JsonValueKind.Object
+                    ? declaredMinimums : default;
+            double? profileMinimumWidth = profileMinimums.ValueKind == JsonValueKind.Object
+                ? RequiredPositive(profileMinimums, "width") : null;
+            double? profileMinimumDepth = profileMinimums.ValueKind == JsonValueKind.Object
+                ? RequiredPositive(profileMinimums, "depth") : null;
+            double minWidth = OptionalPositive(room, "minimum_width_mm") ??
+                projectMinimumRoomEdge ?? profileMinimumWidth ??
+                throw new InvalidDataException(id + " is custom/unprofiled and must declare minimum_width_mm or use request minimum_room_edge_mm.");
+            double minDepth = OptionalPositive(room, "minimum_depth_mm") ??
+                projectMinimumRoomEdge ?? profileMinimumDepth ??
+                throw new InvalidDataException(id + " is custom/unprofiled and must declare minimum_depth_mm or use request minimum_room_edge_mm.");
 
             string[] required = ReadStringArray(room, "must_be_adjacent_to");
             string[] separateIds = ReadStringArray(room, "separate_from_space_ids");
