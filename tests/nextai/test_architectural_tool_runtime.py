@@ -82,7 +82,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("tests/fixtures/architectural-building-model-v2-nurbs-smoke.json", workflow)
         self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
         self.assertIn("NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 50", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 54", workflow)
         self.assertIn("NEXT3D_DOG_LEG_STAIR_COMPONENT_PROFILE=PASS", workflow)
         self.assertIn("NEXT3D_WALL_ASSEMBLY_COMPONENT_PROFILES=PASS", workflow)
         self.assertIn('component_profile_id = "dog_leg_stair"', workflow)
@@ -145,7 +145,18 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("native_application_commands_used = false", store)
         self.assertIn("scene_index", store)
         self.assertIn("revision_history", store)
-        self.assertIn("SEMANTIC_SCENE_READY_RENDERER_INTEGRATION_REQUIRED", store)
+        self.assertIn("INTERNAL_2D_FLOOR_PLAN_SVG_AVAILABLE_WPF_VIEWPORT_AND_3D_RENDERER_PENDING", store)
+        self.assertIn('name = "nextai.get_architectural_workspace_plan_view"', self.program)
+        self.assertIn("ArchitecturalWorkspaceProjectStore.GetPlanView(", self.program)
+        renderer_path = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceSvgRenderer.cs"
+        self.assertTrue(renderer_path.is_file())
+        renderer = renderer_path.read_text(encoding="utf-8")
+        self.assertIn("FlattenRingForWorkspaceView", renderer)
+        self.assertIn("RENDERED_WITH_LIMITATIONS", renderer)
+        self.assertIn("not_yet_rendered", renderer)
+        validator = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalBuildingModelV2Validator.cs").read_text(encoding="utf-8")
+        self.assertIn("FlattenPathForWorkspaceView", validator)
+        self.assertIn("FlattenRingForWorkspaceView", validator)
 
     def test_architectural_mcp_instructions_forbid_external_host_drawing_commands(self):
         self.assertIn("not the construction workspace", self.program)
