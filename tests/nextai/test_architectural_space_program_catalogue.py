@@ -37,6 +37,30 @@ class ArchitecturalSpaceProgramCatalogueTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertGreaterEqual(len(profiles), 20)
 
+    def test_all_spatial_solvers_share_the_versioned_non_statutory_access_policy(self):
+        policy = self.catalogue["solver_access_policy"]
+        self.assertEqual(policy["schema_version"], "nextai.architectural-solver-access-policy.v1")
+        self.assertEqual(policy["value_status"], "legacy_draft_design_proposal_unreviewed")
+        self.assertFalse(policy["statutory"])
+        self.assertTrue(policy["requires_project_confirmation"])
+        for field in (
+            "default_minimum_shared_wall_mm",
+            "default_ensuite_door_width_mm",
+            "default_internal_door_width_mm",
+            "default_exterior_entry_door_width_mm",
+            "default_window_opening_width_mm",
+        ):
+            self.assertGreater(policy[field], 0)
+
+        helper = (UNIVERSAL / "architectural_space_profile_catalogue.mjs").read_text(encoding="utf-8")
+        self.assertIn("getArchitecturalSolverAccessPolicy", helper)
+        plan_script = (UNIVERSAL / "planscript_spatial_solver.mjs").read_text(encoding="utf-8")
+        self.assertIn("getArchitecturalSolverAccessPolicy()", plan_script)
+        self.assertNotIn("const MIN_ACCESS", plan_script)
+        self.assertNotIn('defaults.doorWidth", 0.9', plan_script)
+        self.assertNotIn('defaults.exteriorDoorWidth", 1.0', plan_script)
+        self.assertNotIn('defaults.windowWidth", 1.5', plan_script)
+
     def test_suggested_areas_are_draft_non_statutory_and_confirmation_required(self):
         self.assertIn("not statutory", self.catalogue["area_values_policy"].lower())
         for profile in self.catalogue["profiles"]:
@@ -253,6 +277,7 @@ const solver = await import(new URL("adapters/universal-host/planscript_spatial_
 const catalogue = catalogueApi.loadArchitecturalSpaceProfileCatalogue();
 const master = catalogueApi.resolveArchitecturalSpaceProfile("master suite");
 const zones = catalogueApi.getArchitecturalSolverLayoutZones();
+const accessPolicy = catalogueApi.getArchitecturalSolverAccessPolicy();
 const normalised = solver.parseAndValidateIntent({
   units: "m",
   footprint: { kind: "rect", min: [0, 0], max: [20, 20] },
@@ -305,6 +330,12 @@ process.stdout.write(JSON.stringify({
   master_depths: room.preferredDepths,
   master_exterior_window_preference: room.solverExteriorWindowPreference,
   layout_zone_ids: zones.x_bands.map(item => item.id),
+  access_policy_status: accessPolicy.value_status,
+  access_policy_statutory: accessPolicy.statutory,
+  minimum_shared_wall_mm: accessPolicy.default_minimum_shared_wall_mm,
+  internal_door_width_mm: accessPolicy.default_internal_door_width_mm,
+  exterior_door_width_mm: accessPolicy.default_exterior_entry_door_width_mm,
+  window_width_mm: accessPolicy.default_window_opening_width_mm,
   override_aspect: overridden.aspect,
   override_min_width_m: overridden.minWidth,
   override_min_depth_m: overridden.minHeight,
@@ -333,6 +364,12 @@ process.stdout.write(JSON.stringify({
         self.assertEqual(result["master_depths"], ["middle", "rear"])
         self.assertTrue(result["master_exterior_window_preference"])
         self.assertEqual(result["layout_zone_ids"], ["private", "center", "public"])
+        self.assertEqual(result["access_policy_status"], "legacy_draft_design_proposal_unreviewed")
+        self.assertFalse(result["access_policy_statutory"])
+        self.assertEqual(result["minimum_shared_wall_mm"], self.catalogue["solver_access_policy"]["default_minimum_shared_wall_mm"])
+        self.assertEqual(result["internal_door_width_mm"], self.catalogue["solver_access_policy"]["default_internal_door_width_mm"])
+        self.assertEqual(result["exterior_door_width_mm"], self.catalogue["solver_access_policy"]["default_exterior_entry_door_width_mm"])
+        self.assertEqual(result["window_width_mm"], self.catalogue["solver_access_policy"]["default_window_opening_width_mm"])
         self.assertAlmostEqual(result["override_aspect"], 1.4)
         self.assertAlmostEqual(result["override_min_width_m"], 2.8)
         self.assertAlmostEqual(result["override_min_depth_m"], 3.2)
