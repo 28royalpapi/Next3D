@@ -425,15 +425,36 @@ internal static class ArchitecturalBriefIntakeService
         }
 
         JsonElement preferences = Object(root, "design_preferences");
+        string architecturalCharacter = Text(preferences, "architectural_character");
         if (preferences.ValueKind != JsonValueKind.Object ||
-            (string.IsNullOrWhiteSpace(Text(preferences, "architectural_character")) &&
+            (string.IsNullOrWhiteSpace(architecturalCharacter) &&
              Array(preferences, "form_preferences").ValueKind != JsonValueKind.Array))
         {
             Add(questions, "ARCHITECTURAL_CHARACTER", "design_intent", "optional",
-                "What architectural character and building form do you want?",
-                "The model should design toward your taste rather than defaulting to a generic rectangular building. You can request regular polygons, radial forms, courtyards, wings, curves, freeform geometry or a combination.",
-                new[] { "design_preferences.architectural_character", "design_preferences.form_preferences" },
-                new[] { "Words, reference descriptions or a list of preferred forms; no geometry is generated from this answer alone." },
+                "What architectural character, regional tradition, historic period or contemporary design language do you want?",
+                "You may name any style or hybrid, from Gothic or Neoclassical to Hausa or Yoruba compound traditions, Swahili coastal precedents, Old Havana, Modernism or a language of your own. A country is not a style. State the spatial and formal qualities you value; the model must not replace an unlisted language with a generic preset.",
+                new[] { "design_preferences.architectural_character", "design_preferences.form_preferences", "design_preferences.design_reference_precedents", "design_preferences.design_fidelity", "design_preferences.regional_cultural_context", "design_preferences.material_craft_preferences" },
+                new[] { "Describe the desired architectural language and form, named precedents or reference images, and the qualities that should be preserved. You may request a faithful interpretation, loose reinterpretation, hybrid or contemporary response; no geometry is generated from this answer alone." },
+                false, false);
+        }
+
+        bool hasStyleIntent = !string.IsNullOrWhiteSpace(architecturalCharacter);
+        JsonElement precedentList = Array(preferences, "design_reference_precedents");
+        bool hasPrecedents = precedentList.ValueKind == JsonValueKind.Array && precedentList.GetArrayLength() > 0;
+        string designFidelity = Text(preferences, "design_fidelity");
+        string regionalContext = Text(preferences, "regional_cultural_context");
+        if (hasStyleIntent && (!hasPrecedents || string.IsNullOrWhiteSpace(designFidelity) ||
+            string.IsNullOrWhiteSpace(regionalContext)))
+        {
+            var missingDesignContext = new List<string>();
+            if (!hasPrecedents) missingDesignContext.Add("one or more named or visual design precedents");
+            if (string.IsNullOrWhiteSpace(designFidelity)) missingDesignContext.Add("whether the design should be faithful, interpretive, hybrid or contemporary");
+            if (string.IsNullOrWhiteSpace(regionalContext)) missingDesignContext.Add("the relevant local cultural and use context, without assuming it from the country");
+            Add(questions, "ARCHITECTURAL_PRECEDENTS_AND_FIDELITY", "design_intent", "important",
+                "Which specific references and interpretation approach should guide this architectural language?",
+                "Style names cover multiple periods and regional variants. A named precedent and an explicit fidelity choice let NextAI translate actual spatial, massing, facade, roof, material, craft and landscape cues instead of applying generic motifs.",
+                new[] { "design_preferences.design_reference_precedents", "design_preferences.design_fidelity", "design_preferences.regional_cultural_context", "design_preferences.material_craft_preferences" },
+                new[] { "Confirm " + string.Join("; ", missingDesignContext) + ". State what to preserve, reinterpret, avoid and leave unresolved." },
                 false, false);
         }
 
@@ -444,10 +465,10 @@ internal static class ArchitecturalBriefIntakeService
              string.IsNullOrWhiteSpace(Text(environment, "site_constraints"))))
         {
             Add(questions, "SITE_ENVIRONMENT", "site_and_context", "important",
-                "What site conditions should influence the design: climate, views, noise, neighbouring buildings, wind, flooding or shading?",
-                "Environmental and neighbouring conditions affect orientation, massing, daylight and ventilation. Unknown conditions must remain unresolved.",
-                new[] { "environmental_context" },
-                new[] { "Known site facts, a survey or explicit 'unknown/not yet surveyed' entries. Do not invent climate or site measurements." },
+                "Where is the project located, and what site and climate conditions should influence the design?",
+                "Country alone is not a style or a sufficient climate description. Confirm the actual city/region and site data, then assess sun path, prevailing wind, humidity, rainfall, flood exposure, views, noise, neighbours and shading. Do not infer these conditions from a country label.",
+                new[] { "site.location", "site.city", "site.region", "site.country", "environmental_context" },
+                new[] { "Provide the actual city/region/country and known site facts, a survey or explicit 'unknown/not yet surveyed' entries. Climate and environmental measurements must be sourced or marked unresolved." },
                 false, false);
         }
 
