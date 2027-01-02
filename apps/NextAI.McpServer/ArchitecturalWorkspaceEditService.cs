@@ -250,6 +250,96 @@ internal static class ArchitecturalWorkspaceEditService
                 AddChange(changes, index, kind, buildingId, levelId, objectId, "thickness_mm", before, after);
                 return;
             }
+            case "replace_space_component_geometry":
+            {
+                string spaceId = RequiredText(operation, "space_id");
+                objectId = RequiredText(operation, "component_id");
+                key = $"{buildingId}/{levelId}/space/{spaceId}/component/{objectId}/{kind}";
+                EnsureUniqueOperation(seenOperations, key);
+                JsonObject space = FindById(RequiredArray(level, "spaces"), spaceId, "space");
+                JsonArray components = RequiredSpaceComponents(space, spaceId);
+                JsonObject component = FindById(components, objectId, "space furniture/fixture");
+                JsonNode geometry = operation.GetProperty("geometry").ValueKind == JsonValueKind.Object
+                    ? JsonNode.Parse(operation.GetProperty("geometry").GetRawText())!
+                    : throw new InvalidDataException("replacement space-component geometry must be a JSON object.");
+                before = Sha256(component["geometry"]?.ToJsonString() ?? string.Empty);
+                after = Sha256(geometry.ToJsonString());
+                component["geometry"] = geometry;
+                AddChange(changes, index, kind, buildingId, levelId, spaceId + "/" + objectId,
+                    "geometry_sha256", before, after);
+                return;
+            }
+            case "add_space_component":
+            {
+                string spaceId = RequiredText(operation, "space_id");
+                JsonElement componentElement = operation.GetProperty("component");
+                Require(componentElement.ValueKind == JsonValueKind.Object,
+                    "A new room furniture/fixture must be a complete component object.");
+                objectId = RequiredText(componentElement, "id");
+                key = $"{buildingId}/{levelId}/space/{spaceId}/component/{objectId}/{kind}";
+                EnsureUniqueOperation(seenOperations, key);
+                JsonObject space = FindById(RequiredArray(level, "spaces"), spaceId, "space");
+                JsonArray components = EnsureSpaceComponents(space, spaceId);
+                Require(!components.Any(item => item is JsonObject existing &&
+                    string.Equals(existing["id"]?.GetValue<string>(), objectId, StringComparison.Ordinal)),
+                    $"Room '{spaceId}' already contains furniture/fixture ID '{objectId}'.");
+                JsonNode componentNode = JsonNode.Parse(componentElement.GetRawText())!;
+                before = "not_present";
+                after = Sha256(componentNode.ToJsonString());
+                components.Add(componentNode);
+                AddChange(changes, index, kind, buildingId, levelId, spaceId + "/" + objectId,
+                    "component_json_sha256", before, after);
+                return;
+            }
+            case "set_space_component_vertical_extent":
+            {
+                string spaceId = RequiredText(operation, "space_id");
+                objectId = RequiredText(operation, "component_id");
+                key = $"{buildingId}/{levelId}/space/{spaceId}/component/{objectId}/{kind}";
+                EnsureUniqueOperation(seenOperations, key);
+                JsonObject space = FindById(RequiredArray(level, "spaces"), spaceId, "space");
+                JsonObject component = FindById(RequiredSpaceComponents(space, spaceId), objectId, "space furniture/fixture");
+                JsonObject parameters = component["parameters"] as JsonObject ?? new JsonObject();
+                component["parameters"] = parameters;
+                double height = RequiredPositive(operation, "height_mm");
+                string heightStatus = RequiredText(operation, "height_status");
+                Require(heightStatus is "confirmed" or "proposed" or "assumed" or "unknown",
+                    "height_status must be confirmed, proposed, assumed or unknown.");
+                before = parameters["height_mm"]?.ToJsonString() ?? "not_set";
+                after = height.ToString("R", CultureInfo.InvariantCulture);
+                parameters["height_mm"] = JsonValue.Create(height);
+                string priorStatus = parameters["height_status"]?.GetValue<string>() ?? "not_set";
+                parameters["height_status"] = JsonValue.Create(heightStatus);
+                AddChange(changes, index, kind, buildingId, levelId, spaceId + "/" + objectId,
+                    "height_mm", before, after);
+                AddChange(changes, index, kind, buildingId, levelId, spaceId + "/" + objectId,
+                    "height_status", priorStatus, heightStatus);
+                if (operation.TryGetProperty("base_elevation_mm", out JsonElement baseElevation))
+                {
+                    double elevation = FiniteNumber(baseElevation, "base_elevation_mm");
+                    string priorElevation = parameters["base_elevation_mm"]?.ToJsonString() ?? "not_set";
+                    parameters["base_elevation_mm"] = JsonValue.Create(elevation);
+                    AddChange(changes, index, kind, buildingId, levelId, spaceId + "/" + objectId,
+                        "base_elevation_mm", priorElevation, elevation.ToString("R", CultureInfo.InvariantCulture));
+                }
+                return;
+            }
+            case "remove_space_component":
+            {
+                string spaceId = RequiredText(operation, "space_id");
+                objectId = RequiredText(operation, "component_id");
+                key = $"{buildingId}/{levelId}/space/{spaceId}/component/{objectId}/{kind}";
+                EnsureUniqueOperation(seenOperations, key);
+                JsonObject space = FindById(RequiredArray(level, "spaces"), spaceId, "space");
+                JsonObject component = FindById(RequiredSpaceComponents(space, spaceId), objectId, "space furniture/fixture");
+                before = component["status"]?.GetValue<string>() ?? "present";
+                Require(before != "removed", $"Space component '{objectId}' is already removed.");
+                after = "removed";
+                component["status"] = after;
+                AddChange(changes, index, kind, buildingId, levelId, spaceId + "/" + objectId,
+                    "status", before, after);
+                return;
+            }
             case "move_grid_axis":
             {
                 string gridId = RequiredText(operation, "grid_id");
@@ -295,6 +385,29 @@ internal static class ArchitecturalWorkspaceEditService
     {
         Require(seen.Add(key),
             "The same object/property edit was requested more than once in one batch. Build a single unambiguous operation.");
+    }
+
+    private static JsonArray RequiredSpaceComponents(JsonObject space, string spaceId)
+    {
+        return space["furniture_and_fixtures"] as JsonArray ??
+            throw new InvalidDataException($"Room '{spaceId}' has no furniture_and_fixtures array to edit.");
+    }
+
+    private static JsonArray EnsureSpaceComponents(JsonObject space, string spaceId)
+    {
+        if (space["furniture_and_fixtures"] is JsonArray existing) return existing;
+        if (space["furniture_and_fixtures"] is not null)
+            throw new InvalidDataException($"Room '{spaceId}'.furniture_and_fixtures is not an array.");
+        var created = new JsonArray();
+        space["furniture_and_fixtures"] = created;
+        return created;
+    }
+
+    private static double FiniteNumber(JsonElement node, string label)
+    {
+        if (node.ValueKind != JsonValueKind.Number || !node.TryGetDouble(out double value) || !double.IsFinite(value))
+            throw new InvalidDataException($"'{label}' must be a finite number.");
+        return value;
     }
 
     private static JsonArray RequiredArray(JsonObject value, string property)
