@@ -204,6 +204,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         })
         self.assertIn("MaximumOperations = 50", service)
         self.assertIn("ArchitecturalBuildingModelV2Validator.Validate(proposedModelJson)", service)
+        self.assertIn("validationDocument.RootElement.Clone()", service)
         self.assertIn('string.Equals(approvalPhrase, "APPLY " + previewId, StringComparison.Ordinal)', service)
         self.assertIn("preview.ExpectedRevision, preview.BaseModelSha256", service)
         self.assertIn("Pending.TryRemove(previewId", service)
