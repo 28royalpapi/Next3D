@@ -210,7 +210,7 @@ jobs:
           $requestJson = ConvertTo-Json -InputObject $request -Depth 60 -Compress
 
           $shortfall = $request | ConvertTo-Json -Depth 60 | ConvertFrom-Json -AsHashtable
-          $shortfall.target_spectator_capacity = 25000
+          $shortfall.target_spectator_capacity = 35000
           $shortfallJson = ConvertTo-Json -InputObject $shortfall -Depth 60 -Compress
 
           $siteBlocked = $request | ConvertTo-Json -Depth 60 | ConvertFrom-Json -AsHashtable
@@ -264,7 +264,7 @@ jobs:
               $result.status -ne "CANDIDATE_LAYOUT_READY_FOR_REVIEW" -or
               $result.layout_configuration -ne "continuous_elliptical_bowl" -or
               $result.capacity.target_spectator_capacity -ne 20000 -or
-              $result.capacity.generated_seat_capacity -ne 22449 -or
+              $result.capacity.generated_seat_capacity -ne 29274 -or
               $result.capacity.target_met -ne $true -or
               $result.site_envelope.site_fit -ne $true -or
               $result.seating_row_count -ne 30 -or
@@ -279,8 +279,8 @@ jobs:
             throw ("Continuous oval-bowl output failed geometry, capacity, site-fit or review-only checks: " +
               ($result | ConvertTo-Json -Depth 35 -Compress))
           }
-          if ($result.tiers[0].seat_count -ne 12186 -or
-              $result.tiers[1].seat_count -ne 10263 -or
+          if ($result.tiers[0].seat_count -ne 16272 -or
+              $result.tiers[1].seat_count -ne 13002 -or
               $result.tiers[0].rows[0].geometry.kind -ne "ellipse_annulus_band" -or
               $result.concourse.geometry.kind -ne "ellipse_annulus_band" -or
               $result.site_envelope.curve_sample_count -lt 128) {
@@ -291,7 +291,7 @@ jobs:
           $shortfallResult = $responses[3].result.structuredContent
           if ($responses[3].result.isError -eq $true -or
               $shortfallResult.status -ne "CANDIDATE_REQUIRES_CAPACITY_REDESIGN" -or
-              $shortfallResult.capacity.capacity_shortfall -ne 2551) {
+              $shortfallResult.capacity.capacity_shortfall -ne 5726) {
             throw ("Oval-bowl capacity shortfall was not reported: " + ($shortfallResult | ConvertTo-Json -Depth 25 -Compress))
           }
 
