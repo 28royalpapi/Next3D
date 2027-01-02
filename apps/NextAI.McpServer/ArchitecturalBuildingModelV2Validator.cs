@@ -228,6 +228,7 @@ internal static class ArchitecturalBuildingModelV2Validator
         Require(GetString(building, "site_id") == context.SiteId,
             $"Building '{buildingId}' references an unknown site.");
         ValidateUsageZones(building, context, buildingId);
+        ValidateSpaceUsageZoneReferences(building, context, buildingId);
         string buildingFrame = NonEmpty(building, "coordinate_frame_id", "building.coordinate_frame_id");
         List<PolygonComponent> footprint = GeometryToSite(
             RequiredObject(building, "footprint"), context, buildingFrame, $"building[{buildingId}].footprint");
@@ -836,6 +837,38 @@ internal static class ArchitecturalBuildingModelV2Validator
             if (host is not null)
                 Require(context.ObjectIds.Contains(host),
                     $"Component '{id}' references unknown host object '{host}'.");
+        }
+    }
+
+    private static void ValidateSpaceUsageZoneReferences(
+        JsonElement building, ValidationContext context, string buildingId)
+    {
+        if (!building.TryGetProperty("usage_zones", out JsonElement zones) ||
+            zones.ValueKind != JsonValueKind.Array || zones.GetArrayLength() == 0)
+            return;
+
+        var zoneIds = zones.EnumerateArray()
+            .Select(zone => GetString(zone, "id"))
+            .Where(id => id.Length > 0)
+            .ToHashSet(StringComparer.Ordinal);
+        JsonElement levels = RequiredArray(building, "levels");
+        foreach (JsonElement level in levels.EnumerateArray())
+        {
+            foreach (JsonElement space in RequiredArray(level, "spaces").EnumerateArray())
+            {
+                string spaceId = GetString(space, "id");
+                string? zoneId = OptionalString(space, "usage_zone_id");
+                if (zoneId is not null)
+                {
+                    Require(zoneIds.Contains(zoneId),
+                        $"Space '{spaceId}' references unknown building usage zone '{zoneId}'.");
+                }
+                else if (zoneIds.Count > 1)
+                {
+                    context.UnresolvedRequirements.Add(
+                        $"Space '{spaceId}' in building '{buildingId}' is not assigned to a usage zone. Mixed-use room-profile applicability cannot be checked until usage_zone_id is recorded.");
+                }
+            }
         }
     }
 
