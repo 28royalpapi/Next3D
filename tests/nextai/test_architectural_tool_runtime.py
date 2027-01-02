@@ -82,7 +82,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("tests/fixtures/architectural-building-model-v2-nurbs-smoke.json", workflow)
         self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
         self.assertIn("NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 68", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 69", workflow)
         self.assertIn("NEXT3D_DOG_LEG_STAIR_COMPONENT_PROFILE=PASS", workflow)
         self.assertIn("NEXT3D_WALL_ASSEMBLY_COMPONENT_PROFILES=PASS", workflow)
         self.assertIn('component_profile_id = "dog_leg_stair"', workflow)
@@ -346,6 +346,28 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("Use the versioned Next3D room-profile catalogue and deterministic internal layout/geometry solver for suitable rectilinear briefs", self.program)
         self.assertIn("nextai.validate_architectural_building_model_v2", self.program)
         self.assertIn("private static JsonElement LoadArchitecturalBuildingModelV2Schema()", self.program)
+
+    def test_architectural_design_quality_review_is_separate_and_non_compensatory(self):
+        service_path = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalDesignQualityReview.cs"
+        self.assertTrue(service_path.is_file())
+        service = service_path.read_text(encoding="utf-8")
+        self.assertIn("ArchitecturalBuildingModelV2Validator.Validate(modelJson)", service)
+        self.assertIn("PROJECT_DESIGN_BASIS_INCOMPLETE", service)
+        self.assertIn("SPACE_AREA_OUTSIDE_GUIDELINE", service)
+        self.assertIn("DAYLIGHT_OPENING_NOT_MODELLED", service)
+        self.assertIn("OPERABLE_WINDOW_PREFERENCE_UNRESOLVED", service)
+        self.assertIn("DOOR_CLEAR_WIDTH_NOT_DECLARED", service)
+        self.assertIn("DOOR_SWING_ENVELOPE_MISSING", service)
+        self.assertIn("WALL_ASSEMBLY_NOT_DEFINED", service)
+        self.assertIn("No compensating aggregate score is calculated", service)
+        self.assertIn('code_compliance_status = "NOT_ASSESSED"', service)
+        self.assertIn('mutation_permitted = false', service)
+        self.assertIn('name = "nextai.review_architectural_design_quality"', self.program)
+        self.assertIn('"nextai.review_architectural_design_quality" => ArchitecturalDesignQualityReview.Review(', self.program)
+        workflow = (ROOT / ".github" / "workflows" / "nextai-native-connector-contract.yml").read_text(encoding="utf-8")
+        self.assertIn('"nextai.review_architectural_design_quality"', workflow)
+        self.assertIn('id = 92; method = "tools/call"', workflow)
+        self.assertIn("NEXT3D_ARCHITECTURAL_DESIGN_QUALITY_REVIEW=PASS", workflow)
 
     def test_governance_catalogue_is_model_independent_and_status_honest(self):
         self.assertEqual(len(self.registry["rulebooks"]), 24)
