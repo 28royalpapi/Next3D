@@ -346,10 +346,10 @@ internal static class ArchitecturalWorkspaceSvgRenderer
 
     private static List<Polygon> ReadPolygons(JsonElement geometry, double tolerance, string label)
     {
-        Require(geometry.ValueKind == JsonValueKind.Object &&
-                geometry.TryGetProperty("components", out JsonElement components) &&
-                components.ValueKind == JsonValueKind.Array,
-            label + " has no polygon components.");
+        if (geometry.ValueKind != JsonValueKind.Object ||
+            !geometry.TryGetProperty("components", out JsonElement components) ||
+            components.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException(label + " has no polygon components.");
         var result = new List<Polygon>();
         foreach (JsonElement component in components.EnumerateArray())
         {
