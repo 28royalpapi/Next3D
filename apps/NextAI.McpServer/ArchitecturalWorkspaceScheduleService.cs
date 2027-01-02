@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 
@@ -30,7 +29,7 @@ internal static class ArchitecturalWorkspaceScheduleService
             "Architectural schedules require a saved model whose geometry/semantic validation passed.");
 
         var areaByRoom = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (JsonElement area in Array(validation, "space_areas_m2"))
+        foreach (JsonElement area in Items(validation, "space_areas_m2"))
         {
             string key = Text(area, "building_level_id") + "::" + Text(area, "space_id");
             if (Text(area, "area_basis") != "validated_net_polygon_area_after_holes")
@@ -53,6 +52,7 @@ internal static class ArchitecturalWorkspaceScheduleService
 
         int buildingCount = 0;
         int levelCount = 0;
+        int unmatchedProfileCount = 0;
         foreach (JsonElement building in Array(model, "buildings"))
         {
             buildingCount++;
@@ -81,7 +81,10 @@ internal static class ArchitecturalWorkspaceScheduleService
                     if (!hasMeasuredNetArea)
                         unresolved.Add($"{buildingId}/{levelId}/{spaceId}: validated net room area is unavailable.");
                     if (!profileRegistered)
+                    {
+                        unmatchedProfileCount++;
                         unresolved.Add($"{buildingId}/{levelId}/{spaceId}: space type '{spaceType}' does not exactly match a registered profile ID; confirm its custom-room function.");
+                    }
 
                     double? deviation = hasMeasuredNetArea && targetArea.HasValue
                         ? measuredNetArea - targetArea.Value : null;
@@ -302,8 +305,7 @@ internal static class ArchitecturalWorkspaceScheduleService
                 floor_ceiling_component_count = levelComponentRows.Count,
                 roof_count = roofRows.Count,
                 facade_component_count = facadeRows.Count,
-                rooms_with_unmatched_profile = roomRows.Count(row =>
-                    JsonSerializer.Serialize(row).Contains("CUSTOM_OR_UNMATCHED_PROFILE", StringComparison.Ordinal)),
+                rooms_with_unmatched_profile = unmatchedProfileCount,
                 unresolved_item_count = unresolved.Count
             },
             level_schedule = levelRows,
@@ -339,11 +341,15 @@ internal static class ArchitecturalWorkspaceScheduleService
         return Array.Empty<JsonElement>();
     }
 
-    private static JsonElement CloneArray(JsonElement owner, string property) =>
-        owner.ValueKind == JsonValueKind.Object &&
-        owner.TryGetProperty(property, out JsonElement value) &&
-        value.ValueKind == JsonValueKind.Array
-            ? value.Clone() : JsonDocument.Parse("[]").RootElement.Clone();
+    private static JsonElement CloneArray(JsonElement owner, string property)
+    {
+        if (owner.ValueKind == JsonValueKind.Object &&
+            owner.TryGetProperty(property, out JsonElement value) &&
+            value.ValueKind == JsonValueKind.Array)
+            return value.Clone();
+        using JsonDocument empty = JsonDocument.Parse("[]");
+        return empty.RootElement.Clone();
+    }
 
     private static string Text(JsonElement owner, string property) =>
         owner.ValueKind == JsonValueKind.Object &&
