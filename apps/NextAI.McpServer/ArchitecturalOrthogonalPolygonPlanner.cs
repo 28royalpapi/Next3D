@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -491,9 +492,10 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
         {
             Require(byId.TryGetValue(room.EnsuiteForRoomId!, out Space? served),
                 room.Id + " references missing served bedroom '" + room.EnsuiteForRoomId + "'.");
-            Require(profileRoot.TryGetProperty("relationship_roles", out JsonElement roleRoot) &&
-                    roleRoot.TryGetProperty("served_bedroom", out JsonElement role),
-                "The room-profile catalogue is missing its served_bedroom relationship role.");
+            if (!profileRoot.TryGetProperty("relationship_roles", out JsonElement roleRoot) ||
+                !roleRoot.TryGetProperty("served_bedroom", out JsonElement role))
+                throw new InvalidDataException(
+                    "The room-profile catalogue is missing its served_bedroom relationship role.");
             bool allowed = role.GetProperty("allowed_target_profile_ids").EnumerateArray()
                 .Any(item => string.Equals(item.GetString(), served!.ProfileId, StringComparison.Ordinal));
             Require(allowed, room.Id + " must reference a compatible bedroom profile through ensuite_for_room_id.");
