@@ -149,6 +149,39 @@ class ArchitecturalSpaceProgramCatalogueTests(unittest.TestCase):
         resolver = (UNIVERSAL / "architectural_space_profile_catalogue.mjs").read_text(encoding="utf-8")
         self.assertIn("solver_access_policy.schema_version", resolver)
 
+    def test_window_proposals_are_profile_bound_and_explicitly_unreviewed(self):
+        policy = self.catalogue["solver_window_placement_policy"]
+        self.assertEqual(policy["schema_version"], "nextai.architectural-solver-window-placement-policy.v1")
+        self.assertEqual(policy["value_status"], "legacy_draft_design_proposal_unreviewed")
+        self.assertFalse(policy["statutory"])
+        self.assertTrue(policy["requires_project_confirmation"])
+        self.assertGreaterEqual(policy["default_corner_clearance_mm"], 0)
+        self.assertGreaterEqual(policy["default_window_to_opening_clearance_mm"], 0)
+        self.assertIn("not statutory minima", policy["provenance_note"].lower())
+
+        profiles_with_proposals = [
+            profile for profile in self.catalogue["profiles"]
+            if profile.get("solver_window_proposal") is not None
+        ]
+        self.assertGreaterEqual(len(profiles_with_proposals), 20)
+        for profile in profiles_with_proposals:
+            proposal = profile["solver_window_proposal"]
+            self.assertEqual(proposal["dimension_status"], "proposed")
+            self.assertEqual(proposal["value_status"], "legacy_draft_design_proposal_unreviewed")
+            self.assertFalse(proposal["statutory"])
+            self.assertTrue(proposal["requires_project_confirmation"])
+            self.assertGreater(proposal["width_mm"], 0)
+            self.assertGreater(proposal["height_mm"], 0)
+            self.assertGreaterEqual(proposal["sill_height_mm"], 0)
+
+        resolver = (UNIVERSAL / "architectural_space_profile_catalogue.mjs").read_text(encoding="utf-8")
+        solver = (UNIVERSAL / "area_aware_floorplan_solver.py").read_text(encoding="utf-8")
+        self.assertIn("solver_window_placement_policy.schema_version", resolver)
+        self.assertIn("solver_window_proposal", resolver)
+        self.assertIn("solver_window_placement_policy", solver)
+        self.assertNotIn("default_width = 600.0 if sanitary else 1200.0", solver)
+        self.assertNotIn("default_sill = 1500.0 if sanitary else 900.0", solver)
+
     def test_master_bedroom_profile_supplies_rich_guidance_and_proposed_area(self):
         result = solve_floorplan({
             "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
