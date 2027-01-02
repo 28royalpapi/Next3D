@@ -513,7 +513,7 @@ internal static class Program
                     {
                         project_id = new { type = "string", minLength = 1, maxLength = 80 },
                         preview_id = new { type = "string", minLength = 32, maxLength = 32 },
-                        approval_phrase = new { type = "string", minLength = 37, maxLength = 37 }
+                        approval_phrase = new { type = "string", minLength = 38, maxLength = 38 }
                     },
                     required = new[] { "project_id", "preview_id", "approval_phrase" },
                     additionalProperties = false
