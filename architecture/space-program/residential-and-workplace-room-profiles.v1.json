@@ -59,13 +59,11 @@
       ],
       "relationships": {
         "preferred": [
-          "ensuite_bathroom",
-          "walk_in_wardrobe"
+          "ensuite_bathroom"
         ],
         "separate_from": [
           "guest_wc",
-          "kitchen",
-          "public_entry"
+          "kitchen"
         ],
         "must": []
       },
@@ -145,8 +143,7 @@
           "family_lounge"
         ],
         "separate_from": [
-          "kitchen",
-          "service_yard"
+          "kitchen"
         ],
         "must": []
       },
@@ -221,12 +218,9 @@
       ],
       "relationships": {
         "preferred": [
-          "shared_bathroom",
-          "guest_lounge"
+          "shared_bathroom"
         ],
-        "separate_from": [
-          "private_master_dressing"
-        ],
+        "separate_from": [],
         "must": []
       },
       "opening_guidance": {
@@ -299,7 +293,6 @@
           "family_lounge"
         ],
         "separate_from": [
-          "garage",
           "plant_room"
         ],
         "must": []
@@ -383,7 +376,6 @@
           "verandah"
         ],
         "separate_from": [
-          "private_bedroom",
           "laundry"
         ],
         "must": []
@@ -463,7 +455,6 @@
           "dining_room"
         ],
         "separate_from": [
-          "private_bedroom",
           "laundry"
         ],
         "must": []
@@ -536,10 +527,7 @@
           "child_bedroom",
           "dining_room"
         ],
-        "separate_from": [
-          "guest_entry",
-          "service_yard"
-        ],
+        "separate_from": [],
         "must": []
       },
       "opening_guidance": {
@@ -615,9 +603,7 @@
           "living_room",
           "formal_sitting_room"
         ],
-        "separate_from": [
-          "guest_wc_door_direct_view"
-        ]
+        "separate_from": []
       },
       "opening_guidance": {
         "daylight": true,
@@ -692,9 +678,7 @@
       "relationships": {
         "must": [],
         "preferred": [
-          "dining_room",
-          "service_yard",
-          "utility"
+          "dining_room"
         ],
         "separate_from": [
           "bedroom_standard",
@@ -766,10 +750,7 @@
         "must": [
           "kitchen"
         ],
-        "separate_from": [
-          "bathroom",
-          "laundry_wet_zone"
-        ],
+        "separate_from": [],
         "preferred": []
       },
       "opening_guidance": {
@@ -849,12 +830,8 @@
         }
       ],
       "relationships": {
-        "must": [
-          "served_bedroom"
-        ],
-        "preferred": [
-          "wardrobe_or_dressing"
-        ],
+        "must": [],
+        "preferred": [],
         "separate_from": [
           "kitchen",
           "dining_room"
@@ -937,8 +914,7 @@
       "relationships": {
         "preferred": [
           "bedroom_standard",
-          "guest_bedroom",
-          "hallway"
+          "guest_bedroom"
         ],
         "separate_from": [
           "kitchen",
@@ -1017,14 +993,8 @@
         }
       ],
       "relationships": {
-        "preferred": [
-          "service_yard",
-          "courtyard",
-          "external_entry"
-        ],
-        "separate_from": [
-          "master_bedroom_private_dressing"
-        ],
+        "preferred": [],
+        "separate_from": [],
         "must": []
       },
       "opening_guidance": {
@@ -1102,8 +1072,7 @@
           "formal_sitting_room"
         ],
         "separate_from": [
-          "kitchen",
-          "dining_room_direct_view"
+          "kitchen"
         ],
         "must": []
       },
@@ -1177,9 +1146,7 @@
       ],
       "relationships": {
         "preferred": [
-          "service_yard",
-          "kitchen",
-          "external_drying_area"
+          "kitchen"
         ],
         "separate_from": [
           "formal_sitting_room",
@@ -1259,8 +1226,7 @@
         ],
         "separate_from": [
           "kitchen",
-          "laundry",
-          "tv_lounge"
+          "laundry"
         ],
         "must": []
       },
@@ -1333,8 +1299,7 @@
         ],
         "separate_from": [
           "kitchen",
-          "laundry",
-          "tv_lounge"
+          "laundry"
         ],
         "must": []
       },
@@ -1410,9 +1375,7 @@
           "stairwell",
           "guest_wc"
         ],
-        "separate_from": [
-          "private_bedroom_direct_view"
-        ],
+        "separate_from": [],
         "must": []
       },
       "opening_guidance": {
@@ -1475,12 +1438,9 @@
       "relationships": {
         "preferred": [
           "kitchen",
-          "laundry",
-          "garage"
+          "laundry"
         ],
-        "separate_from": [
-          "formal_entry_feature_wall"
-        ],
+        "separate_from": [],
         "must": []
       },
       "opening_guidance": {
@@ -1550,14 +1510,9 @@
       ],
       "relationships": {
         "preferred": [
-          "foyer",
-          "hallway",
-          "upper_floor_landing"
+          "foyer"
         ],
-        "separate_from": [
-          "wet_room",
-          "kitchen_work_triangle"
-        ],
+        "separate_from": [],
         "must": []
       },
       "opening_guidance": {
@@ -1751,9 +1706,7 @@
         }
       ],
       "relationships": {
-        "preferred": [
-          "all_served_spaces"
-        ],
+        "preferred": [],
         "separate_from": [],
         "must": []
       },
@@ -1821,13 +1774,9 @@
         }
       ],
       "relationships": {
-        "preferred": [
-          "meeting_room",
-          "reception"
-        ],
+        "preferred": [],
         "separate_from": [
-          "plant_room",
-          "loading"
+          "plant_room"
         ],
         "must": []
       },
@@ -1896,10 +1845,7 @@
         }
       ],
       "relationships": {
-        "preferred": [
-          "private_office",
-          "reception"
-        ],
+        "preferred": [],
         "separate_from": [],
         "must": []
       },
@@ -1983,7 +1929,6 @@
       "relationships": {
         "must": [],
         "preferred": [
-          "bathroom",
           "laundry"
         ],
         "separate_from": [
@@ -2070,13 +2015,12 @@
       ],
       "relationships": {
         "preferred": [
-          "staff_room",
           "store_room"
         ],
         "separate_from": [
-          "plant_room",
-          "noisy_service_room"
-        ]
+          "plant_room"
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": "Prioritise balanced daylight and controllable glare at desks and display surfaces.",
@@ -2160,10 +2104,8 @@
           "store_room",
           "plant_room"
         ],
-        "separate_from": [
-          "food_preparation_room",
-          "quiet_study"
-        ]
+        "separate_from": [],
+        "must": []
       },
       "opening_guidance": {
         "daylight": "Control glare and direct solar gain at laboratory worktops.",
@@ -2244,14 +2186,12 @@
       ],
       "relationships": {
         "preferred": [
-          "waiting_area",
-          "accessible_toilet_room",
-          "clinical_store"
+          "accessible_toilet_room"
         ],
         "separate_from": [
-          "public_food_preparation",
           "plant_room"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": "Provide controllable daylight without compromising examination conditions or privacy.",
@@ -2333,14 +2273,12 @@
       ],
       "relationships": {
         "preferred": [
-          "accessible_toilet_room",
-          "nurse_station",
-          "clinical_store"
+          "accessible_toilet_room"
         ],
         "separate_from": [
-          "plant_room",
-          "public_food_preparation"
-        ]
+          "plant_room"
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": "Provide patient-centred daylight and controllable glare.",
@@ -2425,13 +2363,10 @@
       ],
       "relationships": {
         "preferred": [
-          "public_access_route",
           "reception_waiting_area"
         ],
-        "separate_from": [
-          "food_preparation_room",
-          "clean_supply_store"
-        ]
+        "separate_from": [],
+        "must": []
       },
       "opening_guidance": {
         "daylight": "Privacy and glare control take priority; provide daylight where suitable.",
@@ -2511,14 +2446,12 @@
       ],
       "relationships": {
         "preferred": [
-          "ensuite_bathroom",
-          "housekeeping_store",
-          "lift_lobby"
+          "ensuite_bathroom"
         ],
         "separate_from": [
-          "plant_room",
-          "service_workshop"
-        ]
+          "plant_room"
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": "Provide controllable daylight and appropriate privacy.",
@@ -2601,14 +2534,12 @@
       ],
       "relationships": {
         "preferred": [
-          "accessible_toilet_room",
-          "public_circulation",
-          "consultation_room"
+          "accessible_toilet_room"
         ],
         "separate_from": [
-          "plant_room",
-          "clinical_waste_store"
-        ]
+          "plant_room"
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": "Provide legible entrance daylight and avoid glare on screens.",
@@ -2692,9 +2623,9 @@
           "reception_waiting_area"
         ],
         "separate_from": [
-          "waste_store",
           "plant_room"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": "Balance daylight and glare with dining atmosphere.",
@@ -2774,15 +2705,12 @@
       ],
       "relationships": {
         "preferred": [
-          "restaurant_dining_room",
-          "dry_store",
-          "cold_store",
-          "waste_store"
+          "restaurant_dining_room"
         ],
         "separate_from": [
-          "public_waiting_area",
           "guest_bedroom"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": "Use controlled daylight where it does not impair food safety or temperature control.",
@@ -2863,14 +2791,13 @@
       ],
       "relationships": {
         "preferred": [
-          "stock_room",
           "accessible_toilet_room",
           "reception_waiting_area"
         ],
         "separate_from": [
-          "plant_room",
-          "waste_store"
-        ]
+          "plant_room"
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": "Control direct glare and protect merchandise from unwanted solar gain.",
@@ -2951,15 +2878,10 @@
       ],
       "relationships": {
         "preferred": [
-          "loading_bay",
-          "goods_receiving",
-          "dispatch_area",
           "plant_room"
         ],
-        "separate_from": [
-          "public_waiting_area",
-          "office_quiet_room"
-        ]
+        "separate_from": [],
+        "must": []
       },
       "opening_guidance": {
         "daylight": "Provide controlled daylight without glare or overheating in handling areas.",
@@ -3043,16 +2965,14 @@
         }
       ],
       "relationships": {
-        "preferred": [
-          "service_shaft",
-          "loading_or_maintenance_access"
-        ],
+        "preferred": [],
         "separate_from": [
           "bedroom_standard",
           "master_bedroom",
           "classroom",
           "clinic_consultation_room"
-        ]
+        ],
+        "must": []
       },
       "opening_guidance": {
         "daylight": "Natural daylight is not normally a sizing driver; safe service lighting is required.",
