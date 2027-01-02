@@ -395,11 +395,14 @@ internal static class ArchitecturalBuildingModelV2Validator
                 $"space[{spaceId}].furniture_and_fixtures[{id}].geometry");
             Require(ContainedBy(parentGeometry, geometry, context.Tolerance),
                 $"Furniture/fixture '{id}' extends outside parent space '{spaceId}' on level '{levelId}'.");
-            foreach (var existing in placed.Where(item => item.Status != "removed"))
+            if (placementStatus != "removed")
             {
-                if (Overlaps(existing.Geometry, geometry, context.Tolerance))
-                    context.Warnings.Add(
-                        $"Furniture/fixture footprints '{existing.Id}' ({existing.ProfileId}) and '{id}' ({profileId}) overlap in space '{spaceId}'. Review fit, clearances and intended built-in/overlapping assemblies.");
+                foreach (var existing in placed.Where(item => item.Status != "removed"))
+                {
+                    if (Overlaps(existing.Geometry, geometry, context.Tolerance))
+                        context.Warnings.Add(
+                            $"Furniture/fixture footprints '{existing.Id}' ({existing.ProfileId}) and '{id}' ({profileId}) overlap in space '{spaceId}'. Review fit, clearances and intended built-in/overlapping assemblies.");
+                }
             }
             foreach (string dependency in ReadStringArray(component, "depends_on"))
                 Require(context.ObjectIds.Contains(dependency),
