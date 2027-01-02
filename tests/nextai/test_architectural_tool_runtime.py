@@ -281,10 +281,11 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
             "rename_space", "replace_space_geometry", "move_opening",
             "resize_opening", "set_wall_thickness", "move_grid_axis",
             "replace_space_component_geometry", "add_space_component",
-            "set_space_component_vertical_extent", "remove_space_component"
+            "set_space_component_vertical_extent", "remove_space_component",
+            "set_door_swing_clearance_geometry", "clear_door_swing_clearance_geometry"
         })
         self.assertIn("MaximumOperations = 50", service)
-        for operation in ("replace_space_component_geometry", "add_space_component", "set_space_component_vertical_extent", "remove_space_component"):
+        for operation in ("replace_space_component_geometry", "add_space_component", "set_space_component_vertical_extent", "remove_space_component", "set_door_swing_clearance_geometry", "clear_door_swing_clearance_geometry"):
             self.assertIn(f'case "{operation}"', service)
         self.assertIn("EnsureSpaceComponents", service)
         self.assertIn("RequiredSpaceComponents", service)
