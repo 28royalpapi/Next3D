@@ -76,6 +76,7 @@ internal static class ArchitecturalWorkspaceSvgRenderer
         // used by the canonical validator; labelled areas are geometry-derived.
         int roomCount = 0;
         int furnitureFixtureCount = 0;
+        var roomDimensionRows = new List<object>();
         JsonElement spaces = level.GetProperty("spaces");
         foreach (JsonElement space in spaces.EnumerateArray())
         {
@@ -84,6 +85,16 @@ internal static class ArchitecturalWorkspaceSvgRenderer
             List<Polygon> polygons = ReadPolygons(space.GetProperty("geometry"), tolerance, "space[" + id + "]");
             double area = PolygonArea(polygons) / 1_000_000.0;
             Point centroid = PolygonCentroid(polygons);
+            Bounds roomBounds = BoundsOf(polygons);
+            roomDimensionRows.Add(new
+            {
+                space_id = id,
+                name,
+                bounding_box_width_mm = roomBounds.Width,
+                bounding_box_depth_mm = roomBounds.Height,
+                measurement_basis = "axis_aligned_geometry_bounding_box_not_internal_clear_dimensions",
+                geometry_kind = "geometry_derived_room_extents"
+            });
             string fill = SpaceFill(Text(space, "space_type"));
             svg.Append("<g id=\"space-").Append(XmlId(id)).Append("\" data-object-id=\"")
                 .Append(Xml(id)).Append("\" data-object-type=\"space\" data-space-type=\"")
@@ -98,6 +109,12 @@ internal static class ArchitecturalWorkspaceSvgRenderer
                 .Append(F(-centroid.Y - fontSize * 1.15)).Append(") scale(1,-1)\" text-anchor=\"middle\" ")
                 .Append("font-family=\"Arial, sans-serif\" font-size=\"").Append(F(fontSize * 0.72))
                 .Append("\" fill=\"#475569\">").Append(F(area)).Append(" m² geom.</text>");
+            svg.Append("<text transform=\"translate(").Append(F(centroid.X)).Append(',')
+                .Append(F(-centroid.Y - fontSize * 2.05)).Append(") scale(1,-1)\" text-anchor=\"middle\" ")
+                .Append("font-family=\"Arial, sans-serif\" font-size=\"").Append(F(fontSize * 0.53))
+                .Append("\" fill=\"#64748b\">bbox ")
+                .Append(F(roomBounds.Width / 1000.0)).Append(" × ")
+                .Append(F(roomBounds.Height / 1000.0)).Append(" m</text>");
             if (space.TryGetProperty("furniture_and_fixtures", out JsonElement furniture) &&
                 furniture.ValueKind == JsonValueKind.Array)
             {
@@ -315,6 +332,21 @@ internal static class ArchitecturalWorkspaceSvgRenderer
             }
         }
 
+        // Overall dimensions are axis-aligned floor-plate extents. These
+        // are bounding dimensions, not internal clear dimensions or statutory
+        // circulation/accessibility clearances.
+        double overallWidth = bounds.Width;
+        double overallDepth = bounds.Height;
+        double dimensionLineOffset = Math.Max(220.0, margin * 0.34);
+        AppendHorizontalDimension(svg, "overall-width", bounds.MinX, bounds.MaxX,
+            bounds.MinY, bounds.MinY - dimensionLineOffset,
+            (overallWidth / 1000.0).ToString("0.00", CultureInfo.InvariantCulture) + " m overall extents",
+            fontSize * 0.60);
+        AppendVerticalDimension(svg, "overall-depth", bounds.MinY, bounds.MaxY,
+            bounds.MinX, bounds.MinX - dimensionLineOffset,
+            (overallDepth / 1000.0).ToString("0.00", CultureInfo.InvariantCulture) + " m overall extents",
+            fontSize * 0.60);
+
         // Explicit view metadata prevents this 2D drawing from being mistaken
         // for a full BIM viewport or construction-documentation approval.
         svg.Append("<text x=\"").Append(F(viewBounds.MinX + margin * 0.2)).Append("\" y=\"")
@@ -349,7 +381,19 @@ internal static class ArchitecturalWorkspaceSvgRenderer
                 wall_count = wallCount,
                 opening_count = openingCount,
                 void_count = voidCount,
-                grid_axis_count = gridAxisCount
+                grid_axis_count = gridAxisCount,
+                overall_dimension_count = 2,
+                room_bounding_extent_annotation_count = roomDimensionRows.Count
+            },
+            dimension_annotations = new
+            {
+                overall_floor_plate_width_mm = overallWidth,
+                overall_floor_plate_depth_mm = overallDepth,
+                overall_measurement_basis = "axis_aligned_floor_plate_geometry_bounds",
+                clear_dimensions_claimed = false,
+                room_bounding_extents = roomDimensionRows,
+                room_measurement_basis = "axis_aligned_geometry_bounding_box_not_internal_clear_dimensions",
+                statutory_or_accessibility_clearance_claimed = false
             },
             geometry_representation = new
             {
@@ -378,6 +422,57 @@ internal static class ArchitecturalWorkspaceSvgRenderer
             export_status = "NOT_REQUESTED",
             professional_approval = "NOT_PROVIDED"
         };
+    }
+
+    private static void AppendHorizontalDimension(StringBuilder svg, string id,
+        double x1, double x2, double witnessY, double dimensionY, string label, double fontSize)
+    {
+        Require(x2 > x1, "A horizontal dimension requires a positive measured extent.");
+        double tick = Math.Max(55, fontSize * 0.36);
+        double extensionGap = Math.Max(45, fontSize * 0.26);
+        svg.Append("<g id=\"dimension-").Append(XmlId(id))
+            .Append("\" data-object-type=\"dimension\" data-measurement-basis=\"axis_aligned_geometry_extent\">");
+        svg.Append("<path d=\"M").Append(F(x1)).Append(' ').Append(F(-witnessY))
+            .Append(" L").Append(F(x1)).Append(' ').Append(F(-dimensionY - extensionGap))
+            .Append(" M").Append(F(x2)).Append(' ').Append(F(-witnessY))
+            .Append(" L").Append(F(x2)).Append(' ').Append(F(-dimensionY - extensionGap))
+            .Append(" M").Append(F(x1)).Append(' ').Append(F(-dimensionY))
+            .Append(" L").Append(F(x2)).Append(' ').Append(F(-dimensionY))
+            .Append(" M").Append(F(x1 - tick * 0.5)).Append(' ').Append(F(-dimensionY - tick * 0.5))
+            .Append(" L").Append(F(x1 + tick * 0.5)).Append(' ').Append(F(-dimensionY + tick * 0.5))
+            .Append(" M").Append(F(x2 - tick * 0.5)).Append(' ').Append(F(-dimensionY - tick * 0.5))
+            .Append(" L").Append(F(x2 + tick * 0.5)).Append(' ').Append(F(-dimensionY + tick * 0.5))
+            .Append("\" fill=\"none\" stroke=\"#475569\" stroke-width=\"22\"/>");
+        svg.Append("<text transform=\"translate(").Append(F((x1 + x2) * 0.5)).Append(',')
+            .Append(F(-dimensionY + fontSize * 0.95)).Append(") scale(1,-1)\" ")
+            .Append("text-anchor=\"middle\" font-family=\"Arial, sans-serif\" font-size=\"")
+            .Append(F(fontSize)).Append("\" fill=\"#475569\">").Append(Xml(label)).Append("</text></g>");
+    }
+
+    private static void AppendVerticalDimension(StringBuilder svg, string id,
+        double y1, double y2, double witnessX, double dimensionX, string label, double fontSize)
+    {
+        Require(y2 > y1, "A vertical dimension requires a positive measured extent.");
+        double tick = Math.Max(55, fontSize * 0.36);
+        double extensionGap = Math.Max(45, fontSize * 0.26);
+        double midY = (y1 + y2) * 0.5;
+        svg.Append("<g id=\"dimension-").Append(XmlId(id))
+            .Append("\" data-object-type=\"dimension\" data-measurement-basis=\"axis_aligned_geometry_extent\">");
+        svg.Append("<path d=\"M").Append(F(witnessX)).Append(' ').Append(F(-y1))
+            .Append(" L").Append(F(dimensionX + extensionGap)).Append(' ').Append(F(-y1))
+            .Append(" M").Append(F(witnessX)).Append(' ').Append(F(-y2))
+            .Append(" L").Append(F(dimensionX + extensionGap)).Append(' ').Append(F(-y2))
+            .Append(" M").Append(F(dimensionX)).Append(' ').Append(F(-y1))
+            .Append(" L").Append(F(dimensionX)).Append(' ').Append(F(-y2))
+            .Append(" M").Append(F(dimensionX - tick * 0.5)).Append(' ').Append(F(-y1 - tick * 0.5))
+            .Append(" L").Append(F(dimensionX + tick * 0.5)).Append(' ').Append(F(-y1 + tick * 0.5))
+            .Append(" M").Append(F(dimensionX - tick * 0.5)).Append(' ').Append(F(-y2 - tick * 0.5))
+            .Append(" L").Append(F(dimensionX + tick * 0.5)).Append(' ').Append(F(-y2 + tick * 0.5))
+            .Append("\" fill=\"none\" stroke=\"#475569\" stroke-width=\"22\"/>");
+        svg.Append("<text x=\"").Append(F(dimensionX - fontSize * 0.5)).Append("\" y=\"")
+            .Append(F(-midY + fontSize * 0.25)).Append("\" text-anchor=\"end\" ")
+            .Append("font-family=\"Arial, sans-serif\" font-size=\"").Append(F(fontSize))
+            .Append("\" fill=\"#475569\">").Append(Xml(label)).Append("</text></g>");
     }
 
     private static JsonElement FindById(JsonElement array, string id, string kind)
