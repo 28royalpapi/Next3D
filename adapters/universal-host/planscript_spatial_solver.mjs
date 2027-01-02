@@ -9,16 +9,15 @@
  * floor-planning engine, not a building-code or construction verifier.
  */
 
+import {
+  getArchitecturalSolverLayoutZones,
+  resolveArchitecturalSpaceProfile,
+} from "./architectural_space_profile_catalogue.mjs";
+
 const EPS = 1e-6;
 const MIN_ACCESS = 0.9;
 const BEAM_WIDTH = 72;
 const MAX_CANDIDATES_PER_STATE = 180;
-
-const DEFAULT_ASPECT = {
-  foyer: 1.35, hall: 2.0, corridor: 2.4, stairwell: 0.72,
-  living: 1.55, dining: 1.4, kitchen: 1.35, bedroom: 1.25,
-  bath: 1.0, office: 1.3, storage: 1.1, other: 1.25,
-};
 
 function number(value, label, fallback) {
   const parsed = value == null && fallback != null ? fallback : Number(value);
@@ -90,12 +89,31 @@ function validateIntent(intent) {
     const id = String(source.id || "").trim();
     if (!id || seen.has(id)) throw new Error("Every room needs a unique non-empty id.");
     seen.add(id);
+    const profileReferences = [
+      source.profile_id, source.profileId, source.room_profile_id,
+      source.type, source.label, source.name,
+    ].filter(value => value != null && String(value).trim().length > 0);
+    let profile = null;
+    for (const reference of profileReferences) {
+      profile = resolveArchitecturalSpaceProfile(reference);
+      if (profile) break;
+    }
     const targetArea = number(source.targetArea, id + ".targetArea");
     const minArea = number(source.minArea, id + ".minArea", targetArea);
     if (targetArea <= 0 || minArea <= 0 || minArea > targetArea + EPS)
       throw new Error("Room " + id + " has an invalid minimum/target area.");
-    const minWidth = number(source.minWidth, id + ".minWidth", 0.9);
-    const minHeight = number(source.minHeight, id + ".minHeight", 0.9);
+    const minimumDimensions = profile?.solver_minimum_clear_dimensions_mm;
+    const minWidth = number(source.minWidth, id + ".minWidth",
+      minimumDimensions ? Number(minimumDimensions.width) / 1000 : undefined);
+    const minHeight = number(source.minHeight, id + ".minHeight",
+      minimumDimensions ? Number(minimumDimensions.depth) / 1000 : undefined);
+    const preferredAspect = source.aspect ?? source.aspectRatio ?? profile?.preferred_aspect_ratio;
+    if (preferredAspect == null) {
+      throw new Error("Room " + id + " has no registered Next3D profile; supply an explicit aspect ratio and minimum clear width/depth.");
+    }
+    if (!profile && (source.minWidth == null || source.minHeight == null)) {
+      throw new Error("Custom room '" + id + "' must supply both minWidth and minHeight when no registered Next3D profile is selected.");
+    }
     const maxWidth = number(source.maxWidth, id + ".maxWidth", maxX - minX);
     const maxHeight = number(source.maxHeight, id + ".maxHeight", maxY - minY);
     if (minWidth <= 0 || minHeight <= 0 || maxWidth < minWidth || maxHeight < minHeight)
@@ -103,18 +121,27 @@ function validateIntent(intent) {
     return {
       ...source,
       id,
-      label: String(source.label || source.type || id),
-      type: String(source.type || "other").toLowerCase(),
+      label: String(source.label || source.name || source.type || id),
+      type: String(profile?.solver_class || source.type || "other").toLowerCase(),
+      profileId: profile?.profile_id ?? null,
+      profileGuidanceStatus: profile ? "draft_non_statutory_user_confirmation_required" : "user_defined_custom_room",
       targetArea,
       minArea,
+      aspect: preferredAspect,
       minWidth,
       minHeight,
       maxWidth,
       maxHeight,
+      solverExteriorWindowPreference: source.solverExteriorWindowPreference ??
+        source.exteriorWindowPreference ?? profile?.solver_exterior_window_preference ?? false,
       needsAccessFrom: Array.isArray(source.needsAccessFrom) ? source.needsAccessFrom.map(String) : [],
       adjacentTo: Array.isArray(source.adjacentTo) ? source.adjacentTo.map(String) : [],
-      preferredBands: Array.isArray(source.preferredBands) ? source.preferredBands.map(String) : [],
-      preferredDepths: Array.isArray(source.preferredDepths) ? source.preferredDepths.map(String) : [],
+      preferredBands: Array.isArray(source.preferredBands)
+        ? source.preferredBands.map(String)
+        : (profile?.solver_preferred_bands ?? []).map(String),
+      preferredDepths: Array.isArray(source.preferredDepths)
+        ? source.preferredDepths.map(String)
+        : (profile?.solver_preferred_depths ?? []).map(String),
     };
   });
   for (const room of rooms) {
@@ -193,12 +220,13 @@ export function parseAndValidateIntent(raw) {
 
 function preferredRanges(items, start, end, fallbackIds) {
   if (!Array.isArray(items) || !items.length) return [];
-  const usable = items.filter(item => item && Number(item.targetWidth ?? item.targetDepth) > 0);
-  const total = usable.reduce((sum, item) => sum + Number(item.targetWidth ?? item.targetDepth), 0);
+  const weight = item => Number(item?.targetWidth ?? item?.targetDepth ?? item?.ratio);
+  const usable = items.filter(item => item && Number.isFinite(weight(item)) && weight(item) > 0);
+  const total = usable.reduce((sum, item) => sum + weight(item), 0);
   if (!usable.length || total <= EPS) return [];
   let cursor = start;
   return usable.map(item => {
-    const length = (end - start) * Number(item.targetWidth ?? item.targetDepth) / total;
+    const length = (end - start) * weight(item) / total;
     const result = {id: String(item.id), min: cursor, max: cursor + length};
     cursor += length;
     return result;
@@ -211,9 +239,8 @@ function roomDimensions(room, width, depth) {
     aspectSpec && typeof aspectSpec === "object"
       ? (aspectSpec.preferred || Math.sqrt(number(aspectSpec.min, room.id + ".aspect.min", 0.5) *
           number(aspectSpec.max, room.id + ".aspect.max", 1.5)))
-      : (aspectSpec || room.aspectRatio),
-    room.id + ".aspect",
-    DEFAULT_ASPECT[room.type] || DEFAULT_ASPECT.other
+      : aspectSpec,
+    room.id + ".aspect"
   );
   if (aspectSpec && typeof aspectSpec === "object") {
     const minimumAspect = number(aspectSpec.min, room.id + ".aspect.min", 0.2);
@@ -280,6 +307,8 @@ function candidateScore(room, rect, placed, width, depth, xBands, yBands) {
   const satisfiedRequired = room.needsAccessFrom.filter(id => links.some(link => link.id === id)).length;
   const satisfiedPreferred = room.adjacentTo.filter(id => links.some(link => link.id === id)).length;
   let exteriorPenalty = room.mustTouchExterior && !touchesExterior(rect, width, depth) ? 100 : 0;
+  if (room.solverExteriorWindowPreference && !touchesExterior(rect, width, depth))
+    exteriorPenalty += 0.65;
   if (room.mustTouchEdge && !touchesEdge(rect, width, depth, String(room.mustTouchEdge).toLowerCase()))
     exteriorPenalty += 100;
   const requiredPlaced = room.needsAccessFrom.filter(id => placed.has(id));
@@ -433,9 +462,8 @@ function buildOpenings(rooms, placed, width, depth, frontEdge, defaults) {
       roomId: a.id, connectsTo: b.id, edge: shared.edge, position: 0.5});
   }
 
-  const windowTypes = new Set(["living", "dining", "bedroom", "office", "kitchen"]);
   for (const room of rooms) {
-    if (!windowTypes.has(room.type)) continue;
+    if (room.solverExteriorWindowPreference !== true) continue;
     const rect = placed.get(room.id).rect;
     const edges = ["north", "south", "east", "west"].filter(edge => touchesEdge(rect, width, depth, edge));
     if (!edges.length) continue;
@@ -487,8 +515,13 @@ export function solve(intent, options = {}) {
     if (totalTargets > width * depth + EPS)
       return {success: false, error: "Confirmed room target areas exceed the gross floorplate. Reallocation requires approval."};
 
-    const xBands = preferredRanges(validated.bands, minX, maxX, []);
-    const yBands = preferredRanges(validated.depths, minY, maxY, []);
+    const layoutZones = getArchitecturalSolverLayoutZones();
+    const xBandDefinitions = Array.isArray(validated.bands) && validated.bands.length
+      ? validated.bands : layoutZones.x_bands;
+    const yDepthDefinitions = Array.isArray(validated.depths) && validated.depths.length
+      ? validated.depths : layoutZones.y_depths;
+    const xBands = preferredRanges(xBandDefinitions, minX, maxX, []);
+    const yBands = preferredRanges(yDepthDefinitions, minY, maxY, []);
     const orderings = requiredOrderings(rooms);
     let best = null;
     const failures = [];
@@ -509,7 +542,7 @@ export function solve(intent, options = {}) {
               const scored = candidateScore(room, candidate.rect, state.placed, width, depth, xBands, yBands);
               const placed = new Map(state.placed);
               placed.set(room.id, {id: room.id, label: room.label, type: room.type,
-                rect: candidate.rect, targetArea: room.targetArea});
+                profileId: room.profileId, rect: candidate.rect, targetArea: room.targetArea});
               expanded.push({placed, score: state.score + scored.score});
             }
           }
@@ -555,6 +588,14 @@ export function solve(intent, options = {}) {
         id: room.id,
         label: room.label,
         type: room.type,
+        profileId: room.profileId,
+        profileGuidanceStatus: room.profileGuidanceStatus,
+        aspect: room.aspect,
+        preferredBands: room.preferredBands,
+        preferredDepths: room.preferredDepths,
+        solverExteriorWindowPreference: room.solverExteriorWindowPreference,
+        minWidth: room.minWidth,
+        minHeight: room.minHeight,
         rect: {
           x1: Number((selected.rect.x1 + minX).toFixed(4)),
           y1: Number((selected.rect.y1 + minY).toFixed(4)),
