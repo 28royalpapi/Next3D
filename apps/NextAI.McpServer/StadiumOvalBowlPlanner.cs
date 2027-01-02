@@ -145,8 +145,12 @@ internal static class StadiumOvalBowlPlanner
         var tierResults = new List<object>();
         double totalSeatCount = 0;
         double totalSeatingArea = 0;
+        double frontTransitionArea = 0;
+        double interTierLandingArea = 0;
         double previousTierBack = 0;
+        object? frontOfBowlTransition = null;
         var landingResults = new List<object>();
+        int tierOrdinal = 0;
 
         foreach (Tier tier in tiers)
         {
@@ -154,11 +158,27 @@ internal static class StadiumOvalBowlPlanner
             double tierOuterOffset = tier.FrontOffsetMm + tier.RowCount * tier.RowDepthMm;
             if (tierInnerOffset > previousTierBack + Epsilon)
             {
-                landingResults.Add(BuildBand(
-                    "inter-tier-landing-" + tier.Id,
+                double bandArea = EllipseAnnulusArea(
                     innerA + previousTierBack, innerB + previousTierBack,
-                    innerA + tierInnerOffset, innerB + tierInnerOffset,
-                    centre, bowlOrientation, "inter_tier_landing_and_distribution_ring"));
+                    innerA + tierInnerOffset, innerB + tierInnerOffset);
+                if (tierOrdinal == 0)
+                {
+                    frontTransitionArea = bandArea;
+                    frontOfBowlTransition = BuildBand(
+                        "front-of-bowl-transition",
+                        innerA + previousTierBack, innerB + previousTierBack,
+                        innerA + tierInnerOffset, innerB + tierInnerOffset,
+                        centre, bowlOrientation, "front_of_bowl_spectator_distribution_and_clearance_ring");
+                }
+                else
+                {
+                    interTierLandingArea += bandArea;
+                    landingResults.Add(BuildBand(
+                        "inter-tier-landing-" + tier.Id,
+                        innerA + previousTierBack, innerB + previousTierBack,
+                        innerA + tierInnerOffset, innerB + tierInnerOffset,
+                        centre, bowlOrientation, "inter_tier_landing_and_distribution_ring"));
+                }
             }
 
             var rows = new List<object>();
@@ -182,7 +202,11 @@ internal static class StadiumOvalBowlPlanner
                     tier.Id + " produces an invalid or unbounded number of seats per bay.");
                 int seatsPerBay = (int)rawSeatsPerBay;
                 int rowSeats = checked(seatsPerBay * bayCount);
-                double seatArea = Math.PI * (midA * midB - (midA - tier.RowDepthMm / 2) * (midB - tier.RowDepthMm / 2)) / 1_000_000.0;
+                // The footprint is the complete ellipse annulus between the
+                // row's inner and outer boundaries, not a half-depth band.
+                double seatArea = EllipseAnnulusArea(
+                    innerA + rowInnerOffset, innerB + rowInnerOffset,
+                    innerA + rowOuterOffset, innerB + rowOuterOffset);
                 string rowId = tier.Id + "/row-" + (index + 1).ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
                 var row = new
                 {
@@ -242,6 +266,7 @@ internal static class StadiumOvalBowlPlanner
                 rows
             });
             previousTierBack = tierOuterOffset;
+            tierOrdinal++;
         }
 
         double finalStandOffset = previousTierBack;
@@ -330,11 +355,16 @@ internal static class StadiumOvalBowlPlanner
             area_budget = new
             {
                 field_of_play_m2 = Round(pitchArea),
+                front_of_bowl_transition_area_m2 = Round(frontTransitionArea),
                 seating_row_footprint_area_m2 = Round(totalSeatingArea),
+                inter_tier_landing_area_m2 = Round(interTierLandingArea),
                 back_of_bowl_concourse_area_m2 = Round(concourseArea),
-                grand_total_reported_zone_area_m2 = Round(pitchArea + totalSeatingArea + concourseArea)
+                grand_total_reported_zone_area_m2 = Round(
+                    pitchArea + frontTransitionArea + totalSeatingArea +
+                    interTierLandingArea + concourseArea)
             },
             tiers = tierResults,
+            front_of_bowl_transition = frontOfBowlTransition,
             inter_tier_landings = landingResults,
             seating_row_count = rowResults.Count,
             seating_rows = rowResults,
@@ -403,8 +433,13 @@ internal static class StadiumOvalBowlPlanner
     {
         zone_id = id,
         role,
+        area_m2 = Round(EllipseAnnulusArea(innerA, innerB, outerA, outerB)),
         geometry = EllipseBandGeometry(innerA, innerB, outerA, outerB, centre, orientation)
     };
+
+    private static double EllipseAnnulusArea(
+        double innerA, double innerB, double outerA, double outerB) =>
+        Math.PI * (outerA * outerB - innerA * innerB) / 1_000_000.0;
 
     private static object EllipseBandGeometry(
         double innerA, double innerB, double outerA, double outerB,
