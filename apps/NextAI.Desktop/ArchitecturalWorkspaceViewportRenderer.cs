@@ -82,7 +82,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             AddNotice(canvas, "ARCHITECTURAL WORKSPACE PROJECT STORED\n\n" +
                 "The project has no renderable building levels. NextAI will not invent a footprint, room plan or wall geometry.\n\n" +
                 "Add a building with at least one floor plate to the canonical project model.");
-            return RenderKey(projectId, revision, modelHash, isometric, yawRadians, pitchRadians, zoom, panX, panY, canvas);
+            return RenderKey(projectId, revision, modelHash, isometric, yawRadians, pitchRadians, zoom, panX, panY,
+            canvas, selectedObjectId, selectedObjectType);
         }
 
         if (isometric)
@@ -1317,7 +1318,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
     }
 
     private static string RenderKey(string projectId, int revision, string hash,
-        bool isometric, double yaw, double pitch, double zoom, double panX, double panY, Canvas canvas) =>
+        bool isometric, double yaw, double pitch, double zoom, double panX, double panY, Canvas canvas,
+        string? selectedObjectId = null, string? selectedObjectType = null) =>
         string.Join("|", "architecture", projectId, revision, hash, isometric ? "iso" : "plan",
             yaw.ToString("0.0000", CultureInfo.InvariantCulture),
             pitch.ToString("0.0000", CultureInfo.InvariantCulture),
@@ -1325,6 +1327,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             panX.ToString("0.0", CultureInfo.InvariantCulture),
             panY.ToString("0.0", CultureInfo.InvariantCulture),
             selectedObjectId ?? "",
+            selectedObjectType ?? "",
             canvas.ActualWidth.ToString("0.0", CultureInfo.InvariantCulture),
             canvas.ActualHeight.ToString("0.0", CultureInfo.InvariantCulture));
 
