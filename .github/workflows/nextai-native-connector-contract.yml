@@ -1180,9 +1180,12 @@ jobs:
               -not $planView.svg.Contains('id="space-space-living"') -or
               -not $planView.svg.Contains('id="wall-wall-south"') -or
               -not $planView.svg.Contains('id="opening-entry-door"') -or
+              -not $planView.svg.Contains('id="grid-main-grid-A"') -or
+              -not $planView.svg.Contains('id="grid-main-grid-1"') -or
               $planView.object_counts.space_count -ne 1 -or
               $planView.object_counts.wall_count -ne 1 -or
-              $planView.object_counts.opening_count -ne 1) {
+              $planView.object_counts.opening_count -ne 1 -or
+              $planView.object_counts.grid_axis_count -ne 2) {
             throw ("Next3D internal floor-plan SVG render failed: " + ($planView | ConvertTo-Json -Depth 50 -Compress))
           }
           $nurbsPublishResponse = $responses | Where-Object { $_.id -eq 53 } | Select-Object -First 1
