@@ -303,7 +303,83 @@
                 "wall-south"
               ],
               "dimension_status": "confirmed",
-              "occupancy": 4
+              "occupancy": 4,
+              "furniture_and_fixtures": [
+                {
+                  "id": "sofa-main",
+                  "component_profile_id": "sofa_three_seater",
+                  "component_type": "furniture",
+                  "dimension_status": "confirmed",
+                  "approval_status": "reviewed",
+                  "status": "present",
+                  "geometry": {
+                    "kind": "polygon",
+                    "components": [
+                      {
+                        "outer_ring": {
+                          "kind": "linear",
+                          "points": [
+                            [
+                              1000,
+                              1000
+                            ],
+                            [
+                              3400,
+                              1000
+                            ],
+                            [
+                              3400,
+                              1900
+                            ],
+                            [
+                              1000,
+                              1900
+                            ]
+                          ]
+                        },
+                        "holes": []
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "coffee-table-main",
+                  "component_profile_id": "coffee_table",
+                  "component_type": "furniture",
+                  "dimension_status": "confirmed",
+                  "approval_status": "reviewed",
+                  "status": "present",
+                  "geometry": {
+                    "kind": "polygon",
+                    "components": [
+                      {
+                        "outer_ring": {
+                          "kind": "linear",
+                          "points": [
+                            [
+                              3650,
+                              1150
+                            ],
+                            [
+                              4850,
+                              1150
+                            ],
+                            [
+                              4850,
+                              1750
+                            ],
+                            [
+                              3650,
+                              1750
+                            ]
+                          ]
+                        },
+                        "holes": []
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           ],
           "walls": [
