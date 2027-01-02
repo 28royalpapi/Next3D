@@ -176,16 +176,15 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
                  "target_area_m2": 100}
             ],
         })
-        window = next(
-            opening for opening in result["native_floor_plan_contract"]["openings"]
-            if opening["kind"] == "window"
-        )
+        self.assertIn(result["status"], {"PASS", "CONCEPT_LAYOUT_REQUIRES_REVIEW"},
+                      json.dumps(result, indent=2))
+        report = result["window_placement"]
+        window = report["window_proposals_used"][0]
         self.assertEqual(window["proposal_id"], "legacy_habitable_window")
         self.assertEqual(window["proposal_source"], "next3d_room_profile_proposal_unreviewed")
         self.assertEqual(window["proposal_status"], "legacy_draft_design_proposal_unreviewed")
         self.assertEqual((window["width_mm"], window["height_mm"], window["sill_height_mm"]),
                          (1200, 1200, 900))
-        report = result["window_placement"]
         self.assertFalse(report["window_placement_policy"]["statutory"])
         self.assertTrue(report["window_placement_policy"]["requires_project_confirmation"])
         self.assertEqual(report["window_placement_policy"]["corner_clearance_source"],
@@ -202,16 +201,15 @@ class AreaAwareFloorplanSolverTests(unittest.TestCase):
                  "target_area_m2": 100,
                  "window_proposal": {
                      "width_mm": 1500, "height_mm": 1350, "sill_height_mm": 850,
-                     "preset": "Project specified, not approved",
+                     "preset": "Fixed",
                  }}
             ],
             "window_corner_clearance_mm": 450,
             "window_to_opening_clearance_mm": 500,
         })
-        window = next(
-            opening for opening in result["native_floor_plan_contract"]["openings"]
-            if opening["kind"] == "window"
-        )
+        self.assertIn(result["status"], {"PASS", "CONCEPT_LAYOUT_REQUIRES_REVIEW"},
+                      json.dumps(result, indent=2))
+        window = result["window_placement"]["window_proposals_used"][0]
         self.assertEqual((window["width_mm"], window["height_mm"], window["sill_height_mm"]),
                          (1500, 1350, 850))
         self.assertEqual(window["proposal_source"], "room_project_supplied")
