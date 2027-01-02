@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nextai.architectural-design-language-catalogue.v1",
+  "title": "NextAI Architectural Design Language Catalogue",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "catalogue_status",
+    "purpose",
+    "open_world_policy",
+    "location_policy",
+    "performance_policy",
+    "design_translation_axes",
+    "profile_count",
+    "profiles"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.architectural-design-language-catalogue.v1"
+    },
+    "catalogue_status": {
+      "const": "source_backed_starter_lexicon_open_world_not_exhaustive"
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 150
+    },
+    "open_world_policy": {
+      "type": "string",
+      "minLength": 100
+    },
+    "location_policy": {
+      "type": "string",
+      "minLength": 100
+    },
+    "performance_policy": {
+      "type": "string",
+      "minLength": 100
+    },
+    "design_translation_axes": {
+      "type": "array",
+      "minItems": 10,
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "profile_count": {
+      "type": "integer",
+      "minimum": 10
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 10,
+      "items": {
+        "$ref": "#/$defs/profile"
+      }
+    }
+  },
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "design_language_id",
+        "display_name",
+        "classification",
+        "geographic_and_temporal_scope",
+        "spatial_organisation_cues",
+        "form_and_composition_cues",
+        "envelope_and_material_cues",
+        "design_translation_guidance",
+        "contextual_cautions",
+        "sources",
+        "profile_status"
+      ],
+      "properties": {
+        "design_language_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{2,90}$"
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 3
+        },
+        "classification": {
+          "type": "string",
+          "minLength": 3
+        },
+        "geographic_and_temporal_scope": {
+          "type": "string",
+          "minLength": 40
+        },
+        "spatial_organisation_cues": {
+          "type": "string",
+          "minLength": 60
+        },
+        "form_and_composition_cues": {
+          "type": "string",
+          "minLength": 60
+        },
+        "envelope_and_material_cues": {
+          "type": "string",
+          "minLength": 60
+        },
+        "design_translation_guidance": {
+          "type": "string",
+          "minLength": 60
+        },
+        "contextual_cautions": {
+          "type": "string",
+          "minLength": 60
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "publisher",
+              "url",
+              "supports"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "publisher": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "supports": {
+                "type": "string",
+                "minLength": 30
+              }
+            }
+          }
+        },
+        "profile_status": {
+          "const": "reference_lexicon_only_not_validated_design_or_code_rule"
+        }
+      }
+    }
+  }
+}
