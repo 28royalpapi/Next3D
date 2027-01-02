@@ -32,7 +32,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         string Id, string Kind, string HostWallId, double Station, double Width,
         double Height, double Sill, double ClearWidth, int LeafCount,
         string Swing, string Handing, string OperableType,
-        string OpeningState, string DimensionStatus, string SelectionKey);
+        string OpeningState, string DimensionStatus, string SwingSpaceId,
+        string SwingGeometryStatus, List<PolygonShape> SwingClearanceGeometry, string SelectionKey);
     private sealed record GridAxisShape(
         string GridId, string AxisId, string GridKind, P3 Point, P3 Direction, string SelectionKey);
     private sealed record FurnitureFixtureShape(
@@ -225,8 +226,14 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 var openings = new List<OpeningShape>();
                 foreach (JsonElement opening in level.GetProperty("openings").EnumerateArray())
                 {
+                    string openingId = ReadString(opening, "id");
+                    List<PolygonShape> swingClearance = opening.TryGetProperty("swing_clearance_geometry", out JsonElement swingGeometry) &&
+                        swingGeometry.ValueKind == JsonValueKind.Object
+                        ? ReadPolygons(swingGeometry, openingId + "-swing", "door swing clearance", frames,
+                            frameId, siteFrameId, MakeSelectionKey(buildingId, levelId, "door", openingId))
+                        : new List<PolygonShape>();
                     openings.Add(new OpeningShape(
-                        ReadString(opening, "id"),
+                        openingId,
                         ReadString(opening, "kind"),
                         ReadString(opening, "host_wall_id"),
                         ReadDouble(opening, "station_mm"),
@@ -242,7 +249,10 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                         ReadString(opening, "operable_type"),
                         ReadString(opening, "opening_state"),
                         ReadString(opening, "dimension_status"),
-                        MakeSelectionKey(buildingId, levelId, ReadString(opening, "kind"), ReadString(opening, "id"))));
+                        ReadString(opening, "swing_space_id"),
+                        ReadString(opening, "swing_geometry_status"),
+                        swingClearance,
+                        MakeSelectionKey(buildingId, levelId, ReadString(opening, "kind"), openingId)));
                 }
 
                 var voids = new List<PolygonShape>();
@@ -454,6 +464,14 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 canvas.Children.Add(path);
             }
 
+            foreach (OpeningShape opening in panel.Openings.Where(item => item.SwingClearanceGeometry.Count > 0))
+            {
+                DrawPolygons(canvas, opening.SwingClearanceGeometry, ToCanvas,
+                    new SolidColorBrush(Color.FromArgb(24, 242, 187, 103)),
+                    new SolidColorBrush(Color.FromRgb(208, 150, 75)), 1.2, true,
+                    selectedObjectId, onObjectSelected, "door", dashed: true);
+            }
+
             foreach (OpeningShape opening in panel.Openings)
             {
                 WallShape? wall = panel.Walls.FirstOrDefault(item => item.Id == opening.HostWallId);
@@ -494,7 +512,10 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                     " · sill " + opening.Sill.ToString("0", CultureInfo.InvariantCulture) + " mm" +
                     " · state " + (opening.OpeningState.Length > 0 ? opening.OpeningState : "unspecified") +
                     " · operability " + (opening.OperableType.Length > 0 ? opening.OperableType : "unspecified") +
-                    " · dimensions " + (opening.DimensionStatus.Length > 0 ? opening.DimensionStatus : "unspecified");
+                    " · dimensions " + (opening.DimensionStatus.Length > 0 ? opening.DimensionStatus : "unspecified") +
+                    (opening.SwingClearanceGeometry.Count > 0
+                        ? " · swing envelope in " + opening.SwingSpaceId + " · geometry " + opening.SwingGeometryStatus
+                        : " · swing envelope not supplied");
 
                 if (opening.Kind == "window")
                 {
@@ -519,7 +540,9 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                         " · swing " + (opening.Swing.Length > 0 ? opening.Swing : "unspecified") +
                         " · handing " + (opening.Handing.Length > 0 ? opening.Handing : "unspecified") +
                         " · leaf count " + opening.LeafCount.ToString(CultureInfo.InvariantCulture) +
-                        " · absolute swing side not projected without an explicit room-side reference",
+                        (opening.SwingClearanceGeometry.Count > 0
+                            ? " · explicit swing clearance polygon rendered"
+                            : " · absolute swing side not projected without an explicit room-side reference"),
                         opening.SelectionKey, onObjectSelected, "door");
                     AddPlanLine(canvas, startPoint - normal * (wallStroke * 0.45), startPoint + normal * (wallStroke * 0.45),
                         openingBrush, selectedOpening ? 2.8 : 1.5, openingTooltip, opening.Id, onObjectSelected, "door");
@@ -1213,6 +1236,13 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             foreach (P3 p in shape.Outer) yield return p;
             foreach (var hole in shape.Holes)
                 foreach (P3 p in hole) yield return p;
+        }
+        foreach (OpeningShape opening in panel.Openings)
+        foreach (PolygonShape swing in opening.SwingClearanceGeometry)
+        {
+            foreach (P3 point in swing.Outer) yield return point;
+            foreach (List<P3> hole in swing.Holes)
+                foreach (P3 point in hole) yield return point;
         }
         foreach (FurnitureFixtureShape component in panel.FurnitureFixtures)
         foreach (PolygonShape geometry in component.Geometries)
