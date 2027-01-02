@@ -75,6 +75,29 @@ class ArchitecturalSpaceProgramCatalogueTests(unittest.TestCase):
         self.assertIn("INCOMPATIBLE_TARGET_PROFILE", source)
         self.assertIn("REQUIRED_RELATIONSHIP_RESOLVED", source)
 
+    def test_fitness_room_profile_and_typed_reserve_catalogue_are_data_driven(self):
+        fitness = next(profile for profile in self.catalogue["profiles"]
+                       if profile["profile_id"] == "fitness_room")
+        self.assertIn("gym", fitness["aliases"])
+        self.assertTrue(any("manufacturer" in item.lower() for item in fitness["layout_guidance"]))
+        self.assertTrue(any("structural" in item.lower() for item in fitness["layout_guidance"]))
+        reserve_profiles = {item["profile_id"]: item for item in self.catalogue["reserve_profiles"]}
+        self.assertIn("vertical_circulation_core", reserve_profiles)
+        self.assertIn("circulation_zone", reserve_profiles)
+        self.assertIn("service_and_shaft_zone", reserve_profiles)
+        distributed = {item["category_id"]: item for item in self.catalogue["distributed_reserve_categories"]}
+        self.assertIn("wall_partition_allowance", distributed)
+        self.assertIn("structural_coordination_allowance", distributed)
+        self.assertIn("walls_and_structure", distributed["wall_and_structure_allowance"]["aliases"])
+
+    def test_room_solver_has_no_generic_room_or_reserve_aspect_fallbacks(self):
+        source = (UNIVERSAL / "area_aware_floorplan_solver.py").read_text(encoding="utf-8")
+        self.assertNotIn("SPATIAL_RESERVE_ASPECTS", source)
+        self.assertNotIn("DISTRIBUTED_RESERVE_TOKENS", source)
+        self.assertIn("_resolve_reserve_definition", source)
+        self.assertIn("no generic default is invented", source)
+        self.assertIn("no registered Next3D reserve profile/category", source)
+
     def test_master_bedroom_profile_supplies_rich_guidance_and_proposed_area(self):
         result = solve_floorplan({
             "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
