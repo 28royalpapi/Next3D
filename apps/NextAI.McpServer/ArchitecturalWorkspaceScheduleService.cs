@@ -51,6 +51,7 @@ internal static class ArchitecturalWorkspaceScheduleService
         var facadeRows = new List<object>();
         var gridAxisRows = new List<object>();
         var usageZoneRows = new List<object>();
+        var levelAccessRows = Items(validation, "level_access_connectivity").Select(item => item.Clone()).ToArray();
         var unresolved = new List<string>();
 
         int buildingCount = 0;
@@ -121,6 +122,7 @@ internal static class ArchitecturalWorkspaceScheduleService
                 double levelNetRoomArea = levelAreaKeys.Sum(key => areaByRoom[key]);
 
                 int roomCount = 0;
+                string circulationOrigin = OptionalText(level, "circulation_origin_space_id") ?? string.Empty;
                 foreach (JsonElement space in Items(level, "spaces"))
                 {
                     roomCount++;
@@ -304,6 +306,8 @@ internal static class ArchitecturalWorkspaceScheduleService
                     level_id = levelId,
                     name = levelName,
                     elevation_mm = OptionalNumber(level, "elevation_mm"),
+                    circulation_origin_space_id = circulationOrigin.Length == 0 ? null : circulationOrigin,
+                    open_connection_count = Items(level, "open_connections").Count(),
                     room_count = roomCount,
                     net_room_area_total_m2 = levelNetRoomArea,
                     floor_to_floor_height_mm = OptionalNumber(level, "floor_to_floor_height_mm"),
@@ -361,6 +365,8 @@ internal static class ArchitecturalWorkspaceScheduleService
                 facade_component_count = facadeRows.Count,
                 grid_axis_count = gridAxisRows.Count,
                 usage_zone_count = usageZoneRows.Count,
+                levels_with_circulation_origin = levelAccessRows.Count(item => Text(item, "origin_space_id").Length > 0),
+                levels_with_disconnected_access = levelAccessRows.Count(item => Text(item, "status") == "DISCONNECTED_OR_INCOMPLETE"),
                 rooms_with_unmatched_profile = unmatchedProfileCount,
                 unresolved_item_count = unresolved.Count
             },
@@ -375,6 +381,7 @@ internal static class ArchitecturalWorkspaceScheduleService
             facade_schedule = facadeRows,
             grid_schedule = gridAxisRows,
             usage_zone_schedule = usageZoneRows,
+            level_access_connectivity = levelAccessRows,
             unresolved_items = unresolved,
             code_compliance_status = "NOT_ASSESSED",
             fire_life_safety_status = "NOT_ASSESSED",
