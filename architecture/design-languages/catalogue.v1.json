@@ -1,0 +1,280 @@
+{
+  "schema_version": "nextai.architectural-design-language-catalogue.v1",
+  "catalogue_status": "source_backed_starter_lexicon_open_world_not_exhaustive",
+  "purpose": "Give the reasoning model a source-backed starter vocabulary for translating architectural character, regional traditions and design approaches into project-specific spatial, massing, facade, envelope, landscape and material questions. This is not a style classifier, statutory rulebook or complete global architectural history.",
+  "open_world_policy": "Any user-defined or hybrid language is valid even when absent from this catalogue. Do not substitute the nearest preset. Request named precedents, images or a feature description and build an explicit preserve/reinterpret/avoid/unresolved map.",
+  "location_policy": "A country is not an architectural style and is not a sufficient climate dataset. Confirm the project city/region, site, local culture and user intent. Do not infer ethnicity, religion, ritual, privacy practice, climate or material availability from country alone.",
+  "performance_policy": "Architectural character is separate from structural feasibility, building regulations, fire strategy, accessibility and environmental performance. No material, span, dimension, code requirement or climate response is automatically approved by a style profile.",
+  "design_translation_axes": [
+    "spatial_organisation_and_thresholds",
+    "building_form_and_massing",
+    "facade_rhythm_and_openings",
+    "roof_and_skyline",
+    "shading_daylight_and_ventilation",
+    "material_craft_and_surface",
+    "landscape_and_public_realm",
+    "interior_sequence_and_furnishing",
+    "ornament_pattern_and_detail",
+    "cultural_use_and_privacy"
+  ],
+  "profile_count": 12,
+  "profiles": [
+    {
+      "design_language_id": "european_gothic",
+      "display_name": "European Gothic",
+      "classification": "historical_architectural_style",
+      "geographic_and_temporal_scope": "European Gothic traditions, with major regional and chronological variants rather than a single fixed style.",
+      "spatial_organisation_cues": "Vertical spatial emphasis, articulated bays and layered threshold sequences can be considered where appropriate to the building use.",
+      "form_and_composition_cues": "Pointed/ogival arches, ribbed vaulting and vertically expressed massing are documented recurring features; structural systems and proportions vary by period and region.",
+      "envelope_and_material_cues": "Masonry, tracery, buttressing and roof profiles are precedent-specific and must be derived from the selected reference, not copied as universal requirements.",
+      "design_translation_guidance": "Translate the selected precedent into bay rhythm, opening proportions, roof silhouette, interior volume and ornament density. Modern reinterpretation may preserve the spatial grammar without copying historic construction.",
+      "contextual_cautions": "Do not add pointed arches or flying buttresses merely because a user says 'Gothic'. Ask for period, region, building type and precedent images or names.",
+      "sources": [
+        {
+          "title": "Interpreting Buildings and Monuments: A Guide",
+          "publisher": "University of Leicester",
+          "url": "https://le.ac.uk/-/media/uol/docs/academic-departments/history/besh/guides/interpreting-buildings-and-monuments.pdf",
+          "supports": "The guide describes the pointed arch and its relation to taller/lighter Gothic construction, and notes regional sub-styles and blurred stylistic boundaries."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "european_baroque",
+      "display_name": "European Baroque",
+      "classification": "historical_architectural_style",
+      "geographic_and_temporal_scope": "European Baroque traditions and their local adaptations; buildings differ substantially by country, patronage and period.",
+      "spatial_organisation_cues": "Dramatic arrival sequences, shaped vistas and spatial movement may be relevant where supported by the chosen precedent.",
+      "form_and_composition_cues": "Curved or strongly composed forms, domes, columns and ornamental articulation appear in documented Baroque examples.",
+      "envelope_and_material_cues": "Ornament and architectural elements can create contrast and visual drama; exact motifs, orders and materials should be tied to a specific reference.",
+      "design_translation_guidance": "Translate the precedent into massing hierarchy, axial or choreographed sequences, surface articulation, light contrast and carefully bounded ornament.",
+      "contextual_cautions": "Baroque is not a single façade template. Do not overload a project with domes, columns or decorative details without a selected precedent.",
+      "sources": [
+        {
+          "title": "Interpreting Buildings and Monuments: A Guide",
+          "publisher": "University of Leicester",
+          "url": "https://le.ac.uk/-/media/uol/docs/academic-departments/history/besh/guides/interpreting-buildings-and-monuments.pdf",
+          "supports": "The guide associates Baroque examples with domes, columns, ornament and dramatic light/dark effects."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "neoclassical",
+      "display_name": "Neoclassical",
+      "classification": "historical_architectural_style",
+      "geographic_and_temporal_scope": "Neoclassical architecture from the eighteenth century onward, interpreted differently across countries and building types.",
+      "spatial_organisation_cues": "Symmetry, clear hierarchy, measured public approaches and ordered room sequences may be selected from a specific precedent.",
+      "form_and_composition_cues": "References to ancient Greek and Roman architecture, rational composition and symmetry are recurring documented characteristics.",
+      "envelope_and_material_cues": "Classical orders, colonnades, pediments and proportion systems should be used only when supported by the chosen precedent and project brief.",
+      "design_translation_guidance": "Express the reference through axis, proportion, bay rhythm, opening hierarchy, entry emphasis and restrained surface vocabulary.",
+      "contextual_cautions": "Do not assume all symmetrical buildings are Neoclassical or use classical orders as decoration without a coherent design basis.",
+      "sources": [
+        {
+          "title": "Interpreting Buildings and Monuments: A Guide",
+          "publisher": "University of Leicester",
+          "url": "https://le.ac.uk/-/media/uol/docs/academic-departments/history/besh/guides/interpreting-buildings-and-monuments.pdf",
+          "supports": "The guide describes Neoclassicism as a revival of Greek/Roman features and notes rational symmetry."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "islamic_regional_traditions",
+      "display_name": "Islamic architectural traditions (regional and plural)",
+      "classification": "religious_and_cultural_architectural_traditions",
+      "geographic_and_temporal_scope": "A diverse set of traditions across different regions, periods, communities and building uses; not one uniform style.",
+      "spatial_organisation_cues": "Some documented traditions use courtyards, halls and symmetrical or carefully ordered plans; privacy, threshold and communal-use requirements must be confirmed with the client/community.",
+      "form_and_composition_cues": "Geometric ordering and repeated patterns are common in many documented traditions. Domes, vaults, arches and muqarnas occur in particular regions and building types, not universally.",
+      "envelope_and_material_cues": "Arabesque, mosaic, patterned screens, tile, carved surfaces and varied craft traditions are reference-dependent.",
+      "design_translation_guidance": "Ask which regional tradition, period, community, building type and degree of contemporary reinterpretation is intended. Translate selected references into geometry, pattern logic, thresholds, privacy, light and public/private transitions.",
+      "contextual_cautions": "Never infer religion, ritual, gender separation, mosque requirements or a particular architectural language from country or user identity. Never reduce Islamic architecture to domes and minarets.",
+      "sources": [
+        {
+          "title": "Qatar Townscape and Architecture Guidelines — Islamic Traditional",
+          "publisher": "Qatar Ministry of Municipality and Environment",
+          "url": "https://www.mme.gov.qa/QatarMasterPlan/Downloads-qnmp/TownScapeArch/English/Architecture%20Guidelines/The%20Manual%20-Qatar%20Townscape%20and%20Architecture%20Guidelines.pdf",
+          "supports": "The guideline documents geometric ordering, courtyard/hall arrangements, muqarnas, arabesque, domes, vaults and mosaic while explicitly describing broad variety in Islamic architecture."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "hausa_compound_tradition",
+      "display_name": "Hausa compound architecture",
+      "classification": "regional_vernacular_architectural_tradition",
+      "geographic_and_temporal_scope": "Hausa architectural traditions, with variation by settlement, period, household, climate, craft and contemporary practice.",
+      "spatial_organisation_cues": "Research describes compound organisation through nested inner, central and outer spatial zones; a filtered entrance sequence and courtyard-based social organisation are documented in some compounds.",
+      "form_and_composition_cues": "Compound walls, controlled entrance sequences, inward-facing spaces and courtyard relationships may inform a brief when the user selects an appropriate precedent.",
+      "envelope_and_material_cues": "Traditional construction and decorative techniques include named local materials and crafts, but their availability, suitability and conservation status must be verified for the actual project.",
+      "design_translation_guidance": "Ask which Hausa locality/period and which elements the user wants to reinterpret. Map privacy gradient, entrance sequence, courtyard, shared/private zones and local craft cues into the project-specific programme.",
+      "contextual_cautions": "Do not apply Hausa forms to every Nigerian project. Nigeria is culturally and climatically diverse; never assume the user wants this tradition merely because the project is in Nigeria.",
+      "sources": [
+        {
+          "title": "The Practice of Hausa Traditional Architecture: Towards Conservation and Restoration of Spatial Morphology and Techniques",
+          "publisher": "Journal of Building Engineering / ScienceDirect",
+          "url": "https://www.sciencedirect.com/science/article/pii/S2468227619307033",
+          "supports": "The study describes nested compound spatial zones and local construction/decorative techniques."
+        },
+        {
+          "title": "Cultural Aspects in Housing & Compound Layout",
+          "publisher": "Nigeria Shelter Response / UNHCR Shelter Cluster",
+          "url": "https://unhcr-sheltercluster-static.s3.eu-west-1.amazonaws.com/public/docs/18671_SRP_Nigeria_NorthEast_0.pdf",
+          "supports": "The report discusses entrance filtering including the Hausa term zaure and compound/courtyard organisation while noting local variation."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "yoruba_courtyard_compound",
+      "display_name": "Yoruba courtyard-compound traditions",
+      "classification": "regional_vernacular_architectural_tradition",
+      "geographic_and_temporal_scope": "Yoruba settlements and house forms, with significant differences by town, household, period and contemporary adaptation.",
+      "spatial_organisation_cues": "Historical studies document compound arrangements around one or more courtyards, with rooms and shared activity spaces organised in relation to kinship and domestic practices.",
+      "form_and_composition_cues": "Courtyard groupings, connected room ranges, common halls and compound thresholds may be used as spatial references where relevant to the brief.",
+      "envelope_and_material_cues": "Historical earth construction, timber framing and roof forms appear in regional accounts; current material selection requires local availability, durability, moisture and safety review.",
+      "design_translation_guidance": "Ask the user which Yoruba locality and precedent they mean. Convert selected social and spatial practices into privacy gradients, shared courts, room groupings, circulation and outdoor living—not decorative motifs alone.",
+      "contextual_cautions": "Do not present one historic Yoruba compound as representative of all Yoruba architecture, all southwest Nigeria or all contemporary Nigerian buildings.",
+      "sources": [
+        {
+          "title": "Nigeria 100 Years Ago: Yorubaland",
+          "publisher": "Frobenius Institute / National Commission for Museums and Monuments",
+          "url": "https://www.frobenius-institut.de/images/stories/Ausstellungen/Nigeria/yorubaland.pdf",
+          "supports": "The source contains documented historical compound layouts in Ibadan with buildings organised around courtyards."
+        },
+        {
+          "title": "Cultural influence on architectural evolution in Nigeria: A case study of Igala",
+          "publisher": "World Journal of Advanced Research and Reviews",
+          "url": "https://wjarr.com/sites/default/files/WJARR-2024-0094.pdf",
+          "supports": "The paper describes Yoruba courtyard compound forms and relates historic house organisation to social and climatic context."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "swahili_coastal_traditions",
+      "display_name": "Swahili coastal architecture (Lamu and Stone Town precedents)",
+      "classification": "regional_historic_architectural_tradition",
+      "geographic_and_temporal_scope": "Specific coastal East African towns and settlements; Lamu, Zanzibar and other Swahili places have distinct histories and building fabrics.",
+      "spatial_organisation_cues": "Documented houses may organise long rooms around internal courtyards, with narrow entrance corridors, verandas, street-facing social edges and mixed commercial/residential sequences.",
+      "form_and_composition_cues": "Courtyard houses, narrow urban plots, verandas and carefully articulated doorways are documented in Lamu and Stone Town.",
+      "envelope_and_material_cues": "UNESCO records coral stone/coral rag, mangrove timber, lime mortar/plaster and carved timber doors in particular local contexts; these materials must not be assumed available or appropriate elsewhere.",
+      "design_translation_guidance": "Ask whether the reference is Lamu, Stone Town/Zanzibar or another place. Translate courtyard sequence, street threshold, veranda, shop-house interface, privacy and craft details using locally suitable materials.",
+      "contextual_cautions": "Do not equate Swahili, Arab, Indian and European influences or collapse them into a generic 'African coastal' style. Site and period matter.",
+      "sources": [
+        {
+          "title": "Lamu Old Town",
+          "publisher": "UNESCO World Heritage Centre",
+          "url": "https://whc.unesco.org/en/list/1055",
+          "supports": "UNESCO describes coral stone, mangrove timber, inner courtyards, verandas and carved wooden doors in Lamu."
+        },
+        {
+          "title": "Stone Town of Zanzibar",
+          "publisher": "UNESCO World Heritage Centre",
+          "url": "https://whc.unesco.org/en/list/173",
+          "supports": "UNESCO documents the fusion of Swahili, Indian, Arab and European influences, courtyard houses, carved Zanzibar doors and bazaar shop fronts."
+        },
+        {
+          "title": "Urban Heritage Atlas: Stone Town",
+          "publisher": "UNESCO World Heritage Centre",
+          "url": "https://whc.unesco.org/en/urban-heritage-atlas/stone-town/",
+          "supports": "The atlas documents materials, courtyard house types, carved doors, verandas and baraza street-edge spaces."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "old_havana_colonial_ensemble",
+      "display_name": "Old Havana colonial urban and domestic ensemble",
+      "classification": "regional_historic_urban_and_architectural_tradition",
+      "geographic_and_temporal_scope": "Historic centre of Havana, Cuba; period-specific ensemble shaped by urban layout and layers of architectural influence.",
+      "spatial_organisation_cues": "Plazas, narrow streets, arcades and inward-facing courtyards form part of the documented urban and domestic pattern.",
+      "form_and_composition_cues": "UNESCO records Baroque and Neoclassical monuments alongside houses with arcades, balconies, wrought-iron gates and internal courtyards.",
+      "envelope_and_material_cues": "Balconies, arcades, ironwork and courtyard edges are documented cues; exact facade proportions, construction systems and conservation controls require a selected local precedent.",
+      "design_translation_guidance": "Ask whether the brief targets Old Havana, another Cuban region or a contemporary Caribbean reinterpretation. Translate the chosen urban grain, shaded thresholds, balcony/courtyard relationships and public-private transitions.",
+      "contextual_cautions": "Do not treat all Cuban architecture as Spanish colonial. Cuba also has modern, contemporary, vernacular and regionally distinct architecture.",
+      "sources": [
+        {
+          "title": "Old Havana and its Fortification System",
+          "publisher": "UNESCO World Heritage Centre",
+          "url": "https://whc.unesco.org/en/list/204",
+          "supports": "UNESCO documents the historic urban layout, plazas, Baroque/Neoclassical monuments, arcades, balconies, wrought-iron gates and internal courtyards."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "cubanacan_tropical_neoexpressionism",
+      "display_name": "Cubanacán National Art Schools / tropical neo-expressionist precedent",
+      "classification": "specific_modern_regional_precedent",
+      "geographic_and_temporal_scope": "The National Art Schools at Cubanacán, Cuba (1960s); a specific architectural work and precedent, not a repeatable universal style.",
+      "spatial_organisation_cues": "The UNESCO tentative-list record highlights exceptional spatial and formal values and integration with landscape.",
+      "form_and_composition_cues": "The schools are described as an early break from the dominant Modern Movement codes, with strong individual formal expression and references to Cuban cultural roots.",
+      "envelope_and_material_cues": "The record does not establish a universal material recipe; extract material, vault, opening and construction cues only from selected drawings and verified documentation.",
+      "design_translation_guidance": "Use this as a precedent for landscape integration, culturally grounded spatial expression and distinctive form when explicitly requested; model the actual precedent rather than copy a generic motif.",
+      "contextual_cautions": "UNESCO describes the work as personal, difficult to classify and non-replicable. Never turn it into a standard 'Cuban style' preset.",
+      "sources": [
+        {
+          "title": "Escuelas Nacionales de Arte de Cubanacán",
+          "publisher": "UNESCO World Heritage Centre — Tentative Lists",
+          "url": "https://whc.unesco.org/en/tentativelists/6740/",
+          "supports": "UNESCO describes the art schools' cultural roots, exceptional spatial/formal values, landscape integration and classification as tropical neo-expressionist/critical regionalist work."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "tropical_climate_responsive_design",
+      "display_name": "Climate-responsive tropical design method",
+      "classification": "performance_and_design_approach_not_a_style",
+      "geographic_and_temporal_scope": "A method that must be adapted to measured climate, latitude, solar path, humidity, rainfall, wind, site exposure and user operation.",
+      "spatial_organisation_cues": "Shaded outdoor rooms, verandas, courtyards and transitional spaces may be explored when they fit the site and programme.",
+      "form_and_composition_cues": "Orientation, massing, window-to-wall ratio, opening orientation and external shading affect passive performance; they are design variables, not a fixed tropical appearance.",
+      "envelope_and_material_cues": "Use local and indigenous precedents as evidence to investigate; verify material durability, moisture, heat, wind, maintenance and supply before specifying.",
+      "design_translation_guidance": "Obtain actual site location and climate data, solar orientation, prevailing wind, rainfall/flood exposure, noise and operational assumptions. Compare passive design options and record trade-offs.",
+      "contextual_cautions": "Do not assume that every site in Nigeria, Cuba or another country has one climate. Country-level climate labels are not enough for a building-performance decision.",
+      "sources": [
+        {
+          "title": "Design for Energy — AIA Framework for Design Excellence",
+          "publisher": "American Institute of Architects",
+          "url": "https://www.aia.org/design-excellence/aia-framework-for-design-excellence/energy",
+          "supports": "AIA highlights climate-specific passive strategies including orientation, window-to-wall ratio, exterior shading and learning from indigenous/vernacular typologies."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "critical_regionalism",
+      "display_name": "Critical regionalism",
+      "classification": "design_approach_not_historical_style",
+      "geographic_and_temporal_scope": "A design approach connecting contemporary architecture with the specific culture, landscape, climate and place of a project; interpretations vary.",
+      "spatial_organisation_cues": "Respond to topography, landscape, approach, local patterns of use and cultural practices instead of applying a detached international template.",
+      "form_and_composition_cues": "Contemporary form may be distinctive or abstract while being grounded in site and regional references; no universal geometry is implied.",
+      "envelope_and_material_cues": "Select materials, craft, light, texture and environmental responses through project-specific evidence, not national stereotypes.",
+      "design_translation_guidance": "Combine explicit client references, documented local precedents, site conditions and contemporary functional requirements. Explain what is retained, reinterpreted or intentionally departed from.",
+      "contextual_cautions": "Do not use 'critical regionalism' as a decorative style label. It is a design approach requiring project-specific reasoning; the Cubanacán example is one particular application.",
+      "sources": [
+        {
+          "title": "Escuelas Nacionales de Arte de Cubanacán",
+          "publisher": "UNESCO World Heritage Centre — Tentative Lists",
+          "url": "https://whc.unesco.org/en/tentativelists/6740/",
+          "supports": "UNESCO specifically describes this Cuban work as a tropical neo-expressionist work of critical regionalism, while noting its unique and non-replicable character."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "open_user_defined_design_language",
+      "display_name": "User-defined or hybrid architectural language",
+      "classification": "open_user_defined_design_language",
+      "geographic_and_temporal_scope": "Any named style, local tradition, personal design language, hybrid, speculative or future-oriented concept not adequately represented in the reference catalogue.",
+      "spatial_organisation_cues": "No assumptions are supplied. Ask the user for examples, intended spatial qualities, occupancy needs and acceptable departures from reference works.",
+      "form_and_composition_cues": "Interpret user-supplied images, named precedents and descriptive language as evidence to analyse; distinguish explicit features from uncertain interpretation.",
+      "envelope_and_material_cues": "Materials, colour, texture, facade grammar, openings, roof and detail must be confirmed or traced to user references and project context.",
+      "design_translation_guidance": "Create an explicit feature map: preserve, reinterpret, avoid, and unresolved. Link each design decision to a named reference or user instruction. Keep geometry editable and explain deviations.",
+      "contextual_cautions": "This catalogue is intentionally open-ended and non-exhaustive. Absence of a style tag must never block design or force a nearest-style substitution.",
+      "sources": [],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    }
+  ]
+}
