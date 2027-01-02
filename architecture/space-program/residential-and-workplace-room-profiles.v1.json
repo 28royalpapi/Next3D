@@ -3,7 +3,7 @@
   "catalogue_status": "draft_design_guideline_library",
   "area_values_policy": "Indicative Next3D design-starting recommendations only. They are not statutory minimums, not universal code limits, and not a substitute for a client brief or a source-verified jurisdictional rule. Explicit user/project areas always override these recommendations.",
   "numeric_review_status": "not_independently_reviewed",
-  "profile_count": 25,
+  "profile_count": 26,
   "profiles": [
     {
       "profile_id": "master_bedroom",
@@ -1920,6 +1920,97 @@
       "status": "draft_design_guideline",
       "statutory": false,
       "requires_project_confirmation": true
+    },
+    {
+      "profile_id": "fitness_room",
+      "label": "Fitness and exercise room",
+      "aliases": [
+        "gym",
+        "fitness room",
+        "home gym",
+        "exercise room",
+        "workout room"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality",
+        "workplace",
+        "education"
+      ],
+      "zone": "active",
+      "privacy": "medium",
+      "default_target_area_m2": 20,
+      "recommended_area_range_m2": [
+        12,
+        40
+      ],
+      "preferred_aspect_ratio": 1.5,
+      "preferred_clear_dimensions_mm": {
+        "width": 4500,
+        "depth": 3000
+      },
+      "furniture_equipment": [
+        "equipment_layout_for_user_selected_cardio_machines",
+        "free_weight_storage_and_rack_if_programmed",
+        "stretching_or_mat_area",
+        "mirrors_if_requested",
+        "equipment_storage"
+      ],
+      "layout_guidance": [
+        "Confirm equipment types, quantities, manufacturer dimensions and operating clearances before fixing the room layout.",
+        "Provide a continuous circulation route between equipment stations and the room entrance.",
+        "Keep free-weight and impact activities away from quiet bedrooms and noise-sensitive work areas where the building layout permits.",
+        "Coordinate ventilation, cooling, electrical demand, acoustic treatment and cleaning storage with the selected equipment schedule.",
+        "Heavy equipment and impact activities require separate project-specific structural review; this space profile does not assess floor capacity."
+      ],
+      "clearance_targets": [
+        {
+          "item": "equipment_operating_clearance",
+          "preferred_mm": 900
+        },
+        {
+          "item": "primary_circulation_route",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "equipment_service_access",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "must": [],
+        "preferred": [
+          "bathroom",
+          "laundry"
+        ],
+        "separate_from": [
+          "master_bedroom",
+          "bedroom_standard",
+          "child_bedroom",
+          "study"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Provide daylight where practical without creating glare or overheating for the intended equipment and activity.",
+        "ventilation": "Coordinate outdoor air and heat removal with occupancy and equipment loads.",
+        "acoustic": "Consider impact and airborne sound transmission to adjacent quiet spaces."
+      },
+      "service_requirements": [
+        "ventilation_and_heat_removal",
+        "electrical_supply_for_selected_equipment",
+        "equipment_storage",
+        "cleaning_and_maintenance_access"
+      ],
+      "quality_checks": [
+        "Equipment dimensions and clearances are confirmed from the selected manufacturer data.",
+        "A continuous circulation route is available around the equipment layout.",
+        "Noise-sensitive adjoining spaces have been reviewed.",
+        "Ventilation and heat-removal provisions are coordinated.",
+        "Structural capacity for heavy equipment and impact activities is separately reviewed."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true
     }
   ],
   "relationship_roles": {
@@ -1934,5 +2025,64 @@
       ],
       "description": "An ensuite is explicitly associated with one identified bedroom. The referenced space must have a bedroom profile; room existence alone is insufficient."
     }
-  }
+  },
+  "reserve_profiles": [
+    {
+      "profile_id": "vertical_circulation_core",
+      "label": "Vertical circulation core reserve",
+      "aliases": [
+        "stairs_and_lift"
+      ],
+      "reserve_kind": "spatial_zone",
+      "space_type": "vertical_circulation_core",
+      "preferred_aspect_ratio": 1.45,
+      "description": "A conceptual spatial allowance for a coordinated stair/lift core. It is not a substitute for separately modelled stair and lift objects, shafts, landings, clearances or code checks."
+    },
+    {
+      "profile_id": "circulation_zone",
+      "label": "Circulation zone reserve",
+      "aliases": [
+        "circulation"
+      ],
+      "reserve_kind": "spatial_zone",
+      "space_type": "corridor",
+      "preferred_aspect_ratio": 2.4,
+      "description": "A conceptual circulation space allowance that must be replaced by actual corridor, lobby or hall geometry before architectural approval."
+    },
+    {
+      "profile_id": "service_and_shaft_zone",
+      "label": "Service and shaft zone reserve",
+      "aliases": [
+        "services_and_shafts"
+      ],
+      "reserve_kind": "spatial_zone",
+      "space_type": "service",
+      "preferred_aspect_ratio": 1.2,
+      "description": "A conceptual combined service/shaft zone. Individual shafts, equipment rooms and access clearances require separate objects and coordination."
+    }
+  ],
+  "distributed_reserve_categories": [
+    {
+      "category_id": "wall_partition_allowance",
+      "label": "Wall and partition allowance",
+      "aliases": [
+        "walls",
+        "walls_and_partitions"
+      ]
+    },
+    {
+      "category_id": "structural_coordination_allowance",
+      "label": "Structural coordination allowance",
+      "aliases": [
+        "structure"
+      ]
+    },
+    {
+      "category_id": "wall_and_structure_allowance",
+      "label": "Combined wall and structure allowance",
+      "aliases": [
+        "walls_and_structure"
+      ]
+    }
+  ]
 }
