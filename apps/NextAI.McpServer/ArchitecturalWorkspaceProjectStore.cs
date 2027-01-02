@@ -407,20 +407,34 @@ internal static class ArchitecturalWorkspaceProjectStore
                 "building_sections",
                 "3d_model"
             },
-            renderer_contract = "The Next3D internal SVG floor-plan renderer consumes the canonical semantic scene model directly. Retrieve a per-level vector review drawing with nextai.get_architectural_workspace_plan_view; no external CAD/BIM application is required.",
-            rendering_status = "INTERNAL_WPF_PLAN_AND_AXONOMETRIC_PROJECTION_AVAILABLE_ADVANCED_DRAWING_VIEWS_PENDING",
+            renderer_contract = "The Next3D internal SVG floor-plan renderer consumes the canonical semantic scene model directly. Retrieve a per-level vector review drawing with nextai.get_architectural_workspace_plan_view and read-only schedules for rooms, walls, openings, furniture, levels, circulation, components, grids and usage zones with nextai.get_architectural_workspace_schedules; no external CAD/BIM application is required.",
+            rendering_status = "INTERNAL_WPF_PLAN_AND_AXONOMETRIC_PROJECTION_AVAILABLE_SEMANTIC_SCHEDULES_AVAILABLE_ADVANCED_DRAWING_VIEWS_PENDING",
             available_view_types = new[]
             {
                 "multi_level_floor_plan_wpf",
                 "axonometric_model_projection_wpf",
                 "floor_plan_per_level_svg_v1"
             },
+            available_schedule_types = new[]
+            {
+                "level_schedule",
+                "room_schedule",
+                "wall_schedule",
+                "door_window_schedule",
+                "furniture_fixture_schedule",
+                "vertical_circulation_schedule",
+                "floor_ceiling_component_schedule",
+                "roof_schedule",
+                "facade_schedule",
+                "grid_schedule",
+                "usage_zone_schedule"
+            },
             not_yet_rendered_view_types = new[]
             {
                 "orthographic_front_elevation", "orthographic_rear_elevation",
                 "orthographic_left_elevation", "orthographic_right_elevation",
                 "building_sections", "reflected_ceiling_plan", "roof_plan",
-                "dimensioned_construction_sheets", "automated_room_door_window_schedules",
+                "dimensioned_construction_sheets",
                 "true_solid_model_editing"
             },
             native_application_commands_used = false
