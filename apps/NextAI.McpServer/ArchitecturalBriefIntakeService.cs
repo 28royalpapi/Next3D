@@ -129,6 +129,65 @@ internal static class ArchitecturalBriefIntakeService
                         new[] { "Confirm " + string.Join("; ", missingVenueFacts) + ". Also state tier count, row depth, seat pitch, aisle strategy, vomitory positions and concourse requirements, or explicitly mark any item not yet decided." },
                         true, false);
                 }
+
+                bool continuousOval = standConfiguration.Contains("oval", StringComparison.OrdinalIgnoreCase) ||
+                    standConfiguration.Contains("elliptical", StringComparison.OrdinalIgnoreCase) ||
+                    standConfiguration.Contains("continuous", StringComparison.OrdinalIgnoreCase);
+                if (continuousOval)
+                {
+                    var missingOvalFacts = new List<string>();
+                    if (!IsFiniteNumber(Property(venue, "bowl_orientation_degrees")))
+                        missingOvalFacts.Add("bowl orientation relative to the site coordinate frame");
+                    if (!IsPositiveNumber(Property(venue, "inner_semimajor_axis_mm")) ||
+                        !IsPositiveNumber(Property(venue, "inner_semiminor_axis_mm")))
+                        missingOvalFacts.Add("both inner elliptical bowl semi-axes, with semi-major axis not smaller than semi-minor axis");
+                    if (!IsPositiveNumber(Property(venue, "concourse_depth_mm")))
+                        missingOvalFacts.Add("back-of-bowl concourse depth");
+                    if (!IsPositiveNumber(Property(venue, "curve_tolerance_mm")))
+                        missingOvalFacts.Add("the curve-sampling tolerance for the site-envelope check");
+
+                    JsonElement ovalTiers = Array(venue, "tiers");
+                    if (ovalTiers.ValueKind != JsonValueKind.Array || ovalTiers.GetArrayLength() == 0)
+                    {
+                        missingOvalFacts.Add("at least one explicitly defined seating tier");
+                    }
+                    else
+                    {
+                        int tierIndex = 0;
+                        foreach (JsonElement tier in ovalTiers.EnumerateArray())
+                        {
+                            tierIndex++;
+                            string tierId = Text(tier, "tier_id");
+                            string label = string.IsNullOrWhiteSpace(tierId) ? "tier " + tierIndex : tierId;
+                            if (string.IsNullOrWhiteSpace(tierId)) missingOvalFacts.Add(label + " stable tier ID");
+                            if (!IsPositiveNumber(Property(tier, "row_count")))
+                                missingOvalFacts.Add(label + " row count");
+                            if (!IsPositiveNumber(Property(tier, "front_offset_mm")))
+                                missingOvalFacts.Add(label + " front offset");
+                            if (!IsPositiveNumber(Property(tier, "row_depth_mm")))
+                                missingOvalFacts.Add(label + " row depth");
+                            if (!IsPositiveNumber(Property(tier, "riser_height_mm")))
+                                missingOvalFacts.Add(label + " riser height");
+                            if (!IsPositiveNumber(Property(tier, "seat_pitch_mm")))
+                                missingOvalFacts.Add(label + " seat pitch");
+                            JsonElement aisleCount = Property(tier, "aisle_count");
+                            if (aisleCount.ValueKind == JsonValueKind.Number &&
+                                aisleCount.TryGetInt32(out int aisles) && aisles > 0 &&
+                                !IsPositiveNumber(Property(tier, "aisle_width_mm")))
+                                missingOvalFacts.Add(label + " aisle width for the stated aisle count");
+                        }
+                    }
+
+                    if (missingOvalFacts.Count > 0)
+                    {
+                        Add(questions, "STADIUM_OVAL_BOWL_GEOMETRY_AND_SEATING_BRIEF", "specialist_venue_definition", "blocking",
+                            "Please complete the continuous oval-bowl geometry and seating-tier brief before NextAI generates the stadium.",
+                            "A concentric oval bowl needs explicit inner ellipse axes, orientation, tier/row dimensions, aisles and concourse depth. NextAI must not choose these dimensions, silently replace an oval with four straight stands, or imply that a capacity estimate proves sightline, access or code compliance.",
+                            new[] { "venue.bowl_orientation_degrees", "venue.inner_semimajor_axis_mm", "venue.inner_semiminor_axis_mm", "venue.tiers", "venue.concourse_depth_mm", "venue.curve_tolerance_mm" },
+                            new[] { "Confirm " + string.Join("; ", missingOvalFacts) + ". For each tier provide row count, front offset, row depth, riser, seat pitch and any aisle count/width. Mark any unresolved item explicitly rather than guessing." },
+                            true, false);
+                    }
+                }
             }
         }
 
