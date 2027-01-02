@@ -82,7 +82,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("tests/fixtures/architectural-building-model-v2-nurbs-smoke.json", workflow)
         self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
         self.assertIn("NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 83", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 85", workflow)
         planner = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalOrthogonalPolygonPlanner.cs").read_text(encoding="utf-8")
         self.assertIn("sharedBoundaryGraphConnected", planner)
         self.assertIn("walkable_access_status", planner)
@@ -451,7 +451,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("NEXT3D_CONCAVE_ORTHOGONAL_FLOORPLATE_ROOM_PLAN=PASS", workflow)
         self.assertIn("NEXT3D_INTERNAL_FLOORPLATE_VOID_EXCLUSION=PASS", workflow)
         self.assertIn("NEXT3D_SLOPED_FLOORPLATE_FAIL_CLOSED=PASS", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 83", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 85", workflow)
 
     def test_workspace_schedules_are_derived_from_saved_geometry_validated_revision(self):
         service_path = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceScheduleService.cs"
@@ -481,7 +481,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "nextai-native-connector-contract.yml").read_text(encoding="utf-8")
         self.assertIn('id = 105; method = "tools/call"', workflow)
         self.assertIn("NEXT3D_ARCHITECTURAL_WORKSPACE_SCHEDULES_FROM_CANONICAL_MODEL=PASS", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 83", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 85", workflow)
 
     def test_architectural_code_basis_requires_exact_edition_and_amendment_disposition(self):
         schema_path = ROOT / "adapters" / "universal-host" / "architectural-building-model.v2.schema.json"
