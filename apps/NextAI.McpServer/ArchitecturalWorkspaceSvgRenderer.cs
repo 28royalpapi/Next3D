@@ -16,7 +16,12 @@ internal static class ArchitecturalWorkspaceSvgRenderer
 {
     private const int MaximumSvgCharacters = 8 * 1024 * 1024;
 
-    private readonly record struct Point(double X, double Y);
+    private readonly record struct Point(double X, double Y)
+    {
+        public static Point operator +(Point a, Point b) => new(a.X + b.X, a.Y + b.Y);
+        public static Point operator -(Point a, Point b) => new(a.X - b.X, a.Y - b.Y);
+        public static Point operator *(Point a, double scale) => new(a.X * scale, a.Y * scale);
+    }
     private sealed record Polygon(Point[] Outer, List<Point[]> Holes);
     private sealed record Bounds(double MinX, double MinY, double MaxX, double MaxY)
     {
@@ -270,7 +275,7 @@ internal static class ArchitecturalWorkspaceSvgRenderer
         // Explicit view metadata prevents this 2D drawing from being mistaken
         // for a full BIM viewport or construction-documentation approval.
         svg.Append("<text x=\"").Append(F(viewBounds.MinX + margin * 0.2)).Append("\" y=\"")
-            .Append(F(-viewBounds.MinY + margin * 0.2)).Append("\" font-family=\"Arial, sans-serif\" ")
+            .Append(F(-viewBounds.MaxY + margin * 0.8)).Append("\" font-family=\"Arial, sans-serif\" ")
             .Append("font-size=\"").Append(F(fontSize * 0.5)).Append("\" fill=\"#64748b\">")
             .Append(Xml(Text(building, "name"))).Append(" · ").Append(Xml(Text(level, "name")))
             .Append(" · REVIEW PLAN · NOT FOR CONSTRUCTION</text>");
