@@ -626,6 +626,26 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn('gateStatuses["space_usage_zone_alignment"]', review)
         self.assertIn("rooms_with_profile_use_conflict", review)
 
+    def test_room_component_overlap_and_profile_clearance_checks_are_non_statutory(self):
+        validator = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalBuildingModelV2Validator.cs").read_text(encoding="utf-8")
+        self.assertIn("Overlaps(existing.Geometry, geometry, context.Tolerance)", validator)
+        self.assertIn("Furniture/fixture footprints", validator)
+        self.assertIn("MinimumBoundaryDistance(component.Geometry, target.Geometry", validator)
+        self.assertIn('GetString(rule, "guidance_status") == "draft_non_statutory"', validator)
+        self.assertIn("This is a design-review warning, not a code failure.", validator)
+
+        catalogue = json.loads(
+            (ROOT / "architecture" / "components" / "architectural-component-profiles.v1.json")
+            .read_text(encoding="utf-8")
+        )
+        coffee_table = next(profile for profile in catalogue["profiles"] if profile["profile_id"] == "coffee_table")
+        clearance = next(rule for rule in coffee_table["clearance_rules"]
+                         if rule["rule_id"] == "coffee_table_to_sofa_clearance")
+        self.assertEqual(clearance["relation"], "minimum_edge_to_edge")
+        self.assertEqual(clearance["target_component_profile_ids"], ["sofa_three_seater", "sofa_two_seater"])
+        self.assertEqual(clearance["minimum_clearance_mm"], 450)
+        self.assertEqual(clearance["guidance_status"], "draft_non_statutory")
+
     def test_connected_host_dispatchers_define_the_current_source_inventory(self):
         autocad = registered_ids(AUTOCAD, r'DescribeTool\("([^"]+)"')
         revit = registered_ids(REVIT, r'DescribeTool\("([^"]+)"')
