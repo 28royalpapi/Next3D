@@ -8,6 +8,10 @@ on:
     paths:
       - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
       - "apps/NextAI.McpServer/StadiumOvalBowlPlanner.cs"
+      - "apps/NextAI.McpServer/ArchitecturalDesignQualityRubric.cs"
+      - "architecture/design-quality/assessment-rubric.v1.json"
+      - "schemas/nextai-architectural-design-quality-rubric.v1.schema.json"
+      - "tests/nextai/test_architectural_design_quality_rubric.py"
       - "apps/NextAI.McpServer/StadiumOvalBowlModelCompiler.cs"
       - "apps/NextAI.McpServer/ArchitecturalBuildingModelV2Validator.cs"
       - "apps/NextAI.McpServer/ArchitecturalDesignLanguageCatalog.cs"
@@ -35,6 +39,10 @@ on:
     paths:
       - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
       - "apps/NextAI.McpServer/StadiumOvalBowlPlanner.cs"
+      - "apps/NextAI.McpServer/ArchitecturalDesignQualityRubric.cs"
+      - "architecture/design-quality/assessment-rubric.v1.json"
+      - "schemas/nextai-architectural-design-quality-rubric.v1.schema.json"
+      - "tests/nextai/test_architectural_design_quality_rubric.py"
       - "apps/NextAI.McpServer/StadiumOvalBowlModelCompiler.cs"
       - "apps/NextAI.McpServer/ArchitecturalDesignLanguageCatalog.cs"
       - "architecture/components/architectural-component-profiles.v1.json"
@@ -77,6 +85,7 @@ jobs:
         run: |
           python -m unittest discover -s tests/nextai -p 'test_stadium_architecture_contract.py' -v
           python -m unittest discover -s tests/nextai -p 'test_stadium_oval_bowl_contract.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_architectural_design_quality_rubric.py' -v
           python -m unittest discover -s tests/nextai -p 'test_stadium_oval_bowl_model_compiler.py' -v
           python -m unittest discover -s tests/nextai -p 'test_architectural_component_profiles.py' -v
           python -m unittest discover -s tests/nextai -p 'test_architectural_design_language_catalogue.py' -v
@@ -84,6 +93,8 @@ jobs:
           python -m json.tool schemas/nextai-stadium-architecture-request.v1.schema.json > $null
           python -m json.tool schemas/nextai-stadium-oval-bowl-request.v1.schema.json > $null
           python -m json.tool adapters/universal-host/architectural-building-model.v2.schema.json > $null
+          python -m json.tool architecture/design-quality/assessment-rubric.v1.json > $null
+          python -m json.tool schemas/nextai-architectural-design-quality-rubric.v1.schema.json > $null
           python -m json.tool architecture/components/architectural-component-profiles.v1.json > $null
           python -m json.tool schemas/nextai-architectural-design-language-catalogue.v1.schema.json > $null
           python -m json.tool architecture/design-languages/catalogue.v1.json > $null
@@ -135,16 +146,18 @@ jobs:
             (@{ jsonrpc = "2.0"; id = 7; method = "tools/call"; params = @{ name = "nextai.get_sports_venue_space_programme"; arguments = @{} } } | ConvertTo-Json -Depth 20 -Compress),
             (@{ jsonrpc = "2.0"; id = 8; method = "tools/call"; params = @{ name = "nextai.get_sports_venue_space_profile"; arguments = @{ profile_id = "spectator_vomitory" } } } | ConvertTo-Json -Depth 20 -Compress),
             (@{ jsonrpc = "2.0"; id = 9; method = "tools/call"; params = @{ name = "nextai.get_architectural_design_language_catalogue"; arguments = @{} } } | ConvertTo-Json -Depth 20 -Compress),
-            (@{ jsonrpc = "2.0"; id = 10; method = "tools/call"; params = @{ name = "nextai.get_architectural_design_language_profile"; arguments = @{ design_language_id = "hausa_compound_tradition" } } } | ConvertTo-Json -Depth 20 -Compress)
+            (@{ jsonrpc = "2.0"; id = 10; method = "tools/call"; params = @{ name = "nextai.get_architectural_design_language_profile"; arguments = @{ design_language_id = "hausa_compound_tradition" } } } | ConvertTo-Json -Depth 20 -Compress),
+            (@{ jsonrpc = "2.0"; id = 11; method = "tools/call"; params = @{ name = "nextai.get_architectural_design_quality_rubric"; arguments = @{} } } | ConvertTo-Json -Depth 20 -Compress)
           )
           $raw = @($messages | dotnet $server)
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP runtime exited with code $LASTEXITCODE." }
           $responses = @($raw | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 10 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or
+          if ($responses.Count -ne 11 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or
               $responses[2].id -ne 3 -or $responses[3].id -ne 4 -or
               $responses[4].id -ne 5 -or $responses[5].id -ne 6 -or
               $responses[6].id -ne 7 -or $responses[7].id -ne 8 -or
-              $responses[8].id -ne 9 -or $responses[9].id -ne 10) {
+              $responses[8].id -ne 9 -or $responses[9].id -ne 10 -or
+              $responses[10].id -ne 11) {
             throw "NextAI stadium MCP smoke did not return all expected JSON-RPC responses."
           }
           $tool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.plan_stadium_architecture" })
@@ -243,7 +256,20 @@ jobs:
             throw ("Unsupported stadium bowl form was not rejected: " + ($unsupported | ConvertTo-Json -Depth 25 -Compress))
           }
           Write-Host "NEXTAI_STADIUM_MCP_TOOL_DISCOVERY=PASS"
-          Write-Host "NEXTAI_ARCHITECTURAL_DESIGN_LANGUAGE_12_PROFILE_CATALOGUE=PASS"
+          $qualityTool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.get_architectural_design_quality_rubric" })
+          $quality = $responses[10].result.structuredContent
+          if ($qualityTool.Count -ne 1 -or
+              $responses[10].result.isError -eq $true -or
+              $quality.check_count -ne 26 -or
+              $quality.rubric.checks.Count -ne 26 -or
+              $quality.rubric.catalogue_status -ne "design_review_guidance_not_a_code_or_approval_standard" -or
+              $quality.assessment_statuses.Count -ne 4 -or
+              $quality.decision_policy -notmatch "Do not calculate a compensating weighted score") {
+            throw ("The architectural quality review rubric failed its local MCP runtime contract: " + ($quality | ConvertTo-Json -Depth 30 -Compress))
+          }
+          Write-Host "NEXTAI_ARCHITECTURAL_DESIGN_QUALITY_26_CHECK_RUBRIC=PASS"
+
+          Write-Host "NEXTAI_ARCHITECTURAL_DESIGN_LANGUAGE_20_PROFILE_CATALOGUE=PASS"
           Write-Host "NEXTAI_ARCHITECTURAL_DESIGN_LANGUAGE_PROFILE_RETRIEVAL=PASS"
           Write-Host "NEXTAI_SPORTS_VENUE_28_PROFILE_PROGRAMME=PASS"
           Write-Host "NEXTAI_SPORTS_VENUE_PROFILE_LOOKUP=PASS"
