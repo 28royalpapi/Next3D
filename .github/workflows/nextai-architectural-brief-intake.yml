@@ -58,15 +58,17 @@ jobs:
               north_reference = "north points to the top edge of the supplied site survey"
             }
             levels = @(
-              @{ id = "ground"; name = "Ground Floor"; elevation_mm = 0; floor_to_floor_height_mm = 3200 }
-              @{ id = "first"; name = "First Floor"; elevation_mm = 3200; floor_to_floor_height_mm = 3000 }
+              @{ id = "ground"; name = "Ground Floor"; elevation_mm = 0; floor_to_floor_height_mm = 3200; circulation_origin_space_id = "foyer" }
+              @{ id = "first"; name = "First Floor"; elevation_mm = 3200; floor_to_floor_height_mm = 3000; circulation_origin_space_id = "upper-arrival" }
             )
             rooms = @(
+              @{ id = "foyer"; name = "Entrance Foyer"; profile_id = "foyer"; target_area_m2 = 10; level_id = "ground" }
               @{ id = "living"; name = "Living Room"; profile_id = "living_room"; target_area_m2 = 32; level_id = "ground" }
               @{ id = "kitchen"; name = "Kitchen"; profile_id = "kitchen"; target_area_m2 = 18; level_id = "ground" }
+              @{ id = "upper-arrival"; name = "Upper stair arrival lobby"; profile_id = "stairwell"; target_area_m2 = 10; level_id = "first" }
               @{ id = "master"; name = "Master Bedroom"; profile_id = "master_bedroom"; target_area_m2 = 24; level_id = "first" }
             )
-            entry = @{ level_id = "ground"; side = "south"; approach = "Pedestrian and vehicle access from the south boundary" }
+            entry = @{ level_id = "ground"; side = "south"; space_id = "foyer"; approach = "Pedestrian and vehicle access from the south boundary" }
             design_preferences = @{
               architectural_character = "Contemporary, warm, climate-responsive residential architecture"
               form_preferences = @("courtyard", "polygonal wings", "curved or freeform geometry where the site supports it")
@@ -115,7 +117,7 @@ jobs:
               $concept.code_aware_review_status -ne "BLOCKED_PENDING_REGULATORY_BASIS" -or
               $concept.can_begin_code_aware_review -ne $false -or
               $concept.resolved_facts.level_count -ne 2 -or
-              $concept.resolved_facts.room_count -ne 3) {
+              $concept.resolved_facts.room_count -ne 5) {
             throw ("Concept-ready brief was incorrectly blocked or regulatory review was over-authorised: " + ($concept | ConvertTo-Json -Depth 40 -Compress))
           }
           Write-Host "NEXT3D_CONCEPT_READINESS_SEPARATE_FROM_CODE_APPROVAL=PASS"
