@@ -342,7 +342,7 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
                 target_room_area_m2 = Round(totalRoomArea),
                 placed_room_area_m2 = Round(placedArea),
                 unallocated_usable_area_m2 = Round(usableArea - placedArea),
-                room_area_fraction = Round(placedArea / usableArea)
+                room_area_fraction = Math.Round(placedArea / usableArea, 6, MidpointRounding.AwayFromZero)
             },
             placements,
             placed_room_count = placements.Length,
