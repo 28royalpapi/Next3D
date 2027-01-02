@@ -7,7 +7,12 @@ on:
       - nextai-native-connectors-20261228
     paths:
       - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
+      - "apps/NextAI.McpServer/SportsVenueSpaceProgramCatalog.cs"
+      - "apps/NextAI.McpServer/NextAI.McpServer.csproj"
       - "apps/NextAI.McpServer/Program.cs"
+      - "architecture/sports-venues/space-programme.v1.json"
+      - "schemas/nextai-sports-venue-space-programme.v1.schema.json"
+      - "tests/nextai/test_sports_venue_space_programme.py"
       - "schemas/nextai-stadium-architecture-request.v1.schema.json"
       - "tests/nextai/test_stadium_architecture_contract.py"
       - "tests/nextai/fixtures/stadium_architecture_four_stand_request.v1.json"
@@ -39,7 +44,10 @@ jobs:
       - name: Test the typed stadium architecture request and capacity arithmetic
         run: |
           python -m unittest discover -s tests/nextai -p 'test_stadium_architecture_contract.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_sports_venue_space_programme.py' -v
           python -m json.tool schemas/nextai-stadium-architecture-request.v1.schema.json > $null
+          python -m json.tool schemas/nextai-sports-venue-space-programme.v1.schema.json > $null
+          python -m json.tool architecture/sports-venues/space-programme.v1.json > $null
           python -m json.tool tests/nextai/fixtures/stadium_architecture_four_stand_request.v1.json > $null
       - name: Build local NextAI MCP architecture engine
         run: dotnet build apps/NextAI.McpServer/NextAI.McpServer.csproj -c Release
@@ -81,18 +89,42 @@ jobs:
             (@{
               jsonrpc = "2.0"; id = 6; method = "tools/call"
               params = @{ name = "nextai.plan_stadium_architecture"; arguments = @{ request_json = $unsupportedJson } }
-            } | ConvertTo-Json -Depth 20 -Compress)
+            } | ConvertTo-Json -Depth 20 -Compress),
+            (@{ jsonrpc = "2.0"; id = 7; method = "tools/call"; params = @{ name = "nextai.get_sports_venue_space_programme"; arguments = @{} } } | ConvertTo-Json -Depth 20 -Compress),
+            (@{ jsonrpc = "2.0"; id = 8; method = "tools/call"; params = @{ name = "nextai.get_sports_venue_space_profile"; arguments = @{ profile_id = "spectator_vomitory" } } } | ConvertTo-Json -Depth 20 -Compress)
           )
           $raw = @($messages | dotnet $server)
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP runtime exited with code $LASTEXITCODE." }
           $responses = @($raw | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 6 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or
+          if ($responses.Count -ne 8 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or
               $responses[2].id -ne 3 -or $responses[3].id -ne 4 -or
-              $responses[4].id -ne 5 -or $responses[5].id -ne 6) {
+              $responses[4].id -ne 5 -or $responses[5].id -ne 6 -or
+              $responses[6].id -ne 7 -or $responses[7].id -ne 8) {
             throw "NextAI stadium MCP smoke did not return all expected JSON-RPC responses."
           }
           $tool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.plan_stadium_architecture" })
           if ($tool.Count -ne 1) { throw "The stadium architecture planner is not registered in local MCP tool discovery." }
+          $programmeTool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.get_sports_venue_space_programme" })
+          $profileTool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.get_sports_venue_space_profile" })
+          if ($programmeTool.Count -ne 1 -or $profileTool.Count -ne 1) {
+            throw "The sports venue space programme tools are not registered in local MCP tool discovery."
+          }
+          $programme = $responses[6].result.structuredContent
+          if ($responses[6].result.isError -eq $true -or
+              $programme.profile_count -ne 28 -or
+              $programme.catalogue_status -ne "partial_specialist_design_guideline_library" -or
+              $programme.catalogue.profiles.Count -ne 28 -or
+              $programme.catalogue.numeric_values_policy -notmatch "no room-area minima") {
+            throw ("The sports venue functional programme failed its runtime contract: " + ($programme | ConvertTo-Json -Depth 25 -Compress))
+          }
+          $profile = $responses[7].result.structuredContent
+          if ($responses[7].result.isError -eq $true -or
+              $profile.status -ne "PROFILE_FOUND" -or
+              $profile.profile.profile_id -ne "spectator_vomitory" -or
+              $profile.profile.statutory -ne $false -or
+              $profile.profile.access_class -ne "controlled_public") {
+            throw ("The spectator vomitory profile failed its runtime contract: " + ($profile | ConvertTo-Json -Depth 25 -Compress))
+          }
           $result = $responses[2].result.structuredContent
           if ($responses[2].result.isError -eq $true) {
             throw ("Stadium architecture planner returned an MCP error: " + ($result | ConvertTo-Json -Depth 30 -Compress))
@@ -144,6 +176,8 @@ jobs:
             throw ("Unsupported stadium bowl form was not rejected: " + ($unsupported | ConvertTo-Json -Depth 25 -Compress))
           }
           Write-Host "NEXTAI_STADIUM_MCP_TOOL_DISCOVERY=PASS"
+          Write-Host "NEXTAI_SPORTS_VENUE_28_PROFILE_PROGRAMME=PASS"
+          Write-Host "NEXTAI_SPORTS_VENUE_PROFILE_LOOKUP=PASS"
           Write-Host "NEXTAI_STADIUM_SEATING_ROW_GEOMETRY=PASS"
           Write-Host "NEXTAI_STADIUM_PARAMETRIC_SEAT_ARRAYS=PASS"
           Write-Host "NEXTAI_STADIUM_CAPACITY_ARITHMETIC=PASS"
