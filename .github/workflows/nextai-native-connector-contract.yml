@@ -879,6 +879,22 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $v2ValidationCall
 
+          # A code amendment declared as listed must include the exact amendment
+          # identifiers. The semantic validator must reject this incomplete basis.
+          $v2InvalidAmendmentModel = $v2SmokeModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $v2InvalidAmendmentModel.project.code_edition = "Smoke-test edition"
+          $v2InvalidAmendmentModel.project.code_amendments_status = "listed"
+          $v2InvalidAmendmentModel.project.Remove("code_amendment_ids")
+          $v2InvalidAmendmentJson = ConvertTo-Json -InputObject $v2InvalidAmendmentModel -Depth 80 -Compress
+          $v2InvalidAmendmentCall = @{
+            jsonrpc = "2.0"; id = 93; method = "tools/call"
+            params = @{
+              name = "nextai.validate_architectural_building_model_v2"
+              arguments = @{ building_model_json = $v2InvalidAmendmentJson }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2InvalidAmendmentCall
+
           # Move the coffee-table footprint inward by 50 mm to create a
           # deliberate 400 mm sofa-edge clearance. The profile rule requires
           # 450 mm as draft design guidance and must produce a review warning.
@@ -1266,7 +1282,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 69) { throw "MCP stdio returned $($responses.Count) responses; expected 69 (notification has no response)." }
+          if ($responses.Count -ne 70) { throw "MCP stdio returned $($responses.Count) responses; expected 70 (notification has no response)." }
           $qualityReviewResponse = $responses | Where-Object { $_.id -eq 92 } | Select-Object -First 1
           $qualityReview = $qualityReviewResponse.result.structuredContent
           $qualityBasisGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "project_code_basis" })
@@ -1383,6 +1399,14 @@ jobs:
             throw ("The v2 MCP validation result did not preserve geometry, area or unresolved-code/no-mutation gates: " +
               ($v2Validation | ConvertTo-Json -Depth 50 -Compress))
           }
+          $invalidAmendmentResponse = $responses | Where-Object { $_.id -eq 93 } | Select-Object -First 1
+          if ($null -eq $invalidAmendmentResponse -or
+              $invalidAmendmentResponse.result.isError -ne $true -or
+              $invalidAmendmentResponse.result.content[0].text -notlike "*requires one or more exact code_amendment_ids*") {
+            throw ("A listed but unidentified jurisdictional code amendment was not rejected: " +
+              ($invalidAmendmentResponse | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_CODE_AMENDMENT_IDENTIFIER_REQUIRED=PASS"
           $clearanceResponse = $responses | Where-Object { $_.id -eq 57 } | Select-Object -First 1
           $clearanceValidation = $clearanceResponse.result.structuredContent
           $clearanceWarnings = @($clearanceValidation.warnings | Where-Object { $_ -like "*coffee_table_to_sofa_clearance*" })
