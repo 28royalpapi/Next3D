@@ -464,7 +464,66 @@
               "dimension_status": "confirmed",
               "component_profile_id": "main_entrance_single_door",
               "clear_opening_width_mm": 900,
-              "opening_state": "normally_closed"
+              "opening_state": "normally_closed",
+              "swing_space_id": "space-living",
+              "swing_geometry_status": "proposed",
+              "swing_clearance_geometry": {
+                "kind": "polygon",
+                "components": [
+                  {
+                    "outer_ring": {
+                      "kind": "linear",
+                      "points": [
+                        [
+                          1000,
+                          0
+                        ],
+                        [
+                          2000,
+                          0
+                        ],
+                        [
+                          1985,
+                          174
+                        ],
+                        [
+                          1939,
+                          342
+                        ],
+                        [
+                          1870,
+                          500
+                        ],
+                        [
+                          1732,
+                          707
+                        ],
+                        [
+                          1500,
+                          866
+                        ],
+                        [
+                          1342,
+                          940
+                        ],
+                        [
+                          1174,
+                          985
+                        ],
+                        [
+                          1000,
+                          1000
+                        ],
+                        [
+                          1000,
+                          0
+                        ]
+                      ]
+                    },
+                    "holes": []
+                  }
+                ]
+              }
             }
           ],
           "voids": [],
