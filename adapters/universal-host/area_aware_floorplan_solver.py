@@ -6,7 +6,8 @@ from spatial reserve zones, checks shared-wall access and returns exact coordina
 
 It is a concept-layout generator, not a code-compliance checker or construction-ready
 architectural design engine. Openings, wall build-ups, structure, daylight, fire/life
-safety, accessibility and MEP routing still require host-native coordination/review.
+safety, accessibility and MEP routing still require internal Next3D review and
+separate source-verified specialist checks.
 """
 from __future__ import annotations
 
@@ -589,7 +590,6 @@ def _ensuite_internal_door_openings(
     items: list[dict[str, Any]],
     placements: Mapping[str, Rect],
     existing_openings: list[Mapping[str, Any]],
-    minimum_shared_wall_mm: float,
     ensuite_door_width_mm: float,
     wall_height_mm: float,
 ) -> list[dict[str, Any]]:
@@ -608,8 +608,6 @@ def _ensuite_internal_door_openings(
     door_width = _number(
         ensuite_door_width_mm, "ensuite_door_width_mm", minimum=1.0
     )
-    if door_width > minimum_shared_wall_mm + EPSILON_MM:
-        minimum_shared_wall_mm = door_width
     if door_width > 4_000.0:
         raise FloorplanSolveError("The requested ensuite access width exceeds the supported door width.")
 
@@ -1366,7 +1364,6 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
         items,
         placements,
         list(spec.get("openings") or []),
-        access_width,
         _number(spec.get("ensuite_door_width_mm", access_policy["default_ensuite_door_width_mm"]),
                 "ensuite_door_width_mm", minimum=1.0),
         _number(spec.get("wall_height_mm", 3000), "wall_height_mm", minimum=2000),
@@ -1503,17 +1500,17 @@ def solve_floorplan(spec: Mapping[str, Any]) -> dict[str, Any]:
             "all_placed_spaces_reachable_through_shared_walls": bool(all_reachable),
             "reachable_space_ids": reachable, "unreachable_space_ids": unreachable,
             "minimum_shared_wall_for_access_mm": access_width,
-        "minimum_shared_wall_for_access_source": access_width_source,
-        "access_policy_status": access_policy.get("value_status"),
-        "access_policy_statutory": access_policy.get("statutory"),
-        "ensuite_door_width_mm": _number(
-            spec.get("ensuite_door_width_mm", access_policy["default_ensuite_door_width_mm"]),
-            "ensuite_door_width_mm", minimum=1.0
-        ),
-        "ensuite_door_width_source": (
-            "user_or_project_supplied" if "ensuite_door_width_mm" in spec
-            else "next3d_legacy_draft_solver_policy_unconfirmed"
-        ),
+            "minimum_shared_wall_for_access_source": access_width_source,
+            "access_policy_status": access_policy.get("value_status"),
+            "access_policy_statutory": access_policy.get("statutory"),
+            "ensuite_door_width_mm": _number(
+                spec.get("ensuite_door_width_mm", access_policy["default_ensuite_door_width_mm"]),
+                "ensuite_door_width_mm", minimum=1.0
+            ),
+            "ensuite_door_width_source": (
+                "user_or_project_supplied" if "ensuite_door_width_mm" in spec
+                else "next3d_legacy_draft_solver_policy_unconfirmed"
+            ),
         },
         "unmet_required_adjacencies": missing_required,
         "automatic_room_resizing": False,
