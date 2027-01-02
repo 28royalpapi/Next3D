@@ -75,6 +75,7 @@ internal static class ArchitecturalWorkspaceSvgRenderer
         // Room surfaces and labels are measured from the same adaptive curves
         // used by the canonical validator; labelled areas are geometry-derived.
         int roomCount = 0;
+        int furnitureFixtureCount = 0;
         JsonElement spaces = level.GetProperty("spaces");
         foreach (JsonElement space in spaces.EnumerateArray())
         {
@@ -97,6 +98,29 @@ internal static class ArchitecturalWorkspaceSvgRenderer
                 .Append(F(-centroid.Y - fontSize * 1.15)).Append(") scale(1,-1)\" text-anchor=\"middle\" ")
                 .Append("font-family=\"Arial, sans-serif\" font-size=\"").Append(F(fontSize * 0.72))
                 .Append("\" fill=\"#475569\">").Append(F(area)).Append(" m² geom.</text>");
+            if (space.TryGetProperty("furniture_and_fixtures", out JsonElement furniture) &&
+                furniture.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement component in furniture.EnumerateArray())
+                {
+                    string componentId = Text(component, "id");
+                    string componentType = Text(component, "component_type");
+                    string profileId = Text(component, "component_profile_id");
+                    List<Polygon> componentGeometry = ReadPolygons(
+                        component.GetProperty("geometry"), tolerance,
+                        "space_component[" + componentId + "]");
+                    svg.Append("<g id=\"space-component-").Append(XmlId(componentId))
+                        .Append("\" data-object-id=\"").Append(Xml(componentId))
+                        .Append("\" data-object-type=\"space_component\" data-component-type=\"")
+                        .Append(Xml(componentType)).Append("\" data-component-profile-id=\"")
+                        .Append(Xml(profileId)).Append("\" data-space-id=\"").Append(Xml(id)).Append("\">");
+                    AppendPolygon(svg, componentGeometry, ComponentFill(componentType), "#475569",
+                        Math.Max(12, fontSize * 0.045));
+                    svg.Append("<title>").Append(Xml(profileId)).Append(" · ")
+                        .Append(Xml(componentId)).Append(" · ").Append(Xml(name)).Append("</title></g>");
+                    furnitureFixtureCount++;
+                }
+            }
             svg.Append("</g>");
             roomCount++;
         }
@@ -302,6 +326,7 @@ internal static class ArchitecturalWorkspaceSvgRenderer
             object_counts = new
             {
                 space_count = roomCount,
+                furniture_fixture_count = furnitureFixtureCount,
                 wall_count = wallCount,
                 opening_count = openingCount,
                 void_count = voidCount,
@@ -313,6 +338,7 @@ internal static class ArchitecturalWorkspaceSvgRenderer
                 curved_boundaries = "sampled using the same tolerance-based curve evaluator as v2 validation",
                 wall_representation = "thick centreline strokes; exact wall-solid offsets, junction unions and construction layers are not rendered",
                 openings = "host-wall station intervals with schematic door swing and window symbols",
+                room_furniture_and_fixtures = "explicit profile-bound component footprints rendered inside their validated parent spaces; not 3D equipment symbols or fabrication detail",
                 floor_area_labels = "geometry-derived polygon area after holes; not a statutory or measured room schedule"
             },
             not_yet_rendered = new[]
@@ -321,7 +347,7 @@ internal static class ArchitecturalWorkspaceSvgRenderer
                 "3D orbit/perspective model view",
                 "elevations and building sections",
                 "reflected ceiling and roof plans",
-                "furniture and fixture symbols",
+                "detailed 3D furniture and fixture symbols, equipment clearances and fabrication details",
                 "stair flight and landing graphics",
                 "radial/freeform grid graphics",
                 "exact wall offsets, wall junction unions and fabrication details",
@@ -501,6 +527,15 @@ internal static class ArchitecturalWorkspaceSvgRenderer
             sum += ring[i].X * ring[i + 1].Y - ring[i + 1].X * ring[i].Y;
         return sum / 2.0;
     }
+
+    private static string ComponentFill(string componentType) => componentType switch
+    {
+        "furniture" => "#e0e7ff",
+        "kitchen_fixture" => "#fef3c7",
+        "sanitary_fixture" => "#cffafe",
+        "laundry_fixture" => "#d1fae5",
+        _ => "#f1f5f9"
+    };
 
     private static string SpaceFill(string type) => type switch
     {
