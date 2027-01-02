@@ -76,6 +76,8 @@ internal static class ArchitecturalWorkspaceProjectStore
                 {
                     history.AddRange(priorHistory.EnumerateArray().Select(item => item.Clone()));
                 }
+            }
+
             if (expectedCurrentRevision.HasValue || expectedCurrentModelSha256 is not null)
             {
                 if (priorDocument is null)
@@ -84,8 +86,11 @@ internal static class ArchitecturalWorkspaceProjectStore
                 if (!expectedCurrentRevision.HasValue || expectedCurrentModelSha256 is null ||
                     previousRevision != expectedCurrentRevision.Value ||
                     !string.Equals(previousHash, expectedCurrentModelSha256, StringComparison.Ordinal))
+                {
+                    priorDocument?.Dispose();
                     throw new InvalidOperationException(
                         "The approved architectural edit is stale: the current workspace revision or model hash changed after preview. Create a new preview before applying.");
+                }
             }
 
             if (string.Equals(previousHash, modelHash, StringComparison.Ordinal))
