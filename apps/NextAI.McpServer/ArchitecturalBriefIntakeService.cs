@@ -84,7 +84,7 @@ internal static class ArchitecturalBriefIntakeService
                     .Where(item => !string.IsNullOrWhiteSpace(item))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToArray()
-                : Array.Empty<string>();
+                : System.Array.Empty<string>();
 
             if (string.IsNullOrWhiteSpace(venueType) || confirmedSports.Length == 0)
             {
