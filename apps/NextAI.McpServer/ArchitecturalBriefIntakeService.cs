@@ -432,7 +432,7 @@ internal static class ArchitecturalBriefIntakeService
         {
             Add(questions, "ARCHITECTURAL_CHARACTER", "design_intent", "optional",
                 "What architectural character, regional tradition, historic period or contemporary design language do you want?",
-                "You may name any style or hybrid, from Gothic or Neoclassical to Hausa or Yoruba compound traditions, Swahili coastal precedents, Old Havana, Modernism or a language of your own. A country is not a style. State the spatial and formal qualities you value; the model must not replace an unlisted language with a generic preset.",
+                "You may name any style or hybrid, from Gothic or Neoclassical to Hausa or Yoruba compound traditions, Swahili coastal precedents, Old Havana, Modernism or a language of your own. You may request regular polygons, radial forms, courtyards, wings, curves, freeform geometry or a combination. A country is not a style. State the spatial and formal qualities you value; the model must not replace an unlisted language with a generic preset.",
                 new[] { "design_preferences.architectural_character", "design_preferences.form_preferences", "design_preferences.design_reference_precedents", "design_preferences.design_fidelity", "design_preferences.regional_cultural_context", "design_preferences.material_craft_preferences" },
                 new[] { "Describe the desired architectural language and form, named precedents or reference images, and the qualities that should be preserved. You may request a faithful interpretation, loose reinterpretation, hybrid or contemporary response; no geometry is generated from this answer alone." },
                 false, false);
@@ -466,7 +466,7 @@ internal static class ArchitecturalBriefIntakeService
         {
             Add(questions, "SITE_ENVIRONMENT", "site_and_context", "important",
                 "Where is the project located, and what site and climate conditions should influence the design?",
-                "Country alone is not a style or a sufficient climate description. Confirm the actual city/region and site data, then assess sun path, prevailing wind, humidity, rainfall, flood exposure, views, noise, neighbours and shading. Do not infer these conditions from a country label.",
+                "Country alone is not a style or a sufficient climate description. Confirm the actual city/region and site data, then assess sun path, prevailing wind, humidity, rainfall, flood exposure, views, noise, neighbours and shading. Do not infer climate or site measurements from a country label.",
                 new[] { "site.location", "site.city", "site.region", "site.country", "environmental_context" },
                 new[] { "Provide the actual city/region/country and known site facts, a survey or explicit 'unknown/not yet surveyed' entries. Climate and environmental measurements must be sourced or marked unresolved." },
                 false, false);
