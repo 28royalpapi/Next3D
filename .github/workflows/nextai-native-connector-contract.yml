@@ -1467,10 +1467,49 @@ jobs:
             params = @{ name = "nextai.solve_orthogonal_polygonal_space_plan"; arguments = @{ request_json = $slopedPolygonRequest } }
           } | ConvertTo-Json -Depth 50 -Compress)
 
+          # A room profile must be checked against its explicit building-use zone.
+          $v2UseMismatchModel = $v2SmokeModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $v2UseMismatchModel.buildings[0].usage_zones = @(@{
+            id = "zone-office"; building_use = "office"; occupancy_class = "office"; occupancy_status = "confirmed"
+          })
+          $v2UseMismatchModel.buildings[0].levels[0].spaces[0].usage_zone_id = "zone-office"
+          $v2UseMismatchJson = ConvertTo-Json -InputObject $v2UseMismatchModel -Depth 80 -Compress
+          $v2UseMismatchCall = @{
+            jsonrpc = "2.0"; id = 102; method = "tools/call"
+            params = @{ name = "nextai.review_architectural_design_quality"; arguments = @{ building_model_json = $v2UseMismatchJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2UseMismatchCall
+
+          # In a mixed-use building, every room must be explicitly assigned to
+          # one precise usage zone; Next3D must not guess from the room name.
+          $v2UnassignedUsageZoneModel = $v2SmokeModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $v2UnassignedUsageZoneModel.buildings[0].usage_zones = @(
+            @{ id = "zone-residential"; building_use = "residential"; occupancy_class = "residential"; occupancy_status = "confirmed" },
+            @{ id = "zone-office"; building_use = "office"; occupancy_class = "office"; occupancy_status = "confirmed" }
+          )
+          $v2UnassignedUsageZoneJson = ConvertTo-Json -InputObject $v2UnassignedUsageZoneModel -Depth 80 -Compress
+          $v2UnassignedUsageZoneCall = @{
+            jsonrpc = "2.0"; id = 103; method = "tools/call"
+            params = @{ name = "nextai.review_architectural_design_quality"; arguments = @{ building_model_json = $v2UnassignedUsageZoneJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2UnassignedUsageZoneCall
+
+          $v2UnknownUsageZoneModel = $v2UseMismatchModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $v2UnknownUsageZoneModel.buildings[0].levels[0].spaces[0].usage_zone_id = "zone-does-not-exist"
+          $v2UnknownUsageZoneJson = ConvertTo-Json -InputObject $v2UnknownUsageZoneModel -Depth 80 -Compress
+          $v2UnknownUsageZoneCall = @{
+            jsonrpc = "2.0"; id = 104; method = "tools/call"
+            params = @{
+              name = "nextai.validate_architectural_building_model_v2"
+              arguments = @{ building_model_json = $v2UnknownUsageZoneJson }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2UnknownUsageZoneCall
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 79) { throw "MCP stdio returned $($responses.Count) responses; expected 79 (notification has no response)." }
+          if ($responses.Count -ne 82) { throw "MCP stdio returned $($responses.Count) responses; expected 82 (notification has no response)." }
           $qualityReviewResponse = $responses | Where-Object { $_.id -eq 92 } | Select-Object -First 1
           $qualityReview = $qualityReviewResponse.result.structuredContent
           $qualityBasisGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "project_code_basis" })
@@ -1506,6 +1545,39 @@ jobs:
               ($qualityReview | ConvertTo-Json -Depth 50 -Compress))
           }
           Write-Host "NEXT3D_ARCHITECTURAL_QUALITY_REVIEW_RUNTIME=PASS"
+
+          $useMismatchResponse = $responses | Where-Object { $_.id -eq 102 } | Select-Object -First 1
+          $useMismatch = $useMismatchResponse.result.structuredContent
+          $useMismatchFindings = @($useMismatch.findings | Where-Object { $_.finding_id -eq "SPACE_PROFILE_NOT_APPLICABLE_TO_BUILDING_USE" })
+          $useMismatchGate = @($useMismatch.gates | Where-Object { $_.gate_id -eq "space_usage_zone_alignment" })
+          if ($null -eq $useMismatchResponse -or $useMismatchResponse.result.isError -eq $true -or
+              $useMismatchFindings.Count -ne 1 -or
+              $useMismatch.summary.rooms_with_profile_use_conflict -ne 1 -or
+              $useMismatchGate.Count -ne 1 -or $useMismatchGate[0].status -ne "BLOCKED") {
+            throw ("A living-room profile was not blocked when assigned to an office use zone: " +
+              ($useMismatch | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_ROOM_PROFILE_BUILDING_USE_MISMATCH=PASS"
+
+          $unassignedUsageResponse = $responses | Where-Object { $_.id -eq 103 } | Select-Object -First 1
+          $unassignedUsage = $unassignedUsageResponse.result.structuredContent
+          $unassignedUsageFindings = @($unassignedUsage.findings | Where-Object { $_.finding_id -eq "SPACE_USAGE_ZONE_UNASSIGNED" })
+          if ($null -eq $unassignedUsageResponse -or $unassignedUsageResponse.result.isError -eq $true -or
+              $unassignedUsageFindings.Count -ne 1 -or
+              $unassignedUsage.summary.rooms_without_usage_zone -ne 1 -or
+              @($unassignedUsage.gates | Where-Object { $_.gate_id -eq "space_usage_zone_alignment" -and $_.status -eq "BLOCKED" }).Count -ne 1) {
+            throw ("A mixed-use room without an explicit usage_zone_id was not blocked: " +
+              ($unassignedUsage | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_MIXED_USE_SPACE_ASSIGNMENT_REQUIRED=PASS"
+
+          $unknownUsageResponse = $responses | Where-Object { $_.id -eq 104 } | Select-Object -First 1
+          if ($null -eq $unknownUsageResponse -or $unknownUsageResponse.result.isError -ne $true -or
+              $unknownUsageResponse.result.content[0].text -notlike "*references unknown building usage zone*") {
+            throw ("An unknown space usage-zone reference was not rejected: " +
+              ($unknownUsageResponse | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_UNKNOWN_USAGE_ZONE_REFERENCE_REJECTED=PASS"
 
           $concaveResponse = $responses | Where-Object { $_.id -eq 99 } | Select-Object -First 1
           $concave = $concaveResponse.result.structuredContent
