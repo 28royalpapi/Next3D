@@ -189,6 +189,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                     {
                         foreach (JsonElement component in components.EnumerateArray())
                         {
+                            if (ReadString(component, "status") == "removed") continue;
                             string componentId = ReadString(component, "id");
                             string profileId = ReadString(component, "component_profile_id");
                             string componentType = ReadString(component, "component_type");
