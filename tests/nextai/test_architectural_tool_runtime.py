@@ -113,6 +113,10 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         space = fixture["buildings"][0]["levels"][0]["spaces"][0]
         components = space["furniture_and_fixtures"]
         self.assertEqual({item["id"] for item in components}, {"sofa-main", "coffee-table-main"})
+        semantic_schema = json.loads((ROOT / "adapters" / "universal-host" / "architectural-building-model.v2.schema.json").read_text(encoding="utf-8"))
+        Draft202012Validator = __import__("jsonschema").Draft202012Validator
+        schema_errors = list(Draft202012Validator(semantic_schema).iter_errors(fixture))
+        self.assertEqual(schema_errors, [], "\\n".join(error.message for error in schema_errors))
         component_catalogue = json.loads(
             (ROOT / "architecture" / "components" / "architectural-component-profiles.v1.json").read_text(encoding="utf-8")
         )
