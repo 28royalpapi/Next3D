@@ -82,7 +82,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("tests/fixtures/architectural-building-model-v2-nurbs-smoke.json", workflow)
         self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
         self.assertIn("NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 54", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 56", workflow)
         self.assertIn("NEXT3D_DOG_LEG_STAIR_COMPONENT_PROFILE=PASS", workflow)
         self.assertIn("NEXT3D_WALL_ASSEMBLY_COMPONENT_PROFILES=PASS", workflow)
         self.assertIn('component_profile_id = "dog_leg_stair"', workflow)
@@ -195,7 +195,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertEqual(schema["properties"]["schema_version"]["const"],
                          "nextai.architectural-workspace-edit-request.v1")
         supported = {
-            branch["properties"]["operation"]["const"]
+            schema["$defs"][branch["$ref"].rsplit("/", 1)[-1]]["properties"]["operation"]["const"]
             for branch in schema["$defs"]["operation"]["oneOf"]
         }
         self.assertEqual(supported, {
