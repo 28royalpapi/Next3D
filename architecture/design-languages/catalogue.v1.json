@@ -17,7 +17,7 @@
     "ornament_pattern_and_detail",
     "cultural_use_and_privacy"
   ],
-  "profile_count": 12,
+  "profile_count": 20,
   "profiles": [
     {
       "design_language_id": "european_gothic",
@@ -274,6 +274,166 @@
       "design_translation_guidance": "Create an explicit feature map: preserve, reinterpret, avoid, and unresolved. Link each design decision to a named reference or user instruction. Keep geometry editable and explain deviations.",
       "contextual_cautions": "This catalogue is intentionally open-ended and non-exhaustive. Absence of a style tag must never block design or force a nearest-style substitution.",
       "sources": [],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "chinese_classical_gardens",
+      "display_name": "Chinese classical garden traditions (Suzhou precedents)",
+      "classification": "regional_historic_landscape_and_architectural_tradition",
+      "geographic_and_temporal_scope": "Chinese classical gardens, with the UNESCO Suzhou garden group as a specific reference set; this does not represent all Chinese architecture.",
+      "spatial_organisation_cues": "Gardens organise buildings, courtyards, water, rocks, plants, framed views and changing sequences of enclosed and open space. Spatial experience is composed through movement and viewpoints.",
+      "form_and_composition_cues": "Pavilions, covered walks, bridges, gates and carefully framed landscape compositions appear in the Suzhou garden tradition; use exact precedent evidence rather than a generic Chinese motif.",
+      "envelope_and_material_cues": "Stone, timber, plaster, tile, water and planting are precedent-specific; verify climate, material sourcing, maintenance and conservation obligations on the actual project.",
+      "design_translation_guidance": "Ask which garden or building is referenced. Translate selected spatial sequencing, view framing, thresholds, courtyard/water relationships and landscape composition into the project brief.",
+      "contextual_cautions": "Do not reduce Chinese architecture to pagoda roofs, red/gold colour or garden imagery. The UNESCO Suzhou group is a specific garden tradition, not a national style template.",
+      "sources": [
+        {
+          "title": "Classical Gardens of Suzhou",
+          "publisher": "UNESCO World Heritage Centre",
+          "url": "https://whc.unesco.org/en/list/813",
+          "supports": "UNESCO describes the Suzhou gardens as masterpieces of Chinese classical garden design, where designed landscapes integrate buildings, water, rocks and planting."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "japanese_wooden_architecture_and_gardens",
+      "display_name": "Japanese wooden architecture and garden precedents (Kyoto)",
+      "classification": "regional_historic_architectural_and_landscape_tradition",
+      "geographic_and_temporal_scope": "Selected historic monuments of Kyoto and their associated garden traditions; building forms vary by period, institution and use.",
+      "spatial_organisation_cues": "Timber buildings, verandas and transitional edges relate interior rooms to gardens and courtyards in selected Kyoto precedents; privacy, seasonal use and ritual functions must be confirmed.",
+      "form_and_composition_cues": "Post-and-beam timber composition, layered roof profiles and carefully framed garden views are recurring cues in selected historic examples, but not universal Japanese forms.",
+      "envelope_and_material_cues": "Timber, tiled roofs, paper or timber screens, plaster and garden materials require precedent-specific evidence and current durability/fire review.",
+      "design_translation_guidance": "Ask for the exact Kyoto temple, residence, garden or period. Translate the desired column/bay rhythm, threshold sequence, screen logic, roof profile and garden relationship without automatically adding shoji, tatami or pagodas.",
+      "contextual_cautions": "Japan has many historic, vernacular, modern and contemporary languages. Do not infer ritual, room use or domestic customs from the word Japanese.",
+      "sources": [
+        {
+          "title": "Historic Monuments of Ancient Kyoto",
+          "publisher": "UNESCO World Heritage Centre",
+          "url": "https://whc.unesco.org/en/list/688",
+          "supports": "UNESCO documents Kyoto's historic wooden monuments and gardens across different periods, supporting a precedent-specific rather than single-style approach."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "great_zimbabwe_stone_urban_tradition",
+      "display_name": "Great Zimbabwe stone settlement tradition",
+      "classification": "southern_african_historic_architectural_and_urban_tradition",
+      "geographic_and_temporal_scope": "The Great Zimbabwe archaeological landscape and its specific settlement, enclosure and dry-stone building traditions.",
+      "spatial_organisation_cues": "The site includes an acropolis, enclosures and settlement areas; topography and the relationship between built spaces and landscape are part of the spatial reading.",
+      "form_and_composition_cues": "Coursed dry-stone walls and monumental enclosure forms are documented at Great Zimbabwe; wall profiles and construction details must come from measured precedent evidence.",
+      "envelope_and_material_cues": "The historic stonework is a specific archaeological construction tradition. It must not be treated as a generic material specification or structurally copied without engineering review.",
+      "design_translation_guidance": "Use measured geometry, wall courses, enclosure sequences, thresholds and terrain relationships from an identified source. Distinguish conservation reconstruction from contemporary reinterpretation.",
+      "contextual_cautions": "Do not label all Zimbabwean or southern African architecture as Great Zimbabwe style. It is one important historic site and a specific archaeological precedent.",
+      "sources": [
+        {
+          "title": "Great Zimbabwe National Monument",
+          "publisher": "UNESCO World Heritage Centre",
+          "url": "https://whc.unesco.org/en/list/364",
+          "supports": "UNESCO identifies Great Zimbabwe as a major stone-built settlement with monumental dry-stone enclosures and a long historical development."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "khmer_angkorian_architecture",
+      "display_name": "Khmer Angkorian architecture and water landscapes",
+      "classification": "southeast_asian_historic_architectural_and_landscape_tradition",
+      "geographic_and_temporal_scope": "Angkor and associated Khmer monumental, settlement and hydraulic landscapes, varying substantially by period and building function.",
+      "spatial_organisation_cues": "Temple enclosures, axial processional sequences, reservoirs, canals and settlement relationships are documented features of the Angkor landscape.",
+      "form_and_composition_cues": "Monumental temple composition, towers, galleries, courtyards and enclosure walls appear in particular Angkorian complexes; exact vocabulary must be tied to a selected monument and era.",
+      "envelope_and_material_cues": "Stone construction is central to many surviving monuments, while the broader historic landscape includes extensive water infrastructure; contemporary material choices require separate evidence.",
+      "design_translation_guidance": "Ask which Angkorian monument and period is intended. Translate the chosen axis, enclosure depth, processional sequence, water/landscape relationship and vertical hierarchy into a contemporary programme.",
+      "contextual_cautions": "Do not treat Angkor as a generic Cambodian façade style or copy sacred imagery without the client's cultural and contextual brief.",
+      "sources": [
+        {
+          "title": "Angkor",
+          "publisher": "UNESCO World Heritage Centre",
+          "url": "https://whc.unesco.org/en/list/668",
+          "supports": "UNESCO documents Angkor's temple complexes, ancient urban network and extensive hydraulic system of reservoirs and canals."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "mughal_charbagh_architecture",
+      "display_name": "Mughal architecture and Charbagh landscape precedents",
+      "classification": "south_asian_historic_architectural_and_landscape_tradition",
+      "geographic_and_temporal_scope": "Specific Mughal-era architecture and garden ensembles, including the Taj Mahal; not a single uniform style for all South Asia.",
+      "spatial_organisation_cues": "Strongly ordered gardens, axial approaches, water channels and a relationship between monument, platform and landscape are documented in selected Mughal ensembles.",
+      "form_and_composition_cues": "Symmetry, domed profiles, monumental portals and carefully composed garden/mausoleum relationships are present in particular precedents such as the Taj Mahal.",
+      "envelope_and_material_cues": "Marble, red sandstone, inlay and other finishes are precedent-specific and require material, conservation and lifecycle assessment.",
+      "design_translation_guidance": "Ask whether the user means Taj Mahal, Humayun's Tomb, a Mughal garden or another named precedent. Translate its spatial order, axis, garden compartments, water and material craft with project-specific fidelity.",
+      "contextual_cautions": "Do not use onion domes, minarets or geometric ornament as generic 'Indian style'. South Asia has many distinct regions, religions, periods and contemporary design languages.",
+      "sources": [
+        {
+          "title": "Taj Mahal",
+          "publisher": "UNESCO World Heritage Centre",
+          "url": "https://whc.unesco.org/en/list/252",
+          "supports": "UNESCO describes the Taj Mahal as a Mughal architectural masterpiece and records its symmetrical composition and charbagh garden setting."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "modernist_urbanism_brasilia",
+      "display_name": "Brazilian modernist urbanism (Brasília precedent)",
+      "classification": "specific_modern_urban_and_architectural_precedent",
+      "geographic_and_temporal_scope": "Brasília's planned capital and its modernist urban and civic architecture, especially the original plan and major public buildings.",
+      "spatial_organisation_cues": "The urban plan organises monumental civic axes, superquadra residential sectors, landscape and separated movement systems; a building-scale design must distinguish this city-planning precedent from façade style.",
+      "form_and_composition_cues": "Modernist civic buildings use expressive sculptural forms and clear structural/order systems in selected works; extract from named architects/buildings.",
+      "envelope_and_material_cues": "Concrete, glazing and landscape strategies are precedent-specific; climate, thermal performance, durability and maintenance require current site analysis.",
+      "design_translation_guidance": "Ask whether the project refers to the urban plan, a particular civic building or Brazilian modernism more broadly. Translate spatial hierarchy, pedestrian/vehicle movement, public realm and massing as separate design decisions.",
+      "contextual_cautions": "Brasília is a specific planned capital and modernist urban experiment, not a template for every Brazilian building or city.",
+      "sources": [
+        {
+          "title": "Brasília",
+          "publisher": "UNESCO World Heritage Centre",
+          "url": "https://whc.unesco.org/en/list/445",
+          "supports": "UNESCO describes Brasília's modernist urban plan and its distinctive civic, residential and landscape organisation."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "bauhaus_modern_design",
+      "display_name": "Bauhaus and modern design principles",
+      "classification": "modern_architectural_and_design_movement",
+      "geographic_and_temporal_scope": "The Bauhaus movement and its sites, with variations between Weimar, Dessau, Berlin and later international interpretations.",
+      "spatial_organisation_cues": "Integration of architecture, craft, art and industrial design; functional planning and the relationship between workshops, teaching and communal spaces are relevant in selected works.",
+      "form_and_composition_cues": "Geometric clarity, legible composition and the use of modern industrial materials appear in key Bauhaus works; there is no single mandatory Bauhaus shape.",
+      "envelope_and_material_cues": "Glass, steel, concrete and modern industrial production appear in selected buildings; suitability must be judged for climate, comfort, durability, sourcing and fire performance.",
+      "design_translation_guidance": "Ask which Bauhaus work or period is intended. Translate functional organisation, modular rhythm, integrated craft, daylight and material honesty rather than simply creating white boxes and ribbon windows.",
+      "contextual_cautions": "Bauhaus is not synonymous with all modernism, minimalism or rectangular buildings. Keep the design language tied to actual precedent and programme.",
+      "sources": [
+        {
+          "title": "The Bauhaus and its Sites in Weimar, Dessau and Bernau",
+          "publisher": "UNESCO World Heritage Centre",
+          "url": "https://whc.unesco.org/en/list/729",
+          "supports": "UNESCO documents the Bauhaus sites as influential modern architecture and design works associated with new concepts of architecture, art and industrial design."
+        }
+      ],
+      "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
+    },
+    {
+      "design_language_id": "mumbai_victorian_gothic_art_deco",
+      "display_name": "Mumbai Victorian Gothic and Art Deco urban ensembles",
+      "classification": "regional_historic_urban_architectural_ensemble",
+      "geographic_and_temporal_scope": "The documented Victorian Gothic and Art Deco ensemble in Mumbai, comprising distinct styles and periods in a shared urban setting.",
+      "spatial_organisation_cues": "The ensemble relates civic buildings, commercial streets, public spaces and the Oval Maidan; street frontage and urban composition matter alongside individual buildings.",
+      "form_and_composition_cues": "Victorian Gothic and Art Deco are distinct languages. Gothic Revival profiles and Art Deco massing/ornament must be analysed separately and tied to an identified building.",
+      "envelope_and_material_cues": "Stone, plaster, metal, concrete and other materials vary by building and period; coastal exposure, conservation constraints and maintenance are critical.",
+      "design_translation_guidance": "Ask whether the client means Victorian Gothic, Art Deco or the wider ensemble. Translate the chosen façade rhythm, massing, entry, balcony and streetscape relationships without blending the two styles indiscriminately.",
+      "contextual_cautions": "Do not call the Mumbai ensemble a single style, and do not assume the same material, climate response or urban pattern applies elsewhere in India.",
+      "sources": [
+        {
+          "title": "Victorian Gothic and Art Deco Ensembles of Mumbai",
+          "publisher": "UNESCO World Heritage Centre",
+          "url": "https://whc.unesco.org/en/list/1480",
+          "supports": "UNESCO identifies two distinct architectural ensembles, Victorian Gothic and Art Deco, forming part of Mumbai's historic urban setting."
+        }
+      ],
       "profile_status": "reference_lexicon_only_not_validated_design_or_code_rule"
     }
   ]
