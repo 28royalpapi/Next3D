@@ -338,7 +338,7 @@ internal static class ArchitecturalBuildingModelV2Validator
         Require(components.ValueKind == JsonValueKind.Array,
             $"Space '{spaceId}'.furniture_and_fixtures must be an array.");
         CheckArrayLimit(components, $"space[{spaceId}].furniture_and_fixtures");
-        var placed = new List<(string Id, string ProfileId, string Type, List<PolygonComponent> Geometry)>();
+        var placed = new List<(string Id, string ProfileId, string Type, List<PolygonComponent> Geometry, string Status)>();
         foreach (JsonElement component in components.EnumerateArray())
         {
             string id = NonEmpty(component, "id", $"space[{spaceId}].furniture_and_fixtures.id");
@@ -389,7 +389,8 @@ internal static class ArchitecturalBuildingModelV2Validator
             if (host is not null)
                 Require(context.ObjectIds.Contains(host),
                     $"Furniture/fixture '{id}' references unknown host object '{host}'.");
-            placed.Add((id, profileId, componentType, geometry));
+            string placementStatus = OptionalString(component, "status") ?? "present";
+            placed.Add((id, profileId, componentType, geometry, placementStatus));
             context.FurnitureFixtureCount++;
         }
 
@@ -399,6 +400,7 @@ internal static class ArchitecturalBuildingModelV2Validator
         // visible as warnings rather than being silently assumed satisfied.
         foreach (var component in placed)
         {
+            if (component.Status == "removed") continue;
             JsonElement profile = ArchitecturalComponentProfileCatalog.GetProfileDefinition(component.ProfileId);
             if (!profile.TryGetProperty("clearance_rules", out JsonElement clearanceRules) ||
                 clearanceRules.ValueKind == JsonValueKind.Null)
@@ -412,6 +414,9 @@ internal static class ArchitecturalBuildingModelV2Validator
                     $"Clearance rule '{ruleId}' uses an unsupported geometric relation.");
                 Require(GetString(rule, "guidance_status") == "draft_non_statutory",
                     $"Clearance rule '{ruleId}' must explicitly remain draft non-statutory guidance.");
+                _ = NonEmpty(rule, "basis_key", $"clearance_rule[{ruleId}].basis_key");
+                Require(GetString(rule, "missing_target_policy") == "warning_review_required",
+                    $"Clearance rule '{ruleId}' must keep missing targets visible for review.");
                 double minimum = Number(rule, "minimum_clearance_mm", positive: true);
                 JsonElement targetProfiles = RequiredArray(rule, "target_component_profile_ids");
                 var allowedProfiles = targetProfiles.EnumerateArray()
@@ -419,7 +424,8 @@ internal static class ArchitecturalBuildingModelV2Validator
                     .Where(value => value.Length > 0).ToHashSet(StringComparer.Ordinal);
                 Require(allowedProfiles.Count > 0 && allowedProfiles.Count == targetProfiles.GetArrayLength(),
                     $"Clearance rule '{ruleId}' must declare one or more exact target component profile IDs.");
-                var targets = placed.Where(other => other.Id != component.Id && allowedProfiles.Contains(other.ProfileId)).ToArray();
+                var targets = placed.Where(other => other.Status != "removed" && other.Id != component.Id &&
+                    allowedProfiles.Contains(other.ProfileId)).ToArray();
                 if (targets.Length == 0)
                 {
                     context.Warnings.Add(
