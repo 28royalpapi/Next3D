@@ -27,6 +27,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
     private sealed record PolygonShape(List<P3> Outer, List<List<P3>> Holes, string Id, string Label);
     private sealed record WallShape(string Id, string Type, double Thickness, double Height, List<P3> Path);
     private sealed record OpeningShape(string Id, string Kind, string HostWallId, double Station, double Width, double Height, double Sill);
+    private sealed record GridAxisShape(string GridId, string AxisId, string GridKind, P3 Point, P3 Direction);
     private sealed record LevelPanel(
         string BuildingId,
         string BuildingName,
@@ -38,7 +39,9 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         List<WallShape> Walls,
         List<OpeningShape> Openings,
         List<PolygonShape> Voids,
-        List<PolygonShape> Stairs);
+        List<PolygonShape> Stairs,
+        List<GridAxisShape> GridAxes,
+        List<string> GridWarnings);
 
     private sealed record Frame(string Id, string? Parent, double[]? Transform);
 
@@ -98,7 +101,10 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             wallCount.ToString(CultureInfo.InvariantCulture) + " WALL PATHS  ·  " +
             openingCount.ToString(CultureInfo.InvariantCulture) + " HOSTED OPENINGS  ·  " +
             voidCount.ToString(CultureInfo.InvariantCulture) + " VOIDS  ·  " +
-            stairCount.ToString(CultureInfo.InvariantCulture) + " VERTICAL ROUTES  ·  INTERNAL GEOMETRY PREVIEW — REVIEW REQUIRED");
+            stairCount.ToString(CultureInfo.InvariantCulture) + " VERTICAL ROUTES  ·  " +
+            panels.Sum(item => item.GridAxes.Count).ToString(CultureInfo.InvariantCulture) + " GRID AXES  ·  INTERNAL GEOMETRY PREVIEW — REVIEW REQUIRED");
+        foreach (string warning in panels.SelectMany(item => item.GridWarnings).Distinct(StringComparer.Ordinal))
+            AddGridWarning(canvas, warning);
 
         return RenderKey(projectId, revision, modelHash, isometric, yawRadians, pitchRadians, zoom, panX, panY, canvas);
     }
@@ -198,8 +204,76 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                     stairs.AddRange(ReadPolygons(route.GetProperty("footprint"), id, kind + " · " + ReadString(route, "stair_shape"), frames, frameId, siteFrameId));
                 }
 
+                var gridAxes = new List<GridAxisShape>();
+                var gridWarnings = new List<string>();
+                foreach (JsonElement grid in building.GetProperty("grids").EnumerateArray())
+                {
+                    string gridId = ReadString(grid, "id");
+                    string gridKind = ReadString(grid, "kind");
+                    string gridFrameId = ReadString(grid, "coordinate_frame_id");
+                    if (gridKind is not ("orthogonal" or "rotated" or "skewed"))
+                    {
+                        gridWarnings.Add("Grid '" + gridId + "' uses " + gridKind +
+                            " geometry; its radial/freeform axes are not yet displayed in the plan view.");
+                        continue;
+                    }
+                    if (!frames.ContainsKey(gridFrameId))
+                    {
+                        gridWarnings.Add("Grid '" + gridId + "' references an unavailable coordinate frame.");
+                        continue;
+                    }
+                    if (!grid.TryGetProperty("origin_mm", out JsonElement originNode) ||
+                        !TryPoint(originNode, out P3 localOrigin) ||
+                        !grid.TryGetProperty("x_axis_vector", out JsonElement xNode) ||
+                        !TryPoint(xNode, out P3 localX) ||
+                        !grid.TryGetProperty("y_axis_vector", out JsonElement yNode) ||
+                        !TryPoint(yNode, out P3 localY) ||
+                        !grid.TryGetProperty("axes", out JsonElement axes) ||
+                        axes.ValueKind != JsonValueKind.Array)
+                    {
+                        gridWarnings.Add("Grid '" + gridId + "' has incomplete axis geometry and was not displayed.");
+                        continue;
+                    }
+
+                    P3 siteOrigin = TransformToSite(localOrigin, frames, gridFrameId, siteFrameId);
+                    P3 siteX = TransformToSite(localOrigin + localX, frames, gridFrameId, siteFrameId) - siteOrigin;
+                    P3 siteY = TransformToSite(localOrigin + localY, frames, gridFrameId, siteFrameId) - siteOrigin;
+                    foreach (JsonElement axis in axes.EnumerateArray())
+                    {
+                        string axisId = ReadString(axis, "id");
+                        string axisKind = ReadString(axis, "axis_kind");
+                        double coordinate = ReadDouble(axis, "coordinate");
+                        P3 point;
+                        P3 direction;
+                        if (axisKind == "x")
+                        {
+                            point = siteOrigin + siteX * coordinate;
+                            direction = siteY;
+                        }
+                        else if (axisKind == "y")
+                        {
+                            point = siteOrigin + siteY * coordinate;
+                            direction = siteX;
+                        }
+                        else
+                        {
+                            gridWarnings.Add("Grid axis '" + gridId + "/" + axisId +
+                                "' is radial or freeform and is not drawn as a straight axis.");
+                            continue;
+                        }
+                        double directionLength = Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y);
+                        if (directionLength <= 1e-8)
+                        {
+                            gridWarnings.Add("Grid axis '" + gridId + "/" + axisId + "' has a zero direction.");
+                            continue;
+                        }
+                        gridAxes.Add(new GridAxisShape(gridId, axisId, gridKind,
+                            point, new P3(direction.X / directionLength, direction.Y / directionLength, 0)));
+                    }
+                }
+
                 result.Add(new LevelPanel(buildingId, buildingName, levelId, levelName, elevation,
-                    floorPlates, spaces, walls, openings, voids, stairs));
+                    floorPlates, spaces, walls, openings, voids, stairs, gridAxes, gridWarnings));
             }
         }
         return result;
@@ -234,6 +308,44 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             Point ToCanvas(P3 p) => map.Project(new P3(p.X + shift, p.Y, 0));
             DrawPolygons(canvas, panel.FloorPlates, ToCanvas, new SolidColorBrush(Color.FromArgb(10, 125, 166, 194)),
                 new SolidColorBrush(Color.FromRgb(139, 165, 185)), 1.6, false);
+
+            // Display actual project grid geometry in site coordinates. Axis
+            // identity remains bound to the model grid/axis IDs for selection
+            // and future editing; radial/freeform axes are reported, not faked.
+            double gridExtent = Math.Sqrt(
+                (bounds[i].MaxX - bounds[i].MinX) * (bounds[i].MaxX - bounds[i].MinX) +
+                (bounds[i].MaxY - bounds[i].MinY) * (bounds[i].MaxY - bounds[i].MinY)) * 1.75 + 1000;
+            foreach (GridAxisShape axis in panel.GridAxes)
+            {
+                P3 start = axis.Point - axis.Direction * gridExtent;
+                P3 end = axis.Point + axis.Direction * gridExtent;
+                var gridLine = new Polyline
+                {
+                    Points = new PointCollection(new[] { ToCanvas(start), ToCanvas(end) }),
+                    Stroke = new SolidColorBrush(Color.FromArgb(150, 106, 144, 171)),
+                    StrokeThickness = 1.0,
+                    StrokeDashArray = new DoubleCollection { 4, 4 },
+                    ToolTip = "Grid " + axis.GridId + " · " + axis.AxisId + " · " + axis.GridKind,
+                    IsHitTestVisible = true
+                };
+                canvas.Children.Add(gridLine);
+
+                Point labelPoint = ToCanvas(end);
+                var gridLabel = new TextBlock
+                {
+                    Text = axis.AxisId,
+                    Foreground = new SolidColorBrush(Color.FromRgb(190, 211, 226)),
+                    Background = new SolidColorBrush(Color.FromArgb(225, 14, 27, 39)),
+                    FontSize = 9,
+                    FontWeight = FontWeights.SemiBold,
+                    Padding = new Thickness(4, 2, 4, 2),
+                    ToolTip = "Grid " + axis.GridId + " · " + axis.AxisId
+                };
+                Canvas.SetLeft(gridLabel, labelPoint.X - 5);
+                Canvas.SetTop(gridLabel, labelPoint.Y - 9);
+                canvas.Children.Add(gridLabel);
+            }
+
             DrawPolygons(canvas, panel.Spaces, ToCanvas, new SolidColorBrush(Color.FromArgb(48, 54, 139, 173)),
                 new SolidColorBrush(Color.FromRgb(97, 165, 199)), 1.1, true);
 
@@ -929,6 +1041,25 @@ internal static class ArchitecturalWorkspaceViewportRenderer
     {
         if (array.ValueKind != JsonValueKind.Array) return null;
         return array.EnumerateArray().Select(item => item.GetDouble()).ToArray();
+    }
+
+    private static void AddGridWarning(Canvas canvas, string text)
+    {
+        var label = new TextBlock
+        {
+            Text = "GRID VIEW LIMITATION · " + text,
+            Foreground = new SolidColorBrush(Color.FromRgb(224, 187, 133)),
+            FontSize = 9,
+            Background = new SolidColorBrush(Color.FromArgb(225, 38, 29, 20)),
+            Padding = new Thickness(6, 3, 6, 3),
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = Math.Max(280, canvas.ActualWidth - 32),
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(label, 10);
+        Canvas.SetTop(label, 42 + canvas.Children.OfType<TextBlock>().Count(item =>
+            item.Text.StartsWith("GRID VIEW LIMITATION · ", StringComparison.Ordinal)) * 28);
+        canvas.Children.Add(label);
     }
 
     private static void AddNotice(Canvas canvas, string text)
