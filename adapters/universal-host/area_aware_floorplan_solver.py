@@ -30,13 +30,8 @@ SPACE_PROFILE_CATALOGUE_PATH = (
     / "architecture" / "space-program" / "residential-and-workplace-room-profiles.v1.json"
 )
 
-# Spatial-reserve geometry is still a separate v1 concept; room-function
-# proportions and requirements are loaded from the versioned profile catalogue.
-SPATIAL_RESERVE_ASPECTS = {
-    "stair": 1.45, "lift": 1.00, "circulation": 2.40,
-    "corridor": 2.60, "shaft": 1.00, "service": 1.20, "core": 1.40,
-}
-DISTRIBUTED_RESERVE_TOKENS = ("wall", "partition", "structure", "column", "finish", "tolerance")
+# Room proportions, reserve-zone geometry and distributed reserve categories
+# are all declared in the versioned Next3D space-programme catalogue.
 
 
 class FloorplanSolveError(ValueError):
@@ -122,16 +117,29 @@ def _resolve_space_profile(value: Any) -> dict[str, Any] | None:
 def _aspect_for(name: str, room_type: str | None = None) -> float:
     profile = _resolve_space_profile(room_type) or _resolve_space_profile(name)
     if profile is None:
-        return 1.30
+        raise FloorplanSolveError(
+            f"'{name}' has no registered Next3D space profile. Supply a versioned profile "
+            "or an explicit project-approved preferred_aspect_ratio."
+        )
     return float(profile["preferred_aspect_ratio"])
 
 
-def _reserve_aspect(name: str) -> float | None:
-    lowered = name.lower()
-    if any(token in lowered for token in DISTRIBUTED_RESERVE_TOKENS):
+def _resolve_reserve_definition(name: str) -> dict[str, Any] | None:
+    _, _, catalogue = _load_space_profiles()
+    key = str(name).strip().casefold()
+    if not key:
         return None
-    matches = [(token, ratio) for token, ratio in SPATIAL_RESERVE_ASPECTS.items() if token in lowered]
-    return sorted(matches, key=lambda item: len(item[0]), reverse=True)[0][1] if matches else None
+    for profile in catalogue.get("reserve_profiles", []):
+        keys = {str(profile.get("profile_id", "")).casefold()}
+        keys.update(str(alias).strip().casefold() for alias in profile.get("aliases", []))
+        if key in keys:
+            return {**profile, "catalogue_kind": "spatial_zone"}
+    for category in catalogue.get("distributed_reserve_categories", []):
+        keys = {str(category.get("category_id", "")).casefold()}
+        keys.update(str(alias).strip().casefold() for alias in category.get("aliases", []))
+        if key in keys:
+            return {**category, "catalogue_kind": "distributed_allowance"}
+    return None
 
 
 def _make_dimensions(area_m2: float, aspect: float, max_width: float, max_depth: float,
@@ -392,8 +400,14 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
         else:
             area = _number(explicit_area, f"{room_id}.target_area_m2", minimum=0.01)
             area_source = "user_supplied_target"
-        aspect_default = float(profile["preferred_aspect_ratio"]) if profile else 1.30
-        aspect = _number(room.get("preferred_aspect_ratio", aspect_default),
+        explicit_aspect = room.get("preferred_aspect_ratio")
+        if profile is None and explicit_aspect is None:
+            raise FloorplanSolveError(
+                f"{room_id} has no registered Next3D room profile and no explicit preferred_aspect_ratio. "
+                "Add a reviewed profile or confirm a project-specific aspect ratio; no generic default is invented."
+            )
+        aspect_default = float(profile["preferred_aspect_ratio"]) if profile else explicit_aspect
+        aspect = _number(explicit_aspect if explicit_aspect is not None else aspect_default,
                          f"{room_id}.preferred_aspect_ratio", minimum=0.2)
         area_range = profile.get("recommended_area_range_m2") if profile else None
         area_guideline_warning = None
@@ -483,23 +497,28 @@ def _prepare_items(spec: Mapping[str, Any], width: float, depth: float) -> tuple
         area = _number(raw_area, f"area_reserves_m2.{reserve_name}")
         if area <= 0:
             continue
-        aspect = _reserve_aspect(reserve_name)
-        if aspect is None:
-            distributed_reserves[reserve_name] = area
+        reserve_definition = _resolve_reserve_definition(reserve_name)
+        if reserve_definition is None:
+            raise FloorplanSolveError(
+                f"Area reserve '{reserve_name}' has no registered Next3D reserve profile/category. "
+                "Use an exact catalogue ID/alias or add a reviewed reserve definition; name-token guessing is disabled."
+            )
+        if reserve_definition["catalogue_kind"] == "distributed_allowance":
+            category_id = str(reserve_definition["category_id"])
+            distributed_reserves[category_id] = distributed_reserves.get(category_id, 0.0) + area
             continue
+        aspect = _number(reserve_definition.get("preferred_aspect_ratio"),
+                         f"{reserve_name}.catalogue_preferred_aspect_ratio", minimum=0.2)
         zone_id = "reserve_" + _slug(reserve_name)
         if zone_id in seen:
             raise FloorplanSolveError(f"Reserve ID conflicts with room ID: {zone_id}")
         base_width, base_depth = _make_dimensions(area, aspect, width, depth)
-        tokens = reserve_name.lower()
-        space_type = (
-            "stair" if "stair" in tokens else "lift" if "lift" in tokens else
-            "corridor" if "circulation" in tokens or "corridor" in tokens else
-            "shaft" if "shaft" in tokens else "service"
-        )
         spatial_zones.append({
             "id": zone_id, "name": reserve_name, "kind": "spatial_reserve",
-            "space_type": space_type, "area_m2": area,
+            "space_type": str(reserve_definition["space_type"]),
+            "reserve_profile_id": str(reserve_definition["profile_id"]),
+            "reserve_profile_description": str(reserve_definition["description"]),
+            "area_m2": area,
             "preferred_aspect_ratio": aspect,
             "base_width_mm": base_width, "base_depth_mm": base_depth,
             "must_be_adjacent_to": [],
