@@ -1,0 +1,134 @@
+name: NextAI parametric polygonal and curved architectural geometry
+
+on:
+  push:
+    branches: [nextai-phase3-action-planning-20261228]
+    paths:
+      - "apps/NextAI.McpServer/ArchitecturalParametricGeometry.cs"
+      - "apps/NextAI.McpServer/ArchitecturalBuildingModelV2Validator.cs"
+      - "apps/NextAI.McpServer/Program.cs"
+      - ".github/workflows/nextai-architectural-parametric-geometry.yml"
+      - "tests/nextai/test_architectural_parametric_geometry_contract.py"
+  pull_request:
+    paths:
+      - "apps/NextAI.McpServer/ArchitecturalParametricGeometry.cs"
+      - "apps/NextAI.McpServer/ArchitecturalBuildingModelV2Validator.cs"
+      - "apps/NextAI.McpServer/Program.cs"
+      - ".github/workflows/nextai-architectural-parametric-geometry.yml"
+      - "tests/nextai/test_architectural_parametric_geometry_contract.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-architectural-parametric-geometry-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parametric-geometry-runtime:
+    name: Generate polygon and curve geometry then validate a semantic building
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run parametric geometry contract tests
+        run: python -m unittest discover -s tests/nextai -p "test_architectural_parametric_geometry_contract.py" -v
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build standalone NextAI MCP server
+        run: dotnet build apps/NextAI.McpServer/NextAI.McpServer.csproj -c Release
+      - name: Generate regular polygons and curves through MCP, then validate the semantic model
+        shell: pwsh
+        run: |
+          $server = "apps/NextAI.McpServer/bin/Release/net10.0-windows/NextAI.McpServer.dll"
+          if (-not (Test-Path $server)) { throw "Built NextAI MCP server was not found: $server" }
+
+          $shapeRequest = @{
+            schema_version = "nextai.architectural-shape-generation-request.v1"
+            units = "mm"
+            coordinate_frame_id = "ground-frame"
+            geometry_tolerance_mm = 2.0
+            shapes = @(
+              @{ id = "pentagon"; shape_type = "regular_polygon"; center_mm = @(2500,4000); circumradius_mm = 1800; side_count = 5; rotation_degrees = -90 },
+              @{ id = "ellipse"; shape_type = "ellipse"; center_mm = @(7000,4000); major_radius_mm = 1800; minor_radius_mm = 900; rotation_degrees = 15 },
+              @{ id = "circle"; shape_type = "circle"; center_mm = @(5000,4000); radius_mm = 750 },
+              @{ id = "concave-l"; shape_type = "custom_polygon"; points_mm = @(@(0,0),@(4000,0),@(4000,1500),@(1500,1500),@(1500,4000),@(0,4000)); holes_mm = @() },
+              @{ id = "rounded-rectangle"; shape_type = "rounded_rectangle"; x_mm = 1000; y_mm = 1000; width_mm = 5000; height_mm = 3000; corner_radius_mm = 400 },
+              @{ id = "sector"; shape_type = "arc_sector"; center_mm = @(5000,4000); outer_radius_mm = 2500; start_angle_degrees = 0; sweep_angle_degrees = 120 },
+              @{ id = "annular-sector"; shape_type = "annular_sector"; center_mm = @(5000,4000); outer_radius_mm = 2500; inner_radius_mm = 1200; start_angle_degrees = 20; sweep_angle_degrees = 140 }
+            )
+          } | ConvertTo-Json -Depth 40 -Compress
+
+          $shapeCall = @{
+            jsonrpc = "2.0"; id = 1; method = "tools/call"
+            params = @{ name = "nextai.generate_architectural_parametric_geometry"; arguments = @{ request_json = $shapeRequest } }
+          } | ConvertTo-Json -Depth 50 -Compress
+          $shapeOutput = $shapeCall | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "Parametric geometry MCP request failed." }
+          $shapeResponses = @($shapeOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($shapeResponses.Count -ne 1 -or $shapeResponses[0].result.isError -eq $true) {
+            throw ("Parametric geometry tool did not return one successful result: " + ($shapeResponses | ConvertTo-Json -Depth 50 -Compress))
+          }
+          $shapeResult = $shapeResponses[0].result.structuredContent
+          $byId = @{}
+          foreach ($shape in $shapeResult.shapes) { $byId[$shape.id] = $shape }
+          if ($shapeResult.status -ne "PARAMETRIC_GEOMETRY_GENERATED" -or
+              $shapeResult.shape_count -ne 7 -or
+              $byId["pentagon"].geometry.components[0].outer_ring.kind -ne "linear" -or
+              $byId["pentagon"].geometry.components[0].outer_ring.points.Count -ne 5 -or
+              $byId["ellipse"].geometry.components[0].outer_ring.kind -ne "curve_chain" -or
+              $byId["ellipse"].geometry.components[0].outer_ring.segments[0].kind -ne "nurbs" -or
+              $byId["circle"].geometry.components[0].outer_ring.segments.Count -ne 4 -or
+              $byId["rounded-rectangle"].geometry.components[0].outer_ring.segments.Count -ne 8 -or
+              $shapeResult.positioning_status -ne "NOT_PERFORMED" -or
+              $shapeResult.mutation_permitted -ne $false) {
+            throw ("Polygonal/curved parametric geometry contract failed: " + ($shapeResult | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_REGULAR_POLYGON_AND_CURVED_GEOMETRY_GENERATION=PASS"
+
+          $model = Get-Content "tests/fixtures/architectural-building-model-v2-smoke.json" -Raw | ConvertFrom-Json -AsHashtable
+          $level = $model["buildings"][0]["levels"][0]
+          $pentagonSpace = $level["spaces"][0]
+          $pentagonSpace["geometry"] = $byId["pentagon"].geometry
+          $pentagonSpace["target_area_m2"] = 7.7
+          $pentagonSpace["minimum_area_m2"] = 7.0
+          $pentagonSpace["maximum_area_m2"] = 9.0
+          $pentagonSpace["boundary_wall_ids"] = @()
+          $pentagonSpace["furniture_and_fixtures"] = @()
+          $ellipseSpace = ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $pentagonSpace -Depth 50 -Compress) -AsHashtable
+          $ellipseSpace["id"] = "ellipse-gallery"
+          $ellipseSpace["name"] = "Elliptical Gallery"
+          $ellipseSpace["space_type"] = "custom"
+          $ellipseSpace["geometry"] = $byId["ellipse"].geometry
+          $ellipseSpace["target_area_m2"] = 5.09
+          $ellipseSpace["minimum_area_m2"] = 4.5
+          $ellipseSpace["maximum_area_m2"] = 5.5
+          $level["spaces"] = @($pentagonSpace, $ellipseSpace)
+          $level["walls"] = @()
+          $level["openings"] = @()
+          $modelJson = ConvertTo-Json -InputObject $model -Depth 80 -Compress
+          $validateCall = @{
+            jsonrpc = "2.0"; id = 2; method = "tools/call"
+            params = @{ name = "nextai.validate_architectural_building_model_v2"; arguments = @{ building_model_json = $modelJson } }
+          } | ConvertTo-Json -Depth 90 -Compress
+          $validationOutput = $validateCall | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "v2 semantic geometry validation MCP request failed." }
+          $validationResponses = @($validationOutput | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($validationResponses.Count -ne 1 -or $validationResponses[0].result.isError -eq $true) {
+            throw ("v2 semantic geometry validator did not return one result: " + ($validationResponses | ConvertTo-Json -Depth 50 -Compress))
+          }
+          $validation = $validationResponses[0].result.structuredContent
+          if ($validation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $validation.space_count -ne 2 -or
+              $validation.polygon_component_count -lt 4 -or
+              $validation.native_execution_status -ne "NOT_EXECUTED" -or
+              $validation.code_compliance_status -ne "NOT_ASSESSED" -or
+              $validation.mutation_permitted -ne $false) {
+            throw ("Generated pentagon/ellipse geometry failed the semantic building validator: " + ($validation | ConvertTo-Json -Depth 60 -Compress))
+          }
+          Write-Host "NEXT3D_GENERATED_NONRECTANGULAR_ROOMS_VALIDATE_IN_V2=PASS"
+          Write-Host "NEXT3D_ARCHITECTURAL_PARAMETRIC_GEOMETRY_RUNTIME=PASS"
