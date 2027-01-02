@@ -63,10 +63,15 @@ jobs:
             coordinate_frame_id = "ground-frame"
             geometry_tolerance_mm = 2.0
             shapes = @(
+              @{ id = "triangle"; shape_type = "regular_polygon"; center_mm = @(1000,1000); circumradius_mm = 500; side_count = 3; rotation_degrees = 0 },
               @{ id = "pentagon"; shape_type = "regular_polygon"; center_mm = @(2500,4000); circumradius_mm = 1800; side_count = 5; rotation_degrees = -90 },
+              @{ id = "hexagon"; shape_type = "regular_polygon"; center_mm = @(3500,1000); circumradius_mm = 700; side_count = 6; rotation_degrees = 30 },
+              @{ id = "dodecagon"; shape_type = "regular_polygon"; center_mm = @(4500,1000); circumradius_mm = 700; side_count = 12; rotation_degrees = 15 },
+              @{ id = "high-side-polygon"; shape_type = "regular_polygon"; center_mm = @(5500,1000); circumradius_mm = 700; side_count = 128; rotation_degrees = 0 },
               @{ id = "ellipse"; shape_type = "ellipse"; center_mm = @(7000,4000); major_radius_mm = 1800; minor_radius_mm = 900; rotation_degrees = 15 },
               @{ id = "circle"; shape_type = "circle"; center_mm = @(5000,4000); radius_mm = 750 },
               @{ id = "concave-l"; shape_type = "custom_polygon"; points_mm = @(@(0,0),@(4000,0),@(4000,1500),@(1500,1500),@(1500,4000),@(0,4000)); holes_mm = @() },
+              @{ id = "polygon-with-courtyard"; shape_type = "custom_polygon"; points_mm = @(@(0,0),@(6000,0),@(6000,6000),@(0,6000)); holes_mm = @(@(@(2000,2000),@(4000,2000),@(4000,4000),@(2000,4000))) },
               @{ id = "rounded-rectangle"; shape_type = "rounded_rectangle"; x_mm = 1000; y_mm = 1000; width_mm = 5000; height_mm = 3000; corner_radius_mm = 400 },
               @{ id = "sector"; shape_type = "arc_sector"; center_mm = @(5000,4000); outer_radius_mm = 2500; start_angle_degrees = 0; sweep_angle_degrees = 120 },
               @{ id = "annular-sector"; shape_type = "annular_sector"; center_mm = @(5000,4000); outer_radius_mm = 2500; inner_radius_mm = 1200; start_angle_degrees = 20; sweep_angle_degrees = 140 },
@@ -89,9 +94,14 @@ jobs:
           $byId = @{}
           foreach ($shape in $shapeResult.shapes) { $byId[$shape.id] = $shape }
           if ($shapeResult.status -ne "PARAMETRIC_GEOMETRY_GENERATED" -or
-              $shapeResult.shape_count -ne 9 -or
+              $shapeResult.shape_count -ne 14 -or
+              $byId["triangle"].geometry.components[0].outer_ring.points.Count -ne 3 -or
               $byId["pentagon"].geometry.components[0].outer_ring.kind -ne "linear" -or
               $byId["pentagon"].geometry.components[0].outer_ring.points.Count -ne 5 -or
+              $byId["hexagon"].geometry.components[0].outer_ring.points.Count -ne 6 -or
+              $byId["dodecagon"].geometry.components[0].outer_ring.points.Count -ne 12 -or
+              $byId["high-side-polygon"].geometry.components[0].outer_ring.points.Count -ne 128 -or
+              $byId["polygon-with-courtyard"].geometry.components[0].holes.Count -ne 1 -or
               $byId["ellipse"].geometry.components[0].outer_ring.kind -ne "curve_chain" -or
               $byId["ellipse"].geometry.components[0].outer_ring.segments[0].kind -ne "nurbs" -or
               $byId["circle"].geometry.components[0].outer_ring.segments.Count -ne 4 -or
