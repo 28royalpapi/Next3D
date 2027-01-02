@@ -118,6 +118,7 @@
            CornerRadius="10" Margin="0,0,12,0">
     <Grid>
      <Canvas x:Name="NativeViewportSurface" Background="#030609" ClipToBounds="True"
+             MouseLeftButtonDown="NativeViewportSurface_LeftButtonDown"
              SizeChanged="NativeViewportSurface_SizeChanged"
              MouseRightButtonDown="NativeViewportSurface_RightButtonDown"
              MouseRightButtonUp="NativeViewportSurface_RightButtonUp"
