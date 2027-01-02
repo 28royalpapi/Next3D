@@ -1,0 +1,611 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nextai.architectural-design-brief.v1",
+  "title": "NextAI Architectural Design Brief",
+  "description": "Project-owned, model-independent architectural brief. User intent is authoritative. Missing values remain unresolved until asked; this schema supplies no universal statutory dimensions, design defaults or code compliance claims.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.architectural-design-brief.v1"
+    },
+    "building_use": {
+      "type": "string",
+      "minLength": 2,
+      "description": "Use a known concept category or special_unclassified; do not silently substitute an unknown building type."
+    },
+    "building_use_description": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "jurisdiction": {
+          "type": "string"
+        },
+        "jurisdiction_status": {
+          "enum": [
+            "unknown",
+            "provisional",
+            "confirmed"
+          ]
+        },
+        "authority": {
+          "type": "string"
+        },
+        "code_basis_id": {
+          "type": "string"
+        },
+        "code_edition": {
+          "type": "string"
+        },
+        "code_amendments_status": {
+          "enum": [
+            "unknown",
+            "confirmed_none",
+            "listed",
+            "not_applicable"
+          ]
+        },
+        "code_amendment_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "location": {
+          "type": "string",
+          "description": "Address or named place; use only what the project team supplies."
+        },
+        "city": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "country": {
+          "type": "string"
+        },
+        "boundary_mm": {
+          "$ref": "#/$defs/ring"
+        },
+        "north_reference": {
+          "type": "string"
+        },
+        "north_reference_degrees": {
+          "type": "number"
+        },
+        "survey_reference": {
+          "type": "string"
+        },
+        "existing_buildings_and_constraints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "elevation_mm",
+          "floor_to_floor_height_mm"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "elevation_mm": {
+            "type": "number"
+          },
+          "floor_to_floor_height_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "circulation_origin_space_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "rooms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "functional_use": {
+            "type": "string"
+          },
+          "level_id": {
+            "type": "string"
+          },
+          "target_area_m2": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minimum_area_m2": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "maximum_area_m2": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "width_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "depth_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "equipment_and_furniture": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "service_requirements": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "relationships": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "profile_id"
+                ]
+              },
+              {
+                "required": [
+                  "functional_use"
+                ]
+              }
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "target_area_m2"
+                ]
+              },
+              {
+                "required": [
+                  "minimum_area_m2"
+                ]
+              },
+              {
+                "required": [
+                  "width_mm",
+                  "depth_mm"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level_id": {
+          "type": "string"
+        },
+        "side": {
+          "type": "string"
+        },
+        "point_mm": {
+          "$ref": "#/$defs/point"
+        },
+        "space_id": {
+          "type": "string"
+        },
+        "approach": {
+          "type": "string"
+        }
+      }
+    },
+    "design_preferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "architectural_character": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "form_preferences": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "design_reference_precedents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reference_image_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "design_fidelity": {
+          "enum": [
+            "historically_faithful",
+            "faithful_interpretation",
+            "interpretive",
+            "hybrid",
+            "contemporary_reinterpretation",
+            "inspired_by",
+            "user_defined"
+          ]
+        },
+        "regional_cultural_context": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "material_craft_preferences": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "preserve_features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reinterpret_features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "avoid_features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unresolved_features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "environmental_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "climate_context": {
+          "type": "string"
+        },
+        "prevailing_wind": {
+          "type": "string"
+        },
+        "solar_path_and_orientation": {
+          "type": "string"
+        },
+        "humidity_and_rainfall": {
+          "type": "string"
+        },
+        "flood_and_drainage_exposure": {
+          "type": "string"
+        },
+        "site_constraints": {
+          "type": "string"
+        },
+        "views_and_noise": {
+          "type": "string"
+        },
+        "source_or_survey_reference": {
+          "type": "string"
+        },
+        "verification_status": {
+          "enum": [
+            "unknown",
+            "user_supplied",
+            "surveyed",
+            "source_verified"
+          ]
+        }
+      }
+    },
+    "accessibility_needs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "user_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "known_constraints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "assisted_evacuation_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "venue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "venue_type": {
+          "type": "string"
+        },
+        "sport_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "primary_activity_description": {
+          "type": "string"
+        },
+        "target_spectator_capacity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 250000
+        },
+        "stand_configuration": {
+          "enum": [
+            "four_independent_stands",
+            "continuous_elliptical_bowl",
+            "oval_bowl",
+            "elliptical_bowl",
+            "continuous_bowl",
+            "horseshoe_bowl",
+            "open_bowl",
+            "freeform_bowl",
+            "user_defined"
+          ]
+        },
+        "field_of_play": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "length_mm",
+            "width_mm",
+            "centre_mm",
+            "orientation_degrees"
+          ],
+          "properties": {
+            "length_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "width_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "centre_mm": {
+              "$ref": "#/$defs/point"
+            },
+            "orientation_degrees": {
+              "type": "number"
+            }
+          }
+        },
+        "bowl_orientation_degrees": {
+          "type": "number"
+        },
+        "inner_semimajor_axis_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "inner_semiminor_axis_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "concourse_depth_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "curve_tolerance_mm": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 250
+        },
+        "tiers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/stadiumTier"
+          }
+        },
+        "concourse_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "vomitory_and_access_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "ring": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 10000,
+      "items": {
+        "$ref": "#/$defs/point"
+      }
+    },
+    "stadiumTier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tier_id",
+        "row_count",
+        "front_offset_mm",
+        "row_depth_mm",
+        "riser_height_mm",
+        "seat_pitch_mm"
+      ],
+      "properties": {
+        "tier_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "row_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "front_offset_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        },
+        "row_depth_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3000
+        },
+        "riser_height_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1500
+        },
+        "seat_pitch_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "base_elevation_mm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "aisle_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "aisle_width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "aisle_count": {
+                "minimum": 1
+              }
+            },
+            "required": [
+              "aisle_count"
+            ]
+          },
+          "then": {
+            "required": [
+              "aisle_width_mm"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "x-nextai-policy": {
+    "questioning": "The MCP brief readiness gate asks for missing site, level, room, entry, design-reference, cultural, climate, accessibility and venue information before concept planning where required.",
+    "no_inferred_defaults": "Country, nationality, religion or a style label must not be used to infer architectural style, climate, ritual, dimensions, material availability or code provisions.",
+    "open_world_design_language": "Any user-defined or hybrid language is valid. Named precedents and reference images are evidence; unlisted styles must not be replaced by the closest catalogue entry.",
+    "regulatory_separation": "A concept-ready brief is not code-compliant. Exact jurisdiction, approving authority, code edition and amendments are required for code-aware review.",
+    "stadium_policy": "Stadium dimensions and seating inputs must be explicit. Seat pitch, row depth, riser, aisle widths and bowl shape are inputs to the concept planner, not universal or statutory defaults."
+  }
+}
