@@ -384,7 +384,7 @@ internal static class Program
                 name = "nextai.get_architectural_space_profiles",
                 title = "Get Next3D room and space function guidelines",
                 description =
-                    "Return the versioned library of 25 draft architectural space profiles. Each profile describes its room function, suggested m² target and soft range, preferred proportions, furniture/fixtures, layout guidance, clearances, privacy, adjacency, openings, services and quality checks. Numeric areas are non-statutory Next3D design recommendations, not building-code minima, and must be confirmed or overridden for each project.",
+                    "Return the versioned draft architectural space-profile library. Each profile describes its room function, applicable building uses, suggested m² target and soft range, preferred proportions, furniture/fixtures, layout guidance, clearances, privacy, adjacency, openings, services and quality checks. Numeric areas are non-statutory Next3D design recommendations, not building-code minima, and must be confirmed or overridden for each project.",
                 inputSchema = new { type = "object", properties = new Dictionary<string, object>(), additionalProperties = false },
                 annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
             },
@@ -411,7 +411,7 @@ internal static class Program
                 name = "nextai.resolve_architectural_space_program",
                 title = "Resolve and validate a building's room-by-room space programme",
                 description =
-                    "Accept a level-specific schedule of uniquely identified spaces and resolve each room against the NextAI profile library. Uses explicit user m² values first; otherwise surfaces a draft profile suggestion and returns REQUIRES_USER_CONFIRMATION. A malformed explicit area is rejected and never replaced by a profile default. Checks each profile against applicable_building_uses; mixed-use projects require a functional_use for every room. Enforces user/project min/max room-area bounds, validates adjacency targets, reports one-way adjacency, detects direct adjacency conflicts with profile separation guidance, checks en-suite bedroom links and external bathroom access confirmation, and reports room-area bands and total area. It does not place geometry, assert code compliance or authorise mutation.",
+                    "Accept a level-specific schedule of uniquely identified spaces and resolve each room against the NextAI profile library. Uses explicit user m² values first; otherwise surfaces a draft profile suggestion and returns REQUIRES_USER_CONFIRMATION. A malformed explicit area is rejected and never replaced by a profile default. Checks each profile against applicable_building_uses; mixed-use projects require a functional_use for every room, and single-use projects reject a conflicting room-level functional_use. Enforces user/project min/max room-area bounds, validates adjacency targets, reports one-way adjacency, detects direct adjacency conflicts with profile separation guidance, checks en-suite bedroom links and external bathroom access confirmation, and reports room-area bands and total area. It does not place geometry, assert code compliance or authorise mutation.",
                 inputSchema = new
                 {
                     type = "object",
