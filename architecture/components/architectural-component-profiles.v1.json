@@ -2973,6 +2973,64 @@
       "export_semantics": [
         "CAD/BIM mappings are deferred and must be separately verified"
       ]
+    },
+    {
+      "profile_id": "stadium_seating_array",
+      "component_type": "furniture",
+      "label": "Parametric stadium seating row array",
+      "aliases": [
+        "stadium seat array",
+        "spectator seating row",
+        "tiered seating array",
+        "arena seating bay"
+      ],
+      "applicable_uses": [
+        "sports_stadium",
+        "indoor_arena",
+        "sports_hall",
+        "auditorium"
+      ],
+      "geometry": "A parametric row or curved row-band footprint hosting repeated seat instances. The parent geometry identifies the row envelope; seat placement is described by explicit pitch, bay/aisle partitioning, row count and local plan/elevation parameters. This profile does not create structural rakers, supports or fixing details.",
+      "parameters": [
+        "row_geometry",
+        "tier_id",
+        "row_number",
+        "seat_count",
+        "seat_pitch_mm",
+        "seat_elevation_mm",
+        "bay_count",
+        "seats_per_bay",
+        "aisle_count",
+        "aisle_width_mm",
+        "arc_start_mm",
+        "arc_end_mm",
+        "orientation_or_curve_frame"
+      ],
+      "dependencies": [
+        "spectator_seating_row_space",
+        "confirmed_or_proposed_seating_layout",
+        "user_supplied_seat_pitch_and_aisle_inputs",
+        "viewing_sector_reference"
+      ],
+      "quality_checks": [
+        "seat_count_equals_sum_of_bay_counts",
+        "seat_pitch_is_explicit_and_positive",
+        "seat_bays_do_not_overlap_aisles",
+        "array_geometry_is_contained_by_host_row",
+        "tier_and_row_identity_are_stable",
+        "seat_elevation_is_explicitly_proposed_or_confirmed",
+        "sightlines_and_accessibility_are_separately_assessed_before_approval"
+      ],
+      "unresolved": [
+        "Individual chair solids, fixing systems, row rakers, supporting structure, sightlines, C-values, egress and accessible seating compliance are outside this profile and require separate architectural/structural or regulatory work."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "NextAI stadium architectural parametric component draft; not independently reviewed",
+      "export_semantics": [
+        "Map the parametric seating array to IFC furniture/seating entities only after target-host semantics and round-trip are verified."
+      ]
     }
   ]
 }
