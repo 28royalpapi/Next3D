@@ -914,6 +914,38 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $v2OutsideRoomCall
 
+          # A larger, still room-contained door sweep intentionally intersects
+          # the sofa. This remains a geometry PASS but must report the furniture
+          # obstruction as an architectural review warning.
+          $v2DoorSwingCollisionModel = $v2SmokeModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $collisionDoor = @($v2DoorSwingCollisionModel.buildings[0].levels[0].openings |
+            Where-Object { $_.id -eq "entry-door" })[0]
+          foreach ($swingPoint in $collisionDoor.swing_clearance_geometry.components[0].outer_ring.points) {
+            $swingPoint[0] = 1000 + (($swingPoint[0] - 1000) * 1.5)
+            $swingPoint[1] = $swingPoint[1] * 1.5
+          }
+          $v2DoorSwingCollisionJson = ConvertTo-Json -InputObject $v2DoorSwingCollisionModel -Depth 80 -Compress
+          $v2DoorSwingCollisionCall = @{
+            jsonrpc = "2.0"; id = 64; method = "tools/call"
+            params = @{ name = "nextai.validate_architectural_building_model_v2"; arguments = @{ building_model_json = $v2DoorSwingCollisionJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2DoorSwingCollisionCall
+
+          # A translated door sweep leaves the declared room. This must fail
+          # the semantic geometry gate rather than be treated as clear.
+          $v2DoorSwingOutsideModel = $v2SmokeModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $outsideDoor = @($v2DoorSwingOutsideModel.buildings[0].levels[0].openings |
+            Where-Object { $_.id -eq "entry-door" })[0]
+          foreach ($swingPoint in $outsideDoor.swing_clearance_geometry.components[0].outer_ring.points) {
+            $swingPoint[0] = $swingPoint[0] + 12000
+          }
+          $v2DoorSwingOutsideJson = ConvertTo-Json -InputObject $v2DoorSwingOutsideModel -Depth 80 -Compress
+          $v2DoorSwingOutsideCall = @{
+            jsonrpc = "2.0"; id = 63; method = "tools/call"
+            params = @{ name = "nextai.validate_architectural_building_model_v2"; arguments = @{ building_model_json = $v2DoorSwingOutsideJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2DoorSwingOutsideCall
+
           # Exercise the same MCP validator with a four-segment rational NURBS
           # boundary (a circular gallery); this proves the runtime curve path.
           $v2NurbsModelJson = Get-Content -Raw -LiteralPath "tests/fixtures/architectural-building-model-v2-nurbs-smoke.json"
@@ -1177,7 +1209,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 62) { throw "MCP stdio returned $($responses.Count) responses; expected 62 (notification has no response)." }
+          if ($responses.Count -ne 64) { throw "MCP stdio returned $($responses.Count) responses; expected 64 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1288,6 +1320,25 @@ jobs:
           }
           Write-Host "NEXT3D_PROFILE_DRIVEN_FURNITURE_CLEARANCE_WARNING=PASS"
           Write-Host "NEXT3D_FURNITURE_ROOM_BOUNDARY_REJECTION=PASS"
+          $doorSwingCollisionResponse = $responses | Where-Object { $_.id -eq 64 } | Select-Object -First 1
+          $doorSwingCollisionValidation = $doorSwingCollisionResponse.result.structuredContent
+          $doorSwingWarnings = @($doorSwingCollisionValidation.warnings | Where-Object { $_ -like "*entry-door*sofa-main*" })
+          if ($null -eq $doorSwingCollisionResponse -or
+              $doorSwingCollisionValidation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $doorSwingWarnings.Count -ne 1) {
+            throw ("A room-contained door swing that crosses the sofa was not reported as a clearance warning: " +
+              ($doorSwingCollisionValidation | ConvertTo-Json -Depth 50 -Compress))
+          }
+          $doorSwingOutsideResponse = $responses | Where-Object { $_.id -eq 63 } | Select-Object -First 1
+          $doorSwingOutsideValidation = $doorSwingOutsideResponse.result.structuredContent
+          if ($null -eq $doorSwingOutsideResponse -or
+              $doorSwingOutsideValidation.validation_status -ne "FAIL" -or
+              @($doorSwingOutsideValidation.errors | Where-Object { $_ -like "*Door 'entry-door' swing clearance envelope extends outside declared swing space*" }).Count -ne 1) {
+            throw ("A door swing outside its declared room was not rejected: " +
+              ($doorSwingOutsideValidation | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_DOOR_SWING_FURNITURE_CLEARANCE_WARNING=PASS"
+          Write-Host "NEXT3D_DOOR_SWING_ROOM_BOUNDARY_REJECTION=PASS"
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NET_AREA_M2=$($livingArea[0].area_m2)"
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_UNRESOLVED_ITEMS=$($unresolved.Count)"
           $nurbsResponse = $responses | Where-Object { $_.id -eq 41 } | Select-Object -First 1
