@@ -42,7 +42,16 @@ export function loadArchitecturalSpaceProfileCatalogue() {
       parsed.solver_access_policy.statutory !== false ||
       parsed.solver_access_policy.requires_project_confirmation !== true ||
       !(Number(parsed.solver_access_policy.default_minimum_shared_wall_mm) > 0) ||
-      !(Number(parsed.solver_access_policy.default_ensuite_door_width_mm) > 0)) {
+      !(Number(parsed.solver_access_policy.default_ensuite_door_width_mm) > 0) ||
+      !parsed.solver_window_placement_policy ||
+      parsed.solver_window_placement_policy.schema_version !== "nextai.architectural-solver-window-placement-policy.v1" ||
+      parsed.solver_window_placement_policy.value_status !== "legacy_draft_design_proposal_unreviewed" ||
+      parsed.solver_window_placement_policy.statutory !== false ||
+      parsed.solver_window_placement_policy.requires_project_confirmation !== true ||
+      !Number.isFinite(Number(parsed.solver_window_placement_policy.default_corner_clearance_mm)) ||
+      Number(parsed.solver_window_placement_policy.default_corner_clearance_mm) < 0 ||
+      !Number.isFinite(Number(parsed.solver_window_placement_policy.default_window_to_opening_clearance_mm)) ||
+      Number(parsed.solver_window_placement_policy.default_window_to_opening_clearance_mm) < 0) {
     throw new Error("The versioned Next3D architectural space-program catalogue is incomplete or missing solver zoning data.");
   }
   const accessPolicy = parsed.solver_access_policy;
@@ -66,6 +75,21 @@ export function loadArchitecturalSpaceProfileCatalogue() {
   }
   if (parsed.profile_count !== parsed.profiles.length) {
     throw new Error("The Next3D room profile_count does not match the registered profile collection.");
+  }
+  for (const profile of parsed.profiles) {
+    const proposal = profile.solver_window_proposal;
+    if (proposal == null) continue;
+    if (proposal.dimension_status !== "proposed" ||
+        proposal.value_status !== "legacy_draft_design_proposal_unreviewed" ||
+        proposal.statutory !== false ||
+        proposal.requires_project_confirmation !== true ||
+        !(Number(proposal.width_mm) > 0) ||
+        !(Number(proposal.height_mm) > 0) ||
+        !Number.isFinite(Number(proposal.sill_height_mm)) ||
+        Number(proposal.sill_height_mm) < 0 ||
+        !String(proposal.preset ?? "").trim()) {
+      throw new Error("Room profile '" + profile.profile_id + "' has an invalid or over-authoritative window proposal.");
+    }
   }
   // Build both indices before publishing the cache. A duplicate/ambiguous
   // reference must fail closed without leaving a partially initialised cache.
