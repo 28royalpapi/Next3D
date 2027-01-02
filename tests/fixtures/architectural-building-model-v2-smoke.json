@@ -340,6 +340,10 @@
                         "holes": []
                       }
                     ]
+                  },
+                  "parameters": {
+                    "height_mm": 850,
+                    "height_status": "proposed"
                   }
                 },
                 {
@@ -377,6 +381,10 @@
                         "holes": []
                       }
                     ]
+                  },
+                  "parameters": {
+                    "height_mm": 450,
+                    "height_status": "proposed"
                   }
                 }
               ]
