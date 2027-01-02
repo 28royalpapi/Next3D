@@ -82,7 +82,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("tests/fixtures/architectural-building-model-v2-nurbs-smoke.json", workflow)
         self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
         self.assertIn("NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 75", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 76", workflow)
         planner = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalOrthogonalPolygonPlanner.cs").read_text(encoding="utf-8")
         self.assertIn("sharedBoundaryGraphConnected", planner)
         self.assertIn("walkable_access_status", planner)
@@ -90,6 +90,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
             "NEXT3D_PROFILE_BUILDING_USE_COMPATIBILITY=PASS",
             "NEXT3D_EXPLICIT_AREA_FAIL_CLOSED=PASS",
             "NEXT3D_MIXED_USE_ROOM_FUNCTION_GOVERNANCE=PASS",
+            "NEXT3D_SINGLE_USE_ROOM_FUNCTION_CONSISTENCY=PASS",
             "NEXT3D_DISCONNECTED_ROOM_TOPOLOGY_GATE=PASS",
         ):
             self.assertIn(marker, workflow)
@@ -250,7 +251,9 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("ROOM_FUNCTIONAL_USE_REQUIRED", resolver)
         self.assertIn("invalid_explicit_value", resolver)
         self.assertIn("profile_applicability_checks", resolver)
+        self.assertIn("ROOM_FUNCTIONAL_USE_CONFLICTS_WITH_BUILDING_USE", resolver)
         self.assertIn("residential-and-workplace-room-profiles.v1.json", self.project)
+        self.assertNotIn("library of 25 draft architectural space profiles", self.program)
         self.assertIn("nextai-architectural-space-profile-catalogue.v1.schema.json", self.project)
         self.assertIn("nextai.get_architectural_space_profiles", self.program)
 
