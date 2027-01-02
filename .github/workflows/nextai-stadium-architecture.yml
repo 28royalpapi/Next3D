@@ -9,6 +9,7 @@ on:
       - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
       - "apps/NextAI.McpServer/StadiumOvalBowlPlanner.cs"
       - "apps/NextAI.McpServer/StadiumOvalBowlModelCompiler.cs"
+      - "apps/NextAI.McpServer/ArchitecturalBuildingModelV2Validator.cs"
       - "apps/NextAI.McpServer/ArchitecturalDesignLanguageCatalog.cs"
       - "architecture/components/architectural-component-profiles.v1.json"
       - "adapters/universal-host/architectural-building-model.v2.schema.json"
