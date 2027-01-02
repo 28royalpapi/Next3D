@@ -1287,6 +1287,9 @@ jobs:
           $qualityReview = $qualityReviewResponse.result.structuredContent
           $qualityBasisGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "project_code_basis" })
           $qualityGeometryGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "geometry_semantic_integrity" })
+          $qualityRoomGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "room_programme_alignment" })
+          $qualityDaylightGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "openings_and_daylight" })
+          $qualityDoorGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "door_openings_and_clearances" })
           $qualityFindingIds = @($qualityReview.findings | ForEach-Object { $_.finding_id })
           if ($null -eq $qualityReviewResponse -or
               $qualityReviewResponse.result.isError -eq $true -or
@@ -1297,6 +1300,12 @@ jobs:
               $qualityReview.score_policy -notmatch "No compensating aggregate score" -or
               $qualityBasisGate.Count -ne 1 -or $qualityBasisGate[0].status -ne "BLOCKED" -or
               $qualityGeometryGate.Count -ne 1 -or $qualityGeometryGate[0].status -ne "PASS" -or
+              $qualityRoomGate.Count -ne 1 -or $qualityRoomGate[0].status -ne "REVIEW" -or
+              $qualityDaylightGate.Count -ne 1 -or $qualityDaylightGate[0].status -ne "REVIEW" -or
+              $qualityDoorGate.Count -ne 1 -or $qualityDoorGate[0].status -ne "REVIEW" -or
+              $qualityReview.summary.rooms_outside_draft_area_guideline -ne 1 -or
+              $qualityReview.summary.rooms_without_modelled_daylight_opening -ne 1 -or
+              $qualityReview.summary.doors_with_unconfirmed_swing_envelope -ne 1 -or
               "SPACE_AREA_OUTSIDE_GUIDELINE" -notin $qualityFindingIds -or
               "DAYLIGHT_OPENING_NOT_MODELLED" -notin $qualityFindingIds -or
               "DOOR_SWING_ENVELOPE_UNCONFIRMED" -notin $qualityFindingIds -or
