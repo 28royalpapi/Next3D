@@ -1,0 +1,102 @@
+name: NextAI stadium architectural seating and concourse planner
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+      - nextai-native-connectors-20261228
+    paths:
+      - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
+      - "apps/NextAI.McpServer/Program.cs"
+      - "schemas/nextai-stadium-architecture-request.v1.schema.json"
+      - "tests/nextai/test_stadium_architecture_contract.py"
+      - "tests/nextai/fixtures/stadium_architecture_four_stand_request.v1.json"
+      - ".github/workflows/nextai-stadium-architecture.yml"
+  pull_request:
+    paths:
+      - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
+      - "apps/NextAI.McpServer/Program.cs"
+      - "schemas/nextai-stadium-architecture-request.v1.schema.json"
+      - "tests/nextai/test_stadium_architecture_contract.py"
+      - "tests/nextai/fixtures/stadium_architecture_four_stand_request.v1.json"
+      - ".github/workflows/nextai-stadium-architecture.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-stadium-architecture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stadium-architecture:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Test the typed stadium architecture request and capacity arithmetic
+        run: |
+          python -m unittest discover -s tests/nextai -p 'test_stadium_architecture_contract.py' -v
+          python -m json.tool schemas/nextai-stadium-architecture-request.v1.schema.json > $null
+          python -m json.tool tests/nextai/fixtures/stadium_architecture_four_stand_request.v1.json > $null
+      - name: Build local NextAI MCP architecture engine
+        run: dotnet build apps/NextAI.McpServer/NextAI.McpServer.csproj -c Release
+      - name: Exercise stadium seating generation through the actual MCP runtime
+        shell: pwsh
+        run: |
+          $requestJson = Get-Content -Raw -Path "tests/nextai/fixtures/stadium_architecture_four_stand_request.v1.json"
+          $server = "apps/NextAI.McpServer/bin/Release/net10.0-windows/NextAI.McpServer.dll"
+          if (-not (Test-Path $server)) { throw "The local NextAI MCP server build output is missing." }
+          $messages = @(
+            (@{
+              jsonrpc = "2.0"; id = 1; method = "initialize"
+              params = @{ protocolVersion = "2025-11-25"; capabilities = @{}; clientInfo = @{ name = "nextai-stadium-architecture-ci"; version = "1.0" } }
+            } | ConvertTo-Json -Depth 20 -Compress),
+            (@{ jsonrpc = "2.0"; id = 2; method = "tools/list"; params = @{} } | ConvertTo-Json -Depth 20 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 3; method = "tools/call"
+              params = @{ name = "nextai.plan_stadium_architecture"; arguments = @{ request_json = $requestJson } }
+            } | ConvertTo-Json -Depth 20 -Compress)
+          )
+          $raw = @($messages | dotnet $server)
+          if ($LASTEXITCODE -ne 0) { throw "NextAI MCP runtime exited with code $LASTEXITCODE." }
+          $responses = @($raw | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($responses.Count -ne 3 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or $responses[2].id -ne 3) {
+            throw "NextAI stadium MCP smoke did not return all expected JSON-RPC responses."
+          }
+          $tool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.plan_stadium_architecture" })
+          if ($tool.Count -ne 1) { throw "The stadium architecture planner is not registered in local MCP tool discovery." }
+          $result = $responses[2].result.structuredContent
+          if ($responses[2].result.isError -eq $true) {
+            throw ("Stadium architecture planner returned an MCP error: " + ($result | ConvertTo-Json -Depth 30 -Compress))
+          }
+          if ($result.status -ne "CANDIDATE_LAYOUT_READY_FOR_REVIEW" -or
+              $result.capacity.target_spectator_capacity -ne 10000 -or
+              $result.capacity.generated_seat_capacity -ne 10800 -or
+              $result.capacity.target_met -ne $true -or
+              $result.site_envelope.site_fit -ne $true -or
+              $result.seating_row_count -ne 80 -or
+              $result.stands.Count -ne 4 -or
+              $result.architectural_scope.geometry_generated -ne $true -or
+              $result.architectural_scope.seats_are_parametric_arrays -ne $true -or
+              $result.architectural_scope.structural_design_performed -ne $false -or
+              $result.mutation_permitted -ne $false -or
+              $result.sightline_status -ne "NOT_ASSESSED" -or
+              $result.code_compliance_status -ne "NOT_ASSESSED") {
+            throw ("Stadium architectural output failed its capacity, geometry, scope or review-only checks: " +
+              ($result | ConvertTo-Json -Depth 30 -Compress))
+          }
+          $standCapacity = @{}
+          foreach ($stand in $result.stands) { $standCapacity[$stand.side] = $stand.seat_count }
+          if ($standCapacity["north"] -ne 3300 -or $standCapacity["south"] -ne 3300 -or
+              $standCapacity["east"] -ne 2100 -or $standCapacity["west"] -ne 2100) {
+            throw ("Per-stand seating arithmetic is inconsistent: " + ($standCapacity | ConvertTo-Json -Compress))
+          }
+          Write-Host "NEXTAI_STADIUM_MCP_TOOL_DISCOVERY=PASS"
+          Write-Host "NEXTAI_STADIUM_SEATING_ROW_GEOMETRY=PASS"
+          Write-Host "NEXTAI_STADIUM_PARAMETRIC_SEAT_ARRAYS=PASS"
+          Write-Host "NEXTAI_STADIUM_CAPACITY_ARITHMETIC=PASS"
+          Write-Host "NEXTAI_STADIUM_SITE_ENVELOPE=PASS"
+          Write-Host "NEXTAI_STADIUM_REVIEW_ONLY_AND_NO_STRUCTURAL_DESIGN=PASS"
