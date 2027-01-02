@@ -997,7 +997,7 @@ def _automatic_exterior_window_openings(
             "project_window_proposal_override" if proposal_override or override_group
             else item.get("window_proposal_source")
         )
-        proposal_status = str(resolved_proposal.get("value_status") or "project_confirmed_proposal")
+        proposal_status = str(resolved_proposal.get("value_status") or "project_supplied_unreviewed")
         if resolved_proposal.get("dimension_status") != "proposed":
             proposal_status = "project_supplied_not_yet_professionally_verified"
         if sill_height + window_height > wall_height_mm + 1e-6:
