@@ -1203,7 +1203,7 @@ jobs:
               $dogLeg.component_type -ne "stair" -or
               $dogLeg.statutory -ne $false -or
               $dogLeg.requires_project_confirmation -ne $true -or
-              $dogLeg.parameters -notcontains "stairwell_void_id") {
+              $dogLeg.parameters -notcontains "central_well_or_void") {
             throw ("Next3D dog-leg stair component profile lookup failed: " +
               ($dogLeg | ConvertTo-Json -Depth 40 -Compress))
           }
