@@ -47,6 +47,7 @@ internal static class ArchitecturalBuildingModelV2Validator
         public int PolygonCount { get; set; }
         public int SpaceCount { get; set; }
         public int FurnitureFixtureCount { get; set; }
+        public int RemovedFurnitureFixtureCount { get; set; }
         public int WallCount { get; set; }
         public int OpeningCount { get; set; }
         public int VoidCount { get; set; }
@@ -73,6 +74,7 @@ internal static class ArchitecturalBuildingModelV2Validator
                 level_count = summary.LevelCount,
                 space_count = context.SpaceCount,
                 furniture_fixture_count = context.FurnitureFixtureCount,
+                removed_furniture_fixture_count = context.RemovedFurnitureFixtureCount,
                 wall_count = context.WallCount,
                 opening_count = context.OpeningCount,
                 void_count = context.VoidCount,
@@ -367,6 +369,7 @@ internal static class ArchitecturalBuildingModelV2Validator
                 Require(value is "present" or "proposed" or "removed" or "unknown",
                     $"Furniture/fixture '{id}' has an invalid status.");
             }
+            string placementStatus = OptionalString(component, "status") ?? "present";
             if (component.TryGetProperty("parameters", out JsonElement parameters) && parameters.ValueKind != JsonValueKind.Null)
             {
                 Require(parameters.ValueKind == JsonValueKind.Object,
@@ -392,7 +395,7 @@ internal static class ArchitecturalBuildingModelV2Validator
                 $"space[{spaceId}].furniture_and_fixtures[{id}].geometry");
             Require(ContainedBy(parentGeometry, geometry, context.Tolerance),
                 $"Furniture/fixture '{id}' extends outside parent space '{spaceId}' on level '{levelId}'.");
-            foreach (var existing in placed)
+            foreach (var existing in placed.Where(item => item.Status != "removed"))
             {
                 if (Overlaps(existing.Geometry, geometry, context.Tolerance))
                     context.Warnings.Add(
@@ -405,9 +408,9 @@ internal static class ArchitecturalBuildingModelV2Validator
             if (host is not null)
                 Require(context.ObjectIds.Contains(host),
                     $"Furniture/fixture '{id}' references unknown host object '{host}'.");
-            string placementStatus = OptionalString(component, "status") ?? "present";
             placed.Add((id, profileId, componentType, geometry, placementStatus));
-            context.FurnitureFixtureCount++;
+            if (placementStatus == "removed") context.RemovedFurnitureFixtureCount++;
+            else context.FurnitureFixtureCount++;
         }
 
         // Component-specific clearance checks are declared in the versioned
