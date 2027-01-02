@@ -385,6 +385,8 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("nextai.get_building_typology", self.program)
         self.assertIn("nextai.get_architectural_space_profile", self.program)
         self.assertIn("nextai.resolve_architectural_space_program", self.program)
+        self.assertIn("nextai.review_architectural_design_quality", self.program)
+        self.assertIn("non-compensatory gates", self.program)
         self.assertIn("tools/list", self.program)
 
     def test_connected_host_dispatchers_define_the_current_source_inventory(self):
