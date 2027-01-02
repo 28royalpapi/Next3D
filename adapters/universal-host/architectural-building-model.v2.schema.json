@@ -1140,6 +1140,25 @@
             "null"
           ],
           "maxLength": 120
+        },
+        "swing_space_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Explicit room into which the hinged door leaf swings; required with swing_clearance_geometry for geometric swing validation."
+        },
+        "swing_clearance_geometry": {
+          "$ref": "#/$defs/geometry",
+          "description": "Explicit polygonal swept-area envelope of the door leaf. Must lie within swing_space_id and remain clear of room-owned furniture/fixtures."
+        },
+        "swing_geometry_status": {
+          "enum": [
+            "confirmed",
+            "proposed",
+            "assumed",
+            "unknown"
+          ],
+          "description": "Evidence status for the supplied swept-area envelope."
         }
       }
     },
