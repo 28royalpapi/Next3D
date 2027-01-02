@@ -1551,10 +1551,29 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $v2OverlapCall
 
+          # Move a registered sofa footprint into the entry-door swept area.
+          # The model remains geometrically valid, but the validator must flag
+          # the clash as an architectural warning.
+          $v2DoorSwingClashModel = $v2SmokeModel | ConvertTo-Json -Depth 80 | ConvertFrom-Json -AsHashtable
+          $swingClashSofa = $v2DoorSwingClashModel.buildings[0].levels[0].spaces[0].furniture_and_fixtures |
+            Where-Object { $_.id -eq "sofa-main" } | Select-Object -First 1
+          $swingClashSofa.geometry.components[0].outer_ring.points = @(
+            @(1100,400), @(3100,400), @(3100,1300), @(1100,1300)
+          )
+          $v2DoorSwingClashJson = ConvertTo-Json -InputObject $v2DoorSwingClashModel -Depth 80 -Compress
+          $v2DoorSwingClashCall = @{
+            jsonrpc = "2.0"; id = 108; method = "tools/call"
+            params = @{
+              name = "nextai.validate_architectural_building_model_v2"
+              arguments = @{ building_model_json = $v2DoorSwingClashJson }
+            }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $v2DoorSwingClashCall
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 85) { throw "MCP stdio returned $($responses.Count) responses; expected 85 (notification has no response)." }
+          if ($responses.Count -ne 86) { throw "MCP stdio returned $($responses.Count) responses; expected 86 (notification has no response)." }
           $workspaceScheduleResponse = $responses | Where-Object { $_.id -eq 105 } | Select-Object -First 1
           $workspaceSchedules = $workspaceScheduleResponse.result.structuredContent
           if ($null -eq $workspaceScheduleResponse -or
@@ -1685,6 +1704,20 @@ jobs:
               ($overlapResult | ConvertTo-Json -Depth 50 -Compress))
           }
           Write-Host "NEXT3D_ROOM_FURNITURE_OVERLAP_RUNTIME=PASS"
+
+          $doorSwingClashResponse = $responses | Where-Object { $_.id -eq 108 } | Select-Object -First 1
+          $doorSwingClash = $doorSwingClashResponse.result.structuredContent
+          $doorSwingClashWarnings = @($doorSwingClash.warnings | Where-Object {
+            $_ -like "*Door 'entry-door' swing clearance envelope overlaps active furniture/fixture 'sofa-main'*"
+          })
+          if ($null -eq $doorSwingClashResponse -or
+              $doorSwingClash.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              $doorSwingClashWarnings.Count -ne 1 -or
+              $doorSwingClash.mutation_permitted -ne $false) {
+            throw ("An entry-door swept-area/furniture clash was not emitted as an architectural review warning: " +
+              ($doorSwingClash | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_DOOR_SWING_FURNITURE_CLASH_RUNTIME=PASS"
 
           $concaveResponse = $responses | Where-Object { $_.id -eq 99 } | Select-Object -First 1
           $concave = $concaveResponse.result.structuredContent
