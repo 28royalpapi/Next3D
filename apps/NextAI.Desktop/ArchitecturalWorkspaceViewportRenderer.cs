@@ -24,14 +24,17 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         public static P3 operator *(P3 a, double scale) => new(a.X * scale, a.Y * scale, a.Z * scale);
     }
 
-    private sealed record PolygonShape(List<P3> Outer, List<List<P3>> Holes, string Id, string Label);
-    private sealed record WallShape(string Id, string Type, double Thickness, double Height, List<P3> Path);
+    private sealed record PolygonShape(
+        List<P3> Outer, List<List<P3>> Holes, string Id, string Label, string SelectionKey);
+    private sealed record WallShape(
+        string Id, string Type, double Thickness, double Height, List<P3> Path, string SelectionKey);
     private sealed record OpeningShape(
         string Id, string Kind, string HostWallId, double Station, double Width,
         double Height, double Sill, double ClearWidth, int LeafCount,
         string Swing, string Handing, string OperableType,
-        string OpeningState, string DimensionStatus);
-    private sealed record GridAxisShape(string GridId, string AxisId, string GridKind, P3 Point, P3 Direction);
+        string OpeningState, string DimensionStatus, string SelectionKey);
+    private sealed record GridAxisShape(
+        string GridId, string AxisId, string GridKind, P3 Point, P3 Direction, string SelectionKey);
     private sealed record LevelPanel(
         string BuildingId,
         string BuildingName,
@@ -139,6 +142,9 @@ internal static class ArchitecturalWorkspaceViewportRenderer
         return result;
     }
 
+    private static string MakeSelectionKey(string buildingId, string levelId, string objectType, string objectId) =>
+        string.Join("::", buildingId, levelId, objectType, objectId);
+
     private static List<LevelPanel> ReadPanels(JsonElement model, Dictionary<string, Frame> frames, string siteFrameId,
         Dictionary<string, double> validatedSpaceAreas)
     {
@@ -156,7 +162,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 string frameId = ReadString(level, "coordinate_frame_id");
                 double elevation = ReadDouble(level, "elevation_mm");
 
-                var floorPlates = ReadPolygons(level.GetProperty("floor_plate"), "floor-plate", "Floor plate", frames, frameId, siteFrameId);
+                var floorPlates = ReadPolygons(level.GetProperty("floor_plate"), "floor-plate", "Floor plate",
+                    frames, frameId, siteFrameId, "");
                 var spaces = new List<PolygonShape>();
                 foreach (JsonElement space in level.GetProperty("spaces").EnumerateArray())
                 {
@@ -168,7 +175,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                         areaLabel += "\\n" + netArea.ToString("0.0", CultureInfo.InvariantCulture) + " m² net";
                     else
                         areaLabel += "\\nNet area unresolved";
-                    spaces.AddRange(ReadPolygons(space.GetProperty("geometry"), id, areaLabel, frames, frameId, siteFrameId));
+                    spaces.AddRange(ReadPolygons(space.GetProperty("geometry"), id, areaLabel,
+                        frames, frameId, siteFrameId, MakeSelectionKey(buildingId, levelId, "space", id)));
                 }
 
                 var walls = new List<WallShape>();
@@ -181,7 +189,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                     List<P3> local = FlattenPath(wall.GetProperty("geometry"));
                     List<P3> points = local.Select(point => TransformToSite(point, frames, frameId, siteFrameId)).ToList();
                     if (points.Count >= 2)
-                        walls.Add(new WallShape(id, type, thickness, height, points));
+                        walls.Add(new WallShape(id, type, thickness, height, points,
+                            MakeSelectionKey(buildingId, levelId, "wall", id)));
                 }
 
                 var openings = new List<OpeningShape>();
@@ -203,7 +212,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                         ReadString(opening, "handing"),
                         ReadString(opening, "operable_type"),
                         ReadString(opening, "opening_state"),
-                        ReadString(opening, "dimension_status")));
+                        ReadString(opening, "dimension_status"),
+                        MakeSelectionKey(buildingId, levelId, ReadString(opening, "kind"), ReadString(opening, "id"))));
                 }
 
                 var voids = new List<PolygonShape>();
@@ -211,7 +221,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 {
                     string id = ReadString(item, "id");
                     string kind = ReadString(item, "kind");
-                    voids.AddRange(ReadPolygons(item.GetProperty("geometry"), id, kind, frames, frameId, siteFrameId));
+                    voids.AddRange(ReadPolygons(item.GetProperty("geometry"), id, kind,
+                        frames, frameId, siteFrameId, MakeSelectionKey(buildingId, levelId, "void", id)));
                 }
 
                 var stairs = new List<PolygonShape>();
@@ -219,7 +230,9 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 {
                     string id = ReadString(route, "id");
                     string kind = ReadString(route, "kind");
-                    stairs.AddRange(ReadPolygons(route.GetProperty("footprint"), id, kind + " · " + ReadString(route, "stair_shape"), frames, frameId, siteFrameId));
+                    stairs.AddRange(ReadPolygons(route.GetProperty("footprint"), id,
+                        kind + " · " + ReadString(route, "stair_shape"), frames, frameId, siteFrameId,
+                        MakeSelectionKey(buildingId, levelId, "vertical_route", id)));
                 }
 
                 var gridAxes = new List<GridAxisShape>();
@@ -286,7 +299,8 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                             continue;
                         }
                         gridAxes.Add(new GridAxisShape(gridId, axisId, gridKind,
-                            point, new P3(direction.X / directionLength, direction.Y / directionLength, 0)));
+                            point, new P3(direction.X / directionLength, direction.Y / directionLength, 0),
+                            MakeSelectionKey(buildingId, levelId, "grid_axis", gridId + "/" + axisId)));
                     }
                 }
 
@@ -339,19 +353,19 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 var gridLine = new Polyline
                 {
                     Points = new PointCollection(new[] { ToCanvas(start), ToCanvas(end) }),
-                    Stroke = axis.GridId + "/" + axis.AxisId == selectedObjectId
+                    Stroke = axis.SelectionKey == selectedObjectId
                         ? new SolidColorBrush(Color.FromRgb(255, 194, 93))
                         : new SolidColorBrush(Color.FromArgb(150, 106, 144, 171)),
-                    StrokeThickness = axis.GridId + "/" + axis.AxisId == selectedObjectId ? 2.8 : 1.0,
+                    StrokeThickness = axis.SelectionKey == selectedObjectId ? 2.8 : 1.0,
                     StrokeDashArray = new DoubleCollection { 4, 4 },
                     ToolTip = "Grid " + axis.GridId + " · " + axis.AxisId + " · " + axis.GridKind,
                     IsHitTestVisible = true,
-                    Tag = axis.GridId + "/" + axis.AxisId,
+                    Tag = axis.SelectionKey,
                     Cursor = System.Windows.Input.Cursors.Hand
                 };
                 gridLine.MouseLeftButtonDown += (_, e) =>
                 {
-                    onObjectSelected?.Invoke(axis.GridId + "/" + axis.AxisId, "grid_axis");
+                    onObjectSelected?.Invoke(axis.SelectionKey, "grid_axis");
                     e.Handled = true;
                 };
                 canvas.Children.Add(gridLine);
@@ -381,23 +395,23 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 var path = new Polyline
                 {
                     Points = new PointCollection(wall.Path.Select(ToCanvas)),
-                    Stroke = wall.Id == selectedObjectId
+                    Stroke = wall.SelectionKey == selectedObjectId
                         ? new SolidColorBrush(Color.FromRgb(255, 194, 93))
                         : wall.Type == "external" ? new SolidColorBrush(Color.FromRgb(222, 232, 240)) :
                             new SolidColorBrush(Color.FromRgb(139, 173, 195)),
-                    StrokeThickness = wall.Id == selectedObjectId
+                    StrokeThickness = wall.SelectionKey == selectedObjectId
                         ? Math.Max(3.8, wall.Thickness * scale * 1.25)
                         : Math.Max(2.2, wall.Thickness * scale),
                     StrokeLineJoin = PenLineJoin.Round,
                     Fill = Brushes.Transparent,
                     ToolTip = wall.Type + " wall · " + wall.Id + " · " +
                         wall.Thickness.ToString("0", CultureInfo.InvariantCulture) + " mm thick",
-                    Tag = wall.Id,
+                    Tag = wall.SelectionKey,
                     Cursor = System.Windows.Input.Cursors.Hand
                 };
                 path.MouseLeftButtonDown += (_, e) =>
                 {
-                    onObjectSelected?.Invoke(wall.Id, "wall");
+                    onObjectSelected?.Invoke(wall.SelectionKey, "wall");
                     e.Handled = true;
                 };
                 canvas.Children.Add(path);
@@ -428,7 +442,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 if (tangent.Length <= 1e-6) continue;
                 tangent.Normalize();
                 Vector normal = new(-tangent.Y, tangent.X);
-                bool selectedOpening = opening.Id == selectedObjectId;
+                bool selectedOpening = opening.SelectionKey == selectedObjectId;
                 Brush openingBrush = selectedOpening
                     ? new SolidColorBrush(Color.FromRgb(255, 194, 93))
                     : opening.Kind == "door"
@@ -450,7 +464,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                     // Window frame lines sit inside the host wall thickness.
                     double frameOffset = Math.Max(1.0, wallStroke * 0.30);
                     AddPlanLine(canvas, startPoint + normal * frameOffset, endPoint + normal * frameOffset,
-                        openingBrush, selectedOpening ? 2.6 : 1.5, openingTooltip, opening.Id, onObjectSelected, "window");
+                        openingBrush, selectedOpening ? 2.6 : 1.5, openingTooltip, opening.SelectionKey, onObjectSelected, "window");
                     AddPlanLine(canvas, startPoint - normal * frameOffset, endPoint - normal * frameOffset,
                         openingBrush, selectedOpening ? 2.6 : 1.5, openingTooltip, opening.Id, onObjectSelected, "window");
                     AddPlanLine(canvas, startPoint - normal * (frameOffset * 1.6), startPoint + normal * (frameOffset * 1.6),
@@ -469,7 +483,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                         " · handing " + (opening.Handing.Length > 0 ? opening.Handing : "unspecified") +
                         " · leaf count " + opening.LeafCount.ToString(CultureInfo.InvariantCulture) +
                         " · absolute swing side not projected without an explicit room-side reference",
-                        opening.Id, onObjectSelected, "door");
+                        opening.SelectionKey, onObjectSelected, "door");
                     AddPlanLine(canvas, startPoint - normal * (wallStroke * 0.45), startPoint + normal * (wallStroke * 0.45),
                         openingBrush, selectedOpening ? 2.8 : 1.5, openingTooltip, opening.Id, onObjectSelected, "door");
                     AddPlanLine(canvas, endPoint - normal * (wallStroke * 0.45), endPoint + normal * (wallStroke * 0.45),
@@ -479,7 +493,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                 {
                     AddPlanLine(canvas, startPoint, endPoint, openingBrush,
                         selectedOpening ? 3.0 : 1.5, openingTooltip + " · generic opening symbol",
-                        opening.Id, onObjectSelected, "opening");
+                        opening.SelectionKey, onObjectSelected, "opening");
                 }
             }
 
@@ -624,11 +638,11 @@ internal static class ArchitecturalWorkspaceViewportRenderer
     {
         foreach (PolygonShape polygon in polygons)
         {
-            bool selected = string.Equals(polygon.Id, selectedObjectId, StringComparison.Ordinal);
+            bool selected = string.Equals(polygon.SelectionKey, selectedObjectId, StringComparison.Ordinal);
             Brush objectStroke = selected ? new SolidColorBrush(Color.FromRgb(255, 194, 93)) : stroke;
             DrawPolygonPath(canvas, polygon.Outer, toCanvas, fill, objectStroke,
                 selected ? Math.Max(2.8, strokeWidth * 2.2) : strokeWidth, dashed,
-                polygon.Label + " · " + polygon.Id, polygon.Id, objectType, onObjectSelected);
+                polygon.Label + " · " + polygon.Id, polygon.SelectionKey, objectType, onObjectSelected);
             if (addHoles)
                 foreach (List<P3> hole in polygon.Holes)
                 {
@@ -638,7 +652,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
                         new SolidColorBrush(Color.FromRgb(3, 6, 9)));
                     DrawPolygonPath(canvas, hole, toCanvas, Brushes.Transparent, objectStroke,
                         Math.Max(1, strokeWidth), true, "Internal void · " + polygon.Id,
-                        polygon.Id, objectType, onObjectSelected);
+                        polygon.SelectionKey, objectType, onObjectSelected);
                 }
         }
     }
@@ -863,7 +877,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
     }
 
     private static List<PolygonShape> ReadPolygons(JsonElement geometry, string id, string label,
-        Dictionary<string, Frame> frames, string frameId, string siteFrameId)
+        Dictionary<string, Frame> frames, string frameId, string siteFrameId, string selectionKey)
     {
         var output = new List<PolygonShape>();
         if (geometry.ValueKind != JsonValueKind.Object ||
@@ -889,7 +903,7 @@ internal static class ArchitecturalWorkspaceViewportRenderer
             output.Add(new PolygonShape(
                 outer.Select(point => TransformToSite(point, frames, frameId, siteFrameId)).ToList(),
                 holes, id + (index == 0 ? "" : "-" + index.ToString(CultureInfo.InvariantCulture)),
-                label));
+                label, selectionKey));
             index++;
         }
         return output;
