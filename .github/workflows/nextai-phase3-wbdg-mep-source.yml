@@ -1,0 +1,63 @@
+name: NextAI Phase 3 WBDG two-storey MEP source audit and views
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - ".github/workflows/nextai-phase3-wbdg-mep-source.yml"
+      - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+      - "tests/nextai/test_phase3_ifc_source_audit.py"
+      - "tests/nextai/test_phase3_ifc_candidate_plan_views.py"
+  pull_request:
+    paths:
+      - ".github/workflows/nextai-phase3-wbdg-mep-source.yml"
+      - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wbdg-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile IFC source and view modules
+        run: |
+          python -m py_compile training/nextai/operator_phase3/audit_ifc_source_models.py training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py
+      - name: Install pinned IFC geometry dependencies
+        run: |
+          python -m pip install "ifcopenshell==0.9.0.post1" "matplotlib>=3.8,<4" "shapely==2.1.2"
+      - name: Test IFC source and geometry view contracts
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_phase3_ifc_source_audit.py" -v
+          python -m unittest discover -s tests/nextai -p "test_phase3_ifc_candidate_plan_views.py" -v
+      - name: Audit WBDG original source models and relationships
+        run: |
+          python training/nextai/operator_phase3/audit_ifc_source_models.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-wbdg-office-two-storey-architecture-mep \
+            --output wbdg-review/source-audit.json
+      - name: Render WBDG architecture and combined MEP floor-view candidates
+        run: |
+          python training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-wbdg-office-two-storey-architecture-mep \
+            --output-dir wbdg-review/views
+      - name: Upload WBDG audit and view review package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-wbdg-source-and-view-review
+          path: wbdg-review/**
+          if-no-files-found: warn
+          retention-days: 30

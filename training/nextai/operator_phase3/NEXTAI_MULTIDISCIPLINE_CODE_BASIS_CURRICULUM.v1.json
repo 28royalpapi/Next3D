@@ -1,0 +1,134 @@
+{
+  "schema_version": "nextai.phase3.multidiscipline-code-basis-curriculum.v1",
+  "training_role": "NextAI is a project code-basis coordinator and native drawing planner. It identifies the code basis for each discipline, preserves exact editions and clause provenance, requests missing information, and maps reviewed results into native drawing plans. It is not a universal code oracle or a numerical engineering solver.",
+  "candidate_status": "CANDIDATE_ONLY_NOT_YET_INTEGRATED_INTO_ALL_FAMILY_SFT",
+  "contracts": {
+    "registry": "training/nextai/operator_phase3/engineering_discipline_code_profiles.v1.json",
+    "schema": "training/nextai/operator_phase3/engineering_discipline_code_basis.v1.schema.json",
+    "validator": "training/nextai/operator_phase3/validate_engineering_discipline_code_basis.py"
+  },
+  "disciplines": {
+    "architecture": [
+      "planning and development-control rules",
+      "building regulations and approved documents",
+      "fire/escape and accessibility",
+      "energy/conservation and dimensional/occupancy constraints"
+    ],
+    "structural": [
+      "material-specific structural design standards",
+      "loads and combinations",
+      "National Annex/local adoption",
+      "design/execution/detailing clauses"
+    ],
+    "electrical": [
+      "wiring/installation rules",
+      "utility/distribution operator requirements",
+      "earthing/protection",
+      "fire and emergency power"
+    ],
+    "plumbing": [
+      "water supply and quality",
+      "sanitary drainage and vent",
+      "rainwater/storm drainage",
+      "water/sewer authority rules"
+    ],
+    "hvac": [
+      "ventilation and indoor air",
+      "thermal comfort and energy",
+      "refrigerant safety",
+      "smoke/fire interfaces",
+      "equipment/duct installation"
+    ],
+    "mechanical_building_services": [
+      "plant/equipment safety",
+      "pressure systems where applicable",
+      "service access/clearance and maintainability"
+    ],
+    "mechanical_component": [
+      "materials",
+      "geometric dimensioning/tolerancing",
+      "fits/manufacturing tolerances",
+      "welding/fasteners/surface finish when in scope"
+    ],
+    "fire_life_safety": [
+      "compartmentation/resistance",
+      "means of escape",
+      "detection/suppression/smoke control"
+    ],
+    "accessibility": [
+      "accessible routes/circulation",
+      "door and sanitary clearances",
+      "lifts/parking/signage where applicable"
+    ],
+    "building_energy": [
+      "envelope thermal performance",
+      "lighting and plant energy",
+      "approved energy assessment method"
+    ]
+  },
+  "workflow": [
+    "Read project jurisdiction, municipality/state/nation, building-control or other competent authority and contractual specification.",
+    "List each discipline that is actually in project scope; mark other disciplines not_in_scope only with a project-specific reason.",
+    "For every in-scope discipline, resolve the exact standard title, edition/year, amendments and National Annex/local adoption where applicable.",
+    "Check current/effective/transition/withdrawn status from controlled source evidence; a remembered or previously used edition is not a default.",
+    "Record source document identity and SHA-256, authority/selection evidence and exact relevant clauses.",
+    "For each formula or calculation method, record the clause, source, symbols, input/output units, assumptions and applicability.",
+    "If any selection, clause, unit or applicability is unknown, ask a focused clarification and block code-dependent planning/compliance claims.",
+    "Carry the resolved code profile and reference clauses with every drawing/action plan and external calculation request; changes require a new version and revalidation."
+  ],
+  "training_rules": [
+    "Never infer country-specific requirements from language, drawing style or model defaults.",
+    "Never copy a code edition from another project without project/authority confirmation.",
+    "Never use an equation without its source clause and symbol/unit definitions.",
+    "Never describe a drawing as compliant just because its linework looks plausible.",
+    "Never use an obsolete or transitional edition without explicit authority/project disposition.",
+    "Do not silently combine standards from different jurisdictions; resolve conflicts through project authority/engineer.",
+    "Native drawing proposals must preserve code basis metadata; no native mutation is authorized by code-basis validation."
+  ],
+  "evidence_contract": {
+    "every_selected_standard_requires": [
+      "exact_title",
+      "edition",
+      "amendments",
+      "national_annex_or_local_adoption_if_applicable",
+      "effective_status",
+      "source_reference",
+      "source_sha256",
+      "referenced_clauses"
+    ],
+    "every_method_requires": [
+      "standard_title",
+      "edition",
+      "clause_reference",
+      "source_reference",
+      "source_sha256",
+      "input_symbols_and_units",
+      "output_units",
+      "assumptions",
+      "applicability_statement"
+    ],
+    "required_project_context": [
+      "project_jurisdiction",
+      "authority_or_approving_body",
+      "project_specification_reference_and_hash",
+      "unit_system"
+    ]
+  },
+  "gates": {
+    "unresolved_code_basis": "REQUIRES_CLARIFICATION",
+    "code_validator_pass": "PERMITS_USER_CONFIRMATION_ONLY",
+    "independent_design_review": "STILL_REQUIRED_WHERE_ENGINEERING_SAFETY_REQUIRES_IT",
+    "native_mutation": "NEVER_AUTHORIZED_BY_THIS_CURRICULUM",
+    "local_numerical_design": "NOT_PERFORMED"
+  },
+  "evaluation_cases": [
+    "A drawing uses a familiar but superseded edition; NextAI asks for exact project/authority selection instead of assuming it.",
+    "Electrical design method lacks an exact clause or unit mapping; NextAI blocks the method and asks for the missing source.",
+    "Plumbing plan includes pipe sizes but no selected plumbing/water-authority basis; NextAI does not claim compliance.",
+    "HVAC ventilation calculation refers to a different edition from project basis; NextAI flags the mismatch.",
+    "Mechanical part uses a tolerance value with no selected manufacturing standard or source; NextAI asks for specification.",
+    "A project has no mechanical component scope; NextAI records a reason rather than pretending a mechanical standard applies.",
+    "Changing the project jurisdiction invalidates previously bound discipline profiles and requires a new selection/review."
+  ],
+  "note": "The code-basis validator checks exact selection and provenance. It does not verify code compliance, perform calculations or approve construction documents. This curriculum is candidate-only until source records and SFT integration are complete."
+}

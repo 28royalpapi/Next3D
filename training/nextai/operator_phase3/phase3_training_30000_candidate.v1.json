@@ -1,0 +1,617 @@
+{
+  "schema_version": "nextai.phase3.30000-step-candidate.v1",
+  "status": "CANDIDATE_DEFINED_DATASET_AND_GPU_PREFLIGHT_NOT_YET_PASSED_LAUNCH_NOT_AUTHORIZED",
+  "purpose": "Expanded Phase 3 drawing-to-native-action-plan curriculum covering architecture and edits, structural request/result/detailing, electrical, plumbing, HVAC/mechanical building services, mechanical parts, native edit recovery and integrated four-host workflows.",
+  "training_evidence_class": "planning_supervision",
+  "model": {
+    "base_model": "Qwen/Qwen3.5-0.8B",
+    "initialization": "verified Phase 2 final adapter after 10,000 Phase 2 updates",
+    "phase1_steps": 6000,
+    "phase2_steps": 10000,
+    "prior_cumulative_steps": 16000,
+    "planned_phase3_additional_steps": 30000,
+    "target_cumulative_optimizer_step": 46000,
+    "effective_batch_size": 2,
+    "train_examples": 12000,
+    "validation_examples": 1500,
+    "test_examples": 1500,
+    "expected_training_example_exposures": 60000,
+    "nominal_train_passes": 5,
+    "held_out_validation_test_used_for_gradient_updates": false
+  },
+  "stage_step_definition": "One optimizer update. Not a drawing, native operation, training record or verified application action.",
+  "stages": [
+    {
+      "name": "live_workspace_and_native_tool_grounding",
+      "start": 1,
+      "end": 1500,
+      "steps": 1500,
+      "host_steps": {
+        "autocad": 525,
+        "revit": 525,
+        "freecad": 225,
+        "bimcraft": 225
+      },
+      "objective": "Observe the active host/version, recognize actual ribbon/workbench/MCP tools, read live parameter schemas and bind visual controls to callable native operations without confusing observation, proposal, permission or execution."
+    },
+    {
+      "name": "architectural_drawing_interpretation_and_reconstruction",
+      "start": 1501,
+      "end": 6000,
+      "steps": 4500,
+      "host_steps": {
+        "autocad": 1575,
+        "revit": 1575,
+        "freecad": 675,
+        "bimcraft": 675
+      },
+      "objective": "Interpret and reconstruct dimensioned plans, elevations and sections; preserve room/wall topology, grids, storeys, openings, stairs, roofs, voids, dimensions, schedules and level relationships. Distinguish doors from windows using source symbols, annotations, family/category, wall hosting and opening geometry."
+    },
+    {
+      "name": "architectural_existing_model_editing_and_preservation",
+      "start": 6001,
+      "end": 9000,
+      "steps": 3000,
+      "host_steps": {
+        "autocad": 1050,
+        "revit": 1050,
+        "freecad": 450,
+        "bimcraft": 450
+      },
+      "objective": "Edit an existing project rather than redraw it: resize an identified window, move a door, adjust a wall/opening and preserve unaffected geometry, room adjacency, dimensions, hosted relationships and object identity. Require before/after read-back and explicit change scope."
+    },
+    {
+      "name": "structural_design_orchestration_and_detailing",
+      "start": 9001,
+      "end": 16500,
+      "steps": 7500,
+      "host_steps": {
+        "autocad": 2625,
+        "revit": 2625,
+        "freecad": 1125,
+        "bimcraft": 1125
+      },
+      "subcurriculum": {
+        "bungalow_and_single_storey": 1500,
+        "multistorey_ground_plus_one_to_ground_plus_five": 1500,
+        "cantilever_and_transfer_cases": 1500,
+        "external_calculation_request_and_result_validation": 1500,
+        "reinforcement_and_native_structural_detailing": 1500
+      },
+      "objective": "Read full structural drawing packages; classify bungalow, G+1 through G+5 and cantilever cases; identify ground-bearing/suspended/roof slabs, foundations, columns, beams, walls, stairs and load paths. Prepare code-specific external calculation requests; validate member-by-member external results; require independent engineer approval; translate approved values into host-specific reinforcement and structural drawing action plans. Never perform or certify structural calculations locally."
+    },
+    {
+      "name": "electrical_design_drawing_and_native_action_planning",
+      "start": 16501,
+      "end": 18750,
+      "steps": 2250,
+      "host_steps": {
+        "autocad": 790,
+        "revit": 790,
+        "freecad": 335,
+        "bimcraft": 335
+      },
+      "objective": "Read and prepare electrical plans for lighting, switches, outlets, power circuits, distribution boards/panels, schedules, conduit/cable routes, earthing and emergency circuits. Preserve room/level relationships, circuit identity and source-confirmed ratings; ask for missing engineering inputs."
+    },
+    {
+      "name": "plumbing_water_supply_and_drainage_drawing",
+      "start": 18751,
+      "end": 21000,
+      "steps": 2250,
+      "host_steps": {
+        "autocad": 790,
+        "revit": 790,
+        "freecad": 335,
+        "bimcraft": 335
+      },
+      "objective": "Read and prepare water supply, hot/cold water, sanitary, soil/waste/vent, rainwater and site drainage layouts; place fixtures, connect risers, set source-supported pipe sizes/slopes, cleanouts, valves and schedules; coordinate shafts and penetrations."
+    },
+    {
+      "name": "hvac_mechanical_services_and_coordinated_mep",
+      "start": 21001,
+      "end": 24750,
+      "steps": 3750,
+      "host_steps": {
+        "autocad": 1313,
+        "revit": 1312,
+        "freecad": 563,
+        "bimcraft": 562
+      },
+      "objective": "Model and coordinate HVAC/mechanical building services—equipment, ducts, fittings, dampers, diffusers, pipework, plant connections and access—with electrical and plumbing across multiple levels. Preserve system connectivity, clearances, service zones, shafts and clash checks; do not relabel disconnected schematic lines as coordinated systems."
+    },
+    {
+      "name": "dimensioned_mechanical_parts_and_assemblies",
+      "start": 24751,
+      "end": 27750,
+      "steps": 3000,
+      "host_steps": {
+        "autocad": 1500,
+        "revit": 0,
+        "freecad": 1500,
+        "bimcraft": 0
+      },
+      "objective": "Interpret dimensioned mechanical component drawings and create host-specific part/assembly action plans for AutoCAD and FreeCAD: orthographic views, sections, datums, holes, slots, radii, chamfers, fillets, solids, feature relationships, dimensions and specified tolerances. Do not invent material, fit, machining or load-rating data."
+    },
+    {
+      "name": "native_edit_undo_recovery_and_persistence",
+      "start": 27751,
+      "end": 29000,
+      "steps": 1250,
+      "host_steps": {
+        "autocad": 438,
+        "revit": 437,
+        "freecad": 188,
+        "bimcraft": 187
+      },
+      "objective": "Select exact existing native objects, apply bounded edits, inspect changed and unaffected entities, perform committed host undo/redo, save, close, reopen and compare native geometry/semantics. Training proposals remain distinct from actual execution receipts."
+    },
+    {
+      "name": "integrated_end_to_end_engineering_operator_tasks",
+      "start": 29001,
+      "end": 30000,
+      "steps": 1000,
+      "host_steps": {
+        "autocad": 350,
+        "revit": 350,
+        "freecad": 150,
+        "bimcraft": 150
+      },
+      "objective": "Combine architecture, structural request/result/detailing, electrical, plumbing, HVAC/mechanical services and mechanical-part workflows into complete multi-sheet projects, with explicit approvals, host-specific action plans, verification, edit/recovery and persisted-state checks."
+    }
+  ],
+  "data_coverage": {
+    "split_record_targets": {
+      "train": 12000,
+      "validation": 1500,
+      "test": 1500
+    },
+    "split_reference_group_targets": {
+      "train": 3125,
+      "validation": 395,
+      "test": 395
+    },
+    "family_group_targets": {
+      "train": {
+        "tool_capability_grounding": 250,
+        "architectural_building": 350,
+        "architectural_edit_building": 300,
+        "electrical_building": 250,
+        "plumbing_building": 250,
+        "coordinated_mep_building": 350,
+        "mechanical_component_assembly": 250,
+        "edit_recovery_planning": 150,
+        "integrated_operator_planning": 175,
+        "structural_calculation_request_building": 400,
+        "structural_detailing_building": 400
+      },
+      "validation": {
+        "tool_capability_grounding": 30,
+        "architectural_building": 40,
+        "architectural_edit_building": 35,
+        "electrical_building": 30,
+        "plumbing_building": 30,
+        "coordinated_mep_building": 40,
+        "mechanical_component_assembly": 40,
+        "edit_recovery_planning": 35,
+        "integrated_operator_planning": 35,
+        "structural_calculation_request_building": 40,
+        "structural_detailing_building": 40
+      },
+      "test": {
+        "tool_capability_grounding": 30,
+        "architectural_building": 40,
+        "architectural_edit_building": 35,
+        "electrical_building": 30,
+        "plumbing_building": 30,
+        "coordinated_mep_building": 40,
+        "mechanical_component_assembly": 40,
+        "edit_recovery_planning": 35,
+        "integrated_operator_planning": 35,
+        "structural_calculation_request_building": 40,
+        "structural_detailing_building": 40
+      }
+    },
+    "reference_group_family_hosts": {
+      "tool_capability_grounding": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "architectural_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "architectural_edit_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "electrical_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "plumbing_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "coordinated_mep_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "mechanical_component_assembly": [
+        "autocad",
+        "freecad"
+      ],
+      "edit_recovery_planning": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "integrated_operator_planning": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "structural_calculation_request_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "structural_detailing_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ]
+    },
+    "expected_total_records": 15000,
+    "expected_total_reference_groups": 3915,
+    "group_integrity_rules": [
+      "same source drawing/image bytes and requirements hash across the required host group",
+      "all members of a reference group remain in exactly one split",
+      "source rights and training-use authorization recorded",
+      "every record individually human-reviewed with reviewer ID and timezone-aware timestamp",
+      "native host/tool/schema hashes recorded for every host plan",
+      "validation and test groups are disjoint from training groups and never used for gradient updates",
+      "no model-generated drawing or unverified numerical output may become positive training ground truth"
+    ],
+    "candidate_record_schema": "training/nextai/operator_phase3/phase3_training_30000_candidate_record.v1.schema.json",
+    "candidate_dataset_validator": "training/nextai/operator_phase3/validate_phase3_30000_candidate_dataset.py",
+    "candidate_manifest_schema": "training/nextai/operator_phase3/phase3_training_30000_candidate_dataset_manifest.v1.schema.json",
+    "candidate_sft_manifest_schema": "training/nextai/operator_phase3/phase3_training_30000_candidate_sft_manifest.v1.schema.json",
+    "candidate_sft_builder": "training/nextai/operator_phase3/prepare_phase3_30000_candidate_sft.py"
+  },
+  "architecture_coverage": {
+    "required_cases": [
+      "bungalow and multi-room plans",
+      "ground plus first and second floor",
+      "one-to-five storeys above ground",
+      "apartment, duplex, mansion and mixed room layouts",
+      "door/window identification from symbol, dimension, wall host and native category",
+      "resize an existing window without recreating unrelated walls",
+      "move an existing door and preserve unaffected geometry",
+      "shared walls, room topology, adjacency, stairs, voids, roofs, dimensions and sections"
+    ]
+  },
+  "structural_coverage": {
+    "storeys_above_ground_supported": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "level_count_definition": "occupied_floor_level_count = storeys_above_ground + 1. Bungalow=0 upper storeys/1 occupied ground level. Ground + First + Second=2 upper storeys/3 occupied levels.",
+    "archetypes": {
+      "bungalow": {
+        "share_of_each_structural_family_groups": 0.2,
+        "required_concepts": [
+          "one ground-bearing slab only where supported by ground",
+          "roof slab or framed roof explicitly identified",
+          "no invented intermediate suspended floor slab",
+          "ceiling is not a structural slab"
+        ]
+      },
+      "multi_storey": {
+        "share_of_each_structural_family_groups": 0.8,
+        "required_concepts": [
+          "level-by-level ground-bearing/suspended/roof slab roles",
+          "columns and beams by mark, span, grid and level",
+          "load path and continuity",
+          "foundations and stability system",
+          "stairs, cores, openings and transfer members"
+        ]
+      },
+      "cantilever": {
+        "minimum_share_of_structural_cases": 0.3,
+        "required_concepts": [
+          "free edge/backspan/support condition",
+          "cantilever beam/slab/upper-floor projection",
+          "negative moment/top reinforcement zones as externally designed",
+          "anchorage/development into support/backspan",
+          "deflection/serviceability and shear checks"
+        ]
+      }
+    },
+    "structural_sheets": [
+      "structural_foundation_plan",
+      "structural_column_layout",
+      "structural_beam_framing_plan",
+      "structural_slab_layout",
+      "structural_roof_framing_plan",
+      "structural_reinforcement_details",
+      "structural_sections_and_details",
+      "structural_bar_bending_schedule",
+      "structural_general_notes"
+    ],
+    "reinforcement_outputs": [
+      "slab main/distribution bars; bottom-X/bottom-Y/top-X/top-Y where applicable",
+      "beam top/bottom longitudinal bars and stirrups/shear links",
+      "column longitudinal bars and ties/confinement links",
+      "foundation bars, starters/dowels and anchorage where applicable",
+      "bar marks, diameter, spacing, cover, laps, development, curtailment and schedules",
+      "sections, hooks/bends and bar-bending schedule"
+    ],
+    "external_calculation_workflow": [
+      "NextAI identifies members and collects source-backed spans, supports, loads, materials, levels, code and National Annex.",
+      "NextAI presents the exact member-specific request and source data to the user; the request itself permanently keeps data_sharing_consent.not_granted and transmission_permitted=false. No external transmission occurs during training.",
+      "Only after explicit user authorization does the application create a separate authorization/transmission receipt bound to the canonical request hash, source document/sheet hashes, provider/model, authorization artifact hash and authorization timestamp; sent_at must not precede authorized_at.",
+      "The external model performs numerical analysis and returns unit-bearing member actions, checks and reinforcement details; the receipt records the payload hash, provider response hash and normalized-result hash, with received_at after sent_at.",
+      "NextAI rejects any receipt/result mismatch, incomplete member/check/output set, wrong units/code/edition/provider, missing bar quantity, missing reinforcement group or BBS mark mismatch.",
+      "An independent qualified engineer must review and approve the exact hashed result package; the model cannot self-approve and NextAI cannot self-approve.",
+      "Only then may NextAI translate reviewed data to proposed AutoCAD/Revit/FreeCAD/BIMCraft native drawing actions; actual execution still needs local approval, exact live host schemas and host receipts."
+    ],
+    "local_solver_prohibited": true,
+    "local_engineering_certification_prohibited": true,
+    "request_schema": "training/nextai/operator_phase3/structural_calculation_request.v3.schema.json",
+    "calculation_result_schema": "training/nextai/operator_phase3/structural_calculation_result.v2.schema.json",
+    "calculation_result_validator": "training/nextai/operator_phase3/validate_structural_calculation_result.py",
+    "native_drawing_plan_schema": "training/nextai/operator_phase3/structural_native_drawing_plan.v1.schema.json",
+    "native_drawing_plan_validator": "training/nextai/operator_phase3/validate_structural_native_drawing_plan.py",
+    "roof_systems_supported": [
+      "reinforced_concrete_roof_slab",
+      "reinforced_concrete_beam_roof",
+      "steel_truss",
+      "timber_truss",
+      "steel_rafter_system",
+      "timber_rafter_system",
+      "hybrid_roof",
+      "other_source_defined"
+    ],
+    "transmission_receipt_schema": "training/nextai/operator_phase3/structural_calculation_transmission_receipt.v1.schema.json",
+    "transmission_receipt_validator": "training/nextai/operator_phase3/validate_structural_calculation_transmission.py"
+  },
+  "electrical_coverage": [
+    "lighting points and fixtures",
+    "switches and controls",
+    "socket/power outlets",
+    "circuits and distribution boards/panels",
+    "cable/conduit routing and schedules",
+    "earthing and emergency systems",
+    "room/level/system consistency"
+  ],
+  "plumbing_coverage": [
+    "cold and hot water supply",
+    "soil/waste/vent and sanitary drainage",
+    "rainwater and site drainage",
+    "fixtures, risers, valves, cleanouts and connections",
+    "source-confirmed pipe size and slope",
+    "shafts, penetrations and cross-level coordination"
+  ],
+  "mechanical_coverage": {
+    "building_services": [
+      "HVAC plant and equipment",
+      "ducts and fittings",
+      "dampers, diffusers and access",
+      "mechanical pipework and connections",
+      "multi-storey service routing and clearance"
+    ],
+    "parts_and_assemblies": [
+      "orthographic and sectional views",
+      "datums, dimensions and tolerances",
+      "holes, slots, radii, chamfers and fillets",
+      "feature operations and solids",
+      "AutoCAD and FreeCAD host scope only"
+    ]
+  },
+  "quota_plan": {
+    "user_reported_current_window_gpu_hours": 19,
+    "user_reported_new_january_2_window_gpu_hours": 30,
+    "windows_are_separate_not_stacked": true,
+    "desired_split": {
+      "current_window_step_target": 20000,
+      "january_2_window_step_target": 10000
+    },
+    "status": "UNVERIFIED_THROUGHPUT_TARGET_NOT_A_RUNTIME_PROMISE",
+    "rules": [
+      "Run an exact notebook/model/dataset smoke and timed throughput benchmark before assigning steps to hours.",
+      "Persist an immutable checkpoint and full run receipt before ending the current quota window.",
+      "Resume from the verified checkpoint after January 2; do not restart or count duplicated optimizer updates.",
+      "Record actual GPU model, peak memory, steps/second, input pipeline wait, checkpoint overhead and wall-clock duration.",
+      "If 20,000 steps do not fit in the current 19-hour window, stop at a clean resumable checkpoint and report the actual step count; never claim the target was met."
+    ],
+    "no_runtime_estimate_without_benchmark": true
+  },
+  "launch_gates": [
+    "the complete 12,000/1,500/1,500 source corpus exists and passes independent immutable manifest verification",
+    "structural request rows remain untransmitted and uncalculated locally",
+    "structural result rows are externally calculated, source-bound and independently engineer-approved",
+    "all 11 family quotas and paired host records are met with source rights and split isolation",
+    "the pinned Phase 2 final adapter and phase lineage hashes match",
+    "the new 30,000-step training configuration passes image-conditioned GPU no-optimizer smoke test",
+    "an actual timed T4 throughput and VRAM benchmark supports the quota plan",
+    "the 30,000-step candidate is explicitly authorized before a 30,000-step Kaggle submission"
+  ],
+  "active_guard_policy": {
+    "current_phase3_budget_file": "phase3_training_budget.v1.json",
+    "current_active_phase3_additional_step_guard": 6000,
+    "change_active_guard": false,
+    "do_not_modify_existing_6000_step_notebook_as_a_side_effect_of_candidate_design": true,
+    "do_not_submit_to_kaggle_until_all_launch_gates_pass": true
+  },
+  "supersedes_none": true,
+  "notes": [
+    "This is a candidate, not an active training configuration or a Kaggle submission authorization.",
+    "The old 2,400/298/298 package is too small for this expanded 12,000/1,500/1,500 design; the required source groups must be collected and reviewed.",
+    "A planning dataset can teach drawing interpretation and proposed host operations, but it is not proof that native apps executed those operations.",
+    "No step/hour conversion is assumed. The 20k + 10k split is a desired quota plan subject to real timed benchmarking and checkpoint/resume verification."
+  ],
+  "structural_drawing_package_rules": {
+    "common_required_sheets": [
+      "structural_foundation_plan",
+      "structural_column_layout",
+      "structural_beam_framing_plan",
+      "structural_slab_layout",
+      "structural_sections_and_details",
+      "structural_reinforcement_details",
+      "structural_bar_bending_schedule",
+      "structural_general_notes"
+    ],
+    "roof_system_requirement": {
+      "rule": "Every structural package must identify its actual roof system and include the matching roof drawing.",
+      "accepted_alternatives": [
+        "structural_roof_slab_plan",
+        "structural_roof_framing_plan"
+      ],
+      "no_assumption": "Do not assume a roof slab from a ceiling or assume a truss/rafter system without source evidence."
+    },
+    "bungalow": {
+      "occupied_levels": 1,
+      "storeys_above_ground": 0,
+      "required_understanding": [
+        "ground-bearing slab where supported by source evidence",
+        "roof slab or roof framing system separately identified",
+        "columns/beams/foundations only where in the documented structural system",
+        "no invented intermediate suspended floor slab",
+        "ceiling/reflected ceiling is not structural slab"
+      ],
+      "suspended_floor_slab_rule": "No intermediate suspended floor slab is inserted for a bungalow; if an unusual mezzanine or raised structural floor exists it must be explicitly source-identified and classified as a separate exception."
+    },
+    "multi_storey": {
+      "storeys_above_ground_supported": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "occupied_level_count_rule": "storeys_above_ground + 1",
+      "per_upper_floor_rule": "Each occupied floor above ground must map to an identified suspended floor slab at the correct level, or an explicitly documented alternative structural floor system that is sent for external-engineer treatment.",
+      "required_understanding": [
+        "level-specific beam and column marks",
+        "column continuity and transfer conditions",
+        "suspended slabs and roof level separated",
+        "full gravity and lateral load path",
+        "floor-by-floor sections, schedules and reinforcement"
+      ]
+    },
+    "cantilever": {
+      "mandatory_detail_views": [
+        "cantilever plan",
+        "cantilever section",
+        "support and backspan detail",
+        "anchorage/development detail",
+        "reinforcement schedule reference"
+      ],
+      "mandatory_external_checks": [
+        "bending and shear",
+        "deflection/serviceability",
+        "crack control where applicable",
+        "anchorage/development and support-zone detailing"
+      ],
+      "must_not_draw_as_approved_before": "A complete external result and independent engineer approval are bound to the exact project/source hash."
+    },
+    "reinforcement_schedule_rules": [
+      "Every beam mark must map to top/bottom main reinforcement and links/stirrups as returned by the calculation model.",
+      "Every column mark must map to longitudinal bars and ties/confinement links.",
+      "Every slab mark must map to main/distribution reinforcement and applicable top/bottom X/Y zones.",
+      "Every foundation mark must map to the designed reinforcement, starters/dowels and anchorage.",
+      "The bar-bending schedule must cross-reference element marks, bar marks, diameter, shape, cut length and quantity.",
+      "A missing drawing, calculation output or member schedule must be marked missing/clarification-required, never filled with guessed bars."
+    ],
+    "sheet_not_applicable_rule": "A sheet may be not_applicable only with a source/project-specific reason and the reviewer must confirm that the underlying structural element truly does not exist."
+  },
+  "implementation_readiness": {
+    "current_6000_step_path": {
+      "structural_request_orchestration": "IMPLEMENTED_AND_VALIDATED_AS_REQUEST_ONLY",
+      "structural_external_result_schema": "V2_WITH_RC_AND_FRAMED_ROOF_RESULT_TYPES",
+      "structural_external_result_completeness_validator": "V2_WITH_RC_REINFORCEMENT_AND_FRAMED_ROOF_CONNECTION_CHECKS",
+      "trainer_structural_request_hash_and_consent_checks": "IMPLEMENTED"
+    },
+    "30000_candidate_only": {
+      "task_family_quotas": "DEFINED_AS_TARGETS_ONLY",
+      "candidate_specific_dataset_validator": "IMPLEMENTED_RECORD_SCHEMA_AND_FAIL_CLOSED_IMMUTABLE_MANIFEST_VALIDATOR; FULL_15000_RECORD_CORPUS_NOT_ASSEMBLED",
+      "candidate_specific_sft_builder_for_all_11_task_families": "IMPLEMENTED_SEPARATE_MULTIMODAL_BUILDER_AND_IMMUTABLE_MANIFEST; FULL_15K_SOURCE_CORPUS_REQUIRED_FOR_OUTPUT",
+      "external_result_to_host_specific_structural_detail_action_plan_training": "PLAN_SCHEMA_AND_VALIDATOR_IMPLEMENTED; LIVE_HOST_TOOL_MAPPINGS_AND_SFT_NOT_CONNECTED",
+      "candidate_kaggle_notebook_and_resume_receipt": "IMPLEMENTED_SEPARATE_CANDIDATE_NOTEBOOK_AND_20K_PLUS_10K_CHECKPOINT_RESUME_CONTRACT; DATASET_PUBLICATION_AND_GPU_LAUNCH_STILL_BLOCKED",
+      "reviewed_source_records_and_images": "NOT_YET_ASSEMBLED",
+      "multi_discipline_code_basis_contract": "SCHEMA_REGISTRY_VALIDATOR_AND_11_FAMILY_SFT_CONTEXT_INTEGRATION_IMPLEMENTED",
+      "engineering_discipline_code_basis_contract": "SCHEMA_REGISTRY_VALIDATOR_AND_CURRICULUM_IMPLEMENTED; SFT_INTEGRATION_NOT_YET_IMPLEMENTED",
+      "cross_discipline_drawing_curriculum": "IMPLEMENTED_AS_CURRICULUM; SOURCE_RECORDS_AND_ALL_FAMILY_SFT_NOT_YET_ASSEMBLED",
+      "roof_system_request_and_result_contract": "REQUEST_V3_AND_RESULT_V2_SCHEMA_VALIDATION_IMPLEMENTED; HUMAN_REVIEWED_ROOF_SOURCE_CORPUS_NOT_ASSEMBLED",
+      "structural_transmission_consent_and_provider_response_receipt": "SCHEMA_AND_VALIDATOR_IMPLEMENTED; AUTHORIZATION_ARTIFACT_GENERATION_AND_LIVE_PROVIDER_TRANSPORT_NOT_YET_CONNECTED",
+      "candidate_record_envelope_schema": "IMPLEMENTED_STRICT_ELEVEN_FAMILY_RECORD_ENVELOPE_WITH_SOURCE_RIGHTS_AND_HOST_SPECIFIC_EVIDENCE",
+      "candidate_family_integrity_rules": "IMPLEMENTED_HOST_PAIRING_SPLIT_ISOLATION_CODE_BASIS_AND_STRUCTURAL_RESULT_GATES",
+      "candidate_sft_manifest_schema": "IMPLEMENTED_STRICT_SPLIT_HOST_FAMILY_AND_PROVENANCE_MANIFEST_SCHEMA",
+      "nested_native_contract_embedding": "IMPLEMENTED_FOR_ARCHITECTURE_MULTI_STOREY_MEP_AND_MECHANICAL_PART_FAMILIES"
+    },
+    "evidence_boundary": [
+      "The structural result validator checks source/request/provider/code/member binding and completeness; it does not prove mathematical engineering correctness.",
+      "No real external model calculation has been run by this candidate and no reinforcement values are invented as training truth.",
+      "No structural native drawing has been executed or acceptance-tested in AutoCAD, Revit, FreeCAD or BIMcraft by this candidate.",
+      "The 30,000-step JSON is a curriculum and quota proposal, not a training-ready corpus, active optimizer guard or Kaggle submission permission."
+    ],
+    "next_candidate_gates": [
+      "Connect independently reviewed external result records to a separate structural-detailing planning family.",
+      "Implement candidate-specific validation and SFT conversion for all task families and split quotas.",
+      "Collect and human-review source drawing groups, code-specific worked examples and rights/usage clearances.",
+      "Create a separate candidate notebook with exact Phase 2 lineage, clean checkpoint/resume and T4 timed-throughput tests.",
+      "Pass Kaggle private dataset lookup, download, full manifest validation and GPU preflight before any training push.",
+      "Bind the multi-discipline code-basis contract into all candidate SFT tasks and verify project-selected clauses/editions for architecture, electrical, plumbing, HVAC and mechanical work.",
+      "Populate and review host-specific semantic-to-tool mappings from actual live AutoCAD, Revit, FreeCAD and BIMCraft registries; bind SFT plans to exact captured schemas and real host receipts."
+    ]
+  },
+  "code_basis_policy": {
+    "registry": "training/nextai/operator_phase3/engineering_discipline_code_profiles.v1.json",
+    "schema": "training/nextai/operator_phase3/engineering_discipline_code_basis.v1.schema.json",
+    "validator": "training/nextai/operator_phase3/validate_engineering_discipline_code_basis.py",
+    "scope": [
+      "architecture",
+      "structural",
+      "electrical",
+      "plumbing",
+      "hvac",
+      "mechanical_building_services",
+      "mechanical_component",
+      "fire_life_safety",
+      "accessibility",
+      "building_energy"
+    ],
+    "selection_rule": "Project jurisdiction, local authority/utility requirements and project specifications must determine each discipline's exact standard title, edition, amendments and National Annex/local adoption. No universal or remembered-code default.",
+    "formula_rule": "Every formula or design method used by an external solver or a drawing rule must cite the exact standard, edition, clause, source hash, symbols, input/output units, assumptions and applicability.",
+    "stale_code_rule": "A previous or familiar edition is not automatically valid. Transition/withdrawn/legacy status requires authority confirmation and documented project justification.",
+    "missing_basis_disposition": "REQUIRES_CLARIFICATION_NO_CODE_COMPLIANCE_CLAIM",
+    "boundaries": [
+      "NextAI may identify and validate code references and completeness.",
+      "NextAI does not invent equations or substitute an old edition.",
+      "Numerical safety-critical design calculations remain with the selected external solver and independent professional review.",
+      "The code-basis validator does not certify compliance and never authorizes native mutation."
+    ],
+    "curriculum": "training/nextai/operator_phase3/NEXTAI_MULTIDISCIPLINE_CODE_BASIS_CURRICULUM.v1.json"
+  },
+  "discipline_drawing_curriculum": "training/nextai/operator_phase3/NEXTAI_CROSS_DISCIPLINE_DRAWING_CURRICULUM.v1.json"
+}

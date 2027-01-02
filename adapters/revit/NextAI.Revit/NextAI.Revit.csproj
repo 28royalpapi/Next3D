@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RevitYear Condition="'$(RevitYear)' == ''">2027</RevitYear>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RevitYear)' == '2021'">
+    <DefineConstants>$(DefineConstants);REVIT_2021</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup>
     <RevitRuntime Condition="'$(RevitRuntime)' == '' and '$(RevitYear)' &gt;= '2021' and '$(RevitYear)' &lt;= '2024'">net48</RevitRuntime>
     <RevitRuntime Condition="'$(RevitRuntime)' == '' and '$(RevitYear)' == '2027'">net10</RevitRuntime>
     <TargetFramework Condition="'$(RevitYear)' &gt;= '2021' and '$(RevitYear)' &lt;= '2024' and '$(RevitRuntime)' == 'net48'">net48</TargetFramework>
@@ -52,9 +57,12 @@
     <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="$(RevitSdkPackageVersion)" ExcludeAssets="runtime" Condition="'$(RevitUseNuGetSdk)' == 'true'" />
     <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="$(RevitSdkPackageVersion)" ExcludeAssets="runtime" Condition="'$(RevitUseNuGetSdk)' == 'true'" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NextAIDesignerControl.cs" Link="NextAIDesignerControl.cs" />
+    <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NativeToolPaletteWindow.cs" Link="NativeToolPaletteWindow.cs" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NextAIRuntimeBootstrap.cs" Link="NextAIRuntimeBootstrap.cs" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NativeRibbonCatalog.cs" Link="NativeRibbonCatalog.cs" />
     <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs" Link="HostHandoffStore.cs" />
+    <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/NativeGeometrySnapshotStore.cs" Link="NativeGeometrySnapshotStore.cs" />
+    <Compile Include="../../dotnet-workspace/NextAI.DotNetWorkspace/ReasoningProviders.cs" Link="ReasoningProviders.cs" />
     <Reference Include="System.Net.Http" Condition="'$(TargetFramework)' == 'net48'" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" Condition="'$(TargetFramework)' == 'net48'" />
     <PackageReference Include="System.Text.Json" Version="10.0.16" Condition="'$(TargetFramework)' == 'net48'" />

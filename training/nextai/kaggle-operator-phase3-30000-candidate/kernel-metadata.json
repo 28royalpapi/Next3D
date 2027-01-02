@@ -1,0 +1,14 @@
+{
+  "id": "habeeblateef/nextai-phase3-30000-candidate-training",
+  "title": "NextAI Phase 3 — 30,000-step Candidate (20k + 10k Resume)",
+  "code_file": "nextai_phase3_30000_candidate.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": [
+    "habeeblateef/nextai-phase2-final-adapter-verified-20261228"
+  ]
+}

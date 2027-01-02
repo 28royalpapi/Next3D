@@ -1,0 +1,360 @@
+{
+  "schema_version": "nextai.phase3.architecture-reference-source-register.v1",
+  "audit_date": "2027-01-01",
+  "purpose": "Rights and provenance register for architecture-only Phase 3. Candidate discovery is not permission to train. A source is admissible only after its registry entry is explicitly promoted to APPROVED_FOR_TRAINING with evidence.",
+  "admission_policy": {
+    "require_source_owner_or_authority_provenance": true,
+    "require_exact_source_version_and_file_hashes": true,
+    "require_license_or_written_permission_for_model_training": true,
+    "require_commercial_training_permission_for_commercial_product": true,
+    "retain_required_attribution_and_share_alike_obligations": true,
+    "noncommercial_only_sources_prohibited_for_commercial_product": true,
+    "unknown_or_conflicting_license_is_blocked": true,
+    "generated_or_synthetic_images_never_count_as_original_drawings": true,
+    "source_groups_must_not_be_split_across_train_validation_test": true,
+    "require_approved_source_register_file_level_identity": true,
+    "note": "Every admitted source must include approved_source_files entries binding exact source_project_id, source_version, source_file_path and source_file_sha256. Dataset records must match exactly; dataset-supplied self-approval is rejected."
+  },
+  "sources": [
+    {
+      "id": "modified-swiss-dwellings-enriched",
+      "name": "Modified Swiss Dwellings (enriched), pinned 750-building extract",
+      "url": "https://huggingface.co/datasets/philippds/modified-swiss-dwellings-enriched",
+      "revision": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+      "declared_license": "CC-BY-4.0",
+      "approved_license_spdx": "CC-BY-4.0",
+      "license_evidence": "Pinned dataset card metadata declares CC BY 4.0 and states that Swiss Dwellings v3.0.0 is CC BY 4.0 and permits redistribution with attribution. Exact pinned card: https://huggingface.co/datasets/philippds/modified-swiss-dwellings-enriched/blob/fcf10091b7f8133a984cd5eb7778d48579f87673/README.md. Official Swiss Dwellings v3.0.0 page also states CC BY 4.0: https://archilyse.standfest.science/swiss-dwellings. Licence terms: https://creativecommons.org/licenses/by/4.0/. Original six source Parquet files are delivered in the companion `nextai-msd-architecture-acquisition-evidence` bundle under `msd-source/`; the main corpus archive references each exact file size and SHA-256.",
+      "candidate_contents": {
+        "selected_unique_building_groups": 750,
+        "split_building_groups": {
+          "train": 600,
+          "validation": 75,
+          "test": 75
+        },
+        "source_plan_rows": {
+          "train": 4572,
+          "test": 800
+        },
+        "selected_plan_records": {
+          "train": 1234,
+          "validation": 149,
+          "test": 142
+        },
+        "raster_images": 3050,
+        "semantic_geometry_entities": {
+          "walls": 170179,
+          "doors": 39131,
+          "windows": 29880,
+          "entrance_doors": 11903,
+          "rooms": 9936,
+          "staircase_areas": 1360
+        },
+        "source_parquet_files": 6
+      },
+      "provenance_note": "This extract is selected from the immutable enriched MSD repository revision and derived from Swiss Dwellings v3.0.0. The two rasters per plan are geometry-rendered structural input and semantic room output; they are not scanned or photographed architect-authored drawing sheets. Source vector geometry is included for walls, doors, windows, entrance doors, rooms and staircase areas. Staircase-area boundaries do not provide stair-flight, riser, landing or handrail geometry. The source dataset is predominantly Swiss multi-apartment residential building complexes.",
+      "approved_source_files": [
+        {
+          "source_project_id": "philippds/modified-swiss-dwellings-enriched",
+          "source_version": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+          "source_file_path": "msd-source/data/test-00000-of-00001.parquet",
+          "source_file_bytes": 26082532,
+          "source_file_sha256": "a0cf855f3cd450a298da588cf3beaf68491970be64221fe586e41ab810f94638",
+          "source_repository_path": "data/test-00000-of-00001.parquet",
+          "source_bundle": "nextai-msd-architecture-acquisition-evidence"
+        },
+        {
+          "source_project_id": "philippds/modified-swiss-dwellings-enriched",
+          "source_version": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+          "source_file_path": "msd-source/data/train-00000-of-00003.parquet",
+          "source_file_bytes": 48129426,
+          "source_file_sha256": "ff66a65e1a5948bd73e5b9999f1343eac3f0b4a35d6213ef0cd95ab518fe1ef6",
+          "source_repository_path": "data/train-00000-of-00003.parquet",
+          "source_bundle": "nextai-msd-architecture-acquisition-evidence"
+        },
+        {
+          "source_project_id": "philippds/modified-swiss-dwellings-enriched",
+          "source_version": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+          "source_file_path": "msd-source/data/train-00001-of-00003.parquet",
+          "source_file_bytes": 49452621,
+          "source_file_sha256": "640bddec36b1a06783f883077e1836c95638714f4a45085dcb93ef6489eef6f7",
+          "source_repository_path": "data/train-00001-of-00003.parquet",
+          "source_bundle": "nextai-msd-architecture-acquisition-evidence"
+        },
+        {
+          "source_project_id": "philippds/modified-swiss-dwellings-enriched",
+          "source_version": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+          "source_file_path": "msd-source/data/train-00002-of-00003.parquet",
+          "source_file_bytes": 50164921,
+          "source_file_sha256": "44511e3fd8b00c2437286deea7ee02033b0c1d71f03bd7258742bc376edc0213",
+          "source_repository_path": "data/train-00002-of-00003.parquet",
+          "source_bundle": "nextai-msd-architecture-acquisition-evidence"
+        },
+        {
+          "source_project_id": "philippds/modified-swiss-dwellings-enriched",
+          "source_version": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+          "source_file_path": "msd-source/geometries/test-00000-of-00001.parquet",
+          "source_file_bytes": 26877935,
+          "source_file_sha256": "307fb472cf92fe01d15d58141e967117ef6a8a41bf5ec8181614298719a1a67b",
+          "source_repository_path": "geometries/test-00000-of-00001.parquet",
+          "source_bundle": "nextai-msd-architecture-acquisition-evidence"
+        },
+        {
+          "source_project_id": "philippds/modified-swiss-dwellings-enriched",
+          "source_version": "fcf10091b7f8133a984cd5eb7778d48579f87673",
+          "source_file_path": "msd-source/geometries/train-00000-of-00001.parquet",
+          "source_file_bytes": 154641570,
+          "source_file_sha256": "39e7ef663a8f03642a35dda02210af02cd9673e0e10c663a13aca92f9f150d53",
+          "source_repository_path": "geometries/train-00000-of-00001.parquet",
+          "source_bundle": "nextai-msd-architecture-acquisition-evidence"
+        }
+      ],
+      "attribution": "Modified Swiss Dwellings (MSD), van Engelenburg et al., 'MSD: A Benchmark Dataset for Floor Plan Generation of Building Complexes', ECCV 2024, https://arxiv.org/abs/2407.10121; enriched with Swiss Dwellings v3.0.0 by Standfest et al. (2023), https://doi.org/10.5281/zenodo.7788422. CC BY 4.0. Changes: selected 750 complete site/building groups, split by building group, and packaged original source Parquet shards with generated source/target image and geometry records.",
+      "admission_status": "APPROVED_FOR_TRAINING",
+      "training_allowed": true,
+      "training_scope": "CC BY 4.0 use, including commercial ML training, subject to attribution, link to licence and change notice. Approval is for these exact six immutable source Parquet files only. The downstream image labels remain subject to the recorded source limitations and independent held-out evaluation; this is not human approval of construction-drawing accuracy.",
+      "blockers": [
+        "The raster source is geometry-rendered and must never be described as original scanned or authored drawings.",
+        "The 1,360 staircase labels identify staircase areas only; they do not establish stair flights, risers, landings, headroom or code-compliant stair construction.",
+        "Opening-to-host-wall IDs are not explicitly included by the source table; host-wall association must be evaluated or returned as uncertain.",
+        "This dataset is geographically and typologically concentrated in Swiss residential multi-apartment buildings; generalisation to Nigerian house plans, commercial buildings and other jurisdictions requires separate evaluation."
+      ]
+    },
+    {
+      "id": "hfrun-floorplan-sketch-to-dxf-samples",
+      "name": "Floor Plan, Sketch & Blueprint to Layered CAD (DXF) Samples",
+      "url": "https://huggingface.co/datasets/hfrun/floorplan-sketch-to-dxf-samples",
+      "revision": "97c504b468f49a9d3e46822cbbee1736a8de51a7",
+      "declared_license": "CC-BY-4.0",
+      "license_evidence": "Dataset README front matter and Attribution & License section; dataset page declares CC-BY-4.0.",
+      "candidate_contents": {
+        "input_images": 5,
+        "architectural_or_building_drawing_examples": 4,
+        "paired_dxf_outputs": 4,
+        "other_mechanical_examples": 1
+      },
+      "provenance_note": "The README says outputs were generated by PixCAD. Original input drawing ownership/authority and permissions for all underlying drawings have not been independently established. Sample size is too small for the full corpus.",
+      "admission_status": "CANDIDATE_REVIEW_REQUIRED",
+      "training_allowed": false,
+      "blockers": [
+        "Verify source ownership/permission for each input drawing, not only the dataset author's metadata declaration.",
+        "Independently parse DXF outputs and validate image-to-vector alignment and semantic layers.",
+        "Only four building/architectural inputs are present; one is an elevation and one is office layout. This is a small seed, not a training corpus."
+      ]
+    },
+    {
+      "id": "innerscene-17x9m-house",
+      "name": "Innerscene 17 x 9 m two-storey house reference family",
+      "url": "https://www.innerscene.com/",
+      "declared_license": "CC0-1.0",
+      "license_evidence": "Source pages were previously recorded as CC0; individual source downloads and original bytes still require verification.",
+      "candidate_contents": {
+        "user_approved_preview_images": 2,
+        "ground_and_upper_architecture_sheets": 2
+      },
+      "provenance_note": "A-201 and A-202 preview images were approved for reference inspection. Original vector/source files were not materialized; other sheets are incomplete or blocked by download guard decoys. These previews are not positive training records.",
+      "admission_status": "CANDIDATE_REVIEW_REQUIRED",
+      "training_allowed": false,
+      "blockers": [
+        "Materialize only the original permitted source files; reject all bulk-download guard decoys.",
+        "Verify sheet identity, original bytes, scale and source geometry.",
+        "Obtain human-reviewed room/wall/opening/stair geometry and host-specific plans."
+      ]
+    },
+    {
+      "id": "amatect-farmhouse-v001",
+      "name": "Amatect Farmhouse Drawing Set V-001",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Farmhouse_Drawing_Set_V-001.pdf",
+      "declared_license": "CC-BY-SA-3.0",
+      "license_evidence": "Source PDF and licence statement recorded in the existing Phase 3 review queue.",
+      "provenance_note": "Project owner conditionally accepted private training use subject to CC BY-SA 3.0 obligations. Human visual, coordinate, semantic and four-host plan review is still incomplete. Candidate only.",
+      "admission_status": "CANDIDATE_REVIEW_REQUIRED",
+      "training_allowed": false,
+      "blockers": [
+        "Complete page-by-page visual and coordinate/scale review.",
+        "Complete room/wall/opening/stair semantic mapping.",
+        "Resolve attribution/share-alike handling for any distributed derivatives and weights with project owner/legal reviewer.",
+        "Complete four-host independent action plans."
+      ]
+    },
+    {
+      "id": "cubicasa5k",
+      "name": "CubiCasa5K",
+      "url": "https://github.com/CubiCasa/CubiCasa5k",
+      "declared_license": "CC-BY-NC-4.0",
+      "license_evidence": "Repository LICENSE and dataset documentation.",
+      "provenance_note": "5,000 floor-plan images with dense polygon labels, but non-commercial restriction conflicts with commercial Next3D training.",
+      "admission_status": "PROHIBITED_NONCOMMERCIAL_LICENSE",
+      "training_allowed": false,
+      "blockers": [
+        "Obtain written permission covering commercial machine-learning training or exclude."
+      ]
+    },
+    {
+      "id": "floorplancad",
+      "name": "FloorPlanCAD",
+      "url": "https://floorplancad.github.io/",
+      "declared_license": "CC-BY-NC-4.0",
+      "license_evidence": "Official dataset website and annotations licence. Individual drawing copyright ownership may remain with original creators.",
+      "provenance_note": "Large SVG/PNG plan corpus; non-commercial licence and drawing-level rights prevent automatic admission.",
+      "admission_status": "PROHIBITED_OR_RIGHTS_UNRESOLVED",
+      "training_allowed": false,
+      "blockers": [
+        "Obtain commercial training permission and drawing-level reuse rights."
+      ]
+    },
+    {
+      "id": "structured3d",
+      "name": "Structured3D",
+      "url": "https://structured3d.org/",
+      "declared_license": "TERMS_OF_USE_AND_ACCESS_AGREEMENT",
+      "license_evidence": "Official dataset access form and terms.",
+      "provenance_note": "Rich synthetic 3D scenes and rendered views, but access/use terms need review. Synthetic rendered views must be separately identified and not labelled as original scans.",
+      "admission_status": "ACCESS_AND_TERMS_REVIEW_REQUIRED",
+      "training_allowed": false,
+      "blockers": [
+        "Obtain access and review exact dataset terms for commercial ML training and redistribution."
+      ]
+    },
+    {
+      "id": "rplan",
+      "name": "RPLAN",
+      "url": "https://github.com/luo-yuhao/RPLAN",
+      "declared_license": "ACCESS_REQUEST_REQUIRED",
+      "license_evidence": "Official distribution process requires a request; no blanket redistribution rights assumed.",
+      "provenance_note": "Potentially useful floor-plan layouts; no data admitted until direct access approval and terms are recorded.",
+      "admission_status": "ACCESS_AND_TERMS_REVIEW_REQUIRED",
+      "training_allowed": false,
+      "blockers": [
+        "Obtain source access and written terms for commercial ML training."
+      ]
+    },
+    {
+      "id": "resplan",
+      "name": "ResPlan 17k",
+      "url": "https://github.com/ResPlan/ResPlan",
+      "declared_license": "CONFLICTING_CC-BY-4.0_AND_CC-BY-NC-SA-4.0_METADATA",
+      "license_evidence": "Repository licence file and Croissant/dataset metadata disagree.",
+      "provenance_note": "Derived geometry/room connectivity without original source rasters. Not suitable for image-to-vector training as currently published, and licence conflict unresolved.",
+      "admission_status": "PROHIBITED_OR_RIGHTS_UNRESOLVED",
+      "training_allowed": false,
+      "blockers": [
+        "Resolve licence conflict with rights holder.",
+        "Obtain source images or classify any rendered geometry as separately generated synthetic data."
+      ]
+    },
+    {
+      "id": "antplan",
+      "name": "AntPlan",
+      "url": "https://huggingface.co/datasets/OldDelorean/AntPlan",
+      "declared_license": "CC-BY-NC-4.0",
+      "license_evidence": "Dataset card metadata.",
+      "provenance_note": "Non-commercial only; excluded unless commercial permission is granted.",
+      "admission_status": "PROHIBITED_NONCOMMERCIAL_LICENSE",
+      "training_allowed": false,
+      "blockers": [
+        "Obtain written commercial ML training permission."
+      ]
+    },
+    {
+      "id": "buildingsmart-duplex-architecture-ifc",
+      "name": "buildingSMART Duplex Apartment architecture IFC",
+      "url": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/7ddf57a201f88a0c213d5322b02ed15e94a60a40",
+      "revision": "7ddf57a201f88a0c213d5322b02ed15e94a60a40",
+      "declared_license": "CC-BY-4.0",
+      "license_evidence": "The source repository states that contributed sample files are published under CC BY 4.0; the Ara3D BIM Open Data public-samples NOTICE identifies this exact Duplex source revision and exact IFC file, cites CC BY 4.0, and supplies the required BSI (2020) attribution. See https://github.com/ara3d/bim-open-data/blob/main/samples/public/NOTICE.md and https://github.com/buildingsmart-community/Community-Sample-Test-Files/blob/7ddf57a201f88a0c213d5322b02ed15e94a60a40/README.md.",
+      "candidate_contents": {
+        "original_architecture_ifc_files": 1,
+        "architecture_storeys": 2,
+        "roof_storey": 1,
+        "source_spaces": 21,
+        "source_walls": 57,
+        "source_doors": 14,
+        "source_windows": 24,
+        "source_stair_objects": 2,
+        "model_derived_architecture_floor_views": 2,
+        "independently_reviewed_four_host_plans": 0
+      },
+      "source_files": [
+        {
+          "source_project_id": "buildingsmart-community/Community-Sample-Test-Files",
+          "source_version": "7ddf57a201f88a0c213d5322b02ed15e94a60a40",
+          "source_file_path": "IFC 2.3.0.1 (IFC 2x3)/Duplex Apartment/Duplex_A_20110907.ifc",
+          "source_file_bytes": 2380763,
+          "source_file_sha256": "b347a2c8aa8fff6db896a4417a9c50c22ac0ccd7c5cfc22b99b8d29336c606ed",
+          "source_role": "original architecture IFC model; not an approved image file"
+        }
+      ],
+      "provenance_note": "The immutable source bytes and SHA-256 were independently verified in the buildingSMART Duplex source audit. The architecture IFC contains two named storeys (Level 1 and Level 2) and a roof level, with spaces, walls, doors, windows and stair objects. The two available floor-view images are simplified projections rendered from the IFC model; they are not source-authored dimensioned raster drawings. Treat the IFC as source model geometry and label any rendered image explicitly as model-derived. Architecture views remain conditional review candidates.",
+      "admission_status": "CANDIDATE_REVIEW_REQUIRED",
+      "training_allowed": false,
+      "blockers": [
+        "Verify source-coordinate and level alignment between the IFC entities and each derived floor-view image before building image-to-geometry records.",
+        "Create and independently review one separate architecture action plan for each of AutoCAD, Revit, FreeCAD and BIMCraft; no four-host reference plans are currently approved.",
+        "This is one building group only and cannot satisfy the 750-building-group training target.",
+        "Preserve the required BSI (2020) attribution, CC BY 4.0 licence link and change notices in every redistributed source-derived dataset or asset.",
+        "Independent human review of the rendered views remains outstanding; this assistant preliminary visual inspection is not a human approval.",
+        "The final rendered projections remain model-derived diagnostic views, with some crowded room annotations; they do not contain source-authored dimension strings, conventional opening swing arcs or complete annotated stair construction details.",
+        "Independent human approval and four-host action-plan review are still required; the assistant image inspection does not constitute source-owner or training approval."
+      ],
+      "visual_review": {
+        "status": "ASSISTANT_PRELIMINARY_VISUAL_REVIEW_WITH_FINAL_RENDER_INSPECTION",
+        "reviewer_scope": "Image-level inspection of generated PNGs by the assistant. Not independent human approval, source-owner approval or training clearance.",
+        "source_view_workflow_run": 53120442700,
+        "source_view_artifact_id": 18393603902,
+        "source_audit_workflow_run": 53120446738,
+        "source_audit_artifact_id": 18394145913,
+        "views": [
+          {
+            "level": "Level 1",
+            "elevation_m": 0,
+            "png": "architecture-level-1.png",
+            "width_px": 1800,
+            "height_px": 2520,
+            "sha256": "cbd019112d3c0975e5725f189bb11be102512d3d919ffd448616fa87c4d7c331",
+            "segment_count": 856,
+            "geometry_success_count": 37,
+            "assigned_product_count": 103,
+            "door_marker_count": 6,
+            "window_marker_count": 4,
+            "stair_marker_count": 2,
+            "space_bbox_annotation_count": 10
+          },
+          {
+            "level": "Level 2",
+            "elevation_m": 3.1,
+            "png": "architecture-level-2.png",
+            "width_px": 1800,
+            "height_px": 2520,
+            "sha256": "98b70a8589790c72936fee040f4d388da0ea377cbab80c428af345846d028499",
+            "segment_count": 1316,
+            "geometry_success_count": 45,
+            "assigned_product_count": 103,
+            "door_marker_count": 8,
+            "window_marker_count": 18,
+            "stair_marker_count": 0,
+            "space_bbox_annotation_count": 10
+          }
+        ],
+        "findings": [
+          "Both final portrait projections show IFC-derived wall linework, room labels and bounding-box centres for the IFC door/window objects.",
+          "Level 1 includes two actual IfcStairFlight child-geometry markers. The two parent IfcStair records have no representation and remain explicitly recorded in semantic_marker_skipped.",
+          "Level 2 contains no assigned IfcStairFlight marker; this reflects the source model's storey assignment and is not evidence that no stair connects the levels.",
+          "The page title and three-line provenance footer are visible in the final portrait render. The footer includes the original IFC SHA-256 and explicitly says the view is not a construction drawing.",
+          "Room labels and bbox text remain crowded in a few Level 1 locations; the plots remain diagnostic model projections rather than polished authored floor-plan sheets.",
+          "No source-authored dimension strings, conventional door swing arcs, or full annotated stair construction details are established by these views."
+        ],
+        "decision": "Keep as an IFC-derived multi-storey geometry cross-check candidate. Do not use these PNGs as standalone positive raster-to-vector training examples or as proof of a dimensioned architectural drawing.",
+        "latest_render": {
+          "workflow_run": 53120442700,
+          "artifact_id": 18393603902,
+          "artifact_name": "nextai-phase3-buildingsmart-duplex-discipline-review",
+          "artifact_sha256": "36346bfa338fb25c9d35c2453a6089e92f41793100a9a240c83af31d675168b9",
+          "renderer_source_commit": "8d78b7a831ad6c84de1d0de7be45d1709389acc9",
+          "format": "portrait PNG and SVG",
+          "footer_status": "source SHA-256, marker counts and non-construction warning visible on all final portrait views"
+        }
+      }
+    }
+  ],
+  "status": "ONE_SOURCE_APPROVED_FOR_TRAINING_REMAINDER_REVIEW_REQUIRED_OR_PROHIBITED"
+}

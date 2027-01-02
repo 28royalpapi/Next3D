@@ -142,7 +142,10 @@ public static class FloorPlanBuilder
         var wallSegments = new List<(Segment Segment, Wall Wall)>();
         var createdRooms = new List<KeyValuePair<RoomSpec, Room>>();
         var roomAreas = new Dictionary<string, double>(StringComparer.Ordinal);
+        var roomAreasById = new Dictionary<string, double>(StringComparer.Ordinal);
+        var roomAreaMeasurements = new List<Dictionary<string, object>>();
         var roomTagIds = new List<string>();
+        var roomAreaAnnotationIds = new List<string>();
         var warnings = new List<string>();
         using (Transaction transaction = new(doc, "NextAI: generate residential floor plan"))
         {
@@ -174,8 +177,49 @@ public static class FloorPlanBuilder
                     if (room.Area <= 1e-8)
                         throw new InvalidOperationException(
                             $"Room '{roomSpec.Name}' has no valid closed room boundary in Revit. The transaction will be rolled back.");
-                    roomIds.Add(room.Id.ToString());
-                    roomAreas[roomSpec.Name] = Math.Round(UnitUtils.ConvertFromInternalUnits(room.Area, UnitTypeId.SquareMeters), 3);
+
+                    // Read the host-computed Room.Area only after Revit has
+                    // regenerated its actual spatial boundary. Keep it separate
+                    // from the rectangular room-program allocation area.
+                    IList<IList<BoundarySegment>> boundaryLoops =
+                        room.GetBoundarySegments(new SpatialElementBoundaryOptions());
+                    if (boundaryLoops == null || boundaryLoops.Count == 0 ||
+                        boundaryLoops.Any(loop => loop == null || loop.Count < 3))
+                        throw new InvalidOperationException(
+                            $"Room '{roomSpec.Name}' has no readable closed native boundary loops. The transaction will be rolled back.");
+
+                    double nativeAreaM2 = UnitUtils.ConvertFromInternalUnits(room.Area, UnitTypeId.SquareMeters);
+                    double allocatedAreaM2 = roomSpec.WidthMm * roomSpec.DepthMm / 1_000_000.0;
+                    string roomElementId = room.Id.ToString();
+                    string measuredAreaText = nativeAreaM2.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
+                    string allocatedAreaText = allocatedAreaM2.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
+                    string measurementReference = "Revit Room.Area after Regenerate with closed SpatialElementBoundaryOptions loops";
+                    var boundaryElementIds = boundaryLoops
+                        .SelectMany(loop => loop)
+                        .Select(segment => segment.ElementId.ToString())
+                        .Distinct(StringComparer.Ordinal)
+                        .ToArray();
+
+                    roomIds.Add(roomElementId);
+                    roomAreas[roomSpec.Name] = Math.Round(nativeAreaM2, 3);
+                    roomAreasById[roomSpec.Id] = Math.Round(nativeAreaM2, 3);
+                    roomAreaMeasurements.Add(new Dictionary<string, object>
+                    {
+                        ["host_id"] = "revit",
+                        ["room_id"] = roomSpec.Id,
+                        ["native_element_id"] = roomElementId,
+                        ["native_boundary_references"] = boundaryElementIds,
+                        ["allocated_rectangle_area_m2"] = Math.Round(allocatedAreaM2, 3),
+                        ["native_net_area_m2"] = Math.Round(nativeAreaM2, 3),
+                        ["native_net_area_status"] = "verified_from_native_host",
+                        ["measurement_basis"] = "native_revit_room_area_from_closed_room_boundaries",
+                        ["boundary_loop_count"] = boundaryLoops.Count,
+                        ["boundary_segment_count"] = boundaryLoops.Sum(loop => loop.Count),
+                        ["boundary_element_ids"] = boundaryElementIds,
+                        ["measurement_reference"] = measurementReference,
+                        ["native_area_value"] = measuredAreaText,
+                        ["allocated_area_value"] = allocatedAreaText
+                    });
                     createdRooms.Add(new KeyValuePair<RoomSpec, Room>(roomSpec, room));
                 }
 
@@ -236,6 +280,33 @@ public static class FloorPlanBuilder
                     }
                 }
 
+                // Room Tag families are project-configurable and may omit an Area label.
+                // Create an explicit view-specific note from the bounded native Room.Area
+                // so every room visibly reports its measured square metres.
+                TextNoteType areaNoteType = new FilteredElementCollector(doc)
+                    .OfClass(typeof(TextNoteType))
+                    .Cast<TextNoteType>()
+                    .FirstOrDefault();
+                if (areaNoteType == null)
+                    throw new InvalidOperationException("Revit has no TextNoteType available for explicit room-area labels.");
+                foreach (KeyValuePair<RoomSpec, Room> createdRoom in createdRooms)
+                {
+                    RoomSpec roomSpec = createdRoom.Key;
+                    Room room = createdRoom.Value;
+                    double areaM2 = UnitUtils.ConvertFromInternalUnits(room.Area, UnitTypeId.SquareMeters);
+                    string areaText = areaM2.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+                    string noteText = hasRoomTagType
+                        ? $"AREA: {areaText} m²"
+                        : $"{roomSpec.Name} — AREA: {areaText} m²";
+                    double cx = ToInternal(spec.OffsetXMm + roomSpec.XMm + roomSpec.WidthMm / 2.0);
+                    double cy = ToInternal(spec.OffsetYMm + roomSpec.YMm + roomSpec.DepthMm / 2.0);
+                    double offsetMm = Math.Min(250.0, Math.Max(100.0, roomSpec.DepthMm * 0.12));
+                    XYZ annotationPosition = new(cx, cy - ToInternal(offsetMm), level.Elevation);
+                    TextNote areaNote = TextNote.Create(doc, planView.Id, annotationPosition, noteText, areaNoteType.Id);
+                    areaNote.Width = ToInternal(Math.Max(450.0, Math.Min(1200.0, roomSpec.WidthMm - 100.0)));
+                    roomAreaAnnotationIds.Add(areaNote.Id.ToString());
+                }
+
                 doc.Regenerate();
                 transaction.Commit();
             }
@@ -258,7 +329,17 @@ public static class FloorPlanBuilder
             ["window_count"] = spec.Openings.Count(item => string.Equals(item.Kind, "window", StringComparison.OrdinalIgnoreCase)),
             ["room_element_ids"] = roomIds,
             ["room_tag_element_ids"] = roomTagIds,
+            ["room_area_annotation_element_ids"] = roomAreaAnnotationIds,
             ["room_areas_m2"] = roomAreas,
+            ["allocated_room_areas_m2"] = spec.Rooms.ToDictionary(
+                room => room.Id,
+                room => Math.Round(room.WidthMm * room.DepthMm / 1_000_000.0, 3),
+                StringComparer.Ordinal),
+            ["room_areas_m2_by_room_id"] = roomAreasById,
+            ["room_area_measurements"] = roomAreaMeasurements,
+            ["room_area_measurement_basis"] = "native_revit_room_area_from_closed_room_boundaries",
+            ["room_area_measurement_status"] = "verified_from_native_host",
+            ["host_id"] = "revit",
             ["room_count"] = roomIds.Count,
             ["warnings"] = warnings,
             ["wall_type"] = wallType.Name,
@@ -273,7 +354,9 @@ public static class FloorPlanBuilder
         };
     }
 
-    public static IReadOnlyDictionary<string, object> BuildMultiStorey(UIApplication uiapp, string json, bool userApproved)
+    public static IReadOnlyDictionary<string, object> BuildMultiStorey(
+        UIApplication uiapp, string json, bool userApproved,
+        string parentRequestId = "", string parentOperationId = "")
     {
         if (!userApproved)
             throw new InvalidOperationException("The complete multi-storey proposal must be approved before Revit changes.");
@@ -287,7 +370,7 @@ public static class FloorPlanBuilder
         if (levels.ValueKind != JsonValueKind.Array || levels.GetArrayLength() < 2 || levels.GetArrayLength() > 100)
             throw new InvalidOperationException("A Revit multi-storey handoff requires 2–100 independently defined levels.");
         string buildingName = root.TryGetProperty("building_name", out JsonElement building) ? building.GetString() ?? "NextAI Building" : "NextAI Building";
-        var plans = new List<(string Id, string Name, double ElevationMm, FloorPlanSpec Spec)>();
+        var plans = new List<(string Id, string Name, double ElevationMm, double SlabThicknessMm, FloorPlanSpec Spec)>();
         var levelIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var levelNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         double cumulativeElevation = 0;
@@ -322,11 +405,73 @@ public static class FloorPlanBuilder
                 ? f2f.GetDouble() : spec.WallHeightMm + 300;
             if (double.IsNaN(elevation) || double.IsInfinity(elevation) || double.IsNaN(floorToFloor) || double.IsInfinity(floorToFloor) || floorToFloor < 2000)
                 throw new InvalidOperationException("Revit storey elevations and floor-to-floor heights must be finite and valid.");
-            plans.Add((levelId, levelName, elevation, spec));
+            double slabThickness = item.TryGetProperty("slab_thickness_mm", out JsonElement slabNode) && slabNode.ValueKind == JsonValueKind.Number
+                ? slabNode.GetDouble() : 150.0;
+            if (double.IsNaN(slabThickness) || double.IsInfinity(slabThickness) || slabThickness < 100 || slabThickness > 1500)
+                throw new InvalidOperationException("Revit storey " + levelName + " slab thickness must be 100–1,500 mm.");
+            plans.Add((levelId, levelName, elevation, slabThickness, spec));
             cumulativeElevation = elevation + floorToFloor;
         }
         var receipts = new List<IReadOnlyDictionary<string, object>>();
         var stairReceipts = new List<Dictionary<string, object>>();
+        // Keep final receipt state outside the TransactionGroup try block so it
+        // remains in scope after successful assimilation and before serialization.
+        var slabReceipts = new List<Dictionary<string, object>>();
+        var roofReceipt = new Dictionary<string, object>();
+        JsonElement designIntent = root.TryGetProperty("three_dimensional_intent", out JsonElement designNode)
+            ? designNode : default;
+        string designMode = designIntent.ValueKind == JsonValueKind.Object &&
+            designIntent.TryGetProperty("mode", out JsonElement modeNode)
+            ? modeNode.GetString() ?? "two_dimensional_drawing" : "two_dimensional_drawing";
+        bool createThreeDimensionalShell = designMode == "three_dimensional_massing";
+        bool createNativeThreeDimensionalStairs =
+            (designMode is "three_dimensional_massing" or "native_parametric_model") &&
+            designIntent.TryGetProperty("objects", out JsonElement requestedThreeDimensionalObjects) &&
+            requestedThreeDimensionalObjects.ValueKind == JsonValueKind.Array &&
+            requestedThreeDimensionalObjects.EnumerateArray().Any(item => item.GetString() == "stairs");
+        JsonElement staircases = root.GetProperty("staircases");
+        if (staircases.ValueKind != JsonValueKind.Array)
+            throw new InvalidOperationException("Revit multi-storey staircases must be an array.");
+        if (createNativeThreeDimensionalStairs)
+        {
+            if (staircases.GetArrayLength() == 0)
+                throw new InvalidOperationException("Native 3D stair intent requires at least one explicit staircase route.");
+            foreach (JsonElement stair in staircases.EnumerateArray())
+            {
+                if (!stair.TryGetProperty("riser_count", out JsonElement riserCountNode) ||
+                    riserCountNode.ValueKind != JsonValueKind.Number ||
+                    !riserCountNode.TryGetInt32(out int requestedRiserCount) ||
+                    requestedRiserCount < 2 || requestedRiserCount > 80)
+                    throw new InvalidOperationException(
+                        "Native 3D Revit stairs require an explicitly reviewed integer riser_count (2–80); no riser count is guessed.");
+                string stairType = stair.TryGetProperty("type", out JsonElement typeNode) ? typeNode.GetString() ?? "" : "";
+                if (stairType is not ("straight" or "dog_leg" or "half_turn"))
+                    throw new InvalidOperationException(
+                        "Native 3D Revit stairs currently support straight, dog_leg or half_turn; unsupported stair shapes must be clarified rather than approximated.");
+                if (stairType is "dog_leg" or "half_turn")
+                {
+                    if (requestedRiserCount < 4 || requestedRiserCount % 2 != 0)
+                        throw new InvalidOperationException(
+                            "A native Revit half-turn/dog-leg stair requires an explicitly reviewed even riser_count of at least four.");
+                    if (!stair.TryGetProperty("landing_gap_mm", out JsonElement gapNode) ||
+                        gapNode.ValueKind != JsonValueKind.Number)
+                        throw new InvalidOperationException(
+                            "Native Revit dog-leg/half-turn stairs require an explicit landing_gap_mm; no gap is assumed.");
+                }
+                if (!stair.TryGetProperty("stairwell_rect", out JsonElement footprintNode) ||
+                    footprintNode.ValueKind != JsonValueKind.Object ||
+                    !stair.TryGetProperty("clear_width_mm", out JsonElement clearWidthNode) ||
+                    clearWidthNode.ValueKind != JsonValueKind.Number ||
+                    !stair.TryGetProperty("tread_depth_mm", out JsonElement treadDepthNode) ||
+                    treadDepthNode.ValueKind != JsonValueKind.Number)
+                    throw new InvalidOperationException(
+                        "Native 3D Revit stairs require explicit stairwell_rect, clear_width_mm and tread_depth_mm dimensions.");
+                if (!stair.TryGetProperty("source_level_id", out _) ||
+                    !stair.TryGetProperty("upper_level_id", out _))
+                    throw new InvalidOperationException(
+                        "Native 3D Revit stairs require exact source_level_id and upper_level_id references.");
+            }
+        }
         using TransactionGroup group = new(doc, "NextAI: create coordinated multi-storey building plans");
         group.Start();
         try
@@ -355,52 +500,202 @@ public static class FloorPlanBuilder
             foreach (var plan in plans)
                 receipts.Add(Build(uiapp, plan.Spec, userApproved: true));
 
-            JsonElement staircases = root.GetProperty("staircases");
-            using (Transaction stairTransaction = new(doc, "NextAI: create native stair plan details"))
+            if (createThreeDimensionalShell)
             {
-                stairTransaction.Start();
-                try
+                using (Transaction shellTransaction = new(doc, "NextAI: create Revit floor slabs, openings and roof"))
                 {
-                    foreach (JsonElement stair in staircases.EnumerateArray())
+                    shellTransaction.Start();
+                    try
                     {
-                        string sourceId = stair.GetProperty("source_level_id").GetString() ?? "";
-                        string upperId = stair.GetProperty("upper_level_id").GetString() ?? "";
-                        JsonElement sourceLevelData = levels.EnumerateArray().First(item =>
-                            string.Equals(item.GetProperty("level_id").GetString(), sourceId, StringComparison.OrdinalIgnoreCase));
-                        JsonElement upperLevelData = levels.EnumerateArray().First(item =>
-                            string.Equals(item.GetProperty("level_id").GetString(), upperId, StringComparison.OrdinalIgnoreCase));
-                        double riseMm = sourceLevelData.GetProperty("floor_to_floor_height_mm").GetDouble();
-                        var idsByLevel = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var plan in plans)
+                        {
+                            Level level = ResolveLevel(doc, plan.Name);
+                            FloorType slabType = CreateFloorType(doc, plan.SlabThicknessMm);
+                            Floor slab = CreateNativeFloorSlab(doc, level, slabType, plan.Spec);
+                            var openingIds = new List<string>();
+
+                            if (root.TryGetProperty("voids", out JsonElement globalVoids) &&
+                                globalVoids.ValueKind == JsonValueKind.Array)
+                            {
+                                foreach (JsonElement voidItem in globalVoids.EnumerateArray())
+                                {
+                                    if (!string.Equals(voidItem.GetProperty("upper_level_id").GetString(), plan.Id,
+                                        StringComparison.OrdinalIgnoreCase))
+                                        continue;
+                                    JsonElement rect = voidItem.GetProperty("rect");
+                                    openingIds.Add(CreateFloorSlabOpening(doc, slab, level, rect,
+                                        plan.Spec.OffsetXMm, plan.Spec.OffsetYMm, plan.Spec.WidthMm, plan.Spec.DepthMm));
+                                }
+                            }
+                            if (root.TryGetProperty("staircases", out JsonElement stairOpenings) &&
+                                stairOpenings.ValueKind == JsonValueKind.Array)
+                            {
+                                foreach (JsonElement stair in stairOpenings.EnumerateArray())
+                                {
+                                    if (!string.Equals(stair.GetProperty("upper_level_id").GetString(), plan.Id,
+                                        StringComparison.OrdinalIgnoreCase))
+                                        continue;
+                                    JsonElement rect = stair.GetProperty("slab_opening_rect");
+                                    openingIds.Add(CreateFloorSlabOpening(doc, slab, level, rect,
+                                        plan.Spec.OffsetXMm, plan.Spec.OffsetYMm, plan.Spec.WidthMm, plan.Spec.DepthMm));
+                                }
+                            }
+
+                            doc.Regenerate();
+                            if (doc.GetElement(slab.Id) is not Floor persistedSlab ||
+                                persistedSlab.get_BoundingBox(null) is null)
+                                throw new InvalidOperationException("Revit did not retain the native floor slab for " + plan.Name + ".");
+                            slabReceipts.Add(new Dictionary<string, object>
+                            {
+                                ["level_id"] = plan.Id,
+                                ["level_name"] = plan.Name,
+                                ["floor_element_id"] = slab.Id.ToString(),
+                                ["floor_type"] = slabType.Name,
+                                ["slab_thickness_mm"] = plan.SlabThicknessMm,
+                                ["opening_element_ids"] = openingIds,
+                                ["native_slab_read_back"] = true,
+                                ["native_openings_created"] = openingIds.Count
+                            });
+                        }
+
+                        JsonElement roofSpec = root.TryGetProperty("roof", out JsonElement roofNode)
+                            ? roofNode : default;
+                        if (roofSpec.ValueKind == JsonValueKind.Object &&
+                            designIntent.ValueKind == JsonValueKind.Object &&
+                            designIntent.TryGetProperty("objects", out JsonElement requestedObjects) &&
+                            requestedObjects.ValueKind == JsonValueKind.Array &&
+                            requestedObjects.EnumerateArray().Any(item => item.GetString() == "roof"))
+                        {
+                            var top = plans.OrderBy(plan => plan.ElevationMm).Last();
+                            Level topLevel = ResolveLevel(doc, top.Name);
+                            roofReceipt = CreateNativeFootprintRoof(doc, topLevel, top.Spec, roofSpec);
+                        }
+                        doc.Regenerate();
+                        shellTransaction.Commit();
+                    }
+                    catch
+                    {
+                        if (shellTransaction.GetStatus() == TransactionStatus.Started)
+                            shellTransaction.RollBack();
+                        throw;
+                    }
+                }
+            }
+
+            foreach (JsonElement stair in staircases.EnumerateArray())
+            {
+                string sourceId = stair.GetProperty("source_level_id").GetString() ?? "";
+                string upperId = stair.GetProperty("upper_level_id").GetString() ?? "";
+                JsonElement sourceLevelData = levels.EnumerateArray().First(item =>
+                    string.Equals(item.GetProperty("level_id").GetString(), sourceId, StringComparison.OrdinalIgnoreCase));
+                JsonElement upperLevelData = levels.EnumerateArray().First(item =>
+                    string.Equals(item.GetProperty("level_id").GetString(), upperId, StringComparison.OrdinalIgnoreCase));
+                double riseMm = sourceLevelData.GetProperty("floor_to_floor_height_mm").GetDouble();
+                string sourceLevelName = sourceLevelData.GetProperty("level_name").GetString() ?? "";
+                string upperLevelName = upperLevelData.GetProperty("level_name").GetString() ?? "";
+                Level sourceLevel = ResolveLevel(doc, sourceLevelName);
+                Level upperLevel = ResolveLevel(doc, upperLevelName);
+                if (upperLevel.Elevation <= sourceLevel.Elevation + 1e-6)
+                    throw new InvalidOperationException("A Revit staircase upper level must be above its source level.");
+
+                JsonElement nativeStairReceipt = default;
+                string nativeStairElementId = "";
+                string nativeStairUniqueId = "";
+                if (createNativeThreeDimensionalStairs)
+                {
+                    JsonElement rect = stair.GetProperty("stairwell_rect");
+                    double width = rect.GetProperty("width_mm").GetDouble();
+                    double depth = rect.GetProperty("depth_mm").GetDouble();
+                    int rotationDegrees = width >= depth ? 0 : 90;
+                    string requestedType = stair.GetProperty("type").GetString() ?? "";
+                    string nativeShape = requestedType == "half_turn" ? "dog_leg" : requestedType;
+                    double landingGap = stair.TryGetProperty("landing_gap_mm", out JsonElement gapNode)
+                        ? gapNode.GetDouble() : 0;
+                    string argumentsJson = JsonSerializer.Serialize(new
+                    {
+                        base_level_id = sourceLevel.Id.ToString(),
+                        top_level_id = upperLevel.Id.ToString(),
+                        shape = nativeShape,
+                        footprint_mm = new
+                        {
+                            x_mm = rect.GetProperty("x_mm").GetDouble(),
+                            y_mm = rect.GetProperty("y_mm").GetDouble(),
+                            width_mm = width,
+                            depth_mm = depth
+                        },
+                        run_width_mm = stair.GetProperty("clear_width_mm").GetDouble(),
+                        tread_depth_mm = stair.GetProperty("tread_depth_mm").GetDouble(),
+                        riser_count = stair.GetProperty("riser_count").GetInt32(),
+                        landing_gap_mm = landingGap,
+                        rotation_degrees = rotationDegrees,
+                        coordinate_system = "project_internal_origin"
+                    });
+                    using JsonDocument nativeArguments = JsonDocument.Parse(argumentsJson);
+                    string nativeRequestId = Guid.NewGuid().ToString("N");
+                    string nativeOperationId = Guid.NewGuid().ToString("N");
+                    string nativeReceiptJson = RevitNativeToolDispatcher.CreateApprovedMultiStoreyStair(
+                        uiapp, doc, nativeRequestId, nativeOperationId, nativeArguments.RootElement);
+                    using JsonDocument parsedNativeReceipt = JsonDocument.Parse(nativeReceiptJson);
+                    JsonElement nativeRoot = parsedNativeReceipt.RootElement;
+                    if (!nativeRoot.TryGetProperty("status", out JsonElement nativeStatus) ||
+                        nativeStatus.GetString() != "succeeded" ||
+                        !nativeRoot.TryGetProperty("verified", out JsonElement nativeVerified) ||
+                        nativeVerified.ValueKind != JsonValueKind.True ||
+                        !nativeRoot.TryGetProperty("native_object_ids", out JsonElement nativeIds) ||
+                        nativeIds.ValueKind != JsonValueKind.Array || nativeIds.GetArrayLength() != 1 ||
+                        !nativeRoot.TryGetProperty("native_unique_ids", out JsonElement nativeUniqueIds) ||
+                        nativeUniqueIds.ValueKind != JsonValueKind.Array || nativeUniqueIds.GetArrayLength() != 1)
+                        throw new InvalidOperationException(
+                            "The native Revit stair builder did not return one verified parent stair and stable identity; the whole multi-storey group will roll back.");
+                    nativeStairElementId = nativeIds[0].GetString() ?? "";
+                    nativeStairUniqueId = nativeUniqueIds[0].GetString() ?? "";
+                    nativeStairReceipt = nativeRoot.Clone();
+                }
+
+                var idsByLevel = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                using (Transaction stairDetailTransaction = new(doc, "NextAI: create coordinated stair plan details"))
+                {
+                    stairDetailTransaction.Start();
+                    try
+                    {
                         foreach (bool upper in new[] { false, true })
                         {
-                            string levelName = upper
-                                ? upperLevelData.GetProperty("level_name").GetString() ?? ""
-                                : sourceLevelData.GetProperty("level_name").GetString() ?? "";
-                            Level level = ResolveLevel(doc, levelName);
+                            Level level = upper ? upperLevel : sourceLevel;
                             ViewPlan view = ResolvePlanView(doc, level);
                             List<string> ids = CreateStairPlanDetails(doc, view, level, stair, riseMm, upper);
                             idsByLevel[level.Name] = ids;
                         }
-                        stairReceipts.Add(new Dictionary<string, object>
-                        {
-                            ["source_level_id"] = sourceId,
-                            ["upper_level_id"] = upperId,
-                            ["type"] = stair.GetProperty("type").GetString() ?? "",
-                            ["detail_element_ids_by_level"] = idsByLevel,
-                            ["detail_element_count"] = idsByLevel.Values.Sum(items => items.Count),
-                            ["representation"] = "native_revit_2d_detail_curves_on_both_connected_floor_plans",
-                            ["three_dimensional_stair_element"] = false
-                        });
+                        doc.Regenerate();
+                        stairDetailTransaction.Commit();
                     }
-                    doc.Regenerate();
-                    stairTransaction.Commit();
+                    catch
+                    {
+                        if (stairDetailTransaction.GetStatus() == TransactionStatus.Started)
+                            stairDetailTransaction.RollBack();
+                        throw;
+                    }
                 }
-                catch
+
+                stairReceipts.Add(new Dictionary<string, object>
                 {
-                    stairTransaction.RollBack();
-                    throw;
-                }
+                    ["source_level_id"] = sourceId,
+                    ["upper_level_id"] = upperId,
+                    ["type"] = stair.GetProperty("type").GetString() ?? "",
+                    ["detail_element_ids_by_level"] = idsByLevel,
+                    ["detail_element_count"] = idsByLevel.Values.Sum(items => items.Count),
+                    ["representation"] = createNativeThreeDimensionalStairs
+                        ? "native_revit_parametric_stairs_runs_landings_plus_2d_plan_details"
+                        : "native_revit_2d_detail_curves_on_both_connected_floor_plans",
+                    ["three_dimensional_stair_element"] = createNativeThreeDimensionalStairs,
+                    ["native_stair_element_id"] = nativeStairElementId,
+                    ["native_stair_unique_id"] = nativeStairUniqueId,
+                    ["native_stair_parent_request_id"] = parentRequestId,
+                    ["native_stair_parent_operation_id"] = parentOperationId,
+                    ["native_stair_receipt"] = nativeStairReceipt.ValueKind == JsonValueKind.Object
+                        ? (object)nativeStairReceipt : null
+                });
             }
+            doc.Regenerate();
             group.Assimilate();
         }
         catch
@@ -421,13 +716,39 @@ public static class FloorPlanBuilder
             ["staircase_count"] = stairReceipts.Count,
             ["stair_detail_element_count"] = stairReceipts.Sum(item => Convert.ToInt32(item["detail_element_count"])),
             ["staircases"] = stairReceipts,
-            ["stair_status"] = "native_2d_plan_detail_only_not_a_3d_revit_stair_element",
-            ["roof_status"] = "not_generated_by_current_revit_multi_storey_builder",
+            ["stair_status"] = createNativeThreeDimensionalStairs
+                ? "native_revit_parametric_stairs_runs_landings_and_2d_plan_details_created_and_read_back"
+                : "native_2d_plan_detail_only_not_a_3d_revit_stair_element",
+            ["slab_status"] = createThreeDimensionalShell
+                ? "native_floor_slabs_created_and_read_back"
+                : designMode == "two_dimensional_drawing"
+                    ? "not_requested_in_two_dimensional_drawing_mode"
+                    : "not_generated_in_native_parametric_mode",
+            ["slabs"] = slabReceipts,
+            ["roof_status"] = roofReceipt.Count > 0
+                ? "native_footprint_roof_created_and_read_back"
+                : createThreeDimensionalShell ? "not_requested_or_not_present" : "not_generated_in_current_mode",
+            ["roof"] = roofReceipt,
             ["elevation_status"] = "not_generated_by_current_revit_multi_storey_builder",
-            ["slab_status"] = "not_generated",
-            ["building_package_status"] = "native_levels_walls_rooms_openings_and_2d_stair_details_only",
-            ["layout"] = "native Revit levels, walls, bounded rooms, hosted door/window family instances, distinct floor-plate offsets and coordinated 2D stair plan details",
-            ["limitations"] = new[] { "Stairs are 2D detail curves on connected floor plans, not a 3D Revit Stair element.", "No floor slabs, native roof or combined front/rear/left/right elevation sheets are generated by this builder." },
+            ["building_package_status"] = createThreeDimensionalShell
+                ? (createNativeThreeDimensionalStairs
+                    ? "native_levels_walls_rooms_openings_floor_slabs_slab_voids_roof_parametric_revit_stairs_and_2d_stair_details"
+                    : "native_levels_walls_rooms_openings_floor_slabs_slab_voids_roof_and_2d_stair_details")
+                : createNativeThreeDimensionalStairs
+                    ? "native_levels_walls_rooms_openings_parametric_revit_stairs_without_floor_slab_roof_shell"
+                    : "native_levels_walls_rooms_openings_and_2d_stair_details_only",
+            ["layout"] = createThreeDimensionalShell && createNativeThreeDimensionalStairs
+                ? "native Revit levels, walls, bounded rooms, hosted door/window family instances, floor slabs, slab openings, footprint roof, parametric stair runs/landings and coordinated 2D stair plan details"
+                : createThreeDimensionalShell
+                    ? "native Revit levels, walls, bounded rooms, hosted door/window family instances, floor slabs, slab openings, footprint roof and coordinated 2D stair plan details"
+                    : createNativeThreeDimensionalStairs
+                        ? "native Revit levels, walls, bounded rooms, hosted door/window family instances, parametric stair runs/landings and coordinated 2D stair plan details; no 3D floor-slab or roof shell is generated in native_parametric_model mode"
+                        : "native Revit levels, walls, bounded rooms, hosted door/window family instances and coordinated 2D stair plan details; no 3D floor-slab or roof shell is generated",
+            ["limitations"] = createNativeThreeDimensionalStairs
+                ? (createThreeDimensionalShell
+                    ? new[] { "Revit creates native parametric Stairs, StairsRun and StairsLanding elements; riser count and dog-leg landing gap are explicitly supplied, while Revit-generated landing geometry remains subject to the returned read-back.", "Building-code stair compliance is not certified by geometry creation.", "Combined front/rear/left/right elevation sheets are not generated by this builder." }
+                    : new[] { "Revit creates native parametric Stairs, StairsRun and StairsLanding elements; riser count and dog-leg landing gap are explicitly supplied, while Revit-generated landing geometry remains subject to the returned read-back.", "This native_parametric_model path does not generate floor slabs, slab openings or roof shell geometry.", "Building-code stair compliance is not certified by geometry creation.", "Combined front/rear/left/right elevation sheets are not generated by this builder." })
+                : new[] { "Stairs are native 2D detail curves on both connected floor plans, not a 3D Revit Stair element.", "Combined front/rear/left/right elevation sheets are not generated by this builder." },
             ["save_reopen"] = "not_performed"
         };
     }
@@ -664,6 +985,245 @@ public static class FloorPlanBuilder
             AddLine(lx3, ly3, lx4, ly4, "landing");
         }
         return ids;
+    }
+
+    private static FloorType CreateFloorType(Document doc, double requestedThicknessMm)
+    {
+        FloorType source = new FilteredElementCollector(doc).OfClass(typeof(FloorType))
+            .Cast<FloorType>()
+            .Where(item => item.GetCompoundStructure() != null)
+            .OrderBy(item => Math.Abs(item.GetCompoundStructure().GetWidth() - ToInternal(requestedThicknessMm)))
+            .FirstOrDefault()
+            ?? throw new InvalidOperationException("The Revit project has no floor type with an editable compound structure.");
+
+        CompoundStructure structure = source.GetCompoundStructure();
+        if (structure == null || structure.LayerCount == 0 || structure.IsVerticallyCompound)
+            throw new InvalidOperationException("The selected Revit floor type has no editable horizontal compound structure.");
+        double originalWidth = structure.GetWidth();
+        if (originalWidth <= 1e-9)
+            throw new InvalidOperationException("The selected Revit floor type has zero total layer thickness.");
+
+        string typeName = "NextAI Floor " +
+            requestedThicknessMm.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) +
+            " mm " + Guid.NewGuid().ToString("N").Substring(0, 6);
+        FloorType duplicate = (FloorType)source.Duplicate(typeName);
+        double target = ToInternal(requestedThicknessMm);
+        for (int i = 0; i < structure.LayerCount; i++)
+        {
+            double width = structure.GetLayerWidth(i);
+            if (width > 1e-9)
+                structure.SetLayerWidth(i, target * width / originalWidth);
+        }
+        duplicate.SetCompoundStructure(structure);
+        double actual = duplicate.GetCompoundStructure().GetWidth();
+        if (Math.Abs(actual - target) > ToInternal(1.0))
+            throw new InvalidOperationException("Revit could not create the requested floor slab thickness within 1 mm.");
+        return duplicate;
+    }
+
+    private static CurveArray CreateRectangleCurveArray(
+        Autodesk.Revit.ApplicationServices.Application application,
+        double xMm, double yMm, double widthMm, double depthMm, double elevationFeet)
+    {
+        if (widthMm < 900 || depthMm < 900 ||
+            double.IsNaN(xMm) || double.IsInfinity(xMm) ||
+            double.IsNaN(yMm) || double.IsInfinity(yMm) ||
+            double.IsNaN(widthMm) || double.IsInfinity(widthMm) ||
+            double.IsNaN(depthMm) || double.IsInfinity(depthMm))
+            throw new InvalidOperationException("A Revit slab/roof rectangle must be finite and at least 900 mm in both directions.");
+
+        double x0 = ToInternal(xMm);
+        double y0 = ToInternal(yMm);
+        double x1 = ToInternal(xMm + widthMm);
+        double y1 = ToInternal(yMm + depthMm);
+        CurveArray profile = application.Create.NewCurveArray();
+        XYZ p0 = new(x0, y0, elevationFeet);
+        XYZ p1 = new(x1, y0, elevationFeet);
+        XYZ p2 = new(x1, y1, elevationFeet);
+        XYZ p3 = new(x0, y1, elevationFeet);
+        profile.Append(Line.CreateBound(p0, p1));
+        profile.Append(Line.CreateBound(p1, p2));
+        profile.Append(Line.CreateBound(p2, p3));
+        profile.Append(Line.CreateBound(p3, p0));
+        return profile;
+    }
+
+    private static Floor CreateNativeFloorSlab(
+        Document doc, Level level, FloorType floorType, FloorPlanSpec spec)
+    {
+        CurveArray boundary = CreateRectangleCurveArray(
+            doc.Application, spec.OffsetXMm, spec.OffsetYMm,
+            spec.WidthMm, spec.DepthMm, level.Elevation);
+        Floor floor;
+#if REVIT_2021
+        floor = doc.Create.NewFloor(boundary, floorType, level, false);
+#else
+        var loop = new CurveLoop();
+        foreach (Curve curve in boundary)
+            loop.Append(curve);
+        floor = Floor.Create(doc, new List<CurveLoop> { loop }, floorType.Id, level.Id);
+#endif
+        Parameter structuralFlag = floor.get_Parameter(BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL)
+            ?? throw new InvalidOperationException("Revit floor has no structural classification parameter; refusing an unclassified native floor.");
+        if (structuralFlag.IsReadOnly)
+            throw new InvalidOperationException("Revit floor structural classification is read-only; refusing to claim an architectural-only floor.");
+        if (structuralFlag.AsInteger() != 0)
+            structuralFlag.Set(0);
+        doc.Regenerate();
+        if (doc.GetElement(floor.Id) is not Floor persisted ||
+            persisted.LevelId != level.Id ||
+            persisted.get_BoundingBox(null) is null ||
+            persisted.get_Parameter(BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL)?.AsInteger() != 0)
+            throw new InvalidOperationException("Revit did not retain the expected non-structural native floor slab on level " + level.Name + ".");
+        return floor;
+    }
+
+    private static string CreateFloorSlabOpening(
+        Document doc, Floor floor, Level level, JsonElement rectangle,
+        double plateX, double plateY, double plateWidth, double plateDepth)
+    {
+        double x = rectangle.GetProperty("x_mm").GetDouble();
+        double y = rectangle.GetProperty("y_mm").GetDouble();
+        double width = rectangle.GetProperty("width_mm").GetDouble();
+        double depth = rectangle.GetProperty("depth_mm").GetDouble();
+        if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(y) || double.IsInfinity(y) ||
+            double.IsNaN(width) || double.IsInfinity(width) || double.IsNaN(depth) || double.IsInfinity(depth) ||
+            width < 900 || depth < 900 ||
+            x < plateX - 1.0 || y < plateY - 1.0 ||
+            x + width > plateX + plateWidth + 1.0 ||
+            y + depth > plateY + plateDepth + 1.0)
+            throw new InvalidOperationException("A Revit stair/void opening lies outside its confirmed upper floor plate.");
+
+        CurveArray profile = CreateRectangleCurveArray(
+            doc.Application, x, y, width, depth, level.Elevation);
+        Opening opening = doc.Create.NewOpening(floor, profile, false);
+        doc.Regenerate();
+        if (doc.GetElement(opening.Id) is not Opening persisted ||
+            persisted.get_BoundingBox(null) is null)
+            throw new InvalidOperationException("Revit did not retain a native Opening that cuts the upper floor slab.");
+        return opening.Id.ToString();
+    }
+
+    private static Dictionary<string, object> CreateNativeFootprintRoof(
+        Document doc, Level topLevel, FloorPlanSpec topFloor, JsonElement roofSpec)
+    {
+        string roofKind = roofSpec.TryGetProperty("type", out JsonElement typeNode)
+            ? typeNode.GetString() ?? "" : "";
+        if (roofKind is not ("flat" or "gable"))
+            throw new InvalidOperationException("The current Revit footprint-roof builder supports confirmed flat and gable roofs only.");
+
+        double overhang = roofSpec.TryGetProperty("overhang_mm", out JsonElement overhangNode)
+            ? overhangNode.GetDouble() : 0.0;
+        if (double.IsNaN(overhang) || double.IsInfinity(overhang) || overhang < 0 || overhang > 1500)
+            throw new InvalidOperationException("Revit roof overhang must be a confirmed value between 0 and 1,500 mm.");
+
+        string ridge = roofSpec.TryGetProperty("ridge_direction", out JsonElement ridgeNode)
+            ? ridgeNode.GetString() ?? "x" : "x";
+        if (ridge is not ("x" or "y"))
+            throw new InvalidOperationException("Revit gable roof ridge_direction must be x or y.");
+
+        double heightMm = roofSpec.TryGetProperty("height_mm", out JsonElement heightNode)
+            ? heightNode.GetDouble() : 0.0;
+        if (double.IsNaN(heightMm) || double.IsInfinity(heightMm) || heightMm < 0 || heightMm > 30000)
+            throw new InvalidOperationException("Revit roof rise must be a confirmed non-negative value up to 30,000 mm.");
+
+        double pitchDegrees;
+        if (roofSpec.TryGetProperty("pitch_degrees", out JsonElement pitchNode))
+            pitchDegrees = pitchNode.GetDouble();
+        else if (roofKind == "flat")
+            pitchDegrees = 0.0;
+        else
+        {
+            double run = (ridge == "x" ? topFloor.DepthMm : topFloor.WidthMm) / 2.0;
+            if (run <= 0 || heightMm <= 0)
+                throw new InvalidOperationException("A gable Revit roof requires a positive confirmed rise and roof run or pitch.");
+            pitchDegrees = Math.Atan(heightMm / run) * 180.0 / Math.PI;
+        }
+        if (double.IsNaN(pitchDegrees) || double.IsInfinity(pitchDegrees) ||
+            (roofKind == "flat" ? pitchDegrees != 0.0 : pitchDegrees < 1.0 || pitchDegrees > 60.0))
+            throw new InvalidOperationException("Revit roof pitch is outside the supported flat or 1–60 degree gable range.");
+
+        RoofType roofType = new FilteredElementCollector(doc).OfClass(typeof(RoofType))
+            .Cast<RoofType>().FirstOrDefault()
+            ?? throw new InvalidOperationException("The active Revit project has no RoofType loaded. Load a native roof type before requesting a roof.");
+
+        CurveArray footprint = CreateRectangleCurveArray(
+            doc.Application,
+            topFloor.OffsetXMm - overhang,
+            topFloor.OffsetYMm - overhang,
+            topFloor.WidthMm + 2.0 * overhang,
+            topFloor.DepthMm + 2.0 * overhang,
+            topLevel.Elevation);
+        ModelCurveArray mapping = new ModelCurveArray();
+        FootPrintRoof roof = doc.Create.NewFootPrintRoof(footprint, topLevel, roofType, out mapping);
+        Parameter levelOffset = roof.get_Parameter(BuiltInParameter.ROOF_LEVEL_OFFSET_PARAM);
+        if (levelOffset != null && !levelOffset.IsReadOnly)
+            levelOffset.Set(ToInternal(topFloor.WallHeightMm));
+
+        var slopeCurveIds = new List<string>();
+        int index = 0;
+        ModelCurveArrayIterator iterator = mapping.ForwardIterator();
+        iterator.Reset();
+        while (iterator.MoveNext())
+        {
+            if (iterator.Current is not ModelCurve modelCurve)
+                throw new InvalidOperationException("Revit footprint roof did not return its native boundary ModelCurve mapping.");
+            bool definesSlope = roofKind == "gable" &&
+                (ridge == "x" ? index == 0 || index == 2 : index == 1 || index == 3);
+            roof.set_DefinesSlope(modelCurve, definesSlope);
+            if (definesSlope)
+            {
+                roof.set_SlopeAngle(modelCurve, Math.Tan(pitchDegrees * Math.PI / 180.0));
+                slopeCurveIds.Add(modelCurve.Id.ToString());
+            }
+            index++;
+        }
+        if (roofKind == "gable" && slopeCurveIds.Count != 2)
+            throw new InvalidOperationException("Revit did not create both required native gable eave slope definitions.");
+
+        doc.Regenerate();
+        if (doc.GetElement(roof.Id) is not FootPrintRoof persisted ||
+            persisted.get_BoundingBox(null) is null)
+            throw new InvalidOperationException("Revit did not retain the native footprint roof after creation.");
+
+        var persistedSlopeCurveIds = new List<string>();
+        iterator.Reset();
+        while (iterator.MoveNext())
+        {
+            if (iterator.Current is not ModelCurve modelCurve)
+                throw new InvalidOperationException("Revit footprint roof lost a boundary ModelCurve during slope read-back.");
+            // Match slope membership by the IDs selected during creation, not by
+            // collection ordering, which the Revit API does not promise.
+            bool expectedSlopeForCurve = slopeCurveIds.Contains(modelCurve.Id.ToString(), StringComparer.Ordinal);
+            bool actualDefinesSlope = persisted.get_DefinesSlope(modelCurve);
+            if (actualDefinesSlope != expectedSlopeForCurve)
+                throw new InvalidOperationException("Revit footprint roof did not retain the approved slope definition for boundary curve " + modelCurve.Id + ".");
+            if (actualDefinesSlope)
+            {
+                double actualSlope = persisted.get_SlopeAngle(modelCurve);
+                double expectedSlope = Math.Tan(pitchDegrees * Math.PI / 180.0);
+                if (double.IsNaN(actualSlope) || double.IsInfinity(actualSlope) ||
+                    Math.Abs(actualSlope - expectedSlope) > 1e-8)
+                    throw new InvalidOperationException("Revit footprint roof slope angle failed native read-back for boundary curve " + modelCurve.Id + ".");
+                persistedSlopeCurveIds.Add(modelCurve.Id.ToString());
+            }
+        }
+        if (persistedSlopeCurveIds.Count != slopeCurveIds.Count ||
+            (roofKind == "gable" && persistedSlopeCurveIds.Count != 2))
+            throw new InvalidOperationException("Revit footprint roof did not retain the expected number of native slope definitions.");
+
+        return new Dictionary<string, object>
+        {
+            ["roof_element_id"] = roof.Id.ToString(),
+            ["roof_type_id"] = roofType.Id.ToString(),
+            ["roof_kind"] = roofKind,
+            ["ridge_direction"] = ridge,
+            ["pitch_degrees"] = pitchDegrees,
+            ["overhang_mm"] = overhang,
+            ["slope_model_curve_ids"] = persistedSlopeCurveIds,
+            ["native_roof_read_back"] = true,
+            ["elevation_views_created"] = false
+        };
     }
 
     private static Wall FindOpeningHost(

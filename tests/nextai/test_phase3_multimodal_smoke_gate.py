@@ -52,11 +52,11 @@ class Phase3MultimodalSmokeGateTests(unittest.TestCase):
 
     def test_kaggle_notebook_refuses_missing_or_failed_smoke_evidence(self):
         final_cell = self.cells[7]
-        self.assertIn("PHASE3_MULTIMODAL_GPU_SMOKE_TEST_NOT_PASS", final_cell)
+        self.assertIn("PHASE3_PLANNING_MULTIMODAL_GPU_SMOKE_TEST_NOT_PASS", final_cell)
         self.assertIn("phase3_multimodal_smoke_test_status", final_cell)
-        self.assertIn("'phase3_multimodal_smoke_test': smoke_test", final_cell)
+        self.assertIn('"phase3_multimodal_smoke_test": smoke_test', final_cell)
         self.assertIn("optimizer_created", final_cell)
-        self.assertIn("does not add to the exact 6,000 optimizer-step target", self.cells[0])
+        self.assertIn("zero optimizer updates", self.cells[0])
 
 
 if __name__ == "__main__":

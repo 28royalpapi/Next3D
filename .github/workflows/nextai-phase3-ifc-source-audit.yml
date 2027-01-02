@@ -1,0 +1,117 @@
+name: NextAI Phase 3 pinned IFC source audit
+
+on:
+  pull_request:
+    paths:
+      - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+      - "tests/nextai/test_phase3_ifc_source_audit.py"
+      - "tests/nextai/test_phase3_ifc_candidate_plan_views.py"
+      - ".github/workflows/nextai-phase3-ifc-source-audit.yml"
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+      - "tests/nextai/test_phase3_ifc_source_audit.py"
+      - "tests/nextai/test_phase3_ifc_candidate_plan_views.py"
+      - ".github/workflows/nextai-phase3-ifc-source-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile IFC source and geometry auditors
+        run: |
+          python -m py_compile \
+            training/nextai/operator_phase3/audit_ifc_source_models.py \
+            training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py
+      - name: Test IFC STEP parsing and storey mapping
+        run: |
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_ifc_source_audit.py" \
+            -v
+      - name: Install pinned IFC geometry and rendering dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "ifcopenshell==0.9.0.post1" "matplotlib>=3.8,<4" "shapely==2.1.2"
+      - name: Test model-view projection geometry
+        run: |
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_ifc_candidate_plan_views.py" \
+            -v
+      - name: Extract review-only Duplex architecture and MEP plan views
+        run: |
+          python training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-duplex-twin-houses \
+            --output-dir phase3-ifc-candidate-views
+      - name: Download and audit complete pinned Duplex IFC models
+        run: |
+          python training/nextai/operator_phase3/audit_ifc_source_models.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-duplex-twin-houses \
+            --output phase3-ifc-source-audit/duplex-source-audit.json
+      - name: Download and audit separate-discipline DigitalHub IFC models
+        run: |
+          python training/nextai/operator_phase3/audit_ifc_source_models.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-digital-hub-office \
+            --output phase3-ifc-source-audit/digitalhub-source-audit.json
+      - name: Extract review-only DigitalHub architecture and services views
+        run: |
+          python training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-digital-hub-office \
+            --output-dir phase3-ifc-digitalhub-views
+      - name: Audit pinned West Riverside IFC4 architecture, HVAC, plumbing and electrical models
+        run: |
+          python training/nextai/operator_phase3/audit_ifc_source_models.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-west-riverside-hospital-ifc4-four-discipline \
+            --output phase3-ifc-source-audit/west-riverside-ifc4-source-audit.json
+      - name: Extract review-only West Riverside common Level 1 and Level 2 discipline views
+        run: |
+          python training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-west-riverside-hospital-ifc4-four-discipline \
+            --output-dir phase3-ifc-west-riverside-views
+      - name: Download and audit pinned WBDG two-storey architecture and MEP IFC models
+        run: |
+          python training/nextai/operator_phase3/audit_ifc_source_models.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-wbdg-office-two-storey-architecture-mep \
+            --output phase3-ifc-source-audit/wbdg-office-source-audit.json
+      - name: Upload source audit report (no raw IFC files)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-duplex-ifc-source-audit
+          path: |
+            phase3-ifc-source-audit/duplex-source-audit.json
+            phase3-ifc-source-audit/digitalhub-source-audit.json
+            phase3-ifc-source-audit/west-riverside-ifc4-source-audit.json
+            phase3-ifc-source-audit/wbdg-office-source-audit.json
+            phase3-ifc-candidate-views/**
+            phase3-ifc-digitalhub-views/**
+            phase3-ifc-west-riverside-views/**
+          if-no-files-found: warn
+          retention-days: 30

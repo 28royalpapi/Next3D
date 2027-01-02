@@ -1,0 +1,76 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12.0</LangVersion>
+    <AssemblyName>NextAI.McpServer</AssemblyName>
+    <RootNamespace>NextAI.McpServer</RootNamespace>
+    <Version>0.1.0</Version>
+    <Description>Local stdio MCP server for NextAI native CAD/BIM workspace.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../adapters/dotnet-workspace/NextAI.DotNetWorkspace/NextAI.DotNetWorkspace.csproj" />
+    <EmbeddedResource Include="../../adapters/universal-host/building-model-intent.schema.v1.json"
+                      LogicalName="NextAI.McpServer.building-model-intent.schema.v1.json" />
+    <EmbeddedResource Include="../../adapters/universal-host/architectural-building-model.v2.schema.json"
+                      LogicalName="NextAI.McpServer.architectural-building-model.v2.schema.json" />
+    <EmbeddedResource Include="../../adapters/universal-host/geometry-design-intent.schema.v1.json"
+                      LogicalName="NextAI.McpServer.geometry-design-intent.schema.v1.json" />
+    <EmbeddedResource Include="../../adapters/universal-host/sketch-observation.schema.v1.json"
+                      LogicalName="NextAI.McpServer.sketch-observation.schema.v1.json" />
+    <EmbeddedResource Include="../../training/nextai/operator_phase3/NEXTAI_CROSS_DISCIPLINE_DRAWING_CURRICULUM.v1.json"
+                      LogicalName="NextAI.McpServer.NEXTAI_CROSS_DISCIPLINE_DRAWING_CURRICULUM.v1.json" />
+    <EmbeddedResource Include="../../training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json"
+                      LogicalName="NextAI.McpServer.NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json" />
+    <EmbeddedResource Include="../../training/nextai/operator_phase3/engineering_discipline_code_profiles.v1.json"
+                      LogicalName="NextAI.McpServer.engineering_discipline_code_profiles.v1.json" />
+    <EmbeddedResource Include="../../training/nextai/operator_phase3/structural_code_profiles.v1.json"
+                      LogicalName="NextAI.McpServer.structural_code_profiles.v1.json" />
+    <EmbeddedResource Include="../../training/nextai/operator_phase3/structural_member_design_routes.v1.json"
+                      LogicalName="NextAI.McpServer.structural_member_design_routes.v1.json" />
+    <EmbeddedResource Include="../../training/nextai/operator_phase3/structural_calculation_method_library.v1.json"
+                      LogicalName="NextAI.McpServer.structural_calculation_method_library.v1.json" />
+    <EmbeddedResource Include="../../training/nextai/operator_phase3/nested_native_tool_contracts.v1.json"
+                      LogicalName="NextAI.McpServer.nested_native_tool_contracts.v1.json" />
+    <EmbeddedResource Include="../../docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md"
+                      LogicalName="NextAI.McpServer.ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md" />
+    <EmbeddedResource Include="../../schemas/nextai-architectural-rule.v1.schema.json"
+                      LogicalName="NextAI.McpServer.nextai-architectural-rule.v1.schema.json" />
+    <EmbeddedResource Include="../../architecture/rulebooks/registry.v1.json"
+                      LogicalName="NextAI.McpServer.architectural-rulebook-registry.v1.json" />
+    <EmbeddedResource Include="../../architecture/rulebooks/core-invariants.v1.json"
+                      LogicalName="NextAI.McpServer.architectural-core-invariants.v1.json" />
+    <EmbeddedResource Include="../../architecture/building-types/catalogue.v1.json"
+                      LogicalName="NextAI.McpServer.building-typology-catalogue.v1.json" />
+    <EmbeddedResource Include="../../architecture/design-languages/catalogue.v1.json"
+                      LogicalName="NextAI.McpServer.architectural-design-language-catalogue.v1.json" />
+    <EmbeddedResource Include="../../schemas/nextai-architectural-design-language-catalogue.v1.schema.json"
+                      LogicalName="NextAI.McpServer.nextai-architectural-design-language-catalogue.v1.schema.json" />
+    <EmbeddedResource Include="../../architecture/design-quality/assessment-rubric.v1.json"
+                      LogicalName="NextAI.McpServer.architectural-design-quality-rubric.v1.json" />
+    <EmbeddedResource Include="../../schemas/nextai-architectural-design-quality-rubric.v1.schema.json"
+                      LogicalName="NextAI.McpServer.nextai-architectural-design-quality-rubric.v1.schema.json" />
+    <EmbeddedResource Include="../../schemas/nextai-architectural-design-review.v1.schema.json"
+                      LogicalName="NextAI.McpServer.nextai-architectural-design-review.v1.schema.json" />
+    <EmbeddedResource Include="../../architecture/sports-venues/space-programme.v1.json"
+                      LogicalName="NextAI.McpServer.sports-venue-space-programme.v1.json" />
+    <EmbeddedResource Include="../../schemas/nextai-sports-venue-space-programme.v1.schema.json"
+                      LogicalName="NextAI.McpServer.nextai-sports-venue-space-programme.v1.schema.json" />
+    <EmbeddedResource Include="../../schemas/nextai-architectural-design-brief.v1.schema.json"
+                      LogicalName="NextAI.McpServer.nextai-architectural-design-brief.v1.schema.json" />
+    <EmbeddedResource Include="../../architecture/space-program/residential-and-workplace-room-profiles.v1.json"
+                      LogicalName="NextAI.McpServer.residential-and-workplace-room-profiles.v1.json" />
+    <EmbeddedResource Include="../../schemas/nextai-architectural-space-profile-catalogue.v1.schema.json"
+                      LogicalName="NextAI.McpServer.nextai-architectural-space-profile-catalogue.v1.schema.json" />
+    <EmbeddedResource Include="../../schemas/nextai-architectural-workspace-edit-request.v1.schema.json"
+                      LogicalName="NextAI.McpServer.nextai-architectural-workspace-edit-request.v1.schema.json" />
+    <EmbeddedResource Include="../../architecture/components/architectural-component-profiles.v1.json"
+                      LogicalName="NextAI.McpServer.architectural-component-profiles.v1.json" />
+    <EmbeddedResource Include="../../schemas/nextai-architectural-component-profile-catalogue.v1.schema.json"
+                      LogicalName="NextAI.McpServer.nextai-architectural-component-profile-catalogue.v1.schema.json" />
+  </ItemGroup>
+</Project>

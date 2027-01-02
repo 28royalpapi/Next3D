@@ -1,0 +1,594 @@
+{
+  "schema_version": "nextai.architectural-design-quality-rubric.v1",
+  "catalogue_status": "design_review_guidance_not_a_code_or_approval_standard",
+  "purpose": "A non-statutory, evidence-led architectural design review framework for concept and developed-design candidates. It checks whether the proposal fulfils its user brief, functional programme, spatial logic, geometry, environmental intent, operational needs and discipline interfaces. It distinguishes deterministic checks, qualitative client reviews and specialist/regulatory verification.",
+  "decision_policy": "Do not calculate a compensating weighted score that allows strong façade or form ratings to hide a failed blocking requirement. Assess every check as PASS, FAIL, UNKNOWN or NOT_APPLICABLE with evidence and a reviewer. A blocking FAIL prevents concept approval; a required specialist verification with UNKNOWN prevents final compliance claims. Keep client preference, objective geometry and statutory compliance as separate assessment classes.",
+  "assessment_statuses": [
+    "PASS",
+    "FAIL",
+    "UNKNOWN",
+    "NOT_APPLICABLE"
+  ],
+  "design_stages": [
+    "brief",
+    "concept",
+    "developed_design",
+    "technical_design_review"
+  ],
+  "checks": [
+    {
+      "check_id": "design_intent_fidelity",
+      "label": "Design-intent fidelity",
+      "assessment_question": "Does the layout, massing, material language and spatial character reflect the confirmed brief and selected precedents?",
+      "assessment_method": "client_design_review",
+      "gate": "blocking_before_concept_approval",
+      "required_evidence": [
+        "confirmed architectural character",
+        "selected references and fidelity",
+        "preserve/reinterpret/avoid instructions"
+      ],
+      "assessment_guidance": "Compare each major design decision with explicit client requirements. Record deviations and unresolved interpretations; do not infer taste from location.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "functional_programme_completeness",
+      "label": "Functional programme completeness",
+      "assessment_question": "Are all required spaces, functions, equipment, service needs and operating modes represented?",
+      "assessment_method": "programme_review",
+      "gate": "blocking_before_concept_approval",
+      "required_evidence": [
+        "approved space programme",
+        "occupancy and operating mode",
+        "room/equipment/service schedule"
+      ],
+      "assessment_guidance": "List every requested space and show whether it exists, is intentionally combined, deferred or unresolved.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "room_adjacency_logic",
+      "label": "Room adjacency and relationship logic",
+      "assessment_question": "Are required adjacencies, prohibited adjacencies and service relationships respected?",
+      "assessment_method": "spatial_graph_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "reciprocal adjacency graph",
+        "privacy/security relationships",
+        "specialist flow requirements"
+      ],
+      "assessment_guidance": "Validate both required and prohibited relationships, and report any trade-off explicitly.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "public_private_service_zoning",
+      "label": "Public, private, secure and service zoning",
+      "assessment_question": "Are public, resident/user, staff, secure, athlete, media and service zones separated appropriately?",
+      "assessment_method": "zoning_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "user groups",
+        "access classes",
+        "operating scenario flows"
+      ],
+      "assessment_guidance": "Review boundaries, access transitions and cross-flow risks; do not assume a universal zoning template.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "circulation_and_wayfinding",
+      "label": "Circulation and wayfinding",
+      "assessment_question": "Are arrival, horizontal/vertical movement, decision points and destinations legible to the intended users?",
+      "assessment_method": "movement_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "entry and approach",
+        "circulation graph",
+        "user journeys and peak scenarios"
+      ],
+      "assessment_guidance": "Trace representative user journeys from arrival to destination and back. Identify dead ends, unnecessary conflicts and ambiguous routes.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "inclusive_accessibility",
+      "label": "Inclusive access and universal usability",
+      "assessment_question": "Can intended users access, understand and use the building and its facilities?",
+      "assessment_method": "specialist_verification",
+      "gate": "specialist_verification_required",
+      "required_evidence": [
+        "user accessibility brief",
+        "confirmed jurisdiction and code edition",
+        "accessible route and facility analysis"
+      ],
+      "assessment_guidance": "Separate user-centred usability review from statutory compliance. A pass requires the applicable specialist/code checks; otherwise status is UNKNOWN.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "egress_and_fire_strategy",
+      "label": "Fire strategy and means of escape",
+      "assessment_question": "Do occupancy, compartmentation, travel, exits, alarms, fire service access and evacuation strategy satisfy the selected regulatory basis?",
+      "assessment_method": "specialist_verification",
+      "gate": "specialist_verification_required",
+      "required_evidence": [
+        "occupancy schedule",
+        "fire strategy",
+        "authority and code edition",
+        "verified calculations and references"
+      ],
+      "assessment_guidance": "Do not use generic dimensions or unverified regulations. A concept may identify questions but cannot be called fire compliant without cited, edition-specific review.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "daylight_and_sunlight",
+      "label": "Daylight and sunlight quality",
+      "assessment_question": "Do occupied spaces receive appropriate natural light and does the design manage glare and unwanted solar gain?",
+      "assessment_method": "performance_analysis",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "site location and solar data",
+        "orientation and obstruction model",
+        "room use and fenestration"
+      ],
+      "assessment_guidance": "Distinguish qualitative intent from daylight simulation. Do not infer performance from a façade image.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "natural_ventilation_and_air",
+      "label": "Natural ventilation and indoor air strategy",
+      "assessment_question": "Are ventilation routes and indoor air requirements appropriate to occupancy, climate and operating mode?",
+      "assessment_method": "performance_analysis",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "climate evidence",
+        "openable area and airflow path",
+        "mechanical ventilation brief where required"
+      ],
+      "assessment_guidance": "Test the actual airflow path and operating mode; do not assume every room can be naturally ventilated.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "thermal_comfort_and_climate",
+      "label": "Thermal comfort and climate response",
+      "assessment_question": "Does massing, orientation, shading, envelope and ventilation respond to verified site conditions and user comfort needs?",
+      "assessment_method": "performance_analysis",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "verified climate/site data",
+        "occupancy schedules",
+        "envelope assumptions",
+        "thermal analysis basis"
+      ],
+      "assessment_guidance": "Separate passive design hypotheses from measured or simulated performance. Country alone is not climate data.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "rain_flood_and_water",
+      "label": "Rain, flood and water management",
+      "assessment_question": "Does the site/building address rainfall, drainage, flood exposure, water harvesting and wet-area interfaces?",
+      "assessment_method": "site_performance_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "site survey and flood evidence",
+        "drainage strategy",
+        "roof and landscape water strategy"
+      ],
+      "assessment_guidance": "Mark unknown site levels and flood data as unresolved; do not assume a generic site fall or drainage route.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "acoustic_and_noise_zoning",
+      "label": "Acoustic comfort and noise zoning",
+      "assessment_question": "Are noisy, quiet, public, private and technical functions placed and detailed appropriately?",
+      "assessment_method": "performance_analysis",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "noise sources and survey",
+        "room acoustic use",
+        "plant and event equipment schedule"
+      ],
+      "assessment_guidance": "Identify sound sources, sensitive spaces, transmission paths and required acoustic performance evidence.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "visual_privacy_and_views",
+      "label": "Privacy, views and visual relationships",
+      "assessment_question": "Are desired views, privacy gradients, overlooking and visual connections handled intentionally?",
+      "assessment_method": "client_design_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "user privacy requirements",
+        "site and neighbouring context",
+        "view priorities"
+      ],
+      "assessment_guidance": "Balance internal connection and privacy; never infer religious, cultural or domestic privacy requirements from identity or country.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "geometry_and_spatial_integrity",
+      "label": "Geometry and spatial integrity",
+      "assessment_question": "Are spaces valid, contained, non-self-intersecting and free of unintended overlaps, slivers or disconnected fragments?",
+      "assessment_method": "deterministic_geometry_validation",
+      "gate": "blocking_before_concept_approval",
+      "required_evidence": [
+        "canonical Building Model v2",
+        "geometry validation report",
+        "declared tolerances and units"
+      ],
+      "assessment_guidance": "Use the deterministic geometry validator. Do not substitute visual inspection for topology and containment tests.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "area_and_capacity_budget",
+      "label": "Area and capacity budget",
+      "assessment_question": "Do net/gross areas, circulation allowance, occupancy and capacity reconcile with the approved brief?",
+      "assessment_method": "quantitative_review",
+      "gate": "blocking_before_concept_approval",
+      "required_evidence": [
+        "approved areas and capacity basis",
+        "measured model areas",
+        "explicit net/gross definitions"
+      ],
+      "assessment_guidance": "Show area calculations and units. Never silently mix net, gross, usable and circulation area.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "furniture_equipment_and_clearance",
+      "label": "Furniture, equipment and operational clearances",
+      "assessment_question": "Can the required furniture, fixtures, equipment and maintenance access fit and operate in the spaces?",
+      "assessment_method": "layout_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "equipment schedules and footprints",
+        "operational clearances",
+        "user and maintenance workflows"
+      ],
+      "assessment_guidance": "Model equipment envelopes and operating clearances; avoid decorative furniture placeholders in place of actual schedules.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "vertical_circulation_and_level_change",
+      "label": "Stairs, lifts and level transitions",
+      "assessment_question": "Are level changes, stair/lift locations, landings and accessible vertical routes coordinated with the programme?",
+      "assessment_method": "layout_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "storey elevations",
+        "vertical route schedule",
+        "occupancy and accessibility basis"
+      ],
+      "assessment_guidance": "Check continuity between levels and links to actual destinations. Regulatory dimensions require the selected code.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "structure_interface_readiness",
+      "label": "Architectural and structural interface readiness",
+      "assessment_question": "Are clear spans, column-free needs, cores, major openings, roof forms and service penetrations identified for later structural coordination?",
+      "assessment_method": "discipline_interface",
+      "gate": "architectural_coordination_required",
+      "required_evidence": [
+        "architectural grid and clear-span intent",
+        "space use and loading assumptions",
+        "opening/shaft/roof reservations"
+      ],
+      "assessment_guidance": "This is an architectural reservation checklist only. Do not size members, calculate reinforcement or claim structural adequacy in the architecture phase.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "building_services_coordination",
+      "label": "Building services and plant coordination",
+      "assessment_question": "Are plant rooms, risers, shafts, ducts, drainage, electrical and maintenance routes reserved and coordinated?",
+      "assessment_method": "discipline_interface",
+      "gate": "architectural_coordination_required",
+      "required_evidence": [
+        "MEP brief and load schedules",
+        "plant and equipment envelopes",
+        "maintenance access strategy"
+      ],
+      "assessment_guidance": "Identify spatial reservations and interface needs; do not invent system capacities or final MEP layouts.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "material_and_craft_integrity",
+      "label": "Material, craft and construction-language integrity",
+      "assessment_question": "Are proposed materials and crafts appropriate to the selected precedent, site, use, supply, durability and maintenance?",
+      "assessment_method": "material_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "material intent schedule",
+        "local sourcing evidence",
+        "durability and maintenance basis"
+      ],
+      "assessment_guidance": "Do not assume a material is locally available or suitable because a style or country is named.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "maintenance_and_lifecycle",
+      "label": "Maintenance, replacement and lifecycle",
+      "assessment_question": "Can the building be cleaned, inspected, repaired, replaced and adapted safely over its intended life?",
+      "assessment_method": "operations_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "operator requirements",
+        "access and replacement paths",
+        "asset and maintenance strategy"
+      ],
+      "assessment_guidance": "Review access to roofs, façades, plant, high-level spaces, finishes and replaceable components.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "site_context_and_public_realm",
+      "label": "Site context, landscape and public realm",
+      "assessment_question": "Does the project respond to topography, neighbours, transport approach, landscape, street edges and public realm?",
+      "assessment_method": "site_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "site survey and context evidence",
+        "arrival and transport brief",
+        "landscape and external-space schedule"
+      ],
+      "assessment_guidance": "Review actual neighbouring conditions and site constraints; do not invent views, roads or environmental context.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "adaptability_and_resilience",
+      "label": "Adaptability, resilience and future change",
+      "assessment_question": "Can the layout adapt to changing users, operations, climate risks, phased work or future extensions?",
+      "assessment_method": "design_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "future-use and phasing brief",
+        "known hazards and risks",
+        "flexibility priorities"
+      ],
+      "assessment_guidance": "Describe which spaces, grids and service zones can adapt and what assumptions limit future change.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "lighting_and_visual_comfort",
+      "label": "Artificial lighting and visual comfort",
+      "assessment_question": "Are daylight, electric lighting, glare, contrast, event lighting and user tasks considered together?",
+      "assessment_method": "performance_analysis",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "lighting design brief",
+        "task and event use",
+        "daylight and control assumptions"
+      ],
+      "assessment_guidance": "Lighting layouts and illuminance claims need an appropriate project-specific design/analysis basis.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "security_and_safeguarding",
+      "label": "Security, safeguarding and controlled access",
+      "assessment_question": "Are access control, passive surveillance, secure boundaries and safeguarding needs addressed for the user groups?",
+      "assessment_method": "security_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "security brief and threat assumptions",
+        "user groups and access classes",
+        "operational policy"
+      ],
+      "assessment_guidance": "Do not infer threat levels or surveillance needs from nationality, religion or user identity.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    },
+    {
+      "check_id": "construction_and_phasing",
+      "label": "Constructability and phasing",
+      "assessment_question": "Can the proposed forms, access, material assembly, logistics and construction sequence be built within the project constraints?",
+      "assessment_method": "delivery_review",
+      "gate": "required_for_design_review",
+      "required_evidence": [
+        "construction method preferences",
+        "site logistics",
+        "phasing and access strategy"
+      ],
+      "assessment_guidance": "Identify unresolved construction assumptions. Do not claim constructability without a stated method and site logistics review.",
+      "statutory": false,
+      "result_schema": {
+        "status": "PASS|FAIL|UNKNOWN|NOT_APPLICABLE",
+        "evidence_references": [],
+        "finding": "",
+        "reviewer": "",
+        "reviewed_at": null
+      },
+      "rule_status": "review_guidance_not_executable_regulatory_rule"
+    }
+  ]
+}

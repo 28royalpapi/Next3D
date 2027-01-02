@@ -1,0 +1,1235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nextai.local/schemas/building-model-intent.v1.json",
+  "title": "NextAI host-independent building and drawing intent",
+  "description": "Versioned, host-independent design intent for AutoCAD, Revit, FreeCAD and BIMCraft. Units are millimetres. This schema describes the intended design; the exact live native host tool schema remains authoritative for execution.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "schema_version",
+    "units",
+    "building",
+    "levels",
+    "vertical_circulation",
+    "roof",
+    "engineering",
+    "three_dimensional_intent",
+    "uncertainty_register",
+    "planning_disposition"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": "nextai.building-model-intent.v1"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "description": "Underlying validated multi-storey building model version."
+    },
+    "units": {
+      "const": "mm"
+    },
+    "building": {
+      "$ref": "#/$defs/building"
+    },
+    "levels": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/level"
+      },
+      "description": "Ordered storeys. Each level has its own floor plan and vertical dimensions."
+    },
+    "vertical_circulation": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/verticalRoute"
+      },
+      "description": "Stair/elevator links connect adjacent levels. Stair openings must align through the storeys."
+    },
+    "roof": {
+      "$ref": "#/$defs/roof"
+    },
+    "engineering": {
+      "$ref": "#/$defs/engineering"
+    },
+    "three_dimensional_intent": {
+      "$ref": "#/$defs/threeDimensionalIntent"
+    },
+    "dimensions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/dimension"
+      }
+    },
+    "uncertainty_register": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/uncertainty"
+      },
+      "description": "Record every material unknown, assumption, derivation and proposed value. Do not silently promote assumptions to confirmed dimensions."
+    },
+    "planning_disposition": {
+      "type": "string",
+      "enum": [
+        "actions_proposed",
+        "requires_clarification"
+      ]
+    },
+    "mutation_permitted": {
+      "type": "boolean",
+      "const": false,
+      "description": "A design-intent object is not authority to mutate a native document. Local approval and native receipt are separate."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "levels": {
+            "minItems": 2
+          }
+        },
+        "required": [
+          "levels"
+        ]
+      },
+      "then": {
+        "properties": {
+          "vertical_circulation": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "positiveMm": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "rect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x_mm",
+        "y_mm",
+        "width_mm",
+        "depth_mm"
+      ],
+      "properties": {
+        "x_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "y_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "depth_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "building": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "footprint"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "footprint": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "width_mm",
+            "depth_mm"
+          ],
+          "properties": {
+            "width_mm": {
+              "type": "number",
+              "minimum": 1500,
+              "maximum": 100000
+            },
+            "depth_mm": {
+              "type": "number",
+              "minimum": 1500,
+              "maximum": 100000
+            }
+          }
+        },
+        "plot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "width_mm",
+            "depth_mm"
+          ],
+          "properties": {
+            "width_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "depth_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "orientation": {
+          "type": "string",
+          "description": "User-confirmed north/orientation reference; do not infer from screen orientation."
+        },
+        "setbacks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "side",
+              "distance_mm"
+            ],
+            "properties": {
+              "side": {
+                "enum": [
+                  "north",
+                  "south",
+                  "east",
+                  "west"
+                ]
+              },
+              "distance_mm": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "site_constraints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "level": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "elevation_mm",
+        "floor_to_floor_height_mm",
+        "clear_ceiling_height_mm",
+        "slab_thickness_mm",
+        "floor_plan"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "elevation_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "floor_to_floor_height_mm": {
+          "type": "number",
+          "minimum": 2000,
+          "maximum": 20000
+        },
+        "clear_ceiling_height_mm": {
+          "type": "number",
+          "minimum": 1800,
+          "maximum": 15000
+        },
+        "slab_thickness_mm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1500
+        },
+        "ceiling_service_zone_mm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3000
+        },
+        "floor_plate": {
+          "$ref": "#/$defs/rect"
+        },
+        "floor_plan": {
+          "$ref": "#/$defs/floorPlan"
+        },
+        "voids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/void"
+          }
+        }
+      }
+    },
+    "floorPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "units",
+        "envelope",
+        "wall_height_mm",
+        "wall_thickness_mm",
+        "rooms"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0.0"
+        },
+        "units": {
+          "const": "mm"
+        },
+        "building_name": {
+          "type": "string"
+        },
+        "building_type": {
+          "type": "string"
+        },
+        "storey_name": {
+          "type": "string"
+        },
+        "storey_id": {
+          "type": "string"
+        },
+        "envelope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "width_mm",
+            "depth_mm"
+          ],
+          "properties": {
+            "width_mm": {
+              "type": "number",
+              "minimum": 1500,
+              "maximum": 100000
+            },
+            "depth_mm": {
+              "type": "number",
+              "minimum": 1500,
+              "maximum": 100000
+            }
+          }
+        },
+        "wall_height_mm": {
+          "type": "number",
+          "minimum": 2000,
+          "maximum": 10000
+        },
+        "wall_thickness_mm": {
+          "type": "number",
+          "minimum": 50,
+          "maximum": 1000
+        },
+        "grid": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x_axes",
+            "y_axes"
+          ],
+          "properties": {
+            "x_axes": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "#/$defs/gridAxis"
+              }
+            },
+            "y_axes": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "#/$defs/gridAxis"
+              }
+            }
+          }
+        },
+        "rooms": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/$defs/room"
+          }
+        },
+        "openings": {
+          "type": "array",
+          "maxItems": 120,
+          "items": {
+            "$ref": "#/$defs/opening"
+          }
+        },
+        "roof": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "flat",
+                "gable",
+                "hip",
+                "shed",
+                "mansard"
+              ]
+            },
+            "pitch_degrees": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 80
+            },
+            "thickness_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "overhang_mm": {
+              "type": "number",
+              "minimum": 0
+            },
+            "ridge_direction": {
+              "enum": [
+                "x",
+                "y"
+              ]
+            }
+          }
+        },
+        "design_status": {
+          "enum": [
+            "proposed",
+            "reviewed",
+            "approved"
+          ]
+        },
+        "plot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "width_mm",
+            "depth_mm"
+          ],
+          "properties": {
+            "width_mm": {
+              "type": "number",
+              "minimum": 1500,
+              "maximum": 100000
+            },
+            "depth_mm": {
+              "type": "number",
+              "minimum": 1500,
+              "maximum": 100000
+            }
+          }
+        },
+        "floor_plate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x_mm",
+            "y_mm",
+            "width_mm",
+            "depth_mm"
+          ],
+          "properties": {
+            "x_mm": {
+              "type": "number",
+              "minimum": 0
+            },
+            "y_mm": {
+              "type": "number",
+              "minimum": 0
+            },
+            "width_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "depth_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "plot"
+                ]
+              },
+              {
+                "required": [
+                  "floor_plate"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "plot",
+              "floor_plate"
+            ]
+          }
+        }
+      ]
+    },
+    "gridAxis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "coordinate_mm"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "coordinate_mm": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "room": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "space_type": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "room_type": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "rect": {
+          "$ref": "#/$defs/rect"
+        },
+        "grid_ref": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x_start",
+            "x_end",
+            "y_start",
+            "y_end"
+          ],
+          "properties": {
+            "x_start": {
+              "type": "string"
+            },
+            "x_end": {
+              "type": "string"
+            },
+            "y_start": {
+              "type": "string"
+            },
+            "y_end": {
+              "type": "string"
+            }
+          }
+        },
+        "target_area_m2": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "min_area_m2": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_area_m2": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "adjacent_to": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ensuite_for_room_id": {
+          "type": "string"
+        },
+        "is_entry": {
+          "type": "boolean"
+        },
+        "dimension_status": {
+          "enum": [
+            "confirmed",
+            "derived",
+            "proposed",
+            "assumed",
+            "unknown"
+          ]
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "rect"
+          ]
+        },
+        {
+          "required": [
+            "grid_ref"
+          ]
+        }
+      ]
+    },
+    "opening": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "room_id",
+        "wall",
+        "offset_mm",
+        "width_mm",
+        "height_mm",
+        "sill_height_mm"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "door",
+            "window"
+          ]
+        },
+        "preset": {
+          "type": "string"
+        },
+        "room_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "wall": {
+          "enum": [
+            "north",
+            "south",
+            "east",
+            "west"
+          ]
+        },
+        "offset_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "width_mm": {
+          "type": "number",
+          "minimum": 300,
+          "maximum": 4000
+        },
+        "height_mm": {
+          "type": "number",
+          "minimum": 300
+        },
+        "sill_height_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "dimension_status": {
+          "enum": [
+            "confirmed",
+            "derived",
+            "proposed",
+            "assumed",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "void": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "rect"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "open_to_below"
+        },
+        "rect": {
+          "$ref": "#/$defs/rect"
+        }
+      }
+    },
+    "verticalRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "lower_level_id",
+        "upper_level_id",
+        "footprint",
+        "opening",
+        "clear_width_mm"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "staircase",
+            "elevator"
+          ]
+        },
+        "lower_level_id": {
+          "type": "string"
+        },
+        "upper_level_id": {
+          "type": "string"
+        },
+        "footprint": {
+          "$ref": "#/$defs/rect"
+        },
+        "opening": {
+          "$ref": "#/$defs/rect"
+        },
+        "clear_width_mm": {
+          "type": "number",
+          "minimum": 800,
+          "maximum": 5000
+        },
+        "shape": {
+          "enum": [
+            "straight",
+            "l",
+            "dog_leg",
+            "half_turn",
+            "spiral"
+          ]
+        },
+        "riser_height_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "tread_depth_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "landing_depth_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "run_path": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start_mm",
+            "end_mm",
+            "landings"
+          ],
+          "properties": {
+            "start_mm": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              },
+              "description": "Confirmed first-riser centre point in building coordinates, millimetres."
+            },
+            "end_mm": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              },
+              "description": "Confirmed flight direction/target point in building coordinates, millimetres; must lie inside the confirmed stairwell footprint."
+            },
+            "landings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "after_risers",
+                  "turn_degrees"
+                ],
+                "properties": {
+                  "after_risers": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "turn_degrees": {
+                    "enum": [
+                      -180,
+                      -90,
+                      0,
+                      90,
+                      180
+                    ]
+                  }
+                }
+              },
+              "description": "Explicit landing locations and turns. Use an empty array only for a straight stair."
+            }
+          },
+          "description": "Required for BIMCraft native stair execution. Other host builders may use their own verified stair geometry route."
+        },
+        "dimension_status": {
+          "enum": [
+            "confirmed",
+            "derived",
+            "proposed",
+            "assumed",
+            "unknown"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "staircase"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "shape"
+            ]
+          }
+        }
+      ]
+    },
+    "roof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "height_mm"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "flat",
+            "gable",
+            "hip",
+            "shed",
+            "mansard",
+            "other"
+          ]
+        },
+        "height_mm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30000
+        },
+        "ridge_direction": {
+          "enum": [
+            "x",
+            "y"
+          ],
+          "default": "x"
+        },
+        "pitch_degrees": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Optional explicit pitch; otherwise FreeCAD derives pitch from the confirmed roof rise and roof span."
+        },
+        "thickness_mm": {
+          "type": "number",
+          "minimum": 50,
+          "maximum": 500,
+          "default": 150
+        },
+        "overhang_mm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1500,
+          "default": 0
+        }
+      }
+    },
+    "engineering": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "services_requested"
+      ],
+      "properties": {
+        "services_requested": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "architectural",
+              "electrical",
+              "mechanical",
+              "plumbing"
+            ]
+          }
+        },
+        "jurisdiction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "country",
+            "code"
+          ],
+          "properties": {
+            "country": {
+              "type": "string",
+              "minLength": 1
+            },
+            "code": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "mep_intent": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mepIntent"
+          }
+        }
+      },
+      "description": "MEP outputs require a declared jurisdiction and appropriate design basis. Structural engineering is outside this product scope.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "services_requested": {
+                "contains": {
+                  "enum": [
+                    "electrical",
+                    "mechanical",
+                    "plumbing"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "services_requested"
+            ]
+          },
+          "then": {
+            "required": [
+              "jurisdiction"
+            ]
+          }
+        }
+      ]
+    },
+    "mepIntent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "discipline",
+        "level_id",
+        "element_type",
+        "dimension_status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "discipline": {
+          "enum": [
+            "electrical",
+            "mechanical",
+            "plumbing"
+          ]
+        },
+        "level_id": {
+          "type": "string"
+        },
+        "room_id": {
+          "type": "string"
+        },
+        "element_type": {
+          "type": "string"
+        },
+        "route_points_mm": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "equipment_ref": {
+          "type": "string"
+        },
+        "calculation_reference": {
+          "type": "string"
+        },
+        "dimension_status": {
+          "enum": [
+            "confirmed",
+            "derived",
+            "proposed",
+            "assumed",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "threeDimensionalIntent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "objects"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "two_dimensional_drawing",
+            "three_dimensional_massing",
+            "native_parametric_model"
+          ]
+        },
+        "objects": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "walls",
+              "floor_slabs",
+              "slab_openings",
+              "doors",
+              "windows",
+              "stairs",
+              "roof",
+              "ducts",
+              "pipes",
+              "cable_trays",
+              "conduits",
+              "equipment",
+              "dimensions",
+              "views"
+            ]
+          }
+        },
+        "editable_native_geometry": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "dimension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "target",
+        "axis",
+        "value_mm",
+        "status",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "axis": {
+          "enum": [
+            "x",
+            "y",
+            "z",
+            "horizontal",
+            "vertical",
+            "diameter",
+            "radius",
+            "angle"
+          ]
+        },
+        "value_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "status": {
+          "enum": [
+            "confirmed",
+            "derived",
+            "proposed",
+            "assumed"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "description": "Unknown dimensions belong in uncertainty_register with a specific question; do not assign a numeric value to an unknown measurement."
+    },
+    "uncertainty": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "status",
+        "source",
+        "confidence"
+      ],
+      "properties": {
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "confirmed",
+            "derived",
+            "proposed",
+            "assumed",
+            "unknown"
+          ]
+        },
+        "value": {},
+        "source": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "question": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unknown"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "question"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "derived"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "assumed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "question"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

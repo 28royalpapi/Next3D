@@ -60,6 +60,32 @@ class Phase3ReferenceSourceMaterializerTests(unittest.TestCase):
                 MATERIALIZER.safe_extract_zip(buffer.getvalue(), Path(temp) / "out")
             self.assertFalse((Path(temp) / "escape.txt").exists())
 
+    def test_materialization_manifest_reads_license_and_licence_spellings(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("def license_claim_for", source)
+        self.assertIn('sheet.get("licence")', source)
+        self.assertIn('candidate.get("licence")', source)
+
+    def test_license_claim_resolution_supports_sheet_and_candidate_spelling(self):
+        self.assertEqual(
+            MATERIALIZER.license_claim_for(
+                {"licence": "CC BY-SA 3.0"},
+                {"licence": "CC BY-SA 3.0 with sheet-specific notice"},
+            ),
+            "CC BY-SA 3.0 with sheet-specific notice",
+        )
+        self.assertEqual(
+            MATERIALIZER.license_claim_for({"licence": "CC BY-SA 3.0"}, {}),
+            "CC BY-SA 3.0",
+        )
+        self.assertEqual(
+            MATERIALIZER.license_claim_for(
+                {"license": "CC0-1.0"},
+                {"licence": "CC BY 4.0"},
+            ),
+            "CC BY 4.0",
+        )
+
     def test_source_download_does_not_promote_files_to_positive_training_examples(self):
         source = SCRIPT.read_text(encoding="utf-8")
         self.assertIn('"positive_training_eligible": False', source)

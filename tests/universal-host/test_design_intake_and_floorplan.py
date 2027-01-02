@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "adapters" / "universal-host"))
 
 from design_intake import intake_status, expected_room_schedule, merge_confirmed_answers, next_required_question, require_layout_approval
-from floorplan_contract import FloorPlanError, plan_metrics, validate_floor_plan, wall_segments
+from floorplan_contract import FloorPlanError, plan_metrics, validate_floor_plan, validate_room_circulation, wall_segments
 
 
 class DesignIntakeTests(unittest.TestCase):
@@ -486,6 +486,12 @@ class FloorPlanContractTests(unittest.TestCase):
         metrics = plan_metrics(plan)
         self.assertEqual(metrics["room_count"], 5)
         self.assertAlmostEqual(metrics["total_room_area_m2"], 108.0)
+        self.assertEqual(len(metrics["room_area_schedule"]), 5)
+        self.assertTrue(all(row["area_label_text"].endswith("m²") for row in metrics["room_area_schedule"]))
+        self.assertTrue(all(row["native_net_area_status"] == "pending_host_room_geometry_readback"
+                            for row in metrics["room_area_schedule"]))
+        self.assertAlmostEqual(plan["rooms"][0]["area_m2"], 30.0)
+        self.assertEqual(plan["rooms"][0]["area_measurement_basis"], "rectangular_room_space_allocation_area")
 
     def test_duplicate_shared_edges_are_deduplicated(self):
         segments = wall_segments(self.sample())
@@ -497,11 +503,145 @@ class FloorPlanContractTests(unittest.TestCase):
         self.assertTrue(any(s["kind"] == "exterior" for s in segments))
         self.assertTrue(any(s["kind"] == "partition" for s in segments))
 
+
+    def _plan_with_ensuite(self, include_door):
+        plan = self.sample()
+        plan["rooms"][2]["space_type"] = "bedroom"
+        plan["rooms"].append({
+            "id": "ensuite-bed1",
+            "name": "Bedroom 1 Ensuite",
+            "space_type": "ensuite",
+            "ensuite_for_room_id": "bed1",
+            "rect": {"x_mm": 0, "y_mm": 9000, "width_mm": 4000, "depth_mm": 3000},
+        })
+        if include_door:
+            plan["openings"] = [{
+                "id": "bed1-ensuite-door",
+                "kind": "door",
+                "room_id": "ensuite-bed1",
+                "wall": "south",
+                "offset_mm": 1000,
+                "width_mm": 900,
+                "height_mm": 2100,
+                "sill_height_mm": 0,
+                "destination_room_id": "bed1",
+            }]
+        return plan
+
+    def test_ensuite_requires_explicit_bedroom_relationship(self):
+        plan = self._plan_with_ensuite(True)
+        plan["rooms"][-1].pop("ensuite_for_room_id")
+        with self.assertRaisesRegex(FloorPlanError, "must explicitly identify its served bedroom"):
+            validate_floor_plan(plan)
+
+    def test_ensuite_requires_real_door_to_its_linked_bedroom(self):
+        with self.assertRaisesRegex(FloorPlanError, "requires a real internal door"):
+            validate_floor_plan(self._plan_with_ensuite(False))
+        plan = validate_floor_plan(self._plan_with_ensuite(True))
+        ensuite = next(room for room in plan["rooms"] if room["id"] == "ensuite-bed1")
+        self.assertEqual(ensuite["ensuite_for_room_id"], "bed1")
+        self.assertEqual(plan["openings"][0]["destination_room_id"], "bed1")
+        self.assertEqual(plan["openings"][0]["wall_boundary_context"], "shared_room_boundary")
+
+    def test_ensuite_must_share_a_physical_wall_with_its_bedroom(self):
+        plan = self._plan_with_ensuite(True)
+        plan["rooms"][-1]["rect"]["x_mm"] = 5000
+        plan["openings"][0]["wall"] = "west"
+        plan["openings"][0]["destination_room_id"] = "kitchen"
+        with self.assertRaisesRegex(FloorPlanError, "must share a physical wall"):
+            validate_floor_plan(plan)
+
     def test_rejects_overlapping_rooms(self):
         plan = self.sample()
         plan["rooms"][1]["rect"]["x_mm"] = 5000
         with self.assertRaises(FloorPlanError):
             validate_floor_plan(plan)
+
+
+    def _circulation_sample(self):
+        plan = self.sample()
+        plan["rooms"][0]["is_entry"] = True
+        plan["openings"] = [
+            {
+                "id": "front-entry", "kind": "door", "room_id": "living",
+                "wall": "south", "offset_mm": 1000, "width_mm": 900,
+                "height_mm": 2100, "sill_height_mm": 0,
+            },
+            {
+                "id": "living-kitchen", "kind": "door", "room_id": "living",
+                "wall": "east", "offset_mm": 1000, "width_mm": 900,
+                "height_mm": 2100, "sill_height_mm": 0,
+                "destination_room_id": "kitchen", "placement_context": "internal_door",
+            },
+            {
+                "id": "living-bedroom", "kind": "door", "room_id": "living",
+                "wall": "north", "offset_mm": 1000, "width_mm": 900,
+                "height_mm": 2100, "sill_height_mm": 0,
+                "destination_room_id": "bed1", "placement_context": "internal_door",
+            },
+            {
+                "id": "bedroom-link", "kind": "door", "room_id": "bed1",
+                "wall": "east", "offset_mm": 1000, "width_mm": 900,
+                "height_mm": 2100, "sill_height_mm": 0,
+                "destination_room_id": "bed2", "placement_context": "internal_door",
+            },
+            {
+                "id": "bathroom-link", "kind": "door", "room_id": "bed2",
+                "wall": "east", "offset_mm": 1000, "width_mm": 900,
+                "height_mm": 2100, "sill_height_mm": 0,
+                "destination_room_id": "bath", "placement_context": "internal_door",
+            },
+        ]
+        return plan
+
+    def test_circulation_requires_an_exterior_entry_and_reaches_every_room(self):
+        clean = validate_floor_plan(self._circulation_sample())
+        report = validate_room_circulation(clean)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["reachable_room_count"], 5)
+        self.assertEqual(report["internal_door_edge_count"], 4)
+        self.assertEqual(report["exterior_entry_door_ids"], ["front-entry"])
+
+    def test_circulation_rejects_a_disconnected_room(self):
+        plan = self._circulation_sample()
+        plan["openings"] = [
+            opening for opening in plan["openings"]
+            if opening["id"] != "bathroom-link"
+        ]
+        clean = validate_floor_plan(plan)
+        with self.assertRaisesRegex(FloorPlanError, "not reachable.*Bathroom"):
+            validate_room_circulation(clean)
+
+    def test_circulation_requires_exactly_one_entry_room(self):
+        plan = self._circulation_sample()
+        plan["rooms"][0]["is_entry"] = False
+        clean = validate_floor_plan(plan)
+        with self.assertRaisesRegex(FloorPlanError, "exactly one is_entry"):
+            validate_room_circulation(clean)
+
+        plan["rooms"][0]["is_entry"] = True
+        plan["rooms"][1]["is_entry"] = True
+        clean = validate_floor_plan(plan)
+        with self.assertRaisesRegex(FloorPlanError, "exactly one is_entry"):
+            validate_room_circulation(clean)
+
+    def test_upper_floor_circulation_can_start_at_a_connected_stair_hall(self):
+        plan = self._circulation_sample()
+        plan["rooms"][0]["name"] = "Stair Hall"
+        plan["rooms"][0]["is_entry"] = True
+        plan["openings"] = [
+            opening for opening in plan["openings"]
+            if opening["id"] != "front-entry"
+        ]
+        clean = validate_floor_plan(plan)
+        report = validate_room_circulation(
+            clean,
+            require_exterior_entry=False,
+            entry_room_must_contain="stair",
+        )
+        self.assertEqual(report["entry_room_id"], "living")
+        self.assertFalse(report["requires_exterior_entry"])
+        self.assertEqual(report["reachable_room_count"], 5)
 
     def test_grid_line_references_resolve_to_room_rectangles(self):
         plan = {
@@ -605,6 +745,75 @@ class FloorPlanContractTests(unittest.TestCase):
         self.assertEqual(parsed["openings"][0]["kind"], "door")
 
 
+
+    def test_internal_door_must_connect_to_the_room_that_shares_its_wall(self):
+        plan = self.sample()
+        plan["openings"] = [{
+            "id": "living-kitchen-door", "kind": "door", "width_mm": 900,
+            "height_mm": 2100, "sill_height_mm": 0, "room_id": "living",
+            "wall": "east", "offset_mm": 1000, "destination_room_id": "kitchen",
+        }]
+        parsed = validate_floor_plan(plan)
+        opening = parsed["openings"][0]
+        self.assertEqual(opening["wall_boundary_context"], "shared_room_boundary")
+        self.assertEqual(opening["adjacent_room_ids"], ["kitchen"])
+        self.assertEqual(opening["destination_room_id"], "kitchen")
+
+        plan["openings"][0]["destination_room_id"] = "bed1"
+        with self.assertRaisesRegex(FloorPlanError, "actual adjacent destination_room_id"):
+            validate_floor_plan(plan)
+
+    def test_internal_door_without_destination_and_orphan_interior_opening_are_blocked(self):
+        plan = self.sample()
+        plan["openings"] = [{
+            "id": "unresolved-door", "kind": "door", "width_mm": 900,
+            "height_mm": 2100, "sill_height_mm": 0, "room_id": "living",
+            "wall": "east", "offset_mm": 1000,
+        }]
+        with self.assertRaisesRegex(FloorPlanError, "must name its actual adjacent destination_room_id"):
+            validate_floor_plan(plan)
+
+        plan = self.sample()
+        plan["openings"] = [{
+            "id": "orphan-window", "kind": "window", "width_mm": 1200,
+            "height_mm": 1200, "sill_height_mm": 900, "room_id": "bed1",
+            "wall": "north", "offset_mm": 500,
+        }]
+        with self.assertRaisesRegex(FloorPlanError, "neither the exterior envelope nor a confirmed adjacent room boundary"):
+            validate_floor_plan(plan)
+
+    def test_internal_window_requires_explicit_approval_and_correct_adjacent_room(self):
+        plan = self.sample()
+        plan["openings"] = [{
+            "id": "internal-glazing", "kind": "window", "width_mm": 1200,
+            "height_mm": 1200, "sill_height_mm": 900, "room_id": "living",
+            "wall": "east", "offset_mm": 1000, "destination_room_id": "kitchen",
+            "placement_context": "internal_glazing", "explicit_user_approval": True,
+        }]
+        parsed = validate_floor_plan(plan)
+        self.assertEqual(parsed["openings"][0]["wall_boundary_context"], "approved_internal_glazing")
+        self.assertTrue(parsed["openings"][0]["internal_glazing_approved"])
+
+        plan["openings"][0]["explicit_user_approval"] = False
+        with self.assertRaisesRegex(FloorPlanError, "explicit_user_approval=true"):
+            validate_floor_plan(plan)
+
+    def test_exterior_openings_are_identified_from_envelope_geometry(self):
+        plan = self.sample()
+        plan["openings"] = [{
+            "id": "front-door", "kind": "door", "width_mm": 900,
+            "height_mm": 2100, "sill_height_mm": 0, "room_id": "living",
+            "wall": "south", "offset_mm": 500,
+        }, {
+            "id": "front-window", "kind": "window", "width_mm": 1500,
+            "height_mm": 1200, "sill_height_mm": 900, "room_id": "living",
+            "wall": "south", "offset_mm": 1800,
+        }]
+        parsed = validate_floor_plan(plan)
+        self.assertEqual(
+            {item["wall_boundary_context"] for item in parsed["openings"]},
+            {"exterior_envelope"},
+        )
 
     def test_grid_based_interview_collects_axes_then_room_allocations(self):
         brief = {

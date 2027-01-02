@@ -1,0 +1,158 @@
+name: Qwen35 vision smoke test
+
+concurrency:
+  group: nextai-qwen35-vision-runtime-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - training/nextai/operator_phase3/verify_qwen35_vision_runtime.py
+      - training/nextai/operator_phase3/architecture_vision_output.py
+      - tests/nextai/test_architecture_vision_output_contract.py
+      - training/nextai/operator_phase3/evaluate_written_brief_to_plan.py
+      - training/nextai/operator_phase3/evaluate_written_brief_clarifications.py
+      - training/nextai/operator_phase3/phase2_final_adapter_provenance.v1.json
+      - adapters/nextcad-ai/NextAI/next_ai/ui.py
+      - adapters/nextcad-ai/NextAI/next_ai/tool_registry.py
+      - adapters/universal-host/design_intake.py
+      - adapters/universal-host/floorplan_contract.py
+      - scripts/export_nextai_phase2_local_model.py
+      - .github/workflows/nextai-qwen35-vision-runtime.yml
+      - training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png
+  workflow_dispatch:
+
+jobs:
+  image-conditioned-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned multimodal runtime
+        run: |
+          python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1
+          python -m pip install --disable-pip-version-check "transformers @ git+https://github.com/huggingface/transformers.git@bca8e2bce57fcb10b418a54c37b8585d35449c16" peft==0.22.0 accelerate safetensors sentencepiece pillow tiktoken einops
+      - name: Recover hash-pinned Phase 2 multimodal adapter
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --location --fail --silent --show-error \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/28royalpapi/Next3D/actions/artifacts/17927949245/zip \
+            --output nextai-phase2-output.zip
+          echo "241bb6598f5f67f370da7bbdba6f8cfbaa2ad004a0fd3626cf88cbdaa5c9c0d6  nextai-phase2-output.zip" | sha256sum --check
+          python scripts/export_nextai_phase2_local_model.py \
+            --artifact-zip nextai-phase2-output.zip \
+            --output-dir phase2-recovery
+      - name: Test image-conditioned architecture trace output contract
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_architecture_vision_output_contract.py" -v
+      - name: Run image-conditioned Phase 2 adapter smoke
+        run: |
+          python training/nextai/operator_phase3/verify_qwen35_vision_runtime.py \
+            --image training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png \
+            --adapter-dir phase2-recovery/adapter \
+            --output qwen35-vision-runtime-receipt.json
+      - name: Verify image-conditioned compatibility receipt
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          receipt = json.loads(Path("qwen35-vision-runtime-receipt.json").read_text())
+          assert receipt["status"] == "PASS"
+          assert receipt["compatibility_scope"]["status"] == "PASS"
+          assert receipt["compatibility_scope"]["image_tensor_finite"] is True
+          assert receipt["compatibility_scope"]["image_token_present"] is True
+          assert receipt["compatibility_scope"]["vision_lora_gradient_parameters"] > 0
+          assert receipt["compatibility_scope"]["language_lora_gradient_parameters"] > 0
+          assert receipt["compatibility_scope"]["semantic_accuracy_claimed"] is False
+          assert receipt["architecture_vision_evidence"]["status"] == "PASS"
+          assert receipt["architecture_vision_evidence"]["response_schema"] == "language_nlp_trace_v1"
+          print(json.dumps(receipt["compatibility_scope"], indent=2))
+          PY
+      - name: Compile the actual production intake and end-to-end evaluator
+        run: |
+          python -m py_compile \
+            training/nextai/operator_phase3/verify_qwen35_vision_runtime.py \
+            training/nextai/operator_phase3/architecture_vision_output.py \
+            training/nextai/operator_phase3/evaluate_written_brief_to_plan.py \
+            training/nextai/operator_phase3/evaluate_written_brief_clarifications.py \
+            training/nextai/operator_phase3/quantize_qwen35_phase2_adapter_int4.py \
+            adapters/universal-host/design_intake.py \
+            adapters/universal-host/floorplan_contract.py
+      - name: Test actual model tool-choice contract
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_written_brief_tool_selection.py" -v
+      - name: Run 20 actual written-brief to architectural-plan cases
+        run: |
+          python training/nextai/operator_phase3/evaluate_written_brief_to_plan.py \
+            --repo-root . \
+            --adapter-dir phase2-recovery/adapter \
+            --output written-brief-to-plan-20-case-receipt.json \
+            --limit 20 \
+            --max-new-tokens 6144
+      - name: Verify 20-case model/tool-choice and SVG receipt
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          receipt = json.loads(Path("written-brief-to-plan-20-case-receipt.json").read_text())
+          assert receipt["status"] == "PASS"
+          assert receipt["case_count"] == 20
+          assert receipt["accepted_case_count"] == 20
+          assert receipt["case_mix"] == {"single_storey": 10, "two_storey": 10}
+          assert receipt["building_class_mix"] == {
+              "single_storey_bungalow_or_detached_house": 10,
+              "two_storey_duplex": 10,
+          }
+          assert receipt["tool_selection_test"]["status"] == "PASS"
+          assert set(receipt["tool_selection_test"]["selected_tools"]) == {
+              "queue_architectural_floor_plan", "queue_multistorey_building"
+          }
+          assert receipt["geometry_diversity"]["status"] == "PASS"
+          assert receipt["svg_artifact_status"] == "PASS"
+          assert receipt["svg_artifact_count"] == 30
+          print(json.dumps({
+              "status": receipt["status"],
+              "accepted_case_count": receipt["accepted_case_count"],
+              "tool_selection": receipt["tool_selection_test"],
+              "svg_artifact_count": receipt["svg_artifact_count"],
+          }, indent=2))
+          PY
+      - name: Test actual-model clarification for missing and contradictory briefs
+        run: |
+          python training/nextai/operator_phase3/evaluate_written_brief_clarifications.py \
+            --repo-root . \
+            --adapter-dir phase2-recovery/adapter \
+            --output written-brief-clarification-acceptance-receipt.json \
+            --max-new-tokens 512
+      - name: Upload small image-conditioned diagnostic receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-qwen35-vision-diagnostic
+          path: qwen35-vision-runtime-receipt.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload image and written-brief acceptance receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-qwen35-vision-runtime-receipt
+          path: |
+            qwen35-vision-runtime-receipt.json
+            written-brief-to-plan-20-case-receipt.json
+            written-brief-to-plan-20-case-receipt_plans/
+            written-brief-clarification-acceptance-receipt.json
+          if-no-files-found: warn
+          retention-days: 30

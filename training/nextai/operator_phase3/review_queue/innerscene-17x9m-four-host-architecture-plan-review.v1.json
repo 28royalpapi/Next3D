@@ -1,0 +1,280 @@
+{
+  "schema_version": "nextai.phase3.action-plan-review-queue.v1",
+  "status": "DRAFT_FOR_HUMAN_REVIEW_NOT_TRAINING_ELIGIBLE",
+  "evidence_class": "planning_supervision_candidate",
+  "native_execution_claim": false,
+  "purpose": "First four-host review candidate from the two already user-approved Innerscene architecture reference previews. This is a source-grounded draft for human review, not an approved Phase 3 JSONL record.",
+  "reference_group": {
+    "id": "innerscene-house-drafting-set-17x9m-architecture-review-01",
+    "family": "architectural_building",
+    "drawing_id": "innerscene-house-drafting-set-17x9m",
+    "source_relationship": "A-201 and A-202 are the ground/upper plans from one two-storey generic house drawing family.",
+    "source_bundle_order": [
+      "A-201",
+      "A-202"
+    ],
+    "source_bundle_paths": [
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png",
+      "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png"
+    ],
+    "user_approval": "USER_APPROVED_FOR_REFERENCE_PREVIEW_USE_2026-12-24",
+    "source_image_sha256_status": "VERIFIED_FROM_COMMITTED_IMAGE_BYTES_2026-12-29",
+    "confirmed_requirements_status": "PROJECT_DIRECTIVE_CONFIRMED_HASHED_2026-12-29",
+    "confirmed_requirements_sha256": "3ea2b185f2f786e360cb397674a611814961cd760eb091e9972661fc675e369d",
+    "split": null,
+    "source_images": [
+      {
+        "sheet": "A-201",
+        "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png",
+        "sha256": "8f352112bd7db718362c9938b332416bdf62ad17d1739decfaad0165e505f64e"
+      },
+      {
+        "sheet": "A-202",
+        "path": "training/nextai/operator_phase3/reference_images/approved_innerscene_first_floor_A-202.png",
+        "sha256": "6ac68a05fffad24dd08dd216af65314453844255df3d8b18f952fb615bf3e31b"
+      }
+    ],
+    "source_bundle_sha256_status": "COMPUTE_USING_CANONICAL_REFERENCE_BUNDLE_FUNCTION_DURING_JSONL_ASSEMBLY",
+    "confirmed_requirements": {
+      "drawing_id": "innerscene-house-drafting-set-17x9m",
+      "reference_sheets": [
+        "A-201",
+        "A-202"
+      ],
+      "objective": "Faithfully reconstruct the two approved reference sheets in each target host without redesign, beautification, resizing, or inferred geometry.",
+      "host_targets": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "native_execution_rule": "Each host must independently create its own native result using that host's own live native tools and schemas; cross-host export/import is not an independent reconstruction.",
+      "preservation_requirements": [
+        "Preserve observed room identities and spatial relationships.",
+        "Preserve wall, opening, door-swing, window, stair and landing relationships where visibly established.",
+        "Preserve ground-floor versus upper-floor identity.",
+        "Use millimetres where source units are confirmed."
+      ],
+      "uncertainty_rule": "Do not infer dimensions, coordinates, wall thicknesses, opening sizes, floor-to-floor height or stair geometry from raster proportions; ask for clarification before coordinate-dependent actions.",
+      "source_extent_mm": [
+        17000,
+        9000,
+        0
+      ],
+      "source_extent_provenance": "Innerscene source-page metadata for A-201/A-202, not a transcription of all dimensions."
+    }
+  },
+  "proposed_scope": {
+    "task_family": "architectural_plan_interpretation",
+    "draft_requirement": "Faithfully reconstruct the two approved reference sheets in each target host without redesign, beautification, resizing, or inferred geometry. Each host must independently create its own native result using that host's own live native tools and schemas; cross-host export/import is not an independent reconstruction.",
+    "source_confirmed_overall_extent_mm": [
+      17000,
+      9000,
+      0
+    ],
+    "source_of_overall_extent": "Innerscene source-page metadata for A-201/A-202; this is not a transcription of every raster dimension.",
+    "exact_raster_dimension_observation": {
+      "sheet": "A-201",
+      "text": "17000",
+      "unit": "mm",
+      "location": "bottom overall horizontal dimension string",
+      "confidence": "visible_at_full_sheet_scale"
+    },
+    "observations": [
+      {
+        "sheet": "A-201",
+        "level": "ground_floor",
+        "features": [
+          "FAMILY, POWDER, KITCHEN, PANTRY, LIVING, FOYER and DINING room labels",
+          "LAUNDRY / MUDROOM utility area, with a low-resolution label",
+          "GARAGE on the right/east side",
+          "PORCH at the front/bottom",
+          "central stair flight between principal rooms",
+          "perimeter walls, interior partitions, door leaves and swing arcs, and window openings",
+          "numeric grids 1–5 and lettered grids A–E"
+        ]
+      },
+      {
+        "sheet": "A-202",
+        "level": "upper_or_first_floor",
+        "features": [
+          "PRIMARY BED, BED 2 and BED 3",
+          "HALL BATH, ENSUITE and WIC",
+          "STUDY",
+          "central LANDING and stair flight",
+          "GARAGE ROOF BELOW to the right of the upper-floor enclosed footprint",
+          "perimeter walls, interior partitions, door swings and window openings",
+          "numeric grids 1–4 and lettered grids A–D"
+        ]
+      }
+    ],
+    "unknowns": [
+      "Individual horizontal and vertical dimension segments on A-201 are illegible at the approved preview resolution.",
+      "Room area values and some small room labels are only partially legible.",
+      "Exact wall thicknesses, door widths, window widths and object coordinates are not safely readable from A-201.",
+      "A-202 overall width/depth and individual dimension strings are not safely readable at the current preview scale.",
+      "Upper-floor room area values and individual dimension segments are partially legible or unreadable.",
+      "Exact stair tread count, riser dimensions, floor-to-floor height and stair construction geometry are not established by these two preview images.",
+      "A project origin/grid-to-coordinate mapping is not confirmed."
+    ],
+    "do_not_infer": [
+      "Do not infer room sizes or coordinates from raster proportions.",
+      "Do not create coordinate-dependent geometry from dimensions that are not legible or source-confirmed.",
+      "Do not infer stair riser/tread values or floor-to-floor height.",
+      "Do not infer exact door/window sizes or offsets from symbols alone."
+    ]
+  },
+  "planning_disposition": {
+    "status": "requires_clarification",
+    "mutation_permitted": false,
+    "clarification_questions": [
+      "Can the source-authored dimensioned DXF, PDF or SVG for A-201 and A-202 be obtained or referenced to resolve the unreadable dimension chains and exact opening geometry?",
+      "Please confirm the project origin or grid intersection to use when mapping the drawing into each host application's coordinate system.",
+      "Please provide or confirm the floor-to-floor height and stair tread/riser information before exact stair geometry is planned."
+    ]
+  },
+  "host_plans": [
+    {
+      "host": "autocad",
+      "host_specific_strategy": "Use AutoCAD's native multi-storey builder through autocad.create_floor_plan with a levels array and a separate validated floor_plan for each level. The dispatcher routes this payload to FloorPlanBuilder.BuildMultiStorey. It creates independently editable 2D DWG storey plans arranged side-by-side and can add native 2D stair flight/tread/landing details. Do not describe this output as semantic BIM Rooms, 3D building geometry, slabs, roof or elevations.",
+      "candidate_tool_ids": [
+        "autocad.create_floor_plan",
+        "autocad.inspect_drawing"
+      ],
+      "adapter_contract_schema_version": "autocad-native-api-1.1.0",
+      "exact_application_version": "CAPTURE_FROM_TARGET_AUTOCAD_INSTALLATION",
+      "catalogue_status": "VERSIONED_ADAPTER_TO_BE_CAPTURED_AND_HASHED_FOR_TARGET_VERSION",
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_DIMENSION_AND_DATUM_CLARIFICATION",
+      "level_execution_strategy": {
+        "operation_count": 1,
+        "mode": "native_multi_storey_builder",
+        "dispatch": "AutoCADNativeToolDispatcher.CreateFloorPlan routes a levels array with >1 entries to FloorPlanBuilder.BuildMultiStorey.",
+        "per_level_requirement": "Each level must carry its own independent floor_plan, unique level_id/name and optional floor_plate.",
+        "native_output": "Independent editable 2D DWG storey plans arranged side-by-side; native 2D stair flights, treads and landings are included.",
+        "limitations": [
+          "No native 3D building/roof solid.",
+          "No slab objects.",
+          "No whole-building elevation sheets.",
+          "Stair representation is native 2D plan detail, not a 3D BIM stair.",
+          "Multi-storey output is coordinated 2D storey drawings placed side-by-side in the DWG, not a vertically stacked 3D building model."
+        ]
+      }
+    },
+    {
+      "host": "revit",
+      "host_specific_strategy": "Use Revit's native multi-storey builder through revit.create_floor_plan. The dispatcher routes a levels array with more than one entry to FloorPlanBuilder.BuildMultiStorey, which creates/verifies Revit Levels and builds native Walls, bounded Rooms, Room Tags and hosted door/window families in a TransactionGroup. Stair flights/landings are 2D detail curves on the connected floor plans, not a 3D Revit Stair element. No slabs, roof or elevations are generated. Bind confirmed floor-to-floor elevations and clear heights.",
+      "candidate_tool_ids": [
+        "revit.create_floor_plan",
+        "revit.inspect_project"
+      ],
+      "adapter_contract_schema_version": "revit-native-api-1.0.0",
+      "exact_application_version": "CAPTURE_FROM_TARGET_REVIT_INSTALLATION",
+      "catalogue_status": "VERSIONED_ADAPTER_TO_BE_CAPTURED_AND_HASHED_FOR_TARGET_VERSION",
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_DIMENSION_AND_DATUM_CLARIFICATION",
+      "level_execution_strategy": {
+        "operation_count": 1,
+        "mode": "native_multi_storey_builder",
+        "dispatch": "RevitNativeToolDispatcher.CreateFloorPlan routes a levels array with >1 entries to Revit FloorPlanBuilder.BuildMultiStorey.",
+        "per_level_requirement": "Each level must carry its own independent floor_plan, unique level_id/name, floor_plate and vertical dimensions/elevations.",
+        "native_output": "Native Revit Levels, Walls, bounded Rooms, Room Tags and hosted opening families; stair flights/landings are represented as 2D detail curves on connected plans, not a 3D Revit Stair element.",
+        "limitations": [
+          "Current builder does not create roof geometry or elevation sheets.",
+          "Stairs are 2D plan details, not a native 3D Revit Stair element.",
+          "No floor slabs, roof geometry or elevation sheets are generated by the current multi-storey builder."
+        ]
+      }
+    },
+    {
+      "host": "freecad",
+      "host_specific_strategy": "Use FreeCAD's native multi-storey building builder through freecad.create_floor_plan. The dispatcher routes a multi-level/level_stack payload to build_multistorey_building. Each floor has its own floor_plan and floor_plate; the building specification also requires a plot, confirmed vertical dimensions, void schedule and one staircase arrangement for every adjacent storey pair. It creates native Arch/Part storeys, slabs, open-to-below voids and staircase objects in one document transaction. Do not guess missing floor-to-floor heights or stairwell rectangles.",
+      "candidate_tool_ids": [
+        "freecad.create_floor_plan",
+        "freecad.inspect_document"
+      ],
+      "adapter_contract_schema_version": "freecad-draft-api-1.1.0",
+      "exact_application_version": "CAPTURE_FROM_TARGET_FREECAD_INSTALLATION",
+      "catalogue_status": "VERSIONED_ADAPTER_TO_BE_CAPTURED_AND_HASHED_FOR_TARGET_VERSION",
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_DIMENSION_AND_DATUM_CLARIFICATION",
+      "level_execution_strategy": {
+        "operation_count": 1,
+        "mode": "native_multi_storey_building_builder",
+        "dispatch": "FreeCAD native_action_dispatcher routes multi-level payloads to build_multistorey_building.",
+        "per_level_requirement": "Each level requires its own floor_plan, independent floor_plate and vertical dimensions; building-level plot and void/stair schedules are also required.",
+        "native_output": "Native multi-storey Arch/Part building with storeys, slabs, voids and staircase objects in one document transaction.",
+        "limitations": [
+          "One primary staircase is currently accepted per adjacent level transition.",
+          "A confirmed stairwell_rect and source/upper level IDs are mandatory.",
+          "Geometry details depend on the selected staircase arrangement.",
+          "The selected staircase builder only accepts one primary stair arrangement per adjacent storey transition; it needs a confirmed stairwell rectangle, floor-to-floor heights and stair geometry parameters."
+        ]
+      }
+    },
+    {
+      "host": "bimcraft",
+      "host_specific_strategy": "Use the live BIMCraft MCP tool bimcraft.execute with its exact tools/list input schema. Native command IDs and parameter contracts come from the active server's list_commands response; they are not separate static bimcraft.create_floor_plan tool IDs. BuildScript routes a levels array to BuildMultiStoreyScript, which assembles an atomic command batch from independent per-level floor_plan objects, runs a live dry-run first, executes, re-inspects the model and requires newly observed native object IDs. This path creates levels, wall/floor types, walls, floors and rooms only where the exact commands are present. Do not infer that it creates a staircase, roof or elevation unless corresponding live commands and schemas are separately discovered.",
+      "candidate_tool_ids": [
+        "bimcraft.execute"
+      ],
+      "adapter_contract_schema_version": "bimcraft-live-command-builder-DYNAMIC",
+      "exact_application_version": "CAPTURE_FROM_INSTALLED_BIMCRAFT_AND_MCP_SERVER",
+      "catalogue_status": "LIVE_MCP_TOOLS_AND_COMMANDS_CAPTURE_REQUIRED",
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_LIVE_CATALOGUE_AND_DIMENSION_CLARIFICATION",
+      "level_execution_strategy": {
+        "operation_count": 1,
+        "mode": "native_multi_storey_atomic_command_batch",
+        "dispatch": "BIMCraftMcpService.BuildScript invokes the live bimcraft.execute MCP tool using exact command IDs and the server's command/params contract; the multi-storey payload is compiled to an atomic command batch only after live preflight.",
+        "per_level_requirement": "Each level requires its own independent floor_plan, unique level_id/name and confirmed floor plate/elevation data.",
+        "live_commands_required": [
+          "level",
+          "type",
+          "wall",
+          "floor",
+          "room"
+        ],
+        "dry_run_required": true,
+        "atomic_execution": true,
+        "must_reinspect_model_and_capture_native_object_ids": true,
+        "limitations": [
+          "Only evidenced compatible door/window presets can be used; exact family/type must come from live project context.",
+          "The MCP command catalogue and tool schemas must be captured from the installed BIMCraft version.",
+          "The current multi-storey script builds levels, wall/floor types, walls, floors and rooms; it does not expose a verified staircase/elevation/roof operation in this path."
+        ],
+        "native_output": "Native BIMCraft levels, wall/floor types, walls, floors, rooms and only those openings proved by compatible live presets/commands; staircase tools are not assumed."
+      },
+      "required_live_tool_ids": [
+        "bimcraft.execute"
+      ]
+    }
+  ],
+  "review": {
+    "status": "PENDING_HUMAN_REVIEW",
+    "reviewer": null,
+    "reviewed_at": null,
+    "reviewer_notes": [],
+    "eligible_for_training": false
+  },
+  "admission_gates_remaining": [
+    "Human reviewer must approve the confirmed requirements object and verify its hash before this draft is copied into a planning JSONL split.",
+    "Human reviewer must verify every observed feature and unknown against the two original reference images.",
+    "Capture exact target application versions and complete host-specific tool catalogues with schema hashes; BIMCraft requires live MCP discovery.",
+    "Human reviewer must approve each of the four independently authored host plans.",
+    "Copy only after approval into the source JSONL group, compute actual image SHA-256 values from the immutable PNG files and pass the normal paired-group/split validator."
+  ],
+  "native_builder_capability_comparison": {
+    "autocad": "native multi-storey dispatcher/builder; independent per-level floor_plan payloads; 2D side-by-side storey drawings and 2D stair detail only, no slabs/roof/elevations/3D stair",
+    "revit": "native multi-storey transaction-group builder; independent per-level floor_plan/floor_plate/elevation inputs; Revit Levels, Walls, bounded Rooms, Room Tags and hosted opening families; no roof/elevations",
+    "freecad": "native multistorey_building builder; per-level floor_plan/floor_plate plus plot, voids and staircase schedule; native Arch/Part storeys, slabs, voids and stair objects in one transaction",
+    "bimcraft": "native multi-storey atomic command batch only after live MCP catalogue proves level/type/wall/floor/room schemas; each level has independent floor_plan; live dry-run and post-inspection required"
+  },
+  "native_builder_capability_evidence": {
+    "autocad_source": "AutoCADNativeToolDispatcher.CreateFloorPlan routes levels[] to FloorPlanBuilder.BuildMultiStorey; FloorPlanBuilder.cs defines independent level plans and 2D stair detail output",
+    "revit_source": "RevitNativeToolDispatcher.CreateFloorPlan routes levels[] to FloorPlanBuilder.BuildMultiStorey; FloorPlanBuilder.cs creates/verifies levels and native walls/rooms/tags/openings in TransactionGroup",
+    "freecad_source": "native_action_dispatcher.py routes multi-level requests to floorplan_builder.build_multistorey_building; floorplan_builder.py validates per-level floor plans, plot, void and staircase schedules",
+    "bimcraft_source": "BIMCraftMcpService.BuildScript routes levels[] to BuildMultiStoreyScript after CanBuildNativeFloorPlan checks live level/type/wall/floor/room commands",
+    "status": "SOURCE_CODE_VERIFIED_LIVE_HOST_RUNTIME_VERSION_AND_SCHEMAS_STILL_REQUIRED"
+  }
+}

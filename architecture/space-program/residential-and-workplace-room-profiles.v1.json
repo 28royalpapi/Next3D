@@ -1,0 +1,4000 @@
+{
+  "schema_version": "nextai.architectural-space-program-catalogue.v1",
+  "catalogue_status": "draft_design_guideline_library",
+  "area_values_policy": "Indicative Next3D design-starting recommendations only. They are not statutory minimums, not universal code limits, and not a substitute for a client brief or a source-verified jurisdictional rule. Explicit user/project areas always override these recommendations.",
+  "numeric_review_status": "not_independently_reviewed",
+  "profile_count": 38,
+  "profiles": [
+    {
+      "profile_id": "master_bedroom",
+      "label": "Master bedroom",
+      "aliases": [
+        "master",
+        "master_bedroom",
+        "master suite",
+        "primary bedroom",
+        "master bedroom"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "private",
+      "privacy": "high",
+      "default_target_area_m2": 21,
+      "recommended_area_range_m2": [
+        18,
+        26
+      ],
+      "preferred_aspect_ratio": 1.25,
+      "preferred_clear_dimensions_mm": {
+        "width": 4000,
+        "depth": 4800
+      },
+      "furniture_equipment": [
+        "king_or_queen_bed",
+        "two_bedside_tables",
+        "full_height_wardrobe_or_dressing_wall",
+        "dresser_or_desk",
+        "optional_lounge_chair"
+      ],
+      "layout_guidance": [
+        "Place the bed on a deliberate focal wall with a clear approach from the entry.",
+        "Keep wardrobe doors and drawers operable without blocking the bed route.",
+        "Reserve a distinct dressing path; add a walk-in dressing room only when separately programmed.",
+        "Provide a clear route from bedroom to its associated ensuite when one is required."
+      ],
+      "clearance_targets": [
+        {
+          "item": "bed_side_access",
+          "preferred_mm": 900
+        },
+        {
+          "item": "bed_foot_access",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "wardrobe_operating_zone",
+          "preferred_mm": 1000
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "ensuite_bathroom"
+        ],
+        "separate_from": [
+          "guest_wc",
+          "kitchen"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "operable_window_preferred": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "power",
+        "lighting",
+        "data_optional",
+        "cooling_optional"
+      ],
+      "quality_checks": [
+        "bed_and_wardrobe_fit",
+        "both_bed_sides_accessible_where_layout_allows",
+        "door_swing_clear",
+        "window_not_blocked_by_wardrobe"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "bedroom",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2600,
+        "depth": 3100
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "bedroom_standard",
+      "label": "Standard bedroom",
+      "aliases": [
+        "bedroom",
+        "standard_bedroom",
+        "standard bedroom",
+        "secondary bedroom"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "private",
+      "privacy": "high",
+      "default_target_area_m2": 13.5,
+      "recommended_area_range_m2": [
+        11,
+        16
+      ],
+      "preferred_aspect_ratio": 1.25,
+      "preferred_clear_dimensions_mm": {
+        "width": 3100,
+        "depth": 3500
+      },
+      "furniture_equipment": [
+        "double_or_queen_bed",
+        "one_or_two_bedside_tables",
+        "wardrobe",
+        "optional_study_desk"
+      ],
+      "layout_guidance": [
+        "Keep a practical bed approach and an uninterrupted route to the door.",
+        "Locate wardrobe on a wall that does not obstruct the window or door.",
+        "Do not reduce the room to a bed-sized box; include the working clearance around furniture."
+      ],
+      "clearance_targets": [
+        {
+          "item": "bed_side_access",
+          "preferred_mm": 750
+        },
+        {
+          "item": "bed_foot_access",
+          "preferred_mm": 900
+        },
+        {
+          "item": "wardrobe_operating_zone",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "shared_bathroom",
+          "family_lounge"
+        ],
+        "separate_from": [
+          "kitchen"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "operable_window_preferred": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "power",
+        "lighting",
+        "data_optional"
+      ],
+      "quality_checks": [
+        "bed_and_wardrobe_fit",
+        "door_swing_clear",
+        "daylight_opening_available"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "bedroom",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2000,
+        "depth": 2300
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "guest_bedroom",
+      "label": "Guest bedroom",
+      "aliases": [
+        "guest",
+        "guest_room",
+        "guest room",
+        "visitors room",
+        "guest bedroom"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "private",
+      "privacy": "high",
+      "default_target_area_m2": 13,
+      "recommended_area_range_m2": [
+        11,
+        16
+      ],
+      "preferred_aspect_ratio": 1.25,
+      "preferred_clear_dimensions_mm": {
+        "width": 3000,
+        "depth": 3500
+      },
+      "furniture_equipment": [
+        "double_or_queen_bed",
+        "bedside_table_or_tables",
+        "wardrobe",
+        "luggage_surface"
+      ],
+      "layout_guidance": [
+        "Keep guest storage and luggage placement clear of the entry route.",
+        "Prefer convenient access to a shared bathroom without routing visitors through private bedroom zones."
+      ],
+      "clearance_targets": [
+        {
+          "item": "bed_side_access",
+          "preferred_mm": 750
+        },
+        {
+          "item": "bed_foot_access",
+          "preferred_mm": 900
+        },
+        {
+          "item": "wardrobe_operating_zone",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "shared_bathroom"
+        ],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "operable_window_preferred": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "power",
+        "lighting"
+      ],
+      "quality_checks": [
+        "guest_storage",
+        "bathroom_route",
+        "door_swing_clear"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "bedroom",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1950,
+        "depth": 2300
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "child_bedroom",
+      "label": "Child bedroom",
+      "aliases": [
+        "child",
+        "child_room",
+        "child room",
+        "children bedroom",
+        "kids room",
+        "child bedroom"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "private",
+      "privacy": "high",
+      "default_target_area_m2": 12.5,
+      "recommended_area_range_m2": [
+        10.5,
+        15
+      ],
+      "preferred_aspect_ratio": 1.25,
+      "preferred_clear_dimensions_mm": {
+        "width": 3000,
+        "depth": 3400
+      },
+      "furniture_equipment": [
+        "single_or_double_bed",
+        "wardrobe",
+        "study_desk",
+        "safe_storage"
+      ],
+      "layout_guidance": [
+        "Reserve a usable study/play area without blocking the bed or door.",
+        "Keep furniture away from unsafe window access and preserve safe supervision routes."
+      ],
+      "clearance_targets": [
+        {
+          "item": "bed_access",
+          "preferred_mm": 750
+        },
+        {
+          "item": "desk_chair_use",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "shared_bathroom",
+          "family_lounge"
+        ],
+        "separate_from": [
+          "plant_room"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "operable_window_preferred": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "power",
+        "lighting",
+        "data_optional"
+      ],
+      "quality_checks": [
+        "bed_desk_storage_fit",
+        "safe_window_access",
+        "clear_exit_route"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "bedroom",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1950,
+        "depth": 2200
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "living_room",
+      "label": "Main living room",
+      "aliases": [
+        "living",
+        "living_room",
+        "living room",
+        "sitting room",
+        "main lounge",
+        "open plan living",
+        "main sitting room"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "public",
+      "privacy": "medium",
+      "default_target_area_m2": 30,
+      "recommended_area_range_m2": [
+        24,
+        40
+      ],
+      "preferred_aspect_ratio": 1.55,
+      "preferred_clear_dimensions_mm": {
+        "width": 4200,
+        "depth": 5600
+      },
+      "furniture_equipment": [
+        "three_to_five_seat_sofa_group",
+        "coffee_table",
+        "media_or_feature_wall",
+        "side_tables",
+        "optional_accent_chairs"
+      ],
+      "layout_guidance": [
+        "Organise seating around a clear social focal point; do not simply place one sofa rectangle in an empty room.",
+        "Preserve a route from entrance to the rest of the home that does not cut through the seating group.",
+        "Coordinate media wall, daylight glare and window views."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_walkway",
+          "preferred_mm": 1100
+        },
+        {
+          "item": "sofa_to_coffee_table",
+          "preferred_mm": 450
+        },
+        {
+          "item": "circulation_behind_seating",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "foyer",
+          "dining_room",
+          "verandah"
+        ],
+        "separate_from": [
+          "laundry"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "view_preferred": true,
+        "operable_window_preferred": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "power",
+        "lighting",
+        "data",
+        "cooling_optional"
+      ],
+      "quality_checks": [
+        "seating_group_fits",
+        "entry_route_preserved",
+        "media_wall_not_blocking_glazing",
+        "daylight_glare_review"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "living",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2750,
+        "depth": 3650
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "formal_sitting_room",
+      "label": "Formal sitting room",
+      "aliases": [
+        "formal_sitting",
+        "formal sitting",
+        "formal lounge",
+        "parlour",
+        "salon",
+        "formal main sitting room"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "public",
+      "privacy": "medium",
+      "default_target_area_m2": 25,
+      "recommended_area_range_m2": [
+        20,
+        34
+      ],
+      "preferred_aspect_ratio": 1.5,
+      "preferred_clear_dimensions_mm": {
+        "width": 4000,
+        "depth": 5200
+      },
+      "furniture_equipment": [
+        "formal_sofa_group",
+        "coffee_table",
+        "accent_chairs",
+        "feature_wall"
+      ],
+      "layout_guidance": [
+        "Create a balanced conversation layout with an obvious focal wall.",
+        "Keep formal guest access near the entrance while maintaining separation from private family spaces."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_walkway",
+          "preferred_mm": 1100
+        },
+        {
+          "item": "seating_clearance",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "foyer",
+          "guest_wc",
+          "dining_room"
+        ],
+        "separate_from": [
+          "laundry"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "power",
+        "lighting"
+      ],
+      "quality_checks": [
+        "conversation_layout",
+        "guest_route",
+        "public_private_separation"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "living",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2600,
+        "depth": 3400
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "family_lounge",
+      "label": "Family lounge",
+      "aliases": [
+        "family",
+        "family_room",
+        "family room",
+        "family lounge",
+        "tv lounge"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "semi_private",
+      "privacy": "medium",
+      "default_target_area_m2": 22,
+      "recommended_area_range_m2": [
+        18,
+        30
+      ],
+      "preferred_aspect_ratio": 1.45,
+      "preferred_clear_dimensions_mm": {
+        "width": 3800,
+        "depth": 4800
+      },
+      "furniture_equipment": [
+        "family_sofa_group",
+        "media_wall",
+        "storage",
+        "optional_game_or_work_surface"
+      ],
+      "layout_guidance": [
+        "Allow informal seating, media and family circulation without blocking routes.",
+        "Connect conveniently to private bedrooms while maintaining a distinct social zone."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_walkway",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "seating_clearance",
+          "preferred_mm": 850
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "bedroom_standard",
+          "child_bedroom",
+          "dining_room"
+        ],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "operable_window_preferred": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "power",
+        "data",
+        "lighting",
+        "cooling_optional"
+      ],
+      "quality_checks": [
+        "seating_and_media_fit",
+        "bedroom_access",
+        "circulation_clear"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "living",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2450,
+        "depth": 3100
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "dining_room",
+      "label": "Dining room",
+      "aliases": [
+        "dining",
+        "dining_room",
+        "dining room",
+        "dining area"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "public",
+      "privacy": "low",
+      "default_target_area_m2": 16,
+      "recommended_area_range_m2": [
+        12,
+        22
+      ],
+      "preferred_aspect_ratio": 1.4,
+      "preferred_clear_dimensions_mm": {
+        "width": 3400,
+        "depth": 4300
+      },
+      "furniture_equipment": [
+        "six_seat_dining_table_or_user_selected_size",
+        "dining_chairs",
+        "sideboard_optional"
+      ],
+      "layout_guidance": [
+        "Size the table to the stated household/occupancy rather than assuming six seats.",
+        "Keep chair pull-back and serving routes clear.",
+        "Use a clear relationship to kitchen and living spaces without forcing a through-route between chairs."
+      ],
+      "clearance_targets": [
+        {
+          "item": "chair_pullback",
+          "preferred_mm": 900
+        },
+        {
+          "item": "serving_route",
+          "preferred_mm": 1000
+        }
+      ],
+      "relationships": {
+        "must": [
+          "kitchen"
+        ],
+        "preferred": [
+          "living_room",
+          "formal_sitting_room"
+        ],
+        "separate_from": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "lighting",
+        "power_optional"
+      ],
+      "quality_checks": [
+        "table_capacity_matches_occupancy",
+        "chair_clearance",
+        "kitchen_service_route"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "dining",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2200,
+        "depth": 2800
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "kitchen",
+      "label": "Main kitchen",
+      "aliases": [
+        "kitchen",
+        "main kitchen",
+        "cooking area"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "service",
+      "privacy": "medium",
+      "default_target_area_m2": 14,
+      "recommended_area_range_m2": [
+        11,
+        19
+      ],
+      "preferred_aspect_ratio": 1.4,
+      "preferred_clear_dimensions_mm": {
+        "width": 3300,
+        "depth": 4200
+      },
+      "furniture_equipment": [
+        "refrigerator",
+        "sink",
+        "hob_or_cooker",
+        "oven_optional",
+        "continuous_worktop",
+        "base_and_wall_cabinets",
+        "waste_and_recycling"
+      ],
+      "layout_guidance": [
+        "Arrange refrigerator, sink and cooking zones as a coordinated work sequence.",
+        "Provide continuous preparation surface between or adjacent to major work zones.",
+        "Keep door and circulation paths outside the active cooking/work triangle.",
+        "Do not put the kitchen behind a bathroom or route the main entry through the cooking work zone."
+      ],
+      "clearance_targets": [
+        {
+          "item": "main_work_aisle",
+          "preferred_mm": 1100
+        },
+        {
+          "item": "two_cook_aisle",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "worktop_depth",
+          "preferred_mm": 600
+        }
+      ],
+      "relationships": {
+        "must": [],
+        "preferred": [
+          "dining_room"
+        ],
+        "separate_from": [
+          "bedroom_standard",
+          "guest_bedroom"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "mechanical_extract_required_by_project": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "water",
+        "waste",
+        "cooker_power_or_gas",
+        "refrigeration_power",
+        "extract_ventilation"
+      ],
+      "quality_checks": [
+        "work_sequence",
+        "worktop_continuity",
+        "appliance_door_clearance",
+        "ventilation_route",
+        "wet_services_coordinated"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "kitchen",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2150,
+        "depth": 2750
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "pantry",
+      "label": "Pantry",
+      "aliases": [
+        "pantry",
+        "food store"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "service",
+      "privacy": "low",
+      "default_target_area_m2": 4.5,
+      "recommended_area_range_m2": [
+        3,
+        7
+      ],
+      "preferred_aspect_ratio": 1.2,
+      "preferred_clear_dimensions_mm": {
+        "width": 1800,
+        "depth": 2500
+      },
+      "furniture_equipment": [
+        "adjustable_shelving",
+        "bulk_storage",
+        "optional_freezer"
+      ],
+      "layout_guidance": [
+        "Keep shelf depth and aisle width coordinated; avoid a deep unusable store.",
+        "Place close to kitchen but do not obstruct the main cooking route."
+      ],
+      "clearance_targets": [
+        {
+          "item": "shelf_access_aisle",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "must": [
+          "kitchen"
+        ],
+        "separate_from": [],
+        "preferred": []
+      },
+      "opening_guidance": {
+        "daylight": false,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "lighting",
+        "ventilation"
+      ],
+      "quality_checks": [
+        "shelf_access",
+        "door_clearance",
+        "kitchen_proximity"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "storage",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1150,
+        "depth": 1650
+      },
+      "solver_exterior_window_preference": false
+    },
+    {
+      "profile_id": "ensuite_bathroom",
+      "label": "En-suite bathroom",
+      "aliases": [
+        "ensuite",
+        "en_suite",
+        "ensuite_bathroom",
+        "master ensuite",
+        "master bathroom",
+        "ensuite bathroom",
+        "en suite"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "private_service",
+      "privacy": "high",
+      "default_target_area_m2": 5.5,
+      "recommended_area_range_m2": [
+        4.5,
+        8
+      ],
+      "preferred_aspect_ratio": 1.05,
+      "preferred_clear_dimensions_mm": {
+        "width": 2200,
+        "depth": 2600
+      },
+      "furniture_equipment": [
+        "wc",
+        "wash_hand_basin_or_vanity",
+        "shower_enclosure",
+        "mirror_and_accessories",
+        "optional_bath"
+      ],
+      "layout_guidance": [
+        "Must serve one identified bedroom; do not infer which bedroom.",
+        "Arrange WC, basin and shower as separate usable fixture zones with door approach and dry circulation.",
+        "Keep the bathroom door from opening directly into the main living or dining area.",
+        "Group wet services efficiently where this does not compromise room layout."
+      ],
+      "clearance_targets": [
+        {
+          "item": "shower_internal",
+          "preferred_mm": 900
+        },
+        {
+          "item": "wc_front_clearance",
+          "preferred_mm": 700
+        },
+        {
+          "item": "basin_use_zone",
+          "preferred_mm": 700
+        },
+        {
+          "item": "door_approach",
+          "preferred_mm": 800
+        }
+      ],
+      "relationships": {
+        "must": [
+          "served_bedroom"
+        ],
+        "preferred": [],
+        "separate_from": [
+          "kitchen",
+          "dining_room"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "high",
+        "high_sill_or_obscure_glazing_preferred": true
+      },
+      "service_requirements": [
+        "hot_and_cold_water",
+        "soil_and_waste",
+        "extract_ventilation",
+        "waterproofing_zone",
+        "lighting"
+      ],
+      "quality_checks": [
+        "served_bedroom_identity",
+        "fixture_clearances",
+        "door_swing",
+        "privacy",
+        "wet_zone_waterproofing",
+        "ventilation"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "bath",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1450,
+        "depth": 1700
+      },
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_sanitary_window",
+        "width_mm": 600,
+        "height_mm": 600,
+        "sill_height_mm": 1500,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true,
+        "privacy_strategy": "high_sill_and_obscure_glazing"
+      }
+    },
+    {
+      "profile_id": "shared_bathroom",
+      "label": "Shared bathroom",
+      "aliases": [
+        "bathroom",
+        "shared_bathroom",
+        "shared bathroom",
+        "common bathroom",
+        "family bathroom"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "private_service",
+      "privacy": "high",
+      "default_target_area_m2": 5,
+      "recommended_area_range_m2": [
+        4,
+        7.5
+      ],
+      "preferred_aspect_ratio": 1.05,
+      "preferred_clear_dimensions_mm": {
+        "width": 2100,
+        "depth": 2500
+      },
+      "furniture_equipment": [
+        "wc",
+        "wash_hand_basin",
+        "shower_or_bath_shower",
+        "towel_and_storage"
+      ],
+      "layout_guidance": [
+        "Serve the intended bedrooms or shared zone without requiring entry through another bedroom.",
+        "Separate wet and dry fixture use where the brief requires simultaneous use.",
+        "Preserve approach, door swing and maintenance access."
+      ],
+      "clearance_targets": [
+        {
+          "item": "shower_internal",
+          "preferred_mm": 900
+        },
+        {
+          "item": "wc_front_clearance",
+          "preferred_mm": 700
+        },
+        {
+          "item": "basin_use_zone",
+          "preferred_mm": 700
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "bedroom_standard",
+          "guest_bedroom"
+        ],
+        "separate_from": [
+          "kitchen",
+          "dining_room"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "high",
+        "high_sill_or_obscure_glazing_preferred": true
+      },
+      "service_requirements": [
+        "hot_and_cold_water",
+        "soil_and_waste",
+        "extract_ventilation",
+        "waterproofing_zone"
+      ],
+      "quality_checks": [
+        "fixture_clearances",
+        "shared_access",
+        "privacy",
+        "ventilation"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "bath",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1350,
+        "depth": 1650
+      },
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_sanitary_window",
+        "width_mm": 600,
+        "height_mm": 600,
+        "sill_height_mm": 1500,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true,
+        "privacy_strategy": "high_sill_and_obscure_glazing"
+      }
+    },
+    {
+      "profile_id": "external_access_bathroom",
+      "label": "Externally accessed bathroom",
+      "aliases": [
+        "external_bathroom",
+        "external bathroom",
+        "outside bathroom",
+        "external access bathroom",
+        "bathroom with outside access"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "service",
+      "privacy": "high",
+      "default_target_area_m2": 4.5,
+      "recommended_area_range_m2": [
+        3.5,
+        6.5
+      ],
+      "preferred_aspect_ratio": 1.05,
+      "preferred_clear_dimensions_mm": {
+        "width": 1900,
+        "depth": 2400
+      },
+      "furniture_equipment": [
+        "wc",
+        "wash_hand_basin",
+        "shower_optional"
+      ],
+      "layout_guidance": [
+        "This profile means a bathroom with a separate external/courtyard approach, not an en-suite and not a bathroom placed outside the building without weather protection.",
+        "Confirm the exact external approach and whether access is from a courtyard, service yard or other protected route.",
+        "Protect privacy and provide a weather-protected threshold; keep the route separate from private bedroom circulation."
+      ],
+      "clearance_targets": [
+        {
+          "item": "wc_front_clearance",
+          "preferred_mm": 700
+        },
+        {
+          "item": "basin_use_zone",
+          "preferred_mm": 700
+        },
+        {
+          "item": "shower_internal",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "high",
+        "high_sill_or_obscure_glazing_preferred": true
+      },
+      "service_requirements": [
+        "hot_and_cold_water",
+        "soil_and_waste",
+        "extract_ventilation",
+        "waterproofing_zone"
+      ],
+      "quality_checks": [
+        "external_route_confirmed",
+        "weather_protected_access",
+        "privacy",
+        "ventilation",
+        "drainage"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "bath",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1250,
+        "depth": 1550
+      },
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_sanitary_window",
+        "width_mm": 600,
+        "height_mm": 600,
+        "sill_height_mm": 1500,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true,
+        "privacy_strategy": "high_sill_and_obscure_glazing"
+      }
+    },
+    {
+      "profile_id": "guest_wc",
+      "label": "Guest toilet",
+      "aliases": [
+        "guest_wc",
+        "guest wc",
+        "visitors toilet",
+        "powder room",
+        "cloakroom"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality",
+        "office"
+      ],
+      "zone": "public_service",
+      "privacy": "high",
+      "default_target_area_m2": 2.5,
+      "recommended_area_range_m2": [
+        2,
+        3.5
+      ],
+      "preferred_aspect_ratio": 1,
+      "preferred_clear_dimensions_mm": {
+        "width": 1200,
+        "depth": 2000
+      },
+      "furniture_equipment": [
+        "wc",
+        "small_hand_wash_basin",
+        "mirror"
+      ],
+      "layout_guidance": [
+        "Place conveniently for guests but avoid a direct view from dining or living seating.",
+        "Provide usable basin and WC approach, ventilation and door clearance."
+      ],
+      "clearance_targets": [
+        {
+          "item": "wc_front_clearance",
+          "preferred_mm": 700
+        },
+        {
+          "item": "basin_use_zone",
+          "preferred_mm": 650
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "foyer",
+          "living_room",
+          "formal_sitting_room"
+        ],
+        "separate_from": [
+          "kitchen"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": false,
+        "mechanical_extract_preferred": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "water",
+        "soil_and_waste",
+        "extract_ventilation"
+      ],
+      "quality_checks": [
+        "guest_access",
+        "privacy",
+        "ventilation",
+        "door_swing"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "bath",
+      "solver_preferred_bands": [
+        "center",
+        "public"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 900,
+        "depth": 1300
+      },
+      "solver_exterior_window_preference": false
+    },
+    {
+      "profile_id": "laundry",
+      "label": "Laundry and utility",
+      "aliases": [
+        "laundry",
+        "utility",
+        "utility_room",
+        "utility room",
+        "washing room"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "service",
+      "privacy": "low",
+      "default_target_area_m2": 5.5,
+      "recommended_area_range_m2": [
+        4,
+        8
+      ],
+      "preferred_aspect_ratio": 1.25,
+      "preferred_clear_dimensions_mm": {
+        "width": 2200,
+        "depth": 2600
+      },
+      "furniture_equipment": [
+        "washing_machine",
+        "dryer_or_drying_zone",
+        "laundry_sink",
+        "sorting_surface",
+        "storage"
+      ],
+      "layout_guidance": [
+        "Allow appliance door swing and service access.",
+        "Separate wet appliance zones from dry storage.",
+        "Provide a practical route to drying yard or service balcony where included."
+      ],
+      "clearance_targets": [
+        {
+          "item": "appliance_front_access",
+          "preferred_mm": 900
+        },
+        {
+          "item": "service_aisle",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "kitchen"
+        ],
+        "separate_from": [
+          "formal_sitting_room",
+          "guest_bedroom"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "water",
+        "waste",
+        "electrical",
+        "drainage",
+        "ventilation"
+      ],
+      "quality_checks": [
+        "appliance_access",
+        "drainage",
+        "ventilation",
+        "service_route"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "storage",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1450,
+        "depth": 1700
+      },
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "study",
+      "label": "Study",
+      "aliases": [
+        "study",
+        "reading room",
+        "home library"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "office"
+      ],
+      "zone": "quiet_private",
+      "privacy": "high",
+      "default_target_area_m2": 10,
+      "recommended_area_range_m2": [
+        8,
+        14
+      ],
+      "preferred_aspect_ratio": 1.3,
+      "preferred_clear_dimensions_mm": {
+        "width": 2800,
+        "depth": 3300
+      },
+      "furniture_equipment": [
+        "desk",
+        "task_chair",
+        "book_storage",
+        "task_lighting"
+      ],
+      "layout_guidance": [
+        "Place the desk to manage daylight and screen glare.",
+        "Keep a quiet, closable location away from noisy service zones."
+      ],
+      "clearance_targets": [
+        {
+          "item": "desk_chair_pullback",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "book_storage_access",
+          "preferred_mm": 800
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "bedroom_standard",
+          "master_bedroom"
+        ],
+        "separate_from": [
+          "kitchen",
+          "laundry"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "power",
+        "data",
+        "task_lighting"
+      ],
+      "quality_checks": [
+        "desk_and_storage_fit",
+        "screen_glare",
+        "quiet_zone"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "office",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1800,
+        "depth": 2150
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "home_office",
+      "label": "Home office",
+      "aliases": [
+        "home_office",
+        "home office",
+        "work room"
+      ],
+      "applicable_building_uses": [
+        "residential"
+      ],
+      "zone": "quiet_private",
+      "privacy": "high",
+      "default_target_area_m2": 12,
+      "recommended_area_range_m2": [
+        9,
+        16
+      ],
+      "preferred_aspect_ratio": 1.35,
+      "preferred_clear_dimensions_mm": {
+        "width": 3000,
+        "depth": 3600
+      },
+      "furniture_equipment": [
+        "desk",
+        "ergonomic_chair",
+        "storage",
+        "video_call_background",
+        "task_lighting"
+      ],
+      "layout_guidance": [
+        "Provide working wall and camera/background position.",
+        "Separate from noisy living and kitchen circulation where possible."
+      ],
+      "clearance_targets": [
+        {
+          "item": "chair_pullback",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "visitor_clearance",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "foyer",
+          "study"
+        ],
+        "separate_from": [
+          "kitchen",
+          "laundry"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "high"
+      },
+      "service_requirements": [
+        "power",
+        "data",
+        "lighting",
+        "cooling_optional"
+      ],
+      "quality_checks": [
+        "desk_clearance",
+        "data_access",
+        "acoustic_privacy",
+        "screen_glare"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "office",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1950,
+        "depth": 2350
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "foyer",
+      "label": "Entrance foyer",
+      "aliases": [
+        "foyer",
+        "entrance hall",
+        "entry hall",
+        "entrance"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "office",
+        "hospitality"
+      ],
+      "zone": "public",
+      "privacy": "low",
+      "default_target_area_m2": 6.5,
+      "recommended_area_range_m2": [
+        5,
+        10
+      ],
+      "preferred_aspect_ratio": 1.4,
+      "preferred_clear_dimensions_mm": {
+        "width": 2200,
+        "depth": 3000
+      },
+      "furniture_equipment": [
+        "console_or_drop_zone",
+        "shoe_storage_optional",
+        "coat_storage_optional"
+      ],
+      "layout_guidance": [
+        "Establish a clear arrival and distribution space; do not make the foyer a narrow residual gap.",
+        "Keep the front door swing clear and allow a readable route to public rooms and stairs."
+      ],
+      "clearance_targets": [
+        {
+          "item": "entry_clear_route",
+          "preferred_mm": 1100
+        },
+        {
+          "item": "door_approach",
+          "preferred_mm": 1000
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "living_room",
+          "formal_sitting_room",
+          "stairwell",
+          "guest_wc"
+        ],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "lighting",
+        "power_optional"
+      ],
+      "quality_checks": [
+        "door_swing",
+        "arrival_space",
+        "public_private_transition",
+        "route_to_stairs"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "foyer",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1450,
+        "depth": 1950
+      },
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "store_room",
+      "label": "General store",
+      "aliases": [
+        "store",
+        "store_room",
+        "store room",
+        "storage room"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "office"
+      ],
+      "zone": "service",
+      "privacy": "low",
+      "default_target_area_m2": 3.5,
+      "recommended_area_range_m2": [
+        2.5,
+        6
+      ],
+      "preferred_aspect_ratio": 1.1,
+      "preferred_clear_dimensions_mm": {
+        "width": 1500,
+        "depth": 2100
+      },
+      "furniture_equipment": [
+        "adjustable_shelving",
+        "bulk_storage"
+      ],
+      "layout_guidance": [
+        "Size shelving and aisle to the actual stored items; avoid inaccessible deep corners.",
+        "Do not count built-in cupboards as a separate room unless the brief requires one."
+      ],
+      "clearance_targets": [
+        {
+          "item": "shelf_access_aisle",
+          "preferred_mm": 800
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "kitchen",
+          "laundry"
+        ],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": false,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "lighting",
+        "ventilation_optional"
+      ],
+      "quality_checks": [
+        "storage_volume",
+        "shelf_access",
+        "door_clearance"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "storage",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1000,
+        "depth": 1350
+      },
+      "solver_exterior_window_preference": false
+    },
+    {
+      "profile_id": "stairwell",
+      "label": "Stairwell and circulation core",
+      "aliases": [
+        "stair",
+        "stairs",
+        "stairwell",
+        "staircase"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "office",
+        "hospitality"
+      ],
+      "zone": "circulation",
+      "privacy": "medium",
+      "default_target_area_m2": 9,
+      "recommended_area_range_m2": [
+        7,
+        14
+      ],
+      "preferred_aspect_ratio": 1.45,
+      "preferred_clear_dimensions_mm": {
+        "width": 2400,
+        "depth": 3800
+      },
+      "furniture_equipment": [
+        "stair_flights",
+        "landings",
+        "handrails",
+        "guarding",
+        "stairwell_void"
+      ],
+      "layout_guidance": [
+        "Model the actual flight arrangement, landings, headroom, guarding and floor opening; an area rectangle is only a reservation, not a stair design.",
+        "Choose straight, L, dog-leg/half-turn, spiral or other form from the brief and test the exact geometry against the selected jurisdiction/code edition.",
+        "Coordinate the stairwell void through all affected levels and keep access clear at both landings."
+      ],
+      "clearance_targets": [
+        {
+          "item": "flight_clear_width",
+          "preferred_mm": 1100
+        },
+        {
+          "item": "landing_clear_depth",
+          "preferred_mm": 1100
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "foyer"
+        ],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "lighting",
+        "guarding",
+        "potential_smoke_control_by_code"
+      ],
+      "quality_checks": [
+        "rise_going_code_profile",
+        "headroom",
+        "landing",
+        "handrail_guarding",
+        "void_alignment",
+        "upper_lower_level_connection"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "stairwell",
+      "solver_preferred_bands": [
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1550,
+        "depth": 2450
+      },
+      "solver_exterior_window_preference": false
+    },
+    {
+      "profile_id": "verandah",
+      "label": "Verandah",
+      "aliases": [
+        "verandah",
+        "veranda",
+        "covered porch"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "semi_external",
+      "privacy": "low",
+      "default_target_area_m2": 12,
+      "recommended_area_range_m2": [
+        8,
+        20
+      ],
+      "preferred_aspect_ratio": 1.8,
+      "preferred_clear_dimensions_mm": {
+        "width": 2400,
+        "depth": 5000
+      },
+      "furniture_equipment": [
+        "outdoor_seating",
+        "clear_access_route"
+      ],
+      "layout_guidance": [
+        "Coordinate covered depth with sun/rain orientation and furniture.",
+        "Maintain a clear entrance route and drainage fall away from the building."
+      ],
+      "clearance_targets": [
+        {
+          "item": "clear_walkway",
+          "preferred_mm": 1100
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "living_room",
+          "dining_room",
+          "foyer"
+        ],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "weather_protected": true,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "external_lighting",
+        "drainage"
+      ],
+      "quality_checks": [
+        "weather_cover",
+        "threshold",
+        "drainage",
+        "access_route"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1550,
+        "depth": 3250
+      },
+      "solver_exterior_window_preference": true
+    },
+    {
+      "profile_id": "balcony",
+      "label": "Balcony",
+      "aliases": [
+        "balcony",
+        "terrace balcony"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "zone": "semi_external",
+      "privacy": "medium",
+      "default_target_area_m2": 8,
+      "recommended_area_range_m2": [
+        4,
+        15
+      ],
+      "preferred_aspect_ratio": 1.8,
+      "preferred_clear_dimensions_mm": {
+        "width": 1500,
+        "depth": 4000
+      },
+      "furniture_equipment": [
+        "outdoor_seating_optional",
+        "guarding",
+        "weatherproof_finish"
+      ],
+      "layout_guidance": [
+        "Keep the usable standing/seating area separate from door swing.",
+        "Coordinate guard/edge protection, drainage and the door threshold with applicable rules."
+      ],
+      "clearance_targets": [
+        {
+          "item": "clear_walkway",
+          "preferred_mm": 1000
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "living_room",
+          "master_bedroom",
+          "family_lounge"
+        ],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "weather_protected": false,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "drainage",
+        "external_lighting_optional"
+      ],
+      "quality_checks": [
+        "guarding_code_profile",
+        "drainage",
+        "threshold",
+        "door_swing"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1000,
+        "depth": 2600
+      },
+      "solver_exterior_window_preference": true
+    },
+    {
+      "profile_id": "corridor",
+      "label": "Corridor",
+      "aliases": [
+        "corridor",
+        "hallway",
+        "passage"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "healthcare",
+        "education"
+      ],
+      "zone": "circulation",
+      "privacy": "low",
+      "default_target_area_m2": null,
+      "recommended_area_range_m2": null,
+      "preferred_aspect_ratio": 2.4,
+      "preferred_clear_dimensions_mm": {
+        "width": 1200,
+        "depth": null
+      },
+      "furniture_equipment": [
+        "none"
+      ],
+      "layout_guidance": [
+        "Corridor area is derived from route length and clear width; do not assign a room-like area without route geometry.",
+        "Keep door swings, turning spaces, dead ends and access routes coordinated with the applicable rulebook."
+      ],
+      "clearance_targets": [
+        {
+          "item": "clear_route_width",
+          "preferred_mm": 1200
+        }
+      ],
+      "relationships": {
+        "preferred": [],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": false,
+        "privacy": "low"
+      },
+      "service_requirements": [
+        "lighting",
+        "wayfinding"
+      ],
+      "quality_checks": [
+        "continuous_route",
+        "door_swing_conflicts",
+        "turning",
+        "egress_code_profile"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "hall",
+      "solver_preferred_bands": [
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 900,
+        "depth": 1300
+      },
+      "solver_exterior_window_preference": false
+    },
+    {
+      "profile_id": "office_private",
+      "label": "Private office",
+      "aliases": [
+        "office",
+        "private_office",
+        "private office",
+        "executive office"
+      ],
+      "applicable_building_uses": [
+        "office",
+        "mixed_use"
+      ],
+      "zone": "work",
+      "privacy": "medium",
+      "default_target_area_m2": 12,
+      "recommended_area_range_m2": [
+        9,
+        16
+      ],
+      "preferred_aspect_ratio": 1.35,
+      "preferred_clear_dimensions_mm": {
+        "width": 3000,
+        "depth": 3600
+      },
+      "furniture_equipment": [
+        "desk",
+        "task_chair",
+        "visitor_seating",
+        "storage"
+      ],
+      "layout_guidance": [
+        "Maintain a clear visitor approach, desk working clearance and storage access.",
+        "Coordinate visual privacy and daylight."
+      ],
+      "clearance_targets": [
+        {
+          "item": "chair_pullback",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "visitor_route",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [],
+        "separate_from": [
+          "plant_room"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "power",
+        "data",
+        "lighting",
+        "cooling"
+      ],
+      "quality_checks": [
+        "desk_and_visitor_fit",
+        "privacy",
+        "daylight_glare"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "office",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1950,
+        "depth": 2350
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "meeting_room_6p",
+      "label": "Six-person meeting room",
+      "aliases": [
+        "meeting_room",
+        "meeting room",
+        "conference room",
+        "six person meeting"
+      ],
+      "applicable_building_uses": [
+        "office",
+        "mixed_use"
+      ],
+      "zone": "work_public",
+      "privacy": "medium",
+      "default_target_area_m2": 16,
+      "recommended_area_range_m2": [
+        12,
+        22
+      ],
+      "preferred_aspect_ratio": 1.4,
+      "preferred_clear_dimensions_mm": {
+        "width": 3200,
+        "depth": 4200
+      },
+      "furniture_equipment": [
+        "meeting_table_6_person",
+        "six_chairs",
+        "display_wall",
+        "video_conference_equipment"
+      ],
+      "layout_guidance": [
+        "Size the table and chair arrangement to the actual participant count.",
+        "Keep a clear door route and ensure display wall is visible from seats."
+      ],
+      "clearance_targets": [
+        {
+          "item": "chair_pullback",
+          "preferred_mm": 900
+        },
+        {
+          "item": "presentation_clearance",
+          "preferred_mm": 1200
+        }
+      ],
+      "relationships": {
+        "preferred": [],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": true,
+        "privacy": "medium"
+      },
+      "service_requirements": [
+        "power",
+        "data",
+        "display_power",
+        "lighting",
+        "acoustic_treatment"
+      ],
+      "quality_checks": [
+        "seat_count",
+        "chair_clearance",
+        "display_visibility",
+        "acoustic_privacy"
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "office",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2100,
+        "depth": 2750
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "fitness_room",
+      "label": "Fitness and exercise room",
+      "aliases": [
+        "gym",
+        "fitness room",
+        "home gym",
+        "exercise room",
+        "workout room"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "hospitality",
+        "workplace",
+        "education"
+      ],
+      "zone": "active",
+      "privacy": "medium",
+      "default_target_area_m2": 20,
+      "recommended_area_range_m2": [
+        12,
+        40
+      ],
+      "preferred_aspect_ratio": 1.5,
+      "preferred_clear_dimensions_mm": {
+        "width": 4500,
+        "depth": 3000
+      },
+      "furniture_equipment": [
+        "equipment_layout_for_user_selected_cardio_machines",
+        "free_weight_storage_and_rack_if_programmed",
+        "stretching_or_mat_area",
+        "mirrors_if_requested",
+        "equipment_storage"
+      ],
+      "layout_guidance": [
+        "Confirm equipment types, quantities, manufacturer dimensions and operating clearances before fixing the room layout.",
+        "Provide a continuous circulation route between equipment stations and the room entrance.",
+        "Keep free-weight and impact activities away from quiet bedrooms and noise-sensitive work areas where the building layout permits.",
+        "Coordinate ventilation, cooling, electrical demand, acoustic treatment and cleaning storage with the selected equipment schedule.",
+        "Heavy equipment and impact activities require separate project-specific structural review; this space profile does not assess floor capacity."
+      ],
+      "clearance_targets": [
+        {
+          "item": "equipment_operating_clearance",
+          "preferred_mm": 900
+        },
+        {
+          "item": "primary_circulation_route",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "equipment_service_access",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "must": [],
+        "preferred": [
+          "laundry"
+        ],
+        "separate_from": [
+          "master_bedroom",
+          "bedroom_standard",
+          "child_bedroom",
+          "study"
+        ]
+      },
+      "opening_guidance": {
+        "daylight": "Provide daylight where practical without creating glare or overheating for the intended equipment and activity.",
+        "ventilation": "Coordinate outdoor air and heat removal with occupancy and equipment loads.",
+        "acoustic": "Consider impact and airborne sound transmission to adjacent quiet spaces."
+      },
+      "service_requirements": [
+        "ventilation_and_heat_removal",
+        "electrical_supply_for_selected_equipment",
+        "equipment_storage",
+        "cleaning_and_maintenance_access"
+      ],
+      "quality_checks": [
+        "Equipment dimensions and clearances are confirmed from the selected manufacturer data.",
+        "A continuous circulation route is available around the equipment layout.",
+        "Noise-sensitive adjoining spaces have been reviewed.",
+        "Ventilation and heat-removal provisions are coordinated.",
+        "Structural capacity for heavy equipment and impact activities is separately reviewed."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2950,
+        "depth": 1950
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "classroom",
+      "label": "General teaching classroom",
+      "aliases": [
+        "classroom",
+        "teaching room",
+        "general classroom"
+      ],
+      "applicable_building_uses": [
+        "education",
+        "school",
+        "training"
+      ],
+      "zone": "public_learning",
+      "privacy": "low",
+      "default_target_area_m2": 54,
+      "recommended_area_range_m2": [
+        42,
+        72
+      ],
+      "preferred_aspect_ratio": 1.5,
+      "preferred_clear_dimensions_mm": {
+        "width": 9000,
+        "depth": 6000
+      },
+      "furniture_equipment": [
+        "student_desks_and_chairs_for_confirmed_occupancy",
+        "teacher_station",
+        "teaching_wall_or_display",
+        "teaching_material_storage",
+        "accessible_student_position"
+      ],
+      "layout_guidance": [
+        "Set the number and type of student places from the approved teaching brief rather than assuming a class size.",
+        "Provide teacher sightlines to all student work positions and display surfaces.",
+        "Coordinate daylight, glare control, acoustic absorption and ventilation with the teaching mode and orientation.",
+        "Provide a legible route from the entrance to teaching positions without creating dead-end furniture traps.",
+        "Coordinate flexible furniture layouts, ICT, power and teaching-wall equipment."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_access_route_design_target",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "between_furniture_rows_design_target",
+          "preferred_mm": 900
+        },
+        {
+          "item": "teacher_display_work_zone_design_target",
+          "preferred_mm": 1200
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "store_room"
+        ],
+        "separate_from": [
+          "plant_room"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": "Prioritise balanced daylight and controllable glare at desks and display surfaces.",
+        "ventilation": "Determine outdoor-air provision from the applicable occupancy and mechanical design basis.",
+        "acoustic": "Review reverberation and sound insulation against the applicable education brief and standards."
+      },
+      "service_requirements": [
+        "mechanical_ventilation_or_verified_natural_ventilation_strategy",
+        "teaching_power_and_data",
+        "controllable_lighting",
+        "teaching_display_connectivity",
+        "acoustic_treatment"
+      ],
+      "quality_checks": [
+        "Room occupancy and teaching layout are confirmed.",
+        "Every student position has a usable view of the teaching surface.",
+        "Furniture arrangement preserves accessible circulation.",
+        "Daylight glare and thermal conditions are reviewed.",
+        "Ventilation and acoustic design are coordinated."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 5850,
+        "depth": 3900
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "teaching_laboratory",
+      "label": "Teaching laboratory",
+      "aliases": [
+        "teaching laboratory",
+        "school laboratory",
+        "science lab",
+        "laboratory classroom"
+      ],
+      "applicable_building_uses": [
+        "education",
+        "research",
+        "training"
+      ],
+      "zone": "controlled_learning",
+      "privacy": "medium",
+      "default_target_area_m2": 72,
+      "recommended_area_range_m2": [
+        50,
+        120
+      ],
+      "preferred_aspect_ratio": 1.6,
+      "preferred_clear_dimensions_mm": {
+        "width": 9600,
+        "depth": 6000
+      },
+      "furniture_equipment": [
+        "laboratory_benches_for_confirmed_experiment_type",
+        "demonstration_station",
+        "hand_wash_points_as_required_by_risk_assessment",
+        "lockable_equipment_storage",
+        "waste_and_material_storage"
+      ],
+      "layout_guidance": [
+        "Confirm the discipline, experiment types, class size and hazard assessment before fixing benches and services.",
+        "Separate clean preparation, student work, demonstration and storage functions where the brief requires them.",
+        "Coordinate service outlets, sinks, local exhaust, gas, power and emergency equipment with the selected laboratory systems.",
+        "Keep equipment maintenance access and safe movement clear of workstations.",
+        "Hazardous material stores and specialist extraction require separate risk-based design and review."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_lab_circulation_design_target",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "bench_working_clearance_design_target",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "equipment_service_access_design_target",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "store_room",
+          "plant_room"
+        ],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": "Control glare and direct solar gain at laboratory worktops.",
+        "ventilation": "Select ventilation and extraction from the laboratory risk assessment and applicable technical standards.",
+        "acoustic": "Review equipment noise and speech intelligibility."
+      },
+      "service_requirements": [
+        "discipline_specific_power_and_data",
+        "water_and_drainage_where_required",
+        "local_exhaust_or_fume_control_when_required",
+        "emergency_safety_systems_from_risk_assessment",
+        "controlled_material_storage"
+      ],
+      "quality_checks": [
+        "Laboratory discipline and risk assessment are confirmed.",
+        "Bench and equipment dimensions come from selected product data.",
+        "Service coordination is complete.",
+        "Emergency equipment and egress routes remain accessible.",
+        "No hazardous-material performance is assumed without specialist review."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 6250,
+        "depth": 3900
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "clinic_consultation_room",
+      "label": "Clinic consultation and examination room",
+      "aliases": [
+        "consultation room",
+        "exam room",
+        "clinic examination room",
+        "doctor consultation room"
+      ],
+      "applicable_building_uses": [
+        "healthcare",
+        "clinic",
+        "primary_care"
+      ],
+      "zone": "clinical",
+      "privacy": "high",
+      "default_target_area_m2": 14,
+      "recommended_area_range_m2": [
+        12,
+        20
+      ],
+      "preferred_aspect_ratio": 1.3,
+      "preferred_clear_dimensions_mm": {
+        "width": 4550,
+        "depth": 3500
+      },
+      "furniture_equipment": [
+        "examination_couch",
+        "clinician_workstation",
+        "patient_and_companion_seating",
+        "clinical_handwash_and_supply_points_as_required",
+        "secure_clinical_storage"
+      ],
+      "layout_guidance": [
+        "Confirm whether the room is consultation-only, examination, treatment or a combined use.",
+        "Arrange the couch, clinician workstation and patient seating to preserve observation and clear staff access.",
+        "Provide privacy at the entrance and during examination; review acoustic privacy and visual screening.",
+        "Coordinate cleanability, hand hygiene, clinical equipment and waste handling with infection-control requirements.",
+        "Provide accessible approach and use zones based on the selected jurisdiction and healthcare brief."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_access_route_design_target",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "equipment_access_design_target",
+          "preferred_mm": 900
+        },
+        {
+          "item": "patient_transfer_zone_project_defined",
+          "preferred_mm": 1200
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "accessible_toilet_room"
+        ],
+        "separate_from": [
+          "plant_room"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": "Provide controllable daylight without compromising examination conditions or privacy.",
+        "ventilation": "Determine ventilation and pressure requirements from the healthcare use and infection-control brief.",
+        "acoustic": "Provide confidential speech privacy based on the applicable healthcare brief."
+      },
+      "service_requirements": [
+        "clinical_power_and_data",
+        "hand_hygiene_facilities_as_required",
+        "mechanical_ventilation_basis_confirmed",
+        "clinical_waste_route",
+        "cleanable_finishes"
+      ],
+      "quality_checks": [
+        "Clinical function and room occupancy are confirmed.",
+        "Examination couch and equipment data are selected.",
+        "Patient and staff routes are workable.",
+        "Privacy and infection-control requirements are coordinated.",
+        "Accessibility is checked against the selected jurisdiction."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "office",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 2950,
+        "depth": 2300
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "inpatient_patient_room",
+      "label": "Single-patient inpatient bedroom",
+      "aliases": [
+        "patient bedroom",
+        "patient room",
+        "hospital bedroom",
+        "inpatient room"
+      ],
+      "applicable_building_uses": [
+        "healthcare",
+        "hospital",
+        "inpatient_care"
+      ],
+      "zone": "clinical",
+      "privacy": "high",
+      "default_target_area_m2": 20,
+      "recommended_area_range_m2": [
+        16,
+        30
+      ],
+      "preferred_aspect_ratio": 1.25,
+      "preferred_clear_dimensions_mm": {
+        "width": 5000,
+        "depth": 4000
+      },
+      "furniture_equipment": [
+        "single_patient_bed",
+        "clinical_bedside_equipment",
+        "staff_observation_and_work_position",
+        "visitor_chair",
+        "clinical_storage",
+        "patient_belongings_storage"
+      ],
+      "layout_guidance": [
+        "This profile assumes one patient bed; multi-bed rooms require a separate occupancy and privacy programme.",
+        "Coordinate patient, staff, visitor and bed-transfer zones around the selected bed and equipment dimensions.",
+        "Preserve staff access to both sides of the bed where required by the clinical operating model.",
+        "Coordinate ensuite or shared sanitary access, observation, nurse-call, medical services and infection-control needs.",
+        "Confirm whether the room is isolation, high-dependency, bariatric or another specialist type before design."
+      ],
+      "clearance_targets": [
+        {
+          "item": "bed_access_and_staff_work_zone_project_defined",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "primary_access_route_design_target",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "equipment_service_access_design_target",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "accessible_toilet_room"
+        ],
+        "separate_from": [
+          "plant_room"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": "Provide patient-centred daylight and controllable glare.",
+        "ventilation": "Set ventilation and pressure requirements from the clinical use and infection-control strategy.",
+        "acoustic": "Protect patient rest and confidential clinical conversations."
+      },
+      "service_requirements": [
+        "nurse_call_and_clinical_power",
+        "medical_gas_if_required_by_care_model",
+        "clinical_handwash_and_waste_strategy",
+        "mechanical_ventilation_basis_confirmed",
+        "accessible_sanitary_access"
+      ],
+      "quality_checks": [
+        "Single-patient occupancy assumption is confirmed.",
+        "Bed, equipment and staff workflow fit the space.",
+        "Clinical services and nurse-call are coordinated.",
+        "Privacy, infection control and acoustics are reviewed.",
+        "Accessibility and specialist clinical requirements are separately validated."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "bedroom",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 3250,
+        "depth": 2600
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "accessible_toilet_room",
+      "label": "Accessible toilet room",
+      "aliases": [
+        "accessible toilet",
+        "universal toilet room",
+        "accessible wc",
+        "wheelchair accessible wc"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "workplace",
+        "education",
+        "healthcare",
+        "hospitality",
+        "retail",
+        "assembly"
+      ],
+      "zone": "sanitary",
+      "privacy": "high",
+      "default_target_area_m2": null,
+      "recommended_area_range_m2": [
+        4.5,
+        8
+      ],
+      "preferred_aspect_ratio": 1,
+      "preferred_clear_dimensions_mm": {
+        "width": 3000,
+        "depth": 2500
+      },
+      "furniture_equipment": [
+        "wc_pan_and_approach_zone",
+        "basin_and_reach_zone",
+        "grab_rail_layout_for_selected_code",
+        "door_and_latch_clearance",
+        "emergency_call_if_required"
+      ],
+      "layout_guidance": [
+        "The dimensions in this draft profile are only a starting design envelope and are not a substitute for the selected accessibility standard.",
+        "Lay out the turning space, transfer side, basin approach, door swing and grab rails from the exact jurisdictional requirements and product data.",
+        "Confirm whether the room is unisex, single-user, assisted-use or part of a larger accessible changing/shower facility.",
+        "Avoid placing dispensers, bins or door hardware inside required clear manoeuvring areas.",
+        "Coordinate emergency assistance, privacy, signage, drainage and maintainability."
+      ],
+      "clearance_targets": [
+        {
+          "item": "wheelchair_turning_envelope_code_defined",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "transfer_side_clearance_code_defined",
+          "preferred_mm": 900
+        },
+        {
+          "item": "door_clear_opening_code_defined",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "reception_waiting_area"
+        ],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": "Privacy and glare control take priority; provide daylight where suitable.",
+        "ventilation": "Provide verified ventilation and odour control to the applicable code and project brief.",
+        "acoustic": "Maintain privacy while preserving alarm audibility where emergency systems are provided."
+      },
+      "service_requirements": [
+        "accessible_plumbing_fixtures",
+        "drainage_and_floor_falls",
+        "ventilation_and_odour_control",
+        "emergency_assistance_when_required",
+        "accessible_signage_and_hardware"
+      ],
+      "quality_checks": [
+        "The governing accessibility standard and edition are identified.",
+        "Turning, approach, transfer and door clearances are checked from the chosen code.",
+        "Fixture, grab-rail and accessory positions are coordinated.",
+        "Emergency assistance and signage requirements are assessed.",
+        "The completed layout is measured against clear usable spaces, not nominal room area."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "bath",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 1950,
+        "depth": 1650
+      },
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_sanitary_window",
+        "width_mm": 600,
+        "height_mm": 600,
+        "sill_height_mm": 1500,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true,
+        "privacy_strategy": "high_sill_and_obscure_glazing"
+      }
+    },
+    {
+      "profile_id": "hotel_guest_room",
+      "label": "Hotel guest bedroom",
+      "aliases": [
+        "hotel guest room",
+        "hotel bedroom",
+        "guest accommodation room"
+      ],
+      "applicable_building_uses": [
+        "hospitality",
+        "hotel",
+        "serviced_apartment"
+      ],
+      "zone": "private_accommodation",
+      "privacy": "high",
+      "default_target_area_m2": 24,
+      "recommended_area_range_m2": [
+        18,
+        35
+      ],
+      "preferred_aspect_ratio": 1.3,
+      "preferred_clear_dimensions_mm": {
+        "width": 5000,
+        "depth": 3850
+      },
+      "furniture_equipment": [
+        "bed_and_bedside_tables",
+        "wardrobe_and_luggage_storage",
+        "desk_or_dressing_surface_if_required",
+        "guest_seating_if_programmed",
+        "ensuite_or_shared_sanitary_access"
+      ],
+      "layout_guidance": [
+        "Confirm room category, bed type, guest capacity and whether an ensuite is included in the room area.",
+        "Provide a clear route from entrance to bed, wardrobe and sanitary area without furniture conflicts.",
+        "Coordinate luggage storage, housekeeping access, acoustic privacy and room-service requirements.",
+        "Use a separate accessible guest-room profile or project-specific access layout where required.",
+        "Coordinate controls, lighting scenes, sockets, data and ventilation with the operator's room standard."
+      ],
+      "clearance_targets": [
+        {
+          "item": "bedside_access_design_target",
+          "preferred_mm": 900
+        },
+        {
+          "item": "wardrobe_operating_zone_design_target",
+          "preferred_mm": 900
+        },
+        {
+          "item": "primary_guest_route_design_target",
+          "preferred_mm": 1000
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "ensuite_bathroom"
+        ],
+        "separate_from": [
+          "plant_room"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": "Provide controllable daylight and appropriate privacy.",
+        "ventilation": "Coordinate guest comfort, noise and energy strategy.",
+        "acoustic": "Review separation from corridors, lifts, plant and adjacent rooms."
+      },
+      "service_requirements": [
+        "guest_lighting_and_controls",
+        "power_and_data",
+        "ventilation_and_thermal_comfort",
+        "housekeeping_access",
+        "access_control_if_required"
+      ],
+      "quality_checks": [
+        "Guest capacity and room category are confirmed.",
+        "Bed, storage and circulation are coordinated.",
+        "Ensuite inclusion is explicit.",
+        "Acoustic and privacy review is complete.",
+        "Accessible room provision is addressed separately where required."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "bedroom",
+      "solver_preferred_bands": [
+        "private",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 3250,
+        "depth": 2500
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "reception_waiting_area",
+      "label": "Reception and waiting area",
+      "aliases": [
+        "waiting area",
+        "reception waiting",
+        "clinic waiting room",
+        "public reception"
+      ],
+      "applicable_building_uses": [
+        "healthcare",
+        "workplace",
+        "hospitality",
+        "education",
+        "public_building"
+      ],
+      "zone": "public",
+      "privacy": "low",
+      "default_target_area_m2": 24,
+      "recommended_area_range_m2": [
+        15,
+        80
+      ],
+      "preferred_aspect_ratio": 1.5,
+      "preferred_clear_dimensions_mm": {
+        "width": 6000,
+        "depth": 4000
+      },
+      "furniture_equipment": [
+        "reception_desk",
+        "waiting_seats_for_confirmed_occupancy",
+        "queue_management",
+        "wheelchair_waiting_positions",
+        "information_and_signage"
+      ],
+      "layout_guidance": [
+        "Determine area from occupancy, arrival patterns, queue length and dwell time rather than a fixed area per building.",
+        "Maintain a clear public route from entrance to reception and onward to destinations.",
+        "Separate private staff work from public queueing and waiting where possible.",
+        "Provide a range of seating and accessible positions without narrowing circulation.",
+        "Coordinate visibility, privacy, security, acoustic comfort and digital check-in systems."
+      ],
+      "clearance_targets": [
+        {
+          "item": "main_public_route_design_target",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "queue_clearance_design_target",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "accessible_waiting_position_project_defined",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "accessible_toilet_room"
+        ],
+        "separate_from": [
+          "plant_room"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": "Provide legible entrance daylight and avoid glare on screens.",
+        "ventilation": "Size ventilation for peak arrival and waiting occupancy.",
+        "acoustic": "Provide speech clarity while protecting private reception conversations."
+      },
+      "service_requirements": [
+        "reception_power_and_data",
+        "queue_or_checkin_system",
+        "public_information_signage",
+        "ventilation_and_thermal_comfort",
+        "security_and_access_control_if_required"
+      ],
+      "quality_checks": [
+        "Peak occupancy and queue behaviour are defined.",
+        "Accessible routes and waiting positions are included.",
+        "Reception desk and privacy needs are addressed.",
+        "Public and restricted staff circulation are separated.",
+        "Security, signage and acoustic conditions are reviewed."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 3900,
+        "depth": 2600
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "restaurant_dining_room",
+      "label": "Restaurant dining room",
+      "aliases": [
+        "restaurant dining area",
+        "dining hall",
+        "restaurant seating"
+      ],
+      "applicable_building_uses": [
+        "hospitality",
+        "restaurant",
+        "assembly"
+      ],
+      "zone": "public_dining",
+      "privacy": "low",
+      "default_target_area_m2": 60,
+      "recommended_area_range_m2": [
+        40,
+        120
+      ],
+      "preferred_aspect_ratio": 1.67,
+      "preferred_clear_dimensions_mm": {
+        "width": 10000,
+        "depth": 6000
+      },
+      "furniture_equipment": [
+        "tables_and_seating_for_confirmed_cover_count",
+        "host_or_wait_station_if_required",
+        "accessible_dining_positions",
+        "service_route_to_kitchen"
+      ],
+      "layout_guidance": [
+        "Confirm covers, table mix, seating style, service model and peak occupancy before fixing the plan.",
+        "Coordinate guest circulation, staff service routes, accessible seating and queue/waiting positions.",
+        "Avoid crossing hot-food routes with principal guest movement where practicable.",
+        "Review acoustic comfort, lighting scenes, daylight and visual connection to the kitchen or exterior.",
+        "Provide clear routes to sanitary facilities and exits under the governing code; this profile does not calculate egress."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_guest_route_design_target",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "table_service_route_design_target",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "local_table_access_design_target",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "commercial_kitchen",
+          "accessible_toilet_room",
+          "reception_waiting_area"
+        ],
+        "separate_from": [
+          "plant_room"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": "Balance daylight and glare with dining atmosphere.",
+        "ventilation": "Coordinate comfort ventilation with kitchen extract and odour control.",
+        "acoustic": "Review reverberation and table-to-table speech comfort."
+      },
+      "service_requirements": [
+        "lighting_and_scene_control",
+        "ventilation_and_thermal_comfort",
+        "staff_service_route",
+        "fire_alarm_and_egress_coordination",
+        "cleanable_finishes"
+      ],
+      "quality_checks": [
+        "Cover count and table schedule are confirmed.",
+        "Staff and guest routes are coordinated.",
+        "Accessible seating and routes are included.",
+        "Kitchen interfaces and food-service workflow are reviewed.",
+        "Life-safety egress is checked separately against the selected code."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "dining",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 6500,
+        "depth": 3900
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "commercial_kitchen",
+      "label": "Commercial kitchen",
+      "aliases": [
+        "commercial kitchen",
+        "restaurant kitchen",
+        "food production kitchen"
+      ],
+      "applicable_building_uses": [
+        "hospitality",
+        "restaurant",
+        "institutional_food_service"
+      ],
+      "zone": "back_of_house",
+      "privacy": "medium",
+      "default_target_area_m2": 40,
+      "recommended_area_range_m2": [
+        25,
+        100
+      ],
+      "preferred_aspect_ratio": 1.6,
+      "preferred_clear_dimensions_mm": {
+        "width": 8000,
+        "depth": 5000
+      },
+      "furniture_equipment": [
+        "cooking_line_from_equipment_schedule",
+        "preparation_benches",
+        "wash_up_and_pot_wash",
+        "cold_and_dry_storage",
+        "waste_and_cleaning_stations"
+      ],
+      "layout_guidance": [
+        "Set out the kitchen from a verified equipment schedule and food-production workflow.",
+        "Separate receiving, storage, preparation, cooking, service, washing and waste paths as required by the operation.",
+        "Coordinate hood/extract, make-up air, grease management, drainage, floor falls, fire suppression and cleanability with specialists.",
+        "Maintain equipment installation, maintenance and cleaning access.",
+        "Avoid assuming equipment dimensions or extract performance before product selection."
+      ],
+      "clearance_targets": [
+        {
+          "item": "main_kitchen_work_route_design_target",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "equipment_operating_clearance_design_target",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "maintenance_access_project_defined",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "restaurant_dining_room"
+        ],
+        "separate_from": [
+          "guest_bedroom"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": "Use controlled daylight where it does not impair food safety or temperature control.",
+        "ventilation": "Mechanical extract and make-up air require equipment-specific design.",
+        "acoustic": "Review equipment and extract fan noise to adjacent occupancies."
+      },
+      "service_requirements": [
+        "commercial_cooking_power_or_fuel",
+        "mechanical_extract_and_makeup_air",
+        "grease_and_drainage_systems",
+        "fire_suppression_where_required",
+        "wash_and_hygiene_facilities"
+      ],
+      "quality_checks": [
+        "Equipment schedule and cooking process are confirmed.",
+        "Receiving-to-waste workflow is mapped.",
+        "Extract, make-up air and grease systems are coordinated.",
+        "Fire protection and hygiene are reviewed by competent specialists.",
+        "Equipment installation and maintenance clearances are preserved."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "kitchen",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 5200,
+        "depth": 3250
+      },
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "retail_sales_floor",
+      "label": "Retail sales floor",
+      "aliases": [
+        "retail shop floor",
+        "sales floor",
+        "shop sales area",
+        "retail sales area"
+      ],
+      "applicable_building_uses": [
+        "retail",
+        "commercial",
+        "mixed_use"
+      ],
+      "zone": "public_retail",
+      "privacy": "low",
+      "default_target_area_m2": 80,
+      "recommended_area_range_m2": [
+        30,
+        250
+      ],
+      "preferred_aspect_ratio": 1.6,
+      "preferred_clear_dimensions_mm": {
+        "width": 12000,
+        "depth": 7500
+      },
+      "furniture_equipment": [
+        "display_fixture_layout_for_merchandise_plan",
+        "checkout_or_service_counter",
+        "queue_area",
+        "accessible_display_and_reach_positions",
+        "stock_access"
+      ],
+      "layout_guidance": [
+        "Confirm merchandise type, fixture dimensions, customer profile and checkout/service strategy.",
+        "Set aisle arrangement and fixture heights from the selected retail standard and accessibility requirements.",
+        "Separate customer circulation, queueing, staff replenishment and delivery paths where the operation requires.",
+        "Provide clear sightlines, intuitive wayfinding, accessible reach and safe display stability.",
+        "Coordinate lighting, glare, security, fire protection and changing seasonal display layouts."
+      ],
+      "clearance_targets": [
+        {
+          "item": "primary_customer_route_design_target",
+          "preferred_mm": 1500
+        },
+        {
+          "item": "secondary_customer_aisle_design_target",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "checkout_queue_route_design_target",
+          "preferred_mm": 1200
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "accessible_toilet_room",
+          "reception_waiting_area"
+        ],
+        "separate_from": [
+          "plant_room"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": "Control direct glare and protect merchandise from unwanted solar gain.",
+        "ventilation": "Size comfort ventilation from peak occupancy and lighting/equipment heat gains.",
+        "acoustic": "Review public address and ambient sound."
+      },
+      "service_requirements": [
+        "retail_lighting_and_controls",
+        "checkout_power_and_data",
+        "security_and_access_control",
+        "stock_replenishment_access",
+        "ventilation_and_thermal_comfort"
+      ],
+      "quality_checks": [
+        "Merchandise and fixture plan are confirmed.",
+        "Customer and replenishment routes are separated where required.",
+        "Accessible aisles, reach and service points are reviewed.",
+        "Queueing and egress conflicts are assessed.",
+        "Display stability, security and lighting are coordinated."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "other",
+      "solver_preferred_bands": [
+        "public",
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "front",
+        "middle"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 7800,
+        "depth": 4900
+      },
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "warehouse_storage_bay",
+      "label": "Warehouse storage and handling bay",
+      "aliases": [
+        "warehouse bay",
+        "storage bay",
+        "warehouse area",
+        "goods storage zone"
+      ],
+      "applicable_building_uses": [
+        "industrial",
+        "warehouse",
+        "logistics"
+      ],
+      "zone": "industrial_storage",
+      "privacy": "low",
+      "default_target_area_m2": 150,
+      "recommended_area_range_m2": [
+        60,
+        500
+      ],
+      "preferred_aspect_ratio": 1.5,
+      "preferred_clear_dimensions_mm": {
+        "width": 15000,
+        "depth": 10000
+      },
+      "furniture_equipment": [
+        "racking_system_from_supplier_layout",
+        "forklift_or_handling_equipment_envelope",
+        "goods_staging_area",
+        "loading_and_unloading_interface",
+        "fire_and_access_routes"
+      ],
+      "layout_guidance": [
+        "Confirm pallet sizes, racking configuration, storage height, handling equipment, throughput and loading strategy before fixing the bay.",
+        "Set aisle and turning geometry from the selected handling equipment data, not a generic width assumption.",
+        "Coordinate dock levellers, vehicle approaches, door clearances, staging, pedestrian segregation and emergency access.",
+        "Fire strategy, storage commodity classification, sprinkler obstructions and compartmentation require separate specialist review.",
+        "Heavy rack loads and concentrated equipment loads require structural review; this profile does not assess slab capacity."
+      ],
+      "clearance_targets": [
+        {
+          "item": "forklift_aisle_from_selected_equipment",
+          "preferred_mm": 3500
+        },
+        {
+          "item": "pedestrian_route_project_defined",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "racking_service_clearance_supplier_defined",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [
+          "plant_room"
+        ],
+        "separate_from": [],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": "Provide controlled daylight without glare or overheating in handling areas.",
+        "ventilation": "Coordinate indoor air quality, smoke control and thermal conditions with the warehouse use.",
+        "acoustic": "Review noise at offices and public boundaries."
+      },
+      "service_requirements": [
+        "handling_equipment_power_or_charging",
+        "fire_protection_strategy",
+        "loading_dock_and_vehicle_access",
+        "goods_tracking_and_data",
+        "ventilation_and_smoke_strategy"
+      ],
+      "quality_checks": [
+        "Storage commodity and racking system are confirmed.",
+        "Handling equipment turning and aisle envelopes are verified.",
+        "Pedestrian and vehicle routes are separated.",
+        "Fire and smoke strategy is separately assessed.",
+        "Structural loads from racking and equipment are referred to structural design."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "storage",
+      "solver_preferred_bands": [
+        "center"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 9750,
+        "depth": 6500
+      },
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    },
+    {
+      "profile_id": "plant_room",
+      "label": "Building plant and services room",
+      "aliases": [
+        "plant room",
+        "mechanical plant room",
+        "services plant room",
+        "equipment room"
+      ],
+      "applicable_building_uses": [
+        "residential",
+        "workplace",
+        "education",
+        "healthcare",
+        "hospitality",
+        "industrial",
+        "mixed_use"
+      ],
+      "zone": "building_services",
+      "privacy": "high",
+      "default_target_area_m2": null,
+      "recommended_area_range_m2": [
+        8,
+        60
+      ],
+      "preferred_aspect_ratio": 1.4,
+      "preferred_clear_dimensions_mm": {
+        "width": 6000,
+        "depth": 4250
+      },
+      "furniture_equipment": [
+        "selected_mechanical_electrical_equipment",
+        "manufacturer_service_envelopes",
+        "maintenance_and_replacement_route",
+        "control_panels_and_access",
+        "drainage_and_housekeeping_provisions"
+      ],
+      "layout_guidance": [
+        "Do not size a plant room from a generic area alone; use the selected equipment schedule, distribution routes and future replacement strategy.",
+        "Provide safe access to all service faces, lifting paths and replacement openings.",
+        "Coordinate ventilation, heat rejection, acoustic isolation, drainage, floor loading and fire separation with the specialist design.",
+        "Keep electrical, mechanical and water systems separated where required by their governing standards.",
+        "Identify access restrictions, roof plant routes and maintenance operations early."
+      ],
+      "clearance_targets": [
+        {
+          "item": "manufacturer_service_clearance",
+          "preferred_mm": 1000
+        },
+        {
+          "item": "equipment_replacement_route",
+          "preferred_mm": 1200
+        },
+        {
+          "item": "maintenance_access_route",
+          "preferred_mm": 900
+        }
+      ],
+      "relationships": {
+        "preferred": [],
+        "separate_from": [
+          "bedroom_standard",
+          "master_bedroom",
+          "classroom",
+          "clinic_consultation_room"
+        ],
+        "must": []
+      },
+      "opening_guidance": {
+        "daylight": "Natural daylight is not normally a sizing driver; safe service lighting is required.",
+        "ventilation": "Ventilation and heat rejection are based on selected equipment performance.",
+        "acoustic": "Provide noise/vibration isolation appropriate to adjoining occupancies."
+      },
+      "service_requirements": [
+        "mechanical_ventilation_and_heat_rejection",
+        "power_and_controls",
+        "drainage_and_leak_management",
+        "equipment_lifting_and_replacement_access",
+        "fire_and_acoustic_separation"
+      ],
+      "quality_checks": [
+        "Equipment schedule and manufacturer dimensions are available.",
+        "Maintenance and replacement access are demonstrated.",
+        "Heat rejection, drainage and noise are coordinated.",
+        "Fire separation and equipment safety requirements are assessed.",
+        "Structural support and anchorage are passed to structural design."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "solver_class": "storage",
+      "solver_preferred_bands": [
+        "center",
+        "private"
+      ],
+      "solver_preferred_depths": [
+        "middle",
+        "rear"
+      ],
+      "solver_minimum_clear_dimensions_mm": {
+        "width": 3900,
+        "depth": 2750
+      },
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
+    }
+  ],
+  "relationship_roles": {
+    "served_bedroom": {
+      "relationship_type": "serves",
+      "source_reference_property": "ensuite_for_room_id",
+      "allowed_target_profile_ids": [
+        "master_bedroom",
+        "bedroom_standard",
+        "guest_bedroom",
+        "child_bedroom"
+      ],
+      "description": "An ensuite is explicitly associated with one identified bedroom. The referenced space must have a bedroom profile; room existence alone is insufficient."
+    }
+  },
+  "reserve_profiles": [
+    {
+      "profile_id": "vertical_circulation_core",
+      "label": "Vertical circulation core reserve",
+      "aliases": [
+        "stairs_and_lift"
+      ],
+      "reserve_kind": "spatial_zone",
+      "space_type": "stair",
+      "preferred_aspect_ratio": 1.45,
+      "description": "A conceptual spatial allowance for a coordinated stair/lift core. It is not a substitute for separately modelled stair and lift objects, shafts, landings, clearances or code checks."
+    },
+    {
+      "profile_id": "circulation_zone",
+      "label": "Circulation zone reserve",
+      "aliases": [
+        "circulation"
+      ],
+      "reserve_kind": "spatial_zone",
+      "space_type": "corridor",
+      "preferred_aspect_ratio": 2.4,
+      "description": "A conceptual circulation space allowance that must be replaced by actual corridor, lobby or hall geometry before architectural approval."
+    },
+    {
+      "profile_id": "service_and_shaft_zone",
+      "label": "Service and shaft zone reserve",
+      "aliases": [
+        "services_and_shafts"
+      ],
+      "reserve_kind": "spatial_zone",
+      "space_type": "service",
+      "preferred_aspect_ratio": 1.2,
+      "description": "A conceptual combined service/shaft zone. Individual shafts, equipment rooms and access clearances require separate objects and coordination."
+    }
+  ],
+  "distributed_reserve_categories": [
+    {
+      "category_id": "wall_partition_allowance",
+      "label": "Wall and partition allowance",
+      "aliases": [
+        "walls",
+        "walls_and_partitions"
+      ]
+    },
+    {
+      "category_id": "structural_coordination_allowance",
+      "label": "Structural coordination allowance",
+      "aliases": [
+        "structure"
+      ]
+    },
+    {
+      "category_id": "wall_and_structure_allowance",
+      "label": "Combined wall and structure allowance",
+      "aliases": [
+        "walls_and_structure"
+      ]
+    }
+  ],
+  "solver_layout_zones": {
+    "schema_version": "nextai.architectural-solver-layout-zones.v1",
+    "intent": "Non-statutory search preferences only. These proportions organise candidates for review and are not room, corridor, fire, accessibility or code dimensions.",
+    "x_bands": [
+      {
+        "id": "private",
+        "ratio": 0.34
+      },
+      {
+        "id": "center",
+        "ratio": 0.32
+      },
+      {
+        "id": "public",
+        "ratio": 0.34
+      }
+    ],
+    "y_depths": [
+      {
+        "id": "front",
+        "ratio": 0.3333333333333333
+      },
+      {
+        "id": "middle",
+        "ratio": 0.3333333333333333
+      },
+      {
+        "id": "rear",
+        "ratio": 0.3333333333333333
+      }
+    ]
+  },
+  "solver_access_policy": {
+    "schema_version": "nextai.architectural-solver-access-policy.v1",
+    "default_minimum_shared_wall_mm": 900,
+    "default_ensuite_door_width_mm": 900,
+    "value_status": "legacy_draft_design_proposal_unreviewed",
+    "statutory": false,
+    "requires_project_confirmation": true,
+    "provenance_note": "These two values are migrated from the previous Next3D internal solver defaults. They have not been independently reviewed, are not statutory minima or universal code requirements, and may be overridden by explicit project/user dimensions. The internal, exterior-entry and window widths are migrated from the former PlanScript fallback values. They remain unreviewed draft drawing presets, not verified clear-opening dimensions, products or statutory requirements.",
+    "default_internal_door_width_mm": 900,
+    "default_exterior_entry_door_width_mm": 1000,
+    "default_window_opening_width_mm": 1500
+  },
+  "solver_window_placement_policy": {
+    "schema_version": "nextai.architectural-solver-window-placement-policy.v1",
+    "default_corner_clearance_mm": 300,
+    "default_window_to_opening_clearance_mm": 300,
+    "value_status": "legacy_draft_design_proposal_unreviewed",
+    "statutory": false,
+    "requires_project_confirmation": true,
+    "provenance_note": "These placement clearances are migrated from the previous Next3D internal solver defaults. They have not been independently reviewed, are not statutory minima or universal code requirements, and may be overridden by explicit project/user dimensions."
+  }
+}

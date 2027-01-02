@@ -1,0 +1,220 @@
+{
+  "schema_version": "nextai.architectural-design-review.v1",
+  "project_id": "ci-deliberate-blocking-failure",
+  "design_stage": "concept",
+  "model_hash": null,
+  "assessments": [
+    {
+      "check_id": "design_intent_fidelity",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "functional_programme_completeness",
+      "status": "FAIL",
+      "evidence_references": [
+        "test-evidence://functional_programme_completeness"
+      ],
+      "finding": "Required programme item is missing in this deliberate negative test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "room_adjacency_logic",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "public_private_service_zoning",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "circulation_and_wayfinding",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "inclusive_accessibility",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "egress_and_fire_strategy",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "daylight_and_sunlight",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "natural_ventilation_and_air",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "thermal_comfort_and_climate",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "rain_flood_and_water",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "acoustic_and_noise_zoning",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "visual_privacy_and_views",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "geometry_and_spatial_integrity",
+      "status": "PASS",
+      "evidence_references": [
+        "test-evidence://geometry_and_spatial_integrity"
+      ],
+      "finding": "Geometry validator returned a passing result for this test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "area_and_capacity_budget",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "furniture_equipment_and_clearance",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "vertical_circulation_and_level_change",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "structure_interface_readiness",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "building_services_coordination",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "material_and_craft_integrity",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "maintenance_and_lifecycle",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "site_context_and_public_realm",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "adaptability_and_resilience",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "lighting_and_visual_comfort",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "security_and_safeguarding",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    },
+    {
+      "check_id": "construction_and_phasing",
+      "status": "UNKNOWN",
+      "evidence_references": [],
+      "finding": "The required evidence or project decision is not available in this deliberately incomplete test fixture.",
+      "reviewer": "nextai-ci-contract-test",
+      "reviewed_at": null
+    }
+  ]
+}

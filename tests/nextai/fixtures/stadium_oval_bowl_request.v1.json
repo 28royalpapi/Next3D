@@ -1,0 +1,68 @@
+{
+  "schema_version": "nextai.stadium-oval-bowl-request.v1",
+  "units": "mm",
+  "project_id": "oval-stadium-smoke",
+  "building_id": "oval-bowl-stadium",
+  "level_id": "spectator-bowl",
+  "venue_name": "Oval Bowl Stadium Concept",
+  "sport_id": "association_football",
+  "target_spectator_capacity": 20000,
+  "site": {
+    "boundary_mm": [
+      [
+        -130000,
+        -110000
+      ],
+      [
+        130000,
+        -110000
+      ],
+      [
+        130000,
+        110000
+      ],
+      [
+        -130000,
+        110000
+      ]
+    ]
+  },
+  "field_of_play": {
+    "length_mm": 100000,
+    "width_mm": 65000,
+    "centre_mm": [
+      0,
+      0
+    ],
+    "orientation_degrees": 0
+  },
+  "bowl_orientation_degrees": 0,
+  "inner_semimajor_axis_mm": 75000,
+  "inner_semiminor_axis_mm": 52000,
+  "concourse_depth_mm": 8000,
+  "curve_tolerance_mm": 100,
+  "tiers": [
+    {
+      "tier_id": "lower",
+      "row_count": 18,
+      "front_offset_mm": 3000,
+      "row_depth_mm": 850,
+      "riser_height_mm": 350,
+      "seat_pitch_mm": 500,
+      "base_elevation_mm": 0,
+      "aisle_count": 8,
+      "aisle_width_mm": 1800
+    },
+    {
+      "tier_id": "upper",
+      "row_count": 12,
+      "front_offset_mm": 20300,
+      "row_depth_mm": 900,
+      "riser_height_mm": 400,
+      "seat_pitch_mm": 500,
+      "base_elevation_mm": 8500,
+      "aisle_count": 10,
+      "aisle_width_mm": 1800
+    }
+  ]
+}

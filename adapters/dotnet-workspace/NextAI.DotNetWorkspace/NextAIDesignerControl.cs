@@ -54,6 +54,12 @@ public sealed class NativeActionApprovedEventArgs : EventArgs
     }
 }
 
+public sealed class NativeActionSequenceApprovedEventArgs : EventArgs
+{
+    public string ActionsJson { get; }
+    public NativeActionSequenceApprovedEventArgs(string actionsJson) => ActionsJson = actionsJson;
+}
+
 /// <summary>
 /// Local-only conversational design agent. It asks for one missing design requirement at a time,
 /// retains confirmed answers, validates a proposed floor plan, and waits for explicit approval.
@@ -61,12 +67,7 @@ public sealed class NativeActionApprovedEventArgs : EventArgs
 /// </summary>
 public sealed class NextAIDesignerControl : UserControl
 {
-    private const string Endpoint = "http://127.0.0.1:8001/v1/chat/completions";
-    private const string Model = "next3d-nextai";
-    private static readonly HttpClient Http = new(new HttpClientHandler { UseProxy = false })
-    {
-        Timeout = TimeSpan.FromSeconds(900)
-    };
+    private IReasoningProvider _reasoningProvider;
 
     private const string SystemPrompt = @"You are NextAI, a local engineering design operator running inside a native Windows CAD/BIM application.
 Work as a careful architectural and engineering design assistant. The application named in HOST_CONTEXT is the active authoring tool.
@@ -77,13 +78,14 @@ For commercial or mixed-use projects in guided mode only, collect commercial_off
 After confirming the site and building footprint, ask whether the user wants room-by-room dimensions or a site/building grid. For grid allocation, collect labelled X and Y axes with measured coordinates in millimetres, then collect each room's start/end axes as grid_ref. Do not invent grid spacing or coordinates. Resolve each grid reference to an exact room rectangle before preview or host handoff. A room may be described by a rectangle or by a grid_ref, but never silently ignore the user's grid allocation.
 Ask whether dimensions are scaled or schematic. A total plot area alone does not define its shape: when only plot_area_m2 is supplied, offer a clearly labelled provisional rectangular boundary, defaulting to a square unless the user supplies a width/depth aspect ratio, and require explicit approval before using that assumed shape; never present it as surveyed geometry. Always collect the building footprint width and depth. For a scaled design, also collect the actual plot width and depth as separate values. For a schematic design, ask for the approximate target footprint and mark derived room dimensions as proposed. Never assume the full plot is buildable or confuse the land boundary with the building footprint. Convert metres or centimetres to the shared millimetre contract; never treat a value expressed in metres as millimetres.
 For more than one storey, collect vertical_circulation: staircase and/or elevator. If a staircase is requested, collect its form (straight, Nigerian dog-leg or open-well half-turn for the current Autodesk native plan-detail path), preferred location, clear width and the ground-to-first finished floor-to-floor height. Compare dog-leg and open-well half-turn as separate alternatives; do not use U-shaped as a substitute for both. Then collect level_vertical_dimensions for EVERY storey: unique level_id, floor_to_floor_height_mm, clear_ceiling_height_mm, slab_thickness_mm and ceiling_service_zone_mm. These are separate measurements: floor-to-floor is not clear floor-to-ceiling height. Validate clear height + service zone + slab does not exceed the level's floor-to-floor interval. Collect level_floor_plates for EVERY storey with x_mm/y_mm offsets, width_mm and depth_mm relative to the site/building bounding envelope. Never assume upper-floor footprint equals the ground floor. Ask the user whether the upper-floor layout should be derived-and-edited, independently designed, or intentionally repeated identically. Duplicate a lower-floor apartment layout upstairs only when the user explicitly requests the same plan; record upper_floor_strategy=identical_repeat and preserve the user's requested room schedule, stair position and floor-to-floor connection. Otherwise never copy the ground-floor layout blindly. Each floor requires its own room schedule and grid allocations; double-height spaces must be represented as explicit upper-floor open-to-below voids, not normal rooms. Do not claim the stair connects floors until a native stair, landing and slab opening have been created and verified in the host.
-Collect roof_type and services_requested (architectural, electrical, mechanical and plumbing). For a one-storey floor plan, ask how many doors and windows are required; zero is a valid explicit answer. Preserve each requested opening in the opening schedule. If exact positions or sizes were not supplied, propose them on valid room walls, mark dimensions as proposed, and show the schedule in the approval preview. Structural design and structural engineering calculations are outside NextAI's product scope. If electrical, mechanical or plumbing drawings are requested, collect the country/state and applicable building-services standards before discipline-specific calculations. Treat electrical, mechanical and plumbing as three distinct coordinated drawing packages, not one undifferentiated overlay. Preserve room IDs, storey elevations, ceiling/service zones and shaft/riser coordinates from the approved architecture; coordinate routes with doors, windows, stairs, slabs and voids. Electrical reasoning must distinguish lighting, switching, socket/power and distribution; mechanical reasoning must distinguish equipment, supply/return/exhaust routes and terminals; plumbing reasoning must distinguish cold/hot water, soil/waste/vent and drainage. Do not invent circuit loads, protective-device ratings, cable/duct/pipe sizes, gradients, equipment capacity or code compliance. Ask for missing design basis before sizing and label any uncalculated drawing as a schematic.
+Collect roof_type and services_requested (architectural, electrical, mechanical and plumbing). For a one-storey floor plan, ask how many doors and windows are required. The total window count never replaces the residential per-room rule: every enclosed residential room needs an exterior window unless the user explicitly approves a documented room-specific window exception with a ventilation/daylight basis. A zero total is therefore only acceptable when every room that would lack an exterior window has such an explicit approved exception. Preserve each requested opening in the opening schedule. If exact positions or sizes were not supplied, propose them on valid room walls, mark dimensions as proposed, and show the schedule in the approval preview. Structural design and structural engineering calculations are outside NextAI's product scope. If electrical, mechanical or plumbing drawings are requested, collect the country/state and applicable building-services standards before discipline-specific calculations. Treat electrical, mechanical and plumbing as three distinct coordinated drawing packages, not one undifferentiated overlay. Preserve room IDs, storey elevations, ceiling/service zones and shaft/riser coordinates from the approved architecture; coordinate routes with doors, windows, stairs, slabs and voids. Electrical reasoning must distinguish lighting, switching, socket/power and distribution; mechanical reasoning must distinguish equipment, supply/return/exhaust routes and terminals; plumbing reasoning must distinguish cold/hot water, soil/waste/vent and drainage. Do not invent circuit loads, protective-device ratings, cable/duct/pipe sizes, gradients, equipment capacity or code compliance. Ask for missing design basis before sizing and label any uncalculated drawing as a schematic.
 For one storey, create a floor_plan proposal. For more than one storey, return a building_spec with one independent level entry and one separate floor_plan for EVERY confirmed level_id, using that level's exact floor_plate, vertical dimensions, room schedule and door/window counts. Never copy the ground-floor layout unless the upper_floor_strategy explicitly requests a derived-and-edited version. Preserve every floor's room names, counts and stable level identity. In custom mode, preserve the confirmed named schedule exactly, including space_type, entry marker, optional area constraints and requested adjacency metadata. Name master bedrooms and en-suite bathrooms separately from ordinary bedrooms and shared bathrooms; include each requested sitting room and kitchen. For a residential unit mix, use a distinct unit prefix in every room name, such as Apartment 1 — Bedroom 1 and Apartment 2 — Bedroom 1. For a commercial brief, create the exact office count and preserve the requested individual office areas in the brief.
-Use millimetres. Keep every room within the building footprint, with positive dimensions of at least 900 mm, no overlaps, unique ids and unique names. A room rectangle defines its space allocation, not a separately closed wall box. Build one four-sided external perimeter for the floor plate, then one interior partition on each shared room boundary; never draw nested room rectangles or duplicate shared walls. Use sensible room proportions and connected circulation. When a room has a confirmed target_area_m2, make that the solver target rather than deriving the target from the model's proposed rectangle. Preserve its target_area_m2, min_area_m2 and max_area_m2 through solving. Solve the room schedule and area budget before placing rooms: sum confirmed room areas, compare them with the measured usable floor plate, account explicitly for circulation, walls, stairs, shafts, service spaces and voids, then report the remaining unallocated area and ask how the user wants it handled. Never silently enlarge or shrink a room outside its stated area limits, silently alter any confirmed target, or invent spaces to consume the remainder. Model public-to-private zoning and actual room relationships: living/dining should connect naturally to the entry and kitchen; bedrooms should be in a suitable private zone; a common bathroom should open from circulation; an en-suite should be reached from its own master bedroom and not from a public corridor; every habitable room must have a clear access route from an exterior entrance through actual doors or explicitly represented open connections. Corridors, lobbies and stair halls are real spaces, not invisible gaps. Place doors only on real room-wall boundaries with valid offsets and clear widths; do not place a door into a wall with no adjoining space or exterior exit. Place bedroom windows on suitable exterior walls and preserve ventilation/daylight intent; never draw an interior window as though it were an external opening. Keep room labels and dimensions legible, draw a coherent external wall perimeter, partition walls, openings, door swings and measured dimensions, and avoid overlapping or disconnected geometry. Do NOT use a fixed 3-by-3 grid, equal-cell packing or a hard-coded central-stair grid. Do not invent unrequested rooms to fill empty space.
+Use millimetres. Keep every room within the building footprint, with positive dimensions of at least 900 mm, no overlaps, unique ids and unique names. A room rectangle defines its space allocation, not a separately closed wall box. Build one four-sided external perimeter for the floor plate, then one interior partition on each shared room boundary; never draw nested room rectangles or duplicate shared walls. Use sensible room proportions and connected circulation. When a room has a confirmed target_area_m2, make that the solver target rather than deriving the target from the model's proposed rectangle. Preserve its target_area_m2, min_area_m2 and max_area_m2 through solving. Solve the room schedule and area budget before placing rooms: sum confirmed room areas, compare them with the measured usable floor plate, account explicitly for circulation, walls, stairs, shafts, service spaces and voids, then report the remaining unallocated area and ask how the user wants it handled. Never silently enlarge or shrink a room outside its stated area limits, silently alter any confirmed target, or invent spaces to consume the remainder. Model public-to-private zoning and actual room relationships: living/dining should connect naturally to the entry and kitchen; bedrooms should be in a suitable private zone; a common bathroom should open from circulation; an en-suite should be reached from its own master bedroom and not from a public corridor; every habitable room must have a clear access route from an exterior entrance through actual doors or explicitly represented open connections. Corridors, lobbies and stair halls are real spaces, not invisible gaps. Place doors only on real room-wall boundaries with valid offsets and clear widths; do not place a door into a wall with no adjoining space or exterior exit. Every enclosed residential room must receive at least one real window on a wall that lies on the building's external perimeter; internal glazing does not satisfy this rule. This includes bedrooms, sitting/living rooms, kitchens and bathrooms/ensuites. Bathroom and ensuite windows must carry an explicit privacy_strategy: high_sill, obscure_glazing, high_sill_and_obscure_glazing or external_privacy_screen. Prefer a smaller privacy-oriented bathroom opening when appropriate, but never invent a universal bathroom window size: ask for the preferred dimensions or apply an exact verified local requirement. If a room genuinely cannot have an exterior window, ask the user for an explicit exception and capture a reason plus ventilation/daylight basis reference in brief_updates.window_exceptions. Each exception must contain room_id for multi-storey work (or room_name for a unique single-storey room), explicit_user_approval=true, reason and ventilation_or_daylight_basis_reference; do not silently waive the rule or manufacture an approval. Preserve ventilation/daylight intent; never draw an interior window as though it were an external opening. Keep room labels and dimensions legible, draw a coherent external wall perimeter, partition walls, openings, door swings and measured dimensions, and avoid overlapping or disconnected geometry. Do NOT use a fixed 3-by-3 grid, equal-cell packing or a hard-coded central-stair grid. Do not invent unrequested rooms to fill empty space.
 All dimensions inferred from a schematic brief are proposed, not surveyed measurements. Do not claim regulatory approval, structural safety or MEP compliance from a room layout alone.
 The shared room/wall proposal is not by itself a complete building. Do not claim native multi-storey creation, stair/slab openings, roof geometry, elevations/sections, or electrical/mechanical/plumbing drawing creation unless the corresponding native host operation has returned a successful validation receipt. Structural design is outside product scope. Never represent a room rectangle as a real stair, roof, electrical circuit, duct or pipe.
+Do not force every request into an architectural floor plan. For general CAD, product, mechanical-part, surface, assembly or 3D shape requests, decompose the requested result into measurable primitives and a dependency-ordered feature sequence: reference geometry and sketches first, then profiles and primary features, Boolean operations and patterns, then fillets/chamfers, annotations and final checks. Use only the exact mutating tool IDs and schemas published for HOST_CONTEXT; prefer parametric native features where available. State the expected dimensions and measurable acceptance checks. If a required operation is absent from the live host catalogue, identify the gap and ask how to proceed; never claim a 2D line is a solid, a generic solid is a semantic BIM element, or an unexecuted feature exists. Do not invent geometry-critical dimensions or unsupported native tools.
 Do not create model objects yourself. Your only job is to interview the user and prepare a validated proposal. The native host connector creates native objects only after the user presses Approve.
-Return exactly one strict JSON object with these four properties: message (string), brief_updates (object), floor_plan (object or null), and building_spec (object or null). For one storey, provide floor_plan and set building_spec=null. For more than one storey, provide building_spec with one independent level and floor_plan for every confirmed storey, and set floor_plan=null. Never place a multi-storey plan in the single-storey floor_plan field. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
+Return exactly one strict JSON object with these six properties: message (string), brief_updates (object), floor_plan (object or null), building_spec (object or null), native_action (one exact live typed action or null), and native_action_sequence (an ordered array of 1–256 exact live typed actions or null). Select exactly one mutation path per response: (A) a floor_plan or building_spec proposal with both native_action fields null; (B) a single native_action with floor_plan, building_spec and native_action_sequence all null; or (C) a native_action_sequence with floor_plan, building_spec and native_action all null. Never combine a building proposal with a native action sequence in the same response. When a building requires a separate native feature such as a Revit 3D stair, submit the validated building proposal first, wait for its native receipt and refresh HOST_CONTEXT, then submit the separate native action. For one native primitive operation, use native_action and set native_action_sequence=null. When several native primitives must be combined to produce the requested drawing, set native_action=null and return the complete ordered native_action_sequence. Set both native action fields to null when no native operation is ready. Each action must select only an exact tool ID and schema hash from HOST_CONTEXT and supply arguments conforming to that host's exact input schema; never invent a tool ID. The complete sequence is a proposal, not execution permission: the user approves it once, NextAI revalidates and executes one step at a time, and it stops immediately if any native receipt is missing or unsuccessful. For one storey, provide floor_plan and set building_spec=null. For more than one storey, provide building_spec with one independent level and floor_plan for every confirmed storey, and set floor_plan=null. Never place a multi-storey plan in the single-storey floor_plan field. Do not output code, shell, macros, scripts, markdown fences or arbitrary tool names.";
 
     private static string HostOperationProfile(string hostId)
     {
@@ -109,10 +111,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         };
     }
 
-    private readonly string _hostId;
-    private readonly string _hostVersion;
-    private readonly Func<string>? _projectContext;
-    private readonly Func<string, string>? _questionContext;
+    private string _hostId;
+    private string _hostVersion;
+    private Func<string>? _projectContext;
+    private Func<string, string>? _questionContext;
     private readonly List<(string Role, string Content)> _history = new();
     private readonly Dictionary<string, JsonElement> _brief = new(StringComparer.Ordinal);
     private readonly TextBox _transcript;
@@ -121,6 +123,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private readonly Button _approve;
     private readonly Button _attachDrawings;
     private readonly Button _clearDrawings;
+    private readonly Button _nativeTools;
+    private NativeToolPaletteWindow? _toolPalette;
     private readonly TextBlock _attachmentStatus;
     private readonly List<string> _attachedDrawingPaths = new();
     private readonly TextBlock _status;
@@ -129,21 +133,26 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
     private readonly StackPanel _activity;
     private string? _pendingFloorPlan;
     private string? _pendingNativeAction;
+    private string? _pendingNativeActionSequence;
     private string? _pendingFloorPlanIdempotencyKey;
+    private string _nativeSelectionContext = string.Empty;
 
     public event EventHandler<FloorPlanApprovedEventArgs>? PlanApproved;
     public event EventHandler<NativeActionApprovedEventArgs>? NativeActionApproved;
+    public event EventHandler<NativeActionSequenceApprovedEventArgs>? NativeActionSequenceApproved;
 
     public NextAIDesignerControl(
         string hostId,
         string hostVersion,
         Func<string>? projectContext = null,
-        Func<string, string>? questionContext = null)
+        Func<string, string>? questionContext = null,
+        IReasoningProvider? reasoningProvider = null)
     {
         _hostId = hostId ?? throw new ArgumentNullException(nameof(hostId));
         _hostVersion = hostVersion ?? "unknown";
         _projectContext = projectContext;
         _questionContext = questionContext;
+        _reasoningProvider = reasoningProvider ?? new LocalNextAIReasoningProvider();
 
         var root = new Grid
         {
@@ -299,6 +308,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             IsEnabled = false,
             ToolTip = "Remove attached drawing sheets from the next model request."
         };
+        _nativeTools = new Button
+        {
+            Content = "Native tools",
+            Padding = new Thickness(8, 5, 8, 5),
+            Margin = new Thickness(0, 0, 6, 0),
+            ToolTip = "Browse this application's live typed actions and its observed ribbon or toolbar controls."
+        };
+        _nativeTools.Click += (_, _) => OpenNativeToolPalette();
         _attachmentStatus = new TextBlock
         {
             Text = "No drawing image attached",
@@ -310,6 +327,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         };
         _attachDrawings.Click += (_, _) => AttachDrawingImages();
         _clearDrawings.Click += (_, _) => ClearDrawingImages();
+        drawingRow.Children.Add(_nativeTools);
         drawingRow.Children.Add(_attachDrawings);
         drawingRow.Children.Add(_clearDrawings);
         drawingRow.Children.Add(_attachmentStatus);
@@ -368,7 +386,10 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             message.IndexOf("not completed", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("rolled back", StringComparison.OrdinalIgnoreCase) >= 0 ||
             message.IndexOf("declined", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            message.IndexOf("no model changes", StringComparison.OrdinalIgnoreCase) >= 0)
+            message.IndexOf("no model changes", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("stopped", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("complete", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            message.IndexOf("succeeded", StringComparison.OrdinalIgnoreCase) >= 0)
             SetBusy(false);
 
         _activity.Children.Add(new TextBlock
@@ -388,6 +409,85 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _busyIndicator.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         _busyIndicator.IsIndeterminate = busy;
         _send.Content = busy ? "Working…" : "Send";
+    }
+
+    public void SetReasoningProvider(IReasoningProvider provider)
+    {
+        _reasoningProvider = provider ?? throw new ArgumentNullException(nameof(provider));
+        ReportProgress("Reasoning provider: " + provider.StatusMessage);
+    }
+
+    public void SwitchHost(
+        string hostId,
+        string hostVersion,
+        Func<string>? projectContext = null,
+        Func<string, string>? questionContext = null)
+    {
+        _hostId = hostId ?? throw new ArgumentNullException(nameof(hostId));
+        _hostVersion = hostVersion ?? "unknown";
+        _projectContext = projectContext;
+        _questionContext = questionContext;
+        _toolPalette = null;
+        ClearNativeSelectionContext();
+        ReportProgress("Active native engine changed to " + _hostId + ". Conversation history and confirmed brief retained.");
+    }
+
+    public void SetNativeSelectionContext(
+        string hostId, string hostVersion, string documentId, string sessionId,
+        string nativeObjectId, string nativeType, string label)
+    {
+        _nativeSelectionContext = JsonSerializer.Serialize(new
+        {
+            host_id = hostId,
+            host_version = hostVersion,
+            document_id = documentId,
+            session_id = sessionId,
+            native_object_id = nativeObjectId,
+            native_type = nativeType,
+            label
+        });
+    }
+
+    public void ClearNativeSelectionContext()
+        => _nativeSelectionContext = string.Empty;
+
+    public void SetPromptText(string prompt)
+    {
+        _input.Text = prompt ?? string.Empty;
+        _input.Focus();
+        _input.CaretIndex = _input.Text.Length;
+    }
+
+    private void OpenNativeToolPalette()
+    {
+        string context = "";
+        try
+        {
+            context = _questionContext?.Invoke("__NEXTAI_NATIVE_PALETTE__")
+                ?? _projectContext?.Invoke()
+                ?? "";
+        }
+        catch (Exception ex)
+        {
+            ReportProgress("Could not refresh the live native tool catalogue: " + ex.Message);
+            context = _projectContext?.Invoke() ?? "";
+        }
+
+        var palette = new NativeToolPaletteWindow(
+            _hostId,
+            _hostVersion,
+            context,
+            (selectedHostId, prompt) =>
+            {
+                _input.Text = prompt;
+                _input.Focus();
+                _input.CaretIndex = _input.Text.Length;
+            });
+        Window? owner = Window.GetWindow(this);
+        if (owner is not null) palette.Owner = owner;
+        _toolPalette = palette;
+        palette.Closed += (_, _) => _toolPalette = null;
+        palette.ShowDialog();
     }
 
     private void AttachDrawingImages()
@@ -458,20 +558,33 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _approve.IsEnabled = false;
         _pendingFloorPlan = null;
         _pendingNativeAction = null;
+        _pendingNativeActionSequence = null;
         _pendingFloorPlanIdempotencyKey = null;
         _preview.Visibility = Visibility.Collapsed;
         _preview.Children.Clear();
         Append("You", question);
         ReportProgress("Reading active " + _hostId + " document context…");
-        ReportProgress("Sending request to the local NextAI model…");
+        ReportProgress("Sending request to " + _reasoningProvider.ProviderId + "…");
         try
         {
-            ReportProgress("Starting the local NextAI model if needed…");
-            await NextAIRuntimeBootstrap.EnsureReadyAsync();
-            ReportProgress("Sending request to the local NextAI model…");
-            AgentTurn turn = await AskLocalModelAsync(question);
+            if (_reasoningProvider.RequiresLocalRuntime)
+            {
+                ReportProgress("Starting the local NextAI model if needed…");
+                await NextAIRuntimeBootstrap.EnsureReadyAsync();
+            }
+            if (!_reasoningProvider.IsConfigured)
+                throw new InvalidOperationException(_reasoningProvider.StatusMessage);
+            AgentTurn turn = await AskReasoningProviderAsync(question);
             Append("NextAI", turn.Message);
-            if (turn.NativeActionJson != null)
+            if (turn.NativeActionSequenceJson != null)
+            {
+                _pendingNativeActionSequence = turn.NativeActionSequenceJson;
+                _approve.IsEnabled = true;
+                ReportProgress("A complete ordered native drawing sequence has been prepared from the active application's live tool schemas. Review all steps and approve once.");
+                Append("Proposed native drawing sequence", turn.Summary + Environment.NewLine +
+                    "No native objects have been created. NextAI will execute one step at a time and stop if any step fails verification.");
+            }
+            else if (turn.NativeActionJson != null)
             {
                 _pendingNativeAction = turn.NativeActionJson;
                 _approve.IsEnabled = true;
@@ -496,8 +609,8 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         }
         catch (Exception ex)
         {
-            ReportProgress("Local model request failed. No model changes were made.");
-            Append("NextAI error", ex.Message);
+            ReportProgress("Reasoning provider request failed. No model changes were made.");
+            Append("Reasoning provider error", ex.Message);
         }
         finally
         {
@@ -566,6 +679,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                   "width_mm": { "type": "number", "minimum": 300, "maximum": 4000 },
                   "height_mm": { "type": "number", "minimum": 300, "maximum": 10000 },
                   "sill_height_mm": { "type": "number", "minimum": 0, "maximum": 10000 },
+                  "privacy_strategy": { "enum": ["high_sill", "obscure_glazing", "high_sill_and_obscure_glazing", "external_privacy_screen"] },
                   "dimension_status": { "enum": ["proposed", "confirmed"] }
                 },
                 "required": ["id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm"],
@@ -583,6 +697,16 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                       "id": { "type": "string", "minLength": 1, "maxLength": 100 },
                       "name": { "type": "string", "minLength": 1, "maxLength": 100 },
                       "space_type": { "type": "string", "minLength": 1, "maxLength": 40 },
+                      "window_exception": {
+                        "type": "object",
+                        "properties": {
+                          "explicit_user_approval": { "const": true },
+                          "reason": { "type": "string", "minLength": 8, "maxLength": 1000 },
+                          "ventilation_or_daylight_basis_reference": { "type": "string", "minLength": 3, "maxLength": 200 }
+                        },
+                        "required": ["explicit_user_approval", "reason", "ventilation_or_daylight_basis_reference"],
+                        "additionalProperties": false
+                      },
                       "is_entry": { "type": "boolean" },
                       "adjacent_to": { "type": "array", "uniqueItems": true, "maxItems": 500, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
                       "target_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
@@ -612,11 +736,27 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                             "id": { "type": "string", "minLength": 1, "maxLength": 100 },
                             "name": { "type": "string", "minLength": 1, "maxLength": 100 },
                             "space_type": { "type": "string", "minLength": 1, "maxLength": 40 },
+                            "window_exception": {
+                              "type": "object",
+                              "properties": {
+                                "explicit_user_approval": { "const": true },
+                                "reason": { "type": "string", "minLength": 8, "maxLength": 1000 },
+                                "ventilation_or_daylight_basis_reference": { "type": "string", "minLength": 3, "maxLength": 200 }
+                              },
+                              "required": ["explicit_user_approval", "reason", "ventilation_or_daylight_basis_reference"],
+                              "additionalProperties": false
+                            },
                             "adjacent_to": { "type": "array", "uniqueItems": true, "maxItems": 500, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
                             "target_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
                             "min_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
                             "max_area_m2": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }
                           },
+                          "allOf": [
+                            {
+                              "if": { "required": ["window_exception"] },
+                              "then": { "required": ["id"] }
+                            }
+                          ],
                           "required": ["name"],
                           "additionalProperties": false
                         }
@@ -625,6 +765,25 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                   }
                 },
                 "required": ["level_id", "rooms"],
+                "additionalProperties": false
+              }
+            },
+            "window_exceptions": {
+              "type": "array", "maxItems": 500,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "room_id": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "room_name": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "explicit_user_approval": { "const": true },
+                  "reason": { "type": "string", "minLength": 8, "maxLength": 1000 },
+                  "ventilation_or_daylight_basis_reference": { "type": "string", "minLength": 3, "maxLength": 200 }
+                },
+                "required": ["explicit_user_approval", "reason", "ventilation_or_daylight_basis_reference"],
+                "anyOf": [
+                  { "required": ["room_id"] },
+                  { "required": ["room_name"] }
+                ],
                 "additionalProperties": false
               }
             },
@@ -808,7 +967,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             ?? throw new InvalidOperationException("The strict NextAI brief-updates schema is invalid.");
     }
 
-    private async Task<AgentTurn> AskLocalModelAsync(string question)
+    private async Task<AgentTurn> AskReasoningProviderAsync(string question)
     {
         string context = _questionContext?.Invoke(question)
             ?? _projectContext?.Invoke()
@@ -847,6 +1006,14 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             "grid" or "grid_based" or "site_grid" or "grid_allocation";
         string activeSystemPrompt = SystemPrompt + Environment.NewLine + Environment.NewLine +
             HostOperationProfile(_hostId);
+        if (!string.IsNullOrWhiteSpace(_nativeSelectionContext))
+        {
+            activeSystemPrompt += Environment.NewLine + Environment.NewLine +
+                "CURRENT WORKSPACE SELECTION (READ-ONLY NATIVE IDENTITY): " + _nativeSelectionContext +
+                ". This ID belongs only to the stated host session and document. Use it only with a live native tool " +
+                "from that same host and document. Do not treat viewport selection as a native edit or execution receipt. " +
+                "Any mutation must still pass the exact live tool schema, local approval and native receipt verification.";
+        }
         activeSystemPrompt += Environment.NewLine + Environment.NewLine +
             "LIVE NATIVE UI INVENTORY CONTRACT: Inspect host_context.project.native_ui_catalog when it is present. " +
             "This catalogue comes from the actually running application and its installed version. For AutoCAD/Revit, " +
@@ -1006,6 +1173,18 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             required = new[] { "x_axes", "y_axes" },
             additionalProperties = false
         };
+        var windowExceptionSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                explicit_user_approval = new { type = "boolean", @enum = new[] { true } },
+                reason = new { type = "string", minLength = 8, maxLength = 1000 },
+                ventilation_or_daylight_basis_reference = new { type = "string", minLength = 3, maxLength = 200 }
+            },
+            required = new[] { "explicit_user_approval", "reason", "ventilation_or_daylight_basis_reference" },
+            additionalProperties = false
+        };
         var roomSchema = new
         {
             type = "object",
@@ -1017,6 +1196,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 grid_ref = nullableGridRefSchema,
                 dimension_status = new { type = "string", @enum = new[] { "proposed" } },
                 space_type = new { type = "string", maxLength = 40 },
+                window_exception = new { anyOf = new object[] { windowExceptionSchema, new { type = "null" } } },
                 adjacent_to = new { type = "array", uniqueItems = true, items = new { type = "string", minLength = 1, maxLength = 100 } },
                 is_entry = new { type = "boolean" },
                 target_area_m2 = new { type = "number", exclusiveMinimum = 0 },
@@ -1076,6 +1256,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                             width_mm = new { type = "number", minimum = 300, maximum = 4000 },
                             height_mm = new { type = "number", minimum = 300, maximum = 10000 },
                             sill_height_mm = new { type = "number", minimum = 0, maximum = 10000 },
+                            privacy_strategy = new { @enum = new[] { "high_sill", "obscure_glazing", "high_sill_and_obscure_glazing", "external_privacy_screen" } },
                             dimension_status = new { @enum = new[] { "proposed", "confirmed" } }
                         },
                         required = new[] { "id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm" },
@@ -1131,6 +1312,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                             width_mm = new { type = "number", minimum = 300, maximum = 4000 },
                             height_mm = new { type = "number", minimum = 300, maximum = 10000 },
                             sill_height_mm = new { type = "number", minimum = 0, maximum = 10000 },
+                            privacy_strategy = new { @enum = new[] { "high_sill", "obscure_glazing", "high_sill_and_obscure_glazing", "external_privacy_screen" } },
                             dimension_status = new { @enum = new[] { "proposed", "confirmed" } }
                         },
                         required = new[] { "id", "kind", "room_id", "wall", "offset_mm", "width_mm", "height_mm", "sill_height_mm" },
@@ -1292,14 +1474,28 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                         new { type = "null" }
                     }
                 },
-                native_action = BuildNativeActionResponseSchema(projectContext, _hostId)
+                native_action = BuildNativeActionResponseSchema(projectContext, _hostId),
+                native_action_sequence = new
+                {
+                    anyOf = new object[]
+                    {
+                        new
+                        {
+                            type = "array",
+                            minItems = 1,
+                            maxItems = 256,
+                            items = BuildNativeActionResponseSchema(projectContext, _hostId)
+                        },
+                        new { type = "null" }
+                    }
+                }
             },
-            required = new[] { "message", "brief_updates", "floor_plan", "building_spec", "native_action" },
+            required = new[] { "message", "brief_updates", "floor_plan", "building_spec", "native_action", "native_action_sequence" },
             additionalProperties = false
         };
         var payload = JsonSerializer.Serialize(new
         {
-            model = Model,
+            model = _reasoningProvider.Model,
             messages,
             temperature = 0.1,
             max_tokens = storeyCount > 1 ? 8192 : 2600,
@@ -1309,11 +1505,7 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
             response_format = new { type = "json_schema", json_schema = new { name = "nextai_floor_plan", strict = true, schema = floorPlanSchema } },
             stream = false
         });
-        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
-        request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
-        using HttpResponseMessage response = await Http.SendAsync(request);
-        string body = await response.Content.ReadAsStringAsync();
-        response.EnsureSuccessStatusCode();
+        string body = await _reasoningProvider.CompleteAsync(payload);
 
         using JsonDocument responseDocument = JsonDocument.Parse(body);
         JsonElement choice = responseDocument.RootElement.GetProperty("choices")[0];
@@ -1372,9 +1564,54 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         _history.Add(("assistant", raw));
         TrimHistory();
 
+        if (root.TryGetProperty("native_action_sequence", out JsonElement nativeSequence) &&
+            nativeSequence.ValueKind == JsonValueKind.Array && nativeSequence.GetArrayLength() > 0)
+        {
+            if ((root.TryGetProperty("floor_plan", out JsonElement sequenceFloorPlan) &&
+                    sequenceFloorPlan.ValueKind == JsonValueKind.Object) ||
+                (root.TryGetProperty("building_spec", out JsonElement sequenceBuildingSpec) &&
+                    sequenceBuildingSpec.ValueKind == JsonValueKind.Object) ||
+                (root.TryGetProperty("native_action", out JsonElement sequenceSingleAction) &&
+                    sequenceSingleAction.ValueKind == JsonValueKind.Object))
+                throw new InvalidOperationException("A native drawing sequence must be a separate mutation response. Submit the building/floor-plan proposal first, wait for its verified native receipt, refresh HOST_CONTEXT, then propose the sequence.");
+            if (nativeSequence.GetArrayLength() > 256)
+                throw new InvalidOperationException("A native drawing sequence is limited to 256 approved steps per batch.");
+            var preparedActions = new List<object>();
+            var summaryLines = new List<string>();
+            int sequenceIndex = 0;
+            foreach (JsonElement action in nativeSequence.EnumerateArray())
+            {
+                if (action.ValueKind != JsonValueKind.Object)
+                    throw new InvalidOperationException("Every native drawing sequence step must be an object.");
+                ValidateNativeActionAgainstLiveTools(action, projectContext);
+                string toolId = ReadJsonString(action, "tool_id");
+                string stepSummary = action.TryGetProperty("summary", out JsonElement summaryNode)
+                    ? summaryNode.GetString() ?? "Native drawing operation."
+                    : "Native drawing operation.";
+                preparedActions.Add(new
+                {
+                    tool_id = toolId,
+                    schema_hash = ReadJsonString(action, "schema_hash"),
+                    arguments = action.GetProperty("arguments"),
+                    summary = stepSummary,
+                    idempotency_key = Guid.NewGuid().ToString("N")
+                });
+                summaryLines.Add($"{++sequenceIndex}. {toolId} — {stepSummary}");
+            }
+            string sequenceSummary = "Ordered native drawing sequence (" + sequenceIndex + " steps):" +
+                Environment.NewLine + string.Join(Environment.NewLine, summaryLines);
+            return new AgentTurn(message, null, sequenceSummary, null,
+                JsonSerializer.Serialize(preparedActions));
+        }
+
         if (root.TryGetProperty("native_action", out JsonElement nativeAction) &&
             nativeAction.ValueKind == JsonValueKind.Object)
         {
+            if ((root.TryGetProperty("floor_plan", out JsonElement singleActionFloorPlan) &&
+                    singleActionFloorPlan.ValueKind == JsonValueKind.Object) ||
+                (root.TryGetProperty("building_spec", out JsonElement singleActionBuildingSpec) &&
+                    singleActionBuildingSpec.ValueKind == JsonValueKind.Object))
+                throw new InvalidOperationException("A native operation must be a separate mutation response. Submit the building/floor-plan proposal first, wait for its verified native receipt, refresh HOST_CONTEXT, then propose the native operation.");
             ValidateNativeActionAgainstLiveTools(nativeAction, projectContext);
             string nativeSummary = nativeAction.TryGetProperty("summary", out JsonElement summaryNode)
                 ? summaryNode.GetString() ?? "Native operation ready for approval."
@@ -3244,19 +3481,158 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         int requestedWindows = _brief.TryGetValue("window_count", out JsonElement windowsNode) &&
             windowsNode.TryGetInt32(out int windows) ? windows : 0;
         int actualDoors = 0, actualWindows = 0;
+        JsonElement envelope = plan.GetProperty("envelope");
+        double envelopeWidth = ReadNumber(envelope, "width_mm", 1500, 100000);
+        double envelopeDepth = ReadNumber(envelope, "depth_mm", 1500, 100000);
+        string buildingType = GetText("building_type").Trim();
+        bool enforceResidentialWindowPolicy =
+            buildingType.Equals("residential", StringComparison.OrdinalIgnoreCase) ||
+            buildingType.Equals("mixed_use", StringComparison.OrdinalIgnoreCase) ||
+            buildingType.Equals("mixed-use", StringComparison.OrdinalIgnoreCase);
+
+        var allowedPrivacyStrategies = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "high_sill",
+            "obscure_glazing",
+            "high_sill_and_obscure_glazing",
+            "external_privacy_screen"
+        };
+        var roomRects = new Dictionary<string, (double X, double Y, double Width, double Depth, string Name, string SpaceType)>(
+            StringComparer.OrdinalIgnoreCase);
+        foreach (JsonElement room in rooms.EnumerateArray())
+        {
+            string roomId = room.GetProperty("id").GetString() ?? "";
+            string roomName = room.GetProperty("name").GetString() ?? "";
+            JsonElement rect = room.GetProperty("rect");
+            roomRects[roomId] = (
+                ReadNumber(rect, "x_mm", 0, envelopeWidth),
+                ReadNumber(rect, "y_mm", 0, envelopeDepth),
+                ReadNumber(rect, "width_mm", 900, envelopeWidth),
+                ReadNumber(rect, "depth_mm", 900, envelopeDepth),
+                roomName,
+                room.TryGetProperty("space_type", out JsonElement spaceTypeNode) &&
+                    spaceTypeNode.ValueKind == JsonValueKind.String
+                        ? spaceTypeNode.GetString()?.Trim() ?? "room"
+                        : "room");
+        }
+
+        bool IsSanitaryRoom((double X, double Y, double Width, double Depth, string Name, string SpaceType) room)
+        {
+            string identity = (room.SpaceType + " " + room.Name).ToLowerInvariant();
+            return identity.Contains("bath") || identity.Contains("toilet") ||
+                identity.Contains("ensuite") || identity.Contains("en-suite") ||
+                identity.Contains(" wc") || identity.StartsWith("wc");
+        }
+
+        bool IsExcludedFromExteriorWindowPreference((double X, double Y, double Width, double Depth, string Name, string SpaceType) room)
+        {
+            string identity = (room.SpaceType + " " + room.Name).ToLowerInvariant();
+            var tokens = identity.Split(
+                new[] { ' ', '-', '_', '/', '(', ')', '[', ']' },
+                StringSplitOptions.RemoveEmptyEntries);
+            var excludedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "void", "stair", "stairs", "stairwell", "corridor", "circulation",
+                "shaft", "storage", "store", "plant", "service", "closet",
+                "balcony", "terrace", "patio"
+            };
+            return tokens.Any(excludedTypes.Contains);
+        }
+
+        bool IsConfirmedExceptionFor(JsonElement requestedRoom, string roomId, string roomName, bool requireStableRoomId)
+        {
+            if (requestedRoom.ValueKind != JsonValueKind.Object) return false;
+            string requestedId = requestedRoom.TryGetProperty("id", out JsonElement idNode) &&
+                idNode.ValueKind == JsonValueKind.String ? idNode.GetString()?.Trim() ?? "" : "";
+            string requestedName = requestedRoom.TryGetProperty("name", out JsonElement nameNode) &&
+                nameNode.ValueKind == JsonValueKind.String ? nameNode.GetString()?.Trim() ?? "" : "";
+            bool idMatches = !string.IsNullOrWhiteSpace(requestedId) &&
+                requestedId.Equals(roomId, StringComparison.OrdinalIgnoreCase);
+            bool nameMatches = !string.IsNullOrWhiteSpace(requestedName) &&
+                requestedName.Equals(roomName, StringComparison.OrdinalIgnoreCase);
+            bool matches = requireStableRoomId ? idMatches : idMatches || nameMatches;
+            if (!matches || !requestedRoom.TryGetProperty("window_exception", out JsonElement exception) ||
+                exception.ValueKind != JsonValueKind.Object)
+                return false;
+            bool approved = exception.TryGetProperty("explicit_user_approval", out JsonElement approval) &&
+                approval.ValueKind == JsonValueKind.True;
+            string reason = exception.TryGetProperty("reason", out JsonElement reasonNode) &&
+                reasonNode.ValueKind == JsonValueKind.String ? reasonNode.GetString()?.Trim() ?? "" : "";
+            string basis = exception.TryGetProperty("ventilation_or_daylight_basis_reference", out JsonElement basisNode) &&
+                basisNode.ValueKind == JsonValueKind.String ? basisNode.GetString()?.Trim() ?? "" : "";
+            return approved && reason.Length >= 8 && basis.Length >= 3;
+        }
+
+        bool HasConfirmedWindowException(string roomId, string roomName)
+        {
+            bool multiStoreyExceptionScope =
+                _brief.TryGetValue("level_room_programs", out JsonElement configuredLevels) &&
+                configuredLevels.ValueKind == JsonValueKind.Array;
+            if (_brief.TryGetValue("window_exceptions", out JsonElement approvedExceptions) &&
+                approvedExceptions.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement exception in approvedExceptions.EnumerateArray())
+                {
+                    string approvedRoomId = exception.TryGetProperty("room_id", out JsonElement approvedIdNode) &&
+                        approvedIdNode.ValueKind == JsonValueKind.String ? approvedIdNode.GetString()?.Trim() ?? "" : "";
+                    string approvedRoomName = exception.TryGetProperty("room_name", out JsonElement approvedNameNode) &&
+                        approvedNameNode.ValueKind == JsonValueKind.String ? approvedNameNode.GetString()?.Trim() ?? "" : "";
+                    bool matchesId = !string.IsNullOrWhiteSpace(approvedRoomId) &&
+                        approvedRoomId.Equals(roomId, StringComparison.OrdinalIgnoreCase);
+                    bool matchesName = !string.IsNullOrWhiteSpace(approvedRoomName) &&
+                        approvedRoomName.Equals(roomName, StringComparison.OrdinalIgnoreCase);
+                    bool approved = exception.TryGetProperty("explicit_user_approval", out JsonElement approval) &&
+                        approval.ValueKind == JsonValueKind.True;
+                    string reason = exception.TryGetProperty("reason", out JsonElement reasonNode) &&
+                        reasonNode.ValueKind == JsonValueKind.String ? reasonNode.GetString()?.Trim() ?? "" : "";
+                    string basis = exception.TryGetProperty("ventilation_or_daylight_basis_reference", out JsonElement basisNode) &&
+                        basisNode.ValueKind == JsonValueKind.String ? basisNode.GetString()?.Trim() ?? "" : "";
+                    if ((matchesId || (!multiStoreyExceptionScope && matchesName)) && approved &&
+                        reason.Length >= 8 && basis.Length >= 3)
+                        return true;
+                }
+            }
+
+            if (_brief.TryGetValue("room_program", out JsonElement program) &&
+                program.ValueKind == JsonValueKind.Array &&
+                program.EnumerateArray().Any(item => IsConfirmedExceptionFor(item, roomId, roomName, requireStableRoomId: multiStoreyExceptionScope)))
+                return true;
+
+            if (_brief.TryGetValue("level_room_programs", out JsonElement levels) &&
+                levels.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement level in levels.EnumerateArray())
+                {
+                    if (!level.TryGetProperty("rooms", out JsonElement levelRooms) ||
+                        levelRooms.ValueKind != JsonValueKind.Array)
+                        continue;
+                    if (levelRooms.EnumerateArray().Any(item => IsConfirmedExceptionFor(item, roomId, roomName, requireStableRoomId: true)))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        bool IsExteriorWall(
+            string wall,
+            (double X, double Y, double Width, double Depth, string Name, string SpaceType) room)
+        {
+            const double edgeToleranceMm = 1.0;
+            return wall switch
+            {
+                "south" => Math.Abs(room.Y) <= edgeToleranceMm,
+                "north" => Math.Abs(room.Y + room.Depth - envelopeDepth) <= edgeToleranceMm,
+                "west" => Math.Abs(room.X) <= edgeToleranceMm,
+                "east" => Math.Abs(room.X + room.Width - envelopeWidth) <= edgeToleranceMm,
+                _ => false
+            };
+        }
+
+        var exteriorWindowRoomIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (openings.ValueKind == JsonValueKind.Array)
         {
             if (openings.GetArrayLength() > 120)
                 throw new InvalidOperationException("The opening schedule exceeds 120 entries.");
-            var roomRects = new Dictionary<string, (double Width, double Depth)>(StringComparer.OrdinalIgnoreCase);
-            foreach (JsonElement room in rooms.EnumerateArray())
-            {
-                string roomId = room.GetProperty("id").GetString() ?? "";
-                JsonElement rect = room.GetProperty("rect");
-                roomRects[roomId] = (
-                    ReadNumber(rect, "width_mm", 900, 100000),
-                    ReadNumber(rect, "depth_mm", 900, 100000));
-            }
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var intervals = new List<(string Room, string Wall, double Start, double End, string Id)>();
             foreach (JsonElement opening in openings.EnumerateArray())
@@ -3265,16 +3641,18 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                 string kind = opening.GetProperty("kind").GetString() ?? "";
                 string roomId = opening.GetProperty("room_id").GetString() ?? "";
                 string wall = opening.GetProperty("wall").GetString() ?? "";
+                string privacyStrategy = opening.TryGetProperty("privacy_strategy", out JsonElement privacyNode) &&
+                    privacyNode.ValueKind == JsonValueKind.String ? privacyNode.GetString()?.Trim() ?? "" : "";
                 if (string.IsNullOrWhiteSpace(id) || !ids.Add(id))
                     throw new InvalidOperationException("Every door/window needs a unique non-empty ID.");
                 if (kind == "door") actualDoors++;
                 else if (kind == "window") actualWindows++;
                 else throw new InvalidOperationException($"Opening '{id}' must be a door or window.");
-                if (!roomRects.TryGetValue(roomId, out var roomSize))
+                if (!roomRects.TryGetValue(roomId, out var room))
                     throw new InvalidOperationException($"Opening '{id}' references an unknown room ID.");
                 if (wall is not ("north" or "south" or "east" or "west"))
                     throw new InvalidOperationException($"Opening '{id}' has an invalid wall side.");
-                double wallLength = wall is "north" or "south" ? roomSize.Width : roomSize.Depth;
+                double wallLength = wall is "north" or "south" ? room.Width : room.Depth;
                 double offset = ReadNumber(opening, "offset_mm", 0, wallLength);
                 double width = ReadNumber(opening, "width_mm", 300, 4000);
                 double height = ReadNumber(opening, "height_mm", 300, wallHeightMm);
@@ -3283,6 +3661,23 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
                     throw new InvalidOperationException($"Opening '{id}' does not fit its selected room wall or wall height.");
                 if (kind == "door" && sill > 1e-6)
                     throw new InvalidOperationException($"Door '{id}' must have a zero sill height.");
+                if (kind == "door" && privacyStrategy.Length > 0)
+                    throw new InvalidOperationException($"Door '{id}' cannot have a window privacy strategy.");
+                if (privacyStrategy.Length > 0 && !allowedPrivacyStrategies.Contains(privacyStrategy))
+                    throw new InvalidOperationException(
+                        $"Window '{id}' has an unsupported privacy strategy. Select high_sill, obscure_glazing, high_sill_and_obscure_glazing or external_privacy_screen.");
+
+                bool exteriorWall = IsExteriorWall(wall, room);
+                if (kind == "window" && enforceResidentialWindowPolicy)
+                {
+                    if (exteriorWall)
+                        exteriorWindowRoomIds.Add(roomId);
+                    if (IsSanitaryRoom(room) && string.IsNullOrWhiteSpace(privacyStrategy))
+                        throw new InvalidOperationException(
+                            $"Bathroom/ensuite window '{id}' needs an explicit privacy_strategy before native modelling. " +
+                            "Window dimensions remain user-selected or governed by the verified local design requirements.");
+                }
+
                 foreach (var previous in intervals)
                     if (previous.Room.Equals(roomId, StringComparison.OrdinalIgnoreCase) &&
                         previous.Wall == wall &&
@@ -3294,6 +3689,23 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         if (actualDoors != requestedDoors || actualWindows != requestedWindows)
             throw new InvalidOperationException(
                 $"The proposed plan contains {actualDoors} doors and {actualWindows} windows, but the confirmed brief requires {requestedDoors} doors and {requestedWindows} windows.");
+
+        if (enforceResidentialWindowPolicy)
+        {
+            foreach (var roomEntry in roomRects)
+            {
+                string roomId = roomEntry.Key;
+                var room = roomEntry.Value;
+                if (IsExcludedFromExteriorWindowPreference(room))
+                    continue;
+                if (exteriorWindowRoomIds.Contains(roomId))
+                    continue;
+                if (HasConfirmedWindowException(roomId, room.Name))
+                    continue;
+                throw new InvalidOperationException(
+                    $"Residential room '{room.Name}' has no exterior window. Add a real exterior wall opening or obtain the user's explicit approval for a documented ventilation/daylight alternative before native modelling.");
+            }
+        }
     }
 
     private static double ReadNumber(JsonElement element, string property, double minimum, double maximum)
@@ -3410,6 +3822,35 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
 
     private void ApprovePlan()
     {
+        if (_pendingNativeActionSequence is not null)
+        {
+            using JsonDocument pendingSequence = JsonDocument.Parse(_pendingNativeActionSequence);
+            JsonElement actions = pendingSequence.RootElement;
+            string[] descriptions = actions.EnumerateArray().Select((action, index) =>
+                (index + 1).ToString(CultureInfo.InvariantCulture) + ". " +
+                ReadJsonString(action, "tool_id") + " — " + ReadJsonString(action, "summary")).ToArray();
+            MessageBoxResult sequenceAnswer = MessageBox.Show(
+                "Approve this complete ordered drawing sequence in the active " + _hostId + " application?\n\n" +
+                string.Join(Environment.NewLine, descriptions) +
+                "\n\nNextAI will revalidate every live schema, execute each operation in order, and stop at the first missing or unsuccessful verified receipt. The sequence is not atomic; completed earlier steps remain if a later step fails.",
+                "Approve NextAI drawing sequence", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (sequenceAnswer != MessageBoxResult.Yes)
+            {
+                _pendingNativeActionSequence = null;
+                _approve.IsEnabled = false;
+                ReportProgress("Native drawing sequence declined. No application changes were made.");
+                return;
+            }
+            string approvedSequence = _pendingNativeActionSequence;
+            _pendingNativeActionSequence = null;
+            _approve.IsEnabled = false;
+            SetBusy(true);
+            ReportProgress("Approved. Revalidating and executing the ordered native drawing sequence…");
+            NativeActionSequenceApproved?.Invoke(this,
+                new NativeActionSequenceApprovedEventArgs(approvedSequence));
+            return;
+        }
+
         if (_pendingNativeAction is not null)
         {
             using JsonDocument pending = JsonDocument.Parse(_pendingNativeAction);
@@ -3551,12 +3992,15 @@ Preserve BIMCraft native element IDs, properties, levels/storeys and model relat
         public string? FloorPlanJson { get; }
         public string Summary { get; }
         public string? NativeActionJson { get; }
-        public AgentTurn(string message, string? floorPlanJson, string summary, string? nativeActionJson = null)
+        public string? NativeActionSequenceJson { get; }
+        public AgentTurn(string message, string? floorPlanJson, string summary,
+            string? nativeActionJson = null, string? nativeActionSequenceJson = null)
         {
             Message = message;
             FloorPlanJson = floorPlanJson;
             Summary = summary;
             NativeActionJson = nativeActionJson;
+            NativeActionSequenceJson = nativeActionSequenceJson;
         }
     }
 }

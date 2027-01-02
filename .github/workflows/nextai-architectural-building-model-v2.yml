@@ -1,0 +1,50 @@
+name: NextAI architectural building model v2
+
+on:
+  push:
+    branches: [nextai-phase3-action-planning-20261228]
+    paths:
+      - "adapters/universal-host/architectural-building-model.v2.schema.json"
+      - "adapters/universal-host/architectural_building_model_v2.py"
+      - "tests/universal-host/test_architectural_building_model_v2.py"
+      - ".github/workflows/nextai-architectural-building-model-v2.yml"
+  pull_request:
+    paths:
+      - "adapters/universal-host/architectural-building-model.v2.schema.json"
+      - "adapters/universal-host/architectural_building_model_v2.py"
+      - "tests/universal-host/test_architectural_building_model_v2.py"
+      - ".github/workflows/nextai-architectural-building-model-v2.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-architectural-building-model-v2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-v2:
+    name: Polygonal/curved semantic building-model contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned JSON Schema validator
+        run: python -m pip install --disable-pip-version-check jsonschema==4.23.0
+      - name: Validate v2 schema and compile validator
+        run: |
+          python -m json.tool adapters/universal-host/architectural-building-model.v2.schema.json > /dev/null
+          python -m py_compile adapters/universal-host/architectural_building_model_v2.py
+          python - <<'PY'
+          import json
+          from jsonschema import Draft202012Validator
+          path = "adapters/universal-host/architectural-building-model.v2.schema.json"
+          schema = json.load(open(path, encoding="utf-8"))
+          Draft202012Validator.check_schema(schema)
+          print("ARCHITECTURAL_BUILDING_MODEL_V2_SCHEMA=PASS")
+          PY
+      - name: Run polygon, curve, multi-building and host-independent validation cases
+        run: python -m unittest discover -s tests/universal-host -p "test_architectural_building_model_v2.py" -v

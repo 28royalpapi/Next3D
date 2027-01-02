@@ -36,6 +36,116 @@ def _positive(value: Any, name: str) -> float:
     return number
 
 
+def build_stair_flight_profile_points(
+    *,
+    x_mm: float,
+    y_start_mm: float,
+    z_start_mm: float,
+    riser_count: int,
+    tread_count: int,
+    tread_depth_mm: float,
+    riser_height_mm: float,
+    direction: int = 1,
+) -> list[tuple[float, float, float]]:
+    """Return a closed Y/Z profile with a final rise to its landing.
+
+    A flight with N risers has N-1 treads. The final vertical rise is explicit
+    and reaches the intermediate landing or upper finished-floor elevation
+    without inventing an additional tread.
+    """
+    for name, value in (
+        ("x_mm", x_mm), ("y_start_mm", y_start_mm), ("z_start_mm", z_start_mm),
+        ("tread_depth_mm", tread_depth_mm), ("riser_height_mm", riser_height_mm),
+    ):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            raise StaircaseDesignError(f"{name} must be a finite numeric value.")
+    for name, value in (("riser_count", riser_count), ("tread_count", tread_count)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise StaircaseDesignError(f"{name} must be a positive integer.")
+    if riser_count != tread_count + 1:
+        raise StaircaseDesignError("A stair flight must have exactly one more riser than treads.")
+    if tread_depth_mm <= 0 or riser_height_mm <= 0:
+        raise StaircaseDesignError("Tread depth and riser height must be positive.")
+    if isinstance(direction, bool) or not isinstance(direction, int) or direction not in (-1, 1):
+        raise StaircaseDesignError("Stair flight direction must be the integer -1 or 1.")
+
+    points: list[tuple[float, float, float]] = [(float(x_mm), float(y_start_mm), float(z_start_mm))]
+    for index in range(1, tread_count + 1):
+        current_y = float(y_start_mm) + direction * (index - 1) * float(tread_depth_mm)
+        next_y = float(y_start_mm) + direction * index * float(tread_depth_mm)
+        next_z = float(z_start_mm) + index * float(riser_height_mm)
+        points.append((float(x_mm), current_y, next_z))
+        points.append((float(x_mm), next_y, next_z))
+
+    final_y = float(y_start_mm) + direction * tread_count * float(tread_depth_mm)
+    landing_z = float(z_start_mm) + riser_count * float(riser_height_mm)
+    points.extend([
+        (float(x_mm), final_y, landing_z),
+        (float(x_mm), final_y, float(z_start_mm)),
+        (float(x_mm), float(y_start_mm), float(z_start_mm)),
+    ])
+    return points
+
+
+def verify_stair_landing_bounds(
+    first: dict[str, float],
+    second: dict[str, float],
+    landing: dict[str, float],
+    *,
+    clear_width_mm: float,
+    landing_depth_mm: float,
+    flight_gap_mm: float,
+    intermediate_elevation_mm: float,
+    upper_elevation_mm: float,
+    tolerance_mm: float = 1.0,
+) -> bool:
+    """Verify the two parallel flight/landing interfaces using native bounds.
+
+    This checks geometric continuity only; it does not certify headroom,
+    guarding, egress, structural adequacy or jurisdictional compliance.
+    """
+    required = ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max")
+    for label, bounds in (("first flight", first), ("second flight", second), ("landing", landing)):
+        if not isinstance(bounds, dict) or any(key not in bounds for key in required):
+            raise StaircaseDesignError(f"{label} bounds are incomplete.")
+        values = [bounds[key] for key in required]
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) for value in values):
+            raise StaircaseDesignError(f"{label} bounds must be finite numeric values.")
+        if bounds["x_max"] <= bounds["x_min"] or bounds["y_max"] <= bounds["y_min"] or bounds["z_max"] < bounds["z_min"]:
+            raise StaircaseDesignError(f"{label} bounds have invalid extents.")
+    for label, value in (
+        ("clear_width_mm", clear_width_mm),
+        ("landing_depth_mm", landing_depth_mm),
+        ("flight_gap_mm", flight_gap_mm),
+        ("intermediate_elevation_mm", intermediate_elevation_mm),
+        ("upper_elevation_mm", upper_elevation_mm),
+        ("tolerance_mm", tolerance_mm),
+    ):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            raise StaircaseDesignError(f"{label} must be finite numeric.")
+    if (clear_width_mm <= 0 or landing_depth_mm <= 0 or flight_gap_mm < 0 or
+        tolerance_mm < 0 or upper_elevation_mm <= intermediate_elevation_mm):
+        raise StaircaseDesignError("Stair continuity dimensions or elevations are invalid.")
+
+    if (abs(first["z_max"] - intermediate_elevation_mm) > tolerance_mm or
+        abs(landing["z_max"] - intermediate_elevation_mm) > tolerance_mm or
+        abs(second["z_min"] - intermediate_elevation_mm) > tolerance_mm or
+        abs(second["z_max"] - upper_elevation_mm) > tolerance_mm):
+        raise StaircaseDesignError("Stair flight and landing elevations do not meet their floor datums.")
+    if (abs(first["y_max"] - landing["y_min"]) > tolerance_mm or
+        abs(second["y_max"] - landing["y_max"]) > tolerance_mm):
+        raise StaircaseDesignError("Stair flight ends do not meet both landing interfaces.")
+    if abs((landing["y_max"] - landing["y_min"]) - landing_depth_mm) > tolerance_mm:
+        raise StaircaseDesignError("Native landing depth does not match the approved stair specification.")
+    if abs((second["x_min"] - first["x_max"]) - flight_gap_mm) > tolerance_mm:
+        raise StaircaseDesignError("The inter-flight gap does not match the approved stair specification.")
+    for label, flight in (("first", first), ("second", second)):
+        overlap = min(flight["x_max"], landing["x_max"]) - max(flight["x_min"], landing["x_min"])
+        if overlap < clear_width_mm - tolerance_mm:
+            raise StaircaseDesignError(f"The {label} flight does not overlap the landing by its full clear width.")
+    return True
+
+
 def generate_staircase_options(
     floor_to_floor_height_mm: float,
     *,
@@ -84,10 +194,16 @@ def generate_staircase_options(
     actual_riser = floor_height / risers
     goings = max(1, risers - 1)
     total_run = goings * tread
-    first_flight = math.ceil(goings / 2)
-    second_flight = goings - first_flight
-    run_a = first_flight * tread
-    run_b = second_flight * tread
+
+    # Split two-flight stairs by actual risers, not by total goings.
+    # Every flight has one fewer tread than risers because its final rise
+    # meets the intermediate landing or upper finished floor.
+    first_flight_risers = math.ceil(risers / 2)
+    second_flight_risers = risers - first_flight_risers
+    first_flight_goings = first_flight_risers - 1
+    second_flight_goings = second_flight_risers - 1
+    run_a = first_flight_goings * tread
+    run_b = second_flight_goings * tread
     core_radius = max(100.0, clear_width * 0.18)
     spiral_outer_radius = core_radius + clear_width
 
@@ -103,6 +219,7 @@ def generate_staircase_options(
             "flight_count": 1,
             "landings": 0,
             "flight_riser_counts": [risers],
+            "flight_tread_counts": [goings],
             "path_centerline_mm": [[clear_width / 2, 0], [clear_width / 2, total_run]],
             "description": "Single straight run. Check permitted flight rise, intermediate landing and headroom for the project jurisdiction.",
         },
@@ -111,7 +228,8 @@ def generate_staircase_options(
             "footprint_mm": {"width_mm": clear_width + landing, "depth_mm": run_a + landing + run_b},
             "flight_count": 2,
             "landings": 1,
-            "flight_riser_counts": [first_flight, second_flight],
+            "flight_riser_counts": [first_flight_risers, second_flight_risers],
+            "flight_tread_counts": [first_flight_goings, second_flight_goings],
             "path_centerline_mm": [
                 [clear_width / 2, 0],
                 [clear_width / 2, run_a],
@@ -125,7 +243,8 @@ def generate_staircase_options(
             "footprint_mm": {"width_mm": dog_width, "depth_mm": return_depth},
             "flight_count": 2,
             "landings": 1,
-            "flight_riser_counts": [first_flight, second_flight],
+            "flight_riser_counts": [first_flight_risers, second_flight_risers],
+            "flight_tread_counts": [first_flight_goings, second_flight_goings],
             "flight_clear_width_mm": clear_width,
             "central_gap_mm": dog_gap,
             "central_gap_type": "narrow_newel_or_well_gap",
@@ -142,7 +261,8 @@ def generate_staircase_options(
             "footprint_mm": {"width_mm": half_width, "depth_mm": return_depth},
             "flight_count": 2,
             "landings": 1,
-            "flight_riser_counts": [first_flight, second_flight],
+            "flight_riser_counts": [first_flight_risers, second_flight_risers],
+            "flight_tread_counts": [first_flight_goings, second_flight_goings],
             "flight_clear_width_mm": clear_width,
             "central_gap_mm": open_well,
             "central_gap_type": "open_well",
@@ -160,6 +280,7 @@ def generate_staircase_options(
             "flight_count": 1,
             "landings": 0,
             "flight_riser_counts": [risers],
+            "flight_tread_counts": [goings],
             "path_centerline_mm": [],
             "central_core_diameter_mm": 2 * core_radius,
             "outer_diameter_mm": 2 * spiral_outer_radius,

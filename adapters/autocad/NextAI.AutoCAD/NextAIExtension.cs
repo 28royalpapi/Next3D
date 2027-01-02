@@ -94,7 +94,13 @@ public sealed class NextAIExtension : IExtensionApplication
                 availableNativeTools: AutoCADNativeToolDispatcher.BuildLiveTools(),
                 documentId: AutoCADNativeToolDispatcher.ActiveDocumentId(doc),
                 sessionId: AutoCADNativeToolDispatcher.SessionId);
-            if (doc is null) return;
+            if (doc is null)
+            {
+                NativeGeometrySnapshotStore.Clear("autocad");
+                return;
+            }
+            try { AutoCADNativeToolDispatcher.PublishGeometrySnapshot(doc); }
+            catch { /* A failed read-only snapshot must never interrupt AutoCAD or native action polling. */ }
 
             // Native typed actions have their own queue and receipt lifecycle. The
             // existing floor-plan queue remains intact and is processed afterwards.
@@ -176,6 +182,28 @@ internal sealed class NextAIWorkspaceControl : System.Windows.Forms.UserControl
     {
         var designer = new NextAIDesignerControl("autocad", HostInfo.Version(), CurrentDrawingContext);
         ActiveDesigner = designer;
+        designer.NativeActionApproved += (_, args) =>
+        {
+            try
+            {
+                var active = AcApp.DocumentManager.MdiActiveDocument
+                    ?? throw new InvalidOperationException("Open an AutoCAD drawing before approving a native action.");
+                string requestId = HostHandoffStore.PublishApprovedNativeAction(
+                    "autocad",
+                    HostInfo.Version(),
+                    AutoCADNativeToolDispatcher.ActiveDocumentId(active),
+                    args.ToolId,
+                    args.SchemaHash,
+                    args.ArgumentsJson,
+                    args.IdempotencyKey);
+                designer.ReportProgress("Approved AutoCAD native action queued. Request " + requestId + "; waiting for the host execution receipt.");
+            }
+            catch (Exception ex)
+            {
+                designer.ReportProgress("Could not queue the approved AutoCAD native action. No drawing changes were made. " + ex.Message);
+                AcApp.ShowAlertDialog("NextAI could not queue the native action. No drawing changes were made.\\n" + ex.Message);
+            }
+        };
         designer.PlanApproved += (_, args) =>
         {
             designer.ReportProgress("Plan approved. Sending native DWG drawing operations to AutoCAD…");
@@ -197,9 +225,20 @@ internal sealed class NextAIWorkspaceControl : System.Windows.Forms.UserControl
     private static string CurrentDrawingContext()
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;
-        if (doc is null) return "No drawing is currently open.";
-        return $"Drawing: {doc.Name}; host version: {HostInfo.Version()}; drawing units enum: {doc.Database.Insunits}. " +
-               "The current model-space geometry is the source of truth. Inspect before modifying existing geometry.";
+        return JsonSerializer.Serialize(new
+        {
+            host_id = "autocad",
+            product_name = HostInfo.Product(),
+            application_version = HostInfo.Version(),
+            connection = doc is null ? "connected_no_active_document" : "connected",
+            document_id = AutoCADNativeToolDispatcher.ActiveDocumentId(doc),
+            session_id = AutoCADNativeToolDispatcher.SessionId,
+            document_summary = doc is null
+                ? "No drawing is currently open."
+                : $"Drawing: {doc.Name}; drawing units enum: {doc.Database.Insunits}. Model-space geometry is the source of truth; inspect before modifying existing entities.",
+            available_native_tools = AutoCADNativeToolDispatcher.BuildLiveTools(),
+            native_ui_catalog = NativeRibbonCatalog.Capture("autocad", HostInfo.Version())
+        });
     }
 }
 

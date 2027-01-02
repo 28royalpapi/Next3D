@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nextai.stadium-architecture-request.v1",
+  "title": "NextAI parametric stadium architectural layout request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "units",
+    "project_id",
+    "building_id",
+    "level_id",
+    "venue_name",
+    "sport_id",
+    "stand_layout",
+    "target_spectator_capacity",
+    "site",
+    "field_of_play",
+    "stands"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.stadium-architecture-request.v1"
+    },
+    "units": {
+      "const": "mm"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "building_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "level_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "venue_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sport_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Explicit sport or venue activity identifier; it is not inferred from the word stadium."
+    },
+    "stand_layout": {
+      "const": "four_independent_stands",
+      "description": "Only this explicitly supported plan configuration is accepted by version 1."
+    },
+    "target_spectator_capacity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 250000
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "boundary_mm"
+      ],
+      "properties": {
+        "boundary_mm": {
+          "$ref": "#/$defs/ring"
+        }
+      }
+    },
+    "field_of_play": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "length_mm",
+        "width_mm",
+        "centre_mm"
+      ],
+      "properties": {
+        "length_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 250000
+        },
+        "width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 150000
+        },
+        "centre_mm": {
+          "$ref": "#/$defs/point"
+        },
+        "orientation_degrees": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "default": 0
+        }
+      }
+    },
+    "stands": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stand_id",
+          "side",
+          "concourse_depth_mm",
+          "tiers"
+        ],
+        "properties": {
+          "stand_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "side": {
+            "enum": [
+              "north",
+              "south",
+              "east",
+              "west"
+            ]
+          },
+          "concourse_depth_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 50000
+          },
+          "tiers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/$defs/tier"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "ring": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 10000,
+      "items": {
+        "$ref": "#/$defs/point"
+      }
+    },
+    "tier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tier_id",
+        "row_count",
+        "front_offset_mm",
+        "row_depth_mm",
+        "riser_height_mm",
+        "seat_pitch_mm"
+      ],
+      "properties": {
+        "tier_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "row_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 150
+        },
+        "front_offset_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "description": "Plan distance from the field-of-play boundary to the front edge of the first row."
+        },
+        "row_depth_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3000
+        },
+        "riser_height_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1500
+        },
+        "seat_pitch_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "description": "Seat centre spacing along each row; supplied by the project design basis."
+        },
+        "base_elevation_mm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000,
+          "default": 0
+        },
+        "aisle_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50,
+          "default": 0
+        },
+        "aisle_width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "aisle_count": {
+                "minimum": 1
+              }
+            },
+            "required": [
+              "aisle_count"
+            ]
+          },
+          "then": {
+            "required": [
+              "aisle_width_mm"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "x-nextai-policy": {
+    "purpose": "Generate a deterministic, review-only four-stand stadium seating and back-of-stand concourse plan from explicit user/project dimensions.",
+    "non_statutory": "All row depths, risers, seat pitches, offsets, aisle widths and concourse depths are user/project inputs. This schema does not prescribe legal or universal minimum dimensions.",
+    "not_assessed": [
+      "spectator sightlines and C-values",
+      "egress and crowd-flow capacity",
+      "accessible seating quotas and routes",
+      "sanitary fixture counts",
+      "jurisdictional code compliance",
+      "roof or facade design",
+      "structural design"
+    ],
+    "unsupported_layouts": [
+      "continuous curved bowl",
+      "oval bowl",
+      "horseshoe bowl",
+      "corner seating",
+      "roof geometry"
+    ]
+  }
+}

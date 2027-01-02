@@ -1,9 +1,10 @@
-name: NextAI Phase 3 CC0 source materialization
+name: NextAI Phase 3 reference source materialization
 
 on:
   push:
     branches:
       - nextai-native-connectors-20261228
+      - nextai-phase3-action-planning-20261228
     paths:
       - "training/nextai/operator_phase3/materialize_reference_sources.py"
       - "training/nextai/operator_phase3/reference_source_registry.v1.json"
@@ -12,6 +13,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   materialize:
@@ -22,17 +27,374 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Download and verify indexed CC0 source files
+      - name: Compile source materializer and provenance checks
+        run: |
+          python -m py_compile training/nextai/operator_phase3/materialize_reference_sources.py
+      - name: Download original CC BY-SA farmhouse PDF from Wikimedia Commons
         run: |
           python training/nextai/operator_phase3/materialize_reference_sources.py \
             --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
-            --candidate-id innerscene-house-drafting-set-17x9m-14-sheet \
-            --output-dir phase3-reference-source-materialization
-      - name: Upload original source files and materialization manifest
+            --candidate-id amatect-virginia-farmhouse-drawing-set-v001-25page-pdf \
+            --output-dir phase3-reference-source-materialization/amatect-farmhouse-v001
+      - name: Install pinned PDF inspection renderer
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "PyMuPDF==1.26.7"
+      - name: Verify PDF source bytes and render identified review pages
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          import fitz
+
+          root = Path("phase3-reference-source-materialization/amatect-farmhouse-v001")
+          pdf_path = root / "PDF-SET" / "source.pdf"
+          manifest_path = root / "source-materialization-manifest.json"
+          registry = json.loads(Path("training/nextai/operator_phase3/reference_source_registry.v1.json").read_text())
+          candidate = next(x for x in registry["candidates"] if x["id"] == "amatect-virginia-farmhouse-drawing-set-v001-25page-pdf")
+          source_asset = candidate["sheets"][0]
+
+          if not pdf_path.is_file():
+              raise SystemExit("FARMHOUSE_PDF_NOT_MATERIALIZED")
+          raw = pdf_path.read_bytes()
+          sha256 = hashlib.sha256(raw).hexdigest()
+          sha1 = hashlib.sha1(raw).hexdigest()
+          if len(raw) != int(source_asset["expected_bytes"]):
+              raise SystemExit(f"PDF_BYTE_COUNT_MISMATCH: {len(raw)}")
+          if sha1 != source_asset["source_sha1"]:
+              raise SystemExit(f"PDF_SHA1_MISMATCH: {sha1}")
+
+          doc = fitz.open(pdf_path)
+          if doc.page_count != int(candidate["declared_pdf_pages"]):
+              raise SystemExit(f"PDF_PAGE_COUNT_MISMATCH: {doc.page_count}")
+
+          page_specs = [
+              {"sheet": "A1.2", "page_index": 5, "title": "First-floor plan"},
+              {"sheet": "A1.3", "page_index": 6, "title": "Second-floor plan"},
+              {"sheet": "A1.5", "page_index": 8, "title": "First-floor reflected ceiling/electrical plan"},
+              {"sheet": "A1.6", "page_index": 9, "title": "Second-floor reflected ceiling/electrical plan"},
+          ]
+          preview_dir = root / "review-pages"
+          preview_dir.mkdir(parents=True, exist_ok=True)
+          rendered = []
+          for spec in page_specs:
+              page = doc.load_page(spec["page_index"])
+              pix = page.get_pixmap(matrix=fitz.Matrix(2.5, 2.5), alpha=False)
+              output = preview_dir / f"{spec['sheet']}.png"
+              pix.save(output)
+              rendered.append({
+                  **spec,
+                  "png": str(output.relative_to(root)),
+                  "width_px": pix.width,
+                  "height_px": pix.height,
+                  "png_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+              })
+
+          source_manifest = json.loads(manifest_path.read_text())
+          source_record = source_manifest["source_page_access_and_download_results"][0]
+          if source_record.get("status") != "DOWNLOADED_AND_FILE_SIGNATURES_VERIFIED":
+              raise SystemExit("MATERIALIZER_MANIFEST_DOES_NOT_CONFIRM_PDF_SIGNATURE")
+
+          report = {
+              "schema_version": "nextai.phase3.external-pdf-review-render.v1",
+              "candidate_id": candidate["id"],
+              "status": "SOURCE_BYTES_AND_REVIEW_PAGES_VERIFIED_NOT_TRAINING_ADMITTED",
+              "source_file": {
+                  "path": "PDF-SET/source.pdf",
+                  "bytes": len(raw),
+                  "sha1": sha1,
+                  "sha256": sha256,
+                  "page_count": doc.page_count,
+              },
+              "attribution": candidate["attribution"],
+              "license": candidate["licence"],
+              "rendered_pages": rendered,
+              "positive_training_eligible": False,
+              "human_visual_review": "PENDING",
+              "commercial_training_licence_compatibility": "PENDING_EXPLICIT_REVIEW",
+          }
+          (root / "review-pages" / "review-render-manifest.json").write_text(
+              json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+          )
+          print(json.dumps(report, indent=2, ensure_ascii=False))
+          PY
+      - name: Download official original CAD DWG and verify native file signature
+        run: |
+          python - <<'PY'
+          import hashlib, json, re, urllib.request
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          root = Path("phase3-reference-source-materialization/amatect-farmhouse-v001")
+          output = root / "CAD-SOURCE"
+          output.mkdir(parents=True, exist_ok=True)
+          url = "https://www.amatect.com/s/FarmhouseV-001a.dwg"
+          request = urllib.request.Request(
+              url,
+              headers={
+                  "User-Agent": "NextAI-Reference-Materializer/1.0 (+https://github.com/28royalpapi/Next3D)",
+                  "Accept": "application/octet-stream,*/*",
+              },
+          )
+          with urllib.request.urlopen(request, timeout=90) as response:
+              status = getattr(response, "status", 200)
+              content_type = response.headers.get("Content-Type", "")
+              content_length = response.headers.get("Content-Length")
+              if content_length and int(content_length) > 100 * 1024 * 1024:
+                  raise SystemExit(f"DWG_TOO_LARGE: {content_length} bytes")
+              data = response.read(100 * 1024 * 1024 + 1)
+          if len(data) > 100 * 1024 * 1024:
+              raise SystemExit(f"DWG_TOO_LARGE_AFTER_READ: {len(data)} bytes")
+          if not re.fullmatch(rb"AC10[0-9]{2}", data[:6]):
+              raise SystemExit(
+                  "OFFICIAL_CAD_DOWNLOAD_DID_NOT_RETURN_A_DWG_SIGNATURE: "
+                  + data[:32].hex()
+              )
+          destination = output / "FarmhouseV-001a.dwg"
+          destination.write_bytes(data)
+          manifest = {
+              "schema_version": "nextai.phase3.original-cad-source-materialization.v1",
+              "status": "DWG_BYTES_AND_SIGNATURE_VERIFIED_NOT_TRAINING_ADMITTED",
+              "source_page_url": "https://www.amatect.com/farmhouse",
+              "official_download_url": url,
+              "download_http_status": status,
+              "content_type": content_type,
+              "file": str(destination.relative_to(root)),
+              "bytes": len(data),
+              "dwg_signature": data[:6].decode("ascii"),
+              "sha256": hashlib.sha256(data).hexdigest(),
+              "sha1": hashlib.sha1(data).hexdigest(),
+              "license": "CC BY-SA 3.0 as stated for the original farmhouse drawing set; retain attribution and share-alike obligations.",
+              "attribution": "Amatect / Jay Osborne (2014–2015), Farmhouse Drawing Set V-001.",
+              "training_eligible": False,
+              "reason": "Materialization and file signature do not replace commercial licence compatibility review, visual source review, host-specific plans or human approval.",
+              "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+          }
+          (output / "dwg-materialization-manifest.json").write_text(
+              json.dumps(manifest, indent=2, ensure_ascii=False),
+              encoding="utf-8",
+          )
+          print(json.dumps(manifest, indent=2, ensure_ascii=False))
+          PY
+
+      - name: Convert pinned original DWG to DXF with LibreDWG and extract source geometry
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "ezdxf==1.4.3"
+          tool_root="$RUNNER_TEMP/libredwg"
+          mkdir -p "$tool_root" phase3-reference-source-materialization/amatect-farmhouse-v001/CAD-SOURCE/converted
+          archive="$RUNNER_TEMP/libredwg_ubuntu24.tar.gz"
+          curl --fail --location --silent --show-error \
+            "https://raw.githubusercontent.com/Long68-code/claude-dwg-assets/0e062c4cd7e9f39eb2dcf2ae17d5f76ab4ce7b90/libredwg_ubuntu24.tar.gz" \
+            --output "$archive"
+          python - "$archive" <<'PY'
+          import hashlib, sys
+          from pathlib import Path
+          data = Path(sys.argv[1]).read_bytes()
+          git_blob_sha = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+          expected = "f30d50ed8e86094a43ca88a90c5f5cdf9d6ef048"
+          if git_blob_sha != expected:
+              raise SystemExit(f"PINNED_LIBREDWG_ARCHIVE_GIT_BLOB_SHA_MISMATCH: {git_blob_sha}")
+          print("PINNED_LIBREDWG_ARCHIVE_GIT_BLOB_SHA:", git_blob_sha)
+          print("PINNED_LIBREDWG_ARCHIVE_BYTES:", len(data))
+          PY
+          tar -tzf "$archive" | tee "$RUNNER_TEMP/libredwg-archive-members.txt"
+          tar -xzf "$archive" -C "$tool_root"
+          test -x "$tool_root/dwg2dxf"
+          export LD_LIBRARY_PATH="$tool_root:${LD_LIBRARY_PATH:-}"
+          "$tool_root/dwg2dxf" --version
+          dwg="phase3-reference-source-materialization/amatect-farmhouse-v001/CAD-SOURCE/FarmhouseV-001a.dwg"
+          dxf="phase3-reference-source-materialization/amatect-farmhouse-v001/CAD-SOURCE/converted/FarmhouseV-001a.dxf"
+          "$tool_root/dwg2dxf" -v2 -y -o "$dxf" "$dwg" 2>&1 | tee "$RUNNER_TEMP/libredwg-conversion.log"
+          test -s "$dxf"
+          python - "$dwg" "$dxf" <<'PY'
+          import collections, hashlib, json, sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+          import ezdxf
+          from ezdxf import bbox
+
+          dwg_path, dxf_path = map(Path, sys.argv[1:3])
+          dwg_bytes = dwg_path.read_bytes()
+          dxf_bytes = dxf_path.read_bytes()
+          if not dxf_bytes.lstrip().startswith((b"0", b"999")):
+              raise SystemExit("CONVERTED_DXF_DOES_NOT_HAVE_ASCII_DXF_GROUP_CODE_HEADER")
+          doc = ezdxf.readfile(dxf_path)
+          auditor = doc.audit()
+          msp = doc.modelspace()
+          type_counts = collections.Counter(entity.dxftype() for entity in msp)
+          layer_counts = collections.Counter(entity.dxf.layer for entity in msp)
+          text_entities = []
+          dimensions = []
+          inserts = []
+          for entity in msp:
+              kind = entity.dxftype()
+              if kind == "TEXT":
+                  text_entities.append({
+                      "entity_type": kind,
+                      "handle": entity.dxf.get("handle"),
+                      "layer": entity.dxf.layer,
+                      "text": entity.dxf.text,
+                      "insert": list(entity.dxf.insert),
+                      "height": entity.dxf.get("height"),
+                      "rotation": entity.dxf.get("rotation"),
+                  })
+              elif kind == "MTEXT":
+                  text_entities.append({
+                      "entity_type": kind,
+                      "handle": entity.dxf.get("handle"),
+                      "layer": entity.dxf.layer,
+                      "text": entity.text,
+                      "insert": list(entity.dxf.insert),
+                      "char_height": entity.dxf.get("char_height"),
+                  })
+              elif kind == "DIMENSION":
+                  dimensions.append({
+                      "handle": entity.dxf.get("handle"),
+                      "layer": entity.dxf.layer,
+                      "dimension_type": entity.dxf.get("dimtype"),
+                      "text_override": entity.dxf.get("text"),
+                      "measurement": entity.dxf.get("actual_measurement"),
+                      "defpoint": list(entity.dxf.defpoint) if entity.dxf.hasattr("defpoint") else None,
+                      "defpoint2": list(entity.dxf.defpoint2) if entity.dxf.hasattr("defpoint2") else None,
+                      "defpoint3": list(entity.dxf.defpoint3) if entity.dxf.hasattr("defpoint3") else None,
+                  })
+              elif kind == "INSERT":
+                  inserts.append({
+                      "handle": entity.dxf.get("handle"),
+                      "layer": entity.dxf.layer,
+                      "block_name": entity.dxf.name,
+                      "insert": list(entity.dxf.insert),
+                      "rotation": entity.dxf.get("rotation"),
+                      "xscale": entity.dxf.get("xscale"),
+                      "yscale": entity.dxf.get("yscale"),
+                  })
+          try:
+              bounds = bbox.extents(msp, fast=False, cache=bbox.Cache())
+              extents = {
+                  "extmin": list(bounds.extmin),
+                  "extmax": list(bounds.extmax),
+                  "size": list(bounds.size),
+              } if bounds.has_data else None
+          except Exception as exc:
+              extents = {"error": f"{type(exc).__name__}: {exc}"}
+          layer_details = []
+          for layer in doc.layers:
+              name = layer.dxf.name
+              layer_details.append({
+                  "name": name,
+                  "color": layer.dxf.get("color"),
+                  "linetype": layer.dxf.get("linetype"),
+                  "is_off": layer.is_off(),
+                  "is_frozen": layer.is_frozen(),
+                  "is_locked": layer.is_locked(),
+                  "modelspace_entity_count": layer_counts.get(name, 0),
+              })
+          report = {
+              "schema_version": "nextai.phase3.original-dwg-source-geometry-audit.v1",
+              "status": "CONVERTED_AND_PARSED_REVIEW_ONLY",
+              "source": {
+                  "dwg_path": "CAD-SOURCE/FarmhouseV-001a.dwg",
+                  "bytes": len(dwg_bytes),
+                  "dwg_signature": dwg_bytes[:6].decode("ascii", "replace"),
+                  "sha256": hashlib.sha256(dwg_bytes).hexdigest(),
+              },
+              "converter": {
+                  "name": "LibreDWG dwg2dxf",
+                  "upstream_project": "https://github.com/LibreDWG/libredwg",
+                  "upstream_license": "GPL-3.0-or-later",
+                  "distribution": "Ubuntu 24 x86_64 prebuilt, hash-pinned GitHub source asset; invoked as a separate process",
+                  "binary_version": "recorded from dwg2dxf --version in workflow log",
+                  "archive_git_blob_sha1": "f30d50ed8e86094a43ca88a90c5f5cdf9d6ef048",
+                  "source_repository_commit": "0e062c4cd7e9f39eb2dcf2ae17d5f76ab4ce7b90",
+              },
+              "converted_dxf": {
+                  "path": "CAD-SOURCE/converted/FarmhouseV-001a.dxf",
+                  "bytes": len(dxf_bytes),
+                  "sha256": hashlib.sha256(dxf_bytes).hexdigest(),
+                  "parser": f"ezdxf {ezdxf.__version__}",
+                  "acadver": doc.header.get("$ACADVER"),
+                  "insunits": doc.header.get("$INSUNITS"),
+                  "measurement": doc.header.get("$MEASUREMENT"),
+                  "unit_name": doc.header.get("$INSUNITS"),
+                  "modelspace_entity_count": len(msp),
+                  "modelspace_entity_type_counts": dict(sorted(type_counts.items())),
+                  "modelspace_extents": extents,
+                  "layer_count": len(layer_details),
+                  "layers": layer_details,
+                  "dimension_entity_count": len(dimensions),
+                  "dimension_entities": dimensions,
+                  "text_entity_count": len(text_entities),
+                  "text_entities": text_entities,
+                  "block_insert_count": len(inserts),
+                  "block_inserts": inserts,
+                  "block_definitions": sorted(block.name for block in doc.blocks),
+                  "paper_layouts": sorted(layout.name for layout in doc.layouts),
+                  "audit_error_count": len(auditor.errors),
+                  "audit_warning_count": len(auditor.errors) + len(auditor.fixes),
+                  "audit_errors": [str(item) for item in auditor.errors],
+                  "audit_fixes": [str(item) for item in auditor.fixes],
+              },
+              "interpretation_status": "NOT_HUMAN_REVIEWED",
+              "positive_training_eligible": False,
+              "caveats": [
+                  "LibreDWG documents incomplete support for some advanced R2010+ or vertical-specific objects; skipped or unsupported entities must be checked against the original PDF and a native AutoCAD read.",
+                  "The DXF is an inspection derivative, not a replacement for the immutable source DWG.",
+                  "No geometry is training-admitted; CC BY-SA 3.0 compatibility and human visual/engineering review remain separate gates.",
+              ],
+              "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+          }
+          report_path = dxf_path.parent / "source-geometry-audit.json"
+          report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+          print(json.dumps({
+              "status": report["status"],
+              "dwg_sha256": report["source"]["sha256"],
+              "dxf_sha256": report["converted_dxf"]["sha256"],
+              "acadver": report["converted_dxf"]["acadver"],
+              "insunits": report["converted_dxf"]["insunits"],
+              "modelspace_entity_count": len(msp),
+              "entity_types": dict(sorted(type_counts.items())),
+              "layers": [{"name": x["name"], "count": x["modelspace_entity_count"]} for x in layer_details],
+              "bounds": extents,
+              "dimensions": len(dimensions),
+              "text_entities": len(text_entities),
+              "inserts": len(inserts),
+              "auditor_errors": len(auditor.errors),
+              "auditor_fixes": len(auditor.fixes),
+              "positive_training_eligible": False,
+              "report": str(report_path),
+          }, indent=2, ensure_ascii=False))
+          if auditor.errors:
+              raise SystemExit("LIBREDWG_DXF_AUDIT_HAS_ERRORS")
+          PY
+
+      - name: Extract hash-pinned first and second floor plan vectors with reviewed coordinate provenance
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "ezdxf==1.4.4"
+          python training/nextai/operator_phase3/extract_amatect_plans.py \
+            phase3-reference-source-materialization/amatect-farmhouse-v001/CAD-SOURCE/converted/FarmhouseV-001a.dxf \
+            phase3-reference-source-materialization/amatect-farmhouse-v001/CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json \
+            --dwg phase3-reference-source-materialization/amatect-farmhouse-v001/CAD-SOURCE/FarmhouseV-001a.dwg
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          path = Path("phase3-reference-source-materialization/amatect-farmhouse-v001/CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          assert data["not_training_eligible"] is True
+          assert len(data["plans"]) == 2
+          assert [item["sheet"] for item in data["plans"]] == ["A1.2", "A1.3"]
+          assert [item["entity_count"] for item in data["plans"]] == [553, 477]
+          assert all(item["candidate_local_origin"]["approval_status"] == "PROPOSED_NOT_HUMAN_APPROVED" for item in data["plans"])
+          print("PLAN_VECTOR_COORDINATE_AUDIT_SHA256=" + hashlib.sha256(path.read_bytes()).hexdigest())
+          print("PLAN_VECTOR_EXTRACTION=PASS_REVIEW_ONLY")
+          PY
+
+      - name: Upload original PDF, materialization manifest and review renders
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nextai-phase3-17x9m-cc0-source-materialization
-          path: phase3-reference-source-materialization/
+          name: nextai-phase3-amatect-farmhouse-source-review
+          path: phase3-reference-source-materialization/amatect-farmhouse-v001/**
           if-no-files-found: warn
           retention-days: 30

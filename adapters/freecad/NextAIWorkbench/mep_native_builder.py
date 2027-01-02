@@ -45,6 +45,16 @@ def _validate_drawing(plan: Mapping[str, Any], drawing: Mapping[str, Any]) -> No
         raise NativeMEPError("The current native MEP writer only accepts explicitly unvalidated schematic proposals.")
     if drawing.get("jurisdiction") is None or not isinstance(drawing.get("standards"), Mapping):
         raise NativeMEPError("The MEP drawing must preserve jurisdiction and discipline design-basis labels.")
+    services = drawing.get("services")
+    supported_services = {"electrical", "mechanical", "plumbing"}
+    if (not isinstance(services, list) or not services or
+        any(not isinstance(service, str) or service not in supported_services for service in services) or
+        len(set(services)) != len(services)):
+        raise NativeMEPError("MEP services must be a non-empty, unique list of supported disciplines.")
+    elements = drawing.get("elements", [])
+    routes = drawing.get("routes", [])
+    if not isinstance(elements, list) or not isinstance(routes, list):
+        raise NativeMEPError("MEP elements and routes must be lists.")
     rooms = {str(room["id"]): room for room in plan.get("rooms", [])}
     ids: set[str] = set()
     for element in drawing.get("elements", []):
@@ -52,13 +62,15 @@ def _validate_drawing(plan: Mapping[str, Any], drawing: Mapping[str, Any]) -> No
         if not element_id or element_id in ids:
             raise NativeMEPError("MEP device IDs must be globally unique and non-empty.")
         ids.add(element_id)
-        if element.get("discipline") not in {"electrical", "mechanical", "plumbing"}:
-            raise NativeMEPError(f"MEP device '{element_id}' has an unsupported discipline.")
+        if element.get("discipline") not in services:
+            raise NativeMEPError(f"MEP device '{element_id}' uses a discipline not declared by this sheet.")
         room_id = str(element.get("room_id", ""))
         if room_id not in rooms:
             raise NativeMEPError(f"MEP device '{element_id}' references an unknown architectural room.")
         rect = rooms[room_id]["rect"]
         x, y = float(element["x_mm"]), float(element["y_mm"])
+        if not math.isfinite(x) or not math.isfinite(y):
+            raise NativeMEPError(f"MEP device '{element_id}' coordinates must be finite.")
         if not (
             float(rect["x_mm"]) - 1 <= x <= float(rect["x_mm"]) + float(rect["width_mm"]) + 1 and
             float(rect["y_mm"]) - 1 <= y <= float(rect["y_mm"]) + float(rect["depth_mm"]) + 1
@@ -69,14 +81,24 @@ def _validate_drawing(plan: Mapping[str, Any], drawing: Mapping[str, Any]) -> No
         if not route_id or route_id in ids:
             raise NativeMEPError("MEP route IDs must be globally unique and non-empty.")
         ids.add(route_id)
+        if route.get("discipline") not in services:
+            raise NativeMEPError(f"MEP route '{route_id}' uses a discipline not declared by this sheet.")
         points = route.get("points")
         if not isinstance(points, list) or len(points) < 2:
             raise NativeMEPError(f"MEP route '{route_id}' needs at least two points.")
+        previous = None
         for point in points:
+            if not isinstance(point, Mapping):
+                raise NativeMEPError(f"MEP route '{route_id}' contains a malformed point.")
             x, y = float(point["x_mm"]), float(point["y_mm"])
+            if not math.isfinite(x) or not math.isfinite(y):
+                raise NativeMEPError(f"MEP route '{route_id}' coordinates must be finite.")
             if not (0 <= x <= float(plan["envelope"]["width_mm"]) and
                     0 <= y <= float(plan["envelope"]["depth_mm"])):
                 raise NativeMEPError(f"MEP route '{route_id}' lies outside the architectural envelope.")
+            if previous is not None and math.hypot(x - previous[0], y - previous[1]) <= 1e-6:
+                raise NativeMEPError(f"MEP route '{route_id}' contains a zero-length consecutive segment.")
+            previous = (x, y)
 
 
 def build_native_mep_schematic(
@@ -91,8 +113,14 @@ def build_native_mep_schematic(
     world_offset_x_mm: float = 0.0,
     world_offset_y_mm: float = 0.0,
     marker_z_mm: float | None = None,
+    manage_transaction: bool = True,
 ) -> dict[str, Any]:
-    """Create editable FreeCAD vector objects for an approved schematic MEP drawing."""
+    """Create editable FreeCAD vector objects for an approved schematic MEP drawing.
+
+    A multi-storey package caller may provide the outer document transaction and
+    set manage_transaction=False so the entire package commits or rolls back as
+    one native operation.
+    """
     if user_approved is not True:
         raise PermissionError("The MEP schematic must be explicitly approved before native FreeCAD writes.")
     _validate_drawing(architectural_plan, drawing)
@@ -115,7 +143,8 @@ def build_native_mep_schematic(
     created: list[Any] = []
     groups: dict[str, Any] = {}
 
-    doc.openTransaction("NextAI: native schematic MEP drafting")
+    if manage_transaction:
+        doc.openTransaction("NextAI: native schematic MEP drafting")
     try:
         for service in drawing["services"]:
             group = doc.addObject("App::DocumentObjectGroup", "NextAI_" + service.title() + "_MEP")
@@ -144,6 +173,8 @@ def build_native_mep_schematic(
             symbol.Label = f"{service.title()} — {device['label']} — {device['id']}"
             symbol.Shape = circle
             _add_text_property(symbol, "NextAIMEPId", device["id"], "Stable MEP source identifier")
+            _add_text_property(symbol, "NextAILevelId", level_id, "Stable NextAI storey identifier")
+            _add_text_property(symbol, "NextAILevelName", display_level, "Human-readable NextAI storey")
             _add_text_property(symbol, "NextAIDiscipline", service, "Electrical, mechanical or plumbing")
             _add_text_property(symbol, "NextAIDeviceKind", device["kind"], "Schematic device category")
             _add_text_property(symbol, "NextAIRoomId", device["room_id"], "Associated architectural room")
@@ -165,6 +196,9 @@ def build_native_mep_schematic(
             )
             text.Label = f"{service.title()} MEP annotation — {device['id']}"
             _add_text_property(text, "NextAIMEPId", device["id"], "Stable MEP source identifier")
+            _add_text_property(text, "NextAILevelId", level_id, "Stable NextAI storey identifier")
+            _add_text_property(text, "NextAILevelName", display_level, "Human-readable NextAI storey")
+            _add_text_property(text, "NextAIDiscipline", service, "Electrical, mechanical or plumbing")
             groups[service].addObject(text)
             created.append(text)
 
@@ -183,6 +217,8 @@ def build_native_mep_schematic(
                 raise NativeMEPError(f"FreeCAD failed to create native schematic route '{route['id']}'.")
             wire.Label = f"{service.title()} — {route['label']} — {route['id']}"
             _add_text_property(wire, "NextAIMEPId", route["id"], "Stable MEP source identifier")
+            _add_text_property(wire, "NextAILevelId", level_id, "Stable NextAI storey identifier")
+            _add_text_property(wire, "NextAILevelName", display_level, "Human-readable NextAI storey")
             _add_text_property(wire, "NextAIDiscipline", service, "MEP discipline")
             _add_text_property(wire, "NextAIRouteKind", route["kind"], "Schematic route category")
             _add_text_property(wire, "NextAIStatus", "schematic_only", "Not engineering validated")
@@ -208,6 +244,10 @@ def build_native_mep_schematic(
         title.Label = "NextAI MEP — SCHEMATIC ONLY — NOT FOR CONSTRUCTION"
         _add_text_property(title, "NextAILevelId", level_id, "Stable NextAI storey identifier")
         _add_text_property(title, "NextAILevelName", display_level, "Human-readable NextAI storey")
+        _add_text_property(
+            title, "NextAIDiscipline", ",".join(drawing["services"]),
+            "Complete discipline scope represented by this MEP sheet",
+        )
         _add_text_property(title, "NextAIValidationStatus", "not_performed",
                            "Engineering validation required before construction")
         created.append(title)
@@ -221,10 +261,12 @@ def build_native_mep_schematic(
                     invalid.append(obj.Label)
         if invalid:
             raise NativeMEPError("Native schematic geometry is invalid: " + ", ".join(invalid))
-        doc.commitTransaction()
+        if manage_transaction:
+            doc.commitTransaction()
     except Exception:
-        doc.abortTransaction()
-        doc.recompute()
+        if manage_transaction:
+            doc.abortTransaction()
+            doc.recompute()
         raise
 
     devices_by_service = {}
@@ -325,6 +367,7 @@ def build_native_multistorey_mep_sheets(
                 world_offset_x_mm=float(plate.get("x_mm", 0)),
                 world_offset_y_mm=float(plate.get("y_mm", 0)),
                 marker_z_mm=marker_z,
+                manage_transaction=False,
             )
             created_names.extend(obj.Name for obj in doc.Objects if obj.Name not in before)
             receipt["sheet_id"] = sheet_id

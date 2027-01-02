@@ -1,0 +1,1197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://next3d.local/schemas/structural_calculation_request.v3.schema.json",
+  "title": "NextAI structural calculation request v3 with explicit roof-system classification",
+  "description": "Source-backed request to a user-selected external structural model; not a calculation result, approval or native action.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_id",
+    "request_status",
+    "project_context",
+    "source_model_context",
+    "element_inventory",
+    "slab_schedule",
+    "design_basis",
+    "load_basis",
+    "site_context",
+    "requested_calculations",
+    "external_provider",
+    "data_sharing_consent",
+    "missing_inputs",
+    "clarification_questions",
+    "native_mutation_permitted",
+    "numerical_design_values_generated",
+    "roof_system"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.phase3.structural-calculation-request.v3"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request_status": {
+      "enum": [
+        "ready_for_user_consent",
+        "requires_clarification"
+      ]
+    },
+    "project_context": {
+      "type": "object",
+      "required": [
+        "project_id",
+        "jurisdiction",
+        "building_type",
+        "storey_count",
+        "occupancy_or_use",
+        "structural_system",
+        "units",
+        "storeys_above_ground",
+        "occupied_floor_level_ids"
+      ],
+      "properties": {
+        "project_id": {
+          "type": "string"
+        },
+        "jurisdiction": {
+          "type": "string"
+        },
+        "building_type": {
+          "enum": [
+            "bungalow",
+            "single_storey",
+            "multi_storey_residential",
+            "mansion_or_large_residence",
+            "commercial",
+            "industrial",
+            "mixed_use",
+            "other"
+          ]
+        },
+        "storey_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
+          "description": "Count of occupied floor levels including the ground floor. Ground + First + Second = 3 occupied levels."
+        },
+        "occupancy_or_use": {
+          "type": "string"
+        },
+        "structural_system": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "units": {
+          "const": "mm"
+        },
+        "storeys_above_ground": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Number of occupied storeys above the ground floor. A bungalow is 0; Ground + First + Second is 2."
+        },
+        "occupied_floor_level_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Exact source model level IDs for occupied floor levels only; exclude roof/ceiling datum levels unless they are an occupied floor."
+        }
+      }
+    },
+    "source_model_context": {
+      "type": "object",
+      "required": [
+        "document_id",
+        "document_sha256",
+        "drawing_bundle_sha256",
+        "native_host",
+        "application_version",
+        "level_ids",
+        "source_sheet_ids"
+      ],
+      "properties": {
+        "document_id": {
+          "type": "string"
+        },
+        "document_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "drawing_bundle_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "native_host": {
+          "enum": [
+            "autocad",
+            "revit",
+            "freecad",
+            "bimcraft"
+          ]
+        },
+        "application_version": {
+          "type": "string"
+        },
+        "level_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "grid_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source_sheet_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "element_inventory": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "element_id",
+          "element_type",
+          "level_id",
+          "identification_status",
+          "source_evidence",
+          "support_element_ids"
+        ],
+        "properties": {
+          "element_id": {
+            "type": "string"
+          },
+          "element_type": {
+            "enum": [
+              "ground_bearing_slab",
+              "suspended_floor_slab",
+              "roof_slab",
+              "beam",
+              "column",
+              "structural_wall",
+              "bracing",
+              "foundation",
+              "stair",
+              "retaining_wall",
+              "other",
+              "roof_truss",
+              "rafter",
+              "purlin",
+              "roof_bracing"
+            ]
+          },
+          "level_id": {
+            "type": "string"
+          },
+          "identification_status": {
+            "enum": [
+              "confirmed_from_source",
+              "observed_unverified",
+              "requires_clarification"
+            ]
+          },
+          "source_evidence": {
+            "type": "object",
+            "required": [
+              "drawing_id",
+              "sheet_id",
+              "image_sha256",
+              "location"
+            ],
+            "properties": {
+              "drawing_id": {
+                "type": "string"
+              },
+              "sheet_id": {
+                "type": "string"
+              },
+              "image_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "location": {
+                "type": "string"
+              },
+              "member_mark": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "support_element_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "slab_system_type": {
+            "type": "string",
+            "enum": [
+              "solid",
+              "flat",
+              "waffle",
+              "ribbed"
+            ],
+            "description": "Source-confirmed or explicitly user-selected concrete slab system. Required for every ground-bearing, suspended-floor or roof slab."
+          },
+          "slab_system_selection_basis": {
+            "type": "string",
+            "enum": [
+              "confirmed_from_source",
+              "user_selected",
+              "requires_clarification"
+            ],
+            "description": "NextAI may classify a slab family only from visible source evidence or an explicit user selection. Unknown family requires clarification and cannot be transmitted as a ready calculation request."
+          },
+          "slab_behaviour": {
+            "enum": [
+              "one_way",
+              "two_way",
+              "cantilever"
+            ],
+            "description": "Source-bound behaviour classification produced by Next3D from measured spans and physical support-edge conditions before numerical design."
+          },
+          "main_span_direction": {
+            "enum": [
+              "X",
+              "Y"
+            ],
+            "description": "Required for one-way/cantilever panels; must agree with measured main-span/support geometry."
+          },
+          "cantilever_backspan_status": {
+            "enum": [
+              "none",
+              "confirmed",
+              "requires_clarification"
+            ],
+            "description": "Source-confirmed status of a cantilever backspan. A positive backspan moment component is required only when confirmed."
+          },
+          "beam_stationing": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stationing_reference",
+              "axis_reference",
+              "beam_length_mm",
+              "supports",
+              "spans"
+            ],
+            "properties": {
+              "stationing_reference": {
+                "type": "string",
+                "minLength": 1
+              },
+              "axis_reference": {
+                "type": "string",
+                "minLength": 1
+              },
+              "beam_length_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "supports": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "support_id",
+                    "station_mm",
+                    "support_face_start_mm",
+                    "support_face_end_mm",
+                    "support_element_id",
+                    "support_kind",
+                    "restraint_class",
+                    "support_reference",
+                    "source_reference"
+                  ],
+                  "properties": {
+                    "support_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "station_mm": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "support_face_start_mm": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "support_face_end_mm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "support_element_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "support_kind": {
+                      "enum": [
+                        "column",
+                        "structural_wall",
+                        "beam",
+                        "foundation",
+                        "other"
+                      ]
+                    },
+                    "restraint_class": {
+                      "enum": [
+                        "simple",
+                        "continuous",
+                        "fixed",
+                        "cantilever_root",
+                        "free_end"
+                      ]
+                    },
+                    "support_reference": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "source_reference": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
+              "spans": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "span_id",
+                    "start_support_id",
+                    "end_support_id",
+                    "clear_station_start_mm",
+                    "clear_station_end_mm",
+                    "clear_span_mm",
+                    "span_type",
+                    "source_reference"
+                  ],
+                  "properties": {
+                    "span_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "start_support_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "end_support_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "clear_station_start_mm": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "clear_station_end_mm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "clear_span_mm": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "span_type": {
+                      "enum": [
+                        "regular",
+                        "cantilever",
+                        "backspan"
+                      ]
+                    },
+                    "source_reference": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "column_identification": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "column_mark",
+              "grid_reference",
+              "bottom_level_id",
+              "top_level_id",
+              "bottom_elevation_mm",
+              "top_elevation_mm",
+              "storey_height_mm",
+              "section_shape",
+              "section_width_mm",
+              "section_depth_mm",
+              "orientation_degrees",
+              "plan_source_sheet_id",
+              "section_source_sheet_id",
+              "bracing_class_x",
+              "bracing_class_y",
+              "bracing_source_sheet_id_x",
+              "bracing_source_sheet_id_y",
+              "base_support_reference",
+              "top_support_reference",
+              "section_reference"
+            ],
+            "properties": {
+              "column_mark": {
+                "type": "string",
+                "minLength": 1
+              },
+              "grid_reference": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bottom_level_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "top_level_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bottom_elevation_mm": {
+                "type": "number"
+              },
+              "top_elevation_mm": {
+                "type": "number"
+              },
+              "storey_height_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "section_shape": {
+                "enum": [
+                  "rectangular"
+                ]
+              },
+              "section_width_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "section_depth_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "orientation_degrees": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 360
+              },
+              "plan_source_sheet_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "section_source_sheet_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bracing_class_x": {
+                "enum": [
+                  "braced",
+                  "unbraced",
+                  "requires_clarification"
+                ]
+              },
+              "bracing_class_y": {
+                "enum": [
+                  "braced",
+                  "unbraced",
+                  "requires_clarification"
+                ]
+              },
+              "bracing_source_sheet_id_x": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bracing_source_sheet_id_y": {
+                "type": "string",
+                "minLength": 1
+              },
+              "base_support_element_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "top_support_element_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "base_support_reference": {
+                "type": "string",
+                "minLength": 1
+              },
+              "top_support_reference": {
+                "type": "string",
+                "minLength": 1
+              },
+              "section_reference": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "enum": [
+                    "ground_bearing_slab",
+                    "suspended_floor_slab",
+                    "roof_slab"
+                  ]
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "slab_system_type",
+                "slab_system_selection_basis"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "enum": [
+                    "beam",
+                    "column",
+                    "structural_wall",
+                    "bracing",
+                    "foundation",
+                    "stair",
+                    "retaining_wall",
+                    "other",
+                    "roof_truss",
+                    "rafter",
+                    "purlin",
+                    "roof_bracing"
+                  ]
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "slab_system_type"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "slab_behaviour": {
+                  "enum": [
+                    "one_way",
+                    "cantilever"
+                  ]
+                }
+              },
+              "required": [
+                "slab_behaviour"
+              ]
+            },
+            "then": {
+              "required": [
+                "main_span_direction"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "slab_behaviour": {
+                  "const": "cantilever"
+                }
+              },
+              "required": [
+                "slab_behaviour"
+              ]
+            },
+            "then": {
+              "required": [
+                "cantilever_backspan_status"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "const": "beam"
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "beam_stationing"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "beam_stationing"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "const": "beam"
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "beam_stationing"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "beam_stationing"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "element_type": {
+                  "const": "column"
+                }
+              },
+              "required": [
+                "element_type"
+              ]
+            },
+            "then": {
+              "required": [
+                "column_identification"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "column_identification"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "slab_schedule": {
+      "type": "object",
+      "required": [
+        "ground_bearing_slab_ids",
+        "suspended_floor_slab_ids",
+        "roof_slab_ids",
+        "ceiling_surface_ids",
+        "count_policy",
+        "ceiling_is_structural_slab"
+      ],
+      "properties": {
+        "ground_bearing_slab_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "suspended_floor_slab_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "roof_slab_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ceiling_surface_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "count_policy": {
+          "const": "explicit_source_only"
+        },
+        "ceiling_is_structural_slab": {
+          "const": false
+        }
+      }
+    },
+    "design_basis": {
+      "type": "object",
+      "required": [
+        "status",
+        "jurisdiction",
+        "code_profile_id",
+        "standard_title",
+        "edition",
+        "national_annex_id",
+        "selection_authority",
+        "project_specification_reference",
+        "legacy_project_justification"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "selected",
+            "unresolved"
+          ]
+        },
+        "jurisdiction": {
+          "type": "string"
+        },
+        "code_profile_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "standard_title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "edition": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "national_annex_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "selection_authority": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project_specification_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "legacy_project_justification": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "load_basis": {
+      "type": "object",
+      "required": [
+        "load_cases",
+        "load_combinations",
+        "design_actions_status",
+        "missing_actions"
+      ],
+      "properties": {
+        "load_cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "action_type",
+              "value_status",
+              "source_reference"
+            ],
+            "properties": {
+              "action_type": {
+                "enum": [
+                  "dead",
+                  "live",
+                  "concentrated",
+                  "impact",
+                  "special",
+                  "roof",
+                  "wind",
+                  "snow",
+                  "seismic",
+                  "earth_pressure",
+                  "water_pressure",
+                  "construction",
+                  "other"
+                ]
+              },
+              "value_status": {
+                "enum": [
+                  "source_confirmed",
+                  "user_confirmed",
+                  "missing",
+                  "not_applicable_pending_justification"
+                ]
+              },
+              "source_reference": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "load_combinations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "combination_id",
+              "source_reference",
+              "status"
+            ],
+            "properties": {
+              "combination_id": {
+                "type": "string"
+              },
+              "source_reference": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "source_confirmed",
+                  "user_confirmed",
+                  "missing"
+                ]
+              }
+            }
+          }
+        },
+        "design_actions_status": {
+          "enum": [
+            "complete_for_scope",
+            "incomplete",
+            "not_assessed"
+          ]
+        },
+        "missing_actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "site_context": {
+      "type": "object",
+      "required": [
+        "geotechnical_status",
+        "soil_report"
+      ],
+      "properties": {
+        "geotechnical_status": {
+          "enum": [
+            "not_required_for_requested_scope",
+            "missing",
+            "received_unreviewed",
+            "engineer_reviewed"
+          ]
+        },
+        "soil_report": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "requested_calculations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "calculation_id",
+          "scope",
+          "element_ids",
+          "confirmed_inputs",
+          "request_inputs",
+          "missing_input_ids",
+          "required_outputs",
+          "clarification_questions"
+        ],
+        "properties": {
+          "calculation_id": {
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "global_frame",
+              "slab",
+              "beam",
+              "column",
+              "foundation",
+              "stair",
+              "retaining_wall",
+              "structural_wall",
+              "bracing"
+            ]
+          },
+          "element_ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "confirmed_inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "request_inputs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "input_id",
+                "value",
+                "units",
+                "source_type",
+                "source_reference"
+              ],
+              "properties": {
+                "input_id": {
+                  "type": "string"
+                },
+                "value": {},
+                "units": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_type": {
+                  "enum": [
+                    "approved_drawing",
+                    "native_model",
+                    "user_confirmed",
+                    "engineer_reviewed_geotechnical_report",
+                    "project_specification"
+                  ]
+                },
+                "source_reference": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "missing_input_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "required_outputs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "clarification_questions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "external_provider": {
+      "type": "object",
+      "required": [
+        "status",
+        "provider_id",
+        "model_id"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "selected",
+            "not_selected"
+          ]
+        },
+        "provider_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "data_sharing_consent": {
+      "type": "object",
+      "required": [
+        "status",
+        "transmission_permitted"
+      ],
+      "properties": {
+        "status": {
+          "const": "not_granted"
+        },
+        "transmission_permitted": {
+          "const": false
+        }
+      }
+    },
+    "missing_inputs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "clarification_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "native_mutation_permitted": {
+      "const": false
+    },
+    "numerical_design_values_generated": {
+      "const": false
+    },
+    "roof_system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "system_type",
+        "roof_level_id",
+        "member_ids",
+        "source_sheet_types",
+        "source_sheet_ids",
+        "identification_status",
+        "notes"
+      ],
+      "properties": {
+        "system_type": {
+          "enum": [
+            "reinforced_concrete_roof_slab",
+            "reinforced_concrete_beam_roof",
+            "steel_truss",
+            "timber_truss",
+            "steel_rafter_system",
+            "timber_rafter_system",
+            "hybrid_roof",
+            "other_source_defined",
+            "unknown"
+          ]
+        },
+        "roof_level_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "member_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "source_sheet_types": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "structural_roof_slab_plan",
+              "structural_roof_framing_plan"
+            ]
+          }
+        },
+        "source_sheet_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "identification_status": {
+          "enum": [
+            "confirmed_from_source",
+            "unresolved"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

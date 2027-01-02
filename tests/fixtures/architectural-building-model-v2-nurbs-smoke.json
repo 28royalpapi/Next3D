@@ -1,0 +1,612 @@
+{
+  "schema_version": "nextai.architectural-building-model.v2",
+  "units": "mm",
+  "geometry_tolerance_mm": 1,
+  "project": {
+    "id": "nurbs-runtime-project",
+    "name": "Curved NURBS acceptance",
+    "design_stage": "schematic",
+    "jurisdiction_status": "unknown",
+    "jurisdiction": null,
+    "authority": null,
+    "code_basis_id": null
+  },
+  "site": {
+    "id": "nurbs-site",
+    "coordinate_frame_id": "site-frame",
+    "boundary": {
+      "kind": "polygon",
+      "components": [
+        {
+          "outer_ring": {
+            "kind": "linear",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                20000,
+                0
+              ],
+              [
+                20000,
+                20000
+              ],
+              [
+                0,
+                20000
+              ]
+            ]
+          },
+          "holes": []
+        }
+      ]
+    }
+  },
+  "coordinate_frames": [
+    {
+      "id": "site-frame",
+      "kind": "site",
+      "origin_mm": [
+        0,
+        0,
+        0
+      ],
+      "x_axis": [
+        1,
+        0,
+        0
+      ],
+      "y_axis": [
+        0,
+        1,
+        0
+      ],
+      "z_axis": [
+        0,
+        0,
+        1
+      ],
+      "units": "mm"
+    },
+    {
+      "id": "building-frame",
+      "kind": "building",
+      "origin_mm": [
+        0,
+        0,
+        0
+      ],
+      "x_axis": [
+        1,
+        0,
+        0
+      ],
+      "y_axis": [
+        0,
+        1,
+        0
+      ],
+      "z_axis": [
+        0,
+        0,
+        1
+      ],
+      "units": "mm",
+      "parent_frame_id": "site-frame",
+      "transform_to_parent": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "ground-frame",
+      "kind": "level",
+      "origin_mm": [
+        0,
+        0,
+        0
+      ],
+      "x_axis": [
+        1,
+        0,
+        0
+      ],
+      "y_axis": [
+        0,
+        1,
+        0
+      ],
+      "z_axis": [
+        0,
+        0,
+        1
+      ],
+      "units": "mm",
+      "parent_frame_id": "building-frame",
+      "transform_to_parent": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "buildings": [
+    {
+      "id": "nurbs-building",
+      "name": "Curved Gallery",
+      "site_id": "nurbs-site",
+      "coordinate_frame_id": "building-frame",
+      "footprint": {
+        "kind": "polygon",
+        "components": [
+          {
+            "outer_ring": {
+              "kind": "curve_chain",
+              "segments": [
+                {
+                  "kind": "nurbs",
+                  "degree": 2,
+                  "control_points_mm": [
+                    [
+                      10000,
+                      6000
+                    ],
+                    [
+                      10000,
+                      10000
+                    ],
+                    [
+                      6000,
+                      10000
+                    ]
+                  ],
+                  "knots": [
+                    0,
+                    0,
+                    0,
+                    1,
+                    1,
+                    1
+                  ],
+                  "weights": [
+                    1,
+                    0.7071067811865476,
+                    1
+                  ]
+                },
+                {
+                  "kind": "nurbs",
+                  "degree": 2,
+                  "control_points_mm": [
+                    [
+                      6000,
+                      10000
+                    ],
+                    [
+                      2000,
+                      10000
+                    ],
+                    [
+                      2000,
+                      6000
+                    ]
+                  ],
+                  "knots": [
+                    0,
+                    0,
+                    0,
+                    1,
+                    1,
+                    1
+                  ],
+                  "weights": [
+                    1,
+                    0.7071067811865476,
+                    1
+                  ]
+                },
+                {
+                  "kind": "nurbs",
+                  "degree": 2,
+                  "control_points_mm": [
+                    [
+                      2000,
+                      6000
+                    ],
+                    [
+                      2000,
+                      2000
+                    ],
+                    [
+                      6000,
+                      2000
+                    ]
+                  ],
+                  "knots": [
+                    0,
+                    0,
+                    0,
+                    1,
+                    1,
+                    1
+                  ],
+                  "weights": [
+                    1,
+                    0.7071067811865476,
+                    1
+                  ]
+                },
+                {
+                  "kind": "nurbs",
+                  "degree": 2,
+                  "control_points_mm": [
+                    [
+                      6000,
+                      2000
+                    ],
+                    [
+                      10000,
+                      2000
+                    ],
+                    [
+                      10000,
+                      6000
+                    ]
+                  ],
+                  "knots": [
+                    0,
+                    0,
+                    0,
+                    1,
+                    1,
+                    1
+                  ],
+                  "weights": [
+                    1,
+                    0.7071067811865476,
+                    1
+                  ]
+                }
+              ]
+            },
+            "holes": []
+          }
+        ]
+      },
+      "grids": [],
+      "levels": [
+        {
+          "id": "ground",
+          "name": "Ground",
+          "elevation_mm": 0,
+          "coordinate_frame_id": "ground-frame",
+          "floor_plate": {
+            "kind": "polygon",
+            "components": [
+              {
+                "outer_ring": {
+                  "kind": "curve_chain",
+                  "segments": [
+                    {
+                      "kind": "nurbs",
+                      "degree": 2,
+                      "control_points_mm": [
+                        [
+                          10000,
+                          6000
+                        ],
+                        [
+                          10000,
+                          10000
+                        ],
+                        [
+                          6000,
+                          10000
+                        ]
+                      ],
+                      "knots": [
+                        0,
+                        0,
+                        0,
+                        1,
+                        1,
+                        1
+                      ],
+                      "weights": [
+                        1,
+                        0.7071067811865476,
+                        1
+                      ]
+                    },
+                    {
+                      "kind": "nurbs",
+                      "degree": 2,
+                      "control_points_mm": [
+                        [
+                          6000,
+                          10000
+                        ],
+                        [
+                          2000,
+                          10000
+                        ],
+                        [
+                          2000,
+                          6000
+                        ]
+                      ],
+                      "knots": [
+                        0,
+                        0,
+                        0,
+                        1,
+                        1,
+                        1
+                      ],
+                      "weights": [
+                        1,
+                        0.7071067811865476,
+                        1
+                      ]
+                    },
+                    {
+                      "kind": "nurbs",
+                      "degree": 2,
+                      "control_points_mm": [
+                        [
+                          2000,
+                          6000
+                        ],
+                        [
+                          2000,
+                          2000
+                        ],
+                        [
+                          6000,
+                          2000
+                        ]
+                      ],
+                      "knots": [
+                        0,
+                        0,
+                        0,
+                        1,
+                        1,
+                        1
+                      ],
+                      "weights": [
+                        1,
+                        0.7071067811865476,
+                        1
+                      ]
+                    },
+                    {
+                      "kind": "nurbs",
+                      "degree": 2,
+                      "control_points_mm": [
+                        [
+                          6000,
+                          2000
+                        ],
+                        [
+                          10000,
+                          2000
+                        ],
+                        [
+                          10000,
+                          6000
+                        ]
+                      ],
+                      "knots": [
+                        0,
+                        0,
+                        0,
+                        1,
+                        1,
+                        1
+                      ],
+                      "weights": [
+                        1,
+                        0.7071067811865476,
+                        1
+                      ]
+                    }
+                  ]
+                },
+                "holes": []
+              }
+            ]
+          },
+          "spaces": [
+            {
+              "id": "nurbs-gallery",
+              "name": "Curved Gallery",
+              "space_type": "gallery",
+              "geometry": {
+                "kind": "polygon",
+                "components": [
+                  {
+                    "outer_ring": {
+                      "kind": "curve_chain",
+                      "segments": [
+                        {
+                          "kind": "nurbs",
+                          "degree": 2,
+                          "control_points_mm": [
+                            [
+                              10000,
+                              6000
+                            ],
+                            [
+                              10000,
+                              10000
+                            ],
+                            [
+                              6000,
+                              10000
+                            ]
+                          ],
+                          "knots": [
+                            0,
+                            0,
+                            0,
+                            1,
+                            1,
+                            1
+                          ],
+                          "weights": [
+                            1,
+                            0.7071067811865476,
+                            1
+                          ]
+                        },
+                        {
+                          "kind": "nurbs",
+                          "degree": 2,
+                          "control_points_mm": [
+                            [
+                              6000,
+                              10000
+                            ],
+                            [
+                              2000,
+                              10000
+                            ],
+                            [
+                              2000,
+                              6000
+                            ]
+                          ],
+                          "knots": [
+                            0,
+                            0,
+                            0,
+                            1,
+                            1,
+                            1
+                          ],
+                          "weights": [
+                            1,
+                            0.7071067811865476,
+                            1
+                          ]
+                        },
+                        {
+                          "kind": "nurbs",
+                          "degree": 2,
+                          "control_points_mm": [
+                            [
+                              2000,
+                              6000
+                            ],
+                            [
+                              2000,
+                              2000
+                            ],
+                            [
+                              6000,
+                              2000
+                            ]
+                          ],
+                          "knots": [
+                            0,
+                            0,
+                            0,
+                            1,
+                            1,
+                            1
+                          ],
+                          "weights": [
+                            1,
+                            0.7071067811865476,
+                            1
+                          ]
+                        },
+                        {
+                          "kind": "nurbs",
+                          "degree": 2,
+                          "control_points_mm": [
+                            [
+                              6000,
+                              2000
+                            ],
+                            [
+                              10000,
+                              2000
+                            ],
+                            [
+                              10000,
+                              6000
+                            ]
+                          ],
+                          "knots": [
+                            0,
+                            0,
+                            0,
+                            1,
+                            1,
+                            1
+                          ],
+                          "weights": [
+                            1,
+                            0.7071067811865476,
+                            1
+                          ]
+                        }
+                      ]
+                    },
+                    "holes": []
+                  }
+                ]
+              },
+              "target_area_m2": 50.265,
+              "minimum_area_m2": 49,
+              "maximum_area_m2": 51,
+              "adjacent_to": [],
+              "separated_from": [],
+              "boundary_wall_ids": [],
+              "dimension_status": "derived",
+              "occupancy": 10
+            }
+          ],
+          "walls": [],
+          "openings": [],
+          "voids": [],
+          "vertical_routes": []
+        }
+      ]
+    }
+  ],
+  "uncertainty_register": [],
+  "planning_disposition": "actions_proposed",
+  "mutation_permitted": false
+}

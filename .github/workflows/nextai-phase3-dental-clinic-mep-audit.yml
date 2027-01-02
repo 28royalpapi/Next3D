@@ -1,0 +1,52 @@
+name: NextAI Phase 3 Dental Clinic two-storey MEP source audit
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - ".github/workflows/nextai-phase3-dental-clinic-mep-audit.yml"
+      - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+      - "tests/nextai/test_phase3_ifc_source_audit.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dental-source-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile IFC source and geometry tools
+        run: |
+          python -m py_compile training/nextai/operator_phase3/audit_ifc_source_models.py training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py
+      - name: Install pinned IFC geometry dependencies
+        run: |
+          python -m pip install "ifcopenshell==0.9.0.post1" "matplotlib>=3.8,<4" "shapely==2.1.2"
+      - name: Test pinned IFC source parser and projection geometry
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_phase3_ifc_source_audit.py" -v
+          python -m unittest discover -s tests/nextai -p "test_phase3_ifc_candidate_plan_views.py" -v
+      - name: Parse pinned dental clinic IFC models with IfcOpenShell and render review candidates
+        run: |
+          python training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-dental-clinic \
+            --output-dir dental-clinic-source-audit/views
+      - name: Upload dental clinic source, system-group and view audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-dental-clinic-source-audit
+          path: dental-clinic-source-audit/views/**
+          if-no-files-found: error
+          retention-days: 30

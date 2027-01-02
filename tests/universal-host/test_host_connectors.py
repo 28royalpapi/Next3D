@@ -63,6 +63,16 @@ class HostIdentityTests(unittest.TestCase):
         self.assertIn("SetBusy(true)", source)
         self.assertIn("SetBusy(false)", source)
 
+    def test_native_tool_palette_search_uses_plain_language_task_keywords(self):
+        source = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeToolPaletteWindow.cs").read_text(encoding="utf-8")
+        self.assertIn("BuildToolSearchTerms", source)
+        self.assertIn("bungalow", source)
+        self.assertIn("dog leg landing", source)
+        self.assertIn("plumbing pipe water drainage", source)
+        self.assertIn("mechanical part component assembly", source)
+        self.assertIn("item.SearchTerms.IndexOf(filter", source)
+        self.assertIn("tool.HostId.Length + 1", source)
+
     def test_canonical_designer_credit_is_used_by_freecad_and_nextcad_patches(self):
         standalone = (ROOT / "adapters/nextcad-ai/NextAI/next_ai/ui.py").read_text(encoding="utf-8")
         patch = (ROOT / "patches/nextcad.patch").read_text(encoding="utf-8")
@@ -106,6 +116,12 @@ class HostIdentityTests(unittest.TestCase):
             HostIdentity("unknown", "Unknown", "1", "x", "1", "windows").validate()
         with self.assertRaises(HostContractError):
             HostIdentity("revit", "Autodesk Revit", "", "revit-dotnet", "0.1", "windows").validate()
+
+    def test_only_the_four_product_hosts_are_accepted(self):
+        for host_id in ("nextcad", "nextbim", "civil3d", "xbim"):
+            with self.subTest(host_id=host_id):
+                with self.assertRaises(HostContractError):
+                    HostIdentity(host_id, host_id, "1", "legacy", "0.1", "windows").validate()
 
     def test_native_host_marker_wins_over_file_extension_guessing(self):
         from nextai_host_core import detect_embedded_host

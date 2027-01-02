@@ -1,0 +1,79 @@
+name: NextAI Phase 3 architecture-only Kaggle preflight — no submission
+on:
+  push:
+    branches: [nextai-phase3-action-planning-20261228]
+    paths:
+      - ".github/workflows/nextai-phase3-architecture-kaggle-preflight.yml"
+      - "training/nextai/operator_phase3/architecture_operator_profile.v1.json"
+      - "training/nextai/operator_phase3/architecture_reference_source_register.v1.json"
+      - "training/nextai/operator_phase3/architecture_operator_dataset.py"
+      - "training/nextai/operator_phase3/prepare_architecture_operator_sft.py"
+      - "training/nextai/operator_phase3/prepare_architecture_operator_sft_impl.py"
+      - "training/nextai/operator_phase3/phase3_architecture_kaggle_preflight.py"
+      - "training/nextai/kaggle-operator-phase3-architecture-6000/**"
+  pull_request:
+    paths:
+      - ".github/workflows/nextai-phase3-architecture-kaggle-preflight.yml"
+      - "training/nextai/operator_phase3/architecture_operator_profile.v1.json"
+      - "training/nextai/operator_phase3/architecture_reference_source_register.v1.json"
+      - "training/nextai/operator_phase3/architecture_operator_dataset.py"
+      - "training/nextai/operator_phase3/prepare_architecture_operator_sft.py"
+      - "training/nextai/operator_phase3/prepare_architecture_operator_sft_impl.py"
+      - "training/nextai/operator_phase3/phase3_architecture_kaggle_preflight.py"
+      - "training/nextai/kaggle-operator-phase3-architecture-6000/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nextai-phase3-architecture-kaggle-preflight-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  architecture-preflight:
+    name: Check architecture-only dataset visibility and integrity without training
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+      - name: Check out exact repository revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install preflight-only dependencies
+        run: python -m pip install --disable-pip-version-check "kagglehub>=0.3.0" pillow
+      - name: Verify Kaggle account
+        id: kaggle_auth
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          if [ -z "${KAGGLE_API_TOKEN:-}" ]; then
+            echo "KAGGLE_AUTH=BLOCKED_SECRET_MISSING"
+            exit 1
+          fi
+          python - <<'PY'
+          from kagglehub.auth import whoami
+          identity = whoami()
+          username = identity.get("username") if isinstance(identity, dict) else None
+          print("KAGGLE_AUTH_USERNAME=" + str(username))
+          if username != "habeeblateef":
+              raise SystemExit("KAGGLE_ACCOUNT_MISMATCH")
+          print("KAGGLE_AUTH=PASS")
+          PY
+      - name: Check private architecture dataset and validate without submission
+        env:
+          KAGGLE_AUTH_STEP_OUTCOME: ${{ steps.kaggle_auth.outcome }}
+        run: |
+          set -euo pipefail
+          python training/nextai/operator_phase3/phase3_architecture_kaggle_preflight.py
+      - name: Upload architecture-only preflight receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-architecture-kaggle-preflight
+          path: phase3-architecture-kaggle-preflight-receipt.json
+          if-no-files-found: error
+          retention-days: 30

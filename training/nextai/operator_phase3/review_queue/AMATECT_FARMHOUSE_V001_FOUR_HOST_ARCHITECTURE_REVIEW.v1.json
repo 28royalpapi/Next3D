@@ -1,0 +1,1203 @@
+{
+  "schema_version": "nextai.phase3.action-plan-review-queue.v1",
+  "status": "DRAFT_FOR_HUMAN_VISUAL_COORDINATE_AND_HOST_PLAN_REVIEW_NOT_TRAINING_ELIGIBLE",
+  "evidence_class": "planning_supervision_candidate",
+  "native_execution_claim": false,
+  "reference_group": {
+    "id": "amatect-virginia-farmhouse-v001-two-storey-architecture-review-01",
+    "family": "architectural_building",
+    "drawing_id": "amatect-virginia-farmhouse-v001",
+    "source_relationship": "A1.2 and A1.3 are the first- and second-floor plans in the same 25-page Farmhouse Drawing Set V-001 PDF.",
+    "source_bundle_order": [
+      "A1.2",
+      "A1.3",
+      "A3.0",
+      "A3.2",
+      "A4.0"
+    ],
+    "source_pdf_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Farmhouse_Drawing_Set_V-001.pdf",
+    "source_pdf_page_indices_zero_based": [
+      5,
+      6,
+      17,
+      19,
+      20
+    ],
+    "source_pdf_page_numbers": [
+      6,
+      7,
+      18,
+      20,
+      21
+    ],
+    "source_pdf_sha1": "bea8a1911b9cebffadaebee5c603dfa360a41ece",
+    "source_pdf_sha256": "5d3c5552f4fc5710e1bef0b92c6c5f35f460da47b22e7a80e9e4183b56dbfdbf",
+    "source_pdf_bytes": 2660844,
+    "source_pdf_page_count": 25,
+    "source_license": "CC BY-SA 3.0",
+    "license_attribution": "Amatect / Jay Osborne (2014–2015), Farmhouse Drawing Set V-001. Attribute author and source, link CC BY-SA 3.0, indicate changes; public redistributed adaptations must retain CC BY-SA 3.0 or a compatible licence. Phase 3 adapter distribution remains private pending separate licence review or must be under CC BY-SA 3.0.",
+    "license_compatibility_status": "PROJECT_OWNER_CONDITIONALLY_APPROVED_PRIVATE_TRAINING_USE_CC_BY_SA_3_0",
+    "source_images": [
+      {
+        "sheet": "A1.2",
+        "level": "first_floor",
+        "page_number": 6,
+        "sha256": "f97bee32cef9c562186dbee668b740808d097320a69edb57134a4e543ac54cff"
+      },
+      {
+        "sheet": "A1.3",
+        "level": "second_floor",
+        "page_number": 7,
+        "sha256": "5892ae853ffda7150adefe1a58593bfae76b9fb9283da7b9a0d1c73d72e7b2f7"
+      },
+      {
+        "sheet": "A3.0",
+        "level": "building_section",
+        "page_number": 18,
+        "sha256": "81dcfc4a37cd2a16a73caf6c8d2fde2cdce7097703d7e623aa14ef14400d3559"
+      },
+      {
+        "sheet": "A3.2",
+        "level": "stair_section",
+        "page_number": 20,
+        "sha256": "f5e3482960232b8aaa7c764ee0dfda227d528e74685fdf6ec8e9c70afa0d282f"
+      },
+      {
+        "sheet": "A4.0",
+        "level": "stair_and_wall_details",
+        "page_number": 21,
+        "sha256": "d2462d2be733c472721385d204d12a052eef27a13e82911dc8406fb297f7c742"
+      }
+    ],
+    "paired_reference_rule": "If admitted, use the identical ordered A1.2/A1.3/A3.0/A3.2/A4.0 image bytes and one confirmed-requirements hash independently for AutoCAD, Revit, FreeCAD and BIMCraft; keep all four records in one split.",
+    "source_cad": {
+      "official_download_url": "https://www.amatect.com/s/FarmhouseV-001a.dwg",
+      "dwg_signature": "AC1027",
+      "dwg_bytes": 1928787,
+      "dwg_sha256": "a8a06a5aebf91fd79398b505d299f8becd9e5deee9832603bd813dfc6bd6ab43",
+      "dwg_sha1": "e332e9f1e86ccad05c13a9b94a530aa28d16065c",
+      "conversion": {
+        "tool": "LibreDWG dwg2dxf",
+        "upstream_commit": "0e062c4cd7e9f39eb2dcf2ae17d5f76ab4ce7b90",
+        "archive_git_blob_sha1": "f30d50ed8e86094a43ca88a90c5f5cdf9d6ef048",
+        "upstream_license": "GPL-3.0-or-later",
+        "dxf_acadver": "AC1027",
+        "dxf_insunits": 1,
+        "unit": "inch",
+        "dxf_bytes": 12212477,
+        "dxf_sha256": "ed9fd441c86ba971dd006d77dc92e2168f2cb1ca152d9bd24d76216e813357bf",
+        "modelspace_entities": 19940,
+        "audit_errors": 0,
+        "audit_fixes": 317,
+        "limitations": "LibreDWG reported unknown SAB tags and unstable/unsupported classes. The derivative is not authoritative for unsupported entities; verify against the original DWG, PDF, and native AutoCAD."
+      },
+      "vector_audit": {
+        "script": "training/nextai/operator_phase3/extract_amatect_plans.py",
+        "output": "CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json",
+        "sha256": "20b12f9413c9b408e913e5898872a41fd7dbd178f5bc9b0872b0fb4207a43c13",
+        "parser": "ezdxf 1.4.4",
+        "sheets": [
+          {
+            "sheet": "A1.2",
+            "level_id": "first-floor",
+            "entities": 553,
+            "dimensions": 59,
+            "lines": 373,
+            "arcs": 5,
+            "circles": 10,
+            "polylines": 21,
+            "inserts": 24,
+            "leaders": 11,
+            "mtext": 49,
+            "hatches": 1
+          },
+          {
+            "sheet": "A1.3",
+            "level_id": "second-floor",
+            "entities": 477,
+            "dimensions": 55,
+            "lines": 295,
+            "arcs": 13,
+            "circles": 10,
+            "polylines": 17,
+            "inserts": 24,
+            "leaders": 14,
+            "mtext": 47,
+            "ellipses": 1,
+            "hatches": 1
+          }
+        ],
+        "proposed_origins_wcs_inches": {
+          "A1.2": [
+            1824.000078465245,
+            6577.274715468215
+          ],
+          "A1.3": [
+            3456.000078465245,
+            6577.274715468215
+          ]
+        },
+        "proposed_local_footprint_mm": {
+          "width": 9753.6,
+          "depth": 4876.8
+        },
+        "proposed_local_footprint_ft": {
+          "width": 32,
+          "depth": 16
+        },
+        "origin_approval_status": "PROPOSED_NOT_HUMAN_APPROVED",
+        "semantic_classification_status": "UNMAPPED_VECTOR_PRIMITIVES",
+        "bytes": 1031803
+      }
+    },
+    "project_license_decision_file": "training/nextai/operator_phase3/licensing/AMATECT_FARMHOUSE_V001_CC_BY_SA_3_0_CONDITIONAL_APPROVAL_2026-12-29.md",
+    "source_approval_scope": "Private/internal architecture-planning training use conditionally approved by project-owner instruction; this is not human visual review or host-plan approval."
+  },
+  "proposed_scope": {
+    "task_family": "architectural_plan_interpretation",
+    "requirement": "Faithfully reconstruct the first- and second-floor plan sheets from the supplied source images. Preserve the original room layout, wall/opening relationships, porch geometry, central stair, and annotated dimensions. Do not redesign, scale the PDF as a substitute for written dimensions, or infer unlabelled geometry.",
+    "source_units": "imperial feet and inches",
+    "drawing_scale": "A1.2/A1.3 print 1/4 in = 1 ft; sections/details state their own scales. The PDF general notes say not to scale drawings; written dimensions take precedence.",
+    "confirmed_dimension_text": [
+      {
+        "sheet": "A1.2",
+        "text": "32'",
+        "meaning": "overall horizontal dimension",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.2",
+        "text": "16'",
+        "meaning": "overall principal enclosed plan depth",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.2",
+        "text": "16 RISERS @ 7.5\"",
+        "meaning": "main internal stair flight",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.2",
+        "text": "3 RISERS @ 7.5\"",
+        "meaning": "porch step annotation",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.3",
+        "text": "32'",
+        "meaning": "overall horizontal dimension",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.3",
+        "text": "16'",
+        "meaning": "overall principal enclosed plan depth",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A1.3",
+        "text": "16 RISERS @ 7.5\"",
+        "meaning": "upper-floor stair annotation",
+        "status": "visible_source_annotation"
+      },
+      {
+        "sheet": "A3.0",
+        "text": "+0'-0\"",
+        "meaning": "first-floor finish datum",
+        "status": "visible_level_elevation"
+      },
+      {
+        "sheet": "A3.0",
+        "text": "+10'-0\"",
+        "meaning": "second-floor finish elevation; 10 ft above first-floor finish",
+        "status": "visible_level_elevation"
+      },
+      {
+        "sheet": "A3.0",
+        "text": "+19'-0\"",
+        "meaning": "ceiling top-of-plate elevation",
+        "status": "visible_level_elevation"
+      },
+      {
+        "sheet": "A3.0",
+        "text": "+29'-2\"",
+        "meaning": "roof ridge elevation",
+        "status": "visible_level_elevation"
+      },
+      {
+        "sheet": "A3.2",
+        "text": "80\" MIN CLEAR",
+        "meaning": "stair/hall clearance note",
+        "status": "visible_section_annotation"
+      },
+      {
+        "sheet": "A4.0",
+        "text": "10\" TYP",
+        "meaning": "typical stair tread depth",
+        "status": "visible_stair_detail_annotation"
+      },
+      {
+        "sheet": "A4.0",
+        "text": "7-1/2\" TYP",
+        "meaning": "typical stair riser height",
+        "status": "visible_stair_detail_annotation"
+      },
+      {
+        "sheet": "A4.0",
+        "text": "6\" MIN AT WINDER",
+        "meaning": "minimum winder depth at narrow end",
+        "status": "visible_stair_detail_annotation"
+      },
+      {
+        "sheet": "A4.0",
+        "text": "2X4 WOOD STUDS @ 16\" OC",
+        "meaning": "typical interior/exterior wall framing note; finish build-ups differ by wall detail",
+        "status": "visible_wall_detail_annotation"
+      }
+    ],
+    "observations": [
+      {
+        "sheet": "A1.2",
+        "level": "first_floor",
+        "features": [
+          "LIVING ROOM",
+          "KITCHEN",
+          "DINING",
+          "FRONT PORCH",
+          "BACK PORCH",
+          "UTILITY",
+          "COATS",
+          "WC",
+          "LAUNDRY",
+          "central stair flight",
+          "woodstove and chimney",
+          "corner cupboard",
+          "perimeter/interior walls, doors and swing arcs, windows"
+        ],
+        "confidence": "visually legible at full-page render"
+      },
+      {
+        "sheet": "A1.3",
+        "level": "second_floor",
+        "features": [
+          "MAIN BEDROOM",
+          "BEDROOM",
+          "BATHROOM",
+          "STAIR HALL",
+          "FRONT PORCH ROOF",
+          "BACK PORCH ROOF",
+          "central stair flight and landing",
+          "masonry chimney",
+          "perimeter/interior walls, doors and swing arcs, windows"
+        ],
+        "confidence": "visually legible at full-page render"
+      },
+      {
+        "sheet": "A3.0",
+        "level": "building_section",
+        "features": [
+          "first-floor finish +0'-0\"",
+          "second-floor finish +10'-0\"",
+          "ceiling top-of-plate +19'-0\"",
+          "roof ridge +29'-2\"",
+          "main bedroom, bedroom and living room section context",
+          "floor framing, roof framing and chimney relationship"
+        ],
+        "confidence": "visually legible at full-page render"
+      },
+      {
+        "sheet": "A3.2",
+        "level": "stair_section",
+        "features": [
+          "section through central hall and staircase",
+          "winder stair flight",
+          "open-to-living-room void",
+          "first-floor finish +0'-0\"",
+          "second-floor finish +10'-0\"",
+          "80 inch minimum stair/hall clearance note"
+        ],
+        "confidence": "visually legible at full-page render"
+      },
+      {
+        "sheet": "A4.0",
+        "level": "stair_and_wall_details",
+        "features": [
+          "stair section detail with winder platform construction",
+          "10 inch typical tread",
+          "7.5 inch typical riser",
+          "6 inch minimum at winder",
+          "typical exterior and interior wall build-ups"
+        ],
+        "confidence": "visually legible at full-page render"
+      }
+    ],
+    "explicit_unknowns": [
+      "Although 59 (A1.2) and 55 (A1.3) source DIMENSION entities now have measured values and endpoints in the vector audit, their associations to each room, wall face/centreline, door/window opening and stairwell object have not been human reviewed.",
+      "The main floor-plan PDF vector geometry has not yet been converted into a reviewed wall-face/centreline, room-boundary and opening-coordinate schedule.",
+      "A local model origin must be selected and applied consistently; the source's grid symbols alone do not define a georeferenced project origin.",
+      "The exact horizontal winder/stairwell outline and slab/open-to-below boundary must be reconciled between A1.2, A1.3, A3.2 and A4.0 vector geometry.",
+      "Wall construction notes show 2x4 framing, but host-specific wall types must account for different interior, exterior, tile-wall and finish build-ups; do not map every wall to one generic thickness.",
+      "Exact door/window family/type mapping and host-specific offsets must be selected from each active host's available families/types.",
+      "This source set is explicitly educational and disclaims being a legal contract or architectural service; do not treat it as construction-certified design."
+    ],
+    "non_scope": "This is an architecture-only two-floor reference candidate. A1.5/A1.6 are reflected-ceiling/electrical sheets, not the eight-sheet coordinated same-building MEP package. The source explicitly treats HVAC/plumbing as design-build; no full-floor HVAC or plumbing sheets are supplied.",
+    "vector_geometry": {
+      "source_of_truth": "Hash-verified original DWG; DXF is an inspection derivative.",
+      "plan_origins_and_footprints": {
+        "A1.2": {
+          "origin_wcs_inches": [
+            1824.000078465245,
+            6577.274715468215
+          ],
+          "local_envelope_mm": {
+            "x": 0,
+            "y": 0,
+            "width": 9753.6,
+            "depth": 4876.8
+          }
+        },
+        "A1.3": {
+          "origin_wcs_inches": [
+            3456.000078465245,
+            6577.274715468215
+          ],
+          "local_envelope_mm": {
+            "x": 0,
+            "y": 0,
+            "width": 9753.6,
+            "depth": 4876.8
+          }
+        }
+      },
+      "levels": {
+        "first_floor_finish_mm": 0,
+        "second_floor_finish_mm": 3048,
+        "source": "A3.0/A3.2 visible level tags"
+      },
+      "extracted_room_and_area_labels": {
+        "A1.2": [
+          {
+            "label": "LIVING ROOM",
+            "local_mm": [
+              1825.0079,
+              3725.1966
+            ]
+          },
+          {
+            "label": "KITCHEN",
+            "local_mm": [
+              8321.5064,
+              3725.1966
+            ]
+          },
+          {
+            "label": "DINING",
+            "local_mm": [
+              8321.5064,
+              1677.5327
+            ]
+          },
+          {
+            "label": "UTILITY",
+            "local_mm": [
+              6191.8583,
+              2823.6525
+            ]
+          },
+          {
+            "label": "COATS",
+            "local_mm": [
+              6191.8583,
+              1947.3525
+            ]
+          },
+          {
+            "label": "WC",
+            "local_mm": [
+              6191.8583,
+              4661.3727
+            ]
+          },
+          {
+            "label": "LAUNDRY",
+            "local_mm": [
+              3794.6317,
+              2219.3615
+            ]
+          },
+          {
+            "label": "FRONT PORCH",
+            "local_mm": [
+              1825.0079,
+              -1121.3234
+            ]
+          },
+          {
+            "label": "BACK PORCH",
+            "local_mm": [
+              5474.3493,
+              5681.9848
+            ]
+          }
+        ],
+        "A1.3": [
+          {
+            "label": "MAIN BEDROOM",
+            "local_mm": [
+              1889.8202,
+              2538.4485
+            ]
+          },
+          {
+            "label": "BEDROOM",
+            "local_mm": [
+              7921.9622,
+              1593.5711
+            ]
+          },
+          {
+            "label": "BATHROOM",
+            "local_mm": [
+              7939.0093,
+              4602.5631
+            ]
+          },
+          {
+            "label": "STAIR HALL",
+            "local_mm": [
+              4814.7151,
+              4602.5631
+            ]
+          }
+        ]
+      },
+      "mapping_limitations": [
+        "Label insertion points are not room-boundary centroids or rectangles and must not be used as room geometry.",
+        "Vector lines, arcs, polylines, blocks and dimensions are preserved with original handles and source/local coordinates, but their semantic roles have not been reconciled across overlapping wall/opening geometry.",
+        "The two level origins are proposals; the user or accountable reviewer must approve one shared grid/datum transformation.",
+        "No source wall thickness, room footprint, opening offset or family/type value is inferred from annotation text alone."
+      ],
+      "dimension_audit": {
+        "status": "SOURCE_DIMENSION_ENTITIES_EXTRACTED_FROM_HASH_VERIFIED_DWG_DXF_DERIVATIVE",
+        "audit_artifact_path": "CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json",
+        "audit_artifact_sha256": "20b12f9413c9b408e913e5898872a41fd7dbd178f5bc9b0872b0fb4207a43c13",
+        "source_length_unit": "inch (DXF $INSUNITS=1)",
+        "conversion_to_mm": 25.4,
+        "extraction_method": "ezdxf DIMENSION.get_measurement(); each schedule item retains source handle, dimension type, exact measurement, dimension text override, extension points and dimension line point.",
+        "sheets": {
+          "A1.2": {
+            "dimension_entity_count": 59,
+            "measured_count": 59,
+            "unmeasured_count": 0,
+            "principal_overall_dimensions_in": [
+              384,
+              192
+            ],
+            "principal_overall_dimensions_mm": [
+              9753.6,
+              4876.8
+            ]
+          },
+          "A1.3": {
+            "dimension_entity_count": 55,
+            "measured_count": 55,
+            "unmeasured_count": 0,
+            "principal_overall_dimensions_in": [
+              384,
+              192
+            ],
+            "principal_overall_dimensions_mm": [
+              9753.6,
+              4876.8
+            ]
+          }
+        },
+        "interpretation_boundary": "Exact dimension entities and endpoints are now available from the verified vector audit. They have not yet been semantically assigned to each room boundary, wall face/centreline, opening, stairwell or host-native parameter. Do not infer that a dimension's endpoint pair identifies a wall or opening until the original DWG/PDF is reviewed.",
+        "semantic_mapping_status": "NOT_REVIEWED",
+        "human_review_status": "PENDING"
+      },
+      "source_marker_audit": {
+        "status": "SOURCE_BLOCK_INSERTS_AND_TEXT_LABELS_EXTRACTED_FROM_HASH_VERIFIED_DWG_DXF_DERIVATIVE",
+        "source_file_sha256": "20b12f9413c9b408e913e5898872a41fd7dbd178f5bc9b0872b0fb4207a43c13",
+        "extraction_method": "Original DWG was converted to a DXF inspection derivative; the vector audit retains INSERT block name, handle, source layer, insertion coordinate in local millimetres, rotation and X/Y/Z scales, plus MTEXT handle/layer/text/position.",
+        "sheets": {
+          "A1.2": {
+            "source_entity_count": 553,
+            "entity_counts": {
+              "LINE": 373,
+              "DIMENSION": 59,
+              "MTEXT": 49,
+              "INSERT": 24,
+              "LWPOLYLINE": 21,
+              "LEADER": 11,
+              "CIRCLE": 10,
+              "ARC": 5,
+              "HATCH": 1
+            },
+            "block_inserts": {
+              "door_symbols": 6,
+              "window_symbols": 5,
+              "plumbing_fixture_symbols": 3,
+              "appliance_or_heating_symbols": 1,
+              "sheet_annotation_or_border": 8,
+              "unclassified_blocks": 1
+            },
+            "exact_named_blocks": {
+              "door plan 36 thirdclosed": 2,
+              "door plan 30": 1,
+              "door plan 24": 3,
+              "window plan 30": 3,
+              "window plan 24": 2,
+              "Sink - Kitchen - 2": 1,
+              "Sink - Corner - 1": 1,
+              "TOILET wall hung plan": 1,
+              "Woodstove Jotul F3 Plan": 1
+            },
+            "visible_room_or_space_labels": [
+              "LIVING ROOM",
+              "KITCHEN",
+              "DINING",
+              "FRONT PORCH",
+              "UTILITY",
+              "COATS",
+              "WC",
+              "LAUNDRY",
+              "BACK PORCH"
+            ],
+            "stair_annotations": [
+              "16 RISERS @ 7.5 inches",
+              "3 RISERS @ 7.5 inches (two annotations)",
+              "UP",
+              "RAILING",
+              "STAIRCASE DETAIL PLAN: SEE 3/A1.7"
+            ]
+          },
+          "A1.3": {
+            "source_entity_count": 477,
+            "entity_counts": {
+              "LINE": 295,
+              "DIMENSION": 55,
+              "MTEXT": 47,
+              "INSERT": 24,
+              "LWPOLYLINE": 17,
+              "LEADER": 14,
+              "ARC": 13,
+              "CIRCLE": 10,
+              "ELLIPSE": 1,
+              "HATCH": 1
+            },
+            "block_inserts": {
+              "door_symbols": 6,
+              "window_symbols": 7,
+              "plumbing_fixture_symbols": 1,
+              "appliance_or_heating_symbols": 0,
+              "sheet_annotation_or_border": 10,
+              "unclassified_blocks": 0
+            },
+            "exact_named_blocks": {
+              "door plan 24": 3,
+              "door plan 30": 3,
+              "window plan 24": 3,
+              "window plan 30": 4,
+              "TOILET round TOTO top": 1
+            },
+            "visible_room_or_space_labels": [
+              "MAIN BEDROOM",
+              "BEDROOM",
+              "BATHROOM",
+              "STAIR HALL"
+            ],
+            "stair_annotations": [
+              "16 RISERS @ 7.5 inches",
+              "DOWN",
+              "STAIRCASE DETAIL PLAN ON 3/A1.7"
+            ]
+          }
+        },
+        "semantic_boundaries": [
+          "Door/window block names identify the source symbol category, not the host-specific wall-hosted family, cut geometry or exact opening width without checking the referenced block definition and the original wall geometry.",
+          "Fixture block names identify sink/toilet symbols; this is not a complete plumbing plan or pipe network.",
+          "Numeric geometry layers 0-5 do not themselves prove wall, centreline, room-boundary, partition or stairwell roles.",
+          "All extracted object coordinates are a source-derived candidate transform; common project origin and all symbol-to-wall relationships still require review."
+        ],
+        "human_review_status": "PENDING",
+        "placement_basis": {
+          "status": "TRANSFORMED_BLOCK_BOUNDS_AVAILABLE_INSERT_ANCHORS_NOT_VALID_PLACEMENT_POINTS",
+          "source_bbox": "ezdxf bounding-box extents of the transformed INSERT block geometry in WCS inches",
+          "candidate_transform": "Each WCS bbox was transformed to millimetres relative to the proposed floor origin stored for that sheet. The floor origin itself remains unapproved.",
+          "reason": "The original INSERT anchor coordinates may be far outside the visible plan because block definitions can have non-zero base-point offsets. Use transformed block bounds for visual alignment, not raw INSERT anchors.",
+          "interpretation_boundary": "Bounds show source symbol geometry extents; they do not prove the exact wall opening/cut or host wall-family placement."
+        },
+        "transformed_symbol_bounds_local_mm": {
+          "A1.2": [
+            {
+              "handle": "134F",
+              "symbol": "door plan 36 thirdclosed",
+              "bbox": [
+                4953,
+                4311.65,
+                6019.8,
+                4953
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3435",
+              "symbol": "door plan 36 thirdclosed",
+              "bbox": [
+                4343.4,
+                -76.2,
+                5410.2,
+                565.15
+              ],
+              "rotation_degrees": 180
+            },
+            {
+              "handle": "369C",
+              "symbol": "door plan 30",
+              "bbox": [
+                3784.6,
+                750.2346,
+                4584.7,
+                1416.05
+              ],
+              "rotation_degrees": 90
+            },
+            {
+              "handle": "3DE",
+              "symbol": "door plan 24",
+              "bbox": [
+                5556.9977,
+                2165.35,
+                6115.05,
+                2813.05
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3DF",
+              "symbol": "door plan 24",
+              "bbox": [
+                6197.6,
+                857.9977,
+                6845.3,
+                1416.05
+              ],
+              "rotation_degrees": 90
+            },
+            {
+              "handle": "3E0",
+              "symbol": "door plan 24",
+              "bbox": [
+                5988.05,
+                3714.75,
+                6546.1023,
+                4362.45
+              ],
+              "rotation_degrees": 180
+            },
+            {
+              "handle": "393",
+              "symbol": "window plan 30",
+              "bbox": [
+                1524,
+                -76.2,
+                2438.4,
+                133.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "395",
+              "symbol": "window plan 30",
+              "bbox": [
+                7315.2,
+                -76.2,
+                8229.6,
+                133.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3B5",
+              "symbol": "window plan 24",
+              "bbox": [
+                1600.188,
+                4743.45,
+                2362.188,
+                4953
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3BF",
+              "symbol": "window plan 24",
+              "bbox": [
+                7391.388,
+                4743.45,
+                8153.388,
+                4953
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3C6",
+              "symbol": "window plan 30",
+              "bbox": [
+                9620.25,
+                1981.2,
+                9829.8,
+                2895.6
+              ],
+              "rotation_degrees": 90
+            },
+            {
+              "handle": "3420",
+              "symbol": "Sink - Kitchen - 2",
+              "bbox": [
+                7143.75,
+                3740.15,
+                7600.95,
+                4273.55
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3436",
+              "symbol": "Sink - Corner - 1",
+              "bbox": [
+                6546.85,
+                4413.25,
+                6902.45,
+                4768.85
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "8904",
+              "symbol": "TOILET wall hung plan",
+              "bbox": [
+                6327.5433,
+                3067.05,
+                6690.0055,
+                3612.4918
+              ],
+              "rotation_degrees": 90
+            }
+          ],
+          "A1.3": [
+            {
+              "handle": "29F",
+              "symbol": "door plan 24",
+              "bbox": [
+                533.6417,
+                3822.3035,
+                1233.0442,
+                4343.1583
+              ],
+              "rotation_degrees": 315
+            },
+            {
+              "handle": "2B4",
+              "symbol": "door plan 30",
+              "bbox": [
+                3099.7346,
+                3905.25,
+                3765.55,
+                4705.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "3414",
+              "symbol": "door plan 24",
+              "bbox": [
+                6203.95,
+                2597.8977,
+                6851.65,
+                3155.95
+              ],
+              "rotation_degrees": 270
+            },
+            {
+              "handle": "3627",
+              "symbol": "door plan 30",
+              "bbox": [
+                5988.05,
+                171.45,
+                6653.8654,
+                971.55
+              ],
+              "rotation_degrees": 180
+            },
+            {
+              "handle": "3641",
+              "symbol": "door plan 24",
+              "bbox": [
+                533.6417,
+                533.6417,
+                1233.0442,
+                1054.4965
+              ],
+              "rotation_degrees": 225
+            },
+            {
+              "handle": "3662",
+              "symbol": "door plan 30",
+              "bbox": [
+                5988.05,
+                3905.25,
+                6653.8654,
+                4705.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "222",
+              "symbol": "window plan 24",
+              "bbox": [
+                1600.188,
+                4743.45,
+                2362.188,
+                4953
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "232",
+              "symbol": "window plan 24",
+              "bbox": [
+                4495.8,
+                4743.45,
+                5257.8,
+                4953
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "238",
+              "symbol": "window plan 24",
+              "bbox": [
+                7391.388,
+                4743.45,
+                8153.388,
+                4953
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "245",
+              "symbol": "window plan 30",
+              "bbox": [
+                1524,
+                -76.2,
+                2438.4,
+                133.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "274",
+              "symbol": "window plan 30",
+              "bbox": [
+                4419.6,
+                -76.2,
+                5334,
+                133.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "27B",
+              "symbol": "window plan 30",
+              "bbox": [
+                7315.2,
+                -76.2,
+                8229.6,
+                133.35
+              ],
+              "rotation_degrees": 0
+            },
+            {
+              "handle": "296",
+              "symbol": "window plan 30",
+              "bbox": [
+                9620.25,
+                1981.2,
+                9829.8,
+                2895.6
+              ],
+              "rotation_degrees": 90
+            },
+            {
+              "handle": "20D7",
+              "symbol": "TOILET round TOTO top",
+              "bbox": [
+                8214.633,
+                3255.649,
+                8692.8958,
+                3922.6905
+              ],
+              "rotation_degrees": 90
+            }
+          ]
+        }
+      }
+    },
+    "dimension_facts_from_vector_source": [
+      {
+        "sheet": "A1.2",
+        "handle": "29F2",
+        "text_override": "32'",
+        "measurement_in": 384,
+        "measurement_mm": 9753.6,
+        "meaning": "principal plan width; endpoints coincide with proposed local x=0 and x=9753.6 mm"
+      },
+      {
+        "sheet": "A1.2",
+        "handle": "299E",
+        "measurement_in": 192,
+        "measurement_mm": 4876.8,
+        "meaning": "principal plan depth; endpoints coincide with proposed local y=0 and y=4876.8 mm"
+      },
+      {
+        "sheet": "A1.3",
+        "handle": "35D6",
+        "measurement_in": 384,
+        "measurement_mm": 9753.6,
+        "meaning": "principal plan width; upper-floor plan"
+      },
+      {
+        "sheet": "A1.3",
+        "handle": "2B6E",
+        "measurement_in": 192,
+        "measurement_mm": 4876.8,
+        "meaning": "principal plan depth; upper-floor plan"
+      }
+    ]
+  },
+  "planning_disposition": {
+    "status": "requires_clarification",
+    "mutation_permitted": false,
+    "clarification_questions": [
+      "Approve or reject the five-sheet A1.2/A1.3/A3.0/A3.2/A4.0 bundle as a private, architecture-only Phase 3 reference after checking the full-resolution pages.",
+      "Confirm or change the proposed common local datum: bottom-left outside corner of the first-floor 32 ft × 16 ft principal enclosed footprint, with the upper-floor plan transformed to the same local origin.",
+      "Confirm that the source annotations are to be preserved as written: finished floor elevations +0'-0\" and +10'-0\", 16 risers at 7.5 inches, 10-inch typical tread, 6-inch minimum at winder, and 80-inch minimum stair/hall clearance.",
+      "Approve the vector-derived wall, room, door/window and winder-stair schedule only after the original DWG/PDF geometry is reconciled and each host plan explicitly records unresolved object-type or family choices."
+    ]
+  },
+  "host_plans": [
+    {
+      "host": "autocad",
+      "adapter_contract_schema_version": "autocad-native-api-1.1.0",
+      "candidate_tool_ids": [
+        "autocad.inspect_drawing",
+        "autocad.create_floor_plan"
+      ],
+      "preflight_sequence": [
+        "Inspect the active DWG and its units/document identity.",
+        "Capture exact installed AutoCAD version and live tool schemas/schema hashes.",
+        "Resolve both floor-plan vectors, levels +0'-0\" / +10'-0\", the winder stair/open-to-below geometry and wall/opening schedule from A1.2/A1.3/A3.0/A3.2/A4.0."
+      ],
+      "native_plan": "Inspect the current drawing and live autocad-native-api-1.1.0 schemas. After the two level origin transform and vector-to-room/wall/opening schedule are reviewed, call autocad.create_floor_plan with an approved two-level floor_plan_json contract (schema_version 1.0.0, units mm, independent floor_plan object per level, level_id and level_name). Its BuildMultiStorey route lays out each 2D storey plan side-by-side and creates 2D stair detail views; it does not create building 3D, slabs, roof or 3D stairs.",
+      "limitations": [
+        "The live create_floor_plan tool accepts a single floor_plan_json string. The native BuildMultiStorey path accepts 2–100 independent level payloads and a staircase schedule; it places 2D storey drawings side by side and generates 2D stair detail views.",
+        "AutoCAD output is editable 2D DWG wall strips/opening symbols/labels/dimensions; not semantic BIM rooms, 3D stairs, slabs, roof or building elevations.",
+        "Room records are rectangular and opening records are attached to a named room edge with offset and width; source vector boundary/topology mapping must therefore be reviewed before conversion."
+      ],
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_COORDINATE_SCHEDULE_AND_HUMAN_REVIEW",
+      "non_mutating_preflight": {
+        "tool_id": "autocad.inspect_drawing",
+        "arguments": {},
+        "read_only": true,
+        "schema_version": "autocad-native-api-1.1.0",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "schema_hash_status": "CAPTURE_FROM_LIVE_AUTOCAD_TOOL_CATALOGUE_BEFORE_APPROVAL",
+        "source_file": "adapters/autocad/NextAI.AutoCAD/AutoCADNativeToolDispatcher.cs",
+        "expected_observation": [
+          "host_version",
+          "document_id",
+          "drawing_name",
+          "entity_count",
+          "units"
+        ],
+        "mutation": "NONE"
+      },
+      "preflight_completion_gate": [
+        "Capture exact installed application/server version and session/document identity.",
+        "Persist the live tool catalogue and exact input schema SHA-256 for each inspection tool.",
+        "Confirm the read-only flag and verify that the inspection did not mutate/save the document.",
+        "Keep model-derived observations separate from reviewer-approved source interpretation."
+      ]
+    },
+    {
+      "host": "revit",
+      "adapter_contract_schema_version": "revit-native-api-1.0.0",
+      "candidate_tool_ids": [
+        "revit.inspect_project",
+        "revit.create_floor_plan"
+      ],
+      "preflight_sequence": [
+        "Inspect the active Revit project and levels.",
+        "Capture exact installed Revit version and live tool schemas/schema hashes.",
+        "Resolve levels, project units, wall types, hosted openings and room boundaries from the reviewed source geometry."
+      ],
+      "native_plan": "Inspect the current Revit project, its units, levels and loaded Door/Window FamilySymbols. After the source-derived vector topology and host types are reviewed, submit an approved floor_plan_json containing independent level floor_plan objects and finished_floor_elevation_mm values 0 and 3048. The current multi-storey route creates native Levels, Walls, Rooms/RoomTags and hosted opening families; the source winder stair remains 2D detail curves, not a 3D stair.",
+      "limitations": [
+        "The live create_floor_plan tool accepts a single floor_plan_json string and dispatches multi-storey payloads to BuildMultiStorey when levels contains more than one item.",
+        "The multi-storey builder can create native Revit Levels, Walls, bounded Rooms, RoomTags and host-based door/window families where compatible types are already loaded.",
+        "The staircases are represented by native Revit 2D DetailCurve plan details on both floor-plan views; this is not a native three-dimensional Revit Stair element. The multi-storey floor-plan operation does not create floor slabs or roof/elevation geometry."
+      ],
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_COORDINATE_SCHEDULE_AND_HUMAN_REVIEW",
+      "non_mutating_preflight": {
+        "tool_id": "revit.inspect_project",
+        "arguments": {},
+        "read_only": true,
+        "schema_version": "revit-native-api-1.0.0",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "schema_hash_status": "CAPTURE_FROM_LIVE_REVIT_TOOL_CATALOGUE_BEFORE_APPROVAL",
+        "source_file": "adapters/revit/NextAI.Revit/RevitNativeToolDispatcher.cs",
+        "expected_observation": [
+          "host_version",
+          "document_id",
+          "project_title",
+          "model_element_count",
+          "levels"
+        ],
+        "mutation": "NONE"
+      },
+      "preflight_completion_gate": [
+        "Capture exact installed application/server version and session/document identity.",
+        "Persist the live tool catalogue and exact input schema SHA-256 for each inspection tool.",
+        "Confirm the read-only flag and verify that the inspection did not mutate/save the document.",
+        "Keep model-derived observations separate from reviewer-approved source interpretation."
+      ]
+    },
+    {
+      "host": "freecad",
+      "adapter_contract_schema_version": "freecad-draft-api-1.1.0",
+      "candidate_tool_ids": [
+        "freecad.inspect_document",
+        "freecad.create_floor_plan"
+      ],
+      "preflight_sequence": [
+        "Inspect the active FreeCAD document and units.",
+        "Capture exact FreeCAD version, active workbench and live tool schemas/schema hashes.",
+        "Resolve each level's geometry, floor plates, voids, datum and stairwell schedule."
+      ],
+      "native_plan": "Inspect the active FreeCAD document and exact adapter version. The separate build_multistorey_building native path can create each floor plan, floor slab, open-to-below void and solid stair across levels; use finished floor elevations 0 and 3048 mm. Do not choose straight/dog_leg/half_turn until the vector-reconciled winder stair footprint, 16-riser run and stairwell rectangle validate against the supported geometry. Roof/TechDraw elevations require an approved roof specification.",
+      "limitations": [
+        "The basic build_floor_plan operation rejects multi-level input. The current build_multistorey_building path supports 2–100 independently defined storeys with per-level floor_plan, floor_plate and vertical dimensions.",
+        "The multi-storey FreeCAD builder creates native Arch/Part level groups, checked floor slab solids, voids/open-to-below, and checked stair solids for straight, dog_leg or half_turn types; roof solids and TechDraw elevations are conditional on an approved roof spec.",
+        "Quarter-turn and spiral solids remain gated. The source central winder stair must be matched against the supported solid geometry and stairwell rectangle before use; the current source winder is not yet shown to be a direct fit for one supported stair type.",
+        "Native solid creation and shape validity are code-level capability claims, not desktop session/save/reopen acceptance."
+      ],
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_COORDINATE_SCHEDULE_AND_HUMAN_REVIEW",
+      "non_mutating_preflight": {
+        "tool_id": "freecad.inspect_document",
+        "arguments": {},
+        "read_only": true,
+        "schema_version": "freecad-draft-api-1.1.0",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "schema_hash_status": "CAPTURE_FROM_LIVE_FREECAD_TOOL_CATALOGUE_BEFORE_APPROVAL",
+        "source_file": "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py",
+        "expected_observation": [
+          "host_version",
+          "document_id",
+          "document_object_names_labels_types"
+        ],
+        "mutation": "NONE"
+      },
+      "preflight_completion_gate": [
+        "Capture exact installed application/server version and session/document identity.",
+        "Persist the live tool catalogue and exact input schema SHA-256 for each inspection tool.",
+        "Confirm the read-only flag and verify that the inspection did not mutate/save the document.",
+        "Keep model-derived observations separate from reviewer-approved source interpretation."
+      ]
+    },
+    {
+      "host": "bimcraft",
+      "adapter_contract_schema_version": "bimcraft-live-command-builder-DYNAMIC",
+      "candidate_tool_ids": [],
+      "preflight_sequence": [
+        "Query the running BIMCraft MCP tools/list and list_commands endpoints.",
+        "Capture exact installed application version, active project context, live command IDs, input schemas and schema hashes.",
+        "Verify that wall/floor/room/level and compatible hosted opening operations exist in this runtime."
+      ],
+      "native_plan": "Connect to the open BIMCraft project and capture the exact MCP tools/list, list_commands, active context and inputSchema hashes. The current builder checks for level(elevation,name), type(category,name,thickness), wall(points,height,type,level), floor(boundary,type,level) and room(point,level,name) capabilities. Use only exact commands present in the returned catalogue; create levels at +0 and +3048 mm only after coordinate schedule review. No stair/roof/opening command is presumed.",
+      "limitations": [
+        "BIMCraft capabilities are discovered at runtime through MCP tools/list and list_commands; exact command IDs and schemas cannot be stated until a live app session is inspected.",
+        "The current host builder requires native level, type, wall, floor and room commands with the expected typed input parameters; it performs dry-run, execute and post-execution model inspection.",
+        "Stairs, roof, openings, family/type support and elevation authoring must be confirmed from actual live command catalogue and schemas before planning those operations."
+      ],
+      "proposed_actions": [],
+      "plan_status": "STOPPED_PENDING_LIVE_CATALOGUE_COORDINATE_SCHEDULE_AND_HUMAN_REVIEW",
+      "non_mutating_preflight": {
+        "discovery_sequence": [
+          {
+            "tool_id": "bimcraft.desktop_context",
+            "arguments": {},
+            "read_only": true
+          },
+          {
+            "tool_id": "bimcraft.inspect_model",
+            "arguments": {},
+            "read_only": true
+          },
+          {
+            "tool_id": "bimcraft.list_commands",
+            "arguments": {},
+            "read_only": true
+          }
+        ],
+        "input_schema_source": "Live MCP tools/list inputSchema; do not hardcode",
+        "schema_version_source": "MCP protocol and live server version",
+        "schema_hash_status": "CAPTURE_FROM_LIVE_BIMCRAFT_TOOLS_LIST_AND_COMMAND_CATALOGUE_BEFORE_APPROVAL",
+        "expected_observation": [
+          "application_version",
+          "project_context",
+          "model_fingerprint",
+          "native_command_ids_and_parameter_schemas"
+        ],
+        "mutation": "NONE"
+      },
+      "preflight_completion_gate": [
+        "Capture exact installed application/server version and session/document identity.",
+        "Persist the live tool catalogue and exact input schema SHA-256 for each inspection tool.",
+        "Confirm the read-only flag and verify that the inspection did not mutate/save the document.",
+        "Keep model-derived observations separate from reviewer-approved source interpretation."
+      ]
+    }
+  ],
+  "reviewer": {
+    "status": "NOT_REVIEWED",
+    "reviewer_identity": null,
+    "reviewed_at_utc": null,
+    "approval_claimed": false
+  },
+  "admission": {
+    "positive_training_eligible": false,
+    "admitted_to_train_validation_test": false,
+    "reason": "Source integrity, dimension entities, and source-authored door/window/fixture symbols and text annotations are now extracted. The transformed virtual-block bounding boxes place those symbols in the floor drawing; raw INSERT anchors are known to be offset by block base points and are not used as placement coordinates. A1.2 has 59 measured dimensions and six door/five window blocks; A1.3 has 55 measured dimensions and six door/seven window blocks. The proposed datum is still not human approved; symbol-to-wall cuts and the numeric wall geometry layers need human reconciliation; and exact host versions/live schema hashes plus four host-plan approvals are pending. No training admission."
+  },
+  "positive_training_eligible": false,
+  "admission_blockers": [
+    "Source-specific private-use CC BY-SA 3.0 conditions are approved; remaining human visual review, coordinate transform and semantic/vector mapping, host runtime catalogue and plan review are still pending."
+  ]
+}

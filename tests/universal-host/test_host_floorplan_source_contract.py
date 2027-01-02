@@ -12,17 +12,21 @@ from floorplan_contract import validate_floor_plan, plan_metrics, wall_segments
 class HostFloorPlanSourceContractTests(unittest.TestCase):
     def test_autocad_builder_creates_native_dw_geometry_and_dimensions_in_transaction(self):
         source = (ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs").read_text(encoding="utf-8")
-        for token in ("TransactionManager.StartTransaction", "Polyline", "MText", "AlignedDimension"):
+        for token in ("TransactionManager.StartTransaction", "Polyline", "MText", "AlignedDimension",
+                      "Layout area:", "room.AreaM2", '"room_area_measurement_basis"'):
             self.assertIn(token, source)
 
     def test_revit_builder_creates_native_walls_and_bounded_rooms_through_transaction(self):
         source = (ROOT / "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs").read_text(encoding="utf-8")
-        for token in ("Wall.Create", "NewRoom", "room.Area", "NewRoomTag", "transaction.RollBack", "transaction.Commit"):
+        for token in ("Wall.Create", "NewRoom", "room.Area", "NewRoomTag", "TextNote.Create",
+                      "room_area_annotation_element_ids", "native_revit_room_area_from_closed_room_boundaries",
+                      "transaction.RollBack", "transaction.Commit"):
             self.assertIn(token, source)
 
     def test_freecad_builder_uses_native_arch_wall_space_and_building_part(self):
         source = (ROOT / "adapters/freecad/NextAIWorkbench/floorplan_builder.py").read_text(encoding="utf-8")
-        for token in ("Arch.makeWall", "Arch.makeSpace", "Arch.makeBuildingPart", "Draft.make_text", "Draft.make_dimension"):
+        for token in ("Arch.makeWall", "Arch.makeSpace", "Arch.makeBuildingPart", "Draft.make_text", "Draft.make_dimension",
+                      "Layout area (allocated):", "Native clear-face area:", "NextAIAllocatedAreaM2", "rectangular_space_allocation_area_not_native_net_area"):
             self.assertIn(token, source)
         for token in ("doc.openTransaction", "doc.commitTransaction", "doc.abortTransaction"):
             self.assertIn(token, source)
@@ -176,6 +180,84 @@ class HostFloorPlanSourceContractTests(unittest.TestCase):
             "double station = reverse ? run - i * treadDepth : i * treadDepth;",
         ):
             self.assertIn(token, revit)
+
+    def test_autocad_floorplan_edit_is_live_approved_transactional_and_reversible(self):
+        dispatcher = (ROOT / "adapters/autocad/NextAI.AutoCAD/AutoCADNativeToolDispatcher.cs").read_text(encoding="utf-8")
+        builder = (ROOT / "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs").read_text(encoding="utf-8")
+        for token in (
+            '"autocad.apply_floor_plan_edit"',
+            'private static string ApplyFloorPlanEdit(',
+            'HostHandoffStore.ReadNativeActionResult(targetRequestId)',
+            'explicit_user_approval',
+            'after_plan_deflate_base64',
+            'CanonicalJsonSha256(payloadDocument.RootElement)',
+            'DecompressDeflateBase64(afterPlanDeflateBase64, maximumOutputBytes: 4_000_000)',
+            'ConsumeFloorPlanEditPermit(permitHash, permitJson)',
+            'ComputeModelSpaceRevisionSha256(document)',
+            'replaceObjectHandles: oldIds',
+            'replaced_native_object_ids = oldIds',
+            'transaction_status = "committed"',
+            'ReleaseFloorPlanEditPermit(permitPath)',
+            'The AutoCAD drawing changed after the floor-plan edit; undo is blocked',
+            'restored_original_revision = undoAfterRevisionSha256 is not null',
+        ):
+            self.assertIn(token, dispatcher)
+        self.assertEqual(dispatcher.count('private static string ApplyFloorPlanEdit('), 1)
+        self.assertIn('targetTool == "autocad.apply_floor_plan_edit"', dispatcher)
+        self.assertIn('entity.Erase(false)', dispatcher)
+        self.assertIn('oldEntity.OwnerId != modelSpace.ObjectId', builder)
+        self.assertIn('oldEntity.Erase()', builder)
+        self.assertIn('replaced_object_ids', builder)
+        self.assertIn('tr.Abort()', builder)
+        self.assertIn('expectedReplacedHandles.SequenceEqual(actualReplacedHandles', builder)
+        self.assertIn('same-transaction ModelSpace read-back', builder)
+        self.assertIn('AutoCADNativeToolDispatcher.ComputeModelSpaceRevisionSha256(document, tr)', builder)
+        self.assertIn('document_revision_sha256', builder)
+        self.assertIn('ComputeModelSpaceRevisionSha256(Document document, Transaction transaction)', dispatcher)
+        self.assertIn('ReadString(builderDocument.RootElement, "document_revision_sha256")', dispatcher)
+        self.assertIn('DecompressDeflateBase64(string encoded, int maximumOutputBytes)', dispatcher)
+        self.assertIn('ToString("R", CultureInfo.InvariantCulture).ToLowerInvariant()', dispatcher)
+        self.assertIn('DescribeTool("autocad.apply_floor_plan_edit"', dispatcher)
+        self.assertIn('"maxLength":60000', dispatcher)
+        self.assertIn('permitJson.Length > 60_000', dispatcher)
+
+    def test_autocad_floorplan_edit_mcp_proposal_is_finalized_only_after_local_approval(self):
+        program = (ROOT / "apps/NextAI.McpServer/Program.cs").read_text(encoding="utf-8")
+        bridge = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/McpApprovalBridge.cs").read_text(encoding="utf-8")
+        handoff = (ROOT / "adapters/dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs").read_text(encoding="utf-8")
+        self.assertIn('name = "nextai.propose_floor_plan_edit"', program)
+        self.assertIn('"nextai.propose_floor_plan_edit" => ProposeFloorPlanEdit(arguments)', program)
+        self.assertIn('HostHandoffStore.ReadNativeActionResult(targetRequestId)', program)
+        self.assertIn('sourceRequest, "session_id"', program)
+        self.assertIn('RejectMultiStoreyFloorPlan(afterPlan.RootElement)', program)
+        self.assertIn('["explicit_user_approval"] = false', program)
+        self.assertIn('["native_apply_permitted"] = false', program)
+        self.assertIn('native_mutation_performed = false', program)
+        self.assertIn('object pendingApproval = RequestNativeAction(actionRequest.RootElement)', program)
+        self.assertIn('local_approval_request = pendingApproval', program)
+        self.assertIn('toolId == "autocad.apply_floor_plan_edit"', bridge)
+        self.assertIn('ValidateFloorPlanEditProposal(arguments, host, applicationVersion, liveSession, documentId)', bridge)
+        self.assertIn('permit.GetProperty("explicit_user_approval").ValueKind != JsonValueKind.False', bridge)
+        self.assertIn('permit.GetProperty("native_apply_permitted").ValueKind != JsonValueKind.False', bridge)
+        self.assertIn('private static string FinalizeFloorPlanEditArguments(', bridge)
+        self.assertIn('["explicit_user_approval"] = true', bridge)
+        self.assertIn('["native_apply_permitted"] = true', bridge)
+        approval_at = bridge.index('MessageBoxResult decision = MessageBox.Show(')
+        finalize_at = bridge.index('argumentsJson = FinalizeFloorPlanEditArguments(floorPlanEdit)')
+        publish_at = bridge.index('HostHandoffStore.PublishApprovedNativeAction(')
+        self.assertLess(approval_at, finalize_at)
+        self.assertLess(finalize_at, publish_at)
+        self.assertIn('public static string CanonicalJson(JsonElement value)', handoff)
+        self.assertIn('public static string CanonicalJsonSha256(JsonElement value)', handoff)
+        self.assertIn('BuildFloorPlanRoomDiff(sourcePlan.RootElement, afterPlan.RootElement)', bridge)
+        self.assertIn('ROOM-LEVEL CHANGE SUMMARY:', bridge)
+        self.assertIn('ADDED ', bridge)
+        self.assertIn('UPDATED ', bridge)
+        self.assertIn('REMOVED ', bridge)
+        self.assertIn('RoomRectEquals(previous, room)', bridge)
+        self.assertIn('RoomOptionalNumberEquals(previous, room, "target_area_m2")', bridge)
+        self.assertIn('const int maximumDisplayedChanges = 12', bridge)
+        self.assertIn('Opening changes are represented by the before/after opening counts above.', bridge)
 
     def test_metrics_are_actual_from_the_shared_room_rectangles(self):
         plan = {

@@ -1,0 +1,475 @@
+{
+  "schema_version": "nextai.building-typology-catalogue.v1",
+  "created_at": "2027-01-01",
+  "status": "INITIAL_TAXONOMY_NOT_A_CLAIM_OF_TYPE_COMPLETE_IMPLEMENTATION",
+  "classification_rules": [
+    "A project may contain multiple buildings, types and occupancy classes.",
+    "A single building may contain multiple occupancy types; each use zone receives its own rule-selection record.",
+    "A user-selected label never bypasses occupancy, hazard or authority classification.",
+    "Unknown or novel use is routed to specialist review; it is not silently mapped to the nearest familiar template."
+  ],
+  "required_pack_contract": [
+    "space_and_equipment_programme",
+    "functional_adjacency_and_separation_graph",
+    "occupant_staff_service_and_emergency_flow_models",
+    "accessibility_and_inclusion_requirements",
+    "fire_and_life_safety_applicability",
+    "environmental_acoustic_and_energy_requirements",
+    "site_and_planning_constraints",
+    "documentation_and_schedule_requirements",
+    "specialist_review_roles_and_out_of_scope_conditions",
+    "valid_invalid_boundary_and_exception_acceptance_cases"
+  ],
+  "types": [
+    {
+      "id": "residential_detached",
+      "name": "Detached house, bungalow, villa and mansion",
+      "occupancy_family": "Residential",
+      "specialist_requirements": "Private/public zoning; household and guest flows; bedrooms and sanitary spaces; service/staff zones; daylight, privacy, parking and outdoor living.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "residential_attached",
+      "name": "Semi-detached, townhouse and terrace housing",
+      "occupancy_family": "Residential",
+      "specialist_requirements": "Party-wall and fire separation interfaces; repeated modules; privacy; shared access; daylight to constrained plots.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "residential_multifamily",
+      "name": "Apartments, maisonettes, penthouses and residential towers",
+      "occupancy_family": "Residential",
+      "specialist_requirements": "Unit autonomy; common corridors and cores; vertical transport; refuse, service and delivery flows; accessibility; compartmentation.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "mixed_use",
+      "name": "Podium, tower and vertically/horizontally mixed occupancy",
+      "occupancy_family": "Multiple",
+      "specialist_requirements": "Separate occupancy/operational zones; shared and restricted circulation; service/egress interfaces; independent rule selection per use.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "office",
+      "name": "Offices, business centres and workplaces",
+      "occupancy_family": "Business",
+      "specialist_requirements": "Workplace density; meeting and support spaces; flexible layouts; inclusive access; daylight/acoustics; visitor and staff flows.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "retail_market",
+      "name": "Retail, shopping malls, markets and showrooms",
+      "occupancy_family": "Mercantile",
+      "specialist_requirements": "Public circulation; tenant/anchor layout; loading and stock flows; crowd/egress capacity; service separation.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "hospitality_food",
+      "name": "Hotels, resorts, restaurants, kitchens and conference venues",
+      "occupancy_family": "Residential/Assembly/Commercial",
+      "specialist_requirements": "Guest, staff and service flows; housekeeping; food hygiene interfaces; back-of-house; acoustic/privacy and evacuation.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "education",
+      "name": "Nurseries, schools, universities and libraries",
+      "occupancy_family": "Educational",
+      "specialist_requirements": "Age/user-specific spaces; safeguarding; supervision; classroom/resource schedules; assembly; playground and accessible routes.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "healthcare",
+      "name": "Clinics, hospitals, diagnostics and care homes",
+      "occupancy_family": "Institutional/Healthcare",
+      "specialist_requirements": "Patient/staff/visitor routes; clean/dirty flows; clinical zoning; bed/equipment clearances; emergency and controlled environments.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "laboratory_research",
+      "name": "Research, testing and specialist laboratories",
+      "occupancy_family": "Business/Industrial/Institutional",
+      "specialist_requirements": "Hazard class; containment; access control; pressure/ventilation interfaces; equipment clearances; clean/dirty flows.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "industrial_manufacturing",
+      "name": "Factories, workshops, process plants and cleanrooms",
+      "occupancy_family": "Industrial",
+      "specialist_requirements": "Process sequence; machinery and maintenance clearance; material flows; hazardous zones; equipment/service interfaces.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "warehouse_logistics",
+      "name": "Warehouses, cold stores, depots and distribution centres",
+      "occupancy_family": "Storage/Industrial",
+      "specialist_requirements": "Storage systems; aisle and handling routes; vehicle flows; loading docks; fire separation; cold-chain and plant zones.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "assembly_cultural",
+      "name": "Worship, theatres, cinemas, museums and exhibition facilities",
+      "occupancy_family": "Assembly/Cultural",
+      "specialist_requirements": "Occupant capacity; gathering and dispersal; sightlines; acoustic performance; accessible seating/routes; protected collections where relevant.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "government_civic",
+      "name": "Courts, civic offices, police/fire and public service facilities",
+      "occupancy_family": "Business/Institutional",
+      "specialist_requirements": "Public/security zoning; controlled access; secure circulation; custody or emergency operations; resilience.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "transport",
+      "name": "Airports, stations, ports, terminals and parking structures",
+      "occupancy_family": "Transport",
+      "specialist_requirements": "Passenger/vehicle/baggage flows; landside/airside or public/restricted separation; queuing; accessible transfer; emergency routes.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "sports_recreation",
+      "name": "Stadiums, arenas, gyms, pools and leisure centres",
+      "occupancy_family": "Assembly/Recreation",
+      "specialist_requirements": "Spectator/athlete/service flows; sightlines; changing facilities; wet areas; crowd movement and evacuation.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "data_critical",
+      "name": "Data centres, telecoms, control rooms and broadcast facilities",
+      "occupancy_family": "Critical Infrastructure",
+      "specialist_requirements": "Security zoning; equipment and maintenance access; power/cooling room interfaces; redundancy; cable routes; resilient operations.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "agriculture_rural",
+      "name": "Greenhouses, barns, livestock, silos and farm processing",
+      "occupancy_family": "Agricultural/Industrial",
+      "specialist_requirements": "Animal welfare and biosecurity; clean/dirty flows; equipment access; environmental control; agricultural processes.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "highrise_supertall",
+      "name": "High-rise, supertall, underground and tower buildings",
+      "occupancy_family": "Multiple",
+      "specialist_requirements": "Core efficiency; vertical transportation; refuge/evacuation strategy; service floors; facade maintenance; specialist fire and wind/structural interfaces.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "longspan_complex",
+      "name": "Large-span halls, atria, cantilevers and free-form architecture",
+      "occupancy_family": "Multiple",
+      "specialist_requirements": "Long-span functional spaces; geometric continuity; access around major voids; facade/roof interfaces; explicit structural-engineering review boundary.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "campus_masterplan",
+      "name": "University, healthcare, business and industrial campuses",
+      "occupancy_family": "Multiple",
+      "specialist_requirements": "Multiple buildings; masterplan zones; shared facilities; campus transport; pedestrian/vehicle networks; phasing; future expansion.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "heritage_adaptive_reuse",
+      "name": "Heritage, conservation, retrofit and adaptive reuse",
+      "occupancy_family": "Project-specific",
+      "specialist_requirements": "Existing-fabric survey; significance; intervention hierarchy; accessibility/fire upgrade conflicts; conservation authority review.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "modular_temporary",
+      "name": "Modular, prefabricated, temporary and disaster-relief buildings",
+      "occupancy_family": "Project-specific",
+      "specialist_requirements": "Transport dimensions; module interfaces; assembly/disassembly; repeatability; temporary occupancy and lifecycle constraints.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "waterfront_climate",
+      "name": "Waterfront, flood-exposed and climate-resilient facilities",
+      "occupancy_family": "Multiple",
+      "specialist_requirements": "Flood levels; shoreline/setback controls; corrosion/material interfaces; safe access/egress; resilience and emergency operation.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    },
+    {
+      "id": "special_unclassified",
+      "name": "Novel or not-yet-classified building use",
+      "occupancy_family": "Unresolved",
+      "specialist_requirements": "Do not force a known template; require specialist classification, occupancy/authority research and an approved project-specific rule pack.",
+      "rulebook_modules": [
+        "AR-02",
+        "AR-03",
+        "AR-04",
+        "AR-05",
+        "AR-10",
+        "AR-11",
+        "AR-12",
+        "AR-20",
+        "AR-24"
+      ],
+      "status": "catalogued_not_yet_implemented_as_complete_pack"
+    }
+  ]
+}

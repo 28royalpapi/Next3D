@@ -1,0 +1,41 @@
+name: NextAI architectural component profiles
+
+on:
+  push:
+    branches: [nextai-phase3-action-planning-20261228]
+    paths:
+      - "architecture/components/**"
+      - "schemas/nextai-architectural-component-profile-catalogue.v1.schema.json"
+      - "tests/nextai/test_architectural_component_profiles.py"
+      - ".github/workflows/nextai-architectural-component-profiles.yml"
+  pull_request:
+    paths:
+      - "architecture/components/**"
+      - "schemas/nextai-architectural-component-profile-catalogue.v1.schema.json"
+      - "tests/nextai/test_architectural_component_profiles.py"
+      - ".github/workflows/nextai-architectural-component-profiles.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-architectural-component-profiles-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-component-profiles:
+    name: Internal architectural component profile contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned JSON Schema validator
+        run: python -m pip install --disable-pip-version-check jsonschema==4.23.0
+      - name: Validate catalogue and component profile acceptance cases
+        run: |
+          python -m json.tool architecture/components/architectural-component-profiles.v1.json > /dev/null
+          python -m json.tool schemas/nextai-architectural-component-profile-catalogue.v1.schema.json > /dev/null
+          python -m unittest discover -s tests/nextai -p "test_architectural_component_profiles.py" -v

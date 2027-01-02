@@ -1,0 +1,51 @@
+name: NextAI Phase 3 BIMpedia Clinic source audit
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - ".github/workflows/nextai-phase3-bimpedia-clinic-source-audit.yml"
+      - "training/nextai/operator_phase3/audit_bimpedia_clinic_split_models.py"
+      - "tests/nextai/test_phase3_bimpedia_clinic_source_audit.py"
+  pull_request:
+    paths:
+      - ".github/workflows/nextai-phase3-bimpedia-clinic-source-audit.yml"
+      - "training/nextai/operator_phase3/audit_bimpedia_clinic_split_models.py"
+      - "tests/nextai/test_phase3_bimpedia_clinic_source_audit.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bimpedia-clinic-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned IFC parser
+        run: python -m pip install --disable-pip-version-check "ifcopenshell==0.9.0.post1"
+      - name: Compile and test source audit
+        run: |
+          python -m py_compile training/nextai/operator_phase3/audit_bimpedia_clinic_split_models.py
+          python -m unittest discover -s tests/nextai -p "test_phase3_bimpedia_clinic_source_audit.py" -v
+      - name: Download and audit original BIMpedia Clinic split models
+        run: |
+          python training/nextai/operator_phase3/audit_bimpedia_clinic_split_models.py \
+            --output-dir bimpedia-clinic-source-audit/source \
+            --report bimpedia-clinic-source-audit/source-audit.json
+      - name: Upload BIMpedia source audit (raw IFC files excluded)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-bimpedia-clinic-source-audit
+          path: bimpedia-clinic-source-audit/source-audit.json
+          if-no-files-found: error
+          retention-days: 30

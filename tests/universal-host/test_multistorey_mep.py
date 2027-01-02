@@ -243,5 +243,204 @@ class MultiStoreyMEPTests(unittest.TestCase):
             )
 
 
+    def test_integrates_network_topology_and_explicit_cross_discipline_clearance(self):
+        stack, plans, approvals, briefs = self.inputs()
+        network = {
+            "routes": [{
+                "route_id": "PL-01", "service": "plumbing", "system_id": "cold-water",
+                "from_node_id": "pump", "to_node_id": "stack",
+            }],
+            "junctions": [
+                {"node_id": "pump", "service": "plumbing", "system_id": "cold-water",
+                 "fitting_type": "terminal", "source_reference": "pump equipment schedule"},
+                {"node_id": "stack", "service": "plumbing", "system_id": "cold-water",
+                 "fitting_type": "terminal", "source_reference": "approved stack location"},
+            ],
+        }
+        clearance = {
+            "routes": [
+                {"route_id": "PL-R", "service": "plumbing",
+                 "start_point_mm": [1000, 1000, 0], "end_point_mm": [1000, 1000, 4200],
+                 "profile_width_mm": 100, "profile_depth_mm": 100},
+                {"route_id": "EL-R", "service": "electrical",
+                 "start_point_mm": [500, 1000, 0], "end_point_mm": [500, 1000, 4200],
+                 "profile_width_mm": 100, "profile_depth_mm": 100},
+            ],
+            "clearance_rules": [{
+                "service_a": "plumbing", "service_b": "electrical",
+                "minimum_clearance_mm": 100,
+                "design_basis": "project reviewed MEP coordination matrix",
+                "source_reference": "MEP-COORD-01",
+            }],
+        }
+        result = generate_multistorey_mep_auto_layout(
+            stack, architectural_plans_by_level=plans,
+            architectural_approvals_by_level=approvals,
+            requested_services=["plumbing"], briefs_by_level=briefs,
+            network_topology=network, cross_discipline_clearance=clearance,
+        )
+        self.assertEqual(result["network_topology"]["status"], "topology_validated")
+        self.assertEqual(result["cross_discipline_clearance"]["status"], "submitted_riser_clearances_verified")
+        self.assertFalse(result["network_topology"]["native_network_readback_performed"])
+        self.assertFalse(result["cross_discipline_clearance"]["whole_building_clash_detection_performed"])
+
+    def test_rejects_branch_topology_with_incomplete_junction_degrees(self):
+        stack, plans, approvals, briefs = self.inputs()
+        network = {
+            "routes": [
+                {"route_id": "R1", "service": "plumbing", "system_id": "soil",
+                 "from_node_id": "a", "to_node_id": "tee"},
+                {"route_id": "R2", "service": "plumbing", "system_id": "soil",
+                 "from_node_id": "tee", "to_node_id": "b"},
+            ],
+            "junctions": [
+                {"node_id": "a", "service": "plumbing", "system_id": "soil",
+                 "fitting_type": "terminal", "source_reference": "fixture A"},
+                {"node_id": "tee", "service": "plumbing", "system_id": "soil",
+                 "fitting_type": "tee", "native_fitting_reference": "tee type",
+                 "source_reference": "approved branch"},
+                {"node_id": "b", "service": "plumbing", "system_id": "soil",
+                 "fitting_type": "terminal", "source_reference": "fixture B"},
+            ],
+        }
+        with self.assertRaisesRegex(MultiStoreyMEPError, "topology preflight failed"):
+            generate_multistorey_mep_auto_layout(
+                stack, architectural_plans_by_level=plans,
+                architectural_approvals_by_level=approvals,
+                requested_services=["plumbing"], briefs_by_level=briefs,
+                network_topology=network,
+            )
+
+    def test_rejects_cross_discipline_riser_clearance_collision(self):
+        stack, plans, approvals, briefs = self.inputs()
+        clearance = {
+            "routes": [
+                {"route_id": "PL-R", "service": "plumbing",
+                 "start_point_mm": [1000, 1000, 0], "end_point_mm": [1000, 1000, 4200],
+                 "profile_width_mm": 100, "profile_depth_mm": 100},
+                {"route_id": "EL-R", "service": "electrical",
+                 "start_point_mm": [1150, 1000, 0], "end_point_mm": [1150, 1000, 4200],
+                 "profile_width_mm": 100, "profile_depth_mm": 100},
+            ],
+            "clearance_rules": [{
+                "service_a": "plumbing", "service_b": "electrical",
+                "minimum_clearance_mm": 100,
+                "design_basis": "project reviewed MEP coordination matrix",
+                "source_reference": "MEP-COORD-01",
+            }],
+        }
+        with self.assertRaisesRegex(MultiStoreyMEPError, "Cross-discipline MEP clearance preflight failed"):
+            generate_multistorey_mep_auto_layout(
+                stack, architectural_plans_by_level=plans,
+                architectural_approvals_by_level=approvals,
+                requested_services=["plumbing"], briefs_by_level=briefs,
+                cross_discipline_clearance=clearance,
+            )
+
+    def test_compiles_validated_riser_to_live_freecad_geometry_tool_without_claiming_connectivity(self):
+        stack, plans, approvals, briefs = self.inputs()
+        route = {
+            "route_id": "PL-RISER-01", "service": "plumbing", "system_id": "cold",
+            "shaft_id": "bathroom-shaft", "from_level_id": "ground", "to_level_id": "first",
+            "start_point_mm": [5000, 6000, 0], "end_point_mm": [5000, 6000, 4200],
+            "source_reference": "approved plumbing riser drawing P-101",
+        }
+        live_tool = {
+            "host": "freecad", "tool_id": "freecad.create_mep_route_3d",
+            "read_only": False, "schema_sha256": "a" * 64,
+            "schema": {"type": "object", "properties": {
+                "route_kind": {"type": "string", "enum": ["pipe", "duct"]},
+                "points_mm": {"type": "array"}, "wall_thickness_mm": {"type": "number"},
+                "units": {"type": "string", "enum": ["mm"]},
+                "coordinate_system": {"type": "string", "enum": ["document_world"]},
+                "label": {"type": "string"},
+            }},
+        }
+        inspect_tool = {
+            "host": "freecad", "tool_id": "freecad.inspect_mep_route_clearance",
+            "read_only": True, "schema_sha256": "b" * 64,
+            "schema": {"type": "object", "properties": {
+                "route_id": {"type": "string"}, "units": {"type": "string"},
+                "coordinate_system": {"type": "string"}, "start_mm": {"type": "array"},
+                "end_mm": {"type": "array"}, "profile_width_mm": {"type": "number"},
+                "profile_depth_mm": {"type": "number"}, "additional_clearance_mm": {"type": "number"},
+                "allowed_endpoint_object_names": {"type": "array"},
+            }},
+        }
+        native_context = {
+            "freecad": {
+                "host_id": "freecad", "host_version": "0.21", "document_id": "house-model",
+                "read_only": True, "catalogue_truncated": False,
+                "coordinate_transform_matrix_mm": [
+                    [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1],
+                ],
+                "live_tools": [live_tool, inspect_tool],
+                "route_bindings_by_route_id": {
+                    "PL-RISER-01": {"route_kind": "pipe", "outer_diameter_mm": 100,
+                                    "wall_thickness_mm": 5},
+                },
+                "route_clearance_receipts_by_route_id": {
+                    "PL-RISER-01": {"host_id": "freecad", "host_version": "0.21", "document_id": "house-model",
+                        "route_id": "PL-RISER-01", "status": "clear", "verified": True, "read_only": True,
+                        "start_mm": [5000, 6000, 0], "end_mm": [5000, 6000, 4200],
+                        "profile_width_mm": 100, "profile_depth_mm": 100, "additional_clearance_mm": 0,
+                        "allowed_endpoint_object_names": [], "obstruction_count": 0, "inspection_error_count": 0,
+                        "object_inventory_truncated": False, "linked_object_count": 0}
+                },
+            },
+        }
+        result = generate_multistorey_mep_auto_layout(
+            stack, architectural_plans_by_level=plans,
+            architectural_approvals_by_level=approvals,
+            requested_services=["plumbing"], briefs_by_level=briefs,
+            riser_routes=[route], native_host_contexts_by_host=native_context,
+        )
+        plan = result["native_host_route_plans"]["freecad"]
+        self.assertEqual(plan["status"], "ready_for_explicit_approval")
+        self.assertEqual(plan["actions"][0]["tool_id"], "freecad.create_mep_route_3d")
+        self.assertFalse(plan["network_connectivity_verified"])
+        self.assertFalse(plan["native_execution_performed"])
+
+    def test_integrates_explicit_vertical_riser_proposal_into_multistorey_package(self):
+        stack, plans, approvals, briefs = self.inputs()
+        riser = {
+            "route_id": "R-PL-01",
+            "service": "plumbing",
+            "system_id": "soil-stack-01",
+            "shaft_id": "bathroom-shaft-01",
+            "from_level_id": "ground",
+            "to_level_id": "first",
+            "start_point_mm": [5000, 6000, 0],
+            "end_point_mm": [5000, 6000, 4200],
+            "source_reference": "approved architectural shaft GA-01",
+        }
+        result = generate_multistorey_mep_auto_layout(
+            stack, architectural_plans_by_level=plans,
+            architectural_approvals_by_level=approvals,
+            requested_services=["plumbing"], briefs_by_level=briefs,
+            riser_routes=[riser],
+        )
+        self.assertEqual(result["riser_coordination"]["status"], "geometry_continuity_verified")
+        self.assertEqual(result["riser_coordination"]["route_count"], 1)
+        self.assertFalse(result["riser_coordination"]["engineering_design_performed"])
+
+    def test_rejects_invalid_riser_instead_of_silently_ignoring_it(self):
+        stack, plans, approvals, briefs = self.inputs()
+        riser = {
+            "route_id": "R-PL-01", "service": "plumbing",
+            "system_id": "soil-stack-01", "shaft_id": "bathroom-shaft-01",
+            "from_level_id": "ground", "to_level_id": "first",
+            "start_point_mm": [5000, 6000, 0],
+            "end_point_mm": [5100, 6000, 4200],
+            "source_reference": "approved architectural shaft GA-01",
+        }
+        with self.assertRaisesRegex(MultiStoreyMEPError, "not vertically aligned"):
+            generate_multistorey_mep_auto_layout(
+                stack, architectural_plans_by_level=plans,
+                architectural_approvals_by_level=approvals,
+                requested_services=["plumbing"], briefs_by_level=briefs,
+                riser_routes=[riser],
+            )
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -1,0 +1,3036 @@
+{
+  "schema_version": "nextai.architectural-component-profile-catalogue.v1",
+  "catalogue_status": "draft_component_guideline_library",
+  "profile_count": 54,
+  "numeric_review_status": "not_independently_reviewed",
+  "policy": "Component profiles describe Next3D's own semantic architectural components and draft construction intent. They are not native commands for external CAD/BIM products. Numeric dimensions/thicknesses are non-statutory starting guidance unless a field is explicitly bound to a verified project rule. User-approved specifications override draft profile defaults. Structural sizing and member sizing, reinforcement, fire ratings, acoustic ratings and tested system performance are never inferred from these profiles.",
+  "profiles": [
+    {
+      "profile_id": "external_masonry_cavity_wall",
+      "component_type": "wall_assembly",
+      "label": "External masonry cavity wall",
+      "aliases": [
+        "external wall",
+        "external cavity wall",
+        "masonry external wall"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "education",
+        "healthcare"
+      ],
+      "geometry": "A continuous wall path with an explicit internal/external face, total thickness, vertical extent, base/top constraints and joined corners. The component must preserve room-side and weather-side faces.",
+      "nominal_total_thickness_mm": 380,
+      "thickness_range_mm": [
+        250,
+        450
+      ],
+      "layers": [
+        {
+          "layer": "internal plaster/board finish",
+          "nominal_thickness_mm": 15,
+          "role": "internal_finish"
+        },
+        {
+          "layer": "masonry inner leaf",
+          "nominal_thickness_mm": 150,
+          "role": "inner_leaf"
+        },
+        {
+          "layer": "cavity and insulation zone",
+          "nominal_thickness_mm": 100,
+          "role": "cavity_thermal_zone"
+        },
+        {
+          "layer": "masonry outer leaf",
+          "nominal_thickness_mm": 100,
+          "role": "outer_leaf"
+        },
+        {
+          "layer": "external render/cladding finish",
+          "nominal_thickness_mm": 15,
+          "role": "external_finish"
+        }
+      ],
+      "parameters": [
+        "wall_path",
+        "base_level_id",
+        "top_level_id_or_height",
+        "total_thickness",
+        "layer_stack",
+        "material_assemblies",
+        "corner_join_policy",
+        "opening_host_ids",
+        "fire_acoustic_thermal_requirements"
+      ],
+      "dependencies": [
+        "site_boundary",
+        "floor_plate",
+        "space_boundaries",
+        "level_elevations",
+        "opening_hosts",
+        "facade_material_spec"
+      ],
+      "quality_checks": [
+        "continuous_wall_path",
+        "consistent_inside_outside_faces",
+        "corner_closure",
+        "junctions_do_not_overlap",
+        "layer_thickness_sum_matches_total",
+        "openings_cut_all_required_layers",
+        "wall_does_not_block_required_circulation",
+        "room_net_area_recomputed_after_wall_offset"
+      ],
+      "unresolved": [
+        "Exact material products and thermal/acoustic/fire performance require project specification and verified source data."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "internal_masonry_partition",
+      "component_type": "wall_assembly",
+      "label": "Internal masonry partition",
+      "aliases": [
+        "internal block wall",
+        "block partition",
+        "masonry partition"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "education"
+      ],
+      "geometry": "A wall path between its actual adjacent semantic spaces, with centreline or selected face alignment explicitly recorded.",
+      "nominal_total_thickness_mm": 150,
+      "thickness_range_mm": [
+        100,
+        225
+      ],
+      "layers": [
+        {
+          "layer": "finish face A",
+          "nominal_thickness_mm": 15,
+          "role": "finish"
+        },
+        {
+          "layer": "masonry/block core",
+          "nominal_thickness_mm": 120,
+          "role": "partition_core"
+        },
+        {
+          "layer": "finish face B",
+          "nominal_thickness_mm": 15,
+          "role": "finish"
+        }
+      ],
+      "parameters": [
+        "wall_path",
+        "adjacent_space_ids",
+        "base_level_id",
+        "top_level_id_or_height",
+        "total_thickness",
+        "finish_ids",
+        "door_window_hosts"
+      ],
+      "dependencies": [
+        "adjacent_spaces",
+        "level_geometry",
+        "opening_hosts"
+      ],
+      "quality_checks": [
+        "shared_boundary_identity",
+        "single_shared_partition_not_duplicated",
+        "net_room_areas_use_finished_faces",
+        "door_cut_is_hosted",
+        "wall_ends_join_external_envelope"
+      ],
+      "unresolved": [
+        "Nominal dimensions are draft modelling starting points; confirm block/product and acoustic/fire requirements."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "lightweight_stud_partition",
+      "component_type": "wall_assembly",
+      "label": "Lightweight stud partition",
+      "aliases": [
+        "drywall partition",
+        "gypsum partition",
+        "stud wall"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "education",
+        "healthcare"
+      ],
+      "geometry": "A layered wall path with face boards, stud cavity, optional insulation, service zone and face finish. Stud layout and board joints remain associated with the wall path.",
+      "nominal_total_thickness_mm": 125,
+      "thickness_range_mm": [
+        75,
+        200
+      ],
+      "layers": [
+        {
+          "layer": "board finish A",
+          "nominal_thickness_mm": 12.5,
+          "role": "lining"
+        },
+        {
+          "layer": "stud and service cavity",
+          "nominal_thickness_mm": 100,
+          "role": "framing_cavity"
+        },
+        {
+          "layer": "board finish B",
+          "nominal_thickness_mm": 12.5,
+          "role": "lining"
+        }
+      ],
+      "parameters": [
+        "wall_path",
+        "stud_spacing_mm",
+        "board_system",
+        "cavity_fill",
+        "service_zone",
+        "reinforcement_at_heavy_fixtures",
+        "door_frame_type"
+      ],
+      "dependencies": [
+        "space_boundaries",
+        "fixture_load_schedule",
+        "opening_hosts",
+        "acoustic_fire_spec"
+      ],
+      "quality_checks": [
+        "board_layers_connect_at_corners",
+        "studs_resolve_to_wall_path",
+        "heavy_fixture_backing_present_when_required",
+        "service_penetrations_checked",
+        "door_frame_opening_aligned"
+      ],
+      "unresolved": [
+        "System fire/acoustic ratings require tested product/system evidence and project code applicability."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "wet_area_partition",
+      "component_type": "wall_assembly",
+      "label": "Wet-area partition",
+      "aliases": [
+        "bathroom wall",
+        "shower partition",
+        "wet room wall"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "healthcare"
+      ],
+      "geometry": "A wall assembly around bathroom, shower or wet-room spaces with a designated waterproofed face, floor-to-wall junction and penetration locations.",
+      "nominal_total_thickness_mm": 149,
+      "thickness_range_mm": [
+        100,
+        225
+      ],
+      "layers": [
+        {
+          "layer": "wet-side tile/finish",
+          "nominal_thickness_mm": 12,
+          "role": "wet_finish"
+        },
+        {
+          "layer": "waterproofing membrane",
+          "nominal_thickness_mm": 2,
+          "role": "waterproof_layer"
+        },
+        {
+          "layer": "suitable substrate/partition",
+          "nominal_thickness_mm": 120,
+          "role": "substrate"
+        },
+        {
+          "layer": "dry-side finish",
+          "nominal_thickness_mm": 15,
+          "role": "dry_finish"
+        }
+      ],
+      "parameters": [
+        "wall_path",
+        "wet_face_orientation",
+        "waterproofing_system_id",
+        "shower_zone_geometry",
+        "penetration_seals",
+        "floor_wall_upstand",
+        "fixture_mounting_backing"
+      ],
+      "dependencies": [
+        "bathroom_profile",
+        "wet_fixture_layout",
+        "floor_finish_build_up",
+        "waterproofing_spec"
+      ],
+      "quality_checks": [
+        "wet_face_matches_fixture_zone",
+        "membrane_continuity_at_corners",
+        "penetration_seals_recorded",
+        "floor_wall_junction_coordinated",
+        "wall_mounting_backing_present"
+      ],
+      "unresolved": [
+        "Waterproofing product and required extents must be selected from a verified project specification."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "acoustic_separation_partition",
+      "component_type": "wall_assembly",
+      "label": "Acoustic separation wall",
+      "aliases": [
+        "acoustic wall",
+        "sound insulating partition",
+        "party wall acoustic"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "healthcare",
+        "education"
+      ],
+      "geometry": "A layered separation assembly with independent or resiliently isolated leaves where the selected system requires them; flanking paths are part of the assessment.",
+      "nominal_total_thickness_mm": 200,
+      "thickness_range_mm": [
+        125,
+        350
+      ],
+      "layers": [
+        {
+          "layer": "mass leaf/lining A",
+          "nominal_thickness_mm": 15,
+          "role": "mass_leaf"
+        },
+        {
+          "layer": "isolated framing/cavity and absorption",
+          "nominal_thickness_mm": 150,
+          "role": "acoustic_cavity"
+        },
+        {
+          "layer": "mass leaf/lining B",
+          "nominal_thickness_mm": 15,
+          "role": "mass_leaf"
+        }
+      ],
+      "parameters": [
+        "wall_path",
+        "selected_tested_system_id",
+        "target_acoustic_performance",
+        "flanking_junctions",
+        "penetrations",
+        "door_set_acoustic_spec"
+      ],
+      "dependencies": [
+        "room_acoustic_targets",
+        "adjacent_space_uses",
+        "ceiling_floor_junctions",
+        "door_openings",
+        "service_penetrations"
+      ],
+      "quality_checks": [
+        "tested_system_matches_target",
+        "flanking_paths_reviewed",
+        "penetrations_sealed",
+        "door_performance_coordinated",
+        "junctions_do_not_short_circuit_isolation"
+      ],
+      "unresolved": [
+        "No acoustic rating is assumed; targets and tested system evidence must be project-specific."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "fire_compartment_partition",
+      "component_type": "wall_assembly",
+      "label": "Fire compartment/separation wall",
+      "aliases": [
+        "fire wall",
+        "compartment wall",
+        "fire rated wall",
+        "protected enclosure wall"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "healthcare",
+        "education",
+        "industrial",
+        "assembly"
+      ],
+      "geometry": "A continuous separation assembly with explicit compartment boundaries, continuity through floors/ceilings, protected junctions and rated opening hosts.",
+      "nominal_total_thickness_mm": null,
+      "thickness_range_mm": null,
+      "layers": [
+        {
+          "layer": "project-selected tested fire-resisting system",
+          "nominal_thickness_mm": null,
+          "role": "fire_assembly"
+        }
+      ],
+      "parameters": [
+        "compartment_boundary_geometry",
+        "required_fire_performance_from_verified_rulebook",
+        "tested_system_reference",
+        "junction_continuity",
+        "fire_door_hosts",
+        "service_penetration_firestops"
+      ],
+      "dependencies": [
+        "fire_strategy",
+        "occupancy_hazard_class",
+        "compartmentation_rulebook",
+        "levels",
+        "ceilings",
+        "shafts",
+        "openings"
+      ],
+      "quality_checks": [
+        "boundary_is_closed_or_explicitly_terminated",
+        "continuity_through_junctions",
+        "openings_match_required_system",
+        "penetration_firestops_assigned",
+        "fire_door_schedule_complete"
+      ],
+      "unresolved": [
+        "Do not invent a fire-resistance period, thickness or product. Resolve exact local code edition, occupancy, applicability and verified test evidence."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "curtain_wall_facade",
+      "component_type": "wall_assembly",
+      "label": "Curtain wall facade",
+      "aliases": [
+        "curtain wall",
+        "glazed facade",
+        "unitised facade"
+      ],
+      "applicable_uses": [
+        "office",
+        "hospitality",
+        "retail",
+        "mixed_use",
+        "institutional"
+      ],
+      "geometry": "A facade surface/grid system with mullions, transoms, glazing panels, spandrels, perimeter seals and slab-edge interfaces. Not a load-bearing room partition.",
+      "nominal_total_thickness_mm": 180,
+      "thickness_range_mm": [
+        100,
+        350
+      ],
+      "layers": [
+        {
+          "layer": "external glazing/panel",
+          "nominal_thickness_mm": null,
+          "role": "weather_face"
+        },
+        {
+          "layer": "cavity/frame zone",
+          "nominal_thickness_mm": null,
+          "role": "framing_and_drainage"
+        },
+        {
+          "layer": "internal closure",
+          "nominal_thickness_mm": null,
+          "role": "internal_closure"
+        }
+      ],
+      "parameters": [
+        "facade_surface",
+        "panel_grid",
+        "mullion_transom_profiles",
+        "glazing_build_up",
+        "spandrel_zones",
+        "slab_edge_anchors_as_interfaces",
+        "movement_joints",
+        "drainage_paths"
+      ],
+      "dependencies": [
+        "building_envelope",
+        "level_elevations",
+        "slab_edges",
+        "opening_views",
+        "thermal_solar_acoustic_targets"
+      ],
+      "quality_checks": [
+        "panel_grid_aligns_with_storeys",
+        "movement_joints_present",
+        "drainage_path_continuous",
+        "glazing_properties_assigned",
+        "slab_edge_interfaces_coordinated"
+      ],
+      "unresolved": [
+        "No structural anchorage sizing or glazing performance is inferred; product/system design remains specialist-reviewed."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "main_entrance_single_door",
+      "component_type": "door",
+      "label": "Main entrance single-leaf door",
+      "aliases": [
+        "main door",
+        "front door",
+        "entrance door",
+        "front entrance door"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "retail"
+      ],
+      "geometry": "A single-leaf hinged door hosted by an identified external wall opening with frame, leaf, swing arc, threshold and hardware envelope.",
+      "default_leaf_width_mm": 1000,
+      "width_range_mm": [
+        850,
+        1200
+      ],
+      "default_leaf_height_mm": 2100,
+      "height_range_mm": [
+        2000,
+        2400
+      ],
+      "parameters": [
+        "host_wall_id",
+        "opening_id",
+        "leaf_width",
+        "leaf_height",
+        "hinge_side",
+        "swing_direction",
+        "clear_opening_width",
+        "threshold",
+        "frame_profile",
+        "hardware_set",
+        "security_spec"
+      ],
+      "dependencies": [
+        "external_wall_assembly",
+        "entry_space",
+        "landing_or_approach",
+        "accessibility_profile",
+        "security_brief"
+      ],
+      "quality_checks": [
+        "opening_cut_matches_frame",
+        "leaf_swing_clear_of_furniture_and_routes",
+        "clear_opening_measured",
+        "threshold_and_weather_seal_coordinated",
+        "entry_route_connected"
+      ],
+      "unresolved": [
+        "Access/security/fire performance must use the applicable project rulebooks; dimensions are draft preferences."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "internal_single_hinged_door",
+      "component_type": "door",
+      "label": "Internal single hinged door",
+      "aliases": [
+        "internal door",
+        "room door",
+        "single leaf door"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "education",
+        "healthcare"
+      ],
+      "geometry": "A hinged leaf and frame hosted by one wall opening; swing, handing and clear opening are explicit relationships.",
+      "default_leaf_width_mm": 850,
+      "width_range_mm": [
+        700,
+        1000
+      ],
+      "default_leaf_height_mm": 2100,
+      "height_range_mm": [
+        2000,
+        2400
+      ],
+      "parameters": [
+        "host_wall_id",
+        "opening_id",
+        "leaf_width",
+        "leaf_height",
+        "hinge_side",
+        "swing_direction",
+        "clear_opening_width",
+        "frame_profile",
+        "hardware_set"
+      ],
+      "dependencies": [
+        "host_wall",
+        "served_space_ids",
+        "circulation_route",
+        "adjacent_furniture"
+      ],
+      "quality_checks": [
+        "wall_host_valid",
+        "swing_arc_clear",
+        "leaf_not_colliding_with_adjacent_door",
+        "served_space_relation_valid",
+        "clear_opening_checked"
+      ],
+      "unresolved": [
+        "Final clear width, swing and accessibility/fire requirements must be taken from verified project rules."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "bathroom_privacy_door",
+      "component_type": "door",
+      "label": "Bathroom privacy door",
+      "aliases": [
+        "bathroom door",
+        "toilet door",
+        "ensuite door"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "healthcare"
+      ],
+      "geometry": "A privacy door hosted by the bathroom wall; preserve privacy, basin/WC/shower fixture clearances and safe swing or sliding pocket.",
+      "default_leaf_width_mm": 800,
+      "width_range_mm": [
+        700,
+        900
+      ],
+      "default_leaf_height_mm": 2100,
+      "height_range_mm": [
+        2000,
+        2300
+      ],
+      "parameters": [
+        "host_wall_id",
+        "opening_id",
+        "leaf_width",
+        "leaf_height",
+        "swing_or_slide",
+        "privacy_lock",
+        "hinge_side",
+        "clear_opening_width"
+      ],
+      "dependencies": [
+        "bathroom_profile",
+        "fixture_layout",
+        "wet_zone",
+        "corridor_or_bedroom_approach"
+      ],
+      "quality_checks": [
+        "door_does_not_hit_wc_or_basin",
+        "privacy_lock_specified",
+        "wet_zone_clearance",
+        "ventilation_not_blocked",
+        "clear_opening_checked"
+      ],
+      "unresolved": [
+        "Accessibility, outward swing and escape requirements depend on the actual bathroom use and jurisdiction."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "double_leaf_door",
+      "component_type": "door",
+      "label": "Double-leaf door",
+      "aliases": [
+        "double door",
+        "double leaf entrance",
+        "pair door"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "assembly",
+        "institutional"
+      ],
+      "geometry": "Two coordinated leaves within one opening and frame, with active/inactive leaf, meeting stile, hold-open hardware and clear opening states.",
+      "default_total_width_mm": 1600,
+      "width_range_mm": [
+        1200,
+        2400
+      ],
+      "default_height_mm": 2400,
+      "height_range_mm": [
+        2000,
+        3000
+      ],
+      "parameters": [
+        "host_wall_id",
+        "opening_id",
+        "active_leaf_width",
+        "inactive_leaf_width",
+        "handing",
+        "swing_direction",
+        "meeting_stile",
+        "hold_open",
+        "clear_opening_width"
+      ],
+      "dependencies": [
+        "host_wall",
+        "served_route",
+        "occupancy_and_access_requirements",
+        "hardware_set"
+      ],
+      "quality_checks": [
+        "leaf_widths_sum_to_opening",
+        "active_leaf_defined",
+        "both_leaf_swing_clear",
+        "hold_open_and_latch_compatible",
+        "route_clear_width_checked"
+      ],
+      "unresolved": [
+        "Required exit capacity and fire door set performance must be source-bound."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "sliding_pocket_door",
+      "component_type": "door",
+      "label": "Sliding or pocket door",
+      "aliases": [
+        "sliding door",
+        "pocket door",
+        "sliding internal door"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "healthcare"
+      ],
+      "geometry": "A sliding leaf with track, pocket or face-mounted run, wall cavity/clearance and an explicit open/closed state.",
+      "default_leaf_width_mm": 900,
+      "width_range_mm": [
+        700,
+        1800
+      ],
+      "default_leaf_height_mm": 2100,
+      "height_range_mm": [
+        2000,
+        2400
+      ],
+      "parameters": [
+        "host_wall_id",
+        "opening_id",
+        "leaf_width",
+        "leaf_height",
+        "slide_direction",
+        "pocket_length",
+        "track_clearance",
+        "handle_recess",
+        "privacy_latch"
+      ],
+      "dependencies": [
+        "wall_assembly_build_up",
+        "adjacent_wall_length",
+        "furniture_layout",
+        "acoustic_privacy_target"
+      ],
+      "quality_checks": [
+        "pocket_fits_wall_run",
+        "services_do_not_cross_pocket",
+        "door_travel_clear",
+        "open_state_not_obstructing_route",
+        "fire_acoustic_limitations_reviewed"
+      ],
+      "unresolved": [
+        "Pocket doors may be unsuitable where a rated or high-acoustic system is required; verify the selected tested assembly."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "fire_door_set",
+      "component_type": "door",
+      "label": "Fire-resisting door set",
+      "aliases": [
+        "fire door",
+        "rated door",
+        "fire door assembly"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "healthcare",
+        "education",
+        "assembly",
+        "industrial"
+      ],
+      "geometry": "A complete tested door-set relationship including frame, leaf, seals, hardware, closer, wall host and fire-stopping interface.",
+      "default_leaf_width_mm": null,
+      "width_range_mm": null,
+      "default_leaf_height_mm": null,
+      "height_range_mm": null,
+      "parameters": [
+        "host_wall_id",
+        "opening_id",
+        "required_performance_from_rulebook",
+        "tested_door_set_reference",
+        "frame",
+        "leaf",
+        "intumescent_and_smoke_seals",
+        "closer",
+        "hinges",
+        "latch",
+        "penetration_firestopping"
+      ],
+      "dependencies": [
+        "fire_strategy",
+        "compartment_boundary",
+        "verified_fire_rulebook",
+        "tested_product_system"
+      ],
+      "quality_checks": [
+        "tested_system_matches_required_performance",
+        "frame_leaf_hardware_compatible",
+        "host_wall_system_compatible",
+        "self_closing_function_reviewed",
+        "inspection_maintenance_schedule"
+      ],
+      "unresolved": [
+        "Never invent fire rating/time, dimensions or product. Require verified source/edition/applicability and tested assembly evidence."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "standard_external_window",
+      "component_type": "window",
+      "label": "Standard external window",
+      "aliases": [
+        "external window",
+        "standard window",
+        "casement window"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "education",
+        "healthcare"
+      ],
+      "geometry": "A window hosted by an external wall opening with frame, glazing build-up, operable/fixed sash, sill/head and room-side reveal.",
+      "default_width_mm": 1500,
+      "width_range_mm": [
+        600,
+        3000
+      ],
+      "default_height_mm": 1200,
+      "height_range_mm": [
+        600,
+        2100
+      ],
+      "parameters": [
+        "host_wall_id",
+        "opening_id",
+        "frame_system",
+        "glazing_build_up",
+        "operable_type",
+        "opening_direction",
+        "sill_height",
+        "head_height",
+        "drainage",
+        "safety_glazing_requirement"
+      ],
+      "dependencies": [
+        "external_wall_assembly",
+        "room_profile",
+        "facade_grid",
+        "daylight_ventilation_targets",
+        "privacy"
+      ],
+      "quality_checks": [
+        "opening_cut_and_frame_match",
+        "glazing_properties_defined",
+        "operation_clear",
+        "sill_head_levels_consistent",
+        "water_drainage_path",
+        "daylight_glare_and_privacy_checked"
+      ],
+      "unresolved": [
+        "Glass safety, ventilation and energy performance depend on the project and verified rules."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "bedroom_operable_window",
+      "component_type": "window",
+      "label": "Bedroom operable window",
+      "aliases": [
+        "bedroom window",
+        "sleeping room window",
+        "bedroom casement"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "An external window hosted by a bedroom perimeter wall, with an explicit opening path and safe access/guarding condition.",
+      "default_width_mm": 1500,
+      "width_range_mm": [
+        900,
+        2100
+      ],
+      "default_height_mm": 1200,
+      "height_range_mm": [
+        900,
+        1800
+      ],
+      "parameters": [
+        "host_wall_id",
+        "opening_id",
+        "frame_system",
+        "glazing",
+        "opening_type",
+        "sill_height",
+        "clear_opening",
+        "restrictor_or_guarding"
+      ],
+      "dependencies": [
+        "bedroom_profile",
+        "external_wall",
+        "furniture_layout",
+        "ventilation_strategy",
+        "fall_protection_rules"
+      ],
+      "quality_checks": [
+        "bed_and_wardrobe_clear_of_window",
+        "operable_clearance",
+        "privacy",
+        "fall_protection_requirement_resolved",
+        "ventilation_and_daylight_review"
+      ],
+      "unresolved": [
+        "Do not infer an emergency escape size; determine whether it applies to the project from the local code basis."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "bathroom_high_sill_window",
+      "component_type": "window",
+      "label": "Bathroom high-sill privacy window",
+      "aliases": [
+        "bathroom window",
+        "toilet window",
+        "privacy window",
+        "high sill window"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "healthcare"
+      ],
+      "geometry": "A small external window hosted in the bathroom external wall, with explicit sill/head levels and an obscured-glazing or screen privacy strategy.",
+      "default_width_mm": 600,
+      "width_range_mm": [
+        450,
+        900
+      ],
+      "default_height_mm": 600,
+      "height_range_mm": [
+        450,
+        900
+      ],
+      "parameters": [
+        "host_wall_id",
+        "opening_id",
+        "sill_height",
+        "head_height",
+        "obscure_glazing_or_screen",
+        "operability",
+        "extract_ventilation"
+      ],
+      "dependencies": [
+        "bathroom_profile",
+        "external_wall",
+        "privacy",
+        "ventilation_and_daylight_strategy"
+      ],
+      "quality_checks": [
+        "privacy_strategy_specified",
+        "opening_does_not_conflict_with_shower_or_mirror",
+        "waterproof_reveal_detail",
+        "ventilation_target_checked"
+      ],
+      "unresolved": [
+        "The catalogue dimensions are illustrative preferences only; verify light/ventilation/privacy requirements."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "kitchen_work_window",
+      "component_type": "window",
+      "label": "Kitchen work-area window",
+      "aliases": [
+        "kitchen window",
+        "sink window",
+        "kitchen ventilation window"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "An external window positioned relative to the kitchen worktop/sink/appliances without disrupting cabinets or extract arrangements.",
+      "default_width_mm": 1200,
+      "width_range_mm": [
+        600,
+        2100
+      ],
+      "default_height_mm": 1000,
+      "height_range_mm": [
+        600,
+        1500
+      ],
+      "parameters": [
+        "host_wall_id",
+        "opening_id",
+        "sill_height",
+        "head_height",
+        "frame_glazing",
+        "operability",
+        "extractor_clearance"
+      ],
+      "dependencies": [
+        "kitchen_profile",
+        "worktop_height",
+        "cabinet_layout",
+        "external_wall",
+        "extract_ventilation"
+      ],
+      "quality_checks": [
+        "sill_works_with_worktop",
+        "opening_clear_of_wall_units",
+        "operability_safe",
+        "extract_route_not_conflicted",
+        "daylight_and_glare_review"
+      ],
+      "unresolved": [
+        "Exact dimensions and opening ventilation are project-specific."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "straight_stair",
+      "component_type": "stair",
+      "label": "Straight stair flight",
+      "aliases": [
+        "straight staircase",
+        "straight flight",
+        "straight stair"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "education",
+        "healthcare"
+      ],
+      "geometry": "A 3D flight between two exact levels, generated from the selected total rise, riser count, going, width, nosing, stringer/waist and landing interface. Geometry must be connected to a stairwell void and floor openings.",
+      "parameters": [
+        "lower_level_id",
+        "upper_level_id",
+        "floor_to_floor_rise",
+        "riser_count",
+        "riser_height",
+        "going",
+        "clear_width",
+        "landing_geometry",
+        "headroom",
+        "handrail_and_guarding",
+        "stairwell_void_id"
+      ],
+      "dependencies": [
+        "level_elevations",
+        "upper_and_lower_floor_plates",
+        "stairwell_void",
+        "entry_and_corridor_spaces",
+        "verified_stair_rulebook"
+      ],
+      "quality_checks": [
+        "total_rise_matches_level_elevation",
+        "riser_count_and_height_consistent",
+        "going_and_pitch_checked",
+        "landing_connected",
+        "headroom_checked",
+        "void_and_slab_opening_aligned",
+        "top_and_bottom_routes_connected"
+      ],
+      "unresolved": [
+        "Riser/going/width/headroom limits must come from the verified jurisdiction, building use and edition; do not apply universal numbers."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "dog_leg_stair",
+      "component_type": "stair",
+      "label": "Dog-leg / half-turn stair",
+      "aliases": [
+        "dog leg stair",
+        "dog-leg stair",
+        "half turn stair",
+        "U-shaped stair",
+        "return stair"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "education",
+        "healthcare"
+      ],
+      "geometry": "Two or more flights arranged around a half-turn landing, with a central well/void where required. Both flights, the landing and floor opening are a single coordinated stair object graph.",
+      "parameters": [
+        "lower_level_id",
+        "upper_level_id",
+        "floor_to_floor_rise",
+        "flight_count",
+        "riser_distribution",
+        "going",
+        "clear_width",
+        "half_turn_landing",
+        "central_well_or_void",
+        "headroom",
+        "handrail_guarding"
+      ],
+      "dependencies": [
+        "level_elevations",
+        "stairwell_void",
+        "slab_opening",
+        "landing_access",
+        "verified_stair_rulebook"
+      ],
+      "quality_checks": [
+        "flight_rise_distribution_consistent",
+        "landing_dimensions_checked",
+        "flight_edges_and_guarding",
+        "headroom_on_both_flights",
+        "central_void_and_slab_opening_aligned",
+        "top_exit_and_bottom_entry_connected"
+      ],
+      "unresolved": [
+        "Do not assume two equal flights are always possible; solve the total rise and floor opening against the actual code and brief."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "l_stair",
+      "component_type": "stair",
+      "label": "L-shaped quarter-turn stair",
+      "aliases": [
+        "L stair",
+        "quarter turn stair",
+        "quarter-turn stair"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "education",
+        "healthcare"
+      ],
+      "geometry": "A stair with two flights and a quarter-turn landing or winders; turning geometry, walking line, clear width and headroom must be calculated in 3D.",
+      "parameters": [
+        "lower_level_id",
+        "upper_level_id",
+        "floor_to_floor_rise",
+        "flight_count",
+        "turn_angle_degrees",
+        "riser_distribution",
+        "going",
+        "clear_width",
+        "landing_or_winder_geometry",
+        "headroom",
+        "guarding"
+      ],
+      "dependencies": [
+        "levels",
+        "floor_plate",
+        "stairwell_void",
+        "approach_routes",
+        "verified_stair_rulebook"
+      ],
+      "quality_checks": [
+        "turn_geometry_valid",
+        "landing_or_winder_run_checked",
+        "walking_line_going_consistent",
+        "headroom_clear",
+        "void_alignment",
+        "entry_exit_connectivity"
+      ],
+      "unresolved": [
+        "Winder/landing use and dimensions must be verified from the selected rulebook."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "spiral_stair",
+      "component_type": "stair",
+      "label": "Spiral stair",
+      "aliases": [
+        "spiral staircase",
+        "spiral stair"
+      ],
+      "applicable_uses": [
+        "residential",
+        "special_access",
+        "secondary_access"
+      ],
+      "geometry": "A helical or spiral flight around a central axis with inner/outer walking-line radii, treads, risers, landing and headroom. Do not assume it is an acceptable primary escape/access stair.",
+      "parameters": [
+        "lower_level_id",
+        "upper_level_id",
+        "centre_axis",
+        "inner_radius",
+        "outer_radius",
+        "turn_angle",
+        "riser_count",
+        "riser_distribution",
+        "walking_line",
+        "headroom",
+        "guarding"
+      ],
+      "dependencies": [
+        "levels",
+        "stairwell_void",
+        "use_case",
+        "accessibility_and_fire_rulebooks"
+      ],
+      "quality_checks": [
+        "walking_line_going_checked",
+        "inner_tread_geometry_checked",
+        "riser_consistency",
+        "headroom",
+        "landing_access",
+        "primary_or_secondary_use_approved"
+      ],
+      "unresolved": [
+        "Permitted use and all stair limits are jurisdiction/use dependent. Flag accessibility/egress suitability for explicit review."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "dry_internal_floor_build_up",
+      "component_type": "floor_build_up",
+      "label": "Dry internal floor finish build-up",
+      "aliases": [
+        "dry floor finish",
+        "internal floor build up",
+        "dry floor assembly"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "education"
+      ],
+      "geometry": "A layered horizontal finish build-up bounded by the floor plate and level datum, with explicit finished floor elevation and transitions at doors/stairs.",
+      "nominal_build_up_mm": 50,
+      "build_up_range_mm": [
+        20,
+        100
+      ],
+      "layers": [
+        {
+          "layer": "floor finish",
+          "nominal_thickness_mm": 15,
+          "role": "finish"
+        },
+        {
+          "layer": "bedding/adhesive",
+          "nominal_thickness_mm": 5,
+          "role": "bedding"
+        },
+        {
+          "layer": "screed or levelling layer",
+          "nominal_thickness_mm": 30,
+          "role": "levelling"
+        }
+      ],
+      "parameters": [
+        "floor_plate_geometry",
+        "finished_floor_level",
+        "layer_stack",
+        "skirting",
+        "threshold_transitions",
+        "movement_joints"
+      ],
+      "dependencies": [
+        "floor_plate",
+        "door_thresholds",
+        "stair_nosing_levels",
+        "wet_area_boundaries"
+      ],
+      "quality_checks": [
+        "layer_stack_closes_to_finished_level",
+        "door_thresholds_match",
+        "stair_first_last_riser_rechecked",
+        "movement_joints_where_required"
+      ],
+      "unresolved": [
+        "Structural slab design/thickness is not part of this architectural finish profile."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "wet_area_floor_build_up",
+      "component_type": "floor_build_up",
+      "label": "Wet-area floor and waterproofing build-up",
+      "aliases": [
+        "bathroom floor build up",
+        "wet room floor",
+        "wet area floor assembly"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "healthcare"
+      ],
+      "geometry": "A floor finish and waterproofing zone with explicit fall surfaces/drain points, upstands, thresholds and penetrations.",
+      "nominal_build_up_mm": 65,
+      "build_up_range_mm": [
+        35,
+        120
+      ],
+      "layers": [
+        {
+          "layer": "tile/finish",
+          "nominal_thickness_mm": 12,
+          "role": "finish"
+        },
+        {
+          "layer": "bedding",
+          "nominal_thickness_mm": 5,
+          "role": "bedding"
+        },
+        {
+          "layer": "waterproofing system",
+          "nominal_thickness_mm": 3,
+          "role": "waterproof_layer"
+        },
+        {
+          "layer": "fall screed",
+          "nominal_thickness_mm": 45,
+          "role": "fall_layer"
+        }
+      ],
+      "parameters": [
+        "wet_zone_polygon",
+        "finished_floor_level",
+        "fall_directions",
+        "drain_points",
+        "upstands",
+        "threshold",
+        "waterproofing_system_id"
+      ],
+      "dependencies": [
+        "bathroom_fixture_layout",
+        "drains_and_waste",
+        "wall_waterproofing",
+        "door_threshold",
+        "slab_level"
+      ],
+      "quality_checks": [
+        "falls_reach_drain",
+        "no_reverse_fall",
+        "waterproofing_continuity",
+        "threshold_and_upstands",
+        "penetration_seals"
+      ],
+      "unresolved": [
+        "Falls and waterproofing details require project and product-specific review; structural slab is separate."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "flat_roof_architectural_form",
+      "component_type": "roof",
+      "label": "Flat/low-slope roof form",
+      "aliases": [
+        "flat roof",
+        "low slope roof",
+        "terrace roof"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "retail",
+        "institutional"
+      ],
+      "geometry": "A roof surface at the top storey with defined drainage slopes, falls, parapets/edges, penetrations, access and rainwater outlet relationships.",
+      "parameters": [
+        "roof_boundary",
+        "roof_level",
+        "fall_directions",
+        "drain_points",
+        "parapet_geometry",
+        "waterproofing_build_up",
+        "insulation_build_up",
+        "access_hatches",
+        "service_penetrations"
+      ],
+      "dependencies": [
+        "top_level_floor_plate",
+        "facade_edges",
+        "rainwater_strategy",
+        "plant_and_service_zones"
+      ],
+      "quality_checks": [
+        "no_unresolved_low_points",
+        "drainage_outlets_reachable",
+        "parapet_and_edge_continuity",
+        "penetrations_sealed_in_detail",
+        "roof_access_and_maintenance_review"
+      ],
+      "unresolved": [
+        "Waterproofing products, minimum falls and drainage capacities require verified project/standard inputs."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "gable_roof_architectural_form",
+      "component_type": "roof",
+      "label": "Gable roof form",
+      "aliases": [
+        "gable roof",
+        "pitched roof",
+        "double pitch roof"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "education",
+        "agricultural"
+      ],
+      "geometry": "A pitched roof composed of two main roof planes meeting at a ridge, with explicit eaves, gables, overhangs, drainage and roof openings.",
+      "parameters": [
+        "building_roof_boundary",
+        "ridge_line",
+        "pitch_by_plane",
+        "eaves",
+        "overhangs",
+        "gable_end_geometry",
+        "drainage_edges",
+        "roof_openings"
+      ],
+      "dependencies": [
+        "top_storey_walls",
+        "roof_support_system_reference",
+        "facade_elevations",
+        "rainwater_goods"
+      ],
+      "quality_checks": [
+        "ridge_and_planes_intersect",
+        "overhangs_coordinate_with_facade",
+        "gables_close",
+        "drainage_edges_defined",
+        "roof_openings_hosted",
+        "ceiling_and_roof_voids_coordinated"
+      ],
+      "unresolved": [
+        "Pitch, spans and support sizing are not universally assumed; structural design is separate."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "hip_roof_architectural_form",
+      "component_type": "roof",
+      "label": "Hip roof form",
+      "aliases": [
+        "hip roof",
+        "hipped roof"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "education"
+      ],
+      "geometry": "A multi-plane pitched roof with hip ridges/valleys generated from a footprint and pitch/height rules.",
+      "parameters": [
+        "roof_footprint",
+        "pitch",
+        "ridge_or_apex",
+        "hip_lines",
+        "valley_lines",
+        "eaves",
+        "overhangs",
+        "drainage"
+      ],
+      "dependencies": [
+        "top_storey_footprint",
+        "facade",
+        "rainwater_goods"
+      ],
+      "quality_checks": [
+        "roof_planes_close",
+        "hip_and_valley_intersections_valid",
+        "drainage_paths_defined",
+        "roof_edge_geometry_matches_elevations"
+      ],
+      "unresolved": [
+        "Pitch, span and structural member sizes are not inferred."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "mono_pitch_roof_architectural_form",
+      "component_type": "roof",
+      "label": "Mono-pitch roof form",
+      "aliases": [
+        "mono pitch roof",
+        "shed roof",
+        "single slope roof"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "industrial",
+        "agricultural"
+      ],
+      "geometry": "A single sloping roof plane with high/low edges, drainage direction and perimeter closure.",
+      "parameters": [
+        "roof_boundary",
+        "high_edge",
+        "low_edge",
+        "pitch",
+        "overhangs",
+        "drainage_edge",
+        "parapet_or_gutter"
+      ],
+      "dependencies": [
+        "top_storey_walls",
+        "facade",
+        "rainwater_strategy"
+      ],
+      "quality_checks": [
+        "single_plane_closes_to_boundary",
+        "high_low_edges_correct",
+        "drainage_path_defined",
+        "headroom_and_elevation_reviewed"
+      ],
+      "unresolved": [
+        "Pitch and drainage capacity are project and code dependent."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "rendered_external_facade",
+      "component_type": "facade_system",
+      "label": "Rendered external wall facade",
+      "aliases": [
+        "render facade",
+        "external render",
+        "plastered facade finish"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "hospitality",
+        "education"
+      ],
+      "geometry": "A facade finish surface bound to the external wall's weather face, with opening reveals, corners, control joints, parapets and plinth transitions.",
+      "parameters": [
+        "host_external_wall_ids",
+        "finish_material_id",
+        "finish_thickness",
+        "colour",
+        "texture",
+        "control_joints",
+        "reveal_profiles",
+        "plinth_detail"
+      ],
+      "dependencies": [
+        "external_wall_assembly",
+        "window_and_door_reveals",
+        "roof_edges",
+        "plinth_and_ground_level"
+      ],
+      "quality_checks": [
+        "facade_faces_match_external_wall",
+        "openings_have_reveals",
+        "control_joints_resolved",
+        "roof_and_plinth_interfaces_close"
+      ],
+      "unresolved": [
+        "Product and weather/durability performance must be specified and verified."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "ventilated_rainscreen_facade",
+      "component_type": "facade_system",
+      "label": "Ventilated rainscreen facade",
+      "aliases": [
+        "rainscreen",
+        "ventilated cladding",
+        "cladding facade"
+      ],
+      "applicable_uses": [
+        "office",
+        "hospitality",
+        "institutional",
+        "residential"
+      ],
+      "geometry": "An external cladding layer with support rails/brackets as interface objects, ventilated cavity, fire barriers where required, drainage and panelisation.",
+      "parameters": [
+        "host_wall_ids",
+        "subframe_system_id",
+        "cavity_depth",
+        "panel_module",
+        "ventilation_inlets_outlets",
+        "fire_barrier_zones",
+        "drainage_path",
+        "movement_joints"
+      ],
+      "dependencies": [
+        "external_wall_assembly",
+        "fire_strategy",
+        "facade_grid",
+        "opening_reveals",
+        "access_and_maintenance"
+      ],
+      "quality_checks": [
+        "cavity_continuity",
+        "drainage_path",
+        "panel_joints",
+        "opening_transitions",
+        "fire_barrier_interfaces",
+        "maintenance_access"
+      ],
+      "unresolved": [
+        "Cavity fire barriers and system performance require exact approved tested-product and jurisdictional evidence."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "suspended_service_ceiling",
+      "component_type": "ceiling_system",
+      "label": "Suspended services ceiling",
+      "aliases": [
+        "suspended ceiling",
+        "drop ceiling",
+        "false ceiling"
+      ],
+      "applicable_uses": [
+        "office",
+        "hospitality",
+        "healthcare",
+        "education",
+        "retail",
+        "residential"
+      ],
+      "geometry": "A ceiling plane below the structural soffit with coordinated ceiling zones, access panels and reflected ceiling components.",
+      "parameters": [
+        "ceiling_plane_elevation",
+        "ceiling_module",
+        "suspension_zone",
+        "light_fixtures",
+        "diffusers",
+        "sprinklers",
+        "detectors",
+        "access_panels",
+        "bulkheads"
+      ],
+      "dependencies": [
+        "level_ceiling_height",
+        "services_routes",
+        "lighting_layout",
+        "fire_devices",
+        "room_acoustic_profile"
+      ],
+      "quality_checks": [
+        "clear_height_remaining",
+        "service_device_coordination",
+        "access_panels_reachable",
+        "fire_device_clearance",
+        "bulkhead_and_door_head_coordinated"
+      ],
+      "unresolved": [
+        "Ceiling void depths and fire device rules depend on project systems and code basis."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft architectural component guideline; not independently reviewed",
+      "export_semantics": [
+        "IFC/DXF/DWG/native-format mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "king_bed",
+      "component_type": "furniture",
+      "label": "King bed",
+      "aliases": [
+        "king bed",
+        "king size bed"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Rectangular bed footprint including frame. Mattress orientation is defined by the long axis; access zones are clearance envelopes, not part of the furniture footprint.",
+      "default_width_mm": 1800,
+      "default_depth_mm": 2000,
+      "default_height_mm": 500,
+      "preferred_access_clearances_mm": {
+        "both_sides": 900,
+        "foot": 1000
+      },
+      "parameters": [
+        "footprint_geometry",
+        "headboard_edge",
+        "orientation_degrees",
+        "base_height_mm",
+        "mattress_size",
+        "storage_base_optional"
+      ],
+      "dependencies": [
+        "space_boundary",
+        "bedroom_profile"
+      ],
+      "quality_checks": [
+        "bed_fits_actual_room_boundary",
+        "bed_sides_accessible",
+        "foot_route_clear",
+        "door_and_wardrobe_swing_clear",
+        "window_not_blocked"
+      ],
+      "unresolved": [
+        "Confirm mattress/frame size and actual bed product dimensions. Clearances are draft design targets."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "queen_bed",
+      "component_type": "furniture",
+      "label": "Queen bed",
+      "aliases": [
+        "queen bed",
+        "queen size bed",
+        "double bed"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Rectangular queen bed footprint with explicit headboard and long axis.",
+      "default_width_mm": 1500,
+      "default_depth_mm": 2000,
+      "default_height_mm": 500,
+      "preferred_access_clearances_mm": {
+        "both_sides": 800,
+        "foot": 900
+      },
+      "parameters": [
+        "footprint_geometry",
+        "headboard_edge",
+        "orientation_degrees",
+        "base_height_mm",
+        "mattress_size"
+      ],
+      "dependencies": [
+        "space_boundary",
+        "bedroom_profile"
+      ],
+      "quality_checks": [
+        "bed_fits_room",
+        "side_access",
+        "foot_access",
+        "door_swing_clear",
+        "wardrobe_access_clear"
+      ],
+      "unresolved": [
+        "Confirm exact product dimensions and user-selected bed size."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "single_bed",
+      "component_type": "furniture",
+      "label": "Single bed",
+      "aliases": [
+        "single bed",
+        "twin bed",
+        "child bed"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "education"
+      ],
+      "geometry": "Rectangular single bed footprint; orientation and headboard edge are explicit.",
+      "default_width_mm": 900,
+      "default_depth_mm": 2000,
+      "default_height_mm": 450,
+      "preferred_access_clearances_mm": {
+        "access_side": 750,
+        "foot": 900
+      },
+      "parameters": [
+        "footprint_geometry",
+        "headboard_edge",
+        "orientation_degrees",
+        "base_height_mm"
+      ],
+      "dependencies": [
+        "space_boundary",
+        "bedroom_profile"
+      ],
+      "quality_checks": [
+        "bed_fits_room",
+        "usable_access_side",
+        "desk_and_wardrobe_fit",
+        "exit_route_clear"
+      ],
+      "unresolved": [
+        "Confirm product dimensions and bed-storage requirements."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "bedside_table",
+      "component_type": "furniture",
+      "label": "Bedside table",
+      "aliases": [
+        "nightstand",
+        "bedside cabinet"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Small rectangular storage footprint beside the bed, positioned without reducing required bed-side access.",
+      "default_width_mm": 500,
+      "default_depth_mm": 450,
+      "default_height_mm": 550,
+      "parameters": [
+        "footprint_geometry",
+        "drawer_opening_direction",
+        "power_requirement_optional"
+      ],
+      "dependencies": [
+        "bed_instance_id",
+        "bedroom_profile"
+      ],
+      "quality_checks": [
+        "table_adjacent_to_bed",
+        "drawer_clearance",
+        "bed_access_remains_clear"
+      ],
+      "unresolved": [
+        "Dimensions depend on the selected furniture product."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "wardrobe_straight",
+      "component_type": "furniture",
+      "label": "Straight wardrobe",
+      "aliases": [
+        "wardrobe",
+        "closet",
+        "built-in wardrobe"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Rectangular storage run against a wall. Door/drawer operating zone is a separate clearance envelope.",
+      "default_width_mm": 1800,
+      "default_depth_mm": 600,
+      "default_height_mm": 2400,
+      "preferred_access_clearances_mm": {
+        "operating_zone": 900
+      },
+      "parameters": [
+        "footprint_geometry",
+        "door_type",
+        "door_opening_direction",
+        "internal_storage_layout",
+        "built_in_or_freestanding"
+      ],
+      "dependencies": [
+        "bedroom_profile",
+        "host_wall_id_optional"
+      ],
+      "quality_checks": [
+        "wardrobe_fits_wall_run",
+        "door_opening_clear",
+        "bed_clearance",
+        "window_not_blocked",
+        "ceiling_height_compatible"
+      ],
+      "unresolved": [
+        "Confirm hinged/sliding doors, module width and storage requirements."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ],
+      "clearance_rules": [
+        {
+          "rule_id": "wardrobe_to_bed_operating_clearance",
+          "relation": "minimum_edge_to_edge",
+          "target_component_profile_ids": [
+            "king_bed",
+            "queen_bed",
+            "single_bed"
+          ],
+          "minimum_clearance_mm": 900,
+          "basis_key": "preferred_access_clearances_mm.operating_zone",
+          "guidance_status": "draft_non_statutory",
+          "missing_target_policy": "warning_review_required"
+        }
+      ]
+    },
+    {
+      "profile_id": "dresser",
+      "component_type": "furniture",
+      "label": "Bedroom dresser",
+      "aliases": [
+        "dresser",
+        "chest of drawers",
+        "drawer chest"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Rectangular storage furniture with front drawer access zone.",
+      "default_width_mm": 1200,
+      "default_depth_mm": 500,
+      "default_height_mm": 900,
+      "preferred_access_clearances_mm": {
+        "drawer_access": 900
+      },
+      "parameters": [
+        "footprint_geometry",
+        "drawer_direction",
+        "mirror_optional"
+      ],
+      "dependencies": [
+        "bedroom_profile"
+      ],
+      "quality_checks": [
+        "drawer_access_clear",
+        "door_swing_clear",
+        "does_not_block_window"
+      ],
+      "unresolved": [
+        "Confirm product size and drawer extension."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "bedroom_desk",
+      "component_type": "furniture",
+      "label": "Bedroom/study desk",
+      "aliases": [
+        "desk",
+        "study desk",
+        "work desk"
+      ],
+      "applicable_uses": [
+        "residential",
+        "office",
+        "education"
+      ],
+      "geometry": "Rectangular desk top and support footprint with separate chair pull-back and seated working envelope.",
+      "default_width_mm": 1200,
+      "default_depth_mm": 600,
+      "default_height_mm": 750,
+      "preferred_access_clearances_mm": {
+        "chair_pullback": 1000
+      },
+      "parameters": [
+        "footprint_geometry",
+        "chair_position",
+        "power_and_data_points",
+        "task_light"
+      ],
+      "dependencies": [
+        "study_or_bedroom_profile"
+      ],
+      "quality_checks": [
+        "chair_pullback_clear",
+        "screen_glare_reviewed",
+        "power_and_data_accessible",
+        "storage_opening_clear"
+      ],
+      "unresolved": [
+        "Confirm desk, chair and equipment dimensions."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "sofa_three_seater",
+      "component_type": "furniture",
+      "label": "Three-seat sofa",
+      "aliases": [
+        "three seater sofa",
+        "3 seater sofa",
+        "main sofa"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Rectangular sofa footprint with rear clearance and front circulation/coffee-table relationship.",
+      "default_width_mm": 2200,
+      "default_depth_mm": 900,
+      "default_height_mm": 850,
+      "preferred_access_clearances_mm": {
+        "front_route": 900,
+        "rear_access": 750
+      },
+      "parameters": [
+        "footprint_geometry",
+        "orientation_degrees",
+        "seat_count",
+        "upholstery_specification_id"
+      ],
+      "dependencies": [
+        "living_room_profile",
+        "family_lounge_profile"
+      ],
+      "quality_checks": [
+        "seating_group_fits",
+        "main_route_does_not_cross_seating",
+        "coffee_table_clearance",
+        "view_and_glazing_clear"
+      ],
+      "unresolved": [
+        "Confirm selected sofa and actual seat capacity."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "sofa_two_seater",
+      "component_type": "furniture",
+      "label": "Two-seat sofa",
+      "aliases": [
+        "two seater sofa",
+        "2 seater sofa",
+        "loveseat"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Compact rectangular two-seat sofa footprint.",
+      "default_width_mm": 1700,
+      "default_depth_mm": 900,
+      "default_height_mm": 850,
+      "preferred_access_clearances_mm": {
+        "front_route": 900
+      },
+      "parameters": [
+        "footprint_geometry",
+        "orientation_degrees",
+        "seat_count"
+      ],
+      "dependencies": [
+        "living_room_profile"
+      ],
+      "quality_checks": [
+        "seating_group_fits",
+        "route_clear",
+        "coffee_table_relationship"
+      ],
+      "unresolved": [
+        "Confirm product dimensions."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "coffee_table",
+      "component_type": "furniture",
+      "label": "Coffee table",
+      "aliases": [
+        "coffee table",
+        "centre table"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Central living-room table footprint with edge clearance from surrounding sofas/chairs.",
+      "default_width_mm": 1200,
+      "default_depth_mm": 600,
+      "default_height_mm": 450,
+      "preferred_access_clearances_mm": {
+        "sofa_edge": 450
+      },
+      "parameters": [
+        "footprint_geometry",
+        "shape",
+        "height_mm"
+      ],
+      "dependencies": [
+        "living_room_profile",
+        "sofa_group"
+      ],
+      "quality_checks": [
+        "table_reachable_from_seating",
+        "walkway_clear",
+        "does_not_block_route"
+      ],
+      "unresolved": [
+        "Confirm furniture shape and dimensions."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ],
+      "clearance_rules": [
+        {
+          "rule_id": "coffee_table_to_sofa_clearance",
+          "relation": "minimum_edge_to_edge",
+          "target_component_profile_ids": [
+            "sofa_three_seater",
+            "sofa_two_seater"
+          ],
+          "minimum_clearance_mm": 450,
+          "basis_key": "preferred_access_clearances_mm.sofa_edge",
+          "guidance_status": "draft_non_statutory",
+          "missing_target_policy": "warning_review_required"
+        }
+      ]
+    },
+    {
+      "profile_id": "dining_table_six_seat",
+      "component_type": "furniture",
+      "label": "Six-seat dining table",
+      "aliases": [
+        "six seat dining table",
+        "6 seater dining table",
+        "dining table"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Dining table footprint with six chair positions and a separate chair pull-back/serving envelope.",
+      "default_width_mm": 1800,
+      "default_depth_mm": 900,
+      "default_height_mm": 750,
+      "preferred_access_clearances_mm": {
+        "chair_pullback": 900,
+        "serving_route": 1000
+      },
+      "parameters": [
+        "footprint_geometry",
+        "seat_count",
+        "chair_instance_ids",
+        "shape",
+        "orientation_degrees"
+      ],
+      "dependencies": [
+        "dining_room_profile",
+        "kitchen_service_route"
+      ],
+      "quality_checks": [
+        "seat_count_fits",
+        "chair_pullback_clear",
+        "serving_route_clear",
+        "door_swing_not_conflicted"
+      ],
+      "unresolved": [
+        "User occupancy and table product determine exact seat count/dimensions."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "dining_chair",
+      "component_type": "furniture",
+      "label": "Dining chair",
+      "aliases": [
+        "dining chair",
+        "side chair"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Chair footprint in both pulled-in and pulled-out states; chair movement envelope is distinct from its parked footprint.",
+      "default_width_mm": 450,
+      "default_depth_mm": 500,
+      "default_height_mm": 900,
+      "preferred_access_clearances_mm": {
+        "pullback": 900
+      },
+      "parameters": [
+        "parked_footprint_geometry",
+        "pulled_out_footprint_geometry",
+        "orientation_degrees"
+      ],
+      "dependencies": [
+        "dining_table_instance_id"
+      ],
+      "quality_checks": [
+        "chair_count_matches_table",
+        "chairs_do_not_overlap_when_occupied",
+        "pullback_envelope_clear"
+      ],
+      "unresolved": [
+        "Confirm chair dimensions and arrangement."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "kitchen_base_cabinet_run",
+      "component_type": "kitchen_fixture",
+      "label": "Kitchen base cabinet/worktop run",
+      "aliases": [
+        "kitchen cabinet run",
+        "base cabinet",
+        "kitchen worktop"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "A kitchen base cabinet/worktop run with explicit front working edge, cabinet depth and top elevation; appliance cut-outs are separate hosted objects.",
+      "default_width_mm": 2400,
+      "default_depth_mm": 600,
+      "default_height_mm": 900,
+      "preferred_access_clearances_mm": {
+        "main_work_aisle": 1100
+      },
+      "parameters": [
+        "run_path_or_footprint",
+        "module_widths",
+        "worktop_depth",
+        "finished_worktop_height",
+        "sink_or_hob_cutout_ids"
+      ],
+      "dependencies": [
+        "kitchen_profile",
+        "wall_host",
+        "water_and_power_services"
+      ],
+      "quality_checks": [
+        "run_fits_room",
+        "work_aisle_clear",
+        "appliance_cutouts_align",
+        "sink_and_hob_zones_separated",
+        "service_connections_present"
+      ],
+      "unresolved": [
+        "Confirm cabinet module, worktop and appliance dimensions."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "kitchen_wall_cabinet_run",
+      "component_type": "kitchen_fixture",
+      "label": "Kitchen wall cabinet run",
+      "aliases": [
+        "upper cabinets",
+        "wall cabinets",
+        "overhead kitchen cabinets"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Wall-mounted storage run with elevation, depth and mounting height relative to the worktop.",
+      "default_width_mm": 1800,
+      "default_depth_mm": 350,
+      "default_height_mm": 720,
+      "parameters": [
+        "host_wall_id",
+        "run_path",
+        "mounting_elevation_mm",
+        "module_widths",
+        "extractor_clearance"
+      ],
+      "dependencies": [
+        "kitchen_profile",
+        "base_cabinet_run",
+        "wall_assembly"
+      ],
+      "quality_checks": [
+        "mounting_wall_valid",
+        "head_clearance",
+        "extractor_and_window_clear",
+        "doors_can_open"
+      ],
+      "unresolved": [
+        "Confirm product modules, wall fixings and appliance clearances."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "refrigerator_freezer",
+      "component_type": "kitchen_fixture",
+      "label": "Refrigerator/freezer",
+      "aliases": [
+        "fridge",
+        "refrigerator",
+        "freezer"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Appliance footprint including front door swing/pull-out envelope and ventilation clearances.",
+      "default_width_mm": 700,
+      "default_depth_mm": 750,
+      "default_height_mm": 1900,
+      "preferred_access_clearances_mm": {
+        "door_swing": 900,
+        "ventilation": 50
+      },
+      "parameters": [
+        "footprint_geometry",
+        "door_hinge_side",
+        "door_swing_envelope",
+        "ventilation_clearance",
+        "power_point"
+      ],
+      "dependencies": [
+        "kitchen_profile",
+        "kitchen_work_sequence"
+      ],
+      "quality_checks": [
+        "door_opens_without_collision",
+        "ventilation_space",
+        "power_point_accessible",
+        "route_from_kitchen_entry_clear"
+      ],
+      "unresolved": [
+        "Use the selected appliance manufacturer's dimensions and ventilation requirements."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "kitchen_sink_unit",
+      "component_type": "kitchen_fixture",
+      "label": "Kitchen sink unit",
+      "aliases": [
+        "kitchen sink",
+        "sink base unit"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Sink bowl and cabinet/worktop footprint with tap reach, plumbing connections and clear work surface.",
+      "default_width_mm": 600,
+      "default_depth_mm": 600,
+      "default_height_mm": 900,
+      "parameters": [
+        "footprint_geometry",
+        "bowl_count",
+        "drainer_side",
+        "tap_location",
+        "water_and_waste_points"
+      ],
+      "dependencies": [
+        "kitchen_worktop",
+        "water_supply",
+        "waste_route"
+      ],
+      "quality_checks": [
+        "sink_cutout_matches_bowl",
+        "tap_access_clear",
+        "waste_and_supply_coordinated",
+        "adjacent_work_surface"
+      ],
+      "unresolved": [
+        "Confirm sink product and service positions."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "kitchen_hob_unit",
+      "component_type": "kitchen_fixture",
+      "label": "Cooking hob unit",
+      "aliases": [
+        "hob",
+        "cooktop",
+        "cooker hob"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Hob cut-out and appliance envelope in worktop, with heat clearance and extraction relationship.",
+      "default_width_mm": 600,
+      "default_depth_mm": 520,
+      "default_height_mm": 50,
+      "preferred_access_clearances_mm": {
+        "side_worktop_each_side": 300
+      },
+      "parameters": [
+        "cutout_geometry",
+        "fuel_or_power_type",
+        "extractor_position",
+        "heat_clearance",
+        "isolation_point"
+      ],
+      "dependencies": [
+        "kitchen_worktop",
+        "extract_ventilation",
+        "power_or_gas"
+      ],
+      "quality_checks": [
+        "cutout_matches_product",
+        "heat_clearance",
+        "extractor_aligned",
+        "isolation_accessible"
+      ],
+      "unresolved": [
+        "Product-specific cutout and clearance dimensions must be used."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "water_closet_pan",
+      "component_type": "sanitary_fixture",
+      "label": "Water closet pan",
+      "aliases": [
+        "wc",
+        "toilet",
+        "water closet"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "healthcare",
+        "office"
+      ],
+      "geometry": "Sanitary fixture footprint with pan, cistern or concealed frame, fixing zone and user approach envelope.",
+      "default_width_mm": 400,
+      "default_depth_mm": 700,
+      "default_height_mm": 800,
+      "preferred_access_clearances_mm": {
+        "front": 700,
+        "side": 200
+      },
+      "parameters": [
+        "footprint_geometry",
+        "outlet_type",
+        "cistern_system_id",
+        "flush_control_position",
+        "fixing_points"
+      ],
+      "dependencies": [
+        "bathroom_profile",
+        "soil_pipe_connection",
+        "water_supply"
+      ],
+      "quality_checks": [
+        "front_access_clear",
+        "side_clearance",
+        "outlet_and_soil_route_match",
+        "maintenance_access",
+        "waterproof_floor_interface"
+      ],
+      "unresolved": [
+        "Accessibility and fixture clearances require applicable user/occupancy rules and product data."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "wash_hand_basin",
+      "component_type": "sanitary_fixture",
+      "label": "Wash-hand basin/vanity",
+      "aliases": [
+        "wash hand basin",
+        "basin",
+        "vanity basin",
+        "bathroom basin"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "healthcare",
+        "office"
+      ],
+      "geometry": "Basin or vanity footprint with user approach zone, tap and waste positions and mirror relationship.",
+      "default_width_mm": 800,
+      "default_depth_mm": 500,
+      "default_height_mm": 850,
+      "preferred_access_clearances_mm": {
+        "front": 700
+      },
+      "parameters": [
+        "footprint_geometry",
+        "mounting_type",
+        "tap_location",
+        "waste_location",
+        "mirror_zone",
+        "storage_below"
+      ],
+      "dependencies": [
+        "bathroom_profile",
+        "water_supply",
+        "waste_route",
+        "wall_mounting_or_floor_support"
+      ],
+      "quality_checks": [
+        "user_approach_clear",
+        "door_swing_clear",
+        "tap_and_waste_coordinated",
+        "mirror_and_light_relationship"
+      ],
+      "unresolved": [
+        "Confirm basin product and accessible-use requirements."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "shower_enclosure",
+      "component_type": "sanitary_fixture",
+      "label": "Shower enclosure",
+      "aliases": [
+        "shower",
+        "shower cubicle",
+        "shower tray"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality",
+        "healthcare"
+      ],
+      "geometry": "Shower tray/enclosure footprint with glass/door sweep, wet-zone boundary, drain point and waterproofing build-up.",
+      "default_width_mm": 900,
+      "default_depth_mm": 900,
+      "default_height_mm": 2100,
+      "parameters": [
+        "footprint_geometry",
+        "enclosure_door_sweep",
+        "drain_point",
+        "waterproofing_system_id",
+        "mixer_and_shower_head_positions"
+      ],
+      "dependencies": [
+        "bathroom_profile",
+        "wet_floor_build_up",
+        "hot_and_cold_water",
+        "waste_route"
+      ],
+      "quality_checks": [
+        "enclosure_fits_actual_bathroom",
+        "door_sweep_clear",
+        "falls_to_drain",
+        "waterproofing_continuous",
+        "ventilation_reviewed"
+      ],
+      "unresolved": [
+        "Confirm product, access needs, waterproofing and drainage system."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "bathtub",
+      "component_type": "sanitary_fixture",
+      "label": "Bath tub",
+      "aliases": [
+        "bathtub",
+        "bath"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Bath footprint with access side, tap/waste locations and service access envelope.",
+      "default_width_mm": 1700,
+      "default_depth_mm": 750,
+      "default_height_mm": 600,
+      "preferred_access_clearances_mm": {
+        "access_side": 700
+      },
+      "parameters": [
+        "footprint_geometry",
+        "tap_end",
+        "waste_position",
+        "panel_or_built_in_support",
+        "maintenance_access"
+      ],
+      "dependencies": [
+        "bathroom_profile",
+        "water_supply",
+        "waste_route",
+        "waterproofing"
+      ],
+      "quality_checks": [
+        "access_side_clear",
+        "tap_reachable",
+        "waste_and_overflow_connected",
+        "maintenance_access"
+      ],
+      "unresolved": [
+        "Confirm selected bath size and access arrangement."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "washing_machine",
+      "component_type": "laundry_fixture",
+      "label": "Washing machine",
+      "aliases": [
+        "washing machine",
+        "washer"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Appliance footprint with front door swing, hose connections, vibration/isolation and service access envelope.",
+      "default_width_mm": 600,
+      "default_depth_mm": 650,
+      "default_height_mm": 850,
+      "preferred_access_clearances_mm": {
+        "front": 900
+      },
+      "parameters": [
+        "footprint_geometry",
+        "door_type",
+        "water_supply_point",
+        "waste_point",
+        "power_point",
+        "service_clearance"
+      ],
+      "dependencies": [
+        "laundry_profile",
+        "water_supply",
+        "waste_route",
+        "electrical_supply"
+      ],
+      "quality_checks": [
+        "door_opens_clear",
+        "service_points_reachable",
+        "drainage_and_power_separated",
+        "ventilation_reviewed"
+      ],
+      "unresolved": [
+        "Use actual appliance product dimensions and connection requirements."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "laundry_sink",
+      "component_type": "laundry_fixture",
+      "label": "Laundry sink",
+      "aliases": [
+        "laundry basin",
+        "utility sink"
+      ],
+      "applicable_uses": [
+        "residential",
+        "hospitality"
+      ],
+      "geometry": "Utility basin footprint with tap, waste and working approach envelope.",
+      "default_width_mm": 600,
+      "default_depth_mm": 600,
+      "default_height_mm": 900,
+      "parameters": [
+        "footprint_geometry",
+        "bowl_type",
+        "tap_location",
+        "waste_route",
+        "storage_optional"
+      ],
+      "dependencies": [
+        "laundry_profile",
+        "water_supply",
+        "waste_route"
+      ],
+      "quality_checks": [
+        "approach_clear",
+        "plumbing_connected",
+        "washing_machine_door_clear"
+      ],
+      "unresolved": [
+        "Confirm selected sink and plumbing layout."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "Next3D draft interior fit-out profile; not independently reviewed",
+      "export_semantics": [
+        "CAD/BIM mappings are deferred and must be separately verified"
+      ]
+    },
+    {
+      "profile_id": "stadium_seating_array",
+      "component_type": "furniture",
+      "label": "Parametric stadium seating row array",
+      "aliases": [
+        "stadium seat array",
+        "spectator seating row",
+        "tiered seating array",
+        "arena seating bay"
+      ],
+      "applicable_uses": [
+        "sports_stadium",
+        "indoor_arena",
+        "sports_hall",
+        "auditorium"
+      ],
+      "geometry": "A parametric row or curved row-band footprint hosting repeated seat instances. The parent geometry identifies the row envelope; seat placement is described by explicit pitch, bay/aisle partitioning, row count and local plan/elevation parameters. This profile does not create structural rakers, supports or fixing details.",
+      "parameters": [
+        "row_geometry",
+        "tier_id",
+        "row_number",
+        "seat_count",
+        "seat_pitch_mm",
+        "seat_elevation_mm",
+        "bay_count",
+        "seats_per_bay",
+        "aisle_count",
+        "aisle_width_mm",
+        "arc_start_mm",
+        "arc_end_mm",
+        "orientation_or_curve_frame"
+      ],
+      "dependencies": [
+        "spectator_seating_row_space",
+        "confirmed_or_proposed_seating_layout",
+        "user_supplied_seat_pitch_and_aisle_inputs",
+        "viewing_sector_reference"
+      ],
+      "quality_checks": [
+        "seat_count_equals_sum_of_bay_counts",
+        "seat_pitch_is_explicit_and_positive",
+        "seat_bays_do_not_overlap_aisles",
+        "array_geometry_is_contained_by_host_row",
+        "tier_and_row_identity_are_stable",
+        "seat_elevation_is_explicitly_proposed_or_confirmed",
+        "sightlines_and_accessibility_are_separately_assessed_before_approval"
+      ],
+      "unresolved": [
+        "Individual chair solids, fixing systems, row rakers, supporting structure, sightlines, C-values, egress and accessible seating compliance are outside this profile and require separate architectural/structural or regulatory work."
+      ],
+      "status": "draft_design_guideline",
+      "statutory": false,
+      "requires_project_confirmation": true,
+      "source_authority": "NextAI stadium architectural parametric component draft; not independently reviewed",
+      "export_semantics": [
+        "Map the parametric seating array to IFC furniture/seating entities only after target-host semantics and round-trip are verified."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,394 @@
+name: NextAI Phase 3 Kaggle preflight — no training submission
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - ".github/workflows/nextai-phase3-kaggle-preflight.yml"
+      - "training/nextai/kaggle-operator-phase3-6000/**"
+      - "training/nextai/operator_phase3/**"
+      - "training/nextai/train_nextai.py"
+      - "tests/nextai/test_phase3_kaggle_preflight.py"
+      - "training/nextai/operator_phase3/reference_images/**"
+      - "training/nextai/operator_phase3/review_queue/**"
+  pull_request:
+    paths:
+      - ".github/workflows/nextai-phase3-kaggle-preflight.yml"
+      - "training/nextai/kaggle-operator-phase3-6000/**"
+      - "training/nextai/operator_phase3/**"
+      - "training/nextai/train_nextai.py"
+      - "tests/nextai/test_phase3_kaggle_preflight.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-phase3-kaggle-preflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Verify source, adapter lineage, Kaggle account and Phase 3 dataset gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+      - name: Check out exact Phase 3 source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install notebook and Kaggle preflight dependencies
+        run: |
+          python -m pip install --disable-pip-version-check "kagglehub>=0.3.0" "nbformat>=5.9" jsonschema pillow
+
+      - name: Test the Phase 3 planning-supervision launch gate
+        run: python -m unittest discover -s tests/nextai -p 'test_phase3_kaggle_preflight.py' -v
+
+      - name: Verify pinned source, Phase 2 adapter provenance, notebook syntax and T4 metadata
+        id: static
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, json, re, subprocess, textwrap
+          from pathlib import Path
+
+          root = Path("training/nextai")
+          notebook_path = root / "kaggle-operator-phase3-6000/nextai_phase3_native_operator_6000.ipynb"
+          metadata_path = root / "kaggle-operator-phase3-6000/kernel-metadata.json"
+          provenance_path = root / "operator_phase3/phase2_final_adapter_provenance.v1.json"
+          profile_path = root / "operator_phase3/phase3_training_budget.v1.json"
+          notebook_bytes = notebook_path.read_bytes()
+          metadata_bytes = metadata_path.read_bytes()
+          provenance_bytes = provenance_path.read_bytes()
+          notebook = json.loads(notebook_bytes)
+          metadata = json.loads(metadata_bytes)
+          provenance = json.loads(provenance_bytes)
+          profile = json.loads(profile_path.read_text(encoding="utf-8"))
+
+          def sha(data):
+              return hashlib.sha256(data).hexdigest()
+
+          expected_slug = "habeeblateef/nextai-phase3-native-operator-6000"
+          assert metadata["id"] == expected_slug
+          assert metadata["is_private"] is True
+          assert metadata["enable_gpu"] is True
+          assert metadata["machine_shape"] == "NvidiaTeslaT4"
+          import sys
+          sys.path.insert(0, str(root / "operator_phase3"))
+          from phase3_kaggle_preflight import (
+              REQUIRED_SOURCES, validate_kernel_dataset_bindings
+          )
+          binding_blockers = validate_kernel_dataset_bindings(metadata, notebook)
+          if binding_blockers:
+              raise SystemExit("; ".join(binding_blockers))
+          kaggle_meta = notebook.get("metadata", {}).get("kaggle", {})
+          assert kaggle_meta.get("enableGpu") is True
+          assert kaggle_meta.get("accelerator") == "gpu"
+          print("PHASE3_KERNEL_DATASET_SOURCES=" + json.dumps(REQUIRED_SOURCES))
+
+          code_cells = []
+          compile_count = 0
+          for index, cell in enumerate(notebook.get("cells", [])):
+              if cell.get("cell_type") != "code":
+                  continue
+              raw = cell.get("source", [])
+              source = raw if isinstance(raw, str) else "".join(raw)
+              code_cells.append(source)
+              if any(line.lstrip().startswith(("!", "%")) for line in source.splitlines()):
+                  continue
+              candidate = textwrap.dedent(source)
+              if candidate.strip():
+                  compile(candidate, f"phase3_notebook_cell_{index}", "exec")
+                  compile_count += 1
+          all_code = "\n".join(code_cells)
+          source_line = next((line for line in all_code.splitlines() if line.strip().startswith("SOURCE_COMMIT")), None)
+          source_commit = source_line.split("=", 1)[1].strip().strip("\"'") if source_line else ""
+          if not re.fullmatch(r"[0-9a-f]{40}", source_commit):
+              raise SystemExit("EXPECTED_ONE_IMMUTABLE_PHASE3_SOURCE_COMMIT")
+          subprocess.run(["git", "fetch", "--depth", "1", "origin", source_commit], check=True)
+          resolved = subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], text=True).strip()
+          if resolved != source_commit:
+              raise SystemExit("PHASE3_SOURCE_COMMIT_FETCH_MISMATCH")
+          for path in (
+              "training/nextai/train_nextai.py",
+              "training/nextai/operator_phase3/validate_action_plan_dataset.py",
+              "training/nextai/operator_phase3/prepare_action_plan_sft.py",
+              "training/nextai/operator_phase3/build_action_plan_dataset_manifest.py",
+              "training/nextai/operator_phase3/nested_native_tool_contracts.v1.json",
+              "training/nextai/operator_phase3/phase3_training_budget.v1.json",
+              "training/nextai/operator_phase3/validate_structural_orchestration.py",
+              "training/nextai/operator_phase3/structural_calculation_request.v3.schema.json",
+              "training/nextai/operator_phase3/structural_code_profiles.v1.json",
+              "training/nextai/operator_phase3/NEXTAI_STRUCTURAL_PLANNING_CURRICULUM.v1.json",
+              "training/nextai/operator_phase3/structural_calculation_result.v2.schema.json",
+              "training/nextai/operator_phase3/validate_structural_calculation_result.py",
+              "training/nextai/operator_phase3/structural_calculation_transmission_receipt.v1.schema.json",
+              "training/nextai/operator_phase3/validate_structural_calculation_transmission.py",
+              "training/nextai/operator_phase3/structural_native_drawing_plan.v1.schema.json",
+              "training/nextai/operator_phase3/validate_structural_native_drawing_plan.py",
+              "training/nextai/operator_phase3/engineering_discipline_code_basis.v1.schema.json",
+              "training/nextai/operator_phase3/engineering_discipline_code_profiles.v1.json",
+              "training/nextai/operator_phase3/validate_engineering_discipline_code_basis.py",
+              "training/nextai/operator_phase3/NEXTAI_MULTIDISCIPLINE_CODE_BASIS_CURRICULUM.v1.json",
+              "training/nextai/operator_phase3/NEXTAI_CROSS_DISCIPLINE_DRAWING_CURRICULUM.v1.json",
+          ):
+              pinned = subprocess.check_output(["git", "show", f"{source_commit}:{path}"])
+              current = Path(path).read_bytes()
+              if pinned != current:
+                  raise SystemExit("PINNED_PHASE3_SOURCE_FILE_CHANGED: " + path)
+
+          training = provenance.get("training") or {}
+          adapter = provenance.get("final_adapter") or {}
+          lineage = provenance.get("lineage") or {}
+          if provenance.get("schema_version") != "nextai.phase2.final-adapter-provenance.v1":
+              raise SystemExit("PHASE2_ADAPTER_PROVENANCE_SCHEMA_MISMATCH")
+          if (
+              training.get("base_model") != "Qwen/Qwen3.5-0.8B"
+              or training.get("phase1_optimizer_steps_completed") != 6000
+              or training.get("phase2_optimizer_steps_completed") != 10000
+              or training.get("cumulative_optimizer_steps_completed") != 16000
+              or training.get("resume_training_completed") is not True
+              or training.get("resume_receipt_status") != "PASS"
+              or adapter.get("adapter_config_base_model") != "Qwen/Qwen3.5-0.8B"
+          ):
+              raise SystemExit("PHASE2_FINAL_ADAPTER_TRAINING_LINEAGE_INVALID")
+          for key in ("training_result_sha256", "final_training_config_file_sha256"):
+              if not re.fullmatch(r"[0-9a-f]{64}", str(lineage.get(key, ""))):
+                  raise SystemExit("PHASE2_LINEAGE_HASH_MISSING_OR_INVALID: " + key)
+          for key in ("adapter_config_sha256", "adapter_model_sha256"):
+              if not re.fullmatch(r"[0-9a-f]{64}", str(adapter.get(key, ""))):
+                  raise SystemExit("PHASE2_ADAPTER_HASH_MISSING_OR_INVALID: " + key)
+
+          steps = profile.get("optimizer_steps") or {}
+          plan = profile.get("planning_supervision") or {}
+          if steps.get("planned_additional_steps") != 6000 or plan.get("optimizer_steps") != 6000:
+              raise SystemExit("PHASE3_TARGET_MUST_BE_6000_ADDITIONAL_STEPS")
+          if "22000" not in all_code:
+              raise SystemExit("PHASE3_NOTEBOOK_MUST_VERIFY_22000_CUMULATIVE_STEPS")
+          print("PHASE3_SOURCE_COMMIT=" + source_commit)
+          print("PHASE3_NOTEBOOK_SHA256=" + sha(notebook_bytes))
+          print("PHASE3_KERNEL_METADATA_SHA256=" + sha(metadata_bytes))
+          print("PHASE2_PROVENANCE_SHA256=" + sha(provenance_bytes))
+          print("PHASE3_PROFILE_SHA256=" + sha(profile_path.read_bytes()))
+          print("PHASE2_LINEAGE=PASS (6,000 + 10,000 = 16,000 verified)")
+          print("PHASE3_TARGET=6,000 additional; cumulative target=22,000")
+          print("KAGGLE_KERNEL=T4_GPU_PRIVATE; Phase 2 dataset attached")
+          print("KAGGLE_NOTEBOOK_PYTHON_CELLS_COMPILED=" + str(compile_count))
+          PY
+
+      - name: Verify Kaggle account without exposing the API token
+        id: kaggle_auth
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          if [ -z "${KAGGLE_API_TOKEN:-}" ]; then
+            echo "KAGGLE_AUTH=BLOCKED_SECRET_MISSING"
+            exit 1
+          fi
+          python - <<'PY'
+          from kagglehub.auth import whoami
+          identity = whoami()
+          username = identity.get("username") if isinstance(identity, dict) else None
+          print("KAGGLE_AUTH_USERNAME=" + str(username))
+          if username != "habeeblateef":
+              raise SystemExit("KAGGLE_ACCOUNT_MISMATCH")
+          print("KAGGLE_AUTH=PASS")
+          PY
+
+      - name: Evaluate the published private planning dataset and emit a fail-closed preflight decision
+        id: decision
+        env:
+          KAGGLE_AUTH_STEP_OUTCOME: ${{ steps.kaggle_auth.outcome }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+
+          operator_root = Path("training/nextai/operator_phase3")
+          kernel_root = Path("training/nextai/kaggle-operator-phase3-6000")
+          sys.path.insert(0, str(operator_root))
+          from phase3_kaggle_preflight import (
+              PHASE3_DATASET_SLUG,
+              REQUIRED_SOURCES,
+              amatect_rights_blockers,
+              find_single_manifest,
+              planning_manifest_header_blockers,
+              validate_kernel_dataset_bindings,
+              validate_manifest_sidecars,
+          )
+          from build_action_plan_dataset_manifest import verify_manifest
+
+          blockers = []
+          inspected = []
+          kaggle_auth_outcome = os.environ.get("KAGGLE_AUTH_STEP_OUTCOME")
+          if kaggle_auth_outcome != "success":
+              blockers.append("KAGGLE_AUTHENTICATION_NOT_VERIFIED")
+
+          kernel_metadata = json.loads(
+              (kernel_root / "kernel-metadata.json").read_text(encoding="utf-8")
+          )
+          notebook = json.loads(
+              (kernel_root / "nextai_phase3_native_operator_6000.ipynb").read_text(encoding="utf-8")
+          )
+          binding_blockers = validate_kernel_dataset_bindings(kernel_metadata, notebook)
+          blockers.extend(binding_blockers)
+
+          private_list_verified = False
+          dataset_downloaded = False
+          dataset_root = None
+          token = os.environ.get("KAGGLE_API_TOKEN", "")
+          if kaggle_auth_outcome == "success" and token:
+              # A private-list query is deliberately separate from a successful
+              # download: it proves the source is visible in the owner's myPrivate
+              # dataset collection, not merely that a public slug can be fetched.
+              query = urlencode({
+                  "group": "myPrivate",
+                  "user": "habeeblateef",
+                  "search": PHASE3_DATASET_SLUG.rsplit("/", 1)[1],
+                  "page": 1,
+              })
+              request = Request(
+                  "https://www.kaggle.com/api/v1/datasets/list?" + query,
+                  headers={
+                      "Authorization": "Bearer " + token,
+                      "Accept": "application/json",
+                      "User-Agent": "NextAI-Phase3-Preflight/1.0",
+                  },
+              )
+              try:
+                  with urlopen(request, timeout=45) as response:
+                      private_payload = json.loads(response.read().decode("utf-8"))
+                  private_list_verified = (
+                      PHASE3_DATASET_SLUG.lower() in json.dumps(
+                          private_payload, ensure_ascii=False
+                      ).lower()
+                  )
+                  if not private_list_verified:
+                      blockers.append("PHASE3_DATASET_NOT_FOUND_IN_KAGGLE_MYPRIVATE_LIST")
+                  else:
+                      inspected.append({
+                          "private_dataset_slug": PHASE3_DATASET_SLUG,
+                          "private_visibility": "listed_under_myPrivate",
+                      })
+              except Exception as exc:
+                  blockers.append(
+                      "PHASE3_PRIVATE_DATASET_LIST_VERIFICATION_FAILED: " + str(exc)
+                  )
+          else:
+              blockers.append("PHASE3_PRIVATE_DATASET_LIST_NOT_CHECKED_AUTH_UNAVAILABLE")
+
+          if private_list_verified and not binding_blockers:
+              try:
+                  import kagglehub
+                  dataset_root = Path(kagglehub.dataset_download(PHASE3_DATASET_SLUG)).resolve()
+                  dataset_downloaded = dataset_root.is_dir()
+                  if not dataset_downloaded:
+                      blockers.append("PHASE3_DATASET_DOWNLOAD_DID_NOT_RETURN_A_DIRECTORY")
+              except Exception as exc:
+                  blockers.append("PHASE3_DATASET_DOWNLOAD_FAILED: " + str(exc))
+          elif not private_list_verified:
+              blockers.append("PHASE3_DATASET_NOT_VERIFIED_AS_PUBLISHED_AND_PRIVATE")
+
+          if dataset_downloaded and dataset_root is not None:
+              manifest_path, manifest_errors = find_single_manifest(dataset_root)
+              blockers.extend(manifest_errors)
+              if manifest_path is not None:
+                  manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                  manifest_blockers = planning_manifest_header_blockers(manifest)
+                  blockers.extend(manifest_blockers)
+                  sidecar_blockers = validate_manifest_sidecars(manifest_path)
+                  blockers.extend(sidecar_blockers)
+                  inspected.append({
+                      "dataset_root": str(dataset_root),
+                      "manifest_path": str(manifest_path),
+                      "manifest_sha256": __import__("hashlib").sha256(
+                          manifest_path.read_bytes()
+                      ).hexdigest(),
+                      "evidence_class": manifest.get("evidence_class"),
+                      "split_counts": manifest.get("split_counts"),
+                      "group_counts": manifest.get("group_counts"),
+                      "native_execution_claimed": manifest.get("native_execution_claimed"),
+                  })
+                  try:
+                      # This is the authoritative, independent planning-corpus
+                      # validation. It enforces all paired host groups, complete
+                      # eight-sheet same-building MEP groups, exact split budgets,
+                      # image bytes/hashes, tool schemas, review provenance and
+                      # train/validation/test isolation. It does not require
+                      # native execution receipts for planning_supervision.
+                      verification = verify_manifest(manifest_path.parent)
+                      inspected.append({"independent_manifest_validation": verification})
+                  except Exception as exc:
+                      blockers.append(
+                          "PHASE3_DATASET_INDEPENDENT_VALIDATION_FAILED: " + str(exc)
+                      )
+
+                  used, rights_blockers, rights_info = amatect_rights_blockers(
+                      manifest_path.parent,
+                      operator_root / "reference_source_registry.v1.json",
+                      operator_root / "review_queue" /
+                      "AMATECT_FARMHOUSE_V001_FOUR_HOST_ARCHITECTURE_REVIEW.v1.json",
+                  )
+                  blockers.extend(rights_blockers)
+                  inspected.append({"amatect_rights_review": rights_info})
+                  inspected.append({
+                      "planning_supervision_native_receipts_required": False,
+                      "native_execution_acceptance_is_separate_gate": True,
+                  })
+
+          receipt = {
+              "schema_version": "nextai.phase3.kaggle-preflight-receipt.v1",
+              "created_at_utc": datetime.now(timezone.utc).isoformat(),
+              "github_commit": os.environ["GITHUB_SHA"],
+              "status": "BLOCKED" if blockers else "PASS",
+              "training_submission_allowed": not blockers,
+              "preflight_only_no_submission": True,
+              "kaggle_auth_step_outcome": kaggle_auth_outcome,
+              "phase3_dataset_private_list_verified": private_list_verified,
+              "phase3_dataset_downloaded": dataset_downloaded,
+              "training_kernel_push_attempted": False,
+              "gpu_training_started": False,
+              "required_step_count": 6000,
+              "expected_cumulative_optimizer_steps": 22000,
+              "expected_splits": {"train": 2400, "validation": 298, "test": 298},
+              "dataset_sources": REQUIRED_SOURCES,
+              "dataset_manifests_inspected": inspected,
+              "blockers": blockers,
+              "decision": (
+                  "This is a no-submission preflight only. A PASS authorizes a separate "
+                  "explicit training submission step; it never pushes the kernel or "
+                  "starts GPU training. The 6,000-step target consumes planning_supervision "
+                  "only; native execution evidence remains a separate gate."
+              ),
+          }
+          out = Path("phase3-kaggle-preflight-receipt.json")
+          out.write_text(
+              json.dumps(receipt, indent=2, ensure_ascii=False) + "\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(receipt, indent=2, ensure_ascii=False))
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write("blocked=" + ("true" if blockers else "false") + "\n")
+          PY
+
+      - name: Upload the actual preflight decision and hash receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-kaggle-preflight
+          path: phase3-kaggle-preflight-receipt.json
+          if-no-files-found: error
+          retention-days: 30

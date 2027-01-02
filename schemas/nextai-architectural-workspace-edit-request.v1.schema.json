@@ -1,0 +1,638 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://next3d.local/schemas/nextai-architectural-workspace-edit-request.v1.schema.json",
+  "title": "Next3D architectural workspace edit request",
+  "description": "A constrained, revision-bound batch of edits to the canonical internal Next3D architectural building model. Every proposed model is revalidated before an approval phrase is issued.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project_id",
+    "expected_revision",
+    "expected_model_sha256",
+    "operations"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.architectural-workspace-edit-request.v1"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "expected_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "expected_model_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/operation"
+      }
+    }
+  },
+  "$defs": {
+    "operation": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/rename_space"
+        },
+        {
+          "$ref": "#/$defs/replace_space_geometry"
+        },
+        {
+          "$ref": "#/$defs/move_opening"
+        },
+        {
+          "$ref": "#/$defs/resize_opening"
+        },
+        {
+          "$ref": "#/$defs/set_wall_thickness"
+        },
+        {
+          "$ref": "#/$defs/move_grid_axis"
+        },
+        {
+          "$ref": "#/$defs/replace_space_component_geometry"
+        },
+        {
+          "$ref": "#/$defs/add_space_component"
+        },
+        {
+          "$ref": "#/$defs/set_space_component_vertical_extent"
+        },
+        {
+          "$ref": "#/$defs/remove_space_component"
+        },
+        {
+          "$ref": "#/$defs/set_door_swing_clearance_geometry"
+        },
+        {
+          "$ref": "#/$defs/clear_door_swing_clearance_geometry"
+        }
+      ]
+    },
+    "scoped_target": {
+      "type": "object",
+      "required": [
+        "building_id",
+        "level_id",
+        "object_id"
+      ],
+      "properties": {
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    },
+    "rename_space": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/scoped_target"
+        }
+      ],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "object_id",
+        "name"
+      ],
+      "properties": {
+        "operation": {
+          "const": "rename_space"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      }
+    },
+    "replace_space_geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "object_id",
+        "geometry"
+      ],
+      "properties": {
+        "operation": {
+          "const": "replace_space_geometry"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "geometry": {
+          "type": "object"
+        }
+      }
+    },
+    "move_opening": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "object_id",
+        "station_mm"
+      ],
+      "properties": {
+        "operation": {
+          "const": "move_opening"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "station_mm": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "resize_opening": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "object_id",
+        "width_mm"
+      ],
+      "properties": {
+        "operation": {
+          "const": "resize_opening"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "clear_opening_width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "set_wall_thickness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "object_id",
+        "thickness_mm"
+      ],
+      "properties": {
+        "operation": {
+          "const": "set_wall_thickness"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "thickness_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "move_grid_axis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "grid_id",
+        "axis_id",
+        "coordinate"
+      ],
+      "properties": {
+        "operation": {
+          "const": "move_grid_axis"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "grid_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "axis_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "coordinate": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "replace_space_component_geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "space_id",
+        "component_id",
+        "geometry"
+      ],
+      "properties": {
+        "operation": {
+          "const": "replace_space_component_geometry"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "space_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "component_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "geometry": {
+          "type": "object"
+        }
+      }
+    },
+    "add_space_component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "space_id",
+        "component"
+      ],
+      "properties": {
+        "operation": {
+          "const": "add_space_component"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "space_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "component": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": [
+            "id",
+            "component_profile_id",
+            "component_type",
+            "geometry",
+            "dimension_status"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "component_profile_id": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "component_type": {
+              "enum": [
+                "furniture",
+                "kitchen_fixture",
+                "sanitary_fixture",
+                "laundry_fixture"
+              ]
+            },
+            "geometry": {
+              "type": "object"
+            },
+            "dimension_status": {
+              "enum": [
+                "confirmed",
+                "measured",
+                "derived",
+                "proposed",
+                "assumed",
+                "unknown"
+              ]
+            },
+            "approval_status": {
+              "enum": [
+                "draft",
+                "proposed",
+                "reviewed",
+                "approved",
+                "rejected"
+              ]
+            },
+            "status": {
+              "enum": [
+                "present",
+                "proposed",
+                "removed",
+                "unknown"
+              ]
+            },
+            "parameters": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "set_space_component_vertical_extent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "space_id",
+        "component_id",
+        "height_mm",
+        "height_status"
+      ],
+      "properties": {
+        "operation": {
+          "const": "set_space_component_vertical_extent"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "space_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "component_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "height_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height_status": {
+          "enum": [
+            "confirmed",
+            "proposed",
+            "assumed",
+            "unknown"
+          ]
+        },
+        "base_elevation_mm": {
+          "type": "number"
+        }
+      }
+    },
+    "remove_space_component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "space_id",
+        "component_id"
+      ],
+      "properties": {
+        "operation": {
+          "const": "remove_space_component"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "space_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "component_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    },
+    "set_door_swing_clearance_geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "object_id",
+        "swing_space_id",
+        "swing_clearance_geometry",
+        "swing_geometry_status"
+      ],
+      "properties": {
+        "operation": {
+          "const": "set_door_swing_clearance_geometry"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "swing_space_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "swing_clearance_geometry": {
+          "type": "object",
+          "description": "A polygon or multipolygon geometry object using the canonical architectural-building-model.v2 geometry contract. The complete proposed project is revalidated by the canonical model validator before preview approval."
+        },
+        "swing_geometry_status": {
+          "enum": [
+            "confirmed",
+            "proposed",
+            "assumed",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "clear_door_swing_clearance_geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "building_id",
+        "level_id",
+        "object_id"
+      ],
+      "properties": {
+        "operation": {
+          "const": "clear_door_swing_clearance_geometry"
+        },
+        "building_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "level_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    }
+  }
+}

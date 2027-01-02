@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nextai.architectural-design-review.v1",
+  "title": "NextAI Architectural Design Review Submission",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project_id",
+    "design_stage",
+    "model_hash",
+    "assessments"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.architectural-design-review.v1"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "design_stage": {
+      "enum": [
+        "brief",
+        "concept",
+        "developed_design",
+        "technical_design_review"
+      ]
+    },
+    "model_hash": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Canonical Building Model v2 content hash, or null when only a brief is being reviewed."
+    },
+    "assessments": {
+      "type": "array",
+      "minItems": 26,
+      "maxItems": 26,
+      "items": {
+        "$ref": "#/$defs/assessment"
+      }
+    }
+  },
+  "$defs": {
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "check_id",
+        "status",
+        "evidence_references",
+        "finding",
+        "reviewer",
+        "reviewed_at"
+      ],
+      "properties": {
+        "check_id": {
+          "type": "string",
+          "minLength": 3
+        },
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "evidence_references": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "finding": {
+          "type": "string",
+          "minLength": 2
+        },
+        "reviewer": {
+          "type": "string",
+          "minLength": 2
+        },
+        "reviewed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "applicability_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "NOT_APPLICABLE"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "applicability_reason": {
+                "type": "string",
+                "minLength": 8
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "UNKNOWN"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "finding": {
+                "minLength": 8
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "x-nextai-policy": {
+    "no_weighted_score": "This assessment contract intentionally has no score, grade, percentage or weighted average.",
+    "blocking": "Any FAIL or UNKNOWN in a blocking_before_concept_approval check prevents concept approval.",
+    "regulatory": "A PASS on a rubric item is a design-review status, not a statutory compliance certificate. Fire, access, egress and other specialist checks need exact jurisdiction, code edition, authority and source evidence.",
+    "human_review": "A validated submission can only become READY_FOR_HUMAN_CONCEPT_REVIEW. It does not approve, save, publish or mutate a project."
+  }
+}

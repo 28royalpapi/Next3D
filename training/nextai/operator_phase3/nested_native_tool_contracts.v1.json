@@ -1,0 +1,1073 @@
+{
+  "schema_version": "nextai.phase3.nested-native-tool-contracts.v1",
+  "purpose": "Machine-readable reference for JSON payloads nested inside host tool parameters whose outer input schema accepts a JSON string.",
+  "units": "mm",
+  "contracts": {
+    "single_floor_plan": {
+      "contract_id": "nextai.floorplan-contract.v1",
+      "source": "adapters/universal-host/floorplan_contract.py",
+      "schema_version": "1.0.0",
+      "required_top_level_fields": [
+        "schema_version",
+        "units",
+        "envelope",
+        "rooms"
+      ],
+      "top_level": {
+        "schema_version": {
+          "const": "1.0.0"
+        },
+        "units": {
+          "const": "mm"
+        },
+        "envelope": {
+          "required": [
+            "width_mm",
+            "depth_mm",
+            "wall_height_mm",
+            "wall_thickness_mm"
+          ],
+          "width_mm": {
+            "type": "number",
+            "minimum": 1500,
+            "maximum": 100000
+          },
+          "depth_mm": {
+            "type": "number",
+            "minimum": 1500,
+            "maximum": 100000
+          },
+          "wall_height_mm": {
+            "type": "number",
+            "minimum": 2000,
+            "maximum": 10000
+          },
+          "wall_thickness_mm": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 1000
+          }
+        },
+        "plot_and_floor_plate": {
+          "required_together": true,
+          "plot_fields": [
+            "width_mm",
+            "depth_mm"
+          ],
+          "floor_plate_fields": [
+            "x_mm",
+            "y_mm",
+            "width_mm",
+            "depth_mm"
+          ],
+          "floor_plate_within_plot": true,
+          "envelope_must_match_floor_plate_dimensions": true
+        },
+        "rooms": {
+          "minimum": 1,
+          "maximum": 500,
+          "required_fields": [
+            "id",
+            "name",
+            "rect"
+          ],
+          "id": {
+            "unique": true,
+            "max_length": 80
+          },
+          "name": {
+            "non_empty": true,
+            "max_length": 120
+          },
+          "rect_fields": [
+            "x_mm",
+            "y_mm",
+            "width_mm",
+            "depth_mm"
+          ],
+          "rect_minimum_edge_mm": 900,
+          "alternative_grid_reference": {
+            "requires_grid_axes": [
+              "x",
+              "y"
+            ],
+            "axis_ids_unique": true
+          },
+          "area_constraints": [
+            "optional target/minimum/maximum room area in m2",
+            "target must lie within min/max when both are supplied"
+          ],
+          "adjacency": [
+            "references must identify existing rooms",
+            "adjacent rooms must share a valid boundary",
+            "duplicate/self adjacency rejected"
+          ],
+          "overlap": "room rectangles must not overlap"
+        },
+        "grid_axes": {
+          "optional": true,
+          "axis_fields": [
+            "id",
+            "coordinate_mm"
+          ],
+          "minimum_axes_per_direction": 2,
+          "axis_ids_unique": true,
+          "coordinates_within_envelope": true
+        },
+        "openings": {
+          "maximum_total": 120,
+          "required_fields": [
+            "id",
+            "kind",
+            "room_id",
+            "wall_side",
+            "offset_mm",
+            "width_mm",
+            "height_mm"
+          ],
+          "kind": [
+            "door",
+            "window"
+          ],
+          "wall_side": [
+            "north",
+            "south",
+            "east",
+            "west"
+          ],
+          "width_mm": {
+            "minimum": 300,
+            "maximum": 4000
+          },
+          "height_mm": {
+            "minimum": 300,
+            "must_not_exceed_wall_height": true
+          },
+          "offset_mm": {
+            "minimum": 0,
+            "must_fit_on_referenced_wall": true
+          },
+          "door_sill_height_mm": {
+            "must_be": 0
+          },
+          "window_sill_height_mm": {
+            "minimum": 0,
+            "must_fit_below_head": true
+          },
+          "presets_are_validated": true,
+          "overlap": "openings on the same wall may not overlap",
+          "host": "each opening must reference an existing room and an existing side of its wall"
+        },
+        "wall_topology": {
+          "representation": "axis-aligned rectangular room partitions derived by the builder",
+          "shared_partitions": "created once rather than duplicated for adjacent rooms",
+          "limitations": [
+            "no arbitrary curved walls",
+            "no arbitrary polygon room boundary input",
+            "no explicit door hinge or swing-direction field in this contract"
+          ]
+        }
+      },
+      "validation_notes": [
+        "These are nested floor-plan payload fields; the host action outer schema only validates the floor_plan_json string.",
+        "The source validator checks geometric/topological conditions beyond JSON field typing; satisfy both."
+      ]
+    },
+    "multi_storey_building": {
+      "contract_id": "nextai.multi-storey-building.v1",
+      "source": [
+        "adapters/autocad/NextAI.AutoCAD/FloorPlanBuilder.cs",
+        "adapters/revit/NextAI.Revit/FloorPlanBuilder.cs",
+        "adapters/freecad/NextAIWorkbench/floorplan_builder.py",
+        "adapters/universal-host/building_level_stack.py"
+      ],
+      "schema_version": "1.0.0",
+      "units": "mm",
+      "required_top_level_fields": [
+        "schema_version",
+        "units",
+        "levels",
+        "staircases"
+      ],
+      "top_level": {
+        "schema_version": {
+          "const": "1.0.0"
+        },
+        "units": {
+          "const": "mm"
+        },
+        "levels": {
+          "type": "array",
+          "minimum": 2,
+          "maximum": 100,
+          "ordered": true
+        },
+        "staircases": {
+          "type": "array",
+          "items": "one stair specification per adjacent level transition",
+          "count": "levels.length - 1"
+        },
+        "building_name": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "level": {
+        "required_fields": [
+          "level_id",
+          "level_name",
+          "floor_plan",
+          "floor_plate",
+          "floor_to_floor_height_mm"
+        ],
+        "level_id": {
+          "non_empty": true,
+          "unique": true
+        },
+        "level_name": {
+          "non_empty": true,
+          "unique_in_revit": true
+        },
+        "floor_plan": {
+          "type": "object",
+          "must_validate_against": "single_floor_plan"
+        },
+        "floor_plate": {
+          "required_fields": [
+            "x_mm",
+            "y_mm",
+            "width_mm",
+            "depth_mm"
+          ],
+          "width_mm": {
+            "minimum": 1
+          },
+          "depth_mm": {
+            "minimum": 1
+          },
+          "must_lie_inside_plot": true,
+          "must_match_floor_plan_envelope": true
+        },
+        "floor_to_floor_height_mm": {
+          "minimum": 2000,
+          "maximum": 20000,
+          "finite": true
+        },
+        "clear_ceiling_height_mm": {
+          "minimum": 1800,
+          "finite": true,
+          "optional_by_host": true
+        },
+        "finished_floor_elevation_mm": {
+          "finite": true,
+          "optional_by_host": true
+        },
+        "slab_thickness_mm": {
+          "minimum": 0,
+          "required_by_freecad_level_stack": true
+        },
+        "ceiling_service_zone_mm": {
+          "minimum": 0,
+          "optional": true
+        }
+      },
+      "plot": {
+        "fields": [
+          "width_mm",
+          "depth_mm"
+        ],
+        "required_by_freecad_multi_storey_builder": true,
+        "floor_plates_must_fit_within_plot": true
+      },
+      "staircase": {
+        "required_fields": [
+          "source_level_id",
+          "upper_level_id",
+          "type",
+          "clear_width_mm",
+          "tread_depth_mm",
+          "landing_depth_mm",
+          "stairwell_rect"
+        ],
+        "source_level_id": "must identify the lower of two adjacent levels",
+        "upper_level_id": "must identify the immediately following level",
+        "type": [
+          "straight",
+          "dog_leg",
+          "half_turn"
+        ],
+        "clear_width_mm": {
+          "minimum": 800,
+          "maximum": 3000
+        },
+        "tread_depth_mm": {
+          "minimum": 230,
+          "maximum": 400
+        },
+        "landing_depth_mm": {
+          "minimum": 800,
+          "maximum": 5000
+        },
+        "stairwell_rect": {
+          "required_fields": [
+            "x_mm",
+            "y_mm",
+            "width_mm",
+            "depth_mm"
+          ],
+          "origin_non_negative": true,
+          "dimensions_positive": true,
+          "must_fit_within_both_adjacent_floor_plates": true
+        },
+        "optional_parameters": {
+          "dog_leg_newel_gap_mm": {
+            "default": 150,
+            "used_by_freecad": true
+          },
+          "half_turn_open_well_mm": {
+            "default": 600,
+            "used_by_freecad": true
+          }
+        },
+        "derived_constraints": {
+          "riser_count": "ceil(floor_to_floor_height_mm / 175)",
+          "riser_height_mm": {
+            "minimum": 150,
+            "maximum": 190
+          },
+          "dog_leg_or_half_turn_flights": 2,
+          "parallel_flight_cross_width_mm_for_autocad_revit": "2 * clear_width_mm + 100",
+          "freecad_stair_core": "must also contain the selected native FreeCAD option footprint"
+        },
+        "count_constraint": "exactly one primary staircase per adjacent level transition",
+        "not_supported": [
+          "quarter-turn",
+          "spiral"
+        ]
+      },
+      "voids": {
+        "supported_by": "freecad building-level stack",
+        "fields": [
+          "id",
+          "source_level_id",
+          "upper_level_id",
+          "rect"
+        ],
+        "kind": "open_to_below",
+        "source_must_precede_upper": true,
+        "rect_must_fit_inside_upper_floor_plate": true,
+        "must_not_overlap_upper_level_rooms": true,
+        "stairwell_openings_are_derived_from_staircase_rectangles_in_freecad": true
+      },
+      "host_representation": {
+        "autocad": {
+          "storeys": "independent editable 2D plans arranged side-by-side in the active DWG",
+          "stairs": "native 2D stair plan details, treads, flights and landings on adjacent floor plans",
+          "not_created": [
+            "3D coordinated building model",
+            "slabs",
+            "3D roof",
+            "combined four-side elevations"
+          ]
+        },
+        "revit": {
+          "storeys": "native Revit levels and plan views, walls, bounded rooms, hosted door/window family instances",
+          "stairs": "native 2D detail curves on the lower and upper floor plans, not a 3D Revit Stair element",
+          "not_created": [
+            "floor slabs",
+            "native roof",
+            "combined front/rear/left/right elevation sheets",
+            "connected MEP systems by this stair/floor-plan wrapper"
+          ]
+        },
+        "freecad": {
+          "storeys": "native Arch/Draft building parts with independent plates, slabs and validated open-to-below cutouts",
+          "stairs": "native 3D solid stair flights and landing objects with checked non-null/valid positive-volume shapes",
+          "roof": "optional native roof object when an allowed roof specification is supplied",
+          "not_created": [
+            "engineering code-compliance approval",
+            "structural design"
+          ]
+        },
+        "bimcraft": "must be determined from live installed MCP commands and schemas; do not infer support"
+      },
+      "validation_notes": [
+        "A 2D stair plan detail in AutoCAD or Revit is not equivalent to a 3D BIM stair object.",
+        "FreeCAD's 3D stair solid generator checks geometry fit and shape validity, but reports code_compliance as not_checked.",
+        "The builders do not claim structural stair design or building-code compliance."
+      ]
+    },
+    "mep_drawing_scope": {
+      "contract_id": "nextai.mep-drawing-scope.v1",
+      "source": [
+        "adapters/autocad/NextAI.AutoCAD/AutoCADNativeToolDispatcher.cs",
+        "adapters/revit/NextAI.Revit/RevitNativeToolDispatcher.cs",
+        "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py",
+        "apps/NextAI.Desktop/BIMCraftMcpService.cs"
+      ],
+      "purpose": "Reconstruct the supplied MEP plan sheets as editable host-native drawing/documentation geometry using only the running host's discovered command schemas.",
+      "current_scope": "2D drawing-level MEP schematic/documentation, not connected building-services engineering systems",
+      "autocad": {
+        "tool_id": "autocad.create_mep_schematic",
+        "creates": "editable native DWG schematic entities",
+        "limitations": [
+          "no engineering sizing",
+          "no systems coordination",
+          "no code compliance"
+        ]
+      },
+      "revit": {
+        "tool_id": "revit.create_mep_schematic",
+        "creates": "native 2D DetailCurve and TextNote overlay",
+        "limitations": [
+          "not connected Pipe systems",
+          "not connected Duct systems",
+          "not CableTray or Conduit systems",
+          "no sizing/calculation/code/clash validation"
+        ]
+      },
+      "freecad": {
+        "tool_id": "freecad.create_mep_schematic",
+        "creates": "editable native FreeCAD schematic objects with shape validity checks",
+        "limitations": [
+          "not an engineering sizing calculation",
+          "not code-compliance validation"
+        ]
+      },
+      "bimcraft": {
+        "tool_id": null,
+        "requires": "live installed MCP tools/list and list_commands capture plus machine-readable per-command parameter schemas",
+        "limitations": [
+          "no MEP tool may be claimed until returned by the installed runtime"
+        ]
+      }
+    },
+    "controlled_mechanical_part_seed": {
+      "contract_id": "nextai.controlled-mechanical-part-seed.v1",
+      "source": [
+        "training/nextai/operator_phase3/mechanical/MCH-001_geometry_spec.json",
+        "training/nextai/operator_phase3/mechanical/MCH-002_geometry_spec.json",
+        "adapters/autocad/NextAI.AutoCAD/AutoCADNativeToolDispatcher.cs",
+        "adapters/freecad/NextAIWorkbench/native_action_dispatcher.py"
+      ],
+      "schema_version": "1.0.0",
+      "units": "mm",
+      "host_tools": {
+        "autocad": {
+          "tool_id": "autocad.create_mechanical_part",
+          "schema_version": "autocad-native-api-1.1.0",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "part_spec_json": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 100000
+              }
+            },
+            "required": [
+              "part_spec_json"
+            ],
+            "additionalProperties": false
+          },
+          "native_representation": "AutoCAD DatabaseServices Solid3d in model space"
+        },
+        "freecad": {
+          "tool_id": "freecad.create_mechanical_part",
+          "schema_version": "freecad-draft-api-1.1.0",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "part_spec_json": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 100000
+              }
+            },
+            "required": [
+              "part_spec_json"
+            ],
+            "additionalProperties": false
+          },
+          "native_representation": "FreeCAD Part::Feature B-rep solid"
+        }
+      },
+      "supported_seed_ids": [
+        "MCH-001",
+        "MCH-002"
+      ],
+      "shared_spec_requirements": [
+        "reference_group_id",
+        "drawing_id",
+        "units",
+        "geometry",
+        "datums",
+        "notes",
+        "expected_native_checks",
+        "required_hosts"
+      ],
+      "MCH_001": {
+        "name": "L-shaped mounting bracket",
+        "required_hosts": [
+          "autocad",
+          "freecad"
+        ],
+        "overall_mm": {
+          "x": 100,
+          "y": 60,
+          "z": 70
+        },
+        "base_thickness_mm": 10,
+        "web_thickness_mm": 10,
+        "web_height_above_base_mm": 60,
+        "web_holes": {
+          "count": 2,
+          "type": "through",
+          "diameter_mm": 12,
+          "axis": "Y",
+          "centres_x_from_left_mm": [
+            25,
+            75
+          ],
+          "centre_z_from_underside_mm": 40
+        },
+        "base_slots": {
+          "count": 2,
+          "type": "obround_through",
+          "overall_length_mm": 24,
+          "width_mm": 14,
+          "axis": "Z",
+          "orientation": "X",
+          "centres_x_from_left_mm": [
+            25,
+            75
+          ],
+          "centre_y_from_front_mm": 25
+        },
+        "validation": [
+          "one valid native solid",
+          "bounding extents 100 x 60 x 70 mm",
+          "two Ø12 web through-holes",
+          "two 24 x 14 mm obround base through-slots"
+        ]
+      },
+      "MCH_002": {
+        "name": "Stepped shaft with keyway",
+        "required_hosts": [
+          "autocad",
+          "freecad"
+        ],
+        "overall_length_mm": 120,
+        "segments_from_left_mm": [
+          {
+            "length": 20,
+            "diameter": 20,
+            "feature": "journal"
+          },
+          {
+            "length": 55,
+            "diameter": 30,
+            "feature": "central_body_with_keyway"
+          },
+          {
+            "length": 30,
+            "diameter": 24,
+            "feature": "journal"
+          },
+          {
+            "length": 15,
+            "diameter": 20,
+            "feature": "external_thread_M20x1_5"
+          }
+        ],
+        "keyway": {
+          "width_mm": 8,
+          "length_mm": 40,
+          "depth_mm": 3.3,
+          "position": "centred on Ø30 segment",
+          "axis": "parallel to shaft axis"
+        },
+        "thread": {
+          "designation": "M20 x 1.5",
+          "length_mm": 15,
+          "representation": "nominal cylindrical segment plus annotation; no helical thread geometry"
+        },
+        "validation": [
+          "one valid native solid",
+          "bounding extents 120 x 30 x 30 mm",
+          "four coaxial shaft sections",
+          "one centered 8 x 40 x 3.3 mm keyway"
+        ]
+      },
+      "limitations": [
+        "Only controlled MCH-001 and MCH-002 seed schemas are accepted by these adapters; this is not a general-purpose parametric mechanical CAD API.",
+        "Thread representation is nominal-cylinder geometry and metadata only; no helical thread is generated.",
+        "Material, fits, tolerances, surface finish, heat treatment and manufacturing process are not inferred.",
+        "No load rating or manufacturing release is implied.",
+        "A valid native operation receipt does not constitute save-close-reopen acceptance; that remains a separate connector gate."
+      ],
+      "training_policy": "These specifications are controlled smoke-test seeds only. They remain excluded from positive training until the drawings are approved and independently reconstructed in AutoCAD and FreeCAD with geometry checks, real undo and save-close-reopen evidence.",
+      "spec_json_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "units": {
+                "const": "mm"
+              },
+              "datums": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "A": {
+                    "const": "underside of base"
+                  },
+                  "B": {
+                    "const": "left end face"
+                  },
+                  "C": {
+                    "const": "front edge of base"
+                  }
+                },
+                "required": [
+                  "A",
+                  "B",
+                  "C"
+                ]
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "expected_native_checks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "required_hosts": {
+                "const": [
+                  "autocad",
+                  "freecad"
+                ]
+              },
+              "reference_group_id": {
+                "const": "nextai-mechanical-bracket-reference-v1"
+              },
+              "drawing_id": {
+                "const": "MCH-001"
+              },
+              "geometry": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "overall_x": {
+                    "type": "number",
+                    "const": 100
+                  },
+                  "overall_y": {
+                    "type": "number",
+                    "const": 60
+                  },
+                  "overall_z": {
+                    "type": "number",
+                    "const": 70
+                  },
+                  "base_thickness": {
+                    "type": "number",
+                    "const": 10
+                  },
+                  "web_thickness": {
+                    "type": "number",
+                    "const": 10
+                  },
+                  "web_height_above_base": {
+                    "type": "number",
+                    "const": 60
+                  },
+                  "web_holes": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "count": {
+                        "const": 2
+                      },
+                      "type": {
+                        "const": "through"
+                      },
+                      "diameter": {
+                        "const": 12
+                      },
+                      "centres_x_from_left": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "const": [
+                          25,
+                          75
+                        ]
+                      },
+                      "centre_z_from_underside": {
+                        "const": 40
+                      },
+                      "axis": {
+                        "const": "Y"
+                      }
+                    },
+                    "required": [
+                      "count",
+                      "type",
+                      "diameter",
+                      "centres_x_from_left",
+                      "centre_z_from_underside",
+                      "axis"
+                    ]
+                  },
+                  "base_slots": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "count": {
+                        "const": 2
+                      },
+                      "type": {
+                        "const": "obround_through"
+                      },
+                      "overall_length": {
+                        "const": 24
+                      },
+                      "width": {
+                        "const": 14
+                      },
+                      "centres_x_from_left": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "const": [
+                          25,
+                          75
+                        ]
+                      },
+                      "centre_y_from_front": {
+                        "const": 25
+                      },
+                      "axis": {
+                        "const": "Z"
+                      },
+                      "orientation": {
+                        "const": "X"
+                      }
+                    },
+                    "required": [
+                      "count",
+                      "type",
+                      "overall_length",
+                      "width",
+                      "centres_x_from_left",
+                      "centre_y_from_front",
+                      "axis",
+                      "orientation"
+                    ]
+                  }
+                },
+                "required": [
+                  "overall_x",
+                  "overall_y",
+                  "overall_z",
+                  "base_thickness",
+                  "web_thickness",
+                  "web_height_above_base",
+                  "web_holes",
+                  "base_slots"
+                ]
+              },
+              "status": {
+                "const": "CONTROLLED_SEED_PENDING_USER_VISUAL_REVIEW_AND_NATIVE_EXECUTION"
+              },
+              "positive_training_eligible": {
+                "const": false
+              }
+            },
+            "required": [
+              "reference_group_id",
+              "drawing_id",
+              "name",
+              "category",
+              "units",
+              "geometry",
+              "datums",
+              "notes",
+              "expected_native_checks",
+              "required_hosts",
+              "status",
+              "positive_training_eligible"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "units": {
+                "const": "mm"
+              },
+              "datums": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "A": {
+                    "const": "left end face"
+                  },
+                  "B": {
+                    "const": "shaft centreline"
+                  }
+                },
+                "required": [
+                  "A",
+                  "B"
+                ]
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "expected_native_checks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "required_hosts": {
+                "const": [
+                  "autocad",
+                  "freecad"
+                ]
+              },
+              "reference_group_id": {
+                "const": "nextai-mechanical-stepped-shaft-reference-v1"
+              },
+              "drawing_id": {
+                "const": "MCH-002"
+              },
+              "geometry": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "overall_length": {
+                    "type": "number",
+                    "const": 120
+                  },
+                  "segments_from_left": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "prefixItems": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "length": {
+                            "const": 20
+                          },
+                          "diameter": {
+                            "const": 20
+                          },
+                          "feature": {
+                            "const": "journal"
+                          }
+                        },
+                        "required": [
+                          "length",
+                          "diameter",
+                          "feature"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "length": {
+                            "const": 55
+                          },
+                          "diameter": {
+                            "const": 30
+                          },
+                          "feature": {
+                            "const": "central_body_with_keyway"
+                          }
+                        },
+                        "required": [
+                          "length",
+                          "diameter",
+                          "feature"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "length": {
+                            "const": 30
+                          },
+                          "diameter": {
+                            "const": 24
+                          },
+                          "feature": {
+                            "const": "journal"
+                          }
+                        },
+                        "required": [
+                          "length",
+                          "diameter",
+                          "feature"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "length": {
+                            "const": 15
+                          },
+                          "diameter": {
+                            "const": 20
+                          },
+                          "feature": {
+                            "const": "external_thread_M20x1_5"
+                          }
+                        },
+                        "required": [
+                          "length",
+                          "diameter",
+                          "feature"
+                        ]
+                      }
+                    ]
+                  },
+                  "keyway": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "width": {
+                        "const": 8
+                      },
+                      "length": {
+                        "const": 40
+                      },
+                      "depth": {
+                        "const": 3.3
+                      },
+                      "position": {
+                        "const": "centred on Ø30 segment"
+                      },
+                      "axis": {
+                        "const": "parallel to shaft axis"
+                      }
+                    },
+                    "required": [
+                      "width",
+                      "length",
+                      "depth",
+                      "position",
+                      "axis"
+                    ]
+                  },
+                  "thread": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "designation": {
+                        "const": "M20 x 1.5"
+                      },
+                      "length": {
+                        "const": 15
+                      },
+                      "class": {
+                        "const": "not specified"
+                      }
+                    },
+                    "required": [
+                      "designation",
+                      "length",
+                      "class"
+                    ]
+                  }
+                },
+                "required": [
+                  "overall_length",
+                  "segments_from_left",
+                  "keyway",
+                  "thread"
+                ]
+              },
+              "status": {
+                "const": "CONTROLLED_SEED_PENDING_USER_VISUAL_REVIEW_AND_NATIVE_EXECUTION"
+              },
+              "positive_training_eligible": {
+                "const": false
+              }
+            },
+            "required": [
+              "reference_group_id",
+              "drawing_id",
+              "name",
+              "category",
+              "units",
+              "geometry",
+              "datums",
+              "notes",
+              "expected_native_checks",
+              "required_hosts",
+              "status",
+              "positive_training_eligible"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "task_family_contract_map": {
+    "architectural_plan_interpretation": [
+      "single_floor_plan",
+      "multi_storey_building"
+    ],
+    "coordinated_mep_plan_interpretation": [
+      "single_floor_plan",
+      "multi_storey_building",
+      "mep_drawing_scope"
+    ],
+    "integrated_operator_plan": [
+      "single_floor_plan",
+      "multi_storey_building",
+      "mep_drawing_scope"
+    ],
+    "tool_capability_grounding": [],
+    "mechanical_part_assembly_interpretation": [
+      "controlled_mechanical_part_seed"
+    ],
+    "edit_recovery_plan": []
+  }
+}

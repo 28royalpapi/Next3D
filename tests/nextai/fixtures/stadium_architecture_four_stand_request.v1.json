@@ -1,0 +1,114 @@
+{
+  "schema_version": "nextai.stadium-architecture-request.v1",
+  "units": "mm",
+  "project_id": "stadium-architecture-smoke",
+  "building_id": "national-stadium",
+  "level_id": "spectator-bowl",
+  "venue_name": "National Stadium Concept",
+  "sport_id": "association_football",
+  "stand_layout": "four_independent_stands",
+  "target_spectator_capacity": 10000,
+  "site": {
+    "boundary_mm": [
+      [
+        -85000,
+        -70000
+      ],
+      [
+        85000,
+        -70000
+      ],
+      [
+        85000,
+        70000
+      ],
+      [
+        -85000,
+        70000
+      ]
+    ]
+  },
+  "field_of_play": {
+    "length_mm": 90000,
+    "width_mm": 60000,
+    "centre_mm": [
+      0,
+      0
+    ],
+    "orientation_degrees": 0
+  },
+  "stands": [
+    {
+      "stand_id": "north-stand",
+      "side": "north",
+      "concourse_depth_mm": 8000,
+      "tiers": [
+        {
+          "tier_id": "lower",
+          "row_count": 20,
+          "front_offset_mm": 5000,
+          "row_depth_mm": 850,
+          "riser_height_mm": 350,
+          "seat_pitch_mm": 500,
+          "base_elevation_mm": 0,
+          "aisle_count": 4,
+          "aisle_width_mm": 1500
+        }
+      ]
+    },
+    {
+      "stand_id": "south-stand",
+      "side": "south",
+      "concourse_depth_mm": 8000,
+      "tiers": [
+        {
+          "tier_id": "lower",
+          "row_count": 20,
+          "front_offset_mm": 5000,
+          "row_depth_mm": 850,
+          "riser_height_mm": 350,
+          "seat_pitch_mm": 500,
+          "base_elevation_mm": 0,
+          "aisle_count": 4,
+          "aisle_width_mm": 1500
+        }
+      ]
+    },
+    {
+      "stand_id": "east-stand",
+      "side": "east",
+      "concourse_depth_mm": 8000,
+      "tiers": [
+        {
+          "tier_id": "lower",
+          "row_count": 20,
+          "front_offset_mm": 5000,
+          "row_depth_mm": 850,
+          "riser_height_mm": 350,
+          "seat_pitch_mm": 500,
+          "base_elevation_mm": 0,
+          "aisle_count": 4,
+          "aisle_width_mm": 1500
+        }
+      ]
+    },
+    {
+      "stand_id": "west-stand",
+      "side": "west",
+      "concourse_depth_mm": 8000,
+      "tiers": [
+        {
+          "tier_id": "lower",
+          "row_count": 20,
+          "front_offset_mm": 5000,
+          "row_depth_mm": 850,
+          "riser_height_mm": 350,
+          "seat_pitch_mm": 500,
+          "base_elevation_mm": 0,
+          "aisle_count": 4,
+          "aisle_width_mm": 1500
+        }
+      ]
+    }
+  ]
+}

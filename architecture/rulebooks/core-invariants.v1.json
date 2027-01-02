@@ -1,0 +1,2811 @@
+{
+  "schema_version": "nextai.architectural-core-invariants.v1",
+  "created_at": "2027-01-01",
+  "status": "INITIAL_RULE_DEFINITIONS_NOT_ALL_IMPLEMENTED",
+  "rule_schema": "schemas/nextai-architectural-rule.v1.schema.json",
+  "notes": [
+    "These are foundational project/model invariants, not numerical building-code clauses.",
+    "The implementation status below distinguishes existing partial validators from work not yet implemented.",
+    "No numerical clearance, room size, egress distance, window area, stair rise or other code value is invented here."
+  ],
+  "rules": [
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-06-UNITS-001",
+      "title": "Every geometric value has an explicit unit and coordinate frame",
+      "summary": "Every geometric entity, dimension, transform and host action must declare units and the coordinate frame in which its values are expressed. Conversions must be explicit and reversible within the declared tolerance.",
+      "rulebook_id": "AR-06",
+      "domain": "coordinates",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 1",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.coordinate_units_and_frames",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "block_native_mutation",
+        "pass_definition": "A valid project fixture satisfies the invariant: Every geometric value has an explicit unit and coordinate frame.",
+        "fail_definition": "An invalid project fixture violates the invariant: Every geometric value has an explicit unit and coordinate frame.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-06-UNITS-001-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Every geometric value has an explicit unit and coordinate frame.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-06-UNITS-001-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Every geometric value has an explicit unit and coordinate frame.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/geometry-design-intent.schema.v1.json",
+          "adapters/universal-host/building-model-intent.schema.v1.json"
+        ],
+        "test_refs": [
+          "tests/nextai/test_geometry_design_intent_contract.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-06-IDENTITY-002",
+      "title": "Architectural object identities remain stable across revisions",
+      "summary": "Every building, level, space, wall, opening, grid, void and other editable semantic object has a unique stable ID. Renaming or changing dimensions does not silently create a new identity. Replacement is an explicit operation with recorded lineage.",
+      "rulebook_id": "AR-06",
+      "domain": "geometry",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 2",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.stable_object_identity",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "block_native_mutation",
+        "pass_definition": "A valid project fixture satisfies the invariant: Architectural object identities remain stable across revisions.",
+        "fail_definition": "An invalid project fixture violates the invariant: Architectural object identities remain stable across revisions.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-06-IDENTITY-002-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Architectural object identities remain stable across revisions.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-06-IDENTITY-002-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Architectural object identities remain stable across revisions.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/building-model-intent.schema.v1.json",
+          "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeGeometrySnapshotStore.cs"
+        ],
+        "test_refs": [
+          "tests/nextai/test_geometry_design_intent_contract.py",
+          "tests/nextai/test_nextai_native_geometry_workspace.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-06-GRID-003",
+      "title": "Grid references resolve to defined ordered grid axes",
+      "summary": "A grid-referenced object must resolve every referenced axis to a known coordinate in the correct building and level frame. Axis labels are unique within their grid, coordinates are ordered where the grid definition requires ordering, and a missing or ambiguous grid reference is unresolved rather than guessed.",
+      "rulebook_id": "AR-06",
+      "domain": "grids",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 3",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        },
+        {
+          "name": "grid_reference",
+          "object_scope": "building and level grid",
+          "value_path": "target.grid_ref",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Named axes and coordinate frame used by the target object."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.grid_reference_resolution",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "major",
+        "failure_action": "reject_candidate",
+        "pass_definition": "A valid project fixture satisfies the invariant: Grid references resolve to defined ordered grid axes.",
+        "fail_definition": "An invalid project fixture violates the invariant: Grid references resolve to defined ordered grid axes.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-06-GRID-003-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Grid references resolve to defined ordered grid axes.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "major",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-06-GRID-003-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Grid references resolve to defined ordered grid axes.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "major",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/floorplan_contract.py::_clean_grid",
+          "adapters/universal-host/floorplan_contract.py::_grid_room_rectangle"
+        ],
+        "test_refs": [
+          "tests/nextai/test_architectural_design.py",
+          "tests/universal-host/test_design_intake_and_floorplan.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-04-ROOM-004",
+      "title": "Space geometry must remain inside its assigned floor plate",
+      "summary": "Every occupied space geometry is associated with exactly one building and level and must remain within that level's approved floor plate, except for explicitly typed spaces whose rule pack allows another relationship.",
+      "rulebook_id": "AR-04",
+      "domain": "space_programme",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 4",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.space_floor_plate_containment",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "reject_candidate",
+        "pass_definition": "A valid project fixture satisfies the invariant: Space geometry must remain inside its assigned floor plate.",
+        "fail_definition": "An invalid project fixture violates the invariant: Space geometry must remain inside its assigned floor plate.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-04-ROOM-004-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Space geometry must remain inside its assigned floor plate.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-04-ROOM-004-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Space geometry must remain inside its assigned floor plate.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/floorplan_contract.py::validate_floor_plan",
+          "adapters/universal-host/design_intake.py::_valid_level_grid_layouts"
+        ],
+        "test_refs": [
+          "tests/nextai/test_architectural_design.py",
+          "tests/universal-host/test_design_intake_and_floorplan.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-04-ROOM-005",
+      "title": "Occupied room regions must not overlap unintentionally",
+      "summary": "Occupied room/space regions must not have positive-area overlap unless an explicit compound-space or shared-space relationship permits it. Touching boundaries are distinct from overlapping area. Shafts, voids, corridors, circulation zones and equipment zones must be typed and handled according to their semantics.",
+      "rulebook_id": "AR-04",
+      "domain": "space_programme",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 5",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.space_overlap",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "reject_candidate",
+        "pass_definition": "A valid project fixture satisfies the invariant: Occupied room regions must not overlap unintentionally.",
+        "fail_definition": "An invalid project fixture violates the invariant: Occupied room regions must not overlap unintentionally.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-04-ROOM-005-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Occupied room regions must not overlap unintentionally.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-04-ROOM-005-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Occupied room regions must not overlap unintentionally.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/floorplan_contract.py::validate_floor_plan"
+        ],
+        "test_refs": [
+          "tests/nextai/test_architectural_design.py",
+          "tests/universal-host/test_design_intake_and_floorplan.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-04-AREA-006",
+      "title": "Reported room area is derived from validated geometry",
+      "summary": "Reported area must be computed from the declared area basis and validated geometry. User targets and allowed tolerances remain separate from measured/derived results. A rectangular approximation must not be reported as the net area of an irregular room.",
+      "rulebook_id": "AR-04",
+      "domain": "space_programme",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 6",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.area_from_semantic_geometry",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "major",
+        "failure_action": "reject_candidate",
+        "pass_definition": "A valid project fixture satisfies the invariant: Reported room area is derived from validated geometry.",
+        "fail_definition": "An invalid project fixture violates the invariant: Reported room area is derived from validated geometry.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-04-AREA-006-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Reported room area is derived from validated geometry.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "major",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-04-AREA-006-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Reported room area is derived from validated geometry.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "major",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/floorplan_contract.py::plan_metrics"
+        ],
+        "test_refs": [
+          "tests/nextai/test_architectural_design.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-05-ADJACENCY-007",
+      "title": "Declared room adjacency must correspond to a real spatial relationship",
+      "summary": "Every required adjacency or separation must be verified against actual room/space geometry and an explicit relationship definition. Text labels alone do not establish adjacency.",
+      "rulebook_id": "AR-05",
+      "domain": "spatial_zoning",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 7",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.spatial_adjacency_graph",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "major",
+        "failure_action": "reject_candidate",
+        "pass_definition": "A valid project fixture satisfies the invariant: Declared room adjacency must correspond to a real spatial relationship.",
+        "fail_definition": "An invalid project fixture violates the invariant: Declared room adjacency must correspond to a real spatial relationship.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-05-ADJACENCY-007-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Declared room adjacency must correspond to a real spatial relationship.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "major",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-05-ADJACENCY-007-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Declared room adjacency must correspond to a real spatial relationship.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "major",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/floorplan_contract.py::validate_floor_plan"
+        ],
+        "test_refs": [
+          "tests/nextai/test_architectural_design.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-07-WALL-008",
+      "title": "Shared boundaries produce one coherent wall relationship",
+      "summary": "Shared room boundaries and external envelope boundaries must be represented once in the shared architectural topology unless a defined compound wall assembly requires layered objects. Coincident duplicated wall geometry and walls crossing unintended openings are rejected.",
+      "rulebook_id": "AR-07",
+      "domain": "walls",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 8",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.wall_topology_and_shared_boundaries",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "reject_candidate",
+        "pass_definition": "A valid project fixture satisfies the invariant: Shared boundaries produce one coherent wall relationship.",
+        "fail_definition": "An invalid project fixture violates the invariant: Shared boundaries produce one coherent wall relationship.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-07-WALL-008-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Shared boundaries produce one coherent wall relationship.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-07-WALL-008-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Shared boundaries produce one coherent wall relationship.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/floorplan_contract.py::wall_segments"
+        ],
+        "test_refs": [
+          "tests/nextai/test_architectural_design.py",
+          "tests/nextai/test_phase3_architecture_topology.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-08-OPENING-009",
+      "title": "Every door and window opening resolves to a real host wall",
+      "summary": "Every opening carries a stable opening ID, building/level identity, host-wall ID, opening geometry, type and required properties. If the host cannot be resolved authoritatively, the opening remains uncertain and cannot be executed as hosted geometry.",
+      "rulebook_id": "AR-08",
+      "domain": "openings",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 9",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.opening_host_relationship",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "block_native_mutation",
+        "pass_definition": "A valid project fixture satisfies the invariant: Every door and window opening resolves to a real host wall.",
+        "fail_definition": "An invalid project fixture violates the invariant: Every door and window opening resolves to a real host wall.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-08-OPENING-009-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Every door and window opening resolves to a real host wall.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-08-OPENING-009-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Every door and window opening resolves to a real host wall.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/building-model-intent.schema.v1.json",
+          "training/nextai/operator_phase3/phase3_architectural_principles_and_interactive_editing.md"
+        ],
+        "test_refs": [
+          "tests/nextai/test_architectural_design.py",
+          "tests/nextai/test_bimcraft_floorplan_openings.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-08-OPENING-010",
+      "title": "Native wall geometry must contain a genuine opening",
+      "summary": "A door/window symbol or annotation does not satisfy an opening. The native wall representation must have a real void/cut or a verified equivalent, and the native object must report its host relationship and opening dimensions.",
+      "rulebook_id": "AR-08",
+      "domain": "openings",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 10",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.native_wall_opening_readback",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "block_native_mutation",
+        "pass_definition": "A valid project fixture satisfies the invariant: Native wall geometry must contain a genuine opening.",
+        "fail_definition": "An invalid project fixture violates the invariant: Native wall geometry must contain a genuine opening.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-08-OPENING-010-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Native wall geometry must contain a genuine opening.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-08-OPENING-010-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Native wall geometry must contain a genuine opening.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "training/nextai/operator_phase3/phase3_architectural_principles_and_interactive_editing.md"
+        ],
+        "test_refs": [
+          "tests/nextai/test_bimcraft_floorplan_openings.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-08-DOOR-011",
+      "title": "A double door is one coordinated opening with two related leaves",
+      "summary": "A double-leaf door is represented as a coordinated opening with two leaf identities, their widths, frame/jamb relationships, meeting condition, handing and swing/slide behaviour. Two adjacent independent single-door symbols are not accepted as equivalent without an explicit design definition.",
+      "rulebook_id": "AR-08",
+      "domain": "openings",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 11",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.double_leaf_door_contract",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "major",
+        "failure_action": "reject_candidate",
+        "pass_definition": "A valid project fixture satisfies the invariant: A double door is one coordinated opening with two related leaves.",
+        "fail_definition": "An invalid project fixture violates the invariant: A double door is one coordinated opening with two related leaves.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-08-DOOR-011-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: A double door is one coordinated opening with two related leaves.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "major",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-08-DOOR-011-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: A double door is one coordinated opening with two related leaves.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "major",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "not_implemented",
+        "implementation_refs": [],
+        "test_refs": [],
+        "last_verified_commit": null,
+        "verification_note": "Validator and acceptance tests remain to be implemented."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-08-WINDOW-012",
+      "title": "Window edits preserve all explicitly protected constraints",
+      "summary": "Changing a window width or position must update the hosted opening and native window geometry while preserving all user-protected constraints such as wall host, floor, alignment, sill/head, orientation and unaffected neighbouring objects unless the user explicitly authorises those changes.",
+      "rulebook_id": "AR-08",
+      "domain": "revision",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 12",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.window_edit_constraint_preservation",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "block_native_mutation",
+        "pass_definition": "A valid project fixture satisfies the invariant: Window edits preserve all explicitly protected constraints.",
+        "fail_definition": "An invalid project fixture violates the invariant: Window edits preserve all explicitly protected constraints.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-08-WINDOW-012-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Window edits preserve all explicitly protected constraints.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-08-WINDOW-012-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Window edits preserve all explicitly protected constraints.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "not_implemented",
+        "implementation_refs": [],
+        "test_refs": [],
+        "last_verified_commit": null,
+        "verification_note": "Validator and acceptance tests remain to be implemented."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-09-LEVEL-013",
+      "title": "Every floor and vertical route has explicit level identity",
+      "summary": "Every floor plate, stair flight, landing, void and vertical route references explicit level IDs and elevations. Multi-storey relationships cannot be inferred from image position or a copied plan.",
+      "rulebook_id": "AR-09",
+      "domain": "vertical_circulation",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 13",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.level_and_vertical_route_identity",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "reject_candidate",
+        "pass_definition": "A valid project fixture satisfies the invariant: Every floor and vertical route has explicit level identity.",
+        "fail_definition": "An invalid project fixture violates the invariant: Every floor and vertical route has explicit level identity.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-09-LEVEL-013-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Every floor and vertical route has explicit level identity.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-09-LEVEL-013-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Every floor and vertical route has explicit level identity.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/building-model-intent.schema.v1.json",
+          "training/nextai/operator_phase3/architecture_operator_profile.v1.json"
+        ],
+        "test_refs": [
+          "tests/nextai/test_phase3_architecture_topology.py",
+          "tests/nextai/test_bimcraft_multistorey_architecture_compiler.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-09-STAIR-014",
+      "title": "A stair transition is coordinated with both connected levels and its void",
+      "summary": "A stair route identifies its lower and upper levels, flights, landings, clear width, run path and associated opening/void. The stair geometry and opening must be checked against both connected floor plates and the destination circulation space.",
+      "rulebook_id": "AR-09",
+      "domain": "vertical_circulation",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 14",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.stair_transition_geometry",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "reject_candidate",
+        "pass_definition": "A valid project fixture satisfies the invariant: A stair transition is coordinated with both connected levels and its void.",
+        "fail_definition": "An invalid project fixture violates the invariant: A stair transition is coordinated with both connected levels and its void.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-09-STAIR-014-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: A stair transition is coordinated with both connected levels and its void.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-09-STAIR-014-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: A stair transition is coordinated with both connected levels and its void.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/staircase_design.py",
+          "training/nextai/operator_phase3/evaluate_written_brief_to_plan.py"
+        ],
+        "test_refs": [
+          "tests/nextai/test_staircase_geometry_contract.py",
+          "tests/nextai/test_bimcraft_multistorey_architecture_compiler.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-09-VOID-015",
+      "title": "Open-to-below voids are distinct from occupied rooms",
+      "summary": "An atrium, stair opening, shaft or open-to-below region is typed as a void/opening with explicit level range and geometry. It cannot be silently counted as occupied floor area or duplicated as an occupied room.",
+      "rulebook_id": "AR-09",
+      "domain": "vertical_circulation",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 15",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.void_occupancy_and_level_relationship",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "major",
+        "failure_action": "reject_candidate",
+        "pass_definition": "A valid project fixture satisfies the invariant: Open-to-below voids are distinct from occupied rooms.",
+        "fail_definition": "An invalid project fixture violates the invariant: Open-to-below voids are distinct from occupied rooms.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-09-VOID-015-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Open-to-below voids are distinct from occupied rooms.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "major",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-09-VOID-015-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Open-to-below voids are distinct from occupied rooms.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "major",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/building-model-intent.schema.v1.json",
+          "adapters/universal-host/design_intake.py"
+        ],
+        "test_refs": [
+          "tests/nextai/test_architectural_design.py",
+          "tests/nextai/test_bimcraft_multistorey_architecture_compiler.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-10-CIRCULATION-016",
+      "title": "Required spaces must be reachable through valid circulation connections",
+      "summary": "Each required space must connect to its designated entry/circulation network through valid openings and actual shared boundaries. Disconnected rooms cannot pass because room labels and boxes exist.",
+      "rulebook_id": "AR-10",
+      "domain": "horizontal_circulation",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 16",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.room_circulation_reachability",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "reject_candidate",
+        "pass_definition": "A valid project fixture satisfies the invariant: Required spaces must be reachable through valid circulation connections.",
+        "fail_definition": "An invalid project fixture violates the invariant: Required spaces must be reachable through valid circulation connections.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-10-CIRCULATION-016-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Required spaces must be reachable through valid circulation connections.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-10-CIRCULATION-016-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Required spaces must be reachable through valid circulation connections.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/floorplan_contract.py::validate_room_circulation"
+        ],
+        "test_refs": [
+          "tests/universal-host/test_design_intake_and_floorplan.py",
+          "tests/nextai/test_architectural_design.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-01-UNCERTAINTY-017",
+      "title": "Unknown and proposed values remain distinguishable from confirmed facts",
+      "summary": "Every material input has provenance and a status. Proposed or assumed geometry, dimensions, occupancy and code basis must remain visibly distinct from user-confirmed or measured facts. Missing safety-critical inputs must block or trigger clarification.",
+      "rulebook_id": "AR-01",
+      "domain": "project_basis",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 17",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.project_uncertainty_register",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "require_clarification",
+        "pass_definition": "A valid project fixture satisfies the invariant: Unknown and proposed values remain distinguishable from confirmed facts.",
+        "fail_definition": "An invalid project fixture violates the invariant: Unknown and proposed values remain distinguishable from confirmed facts.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-01-UNCERTAINTY-017-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Unknown and proposed values remain distinguishable from confirmed facts.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-01-UNCERTAINTY-017-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Unknown and proposed values remain distinguishable from confirmed facts.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/universal-host/design_intake.py",
+          "adapters/universal-host/building-model-intent.schema.v1.json"
+        ],
+        "test_refs": [
+          "tests/universal-host/test_design_intake_and_floorplan.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-23-APPROVAL-018",
+      "title": "No native mutation occurs before explicit project-local approval",
+      "summary": "A design intent or action plan has no mutation authority. The action must bind to the current host version, document, session, selection and live input schema, and require explicit approval before execution.",
+      "rulebook_id": "AR-23",
+      "domain": "revision",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 18",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.native_mutation_approval_gate",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "block_native_mutation",
+        "pass_definition": "A valid project fixture satisfies the invariant: No native mutation occurs before explicit project-local approval.",
+        "fail_definition": "An invalid project fixture violates the invariant: No native mutation occurs before explicit project-local approval.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-23-APPROVAL-018-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: No native mutation occurs before explicit project-local approval.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-23-APPROVAL-018-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: No native mutation occurs before explicit project-local approval.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "adapters/dotnet-workspace/NextAI.DotNetWorkspace/McpApprovalBridge.cs",
+          "adapters/dotnet-workspace/NextAI.DotNetWorkspace/HostHandoffStore.cs"
+        ],
+        "test_refs": [
+          "tests/universal-host/test_dotnet_host_workspace_contract.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-23-REVISION-019",
+      "title": "Every edit records before-state, after-state and preserved constraints",
+      "summary": "Each edit identifies target objects, before/after property values, dependent objects, changed geometry, preserved constraints, approval, execution receipt and recovery/undo status. Unexpected changes to protected or unrelated objects fail acceptance.",
+      "rulebook_id": "AR-23",
+      "domain": "revision",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 19",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.revision_diff_and_constraint_preservation",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "block_native_mutation",
+        "pass_definition": "A valid project fixture satisfies the invariant: Every edit records before-state, after-state and preserved constraints.",
+        "fail_definition": "An invalid project fixture violates the invariant: Every edit records before-state, after-state and preserved constraints.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-23-REVISION-019-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Every edit records before-state, after-state and preserved constraints.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-23-REVISION-019-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Every edit records before-state, after-state and preserved constraints.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "implemented_partial",
+        "implementation_refs": [
+          "training/nextai/operator_phase3/phase3_architectural_principles_and_interactive_editing.md",
+          "adapters/dotnet-workspace/NextAI.DotNetWorkspace/NativeGeometryPersistenceAcceptance.cs"
+        ],
+        "test_refs": [
+          "tests/nextai/test_nextai_native_geometry_workspace.py"
+        ],
+        "last_verified_commit": "704d74cab4579be395d51251e172c55fa3c03cff",
+        "verification_note": "Partial foundations exist at the referenced commit. This individual rule has not yet been independently accepted as a complete active rule."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    },
+    {
+      "schema_version": "nextai.architectural-rule.v1",
+      "rule_id": "AR-22-INTERCHANGE-020",
+      "title": "Exported model exchange reports semantic losses and is independently round-trip tested",
+      "summary": "Every export profile declares supported object types and properties, coordinate/unit mapping, identity handling, unsupported/degraded data and validation tests. A file extension or successful write is not sufficient; receiving-application import, edit, save/reopen and round-trip comparison are required.",
+      "rulebook_id": "AR-22",
+      "domain": "bim_interoperability",
+      "rule_kind": "invariant",
+      "requirement_class": "mandatory_client",
+      "applicability": {
+        "jurisdictions": [
+          "all_project_jurisdictions"
+        ],
+        "building_types": [
+          "all_typologies"
+        ],
+        "occupancy_classes": [
+          "all_applicable_occupancies"
+        ],
+        "project_stages": [
+          "concept",
+          "schematic",
+          "developed_design",
+          "detailed_design",
+          "construction_documentation",
+          "as_built",
+          "renovation",
+          "demolition"
+        ],
+        "conditions": [
+          {
+            "scope": "semantic architectural project model",
+            "note": "This is a model invariant. Code and authority-specific applicability is recorded separately."
+          }
+        ],
+        "exclusions": []
+      },
+      "source": {
+        "source_type": "engineering_invariant",
+        "authority": "Next3D architectural governance framework",
+        "document_title": "Next3D Architectural Governance and Rulebook Framework v1",
+        "edition": "1.0.0",
+        "amendment": null,
+        "clause_reference": "Section 2 and core invariant 20",
+        "source_uri": "https://github.com/28royalpapi/Next3D/blob/nextai-phase3-action-planning-20261228/docs/next-ai/ARCHITECTURAL_GOVERNANCE_AND_RULEBOOK_FRAMEWORK.v1.md",
+        "source_sha256": null,
+        "effective_from": null,
+        "effective_to": null,
+        "national_annex_or_local_adoption": null,
+        "verification_status": "not_applicable"
+      },
+      "inputs": [
+        {
+          "name": "project_model",
+          "object_scope": "current architectural project",
+          "value_path": "project.model_revision",
+          "data_type": "object",
+          "units": null,
+          "required": true,
+          "description": "Versioned building model and referenced objects required to evaluate the invariant."
+        },
+        {
+          "name": "affected_objects",
+          "object_scope": "objects affected by this rule",
+          "value_path": "evaluation.target_objects",
+          "data_type": "array",
+          "units": null,
+          "required": true,
+          "description": "Stable object references and their current semantic geometry/properties."
+        }
+      ],
+      "validation": {
+        "mode": "engine_validator",
+        "validator_id": "architecture.exchange_mapping_and_roundtrip",
+        "expression": null,
+        "parameters": {},
+        "unresolved_input_behavior": "block",
+        "tolerance_profile_id": null,
+        "analysis_engine": null,
+        "analysis_engine_version": null
+      },
+      "outcome": {
+        "severity": "critical",
+        "failure_action": "block_issue",
+        "pass_definition": "A valid project fixture satisfies the invariant: Exported model exchange reports semantic losses and is independently round-trip tested.",
+        "fail_definition": "An invalid project fixture violates the invariant: Exported model exchange reports semantic losses and is independently round-trip tested.",
+        "quality_metric": null,
+        "metric_units": null
+      },
+      "exceptions": [],
+      "evidence_required": [
+        "Versioned project model revision and stable IDs for every evaluated object.",
+        "Machine-readable validator result, including evaluated inputs and explicit pass/fail/unresolved disposition."
+      ],
+      "test_cases": [
+        {
+          "case_id": "AR-22-INTERCHANGE-020-VALID",
+          "scenario": "A valid project fixture satisfies the invariant: Exported model exchange reports semantic losses and is independently round-trip tested.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "pass",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        },
+        {
+          "case_id": "AR-22-INTERCHANGE-020-INVALID",
+          "scenario": "An invalid project fixture violates the invariant: Exported model exchange reports semantic losses and is independently round-trip tested.",
+          "fixture_reference": null,
+          "fixture_sha256": null,
+          "expected_result": "fail",
+          "expected_severity": "critical",
+          "notes": "Test fixture must be authored and independently reviewed before this rule can be marked test_verified."
+        }
+      ],
+      "implementation": {
+        "status": "not_implemented",
+        "implementation_refs": [],
+        "test_refs": [],
+        "last_verified_commit": null,
+        "verification_note": "Validator and acceptance tests remain to be implemented."
+      },
+      "review": {
+        "technical_status": "not_reviewed",
+        "reviewers": [],
+        "reviewed_at": null,
+        "review_note": "Initial rule definition only. Requires implementation review, valid/invalid fixtures and independent acceptance before activation.",
+        "authority_confirmation_reference": null
+      },
+      "lifecycle": {
+        "status": "draft",
+        "created_at": "2027-01-01",
+        "version": "1.0.0",
+        "change_note": "Initial core invariant definition for the model-agnostic architectural rulebook programme."
+      }
+    }
+  ]
+}

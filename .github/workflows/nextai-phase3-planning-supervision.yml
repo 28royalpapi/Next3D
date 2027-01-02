@@ -1,0 +1,264 @@
+name: NextAI Phase 3 planning-supervision and trainer curriculum validation
+
+on:
+  pull_request:
+    paths:
+      - "training/nextai/train_nextai.py"
+      - "training/nextai/kaggle-operator-phase3-30000-candidate/**"
+      - "training/nextai/kaggle-operator-phase3-30000/**"
+      - "training/nextai/operator_phase3/**"
+      - "training/nextai/operator_phase2/operator_step_curriculum.v1.json"
+      - "tests/nextai/test_phase3_action_plan_dataset.py"
+      - "tests/nextai/test_phase3_architecture_operator_dataset.py"
+      - "tests/nextai/test_phase3_architecture_topology.py"
+      - "tests/nextai/test_phase3_architecture_operator_notebook.py"
+      - "tests/nextai/test_phase3_architecture_kaggle_preflight.py"
+      - "tests/nextai/test_phase3_structural_orchestration.py"
+      - "tests/nextai/test_phase3_structural_calculation_result.py"
+      - "tests/nextai/test_structural_reinforcement_selector.py"
+      - "tests/nextai/test_phase3_structural_bimcraft_reinforcement_layout.py"
+      - "tests/nextai/test_phase3_30000_candidate.py"
+      - "tests/nextai/test_phase3_30000_candidate_contract.py"
+      - "tests/nextai/test_phase3_30000_candidate_dataset.py"
+      - "tests/nextai/test_phase3_30000_candidate_sft.py"
+      - "tests/nextai/test_phase3_30000_training_mode.py"
+      - "tests/nextai/test_phase3_30000_candidate_notebook.py"
+      - "tests/nextai/test_engineering_discipline_code_basis.py"
+      - "tests/nextai/test_phase3_structural_native_drawing_plan.py"
+      - "tests/nextai/test_phase3_cross_discipline_drawing_curriculum.py"
+      - "tests/nextai/test_phase3_amatect_plan_extraction.py"
+      - "tests/nextai/test_structural_calculation_method_library.py"
+      - "tests/nextai/test_nextai_shared_engineering_playbook.py"
+      - "tests/nextai/test_area_aware_floorplan_solver.py"
+      - "tests/universal-host/test_design_intake_and_floorplan.py"
+      - "tests/universal-host/test_floorplan_openings.py"
+      - "tests/universal-host/test_host_handoff.py"
+      - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/universal-host/area_aware_floorplan_solver.py"
+      - "adapters/universal-host/design_intake.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
+      - "tests/nextai/test_design_intake.py"
+      - "tests/nextai/test_phase3_written_brief_to_plan_cases.py"
+      - "tests/nextai/test_architectural_design.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
+      - ".github/workflows/nextai-phase3-planning-supervision.yml"
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - "training/nextai/train_nextai.py"
+      - "training/nextai/kaggle-operator-phase3-30000-candidate/**"
+      - "training/nextai/operator_phase3/**"
+      - "training/nextai/operator_phase2/operator_step_curriculum.v1.json"
+      - "tests/nextai/test_phase3_action_plan_dataset.py"
+      - "tests/nextai/test_phase3_architecture_operator_dataset.py"
+      - "tests/nextai/test_phase3_structural_orchestration.py"
+      - "tests/nextai/test_phase3_structural_calculation_result.py"
+      - "tests/nextai/test_structural_reinforcement_selector.py"
+      - "tests/nextai/test_phase3_structural_bimcraft_reinforcement_layout.py"
+      - "tests/nextai/test_phase3_30000_candidate.py"
+      - "tests/nextai/test_phase3_30000_candidate_contract.py"
+      - "tests/nextai/test_phase3_30000_candidate_dataset.py"
+      - "tests/nextai/test_phase3_30000_candidate_sft.py"
+      - "tests/nextai/test_phase3_30000_training_mode.py"
+      - "tests/nextai/test_phase3_30000_candidate_notebook.py"
+      - "tests/nextai/test_engineering_discipline_code_basis.py"
+      - "tests/nextai/test_phase3_structural_native_drawing_plan.py"
+      - "tests/nextai/test_phase3_cross_discipline_drawing_curriculum.py"
+      - "tests/nextai/test_phase3_amatect_plan_extraction.py"
+      - "tests/nextai/test_structural_calculation_method_library.py"
+      - "tests/nextai/test_nextai_shared_engineering_playbook.py"
+      - "tests/nextai/test_area_aware_floorplan_solver.py"
+      - "tests/universal-host/test_design_intake_and_floorplan.py"
+      - "tests/universal-host/test_floorplan_openings.py"
+      - "tests/universal-host/test_host_handoff.py"
+      - "adapters/universal-host/floorplan_contract.py"
+      - "adapters/universal-host/area_aware_floorplan_solver.py"
+      - "adapters/universal-host/design_intake.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/ui.py"
+      - "tests/nextai/test_design_intake.py"
+      - "tests/nextai/test_phase3_written_brief_to_plan_cases.py"
+      - "tests/nextai/test_architectural_design.py"
+      - "adapters/nextcad-ai/NextAI/next_ai/tool_registry.py"
+      - ".github/workflows/nextai-phase3-planning-supervision.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  planning-supervision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install validator dependency
+        run: python -m pip install --disable-pip-version-check jsonschema pillow "ezdxf==1.4.4" "scipy==1.17.1"
+      - name: Compile trainer and planning utilities
+        run: |
+          python -m py_compile \
+            training/nextai/train_nextai.py \
+            training/nextai/operator_phase3/phase3_30000_training_gate.py \
+            training/nextai/operator_phase3/validate_action_plan_dataset.py \
+            training/nextai/operator_phase3/prepare_action_plan_sft.py \
+            training/nextai/operator_phase3/architecture_operator_dataset.py \
+            training/nextai/operator_phase3/prepare_architecture_operator_sft.py \
+            training/nextai/operator_phase3/build_action_plan_dataset_manifest.py \
+            training/nextai/operator_phase3/validate_structural_orchestration.py \
+            training/nextai/operator_phase3/validate_structural_calculation_result.py \
+            training/nextai/operator_phase3/validate_structural_calculation_transmission.py \
+            training/nextai/operator_phase3/validate_engineering_discipline_code_basis.py \
+            training/nextai/operator_phase3/validate_structural_native_drawing_plan.py \
+            training/nextai/operator_phase3/validate_phase3_30000_candidate_contract.py \
+            training/nextai/operator_phase3/validate_phase3_30000_candidate_dataset.py \
+            training/nextai/operator_phase3/prepare_phase3_30000_candidate_sft.py \
+            training/nextai/operator_phase3/extract_amatect_plans.py \
+            training/nextai/operator_phase3/interpret_architecture_topology.py \
+            training/nextai/operator_phase3/evaluate_written_brief_clarifications.py \
+            training/nextai/operator_phase3/evaluate_written_brief_to_plan.py \
+            adapters/universal-host/design_intake.py \
+            training/nextai/operator_phase3/evaluate_architecture_topology_heldout.py \
+            training/nextai/operator_phase3/validate_structural_method_pack.py
+      - name: Recompute byte-level hashes of approved reference PNGs
+        run: |
+          python training/nextai/operator_phase3/audit_approved_reference_image_hashes.py \
+            --repo-root . \
+            --output phase3-approved-reference-image-hashes.json
+      - name: Test planning dataset, conversion and trainer integration
+        run: |
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_action_plan_dataset.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_architecture_operator_dataset.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_architecture_topology.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_architecture_operator_notebook.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_architecture_kaggle_preflight.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_structural_orchestration.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_structural_calculation_result.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_structural_reinforcement_selector.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_structural_bimcraft_reinforcement_layout.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_30000_candidate.py" \
+            -v
+          python training/nextai/operator_phase3/validate_phase3_30000_candidate_contract.py --repo-root .
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_30000_candidate_contract.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_30000_candidate_dataset.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_30000_candidate_sft.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_30000_training_mode.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_30000_candidate_notebook.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_engineering_discipline_code_basis.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_structural_native_drawing_plan.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_cross_discipline_drawing_curriculum.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_amatect_plan_extraction.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_nextai_phase3_notebook_syntax.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_multimodal_smoke_gate.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_structural_calculation_method_library.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_nextai_shared_engineering_playbook.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_area_aware_floorplan_solver.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_design_intake.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_phase3_written_brief_to_plan_cases.py" \
+            -v
+          python -m unittest discover \
+            -s tests/nextai \
+            -p "test_architectural_design.py" \
+            -v
+          python -m unittest discover \
+            -s tests/universal-host \
+            -p "test_design_intake_and_floorplan.py" \
+            -v
+          python -m unittest discover \
+            -s tests/universal-host \
+            -p "test_floorplan_openings.py" \
+            -v
+          python -m unittest discover \
+            -s tests/universal-host \
+            -p "test_host_handoff.py" \
+            -v
+      - name: Upload approved-reference image hash audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-approved-reference-image-hashes
+          path: phase3-approved-reference-image-hashes.json
+          if-no-files-found: warn
+          retention-days: 30

@@ -5,12 +5,18 @@ container. The host document is the source of truth; no raster image is imported
 """
 from __future__ import annotations
 
+import json
 import math
 from typing import Any, Callable, Mapping
 
 from floorplan_contract import FloorPlanError, plan_metrics, validate_floor_plan, wall_segments
 from building_level_stack import assemble_level_stack, BuildingLevelError
-from staircase_design import generate_staircase_options, StaircaseDesignError
+from staircase_design import (
+    build_stair_flight_profile_points,
+    generate_staircase_options,
+    StaircaseDesignError,
+    verify_stair_landing_bounds,
+)
 
 
 def _freecad_modules():
@@ -30,6 +36,167 @@ def _vec(App, point, offset_x_mm=0.0, offset_y_mm=0.0, elevation_mm=0.0):
         float(elevation_mm),
     )
 
+
+
+
+def _room_edge_clear_face_coordinate(
+    room_rect: Mapping[str, float],
+    side: str,
+    segment_walls: list[tuple[Mapping[str, Any], Any]],
+    wall_thickness_mm: float,
+    offset_x_mm: float = 0.0,
+    offset_y_mm: float = 0.0,
+    tolerance_mm: float = 1.0,
+) -> tuple[float, list[str]]:
+    """Read the room-side face coordinates from validated native Arch wall shapes."""
+    horizontal = side in {"south", "north"}
+    if side == "south":
+        axis_local = float(room_rect["y_mm"])
+        interval_start = float(room_rect["x_mm"])
+        interval_end = interval_start + float(room_rect["width_mm"])
+    elif side == "north":
+        axis_local = float(room_rect["y_mm"]) + float(room_rect["depth_mm"])
+        interval_start = float(room_rect["x_mm"])
+        interval_end = interval_start + float(room_rect["width_mm"])
+    elif side == "west":
+        axis_local = float(room_rect["x_mm"])
+        interval_start = float(room_rect["y_mm"])
+        interval_end = interval_start + float(room_rect["depth_mm"])
+    elif side == "east":
+        axis_local = float(room_rect["x_mm"]) + float(room_rect["width_mm"])
+        interval_start = float(room_rect["y_mm"])
+        interval_end = interval_start + float(room_rect["depth_mm"])
+    else:
+        raise FloorPlanError(f"Unsupported room boundary side '{side}'.")
+
+    axis_world = axis_local + (offset_y_mm if horizontal else offset_x_mm)
+    coverage: list[tuple[float, float]] = []
+    faces: list[float] = []
+    boundary_wall_ids: list[str] = []
+
+    for segment, wall in segment_walls:
+        start = segment["start_mm"]
+        end = segment["end_mm"]
+        x1, y1 = float(start[0]), float(start[1])
+        x2, y2 = float(end[0]), float(end[1])
+        segment_horizontal = abs(y1 - y2) <= tolerance_mm
+        segment_vertical = abs(x1 - x2) <= tolerance_mm
+        if horizontal:
+            if not segment_horizontal or abs(y1 - axis_local) > tolerance_mm:
+                continue
+            seg_start, seg_end = min(x1, x2), max(x1, x2)
+        else:
+            if not segment_vertical or abs(x1 - axis_local) > tolerance_mm:
+                continue
+            seg_start, seg_end = min(y1, y2), max(y1, y2)
+
+        clipped_start = max(interval_start, seg_start)
+        clipped_end = min(interval_end, seg_end)
+        if clipped_end <= clipped_start + tolerance_mm:
+            continue
+
+        shape = getattr(wall, "Shape", None)
+        if (
+            shape is None or shape.isNull() or not shape.isValid()
+            or float(shape.Volume) <= 0
+        ):
+            raise FloorPlanError(
+                f"Room boundary wall '{getattr(wall, 'Name', 'unknown')}' has no valid native solid."
+            )
+        bounds = shape.BoundBox
+        cross_extent = float(bounds.YLength if horizontal else bounds.XLength)
+        if abs(cross_extent - wall_thickness_mm) > max(tolerance_mm, wall_thickness_mm * 0.15):
+            raise FloorPlanError(
+                f"Room boundary wall '{getattr(wall, 'Name', 'unknown')}' does not reconcile to the selected wall thickness."
+            )
+        low = float(bounds.YMin if horizontal else bounds.XMin)
+        high = float(bounds.YMax if horizontal else bounds.XMax)
+        if axis_world < low - tolerance_mm or axis_world > high + tolerance_mm:
+            raise FloorPlanError(
+                f"Room boundary wall '{getattr(wall, 'Name', 'unknown')}' does not cross its measured wall axis."
+            )
+
+        if horizontal:
+            face_world = high if side == "south" else low
+            face_local = face_world - offset_y_mm
+        else:
+            face_world = high if side == "west" else low
+            face_local = face_world - offset_x_mm
+        coverage.append((clipped_start, clipped_end))
+        faces.append(face_local)
+        boundary_wall_ids.append(str(getattr(wall, "Name", "")))
+
+    if not coverage:
+        raise FloorPlanError(
+            f"Room has no measured native Arch wall shape along its {side} boundary."
+        )
+    cursor = interval_start
+    for start, end in sorted(coverage):
+        if start > cursor + tolerance_mm:
+            raise FloorPlanError(
+                f"Room {side} boundary has a gap in native wall geometry; net area is not measurable."
+            )
+        cursor = max(cursor, end)
+        if cursor >= interval_end - tolerance_mm:
+            break
+    if cursor < interval_end - tolerance_mm:
+        raise FloorPlanError(
+            f"Room {side} boundary is not fully covered by native Arch wall geometry."
+        )
+    if max(faces) - min(faces) > tolerance_mm:
+        raise FloorPlanError(
+            f"Room {side} wall clear-face coordinates are inconsistent across native wall segments."
+        )
+    return sum(faces) / len(faces), sorted(set(boundary_wall_ids))
+
+
+def _build_native_room_clear_face(
+    App,
+    Part,
+    doc,
+    room: Mapping[str, Any],
+    segment_walls: list[tuple[Mapping[str, Any], Any]],
+    wall_thickness_mm: float,
+    offset_x_mm: float,
+    offset_y_mm: float,
+    elevation_mm: float,
+):
+    """Build a closed native planar face from actual Arch wall clear faces."""
+    rect = room["rect"]
+    left, left_walls = _room_edge_clear_face_coordinate(
+        rect, "west", segment_walls, wall_thickness_mm, offset_x_mm, offset_y_mm
+    )
+    right, right_walls = _room_edge_clear_face_coordinate(
+        rect, "east", segment_walls, wall_thickness_mm, offset_x_mm, offset_y_mm
+    )
+    bottom, bottom_walls = _room_edge_clear_face_coordinate(
+        rect, "south", segment_walls, wall_thickness_mm, offset_x_mm, offset_y_mm
+    )
+    top, top_walls = _room_edge_clear_face_coordinate(
+        rect, "north", segment_walls, wall_thickness_mm, offset_x_mm, offset_y_mm
+    )
+    if right <= left or top <= bottom:
+        raise FloorPlanError(
+            f"Room '{room['name']}' has non-positive clear-face dimensions after native wall readback."
+        )
+
+    points = [
+        App.Vector(offset_x_mm + left, offset_y_mm + bottom, elevation_mm),
+        App.Vector(offset_x_mm + right, offset_y_mm + bottom, elevation_mm),
+        App.Vector(offset_x_mm + right, offset_y_mm + top, elevation_mm),
+        App.Vector(offset_x_mm + left, offset_y_mm + top, elevation_mm),
+    ]
+    wire = Part.makePolygon(points + [points[0]])
+    if wire is None or wire.isNull() or not wire.isValid() or not wire.isClosed():
+        raise FloorPlanError(f"Room '{room['name']}' native clear-face boundary is not a valid closed wire.")
+    face = Part.Face(wire)
+    if face is None or face.isNull() or not face.isValid() or float(face.Area) <= 0:
+        raise FloorPlanError(f"Room '{room['name']}' native clear-face boundary has no measurable area.")
+    return face, {
+        "clear_face_width_mm": right - left,
+        "clear_face_depth_mm": top - bottom,
+        "boundary_wall_object_names": sorted(set(left_walls + right_walls + bottom_walls + top_walls)),
+    }
 
 def build_floor_plan(
     spec: Mapping[str, Any],
@@ -60,9 +227,12 @@ def build_floor_plan(
 
     created_walls = []
     created_spaces = []
+    created_area_boundaries = []
     created_labels = []
     created_dimensions = []
     created_openings = []
+    room_area_measurements = []
+    native_net_room_areas_m2 = {}
     site_position = world_offset_mm if world_offset_mm is not None else plan.get("floor_plate", {})
     offset_x = float((site_position or {}).get("x_mm", 0.0))
     offset_y = float((site_position or {}).get("y_mm", 0.0))
@@ -76,7 +246,7 @@ def build_floor_plan(
     try:
         segments = wall_segments(plan)
         segment_walls = []
-        total_steps = len(segments) + len(plan["rooms"]) * 3 + len(plan.get("openings", []))
+        total_steps = len(segments) + len(plan["rooms"]) * 4 + len(plan.get("openings", []))
         step = 0
 
         for index, segment in enumerate(segments, start=1):
@@ -217,6 +387,7 @@ def build_floor_plan(
             if progress:
                 progress(step, total_steps, "create_arch_opening")
 
+        doc.recompute()
         for room in plan["rooms"]:
             rect = room["rect"]
             volume = doc.addObject("Part::Box", "NextAIRoomVolume")
@@ -239,17 +410,78 @@ def build_floor_plan(
             if progress:
                 progress(step, total_steps, "create_arch_space")
 
+            native_face, boundary_meta = _build_native_room_clear_face(
+                App, Part, doc, room, segment_walls, float(plan["wall_thickness_mm"]),
+                offset_x, offset_y, elevation
+            )
+            area_boundary = doc.addObject("Part::Feature", "NextAIRoomAreaBoundary")
+            area_boundary.Label = f"Native room clear-face boundary — {room['name']}"
+            area_boundary.Shape = native_face
+            area_boundary.Visibility = False
+            area_boundary.addProperty("App::PropertyString", "NextAIRoomId", "NextAI", "Stable room identifier")
+            area_boundary.NextAIRoomId = room["id"]
+            area_boundary.addProperty("App::PropertyFloat", "NextAINativeNetAreaM2", "NextAI", "Area measured from native clear-face boundary geometry")
+            area_boundary.NextAINativeNetAreaM2 = float(native_face.Area) / 1_000_000.0
+            area_boundary.addProperty("App::PropertyString", "NextAIAreaMeasurementStatus", "NextAI", "Native host geometry measurement status")
+            area_boundary.NextAIAreaMeasurementStatus = "boundary_derived_from_native_geometry"
+            area_boundary.addProperty("App::PropertyString", "NextAIAreaMeasurementBasis", "NextAI", "Native room boundary area basis")
+            area_boundary.NextAIAreaMeasurementBasis = "freecad_planar_face_from_measured_arch_wall_clear_faces"
+            if "NextAINativeAreaBoundary" not in space.PropertiesList:
+                space.addProperty("App::PropertyLink", "NextAINativeAreaBoundary", "NextAI", "Native clear-face area boundary used for net area measurement")
+            space.NextAINativeAreaBoundary = area_boundary
+            if "NextAINativeNetAreaM2" not in space.PropertiesList:
+                space.addProperty("App::PropertyFloat", "NextAINativeNetAreaM2", "NextAI", "Net area measured from native wall clear-face geometry")
+            space.NextAINativeNetAreaM2 = area_boundary.NextAINativeNetAreaM2
+            if "NextAINativeAreaMeasurementStatus" not in space.PropertiesList:
+                space.addProperty("App::PropertyString", "NextAINativeAreaMeasurementStatus", "NextAI", "Native area measurement status")
+            space.NextAINativeAreaMeasurementStatus = "boundary_derived_from_native_geometry"
+            created_area_boundaries.append(area_boundary)
+            native_area = round(float(native_face.Area) / 1_000_000.0, 3)
+            allocated_area = round(float(room.get("area_m2", rect["width_mm"] * rect["depth_mm"] / 1_000_000.0)), 3)
+            native_net_room_areas_m2[room["id"]] = native_area
+            room_area_measurements.append({
+                "host_id": "freecad",
+                "room_id": room["id"],
+                "native_element_id": space.Name,
+                "native_boundary_references": [area_boundary.Name, *boundary_meta["boundary_wall_object_names"]],
+                "allocated_rectangle_area_m2": allocated_area,
+                "native_net_area_m2": native_area,
+                "native_net_area_status": "boundary_derived_from_native_geometry",
+                "measurement_basis": "freecad_planar_face_from_measured_arch_wall_clear_faces",
+                **boundary_meta,
+            })
+            step += 1
+            if progress:
+                progress(step, total_steps, "measure_native_arch_room_area")
+
             centre = App.Vector(
                 offset_x + rect["x_mm"] + rect["width_mm"] / 2.0,
                 offset_y + rect["y_mm"] + rect["depth_mm"] / 2.0,
                 elevation + plan["wall_height_mm"] + 100.0,
             )
+            allocated_area_m2 = float(
+                room.get("area_m2", rect["width_mm"] * rect["depth_mm"] / 1_000_000.0)
+            )
             label = Draft.make_text(
-                [f"{room['name']} — {rect['width_mm'] / 1000:.2f} × {rect['depth_mm'] / 1000:.2f} m"],
+                [
+                    f"{room['name']} — {rect['width_mm'] / 1000:.2f} × {rect['depth_mm'] / 1000:.2f} m",
+                    f"Layout area (allocated): {allocated_area_m2:.2f} m²",
+                    f"Native clear-face area: {native_net_room_areas_m2[room['id']]:.2f} m²",
+                ],
                 placement=App.Placement(centre, App.Rotation()),
                 height=200.0,
             )
             label.Label = f"Room label — {room['name']}"
+            label.addProperty(
+                "App::PropertyFloat", "NextAIAllocatedAreaM2", "NextAI",
+                "Rectangular room-space allocation area; not native net room area"
+            )
+            label.NextAIAllocatedAreaM2 = allocated_area_m2
+            label.addProperty(
+                "App::PropertyString", "NextAIAreaMeasurementBasis", "NextAI",
+                "Basis used for the displayed area"
+            )
+            label.NextAIAreaMeasurementBasis = "rectangular_space_allocation_area_not_native_net_area"
             created_labels.append(label)
             step += 1
             if progress:
@@ -266,7 +498,7 @@ def build_floor_plan(
                 progress(step, total_steps, "create_room_dimension")
 
         doc.recompute()
-        building_part = Arch.makeBuildingPart(objectslist=created_walls + created_spaces + created_labels + created_dimensions + created_openings,
+        building_part = Arch.makeBuildingPart(objectslist=created_walls + created_spaces + created_area_boundaries + created_labels + created_dimensions + created_openings,
                                               name=plan["storey_name"])
         if building_part is None:
             raise RuntimeError("FreeCAD could not create the native BuildingPart container.")
@@ -295,7 +527,7 @@ def build_floor_plan(
         level_id = str(spec.get("storey_id", "ground"))
         level_name = plan["storey_name"]
         _add_level_property(building_part, level_id, level_name)
-        for native_object in created_walls + created_openings + created_roofs:
+        for native_object in created_walls + created_openings + created_roofs + created_area_boundaries:
             _add_level_property(native_object, level_id, level_name)
         doc.recompute()
 
@@ -335,6 +567,14 @@ def build_floor_plan(
         "building_part": building_part.Name,
         "wall_objects": [obj.Name for obj in created_walls],
         "space_objects": [obj.Name for obj in created_spaces],
+        "room_area_boundary_objects": [obj.Name for obj in created_area_boundaries],
+        "room_area_measurements": room_area_measurements,
+        "allocated_room_areas_m2": metrics["room_areas_m2"],
+        "native_net_room_areas_m2": native_net_room_areas_m2,
+        "room_areas_m2": native_net_room_areas_m2,
+        "room_area_measurement_basis": "freecad_planar_face_from_measured_arch_wall_clear_faces",
+        "room_area_measurement_status": "boundary_derived_from_native_geometry",
+        "host_id": "freecad",
         "room_labels": [obj.Name for obj in created_labels],
         "dimension_objects": [obj.Name for obj in created_dimensions],
         "opening_objects": [obj.Name for obj in created_openings],
@@ -361,13 +601,28 @@ class NativeBuildingError(ValueError):
     """The requested native multi-storey arrangement is not geometrically valid."""
 
 
-def _add_level_property(obj, level_id: str, level_name: str) -> None:
+def _add_level_property(
+    obj,
+    level_id: str,
+    level_name: str,
+    finished_floor_elevation_mm: float | None = None,
+) -> None:
     if "NextAILevelId" not in obj.PropertiesList:
         obj.addProperty("App::PropertyString", "NextAILevelId", "NextAI", "Stable NextAI storey identifier")
     if "NextAILevelName" not in obj.PropertiesList:
         obj.addProperty("App::PropertyString", "NextAILevelName", "NextAI", "Human-readable NextAI storey")
     obj.NextAILevelId = level_id
     obj.NextAILevelName = level_name
+    if finished_floor_elevation_mm is not None:
+        elevation = float(finished_floor_elevation_mm)
+        if not math.isfinite(elevation):
+            raise NativeBuildingError("Finished-floor elevation metadata must be finite millimetres.")
+        if "NextAIFinishedFloorElevationMM" not in obj.PropertiesList:
+            obj.addProperty(
+                "App::PropertyFloat", "NextAIFinishedFloorElevationMM", "NextAI",
+                "Finished floor elevation in millimetres relative to the building datum",
+            )
+        obj.NextAIFinishedFloorElevationMM = elevation
 
 
 def _rectangles_overlap(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
@@ -406,40 +661,47 @@ def _create_checked_slab(
     obj = doc.addObject("Part::Feature", "NextAIFloorSlab")
     obj.Label = f"{level_name} — Native floor slab with coordinated openings"
     obj.Shape = shape
-    _add_level_property(obj, level_id, level_name)
+    if "NextAIObjectKind" not in obj.PropertiesList:
+        obj.addProperty("App::PropertyString", "NextAIObjectKind", "NextAI", "Stable native object role")
+    obj.NextAIObjectKind = "floor_slab"
+    _add_level_property(obj, level_id, level_name, floor_elevation_mm)
     if "NextAIOpeningCount" not in obj.PropertiesList:
         obj.addProperty("App::PropertyInteger", "NextAIOpeningCount", "NextAI", "Number of deliberate slab openings")
     obj.NextAIOpeningCount = len(opening_rectangles)
+    if "NextAIOpeningsJSON" not in obj.PropertiesList:
+        obj.addProperty("App::PropertyString", "NextAIOpeningsJSON", "NextAI", "Exact approved upper-slab opening rectangles in millimetres")
+    obj.NextAIOpeningsJSON = json.dumps(
+        [dict(item) for item in opening_rectangles],
+        ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+    )
     doc.recompute()
     return obj
 
 
 def _stair_profile_solid(
-    App, Part, *, x_mm: float, y_start_mm: float, z_start_mm: float,
-    flight_width_mm: float, tread_count: int, tread_depth_mm: float,
-    riser_height_mm: float, direction: int, label: str,
+    App, Part, doc, *, x_mm: float, y_start_mm: float, z_start_mm: float,
+    flight_width_mm: float, riser_count: int, tread_count: int,
+    tread_depth_mm: float, riser_height_mm: float, direction: int, label: str,
 ):
-    """Create one solid stepped flight by extruding its Y/Z sawtooth profile."""
-    if tread_count < 1 or direction not in (-1, 1):
-        raise NativeBuildingError("A native stair flight requires positive treads and a valid direction.")
-    points = [App.Vector(x_mm, y_start_mm, z_start_mm)]
-    for index in range(1, tread_count + 1):
-        current_y = y_start_mm + direction * (index - 1) * tread_depth_mm
-        next_y = y_start_mm + direction * index * tread_depth_mm
-        next_z = z_start_mm + index * riser_height_mm
-        points.append(App.Vector(x_mm, current_y, next_z))
-        points.append(App.Vector(x_mm, next_y, next_z))
-    final_y = y_start_mm + direction * tread_count * tread_depth_mm
-    points.extend([
-        App.Vector(x_mm, final_y, z_start_mm),
-        App.Vector(x_mm, y_start_mm, z_start_mm),
-    ])
+    """Create a native solid flight with an explicit final rise to its landing."""
+    try:
+        profile_points = build_stair_flight_profile_points(
+            x_mm=x_mm, y_start_mm=y_start_mm, z_start_mm=z_start_mm,
+            riser_count=riser_count, tread_count=tread_count,
+            tread_depth_mm=tread_depth_mm, riser_height_mm=riser_height_mm,
+            direction=direction,
+        )
+    except StaircaseDesignError as exc:
+        raise NativeBuildingError(str(exc)) from exc
+    points = [App.Vector(x, y, z) for x, y, z in profile_points]
     wire = Part.makePolygon(points)
+    if wire.isNull() or not wire.isValid():
+        raise NativeBuildingError(f"Native stair flight '{label}' produced an invalid profile wire.")
     face = Part.Face(wire)
     solid = face.extrude(App.Vector(flight_width_mm, 0, 0))
     if solid.isNull() or not solid.isValid() or solid.Volume <= 0:
         raise NativeBuildingError(f"Native stair flight '{label}' failed solid geometry validation.")
-    obj = App.ActiveDocument.addObject("Part::Feature", "NextAIStairFlight")
+    obj = doc.addObject("Part::Feature", "NextAIStairFlight")
     obj.Label = label
     obj.Shape = solid
     return obj
@@ -488,50 +750,85 @@ def _create_native_staircase(App, Part, doc, *, stair_spec: Mapping[str, Any],
             f"The stair core ({well_width:.0f} × {well_depth:.0f} mm) is smaller than the "
             f"{stair_type} stair geometry ({footprint['width_mm']:.0f} × {footprint['depth_mm']:.0f} mm)."
         )
-    for level_name, level in (("source", source_level), ("upper", upper_level)):
-        plate = level["floor_plate"]
-        if (x < plate["x_mm"] - 1e-6 or y < plate["y_mm"] - 1e-6 or
-            x + well_width > plate["x_mm"] + plate["width_mm"] + 1e-6 or
-            y + well_depth > plate["y_mm"] + plate["depth_mm"] + 1e-6):
-            raise NativeBuildingError(f"The stair opening does not fit wholly inside the {level_name} floor plate.")
+    source_plate = source_level["floor_plate"]
+    if (x < source_plate["x_mm"] - 1e-6 or y < source_plate["y_mm"] - 1e-6 or
+        x + well_width > source_plate["x_mm"] + source_plate["width_mm"] + 1e-6 or
+        y + well_depth > source_plate["y_mm"] + source_plate["depth_mm"] + 1e-6):
+        raise NativeBuildingError("The staircase footprint does not fit wholly inside the lower floor plate.")
+    slab_opening = stair_spec.get("slab_opening_rect", well)
+    if not isinstance(slab_opening, Mapping):
+        raise NativeBuildingError("A separate slab_opening_rect must be confirmed.")
+    opening_x = float(slab_opening.get("x_mm", -1))
+    opening_y = float(slab_opening.get("y_mm", -1))
+    opening_width = float(slab_opening.get("width_mm", 0))
+    opening_depth = float(slab_opening.get("depth_mm", 0))
+    if (opening_x < x - 1e-6 or opening_y < y - 1e-6 or opening_width <= 0 or opening_depth <= 0 or
+        opening_x + opening_width > x + well_width + 1e-6 or opening_y + opening_depth > y + well_depth + 1e-6):
+        raise NativeBuildingError("The upper slab opening must be positive and contained within the staircase footprint.")
+    upper_plate = upper_level["floor_plate"]
+    if (opening_x < upper_plate["x_mm"] - 1e-6 or opening_y < upper_plate["y_mm"] - 1e-6 or
+        opening_x + opening_width > upper_plate["x_mm"] + upper_plate["width_mm"] + 1e-6 or
+        opening_y + opening_depth > upper_plate["y_mm"] + upper_plate["depth_mm"] + 1e-6):
+        raise NativeBuildingError("The upper slab opening does not fit inside the upper floor plate.")
 
     base_z = float(source_level["finished_floor_elevation_mm"])
     riser = float(option["riser_height_mm"])
     created = []
-    counts = option["flight_riser_counts"]
+    flight_objects = []
+    riser_counts = [int(value) for value in option["flight_riser_counts"]]
+    tread_counts = [int(value) for value in option["flight_tread_counts"]]
+    if len(riser_counts) != len(tread_counts) or not riser_counts:
+        raise NativeBuildingError("The stair option must provide matching per-flight riser and tread counts.")
+    if any(risers != treads + 1 for risers, treads in zip(riser_counts, tread_counts)):
+        raise NativeBuildingError("Every native stair flight must have exactly one more riser than treads.")
+    if sum(riser_counts) != int(option["riser_count"]):
+        raise NativeBuildingError("Per-flight riser counts do not add up to the requested floor-to-floor rise.")
+    expected_flight_treads = int(option["going_count"]) - (len(riser_counts) - 1)
+    if sum(tread_counts) != expected_flight_treads:
+        raise NativeBuildingError("Per-flight tread counts do not reconcile with total goings and intermediate landings.")
+
     if stair_type == "straight":
-        created.append(_stair_profile_solid(
-            App, Part, x_mm=x, y_start_mm=y, z_start_mm=base_z,
-            flight_width_mm=width, tread_count=int(option["going_count"]),
+        if len(riser_counts) != 1:
+            raise NativeBuildingError("A straight stair must contain exactly one flight.")
+        flight_objects.append(_stair_profile_solid(
+            App, Part, doc, x_mm=x, y_start_mm=y, z_start_mm=base_z,
+            flight_width_mm=width, riser_count=riser_counts[0], tread_count=tread_counts[0],
             tread_depth_mm=tread, riser_height_mm=riser, direction=1,
             label="NextAI Straight Stair — Native Solid",
         ))
     else:
-        first_risers, second_risers = map(int, counts)
-        first_run = first_risers * tread
-        created.append(_stair_profile_solid(
-            App, Part, x_mm=x, y_start_mm=y, z_start_mm=base_z,
-            flight_width_mm=width, tread_count=first_risers,
+        if len(riser_counts) != 2:
+            raise NativeBuildingError("A dog-leg/half-turn stair must contain exactly two flights.")
+        first_risers, second_risers = riser_counts
+        first_treads, second_treads = tread_counts
+        first_run = first_treads * tread
+        flight_objects.append(_stair_profile_solid(
+            App, Part, doc, x_mm=x, y_start_mm=y, z_start_mm=base_z,
+            flight_width_mm=width, riser_count=first_risers, tread_count=first_treads,
             tread_depth_mm=tread, riser_height_mm=riser, direction=1,
             label=f"NextAI {stair_type.replace('_', ' ').title()} Stair — Flight 1",
         ))
-        created.append(_stair_profile_solid(
-            App, Part, x_mm=x + width + gap,
+        flight_objects.append(_stair_profile_solid(
+            App, Part, doc, x_mm=x + width + gap,
             y_start_mm=y + first_run + landing,
             z_start_mm=base_z + first_risers * riser,
-            flight_width_mm=width, tread_count=second_risers,
+            flight_width_mm=width, riser_count=second_risers, tread_count=second_treads,
             tread_depth_mm=tread, riser_height_mm=riser, direction=-1,
             label=f"NextAI {stair_type.replace('_', ' ').title()} Stair — Flight 2",
         ))
+        landing_thickness = 150.0
+        landing_level_z = base_z + first_risers * riser
         landing_obj = doc.addObject("Part::Box", "NextAIStairLanding")
         landing_obj.Label = f"NextAI {stair_type.replace('_', ' ').title()} Stair — Half-turn Landing"
         landing_obj.Length = 2 * width + gap
         landing_obj.Width = landing
-        landing_obj.Height = 150.0
+        landing_obj.Height = landing_thickness
         landing_obj.Placement.Base = App.Vector(
-            x, y + first_run, base_z + first_risers * riser - 75.0
+            x, y + first_run, landing_level_z - landing_thickness
         )
         created.append(landing_obj)
+
+    created.extend(flight_objects)
 
     for obj in created:
         _add_level_property(obj, str(source_level["level_id"]), str(source_level["level_name"]))
@@ -545,10 +842,49 @@ def _create_native_staircase(App, Part, doc, *, stair_spec: Mapping[str, Any],
         if shape is None or shape.isNull() or not shape.isValid() or shape.Volume <= 0:
             raise NativeBuildingError(f"Stair object '{obj.Label}' failed native solid validation.")
     doc.recompute()
+    upper_floor_z = float(upper_level["finished_floor_elevation_mm"])
+    intermediate_floor_z = base_z + (sum(riser_counts[:-1]) * riser if len(riser_counts) > 1 else 0.0)
+    stair_top_z = float(flight_objects[-1].Shape.BoundBox.ZMax)
+    landing_geometry_continuity_verified = False
+    if len(flight_objects) > 1:
+        def _native_bounds(shape):
+            box = shape.BoundBox
+            return {
+                "x_min": float(box.XMin), "x_max": float(box.XMax),
+                "y_min": float(box.YMin), "y_max": float(box.YMax),
+                "z_min": float(box.ZMin), "z_max": float(box.ZMax),
+            }
+        try:
+            landing_geometry_continuity_verified = verify_stair_landing_bounds(
+                _native_bounds(flight_objects[0].Shape),
+                _native_bounds(flight_objects[1].Shape),
+                _native_bounds(created[0].Shape),
+                clear_width_mm=width,
+                landing_depth_mm=landing,
+                flight_gap_mm=gap,
+                intermediate_elevation_mm=intermediate_floor_z,
+                upper_elevation_mm=upper_floor_z,
+                tolerance_mm=1.0,
+            )
+        except StaircaseDesignError as exc:
+            raise NativeBuildingError(f"Native stair landing continuity failed: {exc}") from exc
+    elif abs(stair_top_z - upper_floor_z) > 1.0:
+        raise NativeBuildingError(
+            f"Native stair top elevation {stair_top_z:.2f} mm does not meet upper floor "
+            f"elevation {upper_floor_z:.2f} mm (1 mm tolerance)."
+        )
     return created, {
         "type": stair_type, "option": option,
         "stairwell_rect": {"x_mm": x, "y_mm": y, "width_mm": well_width, "depth_mm": well_depth},
         "source_level_id": source_level["level_id"], "upper_level_id": upper_level["level_id"],
+        "riser_count": int(option["riser_count"]),
+        "flight_riser_counts": list(riser_counts),
+        "flight_tread_counts": list(tread_counts),
+        "stair_top_elevation_mm": round(stair_top_z, 2),
+        "upper_floor_elevation_mm": round(upper_floor_z, 2),
+        "top_elevation_matches_upper_floor": True,
+        "landing_geometry_continuity_verified": landing_geometry_continuity_verified,
+        "intermediate_landing_top_elevation_mm": round(intermediate_floor_z, 2) if len(flight_objects) > 1 else None,
         "code_compliance": "not_checked",
     }
 
@@ -783,24 +1119,43 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
 
     openings_by_upper: dict[str, list[Mapping[str, float]]] = {}
     for upper_id, stair in stair_by_upper.items():
-        opening = stair.get("stairwell_rect")
-        if not isinstance(opening, Mapping):
+        footprint = stair.get("stairwell_rect")
+        if not isinstance(footprint, Mapping):
             raise NativeBuildingError(f"Staircase to '{upper_id}' requires a confirmed stairwell_rect.")
-        rect = {
+        footprint_rect = {
+            "x_mm": float(footprint.get("x_mm", -1)), "y_mm": float(footprint.get("y_mm", -1)),
+            "width_mm": float(footprint.get("width_mm", 0)), "depth_mm": float(footprint.get("depth_mm", 0)),
+        }
+        opening = stair.get("slab_opening_rect", footprint)
+        if not isinstance(opening, Mapping):
+            raise NativeBuildingError(f"Staircase to '{upper_id}' requires a confirmed slab_opening_rect.")
+        opening_rect = {
             "x_mm": float(opening.get("x_mm", -1)), "y_mm": float(opening.get("y_mm", -1)),
             "width_mm": float(opening.get("width_mm", 0)), "depth_mm": float(opening.get("depth_mm", 0)),
         }
-        if rect["x_mm"] < 0 or rect["y_mm"] < 0 or rect["width_mm"] <= 0 or rect["depth_mm"] <= 0:
-            raise NativeBuildingError("A staircase opening must have a non-negative origin and positive dimensions.")
+        for label, rect in (("staircase footprint", footprint_rect), ("slab opening", opening_rect)):
+            if rect["x_mm"] < 0 or rect["y_mm"] < 0 or rect["width_mm"] <= 0 or rect["depth_mm"] <= 0:
+                raise NativeBuildingError(f"The {label} must have a non-negative origin and positive dimensions.")
+        if (opening_rect["x_mm"] < footprint_rect["x_mm"] - 1e-6 or
+            opening_rect["y_mm"] < footprint_rect["y_mm"] - 1e-6 or
+            opening_rect["x_mm"] + opening_rect["width_mm"] > footprint_rect["x_mm"] + footprint_rect["width_mm"] + 1e-6 or
+            opening_rect["y_mm"] + opening_rect["depth_mm"] > footprint_rect["y_mm"] + footprint_rect["depth_mm"] + 1e-6):
+            raise NativeBuildingError("The upper slab opening must fit inside the stair circulation footprint.")
+        lower = next(level for level in stack["levels"] if level["level_id"] == str(stair["source_level_id"]))
         upper = next(level for level in stack["levels"] if level["level_id"] == upper_id)
+        lower_plate = lower["floor_plate"]
+        if (footprint_rect["x_mm"] < lower_plate["x_mm"] - 1e-6 or footprint_rect["y_mm"] < lower_plate["y_mm"] - 1e-6 or
+            footprint_rect["x_mm"] + footprint_rect["width_mm"] > lower_plate["x_mm"] + lower_plate["width_mm"] + 1e-6 or
+            footprint_rect["y_mm"] + footprint_rect["depth_mm"] > lower_plate["y_mm"] + lower_plate["depth_mm"] + 1e-6):
+            raise NativeBuildingError(f"Lower floor '{stair['source_level_id']}' does not contain the staircase footprint.")
         plate = upper["floor_plate"]
-        if (rect["x_mm"] < plate["x_mm"] - 1e-6 or rect["y_mm"] < plate["y_mm"] - 1e-6 or
-            rect["x_mm"] + rect["width_mm"] > plate["x_mm"] + plate["width_mm"] + 1e-6 or
-            rect["y_mm"] + rect["depth_mm"] > plate["y_mm"] + plate["depth_mm"] + 1e-6):
-            raise NativeBuildingError(f"Upper floor '{upper_id}' does not contain the stair opening.")
-        if any(v["upper_level_id"] == upper_id and _rectangles_overlap(rect, v["rect"]) for v in stack["voids"]):
-            raise NativeBuildingError("A staircase opening overlaps a separate open-to-below void.")
-        openings_by_upper.setdefault(upper_id, []).append(rect)
+        if (opening_rect["x_mm"] < plate["x_mm"] - 1e-6 or opening_rect["y_mm"] < plate["y_mm"] - 1e-6 or
+            opening_rect["x_mm"] + opening_rect["width_mm"] > plate["x_mm"] + plate["width_mm"] + 1e-6 or
+            opening_rect["y_mm"] + opening_rect["depth_mm"] > plate["y_mm"] + plate["depth_mm"] + 1e-6):
+            raise NativeBuildingError(f"Upper floor '{upper_id}' does not contain the slab stair opening.")
+        if any(v["upper_level_id"] == upper_id and _rectangles_overlap(opening_rect, v["rect"]) for v in stack["voids"]):
+            raise NativeBuildingError("A staircase slab opening overlaps a separate open-to-below void.")
+        openings_by_upper.setdefault(upper_id, []).append(opening_rect)
 
     App, Draft, Arch = _freecad_modules()
     import Part
@@ -835,13 +1190,30 @@ def build_multistorey_building(spec: Mapping[str, Any], user_approved: bool,
             building_part = doc.getObject(result["building_part"])
             if building_part is None:
                 raise NativeBuildingError(f"FreeCAD lost the {level['level_name']} BuildingPart.")
-            _add_level_property(building_part, str(level["level_id"]), str(level["level_name"]))
+            _add_level_property(
+                building_part, str(level["level_id"]), str(level["level_name"]),
+                float(level["finished_floor_elevation_mm"]),
+            )
+            level_anchor_values = {
+                "NextAILevelOrder": (int(level["sequence"]), "App::PropertyInteger"),
+                "NextAIFloorPlateXMM": (float(level["floor_plate"]["x_mm"]), "App::PropertyFloat"),
+                "NextAIFloorPlateYMM": (float(level["floor_plate"]["y_mm"]), "App::PropertyFloat"),
+                "NextAIFloorPlateWidthMM": (float(level["floor_plate"]["width_mm"]), "App::PropertyFloat"),
+                "NextAIFloorPlateDepthMM": (float(level["floor_plate"]["depth_mm"]), "App::PropertyFloat"),
+            }
+            for property_name, (property_value, property_type) in level_anchor_values.items():
+                if property_name not in building_part.PropertiesList:
+                    building_part.addProperty(property_type, property_name, "NextAI", "Verified native building level datum")
+                setattr(building_part, property_name, property_value)
             for key in ("wall_objects", "space_objects", "room_labels", "dimension_objects", "opening_objects"):
                 for object_name in result.get(key, []):
                     native_object = doc.getObject(object_name)
                     if native_object is None:
                         raise NativeBuildingError(f"FreeCAD lost native {level['level_name']} object '{object_name}'.")
-                    _add_level_property(native_object, str(level["level_id"]), str(level["level_name"]))
+                    _add_level_property(
+                        native_object, str(level["level_id"]), str(level["level_name"]),
+                        float(level["finished_floor_elevation_mm"]),
+                    )
             building_part.addObject(slab)
             result["floor_slab"] = slab.Name
             result["wall_count"] = len(result["wall_objects"])

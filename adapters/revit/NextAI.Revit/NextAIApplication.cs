@@ -307,9 +307,20 @@ internal sealed class NextAIEventHandler : IExternalEventHandler
         LastContextRefreshUtc = DateTime.UtcNow;
         string requestId = handoffEnvelope?.RootElement.GetProperty("request_id").GetString() ?? "";
         string operationId = handoffEnvelope?.RootElement.GetProperty("operation_id").GetString() ?? "";
-        if (request == RequestKind.RefreshContext) return;
+        if (request == RequestKind.RefreshContext)
+        {
+            if (doc is null)
+                NativeGeometrySnapshotStore.Clear("revit");
+            else
+            {
+                try { RevitNativeToolDispatcher.PublishGeometrySnapshot(doc, uiapp.Application.VersionNumber); }
+                catch { /* Read-only viewport capture must not interrupt Revit's API event loop. */ }
+            }
+            return;
+        }
         if (doc is null)
         {
+            NativeGeometrySnapshotStore.Clear("revit");
             if (handoffEnvelope is not null && processingPath is not null)
             {
                 if (nativeAction)
@@ -486,8 +497,27 @@ internal sealed class NextAIPage : UserControl
         var designer = new NextAIDesignerControl(
             "revit",
             applicationVersion,
-            () => "The open Revit Document, levels, walls, rooms and loaded family symbols are the source of truth.");
+            () => CurrentProjectContext(applicationVersion));
         _designer = designer;
+        designer.NativeActionApproved += (_, args) =>
+        {
+            try
+            {
+                using JsonDocument live = HostHandoffStore.ReadConnectorStatus("revit", maxAgeSeconds: 30)
+                    ?? throw new InvalidOperationException("The Revit native connector is not connected or its heartbeat is stale.");
+                string version = live.RootElement.GetProperty("application_version").GetString() ?? "";
+                string documentId = live.RootElement.GetProperty("document_id").GetString() ?? "";
+                string requestId = HostHandoffStore.PublishApprovedNativeAction(
+                    "revit", version, documentId, args.ToolId, args.SchemaHash,
+                    args.ArgumentsJson, args.IdempotencyKey);
+                designer.ReportProgress("Approved Revit native action queued. Request " + requestId + "; waiting for the host execution receipt.");
+            }
+            catch (Exception ex)
+            {
+                designer.ReportProgress("Could not queue the approved Revit native action. No model changes were made. " + ex.Message);
+                TaskDialog.Show("NextAI", "Could not queue the native action. No Revit model changes were made.\\n" + ex.Message);
+            }
+        };
         designer.PlanApproved += (_, args) =>
         {
             try
@@ -506,6 +536,25 @@ internal sealed class NextAIPage : UserControl
         Width = 356;
         MinWidth = 320;
         MaxWidth = 390;
+    }
+
+    private static string CurrentProjectContext(string applicationVersion)
+    {
+        using JsonDocument? live = HostHandoffStore.ReadConnectorStatus("revit", maxAgeSeconds: 30);
+        if (live is not null)
+            return live.RootElement.GetRawText();
+
+        return JsonSerializer.Serialize(new
+        {
+            host_id = "revit",
+            product_name = "Autodesk Revit",
+            application_version = applicationVersion,
+            connection = "waiting_for_live_connector_heartbeat",
+            document_id = NextAIEventHandler.LastKnownDocumentId,
+            session_id = RevitNativeToolDispatcher.SessionId,
+            available_native_tools = Array.Empty<object>(),
+            native_ui_catalog = NativeRibbonCatalog.Capture("revit", applicationVersion)
+        });
     }
 }
 

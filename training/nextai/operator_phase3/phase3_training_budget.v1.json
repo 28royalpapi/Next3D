@@ -8,9 +8,11 @@
     "target_global_step": 6000,
     "step_definition": "One optimizer update, not one toolbar, one command, one drawing, one training record or one verified native operation.",
     "cumulative_lineage_note": "If Phase 2 completes at 10,000 additional steps from the 6,000-step Phase 1 initialization, then Phase 3 starts from that verified Phase 2 final adapter. The 6,000 Phase 3 steps are additional steps in a separate Phase 3 run.",
-    "launch_gate": "Do not submit until Phase 2 global_step=10000 is receipt-verified, its final adapter fingerprint is pinned and attached as a private Kaggle input, the four-host desktop acceptance gate passes, the Phase 3 dataset passes all trace/image/schema/state/round-trip and 3,500/350/350 trace/group checks, and a multimodal training smoke test passes.",
+    "launch_gate": "See native_execution_trace_launch_gate and planning_supervision_launch_gate. The two evidence classes are separate and must never be relabelled or combined.",
     "early_stop_policy": "Evaluate held-out validation at scheduled checkpoints. Stop before the 6,000 target only for repeatable validation degradation, malformed native-action outputs or regressions in held-out task metrics; record actual steps and reason. Do not continue solely to reach a number.",
-    "no_fallback_policy": "Never replace missing real native traces with documentation-derived operations, generated-only command logs, simulated host results, screenshots without actions, or model-authored plans."
+    "no_fallback_policy": "For native_execution_trace training, never replace missing actual native traces with documentation-derived operations, generated-only command logs, simulated host results, screenshots without actions, or model-authored plans. The separate planning_supervision mode is valid only for reviewed, drawing-grounded proposed plans and never claims execution.",
+    "native_execution_trace_launch_gate": "For the optional native-execution-trace training path only: require the four-host desktop acceptance gate, real versioned native execution traces, paired reconstruction groups and the old native-session coverage. This gate does not govern planning_supervision.",
+    "planning_supervision_launch_gate": "For the approved drawing-to-action-plan training path: require the separate planning_supervision corpus to pass schema v2 validation and its full planning budget (2,400 train, 298 validation, 298 test, all required paired task groups and host-stage records), pin exact source/prepared dataset and Phase 2 adapter hashes, and pass the image-conditioned no-optimizer GPU smoke test. Four-host desktop acceptance is a separate connector/release gate and is not a training precondition."
   },
   "model": {
     "base_model": "Qwen/Qwen3.5-0.8B",
@@ -55,18 +57,40 @@
     {
       "name": "architectural_image_to_native_reconstruction",
       "start": 801,
-      "end": 2800,
-      "steps": 2000,
+      "end": 2200,
+      "steps": 1400,
       "host_steps": {
-        "autocad": 500,
-        "revit": 500,
-        "freecad": 500,
-        "bimcraft": 500
+        "autocad": 350,
+        "revit": 350,
+        "freecad": 350,
+        "bimcraft": 350
       },
-      "objective": "Reconstruct apartments, 1–10-bedroom programmes, large houses/mansions and multi-storey buildings from supplied plans. Preserve dimensions, walls, doors/windows, stairs, dog-leg/half-turn landings, floor openings, voids, roofs, elevations and sections. Produce real editable native output.",
+      "objective": "Interpret and reconstruct architecture as connected topology: rooms, shared walls, correctly hosted doors/windows, stairs, voids, storey levels, roofs and dimensioned edits. Resolve exact existing elements and preserve unaffected geometry.",
       "same_reference_four_host_rule": true,
       "reference_bundle": "same source architectural drawing package and requirements shared across all four host sessions",
       "host_output_rule": "One separately created native project per host; no importing another host's completed output."
+    },
+    {
+      "name": "structural_design_orchestration",
+      "start": 2201,
+      "end": 2800,
+      "steps": 600,
+      "host_steps": {
+        "autocad": 150,
+        "revit": 150,
+        "freecad": 150,
+        "bimcraft": 150
+      },
+      "objective": "Recognise structural members from source drawings/native model context; classify ground-bearing, suspended and roof slabs; identify beams, columns, foundations, stairs and retaining walls; trace support/load path; select the explicit project code basis; collect missing inputs; prepare a structured request for the user's selected external calculation model. Do not calculate numerical design/reinforcement values, invent loads/soil data, transmit project data or mutate the native model.",
+      "input_policy": {
+        "source_bundle_hash_required": true,
+        "element_source_evidence_required": true,
+        "project_selected_code_profile_required": true,
+        "provider_model_selection_required": true,
+        "user_consent_must_remain_not_granted": true,
+        "native_mutation_permitted": false,
+        "numerical_design_values_generated": false
+      }
     },
     {
       "name": "same_building_coordinated_mep_reconstruction",
@@ -600,5 +624,307 @@
       "Synthetic reference assets do not count as native host sessions.",
       "Every admitted reference group must be paired with real host action receipts before it counts toward the 3,500/350/350 native-session quotas."
     ]
+  },
+  "planning_supervision": {
+    "schema_version": "nextai.phase3.planning-supervision-budget.v1",
+    "evidence_class": "planning_supervision",
+    "purpose": "Train drawing interpretation and host-specific native action planning without asserting that any host executed a proposed action.",
+    "optimizer_steps": 6000,
+    "effective_batch_size": 2,
+    "intended_training_example_exposures": 12000,
+    "planned_train_records": 2400,
+    "planned_validation_records": 298,
+    "planned_test_records": 298,
+    "approximate_training_passes": 5,
+    "native_execution_receipts_required": false,
+    "four_host_desktop_acceptance_required": false,
+    "desktop_acceptance_role": "Separate native connector and release gate.",
+    "task_family_to_stage": {
+      "tool_capability_grounding": "live_workspace_toolbar_and_tool_grounding",
+      "architectural_plan_interpretation": "architectural_image_to_native_reconstruction",
+      "coordinated_mep_plan_interpretation": "same_building_coordinated_mep_reconstruction",
+      "mechanical_part_assembly_interpretation": "dimensioned_mechanical_parts_and_assemblies",
+      "edit_recovery_plan": "native_edit_undo_recovery_and_persistence",
+      "integrated_operator_plan": "integrated_end_to_end_operator_tasks",
+      "structural_design_orchestration": "structural_design_orchestration"
+    },
+    "reference_group_family_hosts": {
+      "tool_capability_grounding": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "architectural_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "coordinated_mep_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "mechanical_component_assembly": [
+        "autocad",
+        "freecad"
+      ],
+      "edit_recovery_planning": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "integrated_operator_planning": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ],
+      "structural_building": [
+        "autocad",
+        "revit",
+        "freecad",
+        "bimcraft"
+      ]
+    },
+    "task_family_to_reference_group_family": {
+      "tool_capability_grounding": "tool_capability_grounding",
+      "architectural_plan_interpretation": "architectural_building",
+      "coordinated_mep_plan_interpretation": "coordinated_mep_building",
+      "mechanical_part_assembly_interpretation": "mechanical_component_assembly",
+      "edit_recovery_plan": "edit_recovery_planning",
+      "integrated_operator_plan": "integrated_operator_planning",
+      "structural_design_orchestration": "structural_building"
+    },
+    "minimum_groups_per_split": {
+      "train": {
+        "tool_capability_grounding": 80,
+        "architectural_building": 150,
+        "coordinated_mep_building": 120,
+        "mechanical_component_assembly": 200,
+        "edit_recovery_planning": 60,
+        "integrated_operator_planning": 40,
+        "structural_building": 50
+      },
+      "validation": {
+        "tool_capability_grounding": 10,
+        "architectural_building": 20,
+        "coordinated_mep_building": 15,
+        "mechanical_component_assembly": 25,
+        "edit_recovery_planning": 7,
+        "integrated_operator_planning": 5,
+        "structural_building": 5
+      },
+      "test": {
+        "tool_capability_grounding": 10,
+        "architectural_building": 20,
+        "coordinated_mep_building": 15,
+        "mechanical_component_assembly": 25,
+        "edit_recovery_planning": 7,
+        "integrated_operator_planning": 5,
+        "structural_building": 5
+      }
+    },
+    "minimum_host_records_per_stage_per_split": {
+      "train": {
+        "live_workspace_toolbar_and_tool_grounding": {
+          "autocad": 80,
+          "revit": 80,
+          "freecad": 80,
+          "bimcraft": 80
+        },
+        "architectural_image_to_native_reconstruction": {
+          "autocad": 150,
+          "revit": 150,
+          "freecad": 150,
+          "bimcraft": 150
+        },
+        "same_building_coordinated_mep_reconstruction": {
+          "autocad": 120,
+          "revit": 120,
+          "freecad": 120,
+          "bimcraft": 120
+        },
+        "dimensioned_mechanical_parts_and_assemblies": {
+          "autocad": 200,
+          "freecad": 200
+        },
+        "native_edit_undo_recovery_and_persistence": {
+          "autocad": 60,
+          "revit": 60,
+          "freecad": 60,
+          "bimcraft": 60
+        },
+        "integrated_end_to_end_operator_tasks": {
+          "autocad": 40,
+          "revit": 40,
+          "freecad": 40,
+          "bimcraft": 40
+        },
+        "structural_design_orchestration": {
+          "autocad": 50,
+          "revit": 50,
+          "freecad": 50,
+          "bimcraft": 50
+        }
+      },
+      "validation": {
+        "live_workspace_toolbar_and_tool_grounding": {
+          "autocad": 10,
+          "revit": 10,
+          "freecad": 10,
+          "bimcraft": 10
+        },
+        "architectural_image_to_native_reconstruction": {
+          "autocad": 20,
+          "revit": 20,
+          "freecad": 20,
+          "bimcraft": 20
+        },
+        "same_building_coordinated_mep_reconstruction": {
+          "autocad": 15,
+          "revit": 15,
+          "freecad": 15,
+          "bimcraft": 15
+        },
+        "dimensioned_mechanical_parts_and_assemblies": {
+          "autocad": 25,
+          "freecad": 25
+        },
+        "native_edit_undo_recovery_and_persistence": {
+          "autocad": 7,
+          "revit": 7,
+          "freecad": 7,
+          "bimcraft": 7
+        },
+        "integrated_end_to_end_operator_tasks": {
+          "autocad": 5,
+          "revit": 5,
+          "freecad": 5,
+          "bimcraft": 5
+        },
+        "structural_design_orchestration": {
+          "autocad": 5,
+          "revit": 5,
+          "freecad": 5,
+          "bimcraft": 5
+        }
+      },
+      "test": {
+        "live_workspace_toolbar_and_tool_grounding": {
+          "autocad": 10,
+          "revit": 10,
+          "freecad": 10,
+          "bimcraft": 10
+        },
+        "architectural_image_to_native_reconstruction": {
+          "autocad": 20,
+          "revit": 20,
+          "freecad": 20,
+          "bimcraft": 20
+        },
+        "same_building_coordinated_mep_reconstruction": {
+          "autocad": 15,
+          "revit": 15,
+          "freecad": 15,
+          "bimcraft": 15
+        },
+        "dimensioned_mechanical_parts_and_assemblies": {
+          "autocad": 25,
+          "freecad": 25
+        },
+        "native_edit_undo_recovery_and_persistence": {
+          "autocad": 7,
+          "revit": 7,
+          "freecad": 7,
+          "bimcraft": 7
+        },
+        "integrated_end_to_end_operator_tasks": {
+          "autocad": 5,
+          "revit": 5,
+          "freecad": 5,
+          "bimcraft": 5
+        },
+        "structural_design_orchestration": {
+          "autocad": 5,
+          "revit": 5,
+          "freecad": 5,
+          "bimcraft": 5
+        }
+      }
+    },
+    "image_bundle_rules": {
+      "each_record_contains_ordered_reference_images": true,
+      "image_bytes_and_sha256_are_immutable": true,
+      "every_host_in_a_reference_group_uses_identical_image_bundle": true,
+      "every_host_in_a_reference_group_uses_identical_confirmed_requirements_hash": true,
+      "all_reference_group_members_remain_in_one_split": true,
+      "coordinated_mep_requires_eight_same_building_sheets": [
+        "ground_floor_architectural_plan",
+        "upper_floor_architectural_plan",
+        "ground_floor_electrical_plan",
+        "upper_floor_electrical_plan",
+        "ground_floor_hvac_mechanical_services_plan",
+        "upper_floor_hvac_mechanical_services_plan",
+        "ground_floor_plumbing_plan",
+        "upper_floor_plumbing_plan"
+      ],
+      "mechanical_component_assembly_requires_dimensioned_orthographic_reference": true,
+      "required_architecture_sheets": [
+        "ground_floor_architectural_plan",
+        "upper_floor_architectural_plan"
+      ],
+      "required_structural_sheet_types": [
+        "structural_foundation_plan",
+        "structural_column_layout",
+        "structural_beam_framing_plan",
+        "structural_slab_layout",
+        "structural_sections_and_details"
+      ],
+      "structural_upper_floor_rule": "For storey_count above one, include upper-storey architectural/structural evidence where available. A bungalow must not infer an intermediate suspended slab from a ceiling; roof slab and roof framing are distinct."
+    },
+    "capability_catalogue_rules": {
+      "exact_host_application_and_version_required": true,
+      "each_host_catalogue_is_hash_pinned": true,
+      "each_tool_has_complete_json_schema_and_sha256": true,
+      "required_tool_metadata": [
+        "purpose",
+        "units",
+        "preconditions",
+        "side_effects",
+        "limitations",
+        "verification_method"
+      ],
+      "accepted_catalogue_sources": [
+        "versioned_adapter_contract",
+        "live_host_runtime_capture"
+      ],
+      "host_tool_ids_must_not_be_shared_or_relabelled_across_hosts": true
+    },
+    "record_content_rules": {
+      "human_review_and_timestamp_required": true,
+      "observed_geometry_and_dimension_text_with_locations_required": true,
+      "units_confidence_and_unknowns_required": true,
+      "applicable_phase3_principles_required": true,
+      "ordered_host_specific_actions_and_schema_valid_arguments_required": true,
+      "proposed_verification_plan_required": true,
+      "execution_receipt_native_object_id_and_success_claim_prohibited": true,
+      "external_calculation_request_required_for_structural_family": true,
+      "structural_family_has_no_native_actions": true,
+      "provider_consent_must_remain_not_granted": true,
+      "numerical_design_values_must_not_be_generated": true
+    },
+    "rationale": "At effective batch size 2, the fixed 6,000 optimizer updates expose 12,000 examples. A 2,400-record reviewed training set gives approximately five passes, while 298-record validation and test sets remain held out. The group quotas give 700 independent training task groups and 87 validation/test groups per split. These are planning task records/groups, not native application sessions; the old 3,500/350/350 executed-session quota is not reused. The fixed 2,000-step architecture window is reallocated as 1,400 architecture plus 600 structural orchestration steps. Structural groups are reallocated from architecture, keeping 6,000 optimizer steps and 2,400/298/298 planning records unchanged."
+  },
+  "structural_planning_within_existing_budget": {
+    "status": "ADDED_WITHIN_FIXED_6000_STEP_TARGET",
+    "architecture_steps_before": 2000,
+    "architecture_steps_after": 1400,
+    "structural_orchestration_steps": 600,
+    "total_steps_unchanged": 6000,
+    "training_boundary": "NextAI learns recognition, evidence gathering, code selection, input completeness and external request preparation. It is not a numerical structural solver or design approver."
   }
 }

@@ -1,0 +1,46 @@
+name: NextAI Phase 3 Samuel Macalister house MEP source audit
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - ".github/workflows/nextai-phase3-samuel-macalister-source-audit.yml"
+      - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+      - "tests/nextai/test_phase3_ifc_source_audit.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  samuel-macalister-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile and test pinned IFC source parser
+        run: |
+          python -m py_compile training/nextai/operator_phase3/audit_ifc_source_models.py
+          python -m unittest discover -s tests/nextai -p "test_phase3_ifc_source_audit.py" -v
+      - name: Download and inspect original house architecture and MEP models
+        run: |
+          python training/nextai/operator_phase3/audit_ifc_source_models.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-samuel-macalister-sample-house-architecture-mep \
+            --output samuel-macalister-source-audit/source-audit.json
+      - name: Upload pinned source audit (no raw IFC files)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-samuel-macalister-source-audit
+          path: samuel-macalister-source-audit/source-audit.json
+          if-no-files-found: error
+          retention-days: 30

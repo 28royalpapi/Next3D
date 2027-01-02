@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Materialize public CC0 Innerscene source files without promoting unverified data to training evidence."""
+"""Materialize public engineering drawing sources with verified file and licence provenance."""
 
 from __future__ import annotations
 
@@ -75,6 +75,16 @@ def classify_file(data: bytes, name: str = "") -> str:
     return "unknown"
 
 
+def license_claim_for(candidate: dict, sheet: dict) -> str | None:
+    """Resolve the per-sheet licence first, then the candidate-level licence."""
+    return (
+        sheet.get("license")
+        or sheet.get("licence")
+        or candidate.get("license")
+        or candidate.get("licence")
+    )
+
+
 def download(url: str) -> tuple[bytes | None, dict]:
     request = urllib.request.Request(
         url,
@@ -131,13 +141,13 @@ def main() -> int:
         "schema_version": "nextai.phase3.reference-source-materialization.v1",
         "candidate_id": candidate["id"],
         "source": candidate.get("source"),
-        "license_claim": candidate.get("license"),
+        "license_claim": license_claim_for(candidate, {}),
         "declared_sheet_count": candidate.get("declared_sheet_count"),
         "located_sheet_count": len(candidate.get("sheets", [])),
         "materialization_complete": False,
         "positive_training_eligible": False,
         "source_page_access_and_download_results": [],
-        "caveat": "Downloaded source files are not native host action traces, not proof of same-building MEP completeness, and not construction-certified drawings.",
+        "caveat": "Downloaded source files are unverified reference candidates, not native host action traces, not proof of same-building MEP completeness, and not construction-certified drawings. Licence compatibility and human review remain separate admission gates.",
     }
 
     for index, sheet in enumerate(candidate.get("sheets", []), start=1):
@@ -156,7 +166,7 @@ def main() -> int:
             "source_page_url": page_url,
             "download_url": download_url,
             "download_url_origin": "explicit_registry" if sheet.get("download_url") else "derived_from_observed_innerscene_api_pattern_unverified_until_http_success",
-            "license_claim": sheet.get("license") or candidate.get("license"),
+            "license_claim": license_claim_for(candidate, sheet),
             "response": response,
             "files": [],
             "status": "FAILED",

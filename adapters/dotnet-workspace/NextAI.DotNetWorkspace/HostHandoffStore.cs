@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.Encodings.Web;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
@@ -435,6 +436,81 @@ public static class HostHandoffStore
         }
         return receipts.OrderByDescending(item => item.Timestamp)
             .Take(maxCount).Select(item => item.Value).ToArray();
+    }
+
+    /// <summary>
+    /// Canonical JSON shared by the native floor-plan edit permit producer and AutoCAD verifier.
+    /// Object properties are ordinal-sorted; non-integer numbers use invariant round-trip form.
+    /// </summary>
+    public static string CanonicalJson(JsonElement value)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream,
+            new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        {
+            WriteCanonicalPlanJson(writer, value);
+        }
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    public static string CanonicalJsonSha256(JsonElement value)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(CanonicalJson(value));
+        using SHA256 sha = SHA256.Create();
+        return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", string.Empty).ToLowerInvariant();
+    }
+
+    private static void WriteCanonicalPlanJson(Utf8JsonWriter writer, JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                foreach (JsonProperty property in value.EnumerateObject().OrderBy(item => item.Name, StringComparer.Ordinal))
+                {
+                    writer.WritePropertyName(property.Name);
+                    WriteCanonicalPlanJson(writer, property.Value);
+                }
+                writer.WriteEndObject();
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (JsonElement item in value.EnumerateArray())
+                    WriteCanonicalPlanJson(writer, item);
+                writer.WriteEndArray();
+                break;
+            case JsonValueKind.String:
+                writer.WriteStringValue(value.GetString());
+                break;
+            case JsonValueKind.Number:
+                string rawNumber = value.GetRawText();
+                if (rawNumber.IndexOfAny(new[] { '.', 'e', 'E' }) >= 0)
+                {
+                    double numericValue = value.GetDouble();
+                    if (double.IsNaN(numericValue) || double.IsInfinity(numericValue))
+                        throw new InvalidDataException("Canonical JSON does not permit non-finite numbers.");
+                    string canonicalNumber = numericValue.ToString("R", CultureInfo.InvariantCulture).ToLowerInvariant();
+                    if (canonicalNumber.IndexOfAny(new[] { '.', 'e' }) < 0)
+                        canonicalNumber += ".0";
+                    writer.WriteRawValue(canonicalNumber, skipInputValidation: false);
+                }
+                else
+                {
+                    writer.WriteRawValue(rawNumber, skipInputValidation: false);
+                }
+                break;
+            case JsonValueKind.True:
+                writer.WriteBooleanValue(true);
+                break;
+            case JsonValueKind.False:
+                writer.WriteBooleanValue(false);
+                break;
+            case JsonValueKind.Null:
+                writer.WriteNullValue();
+                break;
+            default:
+                throw new InvalidDataException("Unsupported JSON token in canonical floor-plan data.");
+        }
     }
 
     public static string ComputeSchemaHash(JsonElement schema)

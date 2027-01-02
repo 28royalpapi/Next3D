@@ -1,11 +1,11 @@
 ---
 name: residential-floor-plan
-description: Interview and model residential floor plans, room programmes, circulation, wall layouts, openings, dimensions and room schedules.
+description: Resolve residential room programmes and construct coordinated semantic floor plans, wall assemblies, hosted openings, stairs, floors, elevations and 3D geometry inside the Next3D workspace.
 tags: [architecture, residential, house, bedroom, floorplan, bungalow, duplex, room-schedule, walls, doors, windows]
 aliases: [three bedroom, 3 bedroom, four bedroom, house plan, bungalow, duplex, maisonette, residential floor plan]
 ---
 
-# Residential floor-plan design
+# Residential architectural design inside Next3D
 
 ## Understand the brief before drawing
 
@@ -25,13 +25,15 @@ If plot dimensions are missing, offer an unscaled relationship concept only. Roo
 
 ## Convert the brief into a room programme
 
-Record each room as a distinct item with:
-- room mark and name;
-- floor/level;
-- required count;
-- intended use and privacy/access relationships;
-- user-confirmed dimensions or proposed dimensions clearly marked;
-- adjacency constraints and openings needed.
+Record each room as a distinct semantic space with:
+- stable room mark/ID, name and exact floor/level;
+- explicit room profile (master bedroom, standard bedroom, ensuite, shared/external bathroom, guest WC, kitchen, dining, living, study, laundry, store, etc.);
+- requested room count and occupant/use requirements;
+- user/project target square metres and dimensions with provenance (user-confirmed, measured, derived, proposed, assumed or unknown);
+- the profile's suggested area range, preferred proportions and furniture/fixtures as non-statutory guidance;
+- clear dimensions and practical furniture/fixture access clearances;
+- public/private/service zoning, privacy and adjacency/separation requirements;
+- opening/daylight/ventilation/service requirements and any wet-area relationships.
 
 Check the room-count arithmetic. For example, a three-bedroom brief must still distinguish the number of master rooms, ensuite bathrooms, shared bathrooms and guest WC. Do not infer those counts from the phrase "three-bedroom".
 
@@ -43,29 +45,40 @@ Check the room-count arithmetic. For example, a three-bedroom brief must still d
 4. Check that the plan fits the envelope and has a coherent circulation route. Identify privacy conflicts, dead ends and overlapping spaces.
 5. Obtain approval of the room adjacency/layout plan before committing to detailed geometry.
 
-## NextCAD native build strategy
+## Next3D internal construction strategy
 
-Use the live tool catalogue first. Current typed tools may support:
-- Draft outlines/closed wires for the footprint and room-zone concept;
-- Draft text for room names and marks;
-- Draft dimensions for measured layout dimensions;
-- Arch walls for wall paths, height and thickness;
-- Arch structural elements for supported structural placeholders.
+Next3D itself creates the architectural model. Do not use a connected application's toolbar or registered tool commands to author the project.
 
-A 2D wire labelled "Bedroom 1" is a zoning outline, not a native room/space object. A wall solid does not by itself create a hosted door or window. Use those element types only when the installed native tools actually expose them. If a needed operation has no safe typed tool, report the coverage gap rather than fabricate a tool call.
+Construct a canonical semantic model in ordered stages:
+1. Site boundary, buildable envelope, orientation and coordinate/grid systems.
+2. Building footprints, wings, storeys, floor plates and level elevations.
+3. User-resolved room programme with profile IDs, area targets and functional requirements.
+4. Candidate spaces from the deterministic Next3D spatial solver.
+5. Exterior wall assemblies, internal partitions and real wall junctions derived from space boundaries.
+6. Hosted doors/windows with exact wall identity, opening cut, swing/handing, clear width and schedule.
+7. Floors/slabs, stair flights/landings, connected level transitions and aligned voids.
+8. Roof forms, facade elements, balconies/verandahs, furniture/fixtures and service-space reservations.
+9. Dimensions, labels, schedules, plans, roof plan, four elevations, sections and 3D views from the same project revision.
 
-Build exterior envelope, internal partitions, openings, stairs and upper floors in separate visible stages. Reinspect dimensions and room boundaries after each stage. Keep walls, floors, doors/windows and rooms separate when the native model supports those relationships.
+A room is a semantic space, not a label inside an empty box. A wall is a real geometry/assembly with thickness, height, layers, junctions and finishes. A door/window is a typed hosted opening which cuts the wall. A stair is a 3D flight/landing/level connection coordinated with the void, not a symbol. Never claim these objects exist until the Next3D project model and internal view/read-back actually contain them.
+
+The profile library supplies draft, non-statutory design guidance. User/project areas override it. If room dimensions, furniture fit, adjacency or access conflict, return an explicit issue and request a decision; do not silently shrink rooms or replace them with a generic layout.
 
 ## Schedules and drawings
 
 Create an appropriate room schedule and a wall/opening schedule when supported. Room schedule fields: mark, room name, level, modelled width, modelled length, calculated area, use/occupancy note, value status (confirmed/proposed/measured) and object ID. Wall schedule fields: wall mark, level, type, modelled height, modelled thickness, measured path length, material (only if actually assigned) and object ID.
 
-Create overall dimensions, important room dimensions, labels, sections/elevations and drawing sheets where native tooling supports them. Report which values were measured from the actual model and which remain proposed.
+Create overall dimensions, important room dimensions, labels, sections/elevations and drawing sheets from the canonical Next3D workspace model. Report which values were measured from the actual model and which remain proposed.
 
 ## Checks and boundaries
 
 - Verify room counts against the agreed brief.
 - Verify room zones fit within the building envelope and do not unintentionally overlap.
-- Check circulation/access relationships, openings, level associations and wall/room boundaries where the native model exposes them.
-- Save and reopen; confirm the model and schedule remain linked to the correct elements.
+- Check circulation/access relationships, openings, level associations and wall/room boundaries from the Next3D workspace model.
+- Save and read back the exact Next3D workspace revision; confirm the model and schedule remain linked to stable object IDs.
 - Do not claim planning approval, accessibility compliance, fire compliance, structural adequacy or buildability without the relevant site data, jurisdiction, standards and independent checks.
+
+
+## Export boundary
+
+Only after the Next3D project has been reviewed should an export be prepared. Export is a separate operation from construction and must be tied to a pinned workspace revision. Do not call external CAD/BIM tools to create the project. Report each export format's supported objects, transformed/degraded properties and unsupported features; do not claim universal or lossless compatibility without round-trip evidence.

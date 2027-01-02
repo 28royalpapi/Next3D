@@ -1,8 +1,236 @@
 """Dockable standalone FreeCAD workspace with a user-approved native handoff queue."""
 from __future__ import annotations
 
+import hashlib
+import json
+import os
 from pathlib import Path
 import sys
+
+
+def _publish_freecad_geometry_snapshot(App, document, application_version, session_id):
+    """Atomically publish exact FreeCAD object names and their current native shape edges."""
+    import math
+    from datetime import datetime, timezone
+
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    root = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
+    target = root / "NextAI" / "handoff" / "geometry" / "freecad.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if document is None:
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return
+
+    records = []
+    overall_min = [float("inf"), float("inf"), float("inf")]
+    overall_max = [float("-inf"), float("-inf"), float("-inf")]
+    captured = 0
+    for obj in document.Objects:
+        if captured >= 250000:
+            break
+        try:
+            shape = getattr(obj, "Shape", None)
+            if shape is None or shape.isNull():
+                continue
+            box = shape.BoundBox
+            box_min = [float(box.XMin), float(box.YMin), float(box.ZMin)]
+            box_max = [float(box.XMax), float(box.YMax), float(box.ZMax)]
+            if not all(math.isfinite(v) for v in box_min + box_max):
+                continue
+            for axis in range(3):
+                overall_min[axis] = min(overall_min[axis], box_min[axis])
+                overall_max[axis] = max(overall_max[axis], box_max[axis])
+
+            # Prefer a bounded face tessellation for solids so the shared
+            # NextAI viewport can show actual 3D form instead of only a box.
+            # The native document remains authoritative; this is read-only display data.
+            try:
+                if list(getattr(shape, "Solids", [])):
+                    mesh_vertices, mesh_facets = shape.tessellate(1.0)
+                    if 3 <= len(mesh_vertices) <= 50000 and 1 <= len(mesh_facets) <= 100000:
+                        vertices = [
+                            [float(point.x), float(point.y), float(point.z)]
+                            for point in mesh_vertices
+                        ]
+                        triangles = [
+                            [int(face[0]), int(face[1]), int(face[2])]
+                            for face in mesh_facets
+                            if len(face) == 3
+                        ]
+                        if len(triangles) == len(mesh_facets) and all(
+                            0 <= index < len(vertices)
+                            for triangle in triangles for index in triangle
+                        ) and all(
+                            math.isfinite(value)
+                            for vertex in vertices for value in vertex
+                        ):
+                            label = str(getattr(obj, "Label", obj.Name))
+                            native_type = str(getattr(obj, "TypeId", type(obj).__name__))
+                            level_id = ""
+                            try:
+                                if "NextAILevelId" in getattr(obj, "PropertiesList", []):
+                                    level_id = str(getattr(obj, "NextAILevelId", ""))
+                            except Exception:
+                                pass
+                            visible = bool(getattr(getattr(obj, "ViewObject", None), "Visibility", True))
+                            records.append({
+                                "native_object_id": str(obj.Name),
+                                "native_type": native_type,
+                                "label": label,
+                                "category": native_type,
+                                "layer_or_level": level_id,
+                                "visible": visible,
+                                "bounds": {"min": box_min, "max": box_max},
+                                "geometry": {
+                                    "type": "mesh",
+                                    "vertices": vertices,
+                                    "triangles": triangles,
+                                },
+                            })
+                            captured += 1
+                            continue
+            except Exception:
+                # Keep the existing edge/bounds fallback for unsupported tessellators.
+                pass
+
+            fragments = []
+            for edge in list(shape.Edges)[:2000]:
+                try:
+                    raw_points = edge.discretize(Number=16)
+                except Exception:
+                    raw_points = [vertex.Point for vertex in edge.Vertexes]
+                points = [
+                    [float(point.x), float(point.y), float(point.z)]
+                    for point in raw_points
+                    if all(math.isfinite(float(value)) for value in (point.x, point.y, point.z))
+                ]
+                if len(points) >= 2:
+                    fragments.append(points)
+            label = str(getattr(obj, "Label", obj.Name))
+            native_type = str(getattr(obj, "TypeId", type(obj).__name__))
+            level_id = ""
+            try:
+                if "NextAILevelId" in getattr(obj, "PropertiesList", []):
+                    level_id = str(getattr(obj, "NextAILevelId", ""))
+            except Exception:
+                pass
+            visible = bool(getattr(getattr(obj, "ViewObject", None), "Visibility", True))
+            if fragments:
+                for fragment_index, points in enumerate(fragments):
+                    records.append({
+                        "native_object_id": str(obj.Name),
+                        "native_type": native_type,
+                        "label": label,
+                        "category": native_type,
+                        "layer_or_level": level_id,
+                        "visible": visible,
+                        "bounds": {"min": box_min, "max": box_max},
+                        "geometry": {"type": "polyline", "closed": False, "points": points},
+                        "fragment_index": fragment_index,
+                    })
+            else:
+                records.append({
+                    "native_object_id": str(obj.Name),
+                    "native_type": native_type,
+                    "label": label,
+                    "category": native_type,
+                    "layer_or_level": level_id,
+                    "visible": visible,
+                    "bounds": {"min": box_min, "max": box_max},
+                    "geometry": {"type": "bounds", "min": box_min, "max": box_max},
+                })
+            captured += 1
+        except Exception:
+            # A failed proxy/custom shape is omitted; no synthetic geometry is substituted.
+            continue
+
+    bounds = None
+    if captured and all(math.isfinite(v) for v in overall_min + overall_max):
+        bounds = {"min": overall_min, "max": overall_max}
+    payload = {
+        "schema_version": "nextai.native-geometry-snapshot.v1",
+        "host_id": "freecad",
+        "host_version": str(application_version),
+        "session_id": str(session_id),
+        "document_id": str(document.Name),
+        "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+        "coordinate_space": "document_world",
+        "source_units": "mm",
+        "millimeters_per_unit": 1.0,
+        "objects": records,
+        "bounds": bounds,
+    }
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    temporary.replace(target)
+
+
+def _publish_freecad_view_snapshot(App, Gui, document, application_version, session_id):
+    """Save a read-only image of the actual FreeCAD viewport for visual model feedback."""
+    import uuid
+    from datetime import datetime, timezone
+
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    root = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
+    folder = root / "NextAI" / "handoff" / "viewport"
+    image_path = folder / "freecad.png"
+    metadata_path = folder / "freecad.json"
+    folder.mkdir(parents=True, exist_ok=True)
+    if document is None or App.ActiveDocument is None or Gui.ActiveDocument is None:
+        for target in (image_path, metadata_path):
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                pass
+        return None
+
+    active_document_id = str(document.Name)
+    if str(App.ActiveDocument.Name) != active_document_id:
+        raise RuntimeError("FreeCAD active document changed during viewport capture.")
+    view = Gui.ActiveDocument.ActiveView
+    temporary_image = folder / ("freecad." + uuid.uuid4().hex + ".tmp.png")
+    temporary_metadata = folder / ("freecad." + uuid.uuid4().hex + ".tmp.json")
+    try:
+        # Capture the existing view only. Do not change camera, selection, workbench or document state.
+        view.saveImage(str(temporary_image), 1280, 960, "Current")
+        if not temporary_image.is_file():
+            raise RuntimeError("FreeCAD did not create the viewport image.")
+        size_bytes = temporary_image.stat().st_size
+        if size_bytes < 64 or size_bytes > 8 * 1024 * 1024:
+            raise RuntimeError("FreeCAD viewport image size is outside the 64-byte to 8 MB safety limit.")
+        digest = hashlib.sha256(temporary_image.read_bytes()).hexdigest()
+        os.replace(str(temporary_image), str(image_path))
+        record = {
+            "schema_version": "nextai.native-view-snapshot.v1",
+            "host_id": "freecad",
+            "application_version": str(application_version),
+            "session_id": str(session_id),
+            "document_id": active_document_id,
+            "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+            "image_file": "freecad.png",
+            "mime_type": "image/png",
+            "width_px": 1280,
+            "height_px": 960,
+            "size_bytes": size_bytes,
+            "sha256": digest,
+            "camera_changed_by_capture": False,
+            "document_modified_by_capture": False,
+        }
+        temporary_metadata.write_text(
+            json.dumps(record, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        os.replace(str(temporary_metadata), str(metadata_path))
+        return record
+    finally:
+        for temporary in (temporary_image, temporary_metadata):
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
@@ -68,7 +296,7 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
             "toolbar_action_count": 0,
         }
 
-    state = {"busy": False, "native_ui_catalog": native_ui_catalog}
+    state = {"busy": False, "native_ui_catalog": native_ui_catalog, "last_view_capture": 0.0}
 
     def progress(step, total, tool_name):
         App.Console.PrintMessage(
@@ -87,8 +315,25 @@ def _install_handoff_poller(dock, workspace, QtCore, QtWidgets):
                 document_id=document_id,
                 session_id=NATIVE_ACTION_SESSION_ID,
             )
+            try:
+                _publish_freecad_geometry_snapshot(App, active_document, version, NATIVE_ACTION_SESSION_ID)
+            except Exception as snapshot_error:
+                App.Console.PrintWarning("NextAI geometry snapshot unavailable: %s\\n" % snapshot_error)
             if state["busy"]:
                 return
+
+            # Save a view-only PNG on a slower cadence than the 1.8-second heartbeat.
+            # This is a visual feedback channel, not a document mutation or a render-only model.
+            try:
+                import time
+                now = time.monotonic()
+                if now - state["last_view_capture"] >= 5.0:
+                    state["last_view_capture"] = now
+                    _publish_freecad_view_snapshot(
+                        App, Gui, active_document, version, NATIVE_ACTION_SESSION_ID
+                    )
+            except Exception as view_error:
+                App.Console.PrintWarning("NextAI FreeCAD viewport image unavailable: %s\\n" % view_error)
 
             native_claimed = claim_next_native_action(
                 "freecad", version, document_id, NATIVE_ACTION_SESSION_ID

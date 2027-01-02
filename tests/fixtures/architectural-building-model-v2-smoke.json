@@ -1,0 +1,538 @@
+{
+  "schema_version": "nextai.architectural-building-model.v2",
+  "units": "mm",
+  "geometry_tolerance_mm": 2,
+  "project": {
+    "id": "runtime-smoke-project",
+    "name": "Runtime smoke building",
+    "design_stage": "schematic",
+    "jurisdiction_status": "unknown",
+    "jurisdiction": null,
+    "authority": null,
+    "code_basis_id": null
+  },
+  "site": {
+    "id": "runtime-smoke-site",
+    "coordinate_frame_id": "site-frame",
+    "boundary": {
+      "kind": "polygon",
+      "components": [
+        {
+          "outer_ring": {
+            "kind": "linear",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                20000,
+                0
+              ],
+              [
+                20000,
+                20000
+              ],
+              [
+                0,
+                20000
+              ]
+            ]
+          },
+          "holes": []
+        }
+      ]
+    }
+  },
+  "coordinate_frames": [
+    {
+      "id": "site-frame",
+      "kind": "site",
+      "origin_mm": [
+        0,
+        0,
+        0
+      ],
+      "x_axis": [
+        1,
+        0,
+        0
+      ],
+      "y_axis": [
+        0,
+        1,
+        0
+      ],
+      "z_axis": [
+        0,
+        0,
+        1
+      ],
+      "units": "mm"
+    },
+    {
+      "id": "building-frame",
+      "kind": "building",
+      "origin_mm": [
+        0,
+        0,
+        0
+      ],
+      "x_axis": [
+        1,
+        0,
+        0
+      ],
+      "y_axis": [
+        0,
+        1,
+        0
+      ],
+      "z_axis": [
+        0,
+        0,
+        1
+      ],
+      "parent_frame_id": "site-frame",
+      "transform_to_parent": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "units": "mm"
+    },
+    {
+      "id": "ground-frame",
+      "kind": "level",
+      "origin_mm": [
+        0,
+        0,
+        0
+      ],
+      "x_axis": [
+        1,
+        0,
+        0
+      ],
+      "y_axis": [
+        0,
+        1,
+        0
+      ],
+      "z_axis": [
+        0,
+        0,
+        1
+      ],
+      "parent_frame_id": "building-frame",
+      "transform_to_parent": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "units": "mm"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "runtime-smoke-building",
+      "name": "Runtime smoke building",
+      "site_id": "runtime-smoke-site",
+      "coordinate_frame_id": "building-frame",
+      "footprint": {
+        "kind": "polygon",
+        "components": [
+          {
+            "outer_ring": {
+              "kind": "linear",
+              "points": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  10000,
+                  0
+                ],
+                [
+                  10000,
+                  8000
+                ],
+                [
+                  0,
+                  8000
+                ]
+              ]
+            },
+            "holes": []
+          }
+        ]
+      },
+      "grids": [
+        {
+          "id": "main-grid",
+          "kind": "orthogonal",
+          "coordinate_frame_id": "ground-frame",
+          "origin_mm": [
+            0,
+            0
+          ],
+          "x_axis_vector": [
+            1,
+            0
+          ],
+          "y_axis_vector": [
+            0,
+            1
+          ],
+          "axes": [
+            {
+              "id": "A",
+              "axis_kind": "x",
+              "coordinate": 4000
+            },
+            {
+              "id": "1",
+              "axis_kind": "y",
+              "coordinate": 5000
+            }
+          ]
+        }
+      ],
+      "levels": [
+        {
+          "id": "ground",
+          "name": "Ground Floor",
+          "elevation_mm": 0,
+          "coordinate_frame_id": "ground-frame",
+          "floor_plate": {
+            "kind": "polygon",
+            "components": [
+              {
+                "outer_ring": {
+                  "kind": "linear",
+                  "points": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      10000,
+                      0
+                    ],
+                    [
+                      10000,
+                      8000
+                    ],
+                    [
+                      0,
+                      8000
+                    ]
+                  ]
+                },
+                "holes": []
+              }
+            ]
+          },
+          "spaces": [
+            {
+              "id": "space-living",
+              "name": "Living Room",
+              "space_type": "living_room",
+              "geometry": {
+                "kind": "polygon",
+                "components": [
+                  {
+                    "outer_ring": {
+                      "kind": "linear",
+                      "points": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          10000,
+                          0
+                        ],
+                        [
+                          10000,
+                          8000
+                        ],
+                        [
+                          0,
+                          8000
+                        ]
+                      ]
+                    },
+                    "holes": []
+                  }
+                ]
+              },
+              "target_area_m2": 80,
+              "minimum_area_m2": 70,
+              "maximum_area_m2": 90,
+              "adjacent_to": [],
+              "separated_from": [],
+              "boundary_wall_ids": [
+                "wall-south"
+              ],
+              "dimension_status": "confirmed",
+              "occupancy": 4,
+              "furniture_and_fixtures": [
+                {
+                  "id": "sofa-main",
+                  "component_profile_id": "sofa_three_seater",
+                  "component_type": "furniture",
+                  "dimension_status": "confirmed",
+                  "approval_status": "reviewed",
+                  "status": "present",
+                  "geometry": {
+                    "kind": "polygon",
+                    "components": [
+                      {
+                        "outer_ring": {
+                          "kind": "linear",
+                          "points": [
+                            [
+                              1000,
+                              1000
+                            ],
+                            [
+                              3400,
+                              1000
+                            ],
+                            [
+                              3400,
+                              1900
+                            ],
+                            [
+                              1000,
+                              1900
+                            ]
+                          ]
+                        },
+                        "holes": []
+                      }
+                    ]
+                  },
+                  "parameters": {
+                    "height_mm": 850,
+                    "height_status": "proposed"
+                  }
+                },
+                {
+                  "id": "coffee-table-main",
+                  "component_profile_id": "coffee_table",
+                  "component_type": "furniture",
+                  "dimension_status": "confirmed",
+                  "approval_status": "reviewed",
+                  "status": "present",
+                  "geometry": {
+                    "kind": "polygon",
+                    "components": [
+                      {
+                        "outer_ring": {
+                          "kind": "linear",
+                          "points": [
+                            [
+                              3850,
+                              1150
+                            ],
+                            [
+                              5050,
+                              1150
+                            ],
+                            [
+                              5050,
+                              1750
+                            ],
+                            [
+                              3850,
+                              1750
+                            ]
+                          ]
+                        },
+                        "holes": []
+                      }
+                    ]
+                  },
+                  "parameters": {
+                    "height_mm": 450,
+                    "height_status": "proposed"
+                  }
+                }
+              ]
+            }
+          ],
+          "walls": [
+            {
+              "id": "wall-south",
+              "wall_type": "external",
+              "geometry": {
+                "segments": [
+                  {
+                    "kind": "line",
+                    "start_mm": [
+                      0,
+                      0
+                    ],
+                    "end_mm": [
+                      10000,
+                      0
+                    ]
+                  }
+                ],
+                "closed": false
+              },
+              "thickness_mm": 380,
+              "height_mm": 3000,
+              "host_space_ids": [
+                "space-living"
+              ],
+              "material_assembly_id": null,
+              "component_profile_id": "external_masonry_cavity_wall",
+              "layer_stack": [
+                {
+                  "layer": "internal plaster finish",
+                  "nominal_thickness_mm": 15,
+                  "role": "internal_finish"
+                },
+                {
+                  "layer": "masonry inner leaf",
+                  "nominal_thickness_mm": 150,
+                  "role": "inner_leaf"
+                },
+                {
+                  "layer": "cavity and insulation zone",
+                  "nominal_thickness_mm": 100,
+                  "role": "cavity_thermal_zone"
+                },
+                {
+                  "layer": "masonry outer leaf",
+                  "nominal_thickness_mm": 100,
+                  "role": "outer_leaf"
+                },
+                {
+                  "layer": "external render finish",
+                  "nominal_thickness_mm": 15,
+                  "role": "external_finish"
+                }
+              ]
+            }
+          ],
+          "openings": [
+            {
+              "id": "entry-door",
+              "kind": "door",
+              "host_wall_id": "wall-south",
+              "station_mm": 1000,
+              "width_mm": 1000,
+              "height_mm": 2100,
+              "sill_height_mm": 0,
+              "head_height_mm": 2100,
+              "leaf_count": 1,
+              "swing": "inward",
+              "handing": "left",
+              "fire_rating": null,
+              "glazing_specification_id": null,
+              "dimension_status": "confirmed",
+              "component_profile_id": "main_entrance_single_door",
+              "clear_opening_width_mm": 900,
+              "opening_state": "normally_closed",
+              "swing_space_id": "space-living",
+              "swing_geometry_status": "proposed",
+              "swing_clearance_geometry": {
+                "kind": "polygon",
+                "components": [
+                  {
+                    "outer_ring": {
+                      "kind": "linear",
+                      "points": [
+                        [
+                          1000,
+                          0
+                        ],
+                        [
+                          2000,
+                          0
+                        ],
+                        [
+                          1985,
+                          174
+                        ],
+                        [
+                          1939,
+                          342
+                        ],
+                        [
+                          1870,
+                          500
+                        ],
+                        [
+                          1732,
+                          707
+                        ],
+                        [
+                          1500,
+                          866
+                        ],
+                        [
+                          1342,
+                          940
+                        ],
+                        [
+                          1174,
+                          985
+                        ],
+                        [
+                          1000,
+                          1000
+                        ],
+                        [
+                          1000,
+                          0
+                        ]
+                      ]
+                    },
+                    "holes": []
+                  }
+                ]
+              }
+            }
+          ],
+          "voids": [],
+          "vertical_routes": []
+        }
+      ]
+    }
+  ],
+  "uncertainty_register": [],
+  "planning_disposition": "actions_proposed",
+  "mutation_permitted": false
+}

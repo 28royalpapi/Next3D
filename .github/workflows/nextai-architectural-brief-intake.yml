@@ -1,0 +1,217 @@
+name: NextAI architectural brief questioning and readiness gate
+
+on:
+  push:
+    branches: [nextai-phase3-action-planning-20261228]
+    paths:
+      - "apps/NextAI.McpServer/ArchitecturalBriefIntakeService.cs"
+      - "apps/NextAI.McpServer/ArchitecturalDesignBriefSchema.cs"
+      - "apps/NextAI.McpServer/NextAI.McpServer.csproj"
+      - "schemas/nextai-architectural-design-brief.v1.schema.json"
+      - "tests/nextai/test_architectural_brief_intake_contract.py"
+      - "apps/NextAI.McpServer/Program.cs"
+      - ".github/workflows/nextai-architectural-brief-intake.yml"
+      - "tests/nextai/test_architectural_brief_intake_contract.py"
+  pull_request:
+    paths:
+      - "apps/NextAI.McpServer/ArchitecturalBriefIntakeService.cs"
+      - "apps/NextAI.McpServer/ArchitecturalDesignBriefSchema.cs"
+      - "apps/NextAI.McpServer/NextAI.McpServer.csproj"
+      - "schemas/nextai-architectural-design-brief.v1.schema.json"
+      - "tests/nextai/test_architectural_brief_intake_contract.py"
+      - "apps/NextAI.McpServer/Program.cs"
+      - ".github/workflows/nextai-architectural-brief-intake.yml"
+      - "tests/nextai/test_architectural_brief_intake_contract.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextai-architectural-brief-intake-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  brief-intake-runtime:
+    name: Build MCP and exercise conversational brief gate
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run architectural brief-intake contract tests
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_architectural_brief_intake_contract.py" -v
+          python -m json.tool schemas/nextai-architectural-design-brief.v1.schema.json > $null
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build standalone NextAI MCP server
+        run: dotnet build apps/NextAI.McpServer/NextAI.McpServer.csproj -c Release
+      - name: Exercise incomplete, concept-ready and mixed-use briefs through MCP stdio
+        shell: pwsh
+        run: |
+          $server = "apps/NextAI.McpServer/bin/Release/net10.0-windows/NextAI.McpServer.dll"
+          if (-not (Test-Path $server)) { throw "Built NextAI MCP server was not found: $server" }
+
+          $partialBrief = @{
+            schema_version = "nextai.architectural-design-brief.v1"
+          } | ConvertTo-Json -Depth 20 -Compress
+
+          $conceptReadyBrief = @{
+            schema_version = "nextai.architectural-design-brief.v1"
+            building_use = "residential"
+            project = @{ name = "Brief gate concept test" }
+            site = @{
+              boundary_mm = @(@(0,0),@(25000,0),@(25000,18000),@(0,18000))
+              north_reference = "north points to the top edge of the supplied site survey"
+            }
+            levels = @(
+              @{ id = "ground"; name = "Ground Floor"; elevation_mm = 0; floor_to_floor_height_mm = 3200; circulation_origin_space_id = "foyer" }
+              @{ id = "first"; name = "First Floor"; elevation_mm = 3200; floor_to_floor_height_mm = 3000; circulation_origin_space_id = "upper-arrival" }
+            )
+            rooms = @(
+              @{ id = "foyer"; name = "Entrance Foyer"; profile_id = "foyer"; target_area_m2 = 10; level_id = "ground" }
+              @{ id = "living"; name = "Living Room"; profile_id = "living_room"; target_area_m2 = 32; level_id = "ground" }
+              @{ id = "kitchen"; name = "Kitchen"; profile_id = "kitchen"; target_area_m2 = 18; level_id = "ground" }
+              @{ id = "upper-arrival"; name = "Upper stair arrival lobby"; profile_id = "stairwell"; target_area_m2 = 10; level_id = "first" }
+              @{ id = "master"; name = "Master Bedroom"; profile_id = "master_bedroom"; target_area_m2 = 24; level_id = "first" }
+            )
+            entry = @{ level_id = "ground"; side = "south"; space_id = "foyer"; approach = "Pedestrian and vehicle access from the south boundary" }
+            design_preferences = @{
+              architectural_character = "Contemporary, warm, climate-responsive residential architecture"
+              form_preferences = @("courtyard", "polygonal wings", "curved or freeform geometry where the site supports it")
+            }
+            accessibility_needs = @{ user_requirements = @(); known_constraints = @() }
+            environmental_context = @{ climate_context = "User supplied project climate context pending site-source verification" }
+          } | ConvertTo-Json -Depth 30 -Compress
+
+          $mixedUseBrief = @{
+            schema_version = "nextai.architectural-design-brief.v1"
+            building_use = "mixed_use"
+            site = @{ boundary_mm = @(@(0,0),@(30000,0),@(30000,20000),@(0,20000)) }
+            levels = @(@{ id = "ground"; name = "Ground"; elevation_mm = 0; floor_to_floor_height_mm = 3600 })
+            rooms = @(
+              @{ id = "shop"; name = "Retail unit"; profile_id = "retail_sales_area"; target_area_m2 = 80; level_id = "ground" }
+              @{ id = "home"; name = "Apartment living room"; profile_id = "living_room"; target_area_m2 = 35; level_id = "ground" }
+            )
+            entry = @{ level_id = "ground"; side = "south" }
+          } | ConvertTo-Json -Depth 30 -Compress
+
+          $sportsVenueBrief = @{
+            schema_version = "nextai.architectural-design-brief.v1"
+            building_use = "sports_recreation"
+            site = @{ boundary_mm = @(@(0,0),@(180000,0),@(180000,140000),@(0,140000)); north_reference = "north points to positive Y" }
+            venue = @{
+              venue_type = "football_stadium"
+              sport_ids = @("association_football")
+            }
+          } | ConvertTo-Json -Depth 30 -Compress
+
+          $ovalStadiumBrief = @{
+            schema_version = "nextai.architectural-design-brief.v1"
+            building_use = "sports_recreation"
+            site = @{ boundary_mm = @(@(-110000,-90000),@(110000,-90000),@(110000,90000),@(-110000,90000)); north_reference = "north points to positive Y" }
+            venue = @{
+              venue_type = "football_stadium"
+              sport_ids = @("association_football")
+              target_spectator_capacity = 20000
+              stand_configuration = "continuous_elliptical_bowl"
+              bowl_orientation_degrees = 0
+              field_of_play = @{ length_mm = 100000; width_mm = 65000; centre_mm = @(0,0); orientation_degrees = 0 }
+            }
+          } | ConvertTo-Json -Depth 30 -Compress
+
+          $regionalStyleBrief = @{
+            schema_version = "nextai.architectural-design-brief.v1"
+            building_use = "residential"
+            design_preferences = @{
+              architectural_character = "Swahili coastal architectural tradition"
+              form_preferences = @("courtyard", "veranda")
+            }
+          } | ConvertTo-Json -Depth 30 -Compress
+
+          $messages = @(
+            (@{ jsonrpc = "2.0"; id = 1; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $partialBrief } } } | ConvertTo-Json -Depth 40 -Compress),
+            (@{ jsonrpc = "2.0"; id = 2; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $conceptReadyBrief } } } | ConvertTo-Json -Depth 40 -Compress),
+            (@{ jsonrpc = "2.0"; id = 3; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $mixedUseBrief } } } | ConvertTo-Json -Depth 40 -Compress),
+            (@{ jsonrpc = "2.0"; id = 4; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $sportsVenueBrief } } } | ConvertTo-Json -Depth 40 -Compress),
+            (@{ jsonrpc = "2.0"; id = 5; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $ovalStadiumBrief } } } | ConvertTo-Json -Depth 40 -Compress),
+            (@{ jsonrpc = "2.0"; id = 6; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $regionalStyleBrief } } } | ConvertTo-Json -Depth 40 -Compress),
+            (@{ jsonrpc = "2.0"; id = 7; method = "tools/call"; params = @{ name = "nextai.get_architectural_design_brief_schema"; arguments = @{} } } | ConvertTo-Json -Depth 40 -Compress)
+          )
+
+          $output = $messages | dotnet $server
+          if ($LASTEXITCODE -ne 0) { throw "NextAI MCP brief-intake runtime exited with code $LASTEXITCODE." }
+          $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($responses.Count -ne 7) { throw "Expected four MCP brief-assessment responses; received $($responses.Count)." }
+
+          $partial = ($responses | Where-Object { $_.id -eq 1 }).result.structuredContent
+          if ($partial.status -ne "BRIEF_REQUIRES_USER_INPUT" -or
+              $partial.can_begin_concept_planning -ne $false -or
+              $partial.next_questions.Count -ne 3 -or
+              $partial.question_count -lt 5 -or
+              $partial.geometry_created -ne $false -or
+              $partial.mutation_permitted -ne $false) {
+            throw ("Incomplete brief was not held for focused user questions: " + ($partial | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_PARTIAL_BRIEF_ASKS_FOCUSED_QUESTIONS=PASS"
+
+          $concept = ($responses | Where-Object { $_.id -eq 2 }).result.structuredContent
+          if ($concept.status -ne "READY_FOR_CONCEPT_PLANNING" -or
+              $concept.can_begin_concept_planning -ne $true -or
+              $concept.code_aware_review_status -ne "BLOCKED_PENDING_REGULATORY_BASIS" -or
+              $concept.can_begin_code_aware_review -ne $false -or
+              $concept.resolved_facts.level_count -ne 2 -or
+              $concept.resolved_facts.room_count -ne 5) {
+            throw ("Concept-ready brief was incorrectly blocked or regulatory review was over-authorised: " + ($concept | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_CONCEPT_READINESS_SEPARATE_FROM_CODE_APPROVAL=PASS"
+
+          $mixed = ($responses | Where-Object { $_.id -eq 3 }).result.structuredContent
+          if ($mixed.status -ne "BRIEF_REQUIRES_USER_INPUT" -or
+              $mixed.can_begin_concept_planning -ne $false -or
+              @($mixed.questions | Where-Object { $_.question_id -eq "MIXED_USE_ZONING" -and $_.blocks_concept_planning -eq $true }).Count -ne 1) {
+            throw ("Mixed-use brief without explicit zoning was not blocked: " + ($mixed | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_MIXED_USE_ZONE_ASSIGNMENT_REQUIRED=PASS"
+
+          $sports = ($responses | Where-Object { $_.id -eq 4 }).result.structuredContent
+          if ($sports.status -ne "BRIEF_REQUIRES_USER_INPUT" -or
+              $sports.can_begin_concept_planning -ne $false -or
+              @($sports.questions | Where-Object { $_.question_id -eq "STADIUM_FIELD_AND_SPECTATOR_BRIEF" -and $_.blocks_concept_planning -eq $true }).Count -ne 1 -or
+              $sports.geometry_created -ne $false -or
+              $sports.mutation_permitted -ne $false) {
+            throw ("Stadium brief without pitch geometry, capacity and stand configuration was not held for user input: " + ($sports | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_STADIUM_FIELD_AND_SPECTATOR_BRIEF_REQUIRED=PASS"
+
+          $oval = ($responses | Where-Object { $_.id -eq 5 }).result.structuredContent
+          if ($oval.status -ne "BRIEF_REQUIRES_USER_INPUT" -or
+              $oval.can_begin_concept_planning -ne $false -or
+              @($oval.questions | Where-Object { $_.question_id -eq "STADIUM_OVAL_BOWL_GEOMETRY_AND_SEATING_BRIEF" -and $_.blocks_concept_planning -eq $true }).Count -ne 1 -or
+              $oval.geometry_created -ne $false -or
+              $oval.mutation_permitted -ne $false) {
+            throw ("Continuous oval stadium without ellipse axes, tier/row/aisle inputs and concourse depth was not blocked: " + ($oval | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_STADIUM_OVAL_BOWL_GEOMETRY_AND_SEATING_BRIEF_REQUIRED=PASS"
+
+          $regionalStyle = ($responses | Where-Object { $_.id -eq 6 }).result.structuredContent
+          if (@($regionalStyle.questions | Where-Object { $_.question_id -eq "ARCHITECTURAL_PRECEDENTS_AND_FIDELITY" }).Count -ne 1) {
+            throw ("A named regional style without references/fidelity/cultural context did not trigger the refinement question: " + ($regionalStyle | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_ARCHITECTURAL_PRECEDENT_AND_FIDELITY_QUESTION=PASS"
+
+          $schemaTool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.get_architectural_design_brief_schema" })
+          $briefSchema = ($responses | Where-Object { $_.id -eq 7 }).result.structuredContent
+          if ($schemaTool.Count -ne 1 -or
+              $briefSchema.schema_version -ne "nextai.architectural-design-brief.v1" -or
+              $briefSchema.schema.title -ne "NextAI Architectural Design Brief" -or
+              $null -eq $briefSchema.schema.properties.design_preferences -or
+              $null -eq $briefSchema.schema.properties.venue) {
+            throw ("The canonical typed architectural design brief schema was not available through MCP: " + ($briefSchema | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_ARCHITECTURAL_DESIGN_BRIEF_SCHEMA_MCP_RETRIEVAL=PASS"
+
+          Write-Host "NEXT3D_ARCHITECTURAL_BRIEF_INTAKE_RUNTIME=PASS"

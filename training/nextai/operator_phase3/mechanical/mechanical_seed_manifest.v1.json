@@ -1,7 +1,7 @@
 {
   "schema_version": "nextai.phase3.mechanical-seed-manifest.v1",
   "created_date": "2026-12-24",
-  "status": "TWO_CONTROLLED_MECHANICAL_SEED_DRAWINGS_ADDED_PENDING_VISUAL_REVIEW_AND_NATIVE_ACCEPTANCE",
+  "status": "NATIVE_MECHANICAL_BUILDERS_IMPLEMENTED_SOURCE_LEVEL_ACCEPTANCE_PENDING",
   "purpose": "Add two dimensioned mechanical-part exercises inside the already-defined 1,000-step Phase 3 mechanical stage. These are independently authored controlled benchmark fixtures, not copies of external commercial drawings and not proof of host execution.",
   "phase3_step_budget": {
     "parent_target_additional_optimizer_steps": 6000,
@@ -84,5 +84,58 @@
   "coverage_warning": "Two drawings are an initial smoke-test seed, not the full Phase 3 mechanical corpus. The full-run gate requires 250 train, 25 validation and 25 test mechanical reference groups, each independently replayed in AutoCAD and FreeCAD. The two seeds do not satisfy those totals.",
   "phase2_warning": "Phase 1/Phase 2 mechanical learning records were not inspected or verified as part of this source update. Do not infer complete mechanical coverage from the phase names alone.",
   "source_note": "The DXF files were reopened by the local ezdxf parser as millimetre drawings. This is not a native AutoCAD or FreeCAD execution/acceptance result.",
-  "preview_note": "The small SVG files in the GitHub folder are repository previews. The companion ZIP contains the full-sheet drawing sources and matching editable DXFs."
+  "preview_note": "The small SVG files in the GitHub folder are repository previews. The companion ZIP contains the full-sheet drawing sources and matching editable DXFs.",
+  "native_action_support": {
+    "status": "IMPLEMENTED_SOURCE_LEVEL_NATIVE_BUILDERS_DESKTOP_ACCEPTANCE_PENDING",
+    "updated_date": "2026-12-28",
+    "host_native_tools": {
+      "autocad": {
+        "tool_id": "autocad.create_mechanical_part",
+        "schema_version": "autocad-native-api-1.1.0",
+        "api": "Autodesk.AutoCAD.DatabaseServices.Solid3d",
+        "operations": [
+          "CreateBox",
+          "CreateFrustum",
+          "BooleanOperation.BoolUnite",
+          "BooleanOperation.BoolSubtract"
+        ],
+        "readback": "native Solid3d GeometricExtents in millimetres",
+        "undo": "receipt-bound entity erase through autocad.undo_native_action"
+      },
+      "freecad": {
+        "tool_id": "freecad.create_mechanical_part",
+        "schema_version": "freecad-draft-api-1.1.0",
+        "api": "FreeCAD Part workbench B-rep",
+        "operations": [
+          "Part.makeBox",
+          "Part.makeCylinder",
+          "Shape.fuse",
+          "Shape.cut",
+          "Part::Feature"
+        ],
+        "readback": "document recompute, one valid Solid and bounding-box dimensions",
+        "undo": "receipt-bound object removal through freecad.undo_native_action"
+      }
+    },
+    "argument_contract": "part_spec_json string governed by training/nextai/operator_phase3/nested_native_tool_contracts.v1.json#contracts.controlled_mechanical_part_seed",
+    "source_validation": "GitHub Actions unit/contract tests; this is not an installed-desktop receipt.",
+    "desktop_acceptance": {
+      "autocad": "NOT_RUN",
+      "freecad": "NOT_RUN",
+      "required_sequence": [
+        "create native solid",
+        "inspect exact native object ID",
+        "independent bounding-box/feature verification",
+        "edit or controlled parameter change on same object",
+        "actual receipt-bound native undo",
+        "verify restored geometry",
+        "save",
+        "close",
+        "reopen",
+        "verify same native object identity/geometry and file hash"
+      ]
+    },
+    "positive_training_eligible": false,
+    "reason": "Source-level builders and schema tests do not replace the user's visual approval of the two controlled drawing previews or independent native desktop reconstruction/undo/persistence evidence."
+  }
 }

@@ -174,7 +174,7 @@ class ArchitecturalContractTests(unittest.TestCase):
         self.assertEqual(partition[0]["start_mm"], [4000.0, 0.0])
         self.assertEqual(partition[0]["end_mm"], [4000.0, 6000.0])
 
-    def test_partial_shared_wall_is_merged_instead_of_duplicated(self):
+    def test_partial_shared_wall_contains_only_the_real_shared_boundary(self):
         spec = plan([
             room("large", "Large Room", 0, 0, 4000, 4000),
             room("small", "Small Room", 4000, 1000, 2000, 2000),
@@ -187,8 +187,83 @@ class ArchitecturalContractTests(unittest.TestCase):
             and item["end_mm"][0] == 4000.0
         ]
         self.assertEqual(len(shared_line), 1)
-        self.assertEqual(shared_line[0]["start_mm"], [4000.0, 0.0])
-        self.assertEqual(shared_line[0]["end_mm"], [4000.0, 4000.0])
+        self.assertEqual(shared_line[0]["start_mm"], [4000.0, 1000.0])
+        self.assertEqual(shared_line[0]["end_mm"], [4000.0, 3000.0])
+
+    def test_unshared_room_rectangle_edges_do_not_become_stray_walls(self):
+        spec = plan([
+            room("living", "Living Room", 500, 500, 2500, 2500),
+            room("bedroom", "Bedroom", 4500, 3000, 2500, 2500),
+        ])
+        segments = wall_segments(spec)
+        self.assertEqual(len(segments), 4)
+        self.assertTrue(all(item["kind"] == "exterior" for item in segments))
+
+    def test_model_can_explicitly_request_an_additional_room_wall_side(self):
+        spec = plan([
+            room("bedroom", "Bedroom", 1000, 1000, 3000, 3000, wall_sides=["east"]),
+        ])
+        segments = wall_segments(spec)
+        partition = [item for item in segments if item["kind"] == "partition"]
+        self.assertEqual(len(partition), 1)
+        self.assertEqual(partition[0]["start_mm"], [4000.0, 1000.0])
+        self.assertEqual(partition[0]["end_mm"], [4000.0, 4000.0])
+
+    def test_explicit_empty_wall_sides_leave_a_shared_boundary_open(self):
+        spec = plan([
+            room("living", "Living Room", 0, 0, 4000, 6000, wall_sides=[]),
+            room("dining", "Dining Room", 4000, 0, 4000, 6000, wall_sides=[]),
+        ])
+        self.assertEqual(len(wall_segments(spec)), 4)
+
+    def test_a_requested_wall_on_one_shared_side_is_created_once(self):
+        spec = plan([
+            room("living", "Living Room", 0, 0, 4000, 6000, wall_sides=["east"]),
+            room("dining", "Dining Room", 4000, 0, 4000, 6000, wall_sides=[]),
+        ])
+        partitions = [item for item in wall_segments(spec) if item["kind"] == "partition"]
+        self.assertEqual(len(partitions), 1)
+        self.assertEqual(partitions[0]["start_mm"], [4000.0, 0.0])
+        self.assertEqual(partitions[0]["end_mm"], [4000.0, 6000.0])
+
+    def test_internal_door_forces_its_shared_host_wall_when_otherwise_open(self):
+        spec = plan([
+            room("private", "Private Room", 0, 0, 4000, 6000, wall_sides=[]),
+            room("lobby", "Lobby", 4000, 0, 4000, 6000, wall_sides=[]),
+        ])
+        spec["openings"] = [{
+            "id": "door-1", "kind": "door", "preset": "Simple door",
+            "room_id": "private", "wall": "east", "offset_mm": 500,
+            "width_mm": 900, "height_mm": 2100, "sill_height_mm": 0,
+            "destination_room_id": "lobby", "placement_context": "internal_door",
+        }]
+        partitions = [item for item in wall_segments(spec) if item["kind"] == "partition"]
+        self.assertEqual(len(partitions), 1)
+        self.assertEqual(partitions[0]["start_mm"], [4000.0, 0.0])
+        self.assertEqual(partitions[0]["end_mm"], [4000.0, 6000.0])
+
+    def test_internal_door_on_partial_shared_wall_does_not_extend_partition(self):
+        spec = plan([
+            room("private", "Private Room", 0, 0, 4000, 4000, wall_sides=[]),
+            room("lobby", "Lobby", 4000, 1000, 3000, 2000, wall_sides=[]),
+        ])
+        spec["openings"] = [{
+            "id": "door-1", "kind": "door", "preset": "Simple door",
+            "room_id": "private", "wall": "east", "offset_mm": 1300,
+            "width_mm": 900, "height_mm": 2100, "sill_height_mm": 0,
+            "destination_room_id": "lobby", "placement_context": "internal_door",
+        }]
+        partitions = [
+            item for item in wall_segments(spec) if item["kind"] == "partition"
+        ]
+        self.assertEqual(len(partitions), 1)
+        self.assertEqual(partitions[0]["start_mm"], [4000.0, 1000.0])
+        self.assertEqual(partitions[0]["end_mm"], [4000.0, 3000.0])
+
+    def test_invalid_wall_side_is_rejected(self):
+        spec = plan([room("living", "Living Room", 0, 0, 4000, 3000, wall_sides=["diagonal"])])
+        with self.assertRaisesRegex(FloorPlanError, "unsupported side"):
+            validate_floor_plan(spec)
 
 
 class ModelFacingWorkflowTests(unittest.TestCase):
@@ -216,6 +291,7 @@ class ModelFacingWorkflowTests(unittest.TestCase):
         self.assertIn("min_area_m2", room_properties)
         self.assertIn("max_area_m2", room_properties)
         self.assertIn("adjacent_to", room_properties)
+        self.assertIn("wall_sides", room_properties)
         self.assertNotIn("rect", properties["rooms"]["items"]["required"])
         self.assertIn("roof", floor["required"])
         self.assertEqual(
@@ -232,6 +308,7 @@ class ModelFacingWorkflowTests(unittest.TestCase):
         self.assertIn("roof", building["required"])
         self.assertIn("grid", floor)
         self.assertIn("grid_ref", floor["rooms"]["items"]["properties"])
+        self.assertIn("wall_sides", floor["rooms"]["items"]["properties"])
         self.assertIn("roof", building["properties"])
 
     def test_two_apartment_ground_floor_brief_still_selects_both_semantic_building_tools(self):

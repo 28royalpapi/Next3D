@@ -1,0 +1,107 @@
+{
+  "schema_version": "nextai.structural-code-profile-registry.v1",
+  "verified_at": "2026-12-30",
+  "selection_policy": {
+    "universal_default": null,
+    "exact_edition_required": true,
+    "national_annex_required_when_applicable": true,
+    "project_authority_reference_required": true,
+    "legacy_selection_requires_justification": true,
+    "no_mixing_generations_without_explicit_engineer_review": true
+  },
+  "profiles": [
+    {
+      "id": "uk-eurocode2-first-generation",
+      "jurisdiction": [
+        "United Kingdom"
+      ],
+      "standard_title": "BS EN 1992-1-1",
+      "edition": "BS EN 1992-1-1:2004+A1:2014",
+      "national_annex_required": true,
+      "status": "first-generation basis remains applicable during UK transition until 30 March 2028 unless authority/project specification selects otherwise",
+      "transition_end": "2028-03-30",
+      "sources": [
+        "https://knowledge.bsigroup.com/products/uk-national-annex-to-eurocode-2-design-of-concrete-structures-general-rules-and-rules-for-buildings",
+        "https://knowledge.bsigroup.com/products/eurocode-2-design-of-concrete-structures-general-rules-and-rules-for-buildings-bridges-and-civil-engineering-structures"
+      ]
+    },
+    {
+      "id": "uk-eurocode2-second-generation",
+      "jurisdiction": [
+        "United Kingdom"
+      ],
+      "standard_title": "BS EN 1992-1-1",
+      "edition": "BS EN 1992-1-1:2023",
+      "national_annex_required": true,
+      "national_annex_edition": "NA to BS EN 1992-1-1:2023:2026",
+      "national_annex_effective_date": "2026-03-31",
+      "status": "published second-generation edition; apply where authority/project specification selects it during coexistence",
+      "sources": [
+        "https://knowledge.bsigroup.com/products/eurocode-2-design-of-concrete-structures-general-rules-and-rules-for-buildings-bridges-and-civil-engineering-structures",
+        "https://knowledge.bsigroup.com/products/uk-national-annex-to-eurocode-2-design-of-concrete-structures-general-rules-and-rules-for-buildings"
+      ]
+    },
+    {
+      "id": "uk-bs8110-legacy",
+      "jurisdiction": [
+        "United Kingdom"
+      ],
+      "standard_title": "BS 8110-1",
+      "edition": "BS 8110-1:1997",
+      "national_annex_required": false,
+      "status": "withdrawn 16 April 2010",
+      "legacy_only": true,
+      "required_legacy_project_justification": true,
+      "sources": [
+        "https://knowledge.bsigroup.com/products/structural-use-of-concrete-code-of-practice-for-design-and-construction"
+      ]
+    },
+    {
+      "id": "eurocode2-national-implementation",
+      "jurisdiction": [
+        "Project jurisdiction in a Eurocode-adopting country"
+      ],
+      "standard_title": "National implementation of EN 1992-1-1",
+      "edition": "exact national edition required",
+      "national_annex_required": true,
+      "status": "verify national adoption and applicable National Annex with the responsible authority",
+      "sources": [
+        "https://www.eurocodes.jrc.ec.europa.eu/"
+      ]
+    },
+    {
+      "id": "nigeria-project-selected-standard",
+      "jurisdiction": [
+        "Nigeria"
+      ],
+      "standard_title": "Project-selected Nigerian/local requirement and referenced structural standard",
+      "edition": "exact project-selected edition required",
+      "national_annex_required": false,
+      "status": "no universal default; capture local authority/National Building Code requirements and the project's selected structural standard",
+      "required_project_authority_reference": true,
+      "sources": [
+        "https://coren.gov.ng/wp-content/uploads/simple-file-list/National-Building-Code-ARCON-Presentation.pdf"
+      ]
+    },
+    {
+      "id": "project-specific-standard",
+      "jurisdiction": [
+        "Any"
+      ],
+      "standard_title": "Project/authority-selected standard",
+      "edition": "exact title and edition required",
+      "national_annex_required": false,
+      "status": "requires source-backed project specification or authority direction",
+      "required_project_authority_reference": true,
+      "sources": []
+    }
+  ],
+  "rules": [
+    "No universal code default.",
+    "Exact title, edition and applicable National Annex must be explicit before an external request is ready.",
+    "UK first- and second-generation Eurocode provisions must not be mixed implicitly during the coexistence period.",
+    "Withdrawn legacy codes require an explicit legacy-project justification and engineer review.",
+    "For Nigeria, capture local authority/National Building Code requirements and the project-selected standard; do not infer the governing standard from country alone.",
+    "This registry is a selection aid, not the normative standard, National Annex or engineer's interpretation."
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": "nextai.phase3.reference-source-registry.v1",
-  "audit_date": "2026-12-28",
-  "status": "USER_APPROVED_CC0_REFERENCE_IMAGES_COMMITTED_PARTIAL_SAME_BUILDING_MEP",
+  "audit_date": "2026-12-29",
+  "status": "CC0_PREVIEW_ASSETS_APPROVED_PARTIAL_SAME_BUILDING_MEP_PLUS_AMATECT_CC_BY_SA_ARCHITECTURE_SOURCE_CANDIDATE",
   "governing_rule": "Phase 3 reference drawings must come from real, complete engineering drawing/model sources with verified reuse rights. Do not replace them with assistant-authored schematic floor plans or generated-looking approximations.",
   "source_handling": {
     "preferred_assets": [
@@ -490,6 +490,3118 @@
       "limitation": "The source has the same nominal 8 x 12 m description as the separately catalogued two-storey power plans, but a shared origin/geometry alignment between the two source sheets has not yet been verified. It is an electrical-only candidate and must not be merged into the primary 17 x 9 m coordinated building package or claimed as a full MEP set.",
       "training_status": "ELECTRICAL_ONLY_REFERENCE_CANDIDATE_NOT_MATERIALIZED",
       "materialization_status": "SOURCE_DXF_PDF_SVG_NOT_YET_MATERIALIZED"
+    },
+    {
+      "id": "ifc-bench-sixty5-multidiscipline-ifc-model",
+      "source": "IFC-Bench dataset, project Sixty5; original model source attributed to buildingSMART Community-Sample-Test-Files IFC2x3 SDK S1",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/sixty5",
+      "source_model_url": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/main/IFC%202.3.0.1%20(IFC%202x3)/SDK%20-%20S1",
+      "source_revision": "9e47a955e2d394e9a7ab66669ab9d71459e39503",
+      "license": "CC BY 4.0 stated in projects/sixty5/model_card.md and projects/sixty5/license.txt; attribution required. The source license file leaves copyright holder unspecified, so attribution/provenance still requires human review.",
+      "source_group_description": "Sixty5 / Blok S1 Strijp-S multi-storey residential complex. The model card describes 105 apartments. The IFC-Bench QA records identify 19 defined storeys: foundation, ground, levels 1–16 and roof; 17 storeys have residential units.",
+      "media_type": "discipline-separated IFC2X3 model set; not a pack of original 2D drawing sheets",
+      "source_models": [
+        {
+          "file": "arc.ifc",
+          "discipline": "architecture",
+          "bytes": 342657851,
+          "lfs_oid": "309a933d6100242b2c67e76bb5f039e1f878a560"
+        },
+        {
+          "file": "electrical.ifc",
+          "discipline": "electrical",
+          "bytes": 97058912,
+          "lfs_oid": "3786919694acbc85516153a385272af720d91450"
+        },
+        {
+          "file": "plumbing.ifc",
+          "discipline": "plumbing",
+          "bytes": 222099255,
+          "lfs_oid": "c4c42a6fea31d749c4bc9f23d688d7580d016f55"
+        },
+        {
+          "file": "ventilation.ifc",
+          "discipline": "ventilation",
+          "bytes": 114891068,
+          "lfs_oid": "714f4028966bf67c76da8dc1f3c3cfe57fcd6537"
+        },
+        {
+          "file": "facade.ifc",
+          "discipline": "facade",
+          "bytes": 6067026,
+          "lfs_oid": "c13adda8182ecd60ea490b530cff77ab9d9598e8"
+        },
+        {
+          "file": "kitchen.ifc",
+          "discipline": "kitchen",
+          "bytes": 49670229,
+          "lfs_oid": "2948471107a75699bb3f40e521935770ebf15df7"
+        },
+        {
+          "file": "str.ifc",
+          "discipline": "structural",
+          "bytes": 7422441,
+          "lfs_oid": "5b538771e21ac698ca31045a791c4a2057dbc119"
+        }
+      ],
+      "supporting_files": [
+        {
+          "file": "model_card.md",
+          "bytes": 1441,
+          "lfs_oid": "2f22c6ed8801832f2b76dc9d276a04a1f00c7593"
+        },
+        {
+          "file": "license.txt",
+          "bytes": 335,
+          "lfs_oid": "d5303806345ecaecb8a9776a3e61fdaafc52c7ac"
+        },
+        {
+          "file": "snapshot.png",
+          "bytes": 530243,
+          "lfs_oid": "e709d2ba76bf89b2fae188e0ce175831dbc4c363"
+        }
+      ],
+      "core_discipline_model_bytes": 776707086,
+      "all_project_file_bytes": 840398801,
+      "verified_source_facts": [
+        "Project model card identifies arc.ifc, electrical.ifc, plumbing.ifc and ventilation.ifc as models of the same Sixty5 residential complex.",
+        "Model card and license.txt state CC BY 4.0.",
+        "IFC-Bench v2 QA row identifies 19 storeys: foundation, ground, levels 1–16 and roof; 17 storeys are described as residential.",
+        "Electrical model QA records include level-based distribution data.",
+        "Plumbing model QA records describe pipework, fittings, pumps, water heating equipment and sanitary terminals.",
+        "Ventilation model QA records describe duct and pipe networks across 19 floors."
+      ],
+      "known_limitations": [
+        "This is a source BIM/IFC model collection, not an eight-sheet 2D drawing package. Model-derived view images would need a reproducible extraction process and separate visual approval.",
+        "The ventilation QA reports zero hydronic heating/cooling systems and no dedicated cooling system. Do not label it complete active HVAC coverage.",
+        "The project card says 105 apartments, while one IFC-Bench QA answer says 110 residential units. Resolve against source model before using either count as a label.",
+        "The source license file identifies the CC BY 4.0 licence but leaves the copyright holder unspecified; attribution chain and reuse conditions need review.",
+        "The IFC source files have not yet been imported, inspected, or independently rebuilt in AutoCAD, Revit, FreeCAD or BIMCraft.",
+        "No floor-specific raster reference views have been generated or reviewed; no positive Phase 3 planning records are admitted."
+      ],
+      "status": "CANDIDATE_PENDING_SOURCE_PROVENANCE_AND_USER_VISUAL_REVIEW",
+      "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
+      "positive_training_eligible": false
+    },
+    {
+      "id": "ifc-bench-digital-hub-office",
+      "source": "IFC-Bench / RWTH Aachen University E3D Institute of Energy Efficiency and Sustainable Building",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/digital_hub",
+      "source_model_url": "https://github.com/RWTH-E3D/DigitalHub/tree/master",
+      "source_revision": "9e47a955e2d394e9a7ab66669ab9d71459e39503",
+      "license": "MIT License stated in projects/digital_hub/license.txt; copyright 2020 RWTH Aachen University - E3D Institute of Energy Efficiency and Sustainable Building; preserve the copyright and permission notice.",
+      "source_group_description": "One RWTH Aachen University office-building BIM model split into architecture, heating, plumbing and ventilation IFC files.",
+      "media_type": "discipline-separated IFC2X3 model set; not a pack of original 2D drawing sheets",
+      "source_models": [
+        {
+          "file": "arc.ifc",
+          "discipline": "architecture",
+          "bytes": 9022255,
+          "lfs_oid": "58f735b859f1f419839810b0af0dec58711a5a86"
+        },
+        {
+          "file": "heating.ifc",
+          "discipline": "heating",
+          "bytes": 20890415,
+          "lfs_oid": "aa91023fc0e02d6d0bf5680c72d4d5bbf705d77f"
+        },
+        {
+          "file": "plumbing.ifc",
+          "discipline": "plumbing",
+          "bytes": 25178864,
+          "lfs_oid": "585964051d68d208a659335af3c1e93d722376dc"
+        },
+        {
+          "file": "ventilation.ifc",
+          "discipline": "ventilation",
+          "bytes": 12737833,
+          "lfs_oid": "ea1f54b926cfecb9456a5ef82b63c3c0a5c61205"
+        }
+      ],
+      "supporting_files": [
+        {
+          "file": "model_card.md",
+          "bytes": 1005,
+          "lfs_oid": "36ec31a2efe6494d53397b7e885d3e9a19bcdf7f"
+        },
+        {
+          "file": "license.txt",
+          "bytes": 1141,
+          "lfs_oid": "14122c2ad0ffd9bedb31b11eeeaab9df1541796c"
+        }
+      ],
+      "core_discipline_model_bytes": 67829367,
+      "verified_source_facts": [
+        "Project model card identifies architecture, MEP-heating, MEP-plumbing and MEP-ventilation models for one RWTH Aachen office building.",
+        "Project-specific license.txt provides the MIT grant and identifies RWTH Aachen University E3D Institute as copyright holder.",
+        "The first 80,000 bytes of the architecture IFC header and data identify IFC4, Autodesk Revit 2019 (DEU), project DigitalHUB Liegenschaft, building DigitalHub and metre/square-metre/cubic-metre units.",
+        "The same inspected range contains three IfcBuildingStorey records (B01_OKRD -3.37 m, E00_OKRD -0.15 m, E01_OKRD 3.75 m) and 12 IfcSpace records; these are observed minimum counts, not a complete building inventory."
+      ],
+      "known_limitations": [
+        "The model set is IFC, not an original eight-sheet 2D drawing package.",
+        "Per-storey and cross-discipline geometry alignment has not yet been verified from raw IFC geometry.",
+        "No source model has yet been imported or independently reconstructed in any of the four NextAI target hosts.",
+        "No model-derived images or action-plan labels have been generated or visually reviewed.",
+        "Only the first 80 KB of the 9.0 MB architecture IFC has been inspected; the full storey list and geometry inventory remain unverified. Heating, plumbing and ventilation file contents have not yet been raw-parsed.",
+        "Complete pinned-source IFC4 audit now confirms that all four files share B01_OKRD, E00_OKRD and E01_OKRD storeys with matching normalized elevations (basement -3.37 m, ground -0.15 m, first floor 3.75 m). Heating has 42 named systems/1,873 port links; plumbing 19/1,025; ventilation 4/1,310. System-group membership was corrected to use IFC4 RelatingGroup as the final IfcRelAssignsToGroup attribute. Port-to-element relationships remain absent in the parsed files; XY registration and engineering correctness are unverified.",
+        "Eight simplified footprint/section images for ground and first floor were generated in CI artifact 18118486330. They are diagnostic model-derived views, not original 2D drawing sheets; geometry-skipped elements are recorded per view, and they remain unapproved for training.",
+        "The relationship audit reports 8,497 nested distribution ports across the heating/plumbing/ventilation files, with 65/65 systems linked to the DigitalHub building. This is model-relationship evidence, not design or performance verification."
+      ],
+      "status": "TECHNICAL_VISUAL_REVIEW_COMPLETE_NOT_APPROVED",
+      "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
+      "positive_training_eligible": false,
+      "raw_source_inspection": {
+        "audit_status": "COMPLETE_PINNED_SOURCE_FILE_DOWNLOAD_AND_STEP_AUDIT_CI_PASS",
+        "audit_workflow_run_id": 52455206094,
+        "audit_workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52455206094",
+        "audit_artifact_id": 18117701390,
+        "source_revision": "9e47a955e2d394e9a7ab66669ab9d71459e39503",
+        "complete_source_file_read": true,
+        "files": [
+          {
+            "file": "arc.ifc",
+            "discipline": "architecture",
+            "bytes": 9022255,
+            "sha256": "19d7d02d53c2b88e86890ee236297b12bbb0f7748030cd32ff6a22762e9966bb",
+            "schema": "IFC4",
+            "active_length_unit": "METRE",
+            "entity_count": 91602,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 3,
+              "IFCSPACE": 64,
+              "IFCWALL": 178,
+              "IFCDOOR": 64,
+              "IFCWINDOW": 47,
+              "IFCSTAIR": 5,
+              "IFCSTAIRFLIGHT": 10,
+              "IFCCOLUMN": 62,
+              "IFCSLAB": 23,
+              "IFCBEAM": 14
+            },
+            "storeys": [
+              {
+                "name": "B01_OKRD",
+                "elevation": -3.37,
+                "unit": "METRE",
+                "directly_contained_element_count": 63
+              },
+              {
+                "name": "E00_OKRD",
+                "elevation": -0.15,
+                "unit": "METRE",
+                "directly_contained_element_count": 314
+              },
+              {
+                "name": "E01_OKRD",
+                "elevation": 3.75,
+                "unit": "METRE",
+                "directly_contained_element_count": 208
+              }
+            ],
+            "system_catalogue": {
+              "system_entity_count": 0,
+              "group_assignments": 0,
+              "port_connection_relationships": 0,
+              "port_nesting_relationship_count": 0,
+              "nested_port_count": 0,
+              "port_parent_entity_counts": {},
+              "service_building_relationship_count": 0,
+              "systems_linked_to_building_count": 0,
+              "buildings_linked_to_systems": [],
+              "relationship_audit_run_id": 52457361858
+            }
+          },
+          {
+            "file": "heating.ifc",
+            "discipline": "heating",
+            "bytes": 20890415,
+            "sha256": "a5603e8f6aa4cbf63aece92f92f503e9a578702d8fe96a6d4661490f1843710d",
+            "schema": "IFC4",
+            "active_length_unit": "MILLIMETRE",
+            "entity_count": 161831,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 3,
+              "IFCSYSTEM": 42,
+              "IFCRELASSIGNSTOGROUP": 42,
+              "IFCRELCONNECTSPORTS": 1873,
+              "IFCDISTRIBUTIONPORT": 3760,
+              "IFCPIPESEGMENT": 914,
+              "IFCPUMP": 5,
+              "IFCVALVE": 65
+            },
+            "storeys": [
+              {
+                "name": "B01_OKRD",
+                "elevation": -3370,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 302
+              },
+              {
+                "name": "E00_OKRD",
+                "elevation": -150,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 732
+              },
+              {
+                "name": "E01_OKRD",
+                "elevation": 3750,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 761
+              }
+            ],
+            "system_catalogue": {
+              "system_count": 42,
+              "group_membership_total": 5659,
+              "port_connection_relationship_count": 1873,
+              "port_to_element_relationship_count": 0,
+              "system_categories": [
+                {
+                  "object_type": "H_Transport_RL",
+                  "system_count": 19,
+                  "group_member_count": 3240
+                },
+                {
+                  "object_type": "H_Transport_VL",
+                  "system_count": 19,
+                  "group_member_count": 2044
+                },
+                {
+                  "object_type": "H_WP_RL",
+                  "system_count": 1,
+                  "group_member_count": 103
+                },
+                {
+                  "object_type": "H_WP_VL",
+                  "system_count": 1,
+                  "group_member_count": 31
+                },
+                {
+                  "object_type": "H_Wandlung_RL",
+                  "system_count": 1,
+                  "group_member_count": 137
+                },
+                {
+                  "object_type": "H_Wandlung_VL",
+                  "system_count": 1,
+                  "group_member_count": 104
+                }
+              ],
+              "port_nesting_relationship_count": 1795,
+              "nested_port_count": 3760,
+              "port_parent_entity_counts": {
+                "IFCPIPEFITTING": 1628,
+                "IFCPIPESEGMENT": 1836,
+                "IFCPUMP": 16,
+                "IFCSENSOR": 5,
+                "IFCSPACEHEATER": 126,
+                "IFCTANK": 6,
+                "IFCUNITARYEQUIPMENT": 5,
+                "IFCVALVE": 138
+              },
+              "service_building_relationship_count": 42,
+              "systems_linked_to_building_count": 42,
+              "buildings_linked_to_systems": [
+                "DigitalHub"
+              ],
+              "relationship_audit_run_id": 52457361858
+            }
+          },
+          {
+            "file": "plumbing.ifc",
+            "discipline": "plumbing",
+            "bytes": 25178864,
+            "sha256": "0b1d6b0abd8d4cc3f5f798c7581bed2b39b40110ba6348d5470bbef646cfed79",
+            "schema": "IFC4",
+            "active_length_unit": "MILLIMETRE",
+            "entity_count": 94171,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 3,
+              "IFCSYSTEM": 19,
+              "IFCRELASSIGNSTOGROUP": 19,
+              "IFCRELCONNECTSPORTS": 1025,
+              "IFCDISTRIBUTIONPORT": 2081,
+              "IFCPIPESEGMENT": 504,
+              "IFCVALVE": 3
+            },
+            "storeys": [
+              {
+                "name": "B01_OKRD",
+                "elevation": -3370,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 100
+              },
+              {
+                "name": "E00_OKRD",
+                "elevation": -150,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 565
+              },
+              {
+                "name": "E01_OKRD",
+                "elevation": 3750,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 345
+              }
+            ],
+            "system_catalogue": {
+              "system_count": 19,
+              "group_membership_total": 3105,
+              "port_connection_relationship_count": 1025,
+              "port_to_element_relationship_count": 0,
+              "system_categories": [
+                {
+                  "object_type": "S_PWC",
+                  "system_count": 1,
+                  "group_member_count": 1347
+                },
+                {
+                  "object_type": "S_PWH",
+                  "system_count": 16,
+                  "group_member_count": 472
+                },
+                {
+                  "object_type": "S_Regenwasser",
+                  "system_count": 1,
+                  "group_member_count": 89
+                },
+                {
+                  "object_type": "S_Schmutzwasser",
+                  "system_count": 1,
+                  "group_member_count": 1197
+                }
+              ],
+              "port_nesting_relationship_count": 992,
+              "nested_port_count": 2081,
+              "port_parent_entity_counts": {
+                "IFCFILTER": 2,
+                "IFCFLOWMETER": 2,
+                "IFCPIPEFITTING": 917,
+                "IFCPIPESEGMENT": 1008,
+                "IFCSANITARYTERMINAL": 96,
+                "IFCUNITARYEQUIPMENT": 48,
+                "IFCVALVE": 6,
+                "IFCWASTETERMINAL": 2
+              },
+              "service_building_relationship_count": 19,
+              "systems_linked_to_building_count": 19,
+              "buildings_linked_to_systems": [
+                "DigitalHub"
+              ],
+              "relationship_audit_run_id": 52457361858
+            }
+          },
+          {
+            "file": "ventilation.ifc",
+            "discipline": "ventilation",
+            "bytes": 12737833,
+            "sha256": "c0a1807875957c4154d45d14a3b5ed480dd3178a5bdc3262302a7eccf76d5cb1",
+            "schema": "IFC4",
+            "active_length_unit": "MILLIMETRE",
+            "entity_count": 135390,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 3,
+              "IFCSYSTEM": 4,
+              "IFCRELASSIGNSTOGROUP": 4,
+              "IFCRELCONNECTSPORTS": 1310,
+              "IFCDISTRIBUTIONPORT": 2656,
+              "IFCDUCTSEGMENT": 595
+            },
+            "storeys": [
+              {
+                "name": "B01_OKRD",
+                "elevation": -3370,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 102
+              },
+              {
+                "name": "E00_OKRD",
+                "elevation": -150,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 616
+              },
+              {
+                "name": "E01_OKRD",
+                "elevation": 3750,
+                "unit": "MILLIMETRE",
+                "directly_contained_element_count": 592
+              }
+            ],
+            "system_catalogue": {
+              "system_count": 4,
+              "group_membership_total": 3933,
+              "port_connection_relationship_count": 1310,
+              "port_to_element_relationship_count": 0,
+              "system_categories": [
+                {
+                  "object_type": "Abluft",
+                  "system_count": 1,
+                  "group_member_count": 1911
+                },
+                {
+                  "object_type": "Aussenluft",
+                  "system_count": 1,
+                  "group_member_count": 58
+                },
+                {
+                  "object_type": "Fortluft",
+                  "system_count": 1,
+                  "group_member_count": 52
+                },
+                {
+                  "object_type": "Zuluft",
+                  "system_count": 1,
+                  "group_member_count": 1912
+                }
+              ],
+              "port_nesting_relationship_count": 1310,
+              "nested_port_count": 2656,
+              "port_parent_entity_counts": {
+                "IFCAIRTERMINAL": 149,
+                "IFCAIRTOAIRHEATRECOVERY": 4,
+                "IFCCOIL": 9,
+                "IFCDAMPER": 62,
+                "IFCDUCTFITTING": 1115,
+                "IFCDUCTSEGMENT": 1296,
+                "IFCDUCTSILENCER": 4,
+                "IFCFAN": 6,
+                "IFCFILTER": 4,
+                "IFCHUMIDIFIER": 4,
+                "IFCINTERCEPTOR": 3
+              },
+              "service_building_relationship_count": 4,
+              "systems_linked_to_building_count": 4,
+              "buildings_linked_to_systems": [
+                "DigitalHub"
+              ],
+              "relationship_audit_run_id": 52457361858
+            }
+          }
+        ],
+        "normalized_storey_alignment": {
+          "target_storeys": [
+            "E00_OKRD",
+            "E01_OKRD"
+          ],
+          "level_elevations_m": {
+            "E00_OKRD": -0.15,
+            "E01_OKRD": 3.75
+          },
+          "all_four_ifc_files_have_both_target_storeys": true,
+          "note": "The architecture file declares metres; heating, plumbing and ventilation declare millimetres. Values normalize to the same physical elevations for both target storeys."
+        },
+        "service_model_evidence": {
+          "total_named_systems": 65,
+          "total_group_members_across_service_files": 12697,
+          "total_port_connection_relationships": 4208,
+          "note": "Group-member totals include IfcDistributionPort records as well as physical service elements. Port-connection counts are IFC relationship counts, not a certification of end-to-end network continuity, sizing or system performance."
+        },
+        "not_proven": [
+          "Architecture and discipline IFC files share storey names and normalized elevations, but full XY coordinate alignment and individual element registration have not yet been checked.",
+          "IfcRelConnectsPorts relationships exist, but no IfcRelConnectsPortToElement relationships were found in these audit reports; treat service connectivity and port attachment cautiously.",
+          "No code, capacity, hydraulic balance, electrical load, HVAC performance or engineering compliance is certified.",
+          "No model-derived DigitalHub views have been generated or visually approved yet.",
+          "No four-host independent native reconstructions or host-specific action-plan labels exist."
+        ],
+        "relationship_audit": {
+          "workflow_run_id": 52457361858,
+          "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52457361858",
+          "artifact_id": 18118486330,
+          "findings": {
+            "heating": {
+              "systems": 42,
+              "groupMemberships": 5659,
+              "portConnectionRelationships": 1873,
+              "nestedPortRelationships": 1795,
+              "nestedPorts": 3760,
+              "systemsLinkedToBuilding": 42
+            },
+            "plumbing": {
+              "systems": 19,
+              "groupMemberships": 3105,
+              "portConnectionRelationships": 1025,
+              "nestedPortRelationships": 992,
+              "nestedPorts": 2081,
+              "systemsLinkedToBuilding": 19
+            },
+            "ventilation": {
+              "systems": 4,
+              "groupMemberships": 3933,
+              "portConnectionRelationships": 1310,
+              "nestedPortRelationships": 1310,
+              "nestedPorts": 2656,
+              "systemsLinkedToBuilding": 4
+            }
+          },
+          "interpretation": [
+            "All 65 named service systems are related to the same IFC building named DigitalHub through IfcRelServicesBuildings.",
+            "IfcRelConnectsPorts records port-to-port relationships; IfcRelNests records distribution ports nested under owning components. Parent entity type counts are recorded per model.",
+            "These IFC relationship records make the service groups materially more useful for planning supervision, but do not prove design adequacy, load/capacity, end-to-end operational performance or code compliance."
+          ],
+          "total_nested_ports": 8497,
+          "total_systems_linked_to_building": 65
+        }
+      },
+      "target_storeys_by_file": {
+        "arc.ifc": [
+          "E00_OKRD",
+          "E01_OKRD"
+        ],
+        "heating.ifc": [
+          "E00_OKRD",
+          "E01_OKRD"
+        ],
+        "plumbing.ifc": [
+          "E00_OKRD",
+          "E01_OKRD"
+        ],
+        "ventilation.ifc": [
+          "E00_OKRD",
+          "E01_OKRD"
+        ]
+      },
+      "model_view_extraction": {
+        "status": "GENERATED_FOR_REVIEW_NOT_ADMITTED",
+        "workflow_run_id": 52457361858,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52457361858",
+        "artifact_id": 18118486330,
+        "ifcopenshell_version": "0.9.0.post1",
+        "geometry_mode": {
+          "architecture": "horizontal_section_1m_above_storey",
+          "mep": "shapely_component_footprint_outline_union_2mm_tolerance"
+        },
+        "views": [
+          {
+            "file": "arc.ifc",
+            "discipline": "architecture",
+            "storey": "E00_OKRD",
+            "elevation_m": -0.15,
+            "segments": 5777,
+            "geometry_success": 166,
+            "skipped": 31,
+            "assigned_products": 340,
+            "image_file": "architecture-e00_okrd.png",
+            "image_sha256": "4f68674510d8dcaf8f37517714aaf3c2c92df77f984625efb995188f8f27356c",
+            "image_bytes": 159871
+          },
+          {
+            "file": "arc.ifc",
+            "discipline": "architecture",
+            "storey": "E01_OKRD",
+            "elevation_m": 3.75,
+            "segments": 5178,
+            "geometry_success": 172,
+            "skipped": 50,
+            "assigned_products": 234,
+            "image_file": "architecture-e01_okrd.png",
+            "image_sha256": "999665a8e33d2624f29310c3fd82b78f4f768227be71f4fe44a559a6b40c40c7",
+            "image_bytes": 166321
+          },
+          {
+            "file": "heating.ifc",
+            "discipline": "heating",
+            "storey": "E00_OKRD",
+            "elevation_m": -0.15,
+            "segments": 6349,
+            "geometry_success": 732,
+            "skipped": 0,
+            "assigned_products": 732,
+            "image_file": "mep-heating-e00_okrd.png",
+            "image_sha256": "42e3e965d3d4a7e85c442d8a68f80f54bfcce91cc4d6bf4a3b3b0bd178b5a9c6",
+            "image_bytes": 105645
+          },
+          {
+            "file": "heating.ifc",
+            "discipline": "heating",
+            "storey": "E01_OKRD",
+            "elevation_m": 3.75,
+            "segments": 6609,
+            "geometry_success": 761,
+            "skipped": 0,
+            "assigned_products": 761,
+            "image_file": "mep-heating-e01_okrd.png",
+            "image_sha256": "4ef396fe5c93d5e9a23a0729f1b554c4d1549e1c3b704070b2437d4290dcf19c",
+            "image_bytes": 106999
+          },
+          {
+            "file": "plumbing.ifc",
+            "discipline": "plumbing",
+            "storey": "E00_OKRD",
+            "elevation_m": -0.15,
+            "segments": 7128,
+            "geometry_success": 565,
+            "skipped": 0,
+            "assigned_products": 565,
+            "image_file": "mep-plumbing-e00_okrd.png",
+            "image_sha256": "d7cc8e73d432c08ba01c146321963108f5a69e29d43b0b8b61908264cf7413e0",
+            "image_bytes": 129482
+          },
+          {
+            "file": "plumbing.ifc",
+            "discipline": "plumbing",
+            "storey": "E01_OKRD",
+            "elevation_m": 3.75,
+            "segments": 4081,
+            "geometry_success": 345,
+            "skipped": 0,
+            "assigned_products": 345,
+            "image_file": "mep-plumbing-e01_okrd.png",
+            "image_sha256": "0bbeadfb838b71f27a3293aa125345ced153745f1b391ac699216a6be65c336a",
+            "image_bytes": 121377
+          },
+          {
+            "file": "ventilation.ifc",
+            "discipline": "ventilation",
+            "storey": "E00_OKRD",
+            "elevation_m": -0.15,
+            "segments": 5685,
+            "geometry_success": 616,
+            "skipped": 0,
+            "assigned_products": 616,
+            "image_file": "mep-ventilation-e00_okrd.png",
+            "image_sha256": "c33a5c3f40955efb09e8bfd908afa6ab26c735de97d4e127fd1bfef2d131edaa",
+            "image_bytes": 162180
+          },
+          {
+            "file": "ventilation.ifc",
+            "discipline": "ventilation",
+            "storey": "E01_OKRD",
+            "elevation_m": 3.75,
+            "segments": 5578,
+            "geometry_success": 592,
+            "skipped": 0,
+            "assigned_products": 592,
+            "image_file": "mep-ventilation-e01_okrd.png",
+            "image_sha256": "0513583881072f2dfdca8dbe8140063bedb6f4874a9d8c03a889fd5247bb287c",
+            "image_bytes": 160236
+          }
+        ],
+        "artifact_files": [
+          "phase3-ifc-digitalhub-views/view-extraction-report.json",
+          "phase3-ifc-source-audit/digitalhub-source-audit.json",
+          "phase3-ifc-digitalhub-views/architecture-e00_okrd.png",
+          "phase3-ifc-digitalhub-views/architecture-e01_okrd.png",
+          "phase3-ifc-digitalhub-views/mep-heating-e00_okrd.png",
+          "phase3-ifc-digitalhub-views/mep-heating-e01_okrd.png",
+          "phase3-ifc-digitalhub-views/mep-plumbing-e00_okrd.png",
+          "phase3-ifc-digitalhub-views/mep-plumbing-e01_okrd.png",
+          "phase3-ifc-digitalhub-views/mep-ventilation-e00_okrd.png",
+          "phase3-ifc-digitalhub-views/mep-ventilation-e01_okrd.png"
+        ],
+        "positive_training_eligible": false,
+        "review_status": "PENDING_USER_VISUAL_APPROVAL_AND_NATIVE_PLAN_REVIEW",
+        "report_sha256": "d20b88c12700a3fa26ca1de941a7ddae77eac034d86160dac816bfa8c675cd48",
+        "visual_review": "A first internal visual inspection of the contact sheet found the architecture plans readable; heating and ventilation show floor-level networks; plumbing is localised around wet/service zones. The images remain diagnostic model-derived views and require user/human approval before training."
+      },
+      "visual_review": {
+        "status": "AI_ASSISTED_TECHNICAL_VISUAL_REVIEW_COMPLETE_HUMAN_APPROVAL_PENDING",
+        "review_file": "training/nextai/operator_phase3/reference_images/DIGITALHUB_MODEL_DERIVED_VIEW_TECHNICAL_REVIEW_2026-12-29.md",
+        "dispositions": {
+          "architecture_E00": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
+          "architecture_E01": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
+          "ventilation_E00": "CONDITIONAL_DISCIPLINE_GEOMETRY_CANDIDATE",
+          "ventilation_E01": "CONDITIONAL_WEAK_STANDALONE_CANDIDATE",
+          "heating_E00": "WEAK_STANDALONE_CANDIDATE",
+          "heating_E01": "WEAK_STANDALONE_CANDIDATE",
+          "plumbing_E00": "WEAK_STANDALONE_CANDIDATE",
+          "plumbing_E01": "WEAK_STANDALONE_CANDIDATE"
+        },
+        "limitations": [
+          "No electrical IFC source model.",
+          "No original 2D drawing sheets.",
+          "Cross-file XY registration and service-to-room alignment not independently certified.",
+          "No IfcSpace room identities in the reviewed selection."
+        ]
+      },
+      "review_notes": [
+        "AI-assisted visual triage completed 2026-12-29. Ventilation is the strongest service projection; heating/plumbing are weak standalone images. This model set lacks electrical and is not a complete eight-sheet MEP package."
+      ]
+    },
+    {
+      "id": "ifc-bench-duplex-twin-houses",
+      "source": "IFC-Bench / BSI (2020) Duplex Apartment Test Files, buildingSMART International",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/duplex",
+      "source_model_url": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/main/IFC%202.3.0.1%20(IFC%202x3)/Duplex%20Apartment",
+      "source_revision": "9e47a955e2d394e9a7ab66669ab9d71459e39503",
+      "license": "CC BY 4.0 stated in projects/duplex/license.txt; attribution to BSI (2020) Duplex Apartment Test Files, buildingSMART International is required.",
+      "source_group_description": "Two-storey duplex apartment building model describing two twin houses, with a separate architecture IFC and a combined MEP IFC; supplementary BOQ and product-data documents are also present.",
+      "media_type": "architecture IFC + combined MEP IFC with supporting BOQ/product documents; not a pack of original 2D drawing sheets",
+      "source_models": [
+        {
+          "file": "arc.ifc",
+          "discipline": "architecture",
+          "bytes": 1656153,
+          "lfs_oid": "89a499f09e33debcba7ff6d070ba4142c66cf1b6"
+        },
+        {
+          "file": "mep.ifc",
+          "discipline": "combined_mep",
+          "bytes": 11129368,
+          "lfs_oid": "2964ce6513ad8a01b7f755b061cf8657a3d994cc"
+        }
+      ],
+      "supporting_files": [
+        {
+          "file": "model_card.md",
+          "bytes": 794,
+          "lfs_oid": "c813568073a59050fae9a67564995da2b96ba981"
+        },
+        {
+          "file": "license.txt",
+          "bytes": 401,
+          "lfs_oid": "1b12cb89caf6c84c47923e6a1d86e8055e1bdb34"
+        }
+      ],
+      "core_discipline_model_bytes": 12785521,
+      "verified_source_facts": [
+        "Project card describes a two-storey duplex apartment building with two twin houses.",
+        "Project card identifies separate architecture and MEP IFC models for the same house project.",
+        "Project-specific licence file states CC BY 4.0 and names buildingSMART International as source/copyright attribution.",
+        "Raw IFC text was read across the complete 1,656,153-byte architecture file: IFC2X3; metric metre/square-metre/cubic-metre units; four IfcBuildingStorey records at T/FDN -1.25 m, Level 1 0.0 m, Level 2 3.1 m and Roof 6.0 m.",
+        "Raw architecture IFC entity counts include 21 IfcSpace, 56 IfcWallStandardCase, 14 IfcDoor, 24 IfcWindow, 2 IfcStair, 21 IfcSlab, 1 IfcRoof and 8 IfcBeam records.",
+        "The MEP file header identifies IFC2X3 and Autodesk Revit MEP 2011; sampled sections contain flow-segment, flow-fitting and flow-controller entities. The MEP file has not been parsed end-to-end."
+      ],
+      "known_limitations": [
+        "The MEP model is a single combined IFC file; separate electrical, plumbing, heating and ventilation file completeness is not established by the card.",
+        "Per-floor and per-system coverage requires raw IFC inspection.",
+        "Supplementary BOQ and product-data PDFs have not been reviewed individually for their own rights and must not automatically inherit the IFC licence.",
+        "No original raster drawing sheets or four-host reconstructions have been admitted.",
+        "Although the architecture IFC was fully inspected, only selected ranges of the 11.1 MB MEP IFC have been read; the complete MEP storey, system and geometry coverage is not yet established.",
+        "A complete pinned-source CI audit has now parsed both files and confirmed that architecture and combined MEP Level 1, Level 2 and Roof storey elevations align (0.0 m, 3.1 m and 6.0 m). The MEP file directly contains 419 items at Level 1 and 339 at Level 2. This still does not establish separate electrical/plumbing/HVAC discipline completeness, visual registration or native reconstruction.",
+        "The complete raw IFC2X3 audit found zero IFC system groups and zero IFC port connection relationships in both files. It contains 427 IfcFlowSegment, 358 IfcFlowFitting and 14 IfcFlowController instances, but does not prove named or connected service systems."
+      ],
+      "status": "TECHNICAL_VISUAL_REVIEW_COMPLETE_NOT_APPROVED",
+      "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
+      "positive_training_eligible": false,
+      "raw_source_inspection": {
+        "audit_status": "COMPLETE_PINNED_SOURCE_FILE_DOWNLOAD_AND_STEP_AUDIT_CI_PASS",
+        "audit_workflow_run_id": 52452363696,
+        "audit_workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52452363696",
+        "audit_utility": "training/nextai/operator_phase3/audit_ifc_source_models.py",
+        "source_revision": "9e47a955e2d394e9a7ab66669ab9d71459e39503",
+        "source_files": [
+          {
+            "file": "arc.ifc",
+            "discipline": "architecture",
+            "bytes": 1656153,
+            "sha256": "707a032566dee8e969a44d95509be46d646440e2443624709f8d3ae2b45f4656",
+            "ifc_schema": "IFC2X3",
+            "entity_count": 27529,
+            "active_length_unit": "METRE",
+            "important_entity_counts": {
+              "IFCBEAM": 8,
+              "IFCBUILDING": 1,
+              "IFCBUILDINGSTOREY": 4,
+              "IFCDOOR": 14,
+              "IFCOPENINGELEMENT": 50,
+              "IFCPROJECT": 1,
+              "IFCROOF": 1,
+              "IFCSITE": 1,
+              "IFCSLAB": 21,
+              "IFCSPACE": 21,
+              "IFCSTAIR": 2,
+              "IFCSTAIRFLIGHT": 2,
+              "IFCWALL": 1,
+              "IFCWALLSTANDARDCASE": 56,
+              "IFCWINDOW": 24
+            },
+            "storeys": [
+              {
+                "name": "T/FDN",
+                "elevation_m": -1.25,
+                "directly_contained_element_count": 14,
+                "entity_counts": {
+                  "IFCFOOTING": 7,
+                  "IFCWALLSTANDARDCASE": 7
+                }
+              },
+              {
+                "name": "Level 1",
+                "elevation_m": 0,
+                "directly_contained_element_count": 52,
+                "entity_counts": {
+                  "IFCBEAM": 4,
+                  "IFCCOVERING": 5,
+                  "IFCDOOR": 6,
+                  "IFCSLAB": 10,
+                  "IFCSTAIR": 2,
+                  "IFCWALLSTANDARDCASE": 21,
+                  "IFCWINDOW": 4
+                }
+              },
+              {
+                "name": "Level 2",
+                "elevation_m": 3.100000000000378,
+                "directly_contained_element_count": 73,
+                "entity_counts": {
+                  "IFCBEAM": 4,
+                  "IFCCOVERING": 8,
+                  "IFCDOOR": 8,
+                  "IFCSLAB": 10,
+                  "IFCWALL": 1,
+                  "IFCWALLSTANDARDCASE": 24,
+                  "IFCWINDOW": 18
+                }
+              },
+              {
+                "name": "Roof",
+                "elevation_m": 6.00000000000039,
+                "directly_contained_element_count": 7,
+                "entity_counts": {
+                  "IFCROOF": 1,
+                  "IFCWALLSTANDARDCASE": 4,
+                  "IFCWINDOW": 2
+                }
+              }
+            ],
+            "system_catalogue": {
+              "system_entity_count": 0,
+              "systems": [],
+              "port_connection_relationship_count": 0,
+              "port_to_element_relationship_count": 0,
+              "audit_run_id": 52454304531,
+              "status": "RAW_STEP_AUDIT_CONFIRMED_NONE"
+            }
+          },
+          {
+            "file": "mep.ifc",
+            "discipline": "combined_mep",
+            "bytes": 11129368,
+            "sha256": "285f85de4424416ba6bade121588dbe0ae278fb4fdb0f4b782051cfdc7c92972",
+            "ifc_schema": "IFC2X3",
+            "entity_count": 195586,
+            "active_length_unit": "METRE",
+            "important_entity_counts": {
+              "IFCBUILDING": 1,
+              "IFCBUILDINGSTOREY": 3,
+              "IFCFLOWCONTROLLER": 14,
+              "IFCFLOWFITTING": 358,
+              "IFCFLOWSEGMENT": 427,
+              "IFCPROJECT": 1,
+              "IFCSITE": 1,
+              "IFCSPACE": 42
+            },
+            "storeys": [
+              {
+                "name": "Level 1",
+                "elevation_m": 0,
+                "directly_contained_element_count": 419,
+                "entity_counts": {
+                  "IFCFLOWCONTROLLER": 2,
+                  "IFCFLOWFITTING": 252,
+                  "IFCFLOWSEGMENT": 163,
+                  "IFCFLOWTERMINAL": 2
+                }
+              },
+              {
+                "name": "Level 2",
+                "elevation_m": 3.100000000000372,
+                "directly_contained_element_count": 339,
+                "entity_counts": {
+                  "IFCENERGYCONVERSIONDEVICE": 2,
+                  "IFCFLOWFITTING": 74,
+                  "IFCFLOWSEGMENT": 263
+                }
+              },
+              {
+                "name": "Roof",
+                "elevation_m": 6.000000000000384,
+                "directly_contained_element_count": 1,
+                "entity_counts": {
+                  "IFCFLOWSEGMENT": 1
+                }
+              }
+            ],
+            "source_exporter": "Autodesk Revit MEP 2011 - 1.0",
+            "system_catalogue": {
+              "system_entity_count": 0,
+              "systems": [],
+              "port_connection_relationship_count": 0,
+              "port_to_element_relationship_count": 0,
+              "audit_run_id": 52454304531,
+              "status": "RAW_STEP_AUDIT_CONFIRMED_NONE"
+            }
+          }
+        ],
+        "model_alignment_facts": [
+          "Architecture and combined MEP files use IFC2X3 and assign corresponding Level 1, Level 2 and Roof storeys at matching elevations (0.0 m, 3.1 m and 6.0 m within floating precision).",
+          "Architecture file contains 21 IfcSpace, 56 IfcWallStandardCase, 14 IfcDoor, 24 IfcWindow, 2 IfcStair and 2 IfcStairFlight records.",
+          "Combined MEP file contains 427 IfcFlowSegment, 358 IfcFlowFitting, 14 IfcFlowController and 42 IfcSpace records; direct storey assignments show 419 items at Level 1 and 339 at Level 2.",
+          "The complete raw IFC2X3 source audit found no IfcSystem/IfcDistributionSystem/IfcBuildingSystem entities and no IfcRelAssignsToGroup assignments or IfcRelConnectsPorts/IfcRelConnectsPortToElement relationships in either source file. The combined MEP file therefore does not establish named IFC service systems or explicit port connectivity."
+        ],
+        "not_proven": [
+          "The audit counts IFC records and direct spatial containment; it does not validate geometry solids, spatial overlaps, element placements or engineering correctness.",
+          "The combined MEP model is not split into separate electrical, plumbing, heating or ventilation drawings; discipline identity and system breakdown require further semantic inspection.",
+          "The MEP model has no direct foundation MEP assignment; the audit does not prove absence of equipment or services in foundation spaces beyond the listed direct containment.",
+          "No model-derived reference images have been generated or user-approved from these raw IFC files.",
+          "No independent four-host native reconstructions, action-plan reviews or native-execution receipts have been performed.",
+          "The combined MEP IFC does not contain named system-group or port-connection relationships in the audited raw STEP text; do not label these flow elements as complete connected plumbing, electrical, heating or ventilation systems."
+        ],
+        "complete_source_file_read": true,
+        "positive_training_eligible": false
+      },
+      "visual_review": {
+        "status": "AI_ASSISTED_TECHNICAL_VISUAL_REVIEW_COMPLETE_HUMAN_APPROVAL_PENDING",
+        "review_file": "training/nextai/operator_phase3/reference_images/DUPLEX_MODEL_DERIVED_VIEW_TECHNICAL_REVIEW_2026-12-29.md",
+        "dispositions": {
+          "architecture_level_1": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
+          "architecture_level_2": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
+          "combined_mep_level_1": "EXCLUDED_FRAGMENTED_CLUTTERED",
+          "combined_mep_level_2": "EXCLUDED_FRAGMENTED_CLUTTERED"
+        },
+        "limitations": [
+          "Model-derived section/projection, not source-authored 2D sheets.",
+          "Original dimensions and annotations are absent.",
+          "Combined MEP lacks reliable discipline separation and is not an eight-sheet package."
+        ]
+      },
+      "review_notes": [
+        "AI-assisted visual triage completed 2026-12-29. Architecture views remain conditional; combined MEP views excluded. No human or user visual approval is claimed."
+      ]
+    },
+    {
+      "id": "ifc-bench-dental-clinic",
+      "source": "IFC-Bench / BSI (2020) Medical-Dental Test Files, buildingSMART International",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/dental_clinic",
+      "source_model_url": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/main/IFC%202.3.0.1%20(IFC%202x3)/Medical-Dental%20Clinic",
+      "source_revision": "9e47a955e2d394e9a7ab66669ab9d71459e39503",
+      "license": "CC BY 4.0 stated in projects/dental_clinic/license.txt; attribution to BSI (2020) Medical-Dental Test Files, buildingSMART International is required.",
+      "source_group_description": "Two-storey real dental clinic with medical, dental, pediatric and imaging suites; project information is redacted. Contains separate architecture, MEP and structural IFC models.",
+      "media_type": "discipline-separated IFC2X3 model set; not a pack of original 2D drawing sheets",
+      "source_models": [
+        {
+          "file": "arc.ifc",
+          "discipline": "architecture",
+          "bytes": 13208096,
+          "lfs_oid": "b04b47588f6cd6f3c59a9e48705de39fa6b329d2"
+        },
+        {
+          "file": "mep.ifc",
+          "discipline": "combined_mep",
+          "bytes": 125780663,
+          "lfs_oid": "fff6d07fb55fe4620905781db998695d0bca5557"
+        },
+        {
+          "file": "str.ifc",
+          "discipline": "structural",
+          "bytes": 19375987,
+          "lfs_oid": "8acb6adff8cd88d09ea1e6960c80bc5f2b6da5c4"
+        }
+      ],
+      "supporting_files": [
+        {
+          "file": "model_card.md",
+          "bytes": 931,
+          "lfs_oid": "c62405dfeb76b0fd0c5a0bbf9b1d0a0c8ad6e9a8"
+        },
+        {
+          "file": "license.txt",
+          "bytes": 404,
+          "lfs_oid": "db9c01ec98c4394c2eeb3a674554a2a72cf4df6d"
+        }
+      ],
+      "core_discipline_model_bytes": 158364746,
+      "verified_source_facts": [
+        "Project card describes a two-storey clinic with medical, dental, pediatric and imaging suites.",
+        "Project card identifies architecture, MEP and structure files for the same clinic.",
+        "Project-specific licence file states CC BY 4.0 and names buildingSMART International."
+      ],
+      "known_limitations": [
+        "The combined MEP model does not establish separate electrical, plumbing, heating and ventilation sheet coverage without raw model inspection.",
+        "This is a redacted healthcare building, not a residential example.",
+        "No original raster drawing sheets or model-derived view images have been reviewed.",
+        "No four-host native reconstruction or action-plan labels exist for this candidate."
+      ],
+      "status": "SOURCE_PARSE_FAILURE_CANDIDATE_EXCLUDED_PENDING_BYTE_ENCODING_DIAGNOSTIC",
+      "training_status": "NOT_ADMITTED_SOURCE_PARSE_FAILED_NO_SYSTEM_OR_VIEW_REVIEW",
+      "positive_training_eligible": false,
+      "source_validation_attempts": [
+        {
+          "workflow_run_id": 52506133285,
+          "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52506133285",
+          "result": "FAIL",
+          "stage": "raw STEP source audit",
+          "error": "ValueError: Unterminated IFC entity #73829 (IFCCARTESIANPOINT)",
+          "parser_tests": "PASS"
+        },
+        {
+          "workflow_run_id": 52506859764,
+          "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52506859764",
+          "result": "FAIL",
+          "stage": "IfcOpenShell source open",
+          "error": "ifcopenshell.Error: Syntax error during parse, check logs",
+          "parser_and_geometry_tests": "PASS"
+        }
+      ],
+      "exclusion_note": "The 125,780,663-byte MEP IFC did not load through either the pinned lightweight STEP auditor or IfcOpenShell. A text-slice inspection at a later byte offset also reported non-UTF-8 content. The original model's byte integrity and encoding/format failure need diagnosis before any system inventory, model views or human review. Do not count this source as a complete MEP package or positive training data.",
+      "next_gates": [
+        "Verify downloaded bytes against the pinned LFS object and full source SHA-256 using a raw-byte workflow.",
+        "Locate the exact offending byte/entity around #73829 and identify whether the file is malformed, encoded incorrectly, or downloaded incorrectly.",
+        "If parseable after a justified, lossless decoding/repair, inventory system groups and connected member elements per storey before producing discipline views.",
+        "Otherwise reject the source and choose a different complete same-building MEP model."
+      ]
+    },
+    {
+      "id": "ifc-bench-west-riverside-hospital",
+      "source": "IFC-Bench / Wawan Solihin; OpenIFC Model Repository, University of Auckland",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/west_riverside_hospital",
+      "source_model_url": "https://openifcmodel.cs.auckland.ac.nz/",
+      "source_revision": "ebacaf2de71cedd7226897497fcdf8b143c5b66f",
+      "license": "CC BY 3.0 Unported stated in projects/west_riverside_hospital/license.txt. Attribution required to Solihin, W. West Riverside Hospital IFC Models, OpenIFC Model Repository, University of Auckland. The licence file says Professor Robert Amor confirmed this on 2026-04-01.",
+      "source_group_description": "Large multi-storey hospital BIM project with seven discipline models, each supplied in IFC2X3 and IFC4 schemas: architecture, structure, mechanical/HVAC, plumbing, electrical, fire alarm and sprinklers.",
+      "media_type": "seven-discipline IFC model set with paired IFC2X3/IFC4 versions; not a pack of original 2D drawing sheets",
+      "source_models": [
+        {
+          "file": "arc_ifc2x3.ifc",
+          "discipline": "architecture",
+          "schema": "IFC2X3",
+          "bytes": 80318141,
+          "lfs_oid": "1a89c2c3e3180870c5ef555025d9d7f0312241fe"
+        },
+        {
+          "file": "arc_ifc4.ifc",
+          "discipline": "architecture",
+          "schema": "IFC4",
+          "bytes": 80937122,
+          "lfs_oid": "72818a3ba1105bc2007ba4335a796af94406235b"
+        },
+        {
+          "file": "str_ifc2x3.ifc",
+          "discipline": "structural",
+          "schema": "IFC2X3",
+          "bytes": 6398139,
+          "lfs_oid": "177e67728fcce1b45a0205018c593e9e863da59a"
+        },
+        {
+          "file": "str_ifc4.ifc",
+          "discipline": "structural",
+          "schema": "IFC4",
+          "bytes": 6484576,
+          "lfs_oid": "ecaa60a1d3f792d50e5502f5d957e5f4469d00b2"
+        },
+        {
+          "file": "mech_ifc2x3.ifc",
+          "discipline": "mechanical_hvac",
+          "schema": "IFC2X3",
+          "bytes": 78764170,
+          "lfs_oid": "af1abd42d8bc76b8de9c8dc21fb53ecba4b288a3"
+        },
+        {
+          "file": "mech_ifc4.ifc",
+          "discipline": "mechanical_hvac",
+          "schema": "IFC4",
+          "bytes": 73047260,
+          "lfs_oid": "a350cbdac127c629512aff4109ca5a7d77f4e5a0"
+        },
+        {
+          "file": "plumb_ifc2x3.ifc",
+          "discipline": "plumbing",
+          "schema": "IFC2X3",
+          "bytes": 24998920,
+          "lfs_oid": "358f67562e769de3587649ec7d062e83b177a92c"
+        },
+        {
+          "file": "plumb_ifc4.ifc",
+          "discipline": "plumbing",
+          "schema": "IFC4",
+          "bytes": 23762808,
+          "lfs_oid": "a665035dd45e08a44f90dc2c587d55db8f30eb6c"
+        },
+        {
+          "file": "elec_ifc2x3.ifc",
+          "discipline": "electrical",
+          "schema": "IFC2X3",
+          "bytes": 4725101,
+          "lfs_oid": "a4a2922bff946e1124d7f39c9687fb64d6546fbc"
+        },
+        {
+          "file": "elec_ifc4.ifc",
+          "discipline": "electrical",
+          "schema": "IFC4",
+          "bytes": 4435308,
+          "lfs_oid": "81af2f9a322ebec72390a7687f3138559da483c5"
+        },
+        {
+          "file": "fire_ifc2x3.ifc",
+          "discipline": "fire_alarm",
+          "schema": "IFC2X3",
+          "bytes": 906328,
+          "lfs_oid": "395fdf4b13a85ccc63024a1f71dd3647e32467d5"
+        },
+        {
+          "file": "fire_ifc4.ifc",
+          "discipline": "fire_alarm",
+          "schema": "IFC4",
+          "bytes": 905021,
+          "lfs_oid": "363033a90ed307fa190e8e68b24ba9f1181aee0a"
+        },
+        {
+          "file": "sprinkle_ifc2x3.ifc",
+          "discipline": "sprinklers",
+          "schema": "IFC2X3",
+          "bytes": 35659244,
+          "lfs_oid": "3c55db1d89a72ef046d358ac82aea4d49a9d33dc"
+        },
+        {
+          "file": "sprinkle_ifc4.ifc",
+          "discipline": "sprinklers",
+          "schema": "IFC4",
+          "bytes": 33990094,
+          "lfs_oid": "1d69335f46f9c9cfd760c678c4aba56ea2c88cb2"
+        }
+      ],
+      "supporting_files": [
+        {
+          "file": "model_card.md",
+          "bytes": 4571,
+          "lfs_oid": "4bd38292be72223e037bfb453bedc9cd349d5242"
+        },
+        {
+          "file": "license.txt",
+          "bytes": 1059,
+          "lfs_oid": "6840efa8e4e9e343c98057ba7b7146ce7c3b45a2"
+        }
+      ],
+      "all_model_bytes": 455337862,
+      "verified_source_facts": [
+        "Project card identifies seven disciplines, each available in IFC2X3 and IFC4.",
+        "Architecture model covers 8 levels; mechanical model covers 11; structural covers 15; plumbing covers 5; electrical covers 7; fire alarm and sprinkler models cover 5 each.",
+        "Mechanical IFC2X3 has 59,215 products, including 8,732 duct/pipe segments and 1,064 terminals.",
+        "Plumbing IFC2X3 has 26,942 products including 4,308 pipe segments and 474 terminals.",
+        "Project card states no IfcSpace elements exist in any model; spatial analysis must rely on storey containment.",
+        "License file states CC BY 3.0 and names the donor and OpenIFC/University of Auckland attribution."
+      ],
+      "known_limitations": [
+        "Discipline models cover different numbers of storeys (architecture 8, mechanical 11, plumbing 5, electrical 7, fire/sprinkler 5); a common level subset and alignment must be verified before pairing.",
+        "No IfcSpace elements exist, so room/space semantics cannot be assumed from the supplied IFCs.",
+        "The paired IFC4 files have fewer property sets than the IFC2X3 files for some MEP disciplines; preserve schema-specific capability and data differences.",
+        "This is a hospital BIM model, not a set of source 2D drawing sheets.",
+        "No raw IFC files have yet been imported or visually inspected and no four-host reconstruction has been performed."
+      ],
+      "status": "CANDIDATE_PENDING_SOURCE_MODEL_INSPECTION_AND_USER_VISUAL_REVIEW",
+      "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
+      "positive_training_eligible": false
+    },
+    {
+      "id": "ifc-bench-west-riverside-hospital-ifc4-four-discipline",
+      "source": "IFC-Bench / Wawan Solihin; OpenIFC Model Repository, University of Auckland",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/west_riverside_hospital",
+      "source_model_url": "https://openifcmodel.cs.auckland.ac.nz/",
+      "source_revision": "ebacaf2de71cedd7226897497fcdf8b143c5b66f",
+      "license": "CC BY 3.0 Unported stated in projects/west_riverside_hospital/license.txt. Attribution required to Solihin, W. West Riverside Hospital IFC Models, OpenIFC Model Repository, University of Auckland.",
+      "source_group_description": "Four-discipline IFC4 subset of the West Riverside Hospital source family: architecture, mechanical/HVAC, plumbing and electrical. Candidate for evaluating a same-building multi-discipline storey subset; not original 2D drawing sheets.",
+      "media_type": "four separate IFC4 discipline models from one hospital project; model-derived view candidate only",
+      "source_models": [
+        {
+          "file": "arc_ifc4.ifc",
+          "discipline": "architecture",
+          "schema": "IFC4",
+          "bytes": 80937122,
+          "lfs_oid": "72818a3ba1105bc2007ba4335a796af94406235b",
+          "sha256": "230afa4d72a59c9ce18cdd9a7bc7c5c3e409a46078de6e14b19741b4cf92cf09"
+        },
+        {
+          "file": "mech_ifc4.ifc",
+          "discipline": "mechanical_hvac",
+          "schema": "IFC4",
+          "bytes": 73047260,
+          "lfs_oid": "a350cbdac127c629512aff4109ca5a7d77f4e5a0",
+          "sha256": "04a29bc312fe0b026634ad86390e8b72c1d1c1765255351f787503d3d8ce1c13"
+        },
+        {
+          "file": "plumb_ifc4.ifc",
+          "discipline": "plumbing",
+          "schema": "IFC4",
+          "bytes": 23762808,
+          "lfs_oid": "a665035dd45e08a44f90dc2c587d55db8f30eb6c",
+          "sha256": "bb53f0eb8f7295e91e0fb6ec6b79a30022a2e0e248714aab6bb1a8930c4793dd"
+        },
+        {
+          "file": "elec_ifc4.ifc",
+          "discipline": "electrical",
+          "schema": "IFC4",
+          "bytes": 4435308,
+          "lfs_oid": "81af2f9a322ebec72390a7687f3138559da483c5",
+          "sha256": "8e404c4e4c9085338383a89ae57a3a31ebe96ee406214392a1bf69a6775dcecc"
+        }
+      ],
+      "core_discipline_model_bytes": 182182498,
+      "expected_review_questions": [
+        "Which storey IDs/elevations are shared by architecture, mechanical/HVAC, plumbing and electrical?",
+        "Do all four models share the same spatial/map conversion and XY registration?",
+        "Can a coherent per-discipline view be extracted with enough room/background context to review?",
+        "Which services have named systems and port connectivity in the selected common levels?"
+      ],
+      "known_limitations": [
+        "This is a hospital BIM source, not a residential example or source-authored 2D drawing package.",
+        "The four discipline models cover different numbers of levels; a common level intersection and XY alignment must be proven before pairing.",
+        "The source model card reports no IfcSpace elements; room labels and room semantics cannot be assumed.",
+        "Only the IFC4 variants are selected here to avoid mixing schemas; the IFC2X3 files are intentionally excluded from this candidate subset.",
+        "Derived views are not positive planning data unless separately reviewed and admitted."
+      ],
+      "status": "TECHNICAL_VISUAL_REVIEW_COMPLETE_NOT_APPROVED",
+      "training_status": "NOT_ADMITTED_REFERENCE_MODEL_ONLY",
+      "positive_training_eligible": false,
+      "target_storeys_by_file": {
+        "arc_ifc4.ifc": [
+          "Level 1",
+          "Level 2"
+        ],
+        "mech_ifc4.ifc": [
+          "Level 1",
+          "Level 2"
+        ],
+        "plumb_ifc4.ifc": [
+          "Level 1",
+          "Level 2"
+        ],
+        "elec_ifc4.ifc": [
+          "Level 1",
+          "Level 2"
+        ]
+      },
+      "system_view_ids_by_file": {
+        "mech_ifc4.ifc": [
+          2042895,
+          2073318
+        ],
+        "plumb_ifc4.ifc": [
+          689533,
+          681143
+        ],
+        "elec_ifc4.ifc": [
+          130026
+        ]
+      },
+      "system_view_selection_notes": [
+        "IFC STEP IDs are exact selections from the pinned IFC4 source models and are not inferred from system names alone.",
+        "Mechanical 2042895 is SA / DUCT - SUPPLY AIR; 2073318 is RA 52 / DUCT - RETURN AIR.",
+        "Plumbing 689533 is Sanitary 26; 681143 is Domestic Cold Water 3.",
+        "Electrical 130026 is IFC system 32 with light-fixture membership only; it is not a cable, conduit or verified electrical circuit route.",
+        "These extra views are diagnostics from IfcRelAssignsToGroup membership, per-storey containment and IFC port relationships; they remain review-only and are never training-eligible by extraction."
+      ],
+      "common_storey_audit": {
+        "status": "SOURCE_NAMES_AND_ELEVATIONS_MATCH",
+        "selected_storeys": [
+          "Level 1",
+          "Level 2"
+        ],
+        "elevations_mm": {
+          "Level 1": {
+            "architecture": 0,
+            "mechanical_hvac": 0,
+            "plumbing": 0,
+            "electrical": 0
+          },
+          "Level 2": {
+            "architecture": 6000,
+            "mechanical_hvac": 5999.99999999664,
+            "plumbing": 6000.00000000082,
+            "electrical": 5999.99999999928
+          }
+        },
+        "xy_registration_status": "BOUNDS_COMPATIBLE_COMMON_FRAME_PLAUSIBLE_DETAILED_SERVICE_TO_ROOM_ALIGNMENT_UNVERIFIED",
+        "room_space_semantics": "NO_IFCSPACE_ENTITIES_OBSERVED_IN_SELECTED_IFC4_SOURCE_FILES",
+        "reason": "Only common named levels with matching elevations are preselected. Derived views are required to assess geometry extents and registration; no cross-discipline alignment or engineering correctness is asserted.",
+        "bounds_evidence": {
+          "workflow_run_id": 52467258803,
+          "artifact_id": 18122313420,
+          "coordinate_frame": "IFC_WORLD_COORDINATES_SI_METRES",
+          "note": "Per-view geometry bounds are mutually compatible and lie within/close to the architecture extents. This is only a bounding-box compatibility check, not exact registration or service-to-room coordination."
+        }
+      },
+      "view_mode_by_file": {
+        "arc_ifc4.ifc": "footprint"
+      },
+      "review_notes": [
+        "The first architecture horizontal section at storey elevation +1.0 m produced no intersecting geometry in the IFC4 source. The focused view workflow therefore tests an explicit XY-footprint projection for architecture; this is a model-derived review mode, not an authored floor plan. The output must remain ineligible until visually reviewed.",
+        "Diagnostic MEP context overlays are generated by placing the service discipline's own IFC world-coordinate projection over the same-storey architecture footprint, with both source hashes printed on the image. The 1.0 m tolerance is used only for the bounding-box endpoint-containment diagnostic; it is not an alignment correction or engineering coordination approval.",
+        "The eight standalone West Riverside views have completed AI-assisted technical visual triage. Architecture and HVAC Level 1 remain conditional candidates; plumbing is excluded as a whole-floor visual; electrical is only a narrow device-location candidate. The new architecture-context overlay run is pending review. No image is training eligible."
+      ],
+      "architecture_context_overlay": true,
+      "context_alignment_tolerance_m": 1,
+      "visual_review": {
+        "status": "AI_ASSISTED_TECHNICAL_VISUAL_REVIEW_COMPLETE_NOT_HUMAN_APPROVED",
+        "review_file": "training/nextai/operator_phase3/reference_images/WEST_RIVERSIDE_MODEL_DERIVED_VIEW_TECHNICAL_REVIEW_2026-12-29.md",
+        "extraction_run_id": 52467258803,
+        "extraction_artifact_id": 18122313420,
+        "dispositions": {
+          "architecture_level_1": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
+          "architecture_level_2": "CONDITIONAL_GEOMETRY_CANDIDATE_ONLY",
+          "hvac_level_1": "CONDITIONAL_ROUTING_GEOMETRY_CANDIDATE_IMPROVED_BY_ARCHITECTURE_CONTEXT",
+          "hvac_level_2": "WEAK_STANDALONE_CANDIDATE_REMAINS_SPARSE_WITH_CONTEXT",
+          "plumbing_level_1": "EXCLUDED_FROM_POSITIVE_WHOLE_FLOOR_VISUAL_TRAINING_AFTER_CONTEXT_REVIEW",
+          "plumbing_level_2": "EXCLUDED_FROM_POSITIVE_WHOLE_FLOOR_VISUAL_TRAINING_AFTER_CONTEXT_REVIEW",
+          "electrical_level_1": "LIMITED_DEVICE_LOCATION_CANDIDATE_ONLY_AFTER_CONTEXT_REVIEW",
+          "electrical_level_2": "LIMITED_DEVICE_LOCATION_CANDIDATE_ONLY_AFTER_CONTEXT_REVIEW"
+        },
+        "xy_registration_status": "BOUNDS_COMPATIBLE_COMMON_FRAME_PLAUSIBLE_DETAILED_SERVICE_TO_ROOM_ALIGNMENT_UNVERIFIED",
+        "room_space_semantics": "NO_IFCSPACE_ENTITIES_OBSERVED",
+        "limitations": [
+          "Model-derived projections, not original 2D sheets.",
+          "No IFCspace room identities.",
+          "Bounds containment is not detailed geometry alignment or engineering coordination.",
+          "Visual assessment of diagnostic architecture-underlay overlays still pending.",
+          "Architecture-context overlays improve spatial legibility for HVAC Level 1 and device locations but do not add dimensions, room names, circuit routes or verified service connectivity."
+        ],
+        "overlay_workflow_run_id": 52468911898,
+        "overlay_artifact_id": 18123231232,
+        "context_overlay_count": 6,
+        "total_rendered_image_count": 14
+      }
+    },
+    {
+      "id": "innerscene-modern-house-14x10m-ground-first-floor-one-sheet",
+      "source": "Innerscene original model",
+      "licence": "CC0 public domain dedication explicitly stated on source page",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/modern-house-14-x-10-m-ground-and-first-floor-plans-1-100-3a2ca76f",
+      "viewer_url": "https://www.innerscene.com/v/1PvVtc7J6p9ApNAtGImdbP",
+      "download_url": "https://www.innerscene.com/api/library/modern-house-14-x-10-m-ground-and-first-floor-plans-1-100-3a2ca76f/download",
+      "format": "DXF, PDF and SVG",
+      "declared_sheet_count": 1,
+      "sheets": [
+        {
+          "sheet": "A-01-GF+FF",
+          "discipline": "architecture",
+          "title": "Ground and first floor plans",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/modern-house-14-x-10-m-ground-and-first-floor-plans-1-100-3a2ca76f",
+          "download_url": "https://www.innerscene.com/api/library/modern-house-14-x-10-m-ground-and-first-floor-plans-1-100-3a2ca76f/download",
+          "status": "FOUND"
+        }
+      ],
+      "source_group_description": "One A3 sheet at 1:100 contains both ground and first-floor plans of a generic modern two-storey flat-roof house with a cantilevered upper floor; nominal building 14 x 10 m.",
+      "source_confirmed_details": [
+        "External and internal walls.",
+        "Windows and doors with swing arcs.",
+        "Straight stair with UP/DN indication.",
+        "Room names and overall dimensions.",
+        "North arrow, scale bar and notes.",
+        "Matches Innerscene 3D model 2812_house_two_storey_modern."
+      ],
+      "file_metadata": {
+        "declared_dxf": "modern-house-14-x-10-m-ground-and-first-floor-plans-1-100.dxf",
+        "source_drawing_scale": "1:100",
+        "model_space_units": "millimetres",
+        "model_space_geometry_scale": "1:1",
+        "source_page_overall_extent_m": [
+          27.5,
+          10,
+          0
+        ],
+        "nominal_building_extent_m": [
+          14,
+          10,
+          0
+        ],
+        "added_at": "2026-11-14",
+        "available_until": "2031-11-14",
+        "dxf_size_kb": 250
+      },
+      "limitations": [
+        "The page-space overall width (27.5 m) includes the sheet/modelspace extents and must not be mistaken for the 14 m building width.",
+        "Original DXF/PDF/SVG bytes have not yet been materialized or hash-verified.",
+        "No approved viewer-rendered image or full visual inspection has been completed.",
+        "A one-sheet paired-floor drawing can satisfy the two-floor architecture image requirement only after byte integrity, sheet identity and human review."
+      ],
+      "status": "CANDIDATE_SOURCE_BYTES_NOT_MATERIALIZED_HTTP_429",
+      "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
+      "positive_training_eligible": false,
+      "materialization_attempt": {
+        "workflow_run_id": 52470882687,
+        "workflow_artifact_id": 18123701213,
+        "artifact_file": "new-cc0-reference-materialization.zip",
+        "outcome": "ATTEMPT_COMPLETED_NO_SOURCE_BYTES_MATERIALIZED",
+        "http_status": 429,
+        "accepted_original_files": 0,
+        "note": "The official Innerscene API returned HTTP 429 for every tested download. Do not treat this as a successful materialization or retry around the site restriction.",
+        "requested_sheets": 1,
+        "downloaded_sheets": 0
+      }
+    },
+    {
+      "id": "innerscene-colonial-house-12x9m-ground-first-floor-one-sheet",
+      "source": "Innerscene original model",
+      "licence": "CC0 public domain dedication explicitly stated on source page",
+      "source_page_url": "https://www.innerscene.com/tools/library/drawings/colonial-house-12-x-9-m-ground-and-first-floor-plans-1-100-1339beb2",
+      "viewer_url": "https://www.innerscene.com/v/2RrxBaXKB6dmvjZWGeGTEe",
+      "download_url": "https://www.innerscene.com/api/library/colonial-house-12-x-9-m-ground-and-first-floor-plans-1-100-1339beb2/download",
+      "format": "DXF, PDF and SVG",
+      "declared_sheet_count": 1,
+      "sheets": [
+        {
+          "sheet": "A-01-GF+FF",
+          "discipline": "architecture",
+          "title": "Ground and first floor plans",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/colonial-house-12-x-9-m-ground-and-first-floor-plans-1-100-1339beb2",
+          "download_url": "https://www.innerscene.com/api/library/colonial-house-12-x-9-m-ground-and-first-floor-plans-1-100-1339beb2/download",
+          "status": "FOUND"
+        }
+      ],
+      "source_group_description": "One A3 sheet at 1:100 contains both ground and first-floor plans of a generic two-storey centre-hall colonial house; nominal building 12 x 9 m.",
+      "source_confirmed_details": [
+        "External and internal walls.",
+        "Windows and doors with swing arcs.",
+        "Straight stair with UP/DN indication.",
+        "Room names and overall dimensions.",
+        "North arrow, scale bar and notes.",
+        "Matches Innerscene 3D model 2812_house_two_storey_colonial."
+      ],
+      "file_metadata": {
+        "declared_dxf": "colonial-house-12-x-9-m-ground-and-first-floor-plans-1-100.dxf",
+        "source_drawing_scale": "1:100",
+        "model_space_units": "millimetres",
+        "model_space_geometry_scale": "1:1",
+        "source_page_overall_extent_m": [
+          27.5,
+          9,
+          0
+        ],
+        "nominal_building_extent_m": [
+          12,
+          9,
+          0
+        ],
+        "added_at": "2026-11-13",
+        "available_until": "2031-11-13",
+        "dxf_size_kb": 247
+      },
+      "limitations": [
+        "The page-space overall width (27.5 m) includes the sheet/modelspace extents and must not be mistaken for the 12 m building width.",
+        "Original DXF/PDF/SVG bytes have not yet been materialized or hash-verified.",
+        "No approved viewer-rendered image or full visual inspection has been completed.",
+        "A one-sheet paired-floor drawing can satisfy the two-floor architecture image requirement only after byte integrity, sheet identity and human review."
+      ],
+      "status": "CANDIDATE_SOURCE_BYTES_NOT_MATERIALIZED_HTTP_429",
+      "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
+      "positive_training_eligible": false,
+      "materialization_attempt": {
+        "workflow_run_id": 52470882687,
+        "workflow_artifact_id": 18123701213,
+        "artifact_file": "new-cc0-reference-materialization.zip",
+        "outcome": "ATTEMPT_COMPLETED_NO_SOURCE_BYTES_MATERIALIZED",
+        "http_status": 429,
+        "accepted_original_files": 0,
+        "note": "The official Innerscene API returned HTTP 429 for every tested download. Do not treat this as a successful materialization or retry around the site restriction.",
+        "requested_sheets": 1,
+        "downloaded_sheets": 0
+      }
+    },
+    {
+      "id": "innerscene-5bedroom-duplex-15x14m-five-sheet-set",
+      "source": "Innerscene original model",
+      "licence": "CC0 public domain dedication explicitly stated on each located source page",
+      "source_group_description": "A five-sheet, 15 x 14 m, two-storey five-bedroom duplex drawing set. Four exact source pages are located; sheet 1 ground-floor source page remains unlocated.",
+      "declared_sheet_count": 5,
+      "sheets": [
+        {
+          "sheet": "A-02",
+          "discipline": "architecture",
+          "title": "First floor plan",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/5-bedroom-duplex-house-first-floor-plan-871f1ba9",
+          "download_url": "https://www.innerscene.com/api/library/5-bedroom-duplex-house-first-floor-plan-871f1ba9/download",
+          "status": "FOUND"
+        },
+        {
+          "sheet": "A-04",
+          "discipline": "architecture",
+          "title": "Front and side elevations",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/5-bedroom-duplex-house-front-and-side-elevations-89d0ded2",
+          "download_url": "https://www.innerscene.com/api/library/5-bedroom-duplex-house-front-and-side-elevations-89d0ded2/download",
+          "status": "FOUND"
+        },
+        {
+          "sheet": "A-05",
+          "discipline": "architecture",
+          "title": "Section A-A through stair",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/5-bedroom-duplex-house-section-a-a-570d8777",
+          "download_url": "https://www.innerscene.com/api/library/5-bedroom-duplex-house-section-a-a-570d8777/download",
+          "status": "FOUND"
+        }
+      ],
+      "missing_required_sheet": "A-01 ground-floor plan exact source URL not yet located; A-03 roof plan URL also not yet located. Only A-02/A-04/A-05 are currently downloadable candidates.",
+      "source_confirmed_details": [
+        "Generic two-storey five-bedroom duplex; main block 15 x 14 m.",
+        "Ground floor includes a guest bedroom en-suite; first floor includes master suite and three other bedrooms with ensuites.",
+        "First floor sheet has room names/areas, grids and dimensioning.",
+        "Section A-A includes foundations, ground slab, first-floor slab, dog-leg stair, cut walls/openings, roof structure, levels and storey heights.",
+        "Elevation sheet contains windows/doors, porch columns, balcony railing, hipped roof, levels and heights."
+      ],
+      "limitations": [
+        "Do not join sheets until the exact first-sheet and project family match is confirmed.",
+        "Not a complete source set yet. A-01 and A-03 source page URLs are still unresolved.",
+        "The original files are not materialized or hash-verified."
+      ],
+      "status": "CANDIDATE_SOURCE_BYTES_NOT_MATERIALIZED_HTTP_429",
+      "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
+      "positive_training_eligible": false,
+      "missing_required_sheets": [
+        "A-01 ground-floor plan: exact source page URL not located",
+        "A-03 roof plan: exact source page URL not located"
+      ],
+      "located_sheet_count": 3,
+      "materialization_attempt": {
+        "workflow_run_id": 52470882687,
+        "workflow_artifact_id": 18123701213,
+        "artifact_file": "new-cc0-reference-materialization.zip",
+        "outcome": "ATTEMPT_COMPLETED_NO_SOURCE_BYTES_MATERIALIZED",
+        "http_status": 429,
+        "accepted_original_files": 0,
+        "note": "The official Innerscene API returned HTTP 429 for every tested download. Do not treat this as a successful materialization or retry around the site restriction.",
+        "requested_sheets": 3,
+        "downloaded_sheets": 0
+      }
+    },
+    {
+      "id": "innerscene-two-storey-house-power-and-lighting-8x12m-pair",
+      "source": "Innerscene original model",
+      "licence": "CC0 public domain dedication explicitly stated on both source pages",
+      "source_group_description": "Two separate 8 x 12 m two-storey electrical reference sheets: ground/first floor power and lighting plans. They share the same stated overall extents and stair/panel context but exact common-model source relationship must be checked before pairing.",
+      "declared_sheet_count": 2,
+      "sheets": [
+        {
+          "sheet": "E-POWER",
+          "discipline": "electrical",
+          "title": "Ground and first floor power plans",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/two-storey-house-power-plans-per-floor-1-100-4f01c56a",
+          "download_url": "https://www.innerscene.com/api/library/two-storey-house-power-plans-per-floor-1-100-4f01c56a/download",
+          "status": "FOUND"
+        },
+        {
+          "sheet": "E-LIGHT",
+          "discipline": "electrical",
+          "title": "Ground and first floor lighting plans",
+          "source_page_url": "https://www.innerscene.com/tools/library/drawings/two-storey-house-lighting-plans-per-floor-1-100-ec302769",
+          "download_url": "https://www.innerscene.com/api/library/two-storey-house-lighting-plans-per-floor-1-100-ec302769/download",
+          "status": "FOUND"
+        }
+      ],
+      "source_confirmed_details": [
+        "Power sheet includes sockets by room, kitchen/appliance circuits, cooker outlet, shaver socket, panel under stair and numbered circuits.",
+        "Lighting sheet includes lights, two-way stair switching, bathroom fans, detectors and circuits L1-L3.",
+        "Both sheets describe an 8 x 12 m two-storey house, DXF in millimetres at 1:1 with named layers."
+      ],
+      "limitations": [
+        "Both source pages use generic titles and do not identify a common model/building ID; identical extents are not enough to prove common-building correspondence.",
+        "No architecture sheets have been identified for this exact building; do not pair with A-201/A-202 or another unrelated building.",
+        "Original DXF/PDF/SVG bytes have not yet been materialized or hash-verified.",
+        "Not a complete eight-sheet coordinated MEP package."
+      ],
+      "status": "CANDIDATE_SOURCE_BYTES_NOT_MATERIALIZED_HTTP_429",
+      "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
+      "positive_training_eligible": false,
+      "materialization_attempt": {
+        "workflow_run_id": 52470882687,
+        "workflow_artifact_id": 18123701213,
+        "artifact_file": "new-cc0-reference-materialization.zip",
+        "outcome": "ATTEMPT_COMPLETED_NO_SOURCE_BYTES_MATERIALIZED",
+        "http_status": 429,
+        "accepted_original_files": 0,
+        "note": "The official Innerscene API returned HTTP 429 for every tested download. Do not treat this as a successful materialization or retry around the site restriction.",
+        "requested_sheets": 2,
+        "downloaded_sheets": 0
+      }
+    },
+    {
+      "id": "amatect-virginia-farmhouse-drawing-set-v001-25page-pdf",
+      "source": "Amatect / Jay Osborne, original work, published 15 February 2015",
+      "source_page_url": "https://commons.wikimedia.org/wiki/File:Farmhouse_Drawing_Set_V-001.pdf",
+      "source_file_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Farmhouse_Drawing_Set_V-001.pdf",
+      "author": "Jay Osborne / Amatect",
+      "licence": "Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0), explicitly stated by the copyright holder.",
+      "attribution": "Amatect / Jay Osborne (2014-2015), Farmhouse Drawing Set V-001. Provide attribution, license link and indication of changes; derivative works must be shared under CC BY-SA 3.0 or a compatible license.",
+      "declared_pdf_pages": 25,
+      "pdf_bytes": 2660844,
+      "source_sha1": "bea8a1911b9cebffadaebee5c603dfa360a41ece",
+      "format": "Original 25-page construction/educational drawing-set PDF; the page states a companion DWG is available from amatect.com/farmhouse.",
+      "identified_sheets": [
+        {
+          "sheet": "A1.2",
+          "title": "1st floor plan",
+          "pdf_page_zero_index": 5,
+          "scale": "1/4 in = 1 ft",
+          "features": [
+            "living room",
+            "kitchen",
+            "dining",
+            "WC",
+            "utility",
+            "laundry",
+            "coats",
+            "porches",
+            "central stair",
+            "doors and swing arcs",
+            "dimension chains",
+            "north arrow"
+          ]
+        },
+        {
+          "sheet": "A1.3",
+          "title": "2nd floor plan",
+          "pdf_page_zero_index": 6,
+          "scale": "1/4 in = 1 ft",
+          "features": [
+            "main bedroom",
+            "bedroom",
+            "bathroom",
+            "stair hall",
+            "stair geometry",
+            "16 risers at 7.5 in",
+            "dimensions",
+            "north arrow"
+          ]
+        },
+        {
+          "sheet": "A1.5",
+          "title": "1st floor reflected ceiling and electrical plan",
+          "pdf_page_zero_index": 8
+        },
+        {
+          "sheet": "A1.6",
+          "title": "2nd floor reflected ceiling and electrical plan",
+          "pdf_page_zero_index": 9
+        },
+        {
+          "sheet": "A3.0-A3.2",
+          "title": "Building sections",
+          "pdf_page_zero_index": null
+        },
+        {
+          "sheet": "A4.3",
+          "title": "Doors and windows",
+          "pdf_page_zero_index": null
+        }
+      ],
+      "source_confirmed_notes": [
+        "The cover sheet index lists site, foundation, first-floor, second-floor, roof, first/second-floor reflected ceiling/electrical, detail, elevation, section, door/window and schedule sheets.",
+        "The creator states that the drawings are primarily intended for educational uses and disclaims construction/legal-service status.",
+        "The notes say plumbing and HVAC are design-build items and electrical symbols show basic fixture layouts; do not treat this set as complete coordinated MEP drawings."
+      ],
+      "limitations": [
+        "CC BY-SA 3.0 attribution and share-alike obligations apply; explicit compatibility review is required before internal training or model distribution.",
+        "The original set is educational and not a construction-certified design.",
+        "DXF conversion generated 317 repairs and has unsupported/unstable classes; compare to the original DWG/PDF or a native AutoCAD open before trusting affected geometry.",
+        "Candidate WCS origins and local footprint transformation are not approved; the vector primitives have not been semantically classified into wall, room, door/window or stair schedules.",
+        "Host-specific plans remain drafts and are not human reviewed or approved.",
+        "This set provides architecture, sections/details and electrical reflected-ceiling sheets only. It does not include complete same-building HVAC and plumbing plans required for coordinated MEP."
+      ],
+      "materialization_status": "ORIGINAL_PDF_AND_OFFICIAL_DWG_DOWNLOADED_HASH_VERIFIED_DXF_DERIVATIVE_AND_PLAN_VECTOR_AUDIT_MATERIALIZED",
+      "visual_review_status": "ASSISTANT_VISUAL_SOURCE_COMPARISON_COMPLETE_HUMAN_VISUAL_AND_ENGINEERING_APPROVAL_PENDING",
+      "status": "SOURCE_BYTES_AND_REVIEW_PREVIEWS_VERIFIED_RIGHTS_REVIEW_PENDING",
+      "training_status": "CONDITIONAL_ARCHITECTURE_ONLY_USE_APPROVED_PRIVATE_PHASE3_PLANNING_REVIEW_STILL_REQUIRED",
+      "positive_training_eligible": false,
+      "declared_sheet_count": 1,
+      "sheets": [
+        {
+          "sheet": "PDF-SET",
+          "discipline": "architecture_and_electrical_multi_sheet",
+          "title": "Farmhouse Drawing Set V-001 — original 25-page PDF",
+          "source_page_url": "https://commons.wikimedia.org/wiki/File:Farmhouse_Drawing_Set_V-001.pdf",
+          "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Farmhouse_Drawing_Set_V-001.pdf",
+          "licence": "Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0); attribution and share-alike obligations apply.",
+          "source_sha1": "bea8a1911b9cebffadaebee5c603dfa360a41ece",
+          "expected_bytes": 2660844,
+          "status": "FOUND_SOURCE_FILE_DIRECT_DOWNLOAD_PENDING_BYTE_VERIFICATION",
+          "identified_pdf_pages": [
+            {
+              "sheet": "A1.2",
+              "title": "First-floor plan",
+              "pdf_page_zero_index": 5
+            },
+            {
+              "sheet": "A1.3",
+              "title": "Second-floor plan",
+              "pdf_page_zero_index": 6
+            },
+            {
+              "sheet": "A1.5",
+              "title": "First-floor reflected ceiling/electrical plan",
+              "pdf_page_zero_index": 8
+            },
+            {
+              "sheet": "A1.6",
+              "title": "Second-floor reflected ceiling/electrical plan",
+              "pdf_page_zero_index": 9
+            }
+          ]
+        }
+      ],
+      "materialized_file": {
+        "path": "PDF-SET/source.pdf",
+        "bytes": 2660844,
+        "sha1": "bea8a1911b9cebffadaebee5c603dfa360a41ece",
+        "sha256": "5d3c5552f4fc5710e1bef0b92c6c5f35f460da47b22e7a80e9e4183b56dbfdbf",
+        "page_count": 25,
+        "workflow_run_id": 52497913699,
+        "artifact_id": 18134153100,
+        "dwg_path": "CAD-SOURCE/FarmhouseV-001a.dwg"
+      },
+      "visual_review": {
+        "status": "ASSISTANT_VISUAL_REVIEW_COMPLETE_HUMAN_APPROVAL_PENDING",
+        "contact_sheet_path": "/mnt/data/amatect-farmhouse-review-contact-sheet.png",
+        "package_path": "/mnt/data/amatect-farmhouse-source-review-package.zip",
+        "dispositions": {
+          "A1.2": "CONDITIONAL_TWO_LEVEL_ARCHITECTURE_REFERENCE_CANDIDATE",
+          "A1.3": "CONDITIONAL_TWO_LEVEL_ARCHITECTURE_REFERENCE_CANDIDATE",
+          "A1.5": "CONDITIONAL_ELECTRICAL_RCP_REFERENCE_CANDIDATE",
+          "A1.6": "CONDITIONAL_ELECTRICAL_RCP_REFERENCE_CANDIDATE"
+        },
+        "pages": [
+          {
+            "sheet": "A1.2",
+            "page_index": 5,
+            "sha256": "f97bee32cef9c562186dbee668b740808d097320a69edb57134a4e543ac54cff",
+            "title": "First-floor plan"
+          },
+          {
+            "sheet": "A1.3",
+            "page_index": 6,
+            "sha256": "5892ae853ffda7150adefe1a58593bfae76b9fb9283da7b9a0d1c73d72e7b2f7",
+            "title": "Second-floor plan"
+          },
+          {
+            "sheet": "A1.5",
+            "page_index": 8,
+            "sha256": "5a00e31afffb2c0c5bfa4f5e7d403bd217179622a985d847ab44d73a6abe0384",
+            "title": "First-floor reflected ceiling/electrical plan"
+          },
+          {
+            "sheet": "A1.6",
+            "page_index": 9,
+            "sha256": "8e27e6094662828add94d13400080fa093246747e777f1078d3d804c027c35e5",
+            "title": "Second-floor reflected ceiling/electrical plan"
+          }
+        ],
+        "limitations": [
+          "PDF pages are imperial units at 1/4 inch = 1 foot; preserve native units in source observations.",
+          "The source creator states the set is intended primarily for educational use and disclaims construction/legal-service status.",
+          "The CC BY-SA 3.0 share-alike obligation has not been accepted for commercial NextAI training or model distribution.",
+          "The source set contains no complete same-building plumbing and HVAC sheets; it cannot satisfy the Phase 3 eight-sheet coordinated MEP requirement.",
+          "Visual review is an AI-assisted source triage only; human engineering review and user approval are pending."
+        ],
+        "training_eligibility_changed": false,
+        "commercial_training_licence_compatibility": "PENDING_EXPLICIT_REVIEW"
+      },
+      "source_review_note": "training/nextai/operator_phase3/reference_images/AMATECT_FARMHOUSE_DRAWING_SET_TECHNICAL_REVIEW_2026-12-29.md",
+      "source_cad": {
+        "official_download_page": "https://www.amatect.com/farmhouse",
+        "official_dwg_url": "https://www.amatect.com/s/FarmhouseV-001a.dwg",
+        "dwg_signature": "AC1027",
+        "dwg_bytes": 1928787,
+        "dwg_sha256": "a8a06a5aebf91fd79398b505d299f8becd9e5deee9832603bd813dfc6bd6ab43",
+        "dwg_sha1": "e332e9f1e86ccad05c13a9b94a530aa28d16065c",
+        "workflow_run_id": 52497913699,
+        "artifact_id": 18134153100,
+        "conversion": {
+          "tool": "LibreDWG dwg2dxf",
+          "upstream_commit": "0e062c4cd7e9f39eb2dcf2ae17d5f76ab4ce7b90",
+          "archive_git_blob_sha1": "f30d50ed8e86094a43ca88a90c5f5cdf9d6ef048",
+          "license": "GPL-3.0-or-later",
+          "dxf_bytes": 12212477,
+          "dxf_sha256": "ed9fd441c86ba971dd006d77dc92e2168f2cb1ca152d9bd24d76216e813357bf",
+          "acadver": "AC1027",
+          "insunits": 1,
+          "unit": "inch",
+          "modelspace_entity_count": 19940,
+          "audit_errors": 0,
+          "audit_fixes": 317,
+          "caveat": "LibreDWG reported unknown SAB tags and unstable/unsupported objects. DXF remains inspection-only, not authoritative."
+        },
+        "vector_audit": {
+          "script": "training/nextai/operator_phase3/extract_amatect_plans.py",
+          "path": "CAD-SOURCE/converted/plan-vector-coordinate-audit.v1.json",
+          "bytes": 1031803,
+          "sha256": "20b12f9413c9b408e913e5898872a41fd7dbd178f5bc9b0872b0fb4207a43c13",
+          "parser": "ezdxf 1.4.4",
+          "sheets": [
+            {
+              "sheet": "A1.2",
+              "entities": 553,
+              "lines": 373,
+              "dimensions": 59,
+              "arcs": 5,
+              "circles": 10,
+              "polylines": 21,
+              "inserts": 24,
+              "leaders": 11,
+              "mtext": 49,
+              "hatches": 1
+            },
+            {
+              "sheet": "A1.3",
+              "entities": 477,
+              "lines": 295,
+              "dimensions": 55,
+              "arcs": 13,
+              "circles": 10,
+              "polylines": 17,
+              "inserts": 24,
+              "leaders": 14,
+              "mtext": 47,
+              "ellipses": 1,
+              "hatches": 1
+            }
+          ],
+          "proposed_footprint_mm": {
+            "width": 9753.6,
+            "depth": 4876.8
+          },
+          "proposed_sheet_origins_wcs_inches": {
+            "A1_2": [
+              1824.000078465245,
+              6577.274715468215
+            ],
+            "A1_3": [
+              3456.000078465245,
+              6577.274715468215
+            ]
+          },
+          "origin_status": "PROPOSED_NOT_HUMAN_APPROVED",
+          "semantic_mapping_status": "UNMAPPED_VECTOR_PRIMITIVES",
+          "training_eligible": false
+        }
+      },
+      "license_compatibility_status": "PROJECT_OWNER_CONDITIONALLY_APPROVED_PRIVATE_TRAINING_USE_CC_BY_SA_3_0",
+      "project_license_decision": {
+        "decision_file": "training/nextai/operator_phase3/licensing/AMATECT_FARMHOUSE_V001_CC_BY_SA_3_0_CONDITIONAL_APPROVAL_2026-12-29.md",
+        "decision_date": "2026-12-29",
+        "authority": "Explicit project-owner instruction in the current conversation to approve CC BY-SA 3.0 compatibility.",
+        "approved_scope": [
+          "private/internal training-data preparation",
+          "private Phase 3 architecture-planning dataset",
+          "commercial project development subject to CC BY-SA terms"
+        ],
+        "requirements": [
+          "Attribution to Amatect / Jay Osborne (2014-2015)",
+          "Source and CC BY-SA 3.0 links included",
+          "Identify modifications to rendered/derived assets",
+          "Publicly redistributed adaptations remain under CC BY-SA 3.0 or a compatible licence",
+          "No implied creator endorsement or additional restrictions"
+        ],
+        "adapter_distribution": "Keep a Phase 3 adapter trained on this source private pending a separate legal release decision, or distribute it under CC BY-SA 3.0; do not assume proprietary model-weight release is compatible.",
+        "legal_status_note": "Project admission decision, not legal advice or a legal opinion. Creative Commons AI-training guidance adopts a conservative approach and notes copyright exceptions and model-adaptation questions may depend on facts and jurisdiction.",
+        "source_attribution": "Amatect / Jay Osborne (2014-2015), Farmhouse Drawing Set V-001.",
+        "kaggle_dataset_visibility": "PRIVATE_REQUIRED_WHILE_AMATECT_SOURCE_OR_ADAPTED_DRAWING_DATA_IS_INCLUDED",
+        "public_kaggle_distribution": "NOT_APPROVED_UNDER_CURRENT_PRIVATE-USE_DECISION; a separate ShareAlike-compliant project-owner release decision is required."
+      }
+    },
+    {
+      "id": "20vision-house-plans-multilevel-dxf-collection",
+      "source": "20vision / AI Architectures public house-plans GitHub repository",
+      "source_repository": "https://github.com/20vision/house-plans",
+      "source_page": "https://floorplan.ai-architectures.com/house-plans",
+      "license_status": "NO_GITHUB_LICENSE_FILE_OR_FORMAL_OPEN_SOURCE_LICENSE_DECLARED",
+      "site_terms_summary": "Repository README permits download/use for ideas, study and research and asks users to link back if sharing/publishing; for anything else it directs users to contact support. This is not a blanket commercial/ML training license.",
+      "index_file": "index.csv",
+      "repository_inventory": {
+        "total_plans": 503,
+        "multi_level_plans": 157,
+        "multi_level_with_zero_automated_issue_flags": 15,
+        "selection_date": "2026-12-29"
+      },
+      "selected_zero_issue_two_level_candidates": [
+        {
+          "slug": "2800-sq-ft-5-bedroom-house-plans",
+          "levels": 2,
+          "footprint_m": [
+            17.4,
+            9.7
+          ],
+          "rooms": 21,
+          "indoor_area_m2_including_garage": 296,
+          "dxf_units": "inches",
+          "page_url": "https://floorplan.ai-architectures.com/house-plans/2800-sq-ft-5-bedroom-house-plans",
+          "dxf_files": [
+            "plan-level1.dxf",
+            "plan-level2.dxf"
+          ],
+          "support_files": [
+            "building.json",
+            "area-schedule.csv",
+            "plan-set.pdf",
+            "model.ifc"
+          ],
+          "known_issues": 0
+        },
+        {
+          "slug": "4-bedroom-craftsman-house-plans",
+          "levels": 2,
+          "footprint_m": [
+            12.2,
+            14.4
+          ],
+          "rooms": 22,
+          "indoor_area_m2_including_garage": 290,
+          "dxf_units": "inches",
+          "page_url": "https://floorplan.ai-architectures.com/house-plans/4-bedroom-craftsman-house-plans",
+          "dxf_files": [
+            "plan-level1.dxf",
+            "plan-level2.dxf"
+          ],
+          "support_files": [
+            "building.json",
+            "area-schedule.csv",
+            "plan-set.pdf",
+            "model.ifc"
+          ],
+          "known_issues": 0
+        },
+        {
+          "slug": "5-bedroom-craftsman-house-plans",
+          "levels": 2,
+          "footprint_m": [
+            14.8,
+            12.8
+          ],
+          "rooms": 21,
+          "indoor_area_m2_including_garage": 310,
+          "dxf_units": "inches",
+          "page_url": "https://floorplan.ai-architectures.com/house-plans/5-bedroom-craftsman-house-plans",
+          "dxf_files": [
+            "plan-level1.dxf",
+            "plan-level2.dxf"
+          ],
+          "support_files": [
+            "building.json",
+            "area-schedule.csv",
+            "plan-set.pdf",
+            "model.ifc"
+          ],
+          "known_issues": 0
+        },
+        {
+          "slug": "5-bedroom-house-plan-170-m2",
+          "levels": 2,
+          "footprint_m": [
+            11.2,
+            9.7
+          ],
+          "rooms": 19,
+          "indoor_area_m2_including_garage": 193,
+          "dxf_units": "millimetres",
+          "page_url": "https://floorplan.ai-architectures.com/house-plans/5-bedroom-house-plan-170-m2",
+          "dxf_files": [
+            "plan-level1.dxf",
+            "plan-level2.dxf"
+          ],
+          "support_files": [
+            "building.json",
+            "area-schedule.csv",
+            "plan-set.pdf",
+            "model.ifc"
+          ],
+          "known_issues": 0
+        },
+        {
+          "slug": "double-storey-house-plans",
+          "levels": 2,
+          "footprint_m": [
+            13,
+            12.4
+          ],
+          "rooms": 20,
+          "indoor_area_m2_including_garage": 275,
+          "dxf_units": "millimetres",
+          "page_url": "https://floorplan.ai-architectures.com/house-plans/double-storey-house-plans",
+          "dxf_files": [
+            "plan-level1.dxf",
+            "plan-level2.dxf"
+          ],
+          "support_files": [
+            "building.json",
+            "area-schedule.csv",
+            "plan-set.pdf",
+            "model.ifc"
+          ],
+          "known_issues": 0
+        }
+      ],
+      "rights_hold": "The README does not expressly address machine-learning training or commercial model distribution. Contact publisher for written permission/clarification before downloading into the positive training corpus.",
+      "known_limitations": [
+        "Plans are AI-generated concept designs, not source-authored or construction-certified drawings.",
+        "Zero issue flags refer only to the repository's automated checks and are not engineering QA or native host acceptance.",
+        "DXF files use mixed inches/mm; preserve native units.",
+        "Not admitted as positive data pending explicit rights clearance and visual/geometry review."
+      ],
+      "status": "CANDIDATE_PENDING_PUBLISHER_PERMISSION_AND_VISUAL_REVIEW",
+      "training_status": "NOT_ADMITTED_REFERENCE_ONLY",
+      "positive_training_eligible": false
+    },
+    {
+      "id": "ifc-bench-wbdg-office-two-storey-architecture-mep",
+      "source": "IFC-Bench / U.S. Army Corps of Engineers ERDC-CERL; buildingSMART alliance / NIBS; Whole Building Design Guide",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/wbdg_office",
+      "source_model_url": "https://www.wbdg.org/bim/cobie/common-bim-files",
+      "source_revision": "2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1",
+      "source_group_description": "Two-story office building with separate architecture, combined MEP and structural IFC models. Candidate for a same-building ground/upper architecture+MEP reference group after source audit and MEP discipline extraction.",
+      "media_type": "IFC2X3 architecture + combined MEP + structural source models; model-derived plan views, not source-authored 2D sheets",
+      "license": "WBDG Common BIM Files reuse terms: copy, distribute, display, use and make derivative works, including for-profit use, without cost/use restriction, provided proper source citation accompanies presentation. Not a Creative Commons licence. The repository redistributes the files as obtained and holds no separate grant.",
+      "attribution": "U.S. Army Corps of Engineers ERDC-CERL and buildingSMART alliance (2011), Common Building Information Model Files: Office Building, 2011-09-14 IFC 2x3 Coordination MVD. National Institute of Building Sciences / WBDG.",
+      "source_models": [
+        {
+          "file": "arc.ifc",
+          "discipline": "architecture",
+          "schema": "IFC2X3",
+          "bytes": 4099293,
+          "lfs_oid": "d40add7f3d14d4b3d6de2aa9976841ccf672d0a1"
+        },
+        {
+          "file": "mep.ifc",
+          "discipline": "mep_combined",
+          "schema": "IFC2X3",
+          "bytes": 41894594,
+          "lfs_oid": "a15b5ae015d7e7e757379f4fb3d194f762bd977b"
+        },
+        {
+          "file": "str.ifc",
+          "discipline": "structural",
+          "schema": "IFC2X3",
+          "bytes": 11067475,
+          "lfs_oid": "2fefdc847ed0ea71c66bc8dd0d61969563f3d649"
+        }
+      ],
+      "supporting_files": [
+        {
+          "file": "model_card.md",
+          "bytes": 838,
+          "lfs_oid": "06d22d8d7efc3d3919a168084ecc30a2e2b83f33"
+        },
+        {
+          "file": "license.txt",
+          "bytes": 1804,
+          "lfs_oid": "72cdb1bf8f39b37f09e0e6547921352afe53af76"
+        }
+      ],
+      "core_discipline_model_bytes": 45993887,
+      "source_rights_review_status": "PERMISSIVE_ATTRIBUTION_ONLY_COMMERCIAL_USE_GRANT_RECORDED_SOURCE_CITATION_REQUIRED",
+      "status": "SOURCE_AUDIT_AND_ARCHITECTURE_VIEW_REVIEW_COMPLETE_MEP_DISCIPLINES_UNCLASSIFIED",
+      "training_status": "ARCHITECTURE_ONLY_CANDIDATE_PENDING_USER_VISUAL_AND_HOST_PLAN_REVIEW_MEP_NOT_ADMITTED",
+      "positive_training_eligible": false,
+      "next_gates": [
+        "Download exact pinned IFC source bytes and verify declared byte counts and LFS object IDs.",
+        "Audit architecture and MEP IFC storeys, units, element types, system groups and port relationships.",
+        "Prove common ground/upper storey identities and elevations across architecture and MEP.",
+        "Split combined MEP model into electrical, HVAC/mechanical-services and plumbing categories using source model system/type membership; report unclassified elements.",
+        "Render eight model-derived review views with original source hashes and exact output hashes.",
+        "Human visual review and host-specific action-plan review before admission."
+      ],
+      "raw_source_inspection": {
+        "status": "COMPLETE_PINNED_SOURCE_AUDIT_CI_PASS",
+        "source_revision": "2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1",
+        "workflow_run_id": 52505920606,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52505920606",
+        "artifact_id": 18136793805,
+        "files": [
+          {
+            "file": "arc.ifc",
+            "discipline": "architecture",
+            "bytes": 4099293,
+            "sha256": "7108485ac8d2856922a83f1353aea8c6eaab60ff393546750bf648200617a544",
+            "schema": "IFC2X3",
+            "active_length_unit": "METRE",
+            "entity_count": 62930,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 3,
+              "IFCSPACE": 99,
+              "IFCWALLSTANDARDCASE": 487,
+              "IFCDOOR": 102,
+              "IFCWINDOW": 69,
+              "IFCSTAIR": 2,
+              "IFCSTAIRFLIGHT": 0,
+              "IFCSLAB": 2
+            },
+            "storeys": [
+              {
+                "name": "Level 1",
+                "elevation": 0,
+                "unit": "METRE",
+                "directly_contained_element_count": 403
+              },
+              {
+                "name": "Level 2",
+                "elevation": 4.267220999999476,
+                "unit": "METRE",
+                "directly_contained_element_count": 333
+              },
+              {
+                "name": "Roof",
+                "elevation": 7.924820999999477,
+                "unit": "METRE",
+                "directly_contained_element_count": 10
+              }
+            ]
+          },
+          {
+            "file": "mep.ifc",
+            "discipline": "combined_mep",
+            "bytes": 41894594,
+            "sha256": "835263f1a9f84663e19b2d1a73420a09919293d7932a3a514d1fa26ede3dcc1e",
+            "schema": "IFC2X3",
+            "active_length_unit": "METRE",
+            "entity_count": 702618,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 3,
+              "IFCSPACE": 198,
+              "IFCFLOWCONTROLLER": 12,
+              "IFCFLOWFITTING": 2241,
+              "IFCFLOWSEGMENT": 1959,
+              "IFCENERGYCONVERSIONDEVICE": 1,
+              "IFCFLOWMOVINGDEVICE": 11
+            },
+            "storeys": [
+              {
+                "name": "Level 1",
+                "elevation": 0,
+                "unit": "METRE",
+                "directly_contained_element_count": 2208
+              },
+              {
+                "name": "Level 2",
+                "elevation": 4.267220999999476,
+                "unit": "METRE",
+                "directly_contained_element_count": 1386
+              },
+              {
+                "name": "Roof",
+                "elevation": 7.924820999999477,
+                "unit": "METRE",
+                "directly_contained_element_count": 347
+              }
+            ],
+            "system_catalogue": {
+              "system_entity_count": 0,
+              "port_connection_relationship_count": 0,
+              "port_to_element_relationship_count": 0,
+              "nested_port_count": 0,
+              "systems_linked_to_building_count": 0
+            }
+          },
+          {
+            "file": "str.ifc",
+            "discipline": "structural",
+            "bytes": 11067475,
+            "sha256": "3286777da15bac8a5b2bffaa14fd10a34fa72cbdfbabc8b072c05737f4c280cb",
+            "schema": "IFC2X3",
+            "active_length_unit": "METRE",
+            "entity_count": 184489,
+            "important_entity_counts": {
+              "IFCBUILDINGSTOREY": 4,
+              "IFCBEAM": 356,
+              "IFCCOLUMN": 80,
+              "IFCROOF": 3,
+              "IFCSLAB": 6
+            },
+            "storeys": [
+              {
+                "name": "T/FDN",
+                "elevation": -1,
+                "unit": "METRE",
+                "directly_contained_element_count": 92
+              },
+              {
+                "name": "Level 1",
+                "elevation": 0,
+                "unit": "METRE",
+                "directly_contained_element_count": 261
+              },
+              {
+                "name": "Level 2",
+                "elevation": 4.267220999999097,
+                "unit": "METRE",
+                "directly_contained_element_count": 138
+              },
+              {
+                "name": "Roof",
+                "elevation": 7.924820999999096,
+                "unit": "METRE",
+                "directly_contained_element_count": 3
+              }
+            ]
+          }
+        ],
+        "matched_levels": {
+          "architecture_and_mep": [
+            "Level 1",
+            "Level 2"
+          ],
+          "elevations_m": {
+            "Level1": 0,
+            "Level2": 4.267220999999476
+          },
+          "same_building_identity": true
+        },
+        "limitations": [
+          "The MEP model contains generic IfcFlowSegment, IfcFlowFitting, IfcFlowController, IfcEnergyConversionDevice and IfcFlowMovingDevice entities only; no IfcSystem/IfcDistributionSystem, no port relationships and no discipline classification were found.",
+          "No distinct electrical model or electrical element inventory is present in this project candidate.",
+          "Do not infer electrical, HVAC and plumbing discipline allocation from generic flow entity counts.",
+          "The structural model was source-audited but its selected Level 1 and Level 2 projections had no renderable geometry in the current extraction.",
+          "These are model-derived projections, not author-authored 2D drawing sheets. Source dimensions/scales and 2D annotation schedules are not present in the generated views."
+        ]
+      },
+      "model_view_extraction": {
+        "status": "GENERATED_REVIEW_REQUIRED",
+        "workflow_run_id": 52505609323,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52505609323",
+        "artifact_id": 18136843788,
+        "report_sha256": "c85acfefe606f76502842669881a2f14dd40028c34e8e74e465701f183336fbb",
+        "view_count": 4,
+        "views": [
+          {
+            "file": "architecture-level-1.png",
+            "discipline": "architecture",
+            "storey": "Level 1",
+            "elevation_m": 0,
+            "segments": 7811,
+            "geometry_success": 407,
+            "assigned_products": 463,
+            "sha256": "6d5ac8bbfe4dc2348eb1bf580f53d3078c43104a663e7c9b5f6db029829bbf85",
+            "bytes": 183858,
+            "visual_disposition": "CONDITIONAL_ARCHITECTURE_REVIEW_CANDIDATE"
+          },
+          {
+            "file": "architecture-level-2.png",
+            "discipline": "architecture",
+            "storey": "Level 2",
+            "elevation_m": 4.267220999999476,
+            "segments": 7100,
+            "geometry_success": 331,
+            "assigned_products": 372,
+            "sha256": "3ae564d898cc32f97ddbf6f2acfbb7e32d2503edb677aa316f07d164c0445a1e",
+            "bytes": 150798,
+            "visual_disposition": "CONDITIONAL_ARCHITECTURE_REVIEW_CANDIDATE"
+          },
+          {
+            "file": "mep-mep_combined-level-1.png",
+            "discipline": "combined_mep",
+            "storey": "Level 1",
+            "elevation_m": 0,
+            "segments": 13896,
+            "geometry_success": 2208,
+            "assigned_products": 2328,
+            "sha256": "7a9095fae553f6479e17ad49c86224cca0a78c42ef9951ca743809a8ed949af8",
+            "bytes": 195950,
+            "visual_disposition": "EXCLUDE_AS_UNCLASSIFIED_COMBINED_MEP_VISUAL"
+          },
+          {
+            "file": "mep-mep_combined-level-2.png",
+            "discipline": "combined_mep",
+            "storey": "Level 2",
+            "elevation_m": 4.267220999999476,
+            "segments": 9497,
+            "geometry_success": 1386,
+            "assigned_products": 1464,
+            "sha256": "600e6b0b2bea34d554dc1679fdeda4d8aeb3eac00426d103288f6e0da8a2a834",
+            "bytes": 154479,
+            "visual_disposition": "EXCLUDE_AS_UNCLASSIFIED_COMBINED_MEP_VISUAL"
+          }
+        ],
+        "visual_review_status": "AI_ASSISTED_TECHNICAL_REVIEW_COMPLETE_USER_VISUAL_APPROVAL_PENDING",
+        "positive_training_eligible": false
+      }
+    },
+    {
+      "id": "buildingsmart-duplex-original-four-model-source-set",
+      "source": "BSI (2020) Duplex Apartment Test Files, buildingSMART International; original files from Community-Sample-Test-Files",
+      "source_page_url": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/7ddf57a201f88a0c213d5322b02ed15e94a60a40/IFC%202.3.0.1%20(IFC%202x3)/Duplex%20Apartment",
+      "source_repository": "https://github.com/buildingsmart-community/Community-Sample-Test-Files",
+      "source_revision": "7ddf57a201f88a0c213d5322b02ed15e94a60a40",
+      "source_notice": "https://github.com/ara3d/bim-open-data/blob/main/samples/public/NOTICE.md",
+      "license": "Creative Commons Attribution 4.0 International (CC BY 4.0), stated in Ara3D BIM Open Data NOTICE for the exact pinned buildingSMART source files. Attribution: BSI (2020) Duplex Apartment Test Files, buildingSMART International; original authors; CC BY 4.0.",
+      "source_group_description": "Four original IFC exports from one Revit project: architecture, combined MEP, a separate electrical re-export, and rooms/spaces with heating. Same two-unit, two-storey duplex project; not a set of original authored 2D plan sheets.",
+      "media_type": "Four source IFC files, not an eight-sheet 2D drawing package. Model-derived views only after hash verification and discipline semantics review.",
+      "attribution": "BSI (2020) Duplex Apartment Test Files, buildingSMART International. (C) original authors, licensed CC BY 4.0, https://creativecommons.org/licenses/by/4.0/.",
+      "source_models": [
+        {
+          "file": "Duplex_A_20110907.ifc",
+          "discipline": "architecture",
+          "bytes": 2380763,
+          "sha256": "b347a2c8aa8fff6db896a4417a9c50c22ac0ccd7c5cfc22b99b8d29336c606ed",
+          "source_path": "IFC 2.3.0.1 (IFC 2x3)/Duplex Apartment/Duplex_A_20110907.ifc"
+        },
+        {
+          "file": "Duplex_MEP_20110907.ifc",
+          "discipline": "combined_mep",
+          "bytes": 17871432,
+          "sha256": "13976a8e223f177a6d7123679e4b02e750cd90c13f7bb20c593be125d9407119",
+          "source_path": "IFC 2.3.0.1 (IFC 2x3)/Duplex Apartment/Duplex_MEP_20110907.ifc"
+        },
+        {
+          "file": "Duplex_Electrical_20121207.ifc",
+          "discipline": "electrical",
+          "bytes": 1602758,
+          "sha256": "d47b014ed5b3428496683ee75e4664013f6df8237ea571b8d13f877cea0b7a94",
+          "source_path": "IFC 2.3.0.1 (IFC 2x3)/Duplex Apartment/Duplex_Electrical_20121207.ifc"
+        },
+        {
+          "file": "Duplex_M_20111024_ROOMS_AND_SPACES.ifc",
+          "discipline": "rooms_and_heating",
+          "bytes": 8781887,
+          "sha256": "3cd577ecff9daf91632789a408070251a431b198de7be47f64e01c7fda1be92b",
+          "source_path": "IFC 2.3.0.1 (IFC 2x3)/Duplex Apartment/Duplex_M_20111024_ROOMS_AND_SPACES.ifc"
+        }
+      ],
+      "expected_upstream_SHA256_source": "https://raw.githubusercontent.com/ara3d/bim-open-data/main/samples/public/samples.json",
+      "status": "SOURCE_AUDIT_AND_DISCIPLINE_VIEW_REVIEW_COMPLETE_NOT_COMPLETE_COORDINATED_MEP",
+      "training_status": "ARCHITECTURE_AND_PARTIAL_DISCIPLINE_CANDIDATES_ONLY_PENDING_USER_VISUAL_AND_HOST_PLAN_REVIEW_NOT_ADMITTED",
+      "positive_training_eligible": false,
+      "known_source_limitations": [
+        "The combined MEP file mixes plumbing, heating, electrical/fire-alarm fixtures and a small number of duct/conduit elements; IFC2X3 entity classes alone do not identify every run's discipline.",
+        "The separate electrical re-export contains electrical fixtures/devices but no cable/conduit runs; many device GlobalIds repeat those in the MEP file.",
+        "The combined MEP export and the separate electrical export have no IfcSystem/IfcZone/IfcDistributionPort entities or port connectivity, so connected services cannot be claimed.",
+        "The rooms-and-spaces export includes the heating system, not a separate plumbing or HVAC ventilation system.",
+        "There are only two round ducts in the combined MEP export and 18 conduit pieces; do not claim complete ventilation/cooling or full electrical circuit coverage without further type-level evidence.",
+        "The files are model exports, not the required eight original 2D drawings. Any derived plans are candidates and require visual approval.",
+        "Discipline-separated projections were reviewed: partial plumbing and electrical-device/heating candidates are visible, but ventilation geometry is negligible and there is no system or port connectivity.",
+        "Visual review is AI-assisted technical triage; user and human engineering approval remain pending.",
+        "The model-derived source image set cannot be treated as the eight author-authored 2D sheets required by the coordinated MEP family."
+      ],
+      "next_gates": [
+        "Download all four raw files from the pinned source revision, verify exact byte count and SHA-256.",
+        "Inventory direct storey assignments, object type assignments, names, units, and duplicates across models.",
+        "Prove shared Level 1 and Level 2 storey identity and common coordinate registration.",
+        "Classify pipes, heating loops, ducts, conduits, electrical devices, plumbing fixtures and fire-alarm devices only from exact IFC type/name evidence.",
+        "Render separately labelled architecture, plumbing, heating, duct/conduit and electrical-device floor views for both shared levels.",
+        "Human visual review; admit only clearly scoped discipline candidates, not a complete coordinated MEP package unless all required categories are proved."
+      ],
+      "source_audit": {
+        "status": "PASS",
+        "workflow_run_id": 52510473075,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52510473075",
+        "artifact_id": 18139547769,
+        "audit_commit": "5bd41d1604916131ff63dceb792df494331de12c",
+        "ifcopenshell_version": "0.9.0.post1",
+        "source_revision": "7ddf57a201f88a0c213d5322b02ed15e94a60a40",
+        "source_files": [
+          {
+            "file": "Duplex_A_20110907.ifc",
+            "discipline": "architecture",
+            "bytes": 2380763,
+            "sha256": "b347a2c8aa8fff6db896a4417a9c50c22ac0ccd7c5cfc22b99b8d29336c606ed",
+            "entity_count": 38898,
+            "length_unit": "METRE"
+          },
+          {
+            "file": "Duplex_MEP_20110907.ifc",
+            "discipline": "combined_mep",
+            "bytes": 17871432,
+            "sha256": "13976a8e223f177a6d7123679e4b02e750cd90c13f7bb20c593be125d9407119",
+            "entity_count": 311480,
+            "length_unit": "METRE"
+          },
+          {
+            "file": "Duplex_Electrical_20121207.ifc",
+            "discipline": "electrical",
+            "bytes": 1602758,
+            "sha256": "d47b014ed5b3428496683ee75e4664013f6df8237ea571b8d13f877cea0b7a94",
+            "entity_count": 30554,
+            "length_unit": "FOOT"
+          },
+          {
+            "file": "Duplex_M_20111024_ROOMS_AND_SPACES.ifc",
+            "discipline": "rooms_and_heating",
+            "bytes": 8781887,
+            "sha256": "3cd577ecff9daf91632789a408070251a431b198de7be47f64e01c7fda1be92b",
+            "entity_count": 155212,
+            "length_unit": "METRE"
+          }
+        ],
+        "common_levels": {
+          "Level 1": {
+            "elevation_m": 0,
+            "architecture_global_id": "1xS3BCk291UvhgP2dvNMKI",
+            "mep_global_id": "0o8nNAbaT5OQLV8C9mNFXU"
+          },
+          "Level 2": {
+            "elevation_m": 3.1,
+            "architecture_global_id": "1xS3BCk291UvhgP2dvNMQJ",
+            "mep_global_id": "0o8nNAbaT5OQLV8C9mNFlV"
+          }
+        },
+        "type_assignment_counts_combined_mep": {
+          "IfcPipeSegmentType": 407,
+          "IfcPipeFittingType": 356,
+          "IfcSanitaryTerminalType": 16,
+          "IfcValveType": 8,
+          "IfcCableSegmentType": 18,
+          "IfcOutletType": 47,
+          "IfcLightFixtureType": 28,
+          "IfcElectricApplianceType": 14,
+          "IfcProtectiveDeviceType": 6,
+          "IfcDuctSegmentType": 2,
+          "IfcDuctFittingType": 2,
+          "IfcFanType": 2,
+          "IfcBoilerType": 2,
+          "IfcHeatExchangerType": 14,
+          "IfcPumpType": 2
+        },
+        "type_assignment_counts_rooms_heating": {
+          "IfcPipeSegmentType": 244,
+          "IfcPipeFittingType": 205,
+          "IfcSpaceHeaterType": 20,
+          "IfcBoilerType": 2,
+          "IfcPumpType": 2,
+          "IfcDuctSegmentType": 2,
+          "IfcDuctFittingType": 2,
+          "IfcFanType": 2
+        },
+        "electrical_reexport_type_counts": {
+          "IfcOutletType": 47,
+          "IfcLightFixtureType": 28,
+          "IfcElectricApplianceType": 7,
+          "IfcProtectiveDeviceType": 8,
+          "IfcControllerType": 3,
+          "IfcCableSegmentType": 0
+        },
+        "system_connectivity": {
+          "all_four_models_ifc_system_count": 0,
+          "all_four_models_ifc_distribution_port_count": 0,
+          "all_four_models_ifc_rel_connects_ports_count": 0,
+          "all_four_models_ifc_rel_connects_port_to_element_count": 0,
+          "status": "NO_IFC_SYSTEM_OR_PORT_CONNECTIVITY"
+        },
+        "source_audit_note": "training/nextai/operator_phase3/reference_images/BUILDINGSMART_DUPLEX_FOUR_MODEL_SOURCE_AUDIT_REVIEW_2026-12-29.md",
+        "limitations": [
+          "Architecture export GlobalIds differ from MEP exports for named Level 1 and Level 2; align by names/elevations and independently assess XY overlay.",
+          "Electrical re-export has device/fixture types but no cable/conduit run type assignments; 18 cable/conduit segment assignments occur in combined MEP.",
+          "Combined MEP pipes/fittings are not all proven to be plumbing; type names must distinguish waste/DWV, mechanical/hydronic and ambiguous generic piping.",
+          "Rooms/heating export supports heating/radiator distribution, not proof of a complete ventilation system.",
+          "Only two duct-segment and two duct-fitting type assignments are present across combined MEP and rooms/heating exports.",
+          "No named IFC systems, distribution ports or explicit port connections exist in any of the four exports."
+        ]
+      },
+      "discipline_view_review": {
+        "status": "AI_ASSISTED_VISUAL_REVIEW_COMPLETE_HUMAN_AND_USER_APPROVAL_PENDING",
+        "workflow_run_id": 52512263247,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52512263247",
+        "artifact_id": 18140943212,
+        "artifact_sha256": "sha256:c8176341b386821f7fbea58d282456075c2f84c8b395d0fbbda5bca6602653bc",
+        "report_sha256": "3808a4475c55efc0bc03c71e45e8ca74134bfd6365be857399a00bcdcd834d18",
+        "contact_sheet": "/mnt/data/phase3_buildingsmart_duplex_discipline_review_contact_sheet.png",
+        "views": [
+          {
+            "discipline": "architecture",
+            "storey": "Level 1",
+            "filename": "architecture-level-1.png",
+            "segment_count": 856,
+            "geometry_success_count": 37,
+            "assigned_product_count": 103,
+            "sha256": "a1c4de3aa76b1f89ccae1f6d43fdb942ec157c458b1e14e64588c3f802fa2622"
+          },
+          {
+            "discipline": "architecture",
+            "storey": "Level 2",
+            "filename": "architecture-level-2.png",
+            "segment_count": 1316,
+            "geometry_success_count": 45,
+            "assigned_product_count": 103,
+            "sha256": "5bed54be1e14b1716bcbf6eeb2887d8a7f700274b6a1ea49b9b76e978cf3c8b5"
+          },
+          {
+            "discipline": "plumbing",
+            "storey": "Level 1",
+            "source_model": "combined_mep",
+            "filename": "plumbing-combined_mep-level-1.png",
+            "typed_products": 419,
+            "geometry_success_count": 419,
+            "segments": 3173,
+            "sha256": "c1b018aca93718dd003bc0d5cbad03e09944eb1339bb263710678e821d137cf4",
+            "disposition": "PARTIAL_WET_CORE_PLUMBING_CANDIDATE"
+          },
+          {
+            "discipline": "plumbing",
+            "storey": "Level 2",
+            "source_model": "combined_mep",
+            "filename": "plumbing-combined_mep-level-2.png",
+            "typed_products": 366,
+            "geometry_success_count": 366,
+            "segments": 2552,
+            "sha256": "8d33bc7ae28d79f3f7fd58b75099e278ae714bb8aa452532daf314c49c18145f",
+            "disposition": "PARTIAL_WET_CORE_PLUMBING_CANDIDATE"
+          },
+          {
+            "discipline": "electrical_devices",
+            "storey": "Level 1",
+            "source_model": "electrical",
+            "filename": "electrical-electrical-level-1.png",
+            "typed_products": 54,
+            "geometry_success_count": 54,
+            "segments": 524,
+            "sha256": "a3cd7ea85a35f90872aabfa2e7547e6d22e964feb24eccfc178dac53c8840798",
+            "disposition": "DEVICE_LAYOUT_NO_CABLE_NETWORK"
+          },
+          {
+            "discipline": "electrical_devices",
+            "storey": "Level 2",
+            "source_model": "electrical",
+            "filename": "electrical-electrical-level-2.png",
+            "typed_products": 39,
+            "geometry_success_count": 39,
+            "segments": 491,
+            "sha256": "11b601ad41762797fea23139b722a939c2ac76e49616dcfd267fb44febb3fac6",
+            "disposition": "DEVICE_LAYOUT_NO_CABLE_NETWORK"
+          },
+          {
+            "discipline": "electrical_with_limited_cable",
+            "storey": "Level 1",
+            "source_model": "combined_mep",
+            "filename": "electrical-combined_mep-level-1.png",
+            "typed_products": 72,
+            "geometry_success_count": 72,
+            "segments": 738,
+            "sha256": "5c130870abb3af3f9e81457e67c697f7acb8378681f492e7006f662c92e8af82",
+            "disposition": "PARTIAL_CABLE_SEGMENT_CANDIDATE_NO_CONNECTIVITY"
+          },
+          {
+            "discipline": "electrical_with_limited_cable",
+            "storey": "Level 2",
+            "source_model": "combined_mep",
+            "filename": "electrical-combined_mep-level-2.png",
+            "typed_products": 43,
+            "geometry_success_count": 43,
+            "segments": 464,
+            "sha256": "10121466930a6c72c61450f819352157aa0a8de481003f06802785b202552323",
+            "disposition": "PARTIAL_CABLE_SEGMENT_CANDIDATE_NO_CONNECTIVITY"
+          },
+          {
+            "discipline": "heating",
+            "storey": "Level 1",
+            "source_model": "rooms_and_heating",
+            "filename": "heating-rooms_and_heating-level-1.png",
+            "typed_products": 225,
+            "geometry_success_count": 225,
+            "segments": 1522,
+            "sha256": "fb1ce6a7e6ed79d3b2d132663d23c4499869d8c9e8fc5338dcea5cd5b57ecacc",
+            "disposition": "HEATING_DISTRIBUTION_CANDIDATE_NO_CONNECTIVITY"
+          },
+          {
+            "discipline": "heating",
+            "storey": "Level 2",
+            "source_model": "rooms_and_heating",
+            "filename": "heating-rooms_and_heating-level-2.png",
+            "typed_products": 256,
+            "geometry_success_count": 256,
+            "segments": 1868,
+            "sha256": "73d1a0d26ba05783ef152af64ebb07d698e1bf74a349ea8748967601c691f84e",
+            "disposition": "HEATING_DISTRIBUTION_CANDIDATE_NO_CONNECTIVITY"
+          },
+          {
+            "discipline": "ventilation",
+            "storey": "Level 1",
+            "filename": null,
+            "typed_products": 0,
+            "geometry_success_count": 0,
+            "segments": 0,
+            "disposition": "NO_RENDERABLE_VENTILATION_GEOMETRY"
+          },
+          {
+            "discipline": "ventilation",
+            "storey": "Level 2",
+            "source_model": "combined_mep",
+            "filename": "ventilation-combined_mep-level-2.png",
+            "typed_products": 1,
+            "geometry_success_count": 1,
+            "segments": 24,
+            "sha256": "0f12ed7605ff4616ac19dbffa442544f5cba33e2bdcaf9d04f531b0b8922597c",
+            "disposition": "SINGLE_DUCT_SEGMENT_NOT_FLOOR_HVAC_PLAN"
+          },
+          {
+            "discipline": "ventilation",
+            "storey": "Level 2",
+            "source_model": "rooms_and_heating",
+            "filename": "ventilation-rooms_and_heating-level-2.png",
+            "typed_products": 1,
+            "geometry_success_count": 1,
+            "segments": 24,
+            "sha256": "ec80a785a7cf1c63e2f142d7d48b97d2e620d7b707f28dc27a1f9ab6b33a633df",
+            "disposition": "SINGLE_DUCT_SEGMENT_NOT_FLOOR_HVAC_PLAN"
+          }
+        ],
+        "global_system_connectivity": "ZERO_IFC_SYSTEMS_PORTS_OR_PORT_CONNECTIONS_ACROSS_SOURCE_EXPORTS",
+        "spatial_overlap_note": "All rendered service endpoints fell within the broad architecture XY bounding rectangle at the 0.5m tolerance threshold. This is a coarse extent sanity check, not room-by-room alignment or clash validation.",
+        "visual_findings": [
+          "Architecture Level1/Level2 are legible topology candidates.",
+          "Plumbing paths cluster around the central wet/service core, not a complete building-wide connected sanitary/water system.",
+          "Electrical exports provide mostly device locations; only 18 type-assigned cable segments exist in the combined MEP model across both levels, and there are no IFC port relationships.",
+          "Heating distribution entities are present across both levels; no connectivity or hydronic sizing proven.",
+          "Ventilation has no renderable Level1 geometry and only one duct-segment assignment at Level2 per source export."
+        ],
+        "positive_training_eligible": false
+      }
+    },
+    {
+      "id": "ifc-bench-samuel-macalister-sample-house-architecture-mep",
+      "source": "BIMserver.org (2009-2017), TestFiles; Samuel Macalister sample house",
+      "source_repository": "https://github.com/opensourceBIM/TestFiles/tree/master",
+      "source_page_url": "https://huggingface.co/datasets/ifc-bench/ifc-bench/tree/main/projects/samuel_macalister_sample_house",
+      "source_revision": "2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1",
+      "source_group_description": "Modern residential house with separate architecture and MEP IFC models. Candidate for same-building multi-storey architectural and coordinated building-services review after source audit.",
+      "license": "GNU General Public License v3 (GPL-3.0-or-later) as stated in project license.txt and model card. Copyright (C) 2009-2017 BIMserver.org.",
+      "attribution": "BIMserver.org (2009-2017), TestFiles; Samuel Macalister sample house. Source: https://github.com/opensourceBIM/TestFiles/tree/master. License GPLv3.",
+      "source_models": [
+        {
+          "file": "arc.ifc",
+          "discipline": "architecture",
+          "bytes": 25400254,
+          "lfs_oid": "b5c2d8bd33960d83ffbf44b77cf98308de73390d"
+        },
+        {
+          "file": "mep.ifc",
+          "discipline": "combined_mep",
+          "bytes": 29610955,
+          "lfs_oid": "e2753271b9a34922fa34019996c005f30dc98e0e"
+        }
+      ],
+      "license_review_status": "PENDING_PROJECT_OWNER_REVIEW_GPLV3_SOURCE_AND_DERIVATIVE_DISTRIBUTION_IMPLICATIONS",
+      "status": "SOURCE_AUDIT_PASS_BUT_ARCHITECTURE_MEP_BUILDING_AND_STOREY_MISMATCH_GPL_REVIEW_PENDING",
+      "training_status": "NOT_ADMITTED_MEP_SYSTEMS_RESEARCH_FIXTURE_ONLY_PENDING_LICENSE_AND_SEPARATE_SCOPE_REVIEW",
+      "positive_training_eligible": false,
+      "next_gates": [
+        "Download exact pinned original IFC byte streams and verify byte count and compute SHA-256.",
+        "Audit schema, units, storeys, per-storey architecture and MEP coverage, system groups, type assignments and port relationships.",
+        "Establish if the MEP model contains separate electrical, plumbing, hydronic heating and ventilation system categories at both ground and upper levels.",
+        "Review model-derived views and same-building cross-model XY alignment.",
+        "Obtain a separate explicit project-owner source-licence decision for GPLv3 before any dataset admission or redistribution."
+      ],
+      "source_audit": {
+        "status": "PASS",
+        "workflow_run_id": 52512763860,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52512763860",
+        "artifact_id": 18141216819,
+        "artifact_digest": "sha256:6925ed18540d69260a3dddd352aa4eae0acde6071df1d084708650d25c440aa1",
+        "source_revision": "2cf7ed638dda9e2e5ab8ffbf235d66c938ad6bc1",
+        "files": [
+          {
+            "file": "arc.ifc",
+            "discipline": "architecture",
+            "bytes": 25400254,
+            "sha256": "1421b55315b99044b639db2704dc086aeb42a37d6032bbc2aecdc8649f7c05f2",
+            "schema": "IFC4",
+            "entity_count": 496141,
+            "project_names": [
+              "001-00"
+            ],
+            "building_names": [
+              "Samuel Macalister sample house design"
+            ],
+            "length_unit": "MILLI_METRE"
+          },
+          {
+            "file": "mep.ifc",
+            "discipline": "combined_mep",
+            "bytes": 29610955,
+            "sha256": "de8835f2852a7be4cabceeba1bed3027a3bcc3f3c3cc69ae2b16e58ac4158ecb",
+            "schema": "IFC4",
+            "entity_count": 460168,
+            "project_names": [
+              "Geldropseweg 47"
+            ],
+            "building_names": [
+              "Hybrid BIM building"
+            ],
+            "length_unit": "METRE"
+          }
+        ],
+        "identity_and_storey_mismatch": {
+          "status": "NOT_PROVEN_SAME_BUILDING",
+          "architecture_levels": [
+            {
+              "name": "Level 1",
+              "elevation_mm": 0
+            },
+            {
+              "name": "Level 2",
+              "elevation_mm": 3000
+            }
+          ],
+          "mep_levels": [
+            {
+              "name": "00. Begane grond",
+              "elevation_m": 0
+            },
+            {
+              "name": "01. verdieping",
+              "elevation_m": 3.5
+            },
+            {
+              "name": "02. verdieping",
+              "elevation_m": 7
+            },
+            {
+              "name": "03. Dak",
+              "elevation_m": 10.5
+            }
+          ],
+          "architecture_project_name": "001-00",
+          "mep_project_name": "Geldropseweg 47",
+          "architecture_building_name": "Samuel Macalister sample house design",
+          "mep_building_name": "Hybrid BIM building",
+          "note": "Source model card labels the files as a paired house project, but internal IFC project/building names and occupied storey coverage materially differ. Do not merge the models into one same-building group without authoritative proof of identity and coordinate transform."
+        },
+        "mep_system_inventory": {
+          "ifc_distribution_system_count": 15,
+          "ifc_rel_assigns_to_group_count": 37,
+          "ifc_rel_connects_ports_count": 2024,
+          "ifc_rel_connects_port_to_element_count": 92,
+          "ifc_rel_nests_count": 1990,
+          "nested_port_count": 4140,
+          "ifc_rel_services_buildings_count": 15,
+          "systems": [
+            {
+              "name": "1_ASW Sewer",
+              "members": 90
+            },
+            {
+              "name": "1_EHA Exhaust air",
+              "members": 2
+            },
+            {
+              "name": "1_PWC Coldwater",
+              "members": 220
+            },
+            {
+              "name": "1_SUP Supply air",
+              "members": 309
+            },
+            {
+              "name": "2_ETA Extract air",
+              "members": 97
+            },
+            {
+              "name": "2_KVK Cooling Flow",
+              "members": 53
+            },
+            {
+              "name": "2_PWH Hotwater",
+              "members": 108
+            },
+            {
+              "name": "3_FRK Cooling Return",
+              "members": 53
+            },
+            {
+              "name": "3_ODA Outdoor air",
+              "members": 4
+            },
+            {
+              "name": "3_PWH-C Circulation PW",
+              "members": 33
+            },
+            {
+              "name": "6_HHF Heat Flow",
+              "members": 339
+            },
+            {
+              "name": "7_HHR Heat Return",
+              "members": 329
+            }
+          ],
+          "coverage_observation": "Distinct sewer, cold/hot water, circulation, supply/extract/outdoor air, cooling and heating distribution systems are present. The system model is substantially connected; full engineering correctness is not independently verified."
+        },
+        "licence_review_status": "PENDING_PROJECT_OWNER_REVIEW_GPLV3_SOURCE_AND_DERIVATIVE_DISTRIBUTION_IMPLICATIONS",
+        "positive_training_eligible": false,
+        "admission_scope": "Potential standalone MEP systems capability research fixture only after source-license decision; not eligible as the coordinated same-building MEP reference family paired with the current architecture IFC."
+      }
+    },
+    {
+      "id": "bimpedia-clinic-three-storey-architecture-structure-mep-cc-by-4",
+      "source": "BIMpedia Clinic by BIMpedia (bimpedia.org), fictional three-storey clinic IFC sample",
+      "source_page_url": "https://bimpedia.org/tools/sample-ifc-files/",
+      "source_files_page": "https://bimpedia.org/tools/sample-ifc-files/",
+      "license": "Creative Commons Attribution 4.0 International (CC BY 4.0). Commercial use, adaptation and sharing are permitted with attribution.",
+      "attribution": "BIMpedia Clinic by BIMpedia (bimpedia.org), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/",
+      "source_revision": "IFC FILE_NAME timestamp 2026-11-06T03:29:17-05:00; source is a mutable website download, not a versioned repository commit.",
+      "source_group_description": "Fictional 3-storey clinic plus roof. Whole building and split architecture/structure/MEP IFC4 models share the same origin and stable element IDs, so split files can be recombined as one source building. Potential training scope is architecture plus heating/supply-air MEP context; no electrical or sanitary/plumbing discipline file is published.",
+      "media_type": "IFC4 whole model plus architecture, structure and MEP split models. Model-derived views only; not source-authored 2D plan sheets.",
+      "source_models": [
+        {
+          "file": "bimpedia-clinic.ifc",
+          "discipline": "whole_building",
+          "url": "https://bimpedia.org/samples/bimpedia-clinic.ifc",
+          "published_approx_bytes": 620000
+        },
+        {
+          "file": "bimpedia-clinic-architecture.ifc",
+          "discipline": "architecture",
+          "url": "https://bimpedia.org/samples/bimpedia-clinic-architecture.ifc",
+          "published_approx_bytes": 298000
+        },
+        {
+          "file": "bimpedia-clinic-structure.ifc",
+          "discipline": "structure",
+          "url": "https://bimpedia.org/samples/bimpedia-clinic-structure.ifc",
+          "published_approx_bytes": 207000
+        },
+        {
+          "file": "bimpedia-clinic-mep.ifc",
+          "discipline": "mep_heating_supply_air",
+          "url": "https://bimpedia.org/samples/bimpedia-clinic-mep.ifc",
+          "published_approx_bytes": 127000
+        }
+      ],
+      "source_rights_review_status": "CC_BY_4_0_COMMERCIAL_USE_ALLOWED_WITH_REQUIRED_ATTRIBUTION",
+      "status": "SOURCE_BYTE_HASH_AUDIT_PASS_SAME_BUILDING_THREE_STOREY_SPLIT_PROVEN_PARTIAL_MEP_ONLY",
+      "training_status": "NOT_ADMITTED_PARTIAL_HEATING_AND_SUPPLY_AIR_REFERENCE_USER_VISUAL_REVIEW_PENDING",
+      "positive_training_eligible": false,
+      "officially_stated_scope": {
+        "building": "Fictional simplified clinic; never use as a real construction design.",
+        "storeys": [
+          "00 Ground floor",
+          "01 First floor",
+          "02 Second floor",
+          "03 Roof"
+        ],
+        "approximate_rooms": 40,
+        "approximate_total_elements": 385,
+        "disciplines": [
+          "architecture",
+          "structure",
+          "MEP"
+        ],
+        "mep_systems": [
+          "LTHW heating",
+          "Supply air"
+        ],
+        "mep_components": [
+          "fan coil units",
+          "air handling units",
+          "ducts",
+          "pipes",
+          "fire dampers",
+          "pumps"
+        ]
+      },
+      "explicitly_missing_or_unproven": [
+        "No electrical plan/model is listed or present in the published MEP discipline file.",
+        "No sanitary drainage/domestic water/plumbing package is listed or present in the published MEP discipline file.",
+        "The MEP file contains two distribution systems only: LTHW heating and Supply air; no supply/extract/return split beyond the named systems is established.",
+        "The published sample is an IFC model, not the required eight source-authored 2D drawing sheets.",
+        "The file has 25 deliberate model defects; this is an educational validation fixture, not a clean construction design.",
+        "No cable/circuit/lighting/socket network can be claimed without an electrical model.",
+        "No connected sanitary/plumbing network can be claimed from the published MEP file."
+      ],
+      "next_gates": [
+        "Render architecture, LTHW heating and supply-air views from exact storey GlobalIds; preserve model-world coordinates and source hashes.",
+        "User/human visual review of the full-floor model-derived views; report all intentional defects.",
+        "Host-specific action-plan review for AutoCAD, Revit, FreeCAD, BIMCraft using exact current tool schemas.",
+        "Do not count toward complete coordinated MEP family unless an authoritative same-building electrical and plumbing source model is found and paired."
+      ],
+      "raw_source_audit": {
+        "status": "PASS",
+        "workflow_run_id": 52515109076,
+        "workflow_url": "https://github.com/28royalpapi/Next3D/actions/runs/52515109076",
+        "artifact_id": 18143345143,
+        "artifact_digest": "sha256:b3464098465e2a26758436cb479149644020098852331a1b7edf1ad50c138745",
+        "ifcopenshell_version": "0.9.0.post1",
+        "file_header_time": "2026-11-06T03:29:17-05:00",
+        "source_files": [
+          {
+            "file": "bimpedia-clinic.ifc",
+            "role": "whole_building",
+            "bytes": 634999,
+            "sha256": "eecbaccd3b2cad40844d338be12d8aafe81790fafe2fb956f9a954ca48896176",
+            "ifc_schema": "IFC4",
+            "entity_count": 11093
+          },
+          {
+            "file": "bimpedia-clinic-architecture.ifc",
+            "role": "architecture",
+            "bytes": 305232,
+            "sha256": "6a5d1c63bdd5267f0c1c0bfce4431504d8b402d043d290acbedc6b6b8c2ba821",
+            "ifc_schema": "IFC4",
+            "entity_count": 5317
+          },
+          {
+            "file": "bimpedia-clinic-structure.ifc",
+            "role": "structure",
+            "bytes": 212213,
+            "sha256": "140721250a4a52307d291743365f13ea3f91bef3bd10b4f3ef44c165c684573d",
+            "ifc_schema": "IFC4",
+            "entity_count": 3896
+          },
+          {
+            "file": "bimpedia-clinic-mep.ifc",
+            "role": "mep",
+            "bytes": 130305,
+            "sha256": "ca937dc29c2f6defc9a6cb04d3e1d007586e031fd1be5ee2899a98df4e927c3f",
+            "ifc_schema": "IFC4",
+            "entity_count": 2170
+          }
+        ],
+        "storeys": [
+          {
+            "name": "00 Ground floor",
+            "elevation_m": 0,
+            "global_id": "0WXX6HY8jL99iAKA6e97hJ"
+          },
+          {
+            "name": "01 First floor",
+            "elevation_m": 3.6,
+            "global_id": "1r_LHp62HLLPgdsKRQleGK"
+          },
+          {
+            "name": "02 Second floor",
+            "elevation_m": 7.2,
+            "global_id": "0FP05uCtXQ4BEddeN0mxCR"
+          },
+          {
+            "name": "03 Roof",
+            "elevation_m": 10.8,
+            "global_id": "3jaf8RB6TR09XmmNRncIk2"
+          }
+        ],
+        "cross_model_identity": {
+          "architecture_mep_storey_global_ids_exact_match": true,
+          "split_architecture_global_ids_intersect_whole_count": 1160,
+          "architecture_global_id_count": 1160,
+          "split_architecture_overlap_fraction": 1,
+          "split_mep_global_ids_intersect_whole_count": 583,
+          "mep_global_id_count": 583,
+          "split_mep_overlap_fraction": 1,
+          "split_structure_global_ids_intersect_whole_count": 848,
+          "structure_global_id_count": 848,
+          "split_structure_overlap_fraction": 1
+        },
+        "mep_scope": {
+          "distribution_system_count": 2,
+          "systems": [
+            {
+              "name": "LTHW heating",
+              "predefined_type": "HEATING",
+              "member_count": 43,
+              "member_classes": {
+                "IfcPipeSegment": 6,
+                "IfcPump": 2,
+                "IfcUnitaryEquipment": 35
+              }
+            },
+            {
+              "name": "Supply air",
+              "predefined_type": "VENTILATION",
+              "member_count": 55,
+              "member_classes": {
+                "IfcDamper": 12,
+                "IfcDuctSegment": 6,
+                "IfcUnitaryEquipment": 37
+              }
+            }
+          ],
+          "ground_floor_elements": {
+            "IfcDamper": 4,
+            "IfcDuctSegment": 2,
+            "IfcPipeSegment": 2,
+            "IfcPump": 2,
+            "IfcUnitaryEquipment": 11
+          },
+          "first_floor_elements": {
+            "IfcDamper": 4,
+            "IfcDuctSegment": 2,
+            "IfcPipeSegment": 2,
+            "IfcUnitaryEquipment": 12
+          },
+          "second_floor_elements": {
+            "IfcDamper": 4,
+            "IfcDuctSegment": 2,
+            "IfcPipeSegment": 2,
+            "IfcUnitaryEquipment": 12
+          },
+          "electrical_entities": {
+            "IfcOutlet": 0,
+            "IfcLightFixture": 0,
+            "IfcCableSegment": 0,
+            "IfcElectricAppliance": 0,
+            "IfcElectricalCircuit": 0
+          },
+          "plumbing_entities": {
+            "IfcSanitaryTerminal": 0,
+            "IfcWasteTerminal": 0,
+            "IfcWasteTreatmentDevice": 0,
+            "IfcInterceptor": 0
+          },
+          "ifc_distribution_port_count": 0,
+          "rel_connects_ports_count": 0,
+          "rel_connects_port_to_element_count": 0,
+          "limitations": [
+            "Only heating and supply-air systems are present in the MEP file.",
+            "No electrical distribution model or entity types were found.",
+            "No sanitary/domestic water/waste plumbing entity classes were found.",
+            "The MEP file has system groups but zero distribution ports or port-connectivity relationships.",
+            "The sample intentionally contains 25 defects and is an educational diagnostic model, not a design-ready building."
+          ]
+        },
+        "admission_scope": "Same-building architecture/structure/heating/supply-air source candidate. It cannot satisfy the required eight-sheet electrical/HVAC/plumbing package. Potentially useful for partial HVAC plan interpretation after human visual review, but not for the coordinated MEP family.",
+        "positive_training_eligible": false
+      }
+    },
+    {
+      "id": "vtt-bim4lca-nordic-office-and-housing-architecture-electrical-hvac",
+      "source": "VTT / Nordic Sustainable Construction BIM4LCA project (2024), Nordic Innovation funded",
+      "source_page_url": "https://www.nordicsustainableconstruction.com/knowledge/2024/august/bim4lca-files",
+      "source_portal": "https://cris.vtt.fi/en/publications/bim-files-to-download/",
+      "description": "Two example buildings: a residential building and an office building, each in timber and concrete structural variants. Official project page states that architecture, structural, electrical and HVAC models are separate discipline models.",
+      "license": "Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), stated by Nordic Sustainable Construction page. Commercial use is allowed subject to attribution, modification notices and ShareAlike requirements.",
+      "attribution": "VTT BIM4LCA / Nordic Sustainable Construction (2024); design by Huvila Oy, structural design by Gravicon, HVAC/sprinkler/electrical design by Granlund; funded by Nordic Council of Ministers. CC BY-SA 4.0.",
+      "source_archive_revision": "BIM4LCA source website published 2024-08-14; source archives are mutable website downloads. ARCH.zip SHA-256 pin already independently recorded by rvt-rs.",
+      "source_archives": [
+        {
+          "discipline": "architecture",
+          "url": "https://www.nordicsustainableconstruction.com/Media/638593249820446520/ARCH.zip",
+          "archive_bytes": 1579459850,
+          "archive_sha256": "025e33fb0c0ce3b7a869f4177a0862918cc987408f4cd34e58a0eabd8d9917c4",
+          "pin_source": "DrunkOnJava/rvt-rs research/bim4lca-models.tsv"
+        },
+        {
+          "discipline": "structural",
+          "url": "https://www.nordicsustainableconstruction.com/Media/638615141390369983/STRUCTURAL.zip",
+          "archive_bytes": null,
+          "archive_sha256": null
+        },
+        {
+          "discipline": "electrical_and_hvac",
+          "url": "https://www.nordicsustainableconstruction.com/Media/638596535832776143/HVAC.zip",
+          "archive_bytes": null,
+          "archive_sha256": null
+        }
+      ],
+      "building_variants": [
+        "office concrete",
+        "office timber",
+        "residential concrete",
+        "residential timber"
+      ],
+      "source_grouping_rule": "Do not pair the timber/office/residential/terrain/building-permit variants across files. Pair exact building variant + design phase + floor/model identity only after IFC GlobalIds and storey elevations are checked.",
+      "confirmed_official_scope": {
+        "separate_models": [
+          "architectural",
+          "structural",
+          "electrical",
+          "HVAC"
+        ],
+        "electrical_file_location": "Electrical model files are located under HCAC and MAGICAD-FOR-REVIT folders inside the HVAC archive, according to the official publication page.",
+        "official_design_scope": [
+          "architecture",
+          "structure",
+          "electrical",
+          "HVAC",
+          "sprinkler"
+        ],
+        "source_project_page_date": "2024-08-14"
+      },
+      "explicitly_missing_or_unproven": [
+        "The official publication page does not list or identify a separate plumbing model. Plumbing/water/waste content in any mechanical archive must be proven per IFC types and systems; do not assume it is present.",
+        "The archives contain multiple building types, structural-material variants and design phases. Exact model pairing must be proven, not inferred from similar names.",
+        "The CC BY-SA 4.0 source licence needs a separate project-owner compatibility decision; the existing Amatect CC BY-SA 3.0 approval does not apply.",
+        "The archive file member list and discipline-specific IFCs are not yet audited in NextAI."
+      ],
+      "status": "REGISTERED_VTT_MULTI_DISCIPLINE_ARCHIVE_INDEX_PENDING",
+      "license_compatibility_status": "PENDING_PROJECT_OWNER_REVIEW_CC_BY_SA_4_0",
+      "training_status": "NOT_ADMITTED_ARCHIVE_MEMBERS_AND_SAME_BUILDING_PAIRING_PENDING",
+      "positive_training_eligible": false,
+      "next_gates": [
+        "List exact ZIP members for ARCH, STRUCTURAL and HVAC archives using bounded HTTP range requests; do not download 1.58GB ARCH.zip.",
+        "Identify exact same office or residential building variant/design phase in architecture, structure, electrical and HVAC models.",
+        "Extract only selected pinned IFC members and verify byte counts/SHA-256 hashes.",
+        "Audit GlobalIds, project/building IDs, storeys/elevations, units, system groups, port connections and discipline type assignments.",
+        "Determine whether a same-building plumbing/water/waste model exists; official source page does not list one.",
+        "Obtain separate project-owner approval of CC BY-SA 4.0 use conditions before any dataset admission."
+      ]
     }
   ],
   "bimcraft_and_revit_notes": {
@@ -504,5 +3616,5 @@
     "Capture successful host-native action receipts, before/after state chains, geometry or semantic validation, real undo where applicable, and save/close/reopen verification.",
     "Do not launch Phase 3 until Phase 2 step 10000 and adapter fingerprint are receipt-verified and every Phase 3 data gate passes."
   ],
-  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed."
+  "audit_note": "The M-101 HVAC page was already present in the 12/14 candidate source list. The 2026-12-28 update normalizes its metadata; no new sheet was discovered and no source-count increase is claimed.\n\n2026-12-29: Registered IFC-Bench Sixty5 as a candidate-only multidisciplinary reference model. Its licence, source revision, per-file LFS OIDs/sizes, storey metadata and QA limitations are recorded. It is not a drawing-sheet pack and is not admitted to planning supervision or positive training.\n\n2026-12-29: Added four more IFC-Bench model-set candidates after inspecting project-specific model cards, licence files, source file sizes and immutable object IDs: RWTH DigitalHub (MIT), buildingSMART Duplex (CC BY 4.0), buildingSMART Dental Clinic (CC BY 4.0), and West Riverside Hospital (CC BY 3.0). Each is model-only and remains excluded from training pending raw IFC inspection, a defined image-view extraction process and user visual approval.\n\n2026-12-29: Completed pinned Duplex IFC STEP source audit in CI run 52452363696. Full source file SHA-256 values, schema, units, entity totals, per-storey elevations and direct containment counts are recorded under raw_source_inspection. Candidate remains reference-only and positive_training_eligible=false.\n\n2026-12-29: Added raw IFC system-group/port-link result for Duplex from audit run 52454304531. Both arc.ifc and mep.ifc have zero system groups and zero port connection relationships. The MEP file remains flow-element geometry only; do not claim connected service-system supervision.\n\n2026-12-29: Complete IFC-Bench DigitalHub source audit passed in CI run 52455206094 (artifact 18117701390). All four pinned IFC4 files, SHA-256 values, units, storey coverage, systems, system-group membership and port connection counts are recorded. Target floors E00_OKRD and E01_OKRD are aligned by normalized elevation across all files. Candidate remains reference-only; no view images or action-plan labels are admitted.\n\n2026-12-29: Updated DigitalHub with the complete IFC4 relationship audit and the eight model-derived review images from run 52457361858 / artifact 18118486330. Added per-file nested-port/owning-element and service-to-building counts, view extraction segment counts and artifact paths. Candidate remains excluded from positive training pending human review and native plan review.\n\n2026-12-29: Corrected and completed DigitalHub relationship and view metadata using the downloaded CI artifact 18118486330. It records per-file port nesting/parent types, 65 service-to-building links, 8,497 nested distribution ports, exact hashes and byte sizes of all 8 PNGs, geometry counts and report SHA-256. View images are simplified model-derived diagnostics, not admitted training assets.\n\n2026-12-29: Materialized Amatect / Jay Osborne official original DWG from the author's download page (AC1027; SHA-256 a8a06a5a...bd6ab43), alongside the 25-page source PDF. Pinned LibreDWG conversion and ezdxf 1.4.4 vector extraction captured 553 A1.2 and 477 A1.3 entities, source handles, coordinates and dimension objects. Canonical vector audit SHA-256 20b12f...a43c13. The CAD comparison is source-review evidence only; 317 LibreDWG audit repairs, unapproved coordinate origins, unresolved semantic mapping and CC BY-SA 3.0 compatibility keep this candidate out of training. This remains an architecture-only source, not the required coordinated same-building MEP package.\n"
 }

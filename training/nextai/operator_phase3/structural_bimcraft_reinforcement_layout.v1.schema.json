@@ -1,0 +1,445 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nextai.phase3.structural-bimcraft-reinforcement-layout.v1",
+  "title": "NextAI independently reviewed BIMCraft reinforcement layout sidecar",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "layout_id",
+    "status",
+    "source_binding",
+    "bimcraft_target",
+    "independent_review",
+    "member_layouts",
+    "native_mutation_permitted",
+    "native_execution_authorized"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.phase3.structural-bimcraft-reinforcement-layout.v1"
+    },
+    "layout_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "const": "complete_and_independently_reviewed"
+    },
+    "source_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "request_sha256",
+        "result_id",
+        "result_sha256",
+        "transmission_receipt_sha256",
+        "provider_id",
+        "model_id",
+        "provider_run_id",
+        "source_document_sha256",
+        "drawing_bundle_sha256"
+      ],
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "result_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "result_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "transmission_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "provider_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider_run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_document_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "drawing_bundle_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "bimcraft_target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "application",
+        "upstream_commit",
+        "document_id",
+        "document_sha256",
+        "source_model_document_sha256",
+        "drawing_bundle_sha256",
+        "model_manifest_sha256"
+      ],
+      "properties": {
+        "application": {
+          "const": "BIMCraft"
+        },
+        "upstream_commit": {
+          "const": "e589172ce701d087185d8e83b665591dda675a1f"
+        },
+        "document_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "document_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "source_model_document_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "drawing_bundle_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "model_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "independent_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reviewer_name",
+        "reviewer_qualification",
+        "registration_reference",
+        "jurisdiction",
+        "reviewed_at",
+        "review_artifact_sha256",
+        "reviewed_layout_sha256"
+      ],
+      "properties": {
+        "status": {
+          "const": "approved"
+        },
+        "reviewer_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewer_qualification": {
+          "type": "string",
+          "minLength": 1
+        },
+        "registration_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "jurisdiction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "review_artifact_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "reviewed_layout_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "member_layouts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/memberLayout"
+      }
+    },
+    "native_mutation_permitted": {
+      "const": false
+    },
+    "native_execution_authorized": {
+      "const": false
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "cover": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "top",
+        "bottom",
+        "sides"
+      ],
+      "properties": {
+        "top": {
+          "$ref": "#/$defs/positive"
+        },
+        "bottom": {
+          "$ref": "#/$defs/positive"
+        },
+        "sides": {
+          "$ref": "#/$defs/positive"
+        }
+      }
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "diameter"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "diameter": {
+          "$ref": "#/$defs/positive"
+        }
+      }
+    },
+    "stirrup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "diameter",
+        "spacing"
+      ],
+      "properties": {
+        "diameter": {
+          "$ref": "#/$defs/positive"
+        },
+        "spacing": {
+          "$ref": "#/$defs/positive"
+        },
+        "ends": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "length",
+            "spacing"
+          ],
+          "properties": {
+            "length": {
+              "$ref": "#/$defs/positive"
+            },
+            "spacing": {
+              "$ref": "#/$defs/positive"
+            }
+          }
+        }
+      }
+    },
+    "beamParameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cover",
+        "grade",
+        "grade_stirrup",
+        "bottom",
+        "top",
+        "stirrup",
+        "anchor"
+      ],
+      "properties": {
+        "cover": {
+          "$ref": "#/$defs/cover"
+        },
+        "grade": {
+          "type": "string",
+          "minLength": 1
+        },
+        "grade_stirrup": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clearance": {
+          "$ref": "#/$defs/positive"
+        },
+        "bottom": {
+          "$ref": "#/$defs/row"
+        },
+        "top": {
+          "$ref": "#/$defs/row"
+        },
+        "stirrup": {
+          "$ref": "#/$defs/stirrup"
+        },
+        "anchor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "start",
+            "end"
+          ],
+          "properties": {
+            "start": {
+              "type": "number",
+              "minimum": 0
+            },
+            "end": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "nativeGeometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shape",
+        "length_mm",
+        "width_mm",
+        "depth_mm"
+      ],
+      "properties": {
+        "shape": {
+          "const": "rectangular"
+        },
+        "length_mm": {
+          "$ref": "#/$defs/positive"
+        },
+        "width_mm": {
+          "$ref": "#/$defs/positive"
+        },
+        "depth_mm": {
+          "$ref": "#/$defs/positive"
+        }
+      }
+    },
+    "barBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bar_mark",
+        "native_layer",
+        "parameter_pointer",
+        "native_shape_class",
+        "expected_quantity",
+        "expected_diameter_mm",
+        "expected_spacing_mm",
+        "expected_cut_length_mm",
+        "expected_shape_reference"
+      ],
+      "properties": {
+        "bar_mark": {
+          "type": "string",
+          "minLength": 1
+        },
+        "native_layer": {
+          "enum": [
+            "bottom",
+            "top",
+            "stirrup"
+          ]
+        },
+        "parameter_pointer": {
+          "enum": [
+            "/bottom",
+            "/top",
+            "/stirrup"
+          ]
+        },
+        "native_shape_class": {
+          "enum": [
+            "straight_beam_bottom",
+            "straight_beam_top",
+            "closed_rectangular_stirrup"
+          ]
+        },
+        "expected_quantity": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expected_diameter_mm": {
+          "$ref": "#/$defs/positive"
+        },
+        "expected_spacing_mm": {
+          "$ref": "#/$defs/positive"
+        },
+        "expected_cut_length_mm": {
+          "$ref": "#/$defs/positive"
+        },
+        "expected_shape_reference": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "memberLayout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "calculation_id",
+        "result_element_id",
+        "native_host_id",
+        "native_host_kind",
+        "native_host_geometry_sha256",
+        "native_geometry",
+        "parameters",
+        "bar_group_bindings"
+      ],
+      "properties": {
+        "calculation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "result_element_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "native_host_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "native_host_kind": {
+          "const": "beam"
+        },
+        "native_host_geometry_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "native_geometry": {
+          "$ref": "#/$defs/nativeGeometry"
+        },
+        "parameters": {
+          "$ref": "#/$defs/beamParameters"
+        },
+        "bar_group_bindings": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/barBinding"
+          }
+        }
+      }
+    }
+  }
+}

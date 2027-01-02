@@ -1,0 +1,188 @@
+name: NextAI Phase 3 West Riverside four-discipline review views
+
+on:
+  pull_request:
+    paths:
+      - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+      - "tests/nextai/test_phase3_ifc_source_audit.py"
+      - "tests/nextai/test_phase3_ifc_candidate_plan_views.py"
+      - ".github/workflows/nextai-phase3-west-riverside-four-discipline-views.yml"
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - "training/nextai/operator_phase3/audit_ifc_source_models.py"
+      - "training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py"
+      - "training/nextai/operator_phase3/reference_source_registry.v1.json"
+      - "tests/nextai/test_phase3_ifc_source_audit.py"
+      - "tests/nextai/test_phase3_ifc_candidate_plan_views.py"
+      - ".github/workflows/nextai-phase3-west-riverside-four-discipline-views.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  west-riverside-view-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile IFC audit and view extraction tools
+        run: |
+          python -m py_compile \
+            training/nextai/operator_phase3/audit_ifc_source_models.py \
+            training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py
+      - name: Install pinned IFC geometry and rendering dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "ifcopenshell==0.9.0.post1" "matplotlib>=3.8,<4" "shapely==2.1.2"
+      - name: Run IFC parser and view projection tests
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_phase3_ifc_source_audit.py" -v
+          python -m unittest discover -s tests/nextai -p "test_phase3_ifc_candidate_plan_views.py" -v
+      - name: Audit all four pinned West Riverside IFC4 models and verify bytes
+        run: |
+          python training/nextai/operator_phase3/audit_ifc_source_models.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-west-riverside-hospital-ifc4-four-discipline \
+            --output west-riverside-review/source-audit.json
+      - name: Extract common Level 1 and Level 2 architecture, HVAC, plumbing and electrical views
+        run: |
+          python training/nextai/operator_phase3/extract_ifc_candidate_plan_views.py \
+            --registry training/nextai/operator_phase3/reference_source_registry.v1.json \
+            --candidate-id ifc-bench-west-riverside-hospital-ifc4-four-discipline \
+            --output-dir west-riverside-review/views
+      - name: Verify all eight same-level discipline views and source hashes
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("west-riverside-review")
+          report = json.loads((root / "views" / "view-extraction-report.json").read_text())
+          required = {
+              ("architecture", "Level 1"), ("architecture", "Level 2"),
+              ("mep-mechanical_hvac", "Level 1"), ("mep-mechanical_hvac", "Level 2"),
+              ("mep-plumbing", "Level 1"), ("mep-plumbing", "Level 2"),
+              ("mep-electrical", "Level 1"), ("mep-electrical", "Level 2"),
+          }
+          actual = {(v["discipline"], v["storey"]) for v in report["views"]}
+          missing = required - actual
+          if missing:
+              raise SystemExit(f"WEST_RIVERSIDE_REQUIRED_VIEWS_MISSING: {sorted(missing)}")
+          if report.get("positive_training_eligible") is not False:
+              raise SystemExit("WEST_RIVERSIDE_REVIEW_ONLY_GATE_BROKEN")
+
+          # Selected single-system views are supplementary diagnostics. They
+          # must remain review-only and must resolve every registry-pinned STEP ID.
+          expected_systems = {
+              ("mech_ifc4.ifc", 2042895),
+              ("mech_ifc4.ifc", 2073318),
+              ("plumb_ifc4.ifc", 689533),
+              ("plumb_ifc4.ifc", 681143),
+              ("elec_ifc4.ifc", 130026),
+          }
+          system_views = report.get("system_views", [])
+          actual_systems = {
+              (view.get("file"), int(view.get("system_id", -1)))
+              for view in system_views
+          }
+          missing_systems = expected_systems - actual_systems
+          if missing_systems:
+              raise SystemExit(f"WEST_RIVERSIDE_PINNED_SYSTEM_VIEWS_MISSING: {sorted(missing_systems)}")
+          if report.get("rendered_system_view_count", 0) < 1:
+              raise SystemExit("WEST_RIVERSIDE_NO_RENDERABLE_SYSTEM_SPECIFIC_VIEW")
+          for view in system_views:
+              if view.get("training_eligible") is not False:
+                  raise SystemExit("WEST_RIVERSIDE_SYSTEM_VIEW_MUST_REMAIN_REVIEW_ONLY")
+              if view.get("review_status") != "PENDING_HUMAN_VISUAL_REVIEW":
+                  raise SystemExit("WEST_RIVERSIDE_SYSTEM_VIEW_HUMAN_REVIEW_STATUS_MISMATCH")
+              if "not a certification" not in (view.get("connectivity_scope") or "").lower():
+                  raise SystemExit("WEST_RIVERSIDE_SYSTEM_VIEW_CONNECTIVITY_SCOPE_NOT_EXPLICIT")
+              if not isinstance(view.get("member_storey_containment_counts"), dict):
+                  raise SystemExit("WEST_RIVERSIDE_SYSTEM_STOREY_CONTAINMENT_DIAGNOSTIC_MISSING")
+              if view.get("system_mep_member_count") is None or view.get("system_mep_members_without_storey_containment_count") is None:
+                  raise SystemExit("WEST_RIVERSIDE_SYSTEM_UNCONTAINED_MEMBER_DIAGNOSTIC_MISSING")
+
+          rendered = 0
+          nonrenderable = 0
+          for view in report["views"]:
+              view["image_sha256"] = None
+              if view.get("view_status") != "RENDERED_REVIEW_CANDIDATE":
+                  nonrenderable += 1
+                  continue
+              image_path = root / "views" / view["view_png"]
+              if not image_path.is_file() or image_path.stat().st_size == 0:
+                  raise SystemExit(f"MISSING_VIEW_IMAGE: {view['view_png']}")
+              view["image_sha256"] = hashlib.sha256(image_path.read_bytes()).hexdigest()
+              context_name = view.get("context_view_png")
+              view["context_image_sha256"] = None
+              if context_name:
+                  context_path = root / "views" / context_name
+                  if not context_path.is_file() or context_path.stat().st_size == 0:
+                      raise SystemExit(f"MISSING_CONTEXT_VIEW_IMAGE: {context_name}")
+                  view["context_image_sha256"] = hashlib.sha256(context_path.read_bytes()).hexdigest()
+              rendered += 1
+          report["rendered_view_count"] = rendered
+          report["context_overlay_count"] = sum(
+              1 for view in report["views"]
+              if view.get("architecture_context_status") == "RENDERED_DIAGNOSTIC_OVERLAY"
+          )
+          report["nonrenderable_view_count"] = nonrenderable
+          (root / "views" / "view-extraction-report.json").write_text(
+              json.dumps(report, indent=2) + "\n"
+          )
+          print(json.dumps({
+              "status": "PASS_REVIEW_ONLY" if nonrenderable == 0 else "PARTIAL_REVIEW_DIAGNOSTIC",
+              "view_records": len(report["views"]),
+              "rendered_images": rendered,
+              "context_overlay_images": report["context_overlay_count"],
+              "nonrenderable_storeys": nonrenderable,
+              "system_views": [
+                  {
+                      "file": v["file"], "system_id": v["system_id"],
+                      "system_name": v["system_name"], "storey": v["storey"],
+                      "view_status": v["view_status"], "segment_count": v["segment_count"],
+                      "system_port_count": v["system_port_count"],
+                      "system_mep_member_count": v["system_mep_member_count"],
+                      "member_storey_containment_counts": v["member_storey_containment_counts"],
+                      "system_mep_members_with_storey_containment_count": v["system_mep_members_with_storey_containment_count"],
+                      "system_mep_members_without_storey_containment_count": v["system_mep_members_without_storey_containment_count"],
+                      "connected_port_pair_count": v["connected_port_pair_count"],
+                      "port_to_element_relation_count": v["port_to_element_relation_count"],
+                      "connectivity_graph_component_count": v["connectivity_graph_component_count"],
+                      "training_eligible": v["training_eligible"],
+                      "review_status": v["review_status"],
+                      "view_png": v["view_png"],
+                      "context_view_png": v.get("context_view_png"),
+                  }
+                  for v in system_views
+              ],
+              "rendered_system_view_count": report["rendered_system_view_count"],
+              "views": [
+                  {"discipline": v["discipline"], "storey": v["storey"],
+                   "status": v["view_status"], "segments": v["segment_count"],
+                   "image_sha256": v["image_sha256"],
+                   "context_view_png": v.get("context_view_png"),
+                   "context_image_sha256": v.get("context_image_sha256"),
+                   "architecture_context_status": v.get("architecture_context_status"),
+                   "architecture_context_endpoint_containment_fraction": v.get("architecture_context_endpoint_containment_fraction"),
+                   "geometry_skipped_sample": v.get("geometry_skipped_sample", [])[:5]}
+                  for v in report["views"]
+              ],
+              "positive_training_eligible": False,
+          }, indent=2))
+          PY
+      - name: Upload source audit, view report, PNG and SVG evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-phase3-west-riverside-four-discipline-review
+          path: west-riverside-review/**
+          if-no-files-found: warn
+          retention-days: 30

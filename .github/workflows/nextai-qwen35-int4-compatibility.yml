@@ -1,0 +1,122 @@
+name: NextAI Qwen35 INT4 CPU compatibility package
+
+concurrency:
+  group: nextai-qwen35-int4-compatibility-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+on:
+  push:
+    branches:
+      - nextai-phase3-action-planning-20261228
+    paths:
+      - training/nextai/operator_phase3/quantize_qwen35_phase2_adapter_int4.py
+      - training/nextai/operator_phase3/architecture_vision_output.py
+      - tests/nextai/test_architecture_vision_output_contract.py
+      - tests/nextai/test_qwen35_int4_cpu_backend.py
+      - training/nextai/operator_phase3/phase2_final_adapter_provenance.v1.json
+      - scripts/export_nextai_phase2_local_model.py
+      - training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png
+      - .github/workflows/nextai-qwen35-int4-compatibility.yml
+  workflow_dispatch:
+
+jobs:
+  quantize-and-reload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned CPU multimodal and INT4 runtime
+        run: |
+          python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1
+          python -m pip install --disable-pip-version-check "transformers @ git+https://github.com/huggingface/transformers.git@bca8e2bce57fcb10b418a54c37b8585d35449c16" peft==0.22.0 accelerate safetensors sentencepiece pillow tiktoken einops torchao==0.17.0
+      - name: Test the shared image-conditioned architecture trace contract
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_architecture_vision_output_contract.py" -v
+      - name: Test the pinned TorchAO CPU INT4 kernel and state reload
+        run: |
+          python -m unittest discover -s tests/nextai -p "test_qwen35_int4_cpu_backend.py" -v
+      - name: Recover hash-pinned Phase 2 multimodal adapter
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --location --fail --silent --show-error \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/28royalpapi/Next3D/actions/artifacts/17927949245/zip \
+            --output nextai-phase2-output.zip
+          echo "241bb6598f5f67f370da7bbdba6f8cfbaa2ad004a0fd3626cf88cbdaa5c9c0d6  nextai-phase2-output.zip" | sha256sum --check
+          python scripts/export_nextai_phase2_local_model.py \
+            --artifact-zip nextai-phase2-output.zip \
+            --output-dir phase2-recovery
+      - name: Compile shared image-conditioned output contract
+        run: |
+          python -m py_compile training/nextai/operator_phase3/architecture_vision_output.py training/nextai/operator_phase3/quantize_qwen35_phase2_adapter_int4.py
+      - name: Quantize, save, reload and image-test the recovered Phase 2 model
+        run: |
+          python training/nextai/operator_phase3/quantize_qwen35_phase2_adapter_int4.py \
+            --adapter-dir phase2-recovery/adapter \
+            --image training/nextai/operator_phase3/reference_images/approved_innerscene_ground_floor_A-201.png \
+            --output-dir artifacts/nextai-qwen35-phase2-int4-cpu \
+            --receipt qwen35-phase2-int4-package-receipt.json
+      - name: Verify CPU INT4 state serialization, strict reload, image inference and 800 MiB limit
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          receipt = json.loads(Path("qwen35-phase2-int4-package-receipt.json").read_text())
+          assert receipt["status"] == "PASS", receipt.get("error")
+          assert receipt["phase2_adapter"]["hashes_verified"] is True
+          assert receipt["quantization"]["status"] == "PASS"
+          assert receipt["quantization"]["converted_module_count"] > 0
+          assert receipt["quantization"]["tensor_type"] == "torchao.prototype.quantization.int4.Int4OpaqueTensor"
+          assert receipt["quantization"]["serialization_format"] == "torch.save_state_dict"
+          assert receipt["reload_and_image_inference"]["state_dict_strict_reload"] is True
+          assert receipt["reload_and_image_inference"]["status"] == "PASS"
+          assert receipt["reload_and_image_inference"]["saved_file_inventory_preserved"] is True
+          assert receipt["reload_and_image_inference"]["generated_json_valid"] is True
+          assert receipt["reload_and_image_inference"]["generated_json"]["language"] == "nlp"
+          assert isinstance(receipt["reload_and_image_inference"]["generated_json"]["trace"], str)
+          evidence = receipt["reload_and_image_inference"]["architecture_vision_evidence"]
+          assert evidence["status"] == "PASS"
+          assert evidence["is_architectural_semantic_accuracy_proof"] is False
+          assert receipt["quantization"]["quantized_embedding_module_count"] > 0
+          assert receipt["reload_and_image_inference"]["pixel_values_finite_after_reload"] is True
+          assert receipt["reload_and_image_inference"]["image_token_present_after_reload"] is True
+          assert receipt["package"]["under_800_mib"] is True
+          assert receipt["package"]["total_bytes"] <= receipt["target_max_package_bytes"]
+          assert receipt["package"]["total_bytes_after_reload"] <= receipt["target_max_package_bytes"]
+          assert receipt["package"]["file_inventory_unchanged_after_reload"] is True
+          print(json.dumps({
+              "status": receipt["status"],
+              "package_bytes": receipt["package"]["total_bytes"],
+              "package_bytes_after_reload": receipt["package"]["total_bytes_after_reload"],
+              "converted_modules": receipt["quantization"]["converted_module_count"],
+              "image_reload": receipt["reload_and_image_inference"]["status"],
+              "saved_file_inventory_preserved": receipt["reload_and_image_inference"]["saved_file_inventory_preserved"],
+          }, indent=2))
+          PY
+      - name: Upload small INT4 diagnostic receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-qwen35-int4-diagnostic
+          path: qwen35-phase2-int4-package-receipt.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload INT4 package and exact size/hash receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextai-qwen35-phase2-int4-cpu
+          path: |
+            qwen35-phase2-int4-package-receipt.json
+            artifacts/nextai-qwen35-phase2-int4-cpu/
+          if-no-files-found: warn
+          retention-days: 30

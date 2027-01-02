@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/28royalpapi/Next3D/blob/main/schemas/nextai-sports-venue-space-programme.v1.schema.json",
+  "title": "NextAI Sports Venue Space Programme",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "catalogue_status",
+    "numeric_values_policy",
+    "purpose",
+    "venue_families",
+    "profiles"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nextai.sports-venue-space-programme.v1"
+    },
+    "catalogue_status": {
+      "const": "partial_specialist_design_guideline_library"
+    },
+    "numeric_values_policy": {
+      "type": "string",
+      "minLength": 300
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 100
+    },
+    "venue_families": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 20,
+      "items": {
+        "$ref": "#/$defs/profile"
+      }
+    }
+  },
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile_id",
+        "label",
+        "functional_description",
+        "venue_types",
+        "access_class",
+        "user_groups",
+        "spatial_relationships",
+        "required_project_inputs",
+        "area_and_dimension_policy",
+        "statutory",
+        "implementation_status"
+      ],
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,79}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 2
+        },
+        "functional_description": {
+          "type": "string",
+          "minLength": 60
+        },
+        "venue_types": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "access_class": {
+          "type": "string",
+          "minLength": 3
+        },
+        "user_groups": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "spatial_relationships": {
+          "type": "string",
+          "minLength": 80
+        },
+        "required_project_inputs": {
+          "type": "string",
+          "minLength": 80
+        },
+        "area_and_dimension_policy": {
+          "type": "string",
+          "minLength": 100
+        },
+        "statutory": {
+          "const": false
+        },
+        "implementation_status": {
+          "const": "functional_programme_profile_only"
+        }
+      }
+    }
+  }
+}
