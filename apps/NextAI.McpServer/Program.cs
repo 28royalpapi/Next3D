@@ -487,7 +487,7 @@ internal static class Program
                 name = "nextai.preview_architectural_workspace_edit",
                 title = "Preview a revision-bound architectural workspace edit",
                 description =
-                    "Prepare, but do not save, a typed edit batch against the current Next3D project revision and model hash. Supported operations are rename_space, replace_space_geometry, move_opening, resize_opening, set_wall_thickness and move_grid_axis. The proposed model must pass the canonical v2 geometry/semantic validator. Returns a change summary, before/after hashes and an exact approval phrase. Preview expires after 15 minutes or an MCP server restart. This does not assess code compliance or structural adequacy.",
+                    "Prepare, but do not save, a typed edit batch against the current Next3D project revision and model hash. Supported operations are rename_space, replace_space_geometry, move_opening, resize_opening, set_wall_thickness, move_grid_axis, add_space_component, replace_space_component_geometry, set_space_component_vertical_extent and remove_space_component. Room furniture/fixture edits remain profile-bound and must pass the canonical v2 geometry, parent-space containment and declared clearance checks. Returns a change summary, before/after hashes and an exact approval phrase. Preview expires after 15 minutes or an MCP server restart. This does not assess code compliance or structural adequacy.",
                 inputSchema = new
                 {
                     type = "object",
