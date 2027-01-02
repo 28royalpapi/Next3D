@@ -43,6 +43,17 @@ class ArchitecturalBriefIntakeContractTests(unittest.TestCase):
         self.assertIn("must not be used to infer", policy["no_inferred_defaults"])
         self.assertIn("not code-compliant", policy["regulatory_separation"])
 
+    def test_brief_schema_is_served_by_the_local_mcp_contract(self):
+        schema_service = (ROOT / "apps" / "NextAI.McpServer" /
+                          "ArchitecturalDesignBriefSchema.cs").read_text(encoding="utf-8")
+        project = (ROOT / "apps" / "NextAI.McpServer" /
+                   "NextAI.McpServer.csproj").read_text(encoding="utf-8")
+        self.assertIn("NextAI.McpServer.nextai-architectural-design-brief.v1.schema.json", schema_service)
+        self.assertIn("nextai-architectural-design-brief.v1.schema.json", project)
+        self.assertIn('name = "nextai.get_architectural_design_brief_schema"', self.program)
+        self.assertIn("ArchitecturalDesignBriefSchema.Get()", self.program)
+        self.assertIn("first retrieve nextai.get_architectural_design_brief_schema", self.program)
+
     def test_brief_assessor_is_a_read_only_mcp_tool(self):
         self.assertIn('name = "nextai.assess_architectural_design_brief"', self.program)
         self.assertIn('ArchitecturalBriefIntakeService.Assess(', self.program)
