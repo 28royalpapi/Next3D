@@ -48,6 +48,8 @@ class ArchitecturalBriefIntakeContractTests(unittest.TestCase):
             "ARCHITECTURAL_CHARACTER",
             "SITE_ENVIRONMENT",
             "ACCESSIBILITY_NEEDS",
+            "SPORTS_VENUE_TYPE_AND_ACTIVITY",
+            "STADIUM_FIELD_AND_SPECTATOR_BRIEF",
             "REGULATORY_BASIS",
         ):
             self.assertIn('"' + question_id + '"', self.service)
@@ -55,6 +57,13 @@ class ArchitecturalBriefIntakeContractTests(unittest.TestCase):
     def test_brief_gate_accepts_freeform_geometry_intent_without_defaulting_to_rectangles(self):
         self.assertIn("regular polygons, radial forms, courtyards, wings, curves, freeform geometry", self.service)
         self.assertIn("regular polygons, triangles, pentagons, hexagons, radial/courtyard forms, curved or freeform geometry", self.program)
+
+    def test_sports_venues_require_typed_activity_and_stadium_geometry_inputs(self):
+        self.assertIn('buildingUse, "sports_recreation"', self.service)
+        self.assertIn('venueType.Contains("stadium"', self.service)
+        self.assertIn("venue.field_of_play.length_mm", self.service)
+        self.assertIn("venue.target_spectator_capacity", self.service)
+        self.assertIn("NextAI must not assume that every sports project is a football stadium", self.service)
 
     def test_mcp_runtime_tests_partial_concept_ready_and_mixed_use_briefs(self):
         self.assertIn("NEXT3D_PARTIAL_BRIEF_ASKS_FOCUSED_QUESTIONS=PASS", self.workflow)
