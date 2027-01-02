@@ -395,6 +395,37 @@ class ArchitecturalBuildingModelV2Tests(unittest.TestCase):
         with self.assertRaisesRegex(ArchitecturalBuildingModelError, "self-intersects"):
             validate_architectural_building_model_v2(model)
 
+    def test_space_inside_another_spaces_polygon_hole_is_not_an_overlap(self):
+        model = sample_model()
+        level0 = model["buildings"][0]["levels"][0]
+        level0["spaces"] = [
+            {
+                "id": "oval-seating-annulus",
+                "name": "Curved seating annulus",
+                "space_type": "spectator_seating_row",
+                "geometry": geometry(
+                    [(1000, 1000), (5000, 1000), (5000, 5000), (1000, 5000)],
+                    [[(2000, 2000), (4000, 2000), (4000, 4000), (2000, 4000)]],
+                ),
+                "dimension_status": "derived",
+            },
+            {
+                "id": "field-of-play",
+                "name": "Field of play in the seating void",
+                "space_type": "field_of_play",
+                "geometry": geometry([
+                    (2500, 2500), (3500, 2500), (3500, 3500), (2500, 3500)
+                ]),
+                "dimension_status": "confirmed",
+            },
+        ]
+        level0["walls"][0]["host_space_ids"] = []
+        result = validate_architectural_building_model_v2(model)
+        self.assertEqual(result["building_count"], 1)
+        self.assertEqual(result["buildings"][0]["level_count"], 2)
+        self.assertEqual(set(result["buildings"][0]["levels"][0]["space_areas_m2"]),
+                         {"oval-seating-annulus", "field-of-play"})
+
     def test_overlapping_spaces_are_rejected(self):
         model = sample_model()
         model["buildings"][0]["levels"][0]["spaces"].append({
