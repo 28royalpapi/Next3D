@@ -155,6 +155,33 @@
           ],
           "maxLength": 120
         },
+        "code_edition": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120,
+          "description": "Exact selected code/standard edition identifier. A basis ID without its edition is not sufficient for code-aware review."
+        },
+        "code_amendments_status": {
+          "enum": [
+            "confirmed_none",
+            "listed",
+            "unknown",
+            "not_applicable"
+          ],
+          "description": "Explicit disposition of jurisdictional amendments. Missing or unknown status blocks code-aware review."
+        },
+        "code_amendment_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "description": "Exact amendment identifiers when code_amendments_status is listed."
+        },
         "jurisdiction_status": {
           "enum": [
             "confirmed",
