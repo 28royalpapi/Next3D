@@ -7,6 +7,7 @@ on:
       - nextai-native-connectors-20261228
     paths:
       - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
+      - "apps/NextAI.McpServer/StadiumOvalBowlPlanner.cs"
       - "apps/NextAI.McpServer/SportsVenueSpaceProgramCatalog.cs"
       - "apps/NextAI.McpServer/NextAI.McpServer.csproj"
       - "apps/NextAI.McpServer/Program.cs"
@@ -14,16 +15,28 @@ on:
       - "schemas/nextai-sports-venue-space-programme.v1.schema.json"
       - "tests/nextai/test_sports_venue_space_programme.py"
       - "schemas/nextai-stadium-architecture-request.v1.schema.json"
+      - "schemas/nextai-stadium-oval-bowl-request.v1.schema.json"
       - "tests/nextai/test_stadium_architecture_contract.py"
+      - "tests/nextai/test_stadium_oval_bowl_contract.py"
+      - "tests/nextai/fixtures/stadium_oval_bowl_request.v1.json"
       - "tests/nextai/fixtures/stadium_architecture_four_stand_request.v1.json"
       - ".github/workflows/nextai-stadium-architecture.yml"
   pull_request:
     paths:
       - "apps/NextAI.McpServer/StadiumArchitecturePlanner.cs"
+      - "apps/NextAI.McpServer/StadiumOvalBowlPlanner.cs"
+      - "apps/NextAI.McpServer/SportsVenueSpaceProgramCatalog.cs"
+      - "apps/NextAI.McpServer/NextAI.McpServer.csproj"
       - "apps/NextAI.McpServer/Program.cs"
+      - "architecture/sports-venues/space-programme.v1.json"
+      - "schemas/nextai-sports-venue-space-programme.v1.schema.json"
       - "schemas/nextai-stadium-architecture-request.v1.schema.json"
+      - "schemas/nextai-stadium-oval-bowl-request.v1.schema.json"
+      - "tests/nextai/test_sports_venue_space_programme.py"
       - "tests/nextai/test_stadium_architecture_contract.py"
+      - "tests/nextai/test_stadium_oval_bowl_contract.py"
       - "tests/nextai/fixtures/stadium_architecture_four_stand_request.v1.json"
+      - "tests/nextai/fixtures/stadium_oval_bowl_request.v1.json"
       - ".github/workflows/nextai-stadium-architecture.yml"
 
 permissions:
@@ -44,8 +57,11 @@ jobs:
       - name: Test the typed stadium architecture request and capacity arithmetic
         run: |
           python -m unittest discover -s tests/nextai -p 'test_stadium_architecture_contract.py' -v
+          python -m unittest discover -s tests/nextai -p 'test_stadium_oval_bowl_contract.py' -v
           python -m unittest discover -s tests/nextai -p 'test_sports_venue_space_programme.py' -v
           python -m json.tool schemas/nextai-stadium-architecture-request.v1.schema.json > $null
+          python -m json.tool schemas/nextai-stadium-oval-bowl-request.v1.schema.json > $null
+          python -m json.tool tests/nextai/fixtures/stadium_oval_bowl_request.v1.json > $null
           python -m json.tool schemas/nextai-sports-venue-space-programme.v1.schema.json > $null
           python -m json.tool architecture/sports-venues/space-programme.v1.json > $null
           python -m json.tool tests/nextai/fixtures/stadium_architecture_four_stand_request.v1.json > $null
@@ -187,3 +203,119 @@ jobs:
           Write-Host "NEXTAI_STADIUM_OUT_OF_SITE_FAIL_CLOSED=PASS"
           Write-Host "NEXTAI_STADIUM_UNSUPPORTED_BOWL_FORM_REJECTED=PASS"
           Write-Host "NEXTAI_STADIUM_REVIEW_ONLY_AND_NO_STRUCTURAL_DESIGN=PASS"
+      - name: Exercise continuous oval bowl generation through the actual MCP runtime
+        shell: pwsh
+        run: |
+          $request = Get-Content -Raw -Path "tests/nextai/fixtures/stadium_oval_bowl_request.v1.json" | ConvertFrom-Json -AsHashtable
+          $requestJson = ConvertTo-Json -InputObject $request -Depth 60 -Compress
+
+          $shortfall = $request | ConvertTo-Json -Depth 60 | ConvertFrom-Json -AsHashtable
+          $shortfall.target_spectator_capacity = 25000
+          $shortfallJson = ConvertTo-Json -InputObject $shortfall -Depth 60 -Compress
+
+          $siteBlocked = $request | ConvertTo-Json -Depth 60 | ConvertFrom-Json -AsHashtable
+          $siteBlocked.site.boundary_mm = @(@(-90000,-80000),@(90000,-80000),@(90000,80000),@(-90000,80000))
+          $siteBlockedJson = ConvertTo-Json -InputObject $siteBlocked -Depth 60 -Compress
+
+          $pitchNotContained = $request | ConvertTo-Json -Depth 60 | ConvertFrom-Json -AsHashtable
+          $pitchNotContained.inner_semimajor_axis_mm = 40000
+          $pitchNotContained.inner_semiminor_axis_mm = 25000
+          $pitchNotContainedJson = ConvertTo-Json -InputObject $pitchNotContained -Depth 60 -Compress
+
+          $server = "apps/NextAI.McpServer/bin/Release/net10.0-windows/NextAI.McpServer.dll"
+          if (-not (Test-Path $server)) { throw "The local NextAI MCP server build output is missing." }
+          $messages = @(
+            (@{
+              jsonrpc = "2.0"; id = 1; method = "initialize"
+              params = @{ protocolVersion = "2025-11-25"; capabilities = @{}; clientInfo = @{ name = "nextai-oval-bowl-ci"; version = "1.0" } }
+            } | ConvertTo-Json -Depth 20 -Compress),
+            (@{ jsonrpc = "2.0"; method = "notifications/initialized" } | ConvertTo-Json -Depth 20 -Compress),
+            (@{ jsonrpc = "2.0"; id = 2; method = "tools/list"; params = @{} } | ConvertTo-Json -Depth 20 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 3; method = "tools/call"
+              params = @{ name = "nextai.plan_stadium_oval_bowl"; arguments = @{ request_json = $requestJson } }
+            } | ConvertTo-Json -Depth 20 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 4; method = "tools/call"
+              params = @{ name = "nextai.plan_stadium_oval_bowl"; arguments = @{ request_json = $shortfallJson } }
+            } | ConvertTo-Json -Depth 20 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 5; method = "tools/call"
+              params = @{ name = "nextai.plan_stadium_oval_bowl"; arguments = @{ request_json = $siteBlockedJson } }
+            } | ConvertTo-Json -Depth 20 -Compress),
+            (@{
+              jsonrpc = "2.0"; id = 6; method = "tools/call"
+              params = @{ name = "nextai.plan_stadium_oval_bowl"; arguments = @{ request_json = $pitchNotContainedJson } }
+            } | ConvertTo-Json -Depth 20 -Compress)
+          )
+          $raw = @($messages | dotnet $server)
+          if ($LASTEXITCODE -ne 0) { throw "NextAI oval-bowl MCP runtime exited with code $LASTEXITCODE." }
+          $responses = @($raw | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+          if ($responses.Count -ne 6 -or $responses[0].id -ne 1 -or $responses[1].id -ne 2 -or
+              $responses[2].id -ne 3 -or $responses[3].id -ne 4 -or
+              $responses[4].id -ne 5 -or $responses[5].id -ne 6) {
+            throw "NextAI oval-bowl MCP smoke did not return all expected JSON-RPC responses."
+          }
+          $tool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.plan_stadium_oval_bowl" })
+          if ($tool.Count -ne 1) { throw "The continuous oval-bowl planner is not registered in local MCP tool discovery." }
+
+          $result = $responses[2].result.structuredContent
+          if ($responses[2].result.isError -eq $true -or
+              $result.status -ne "CANDIDATE_LAYOUT_READY_FOR_REVIEW" -or
+              $result.layout_configuration -ne "continuous_elliptical_bowl" -or
+              $result.capacity.target_spectator_capacity -ne 20000 -or
+              $result.capacity.generated_seat_capacity -ne 22449 -or
+              $result.capacity.target_met -ne $true -or
+              $result.site_envelope.site_fit -ne $true -or
+              $result.seating_row_count -ne 30 -or
+              $result.tiers.Count -ne 2 -or
+              $result.inter_tier_landings.Count -ne 1 -or
+              $result.architectural_scope.analytic_elliptical_bowl_geometry_generated -ne $true -or
+              $result.architectural_scope.seat_instances_are_parametric_arrays -ne $true -or
+              $result.architectural_scope.structural_design_performed -ne $false -or
+              $result.mutation_permitted -ne $false -or
+              $result.sightline_status -ne "NOT_ASSESSED" -or
+              $result.code_compliance_status -ne "NOT_ASSESSED") {
+            throw ("Continuous oval-bowl output failed geometry, capacity, site-fit or review-only checks: " +
+              ($result | ConvertTo-Json -Depth 35 -Compress))
+          }
+          if ($result.tiers[0].seat_count -ne 12186 -or
+              $result.tiers[1].seat_count -ne 10263 -or
+              $result.tiers[0].rows[0].geometry.kind -ne "ellipse_annulus_band" -or
+              $result.concourse.geometry.kind -ne "ellipse_annulus_band" -or
+              $result.site_envelope.curve_sample_count -lt 128) {
+            throw ("Oval-bowl tier, row or concourse geometry did not match independent expectations: " +
+              ($result | ConvertTo-Json -Depth 35 -Compress))
+          }
+
+          $shortfallResult = $responses[3].result.structuredContent
+          if ($responses[3].result.isError -eq $true -or
+              $shortfallResult.status -ne "CANDIDATE_REQUIRES_CAPACITY_REDESIGN" -or
+              $shortfallResult.capacity.capacity_shortfall -ne 2551) {
+            throw ("Oval-bowl capacity shortfall was not reported: " + ($shortfallResult | ConvertTo-Json -Depth 25 -Compress))
+          }
+
+          $siteResult = $responses[4].result.structuredContent
+          if ($responses[4].result.isError -eq $true -or
+              $siteResult.status -ne "CANDIDATE_BLOCKED_BY_SITE_ENVELOPE" -or
+              $siteResult.site_envelope.site_fit -ne $false) {
+            throw ("Oval-bowl out-of-site envelope was not blocked: " + ($siteResult | ConvertTo-Json -Depth 25 -Compress))
+          }
+
+          $pitchResult = $responses[5].result.structuredContent
+          if ($responses[5].result.isError -ne $true -or
+              $pitchResult.message -notmatch "does not fully contain") {
+            throw ("Oval-bowl opening failed to contain the field-of-play but was not rejected: " +
+              ($pitchResult | ConvertTo-Json -Depth 25 -Compress))
+          }
+
+          Write-Host "NEXTAI_OVAL_BOWL_MCP_TOOL_DISCOVERY=PASS"
+          Write-Host "NEXTAI_OVAL_BOWL_ANALYTIC_RING_GEOMETRY=PASS"
+          Write-Host "NEXTAI_OVAL_BOWL_TIER_AND_ROW_GENERATION=PASS"
+          Write-Host "NEXTAI_OVAL_BOWL_CAPACITY=PASS"
+          Write-Host "NEXTAI_OVAL_BOWL_CONCOURSE=PASS"
+          Write-Host "NEXTAI_OVAL_BOWL_INTER_TIER_LANDING=PASS"
+          Write-Host "NEXTAI_OVAL_BOWL_SITE_ENVELOPE_FAIL_CLOSED=PASS"
+          Write-Host "NEXTAI_OVAL_BOWL_CAPACITY_SHORTFALL_FAIL_CLOSED=PASS"
+          Write-Host "NEXTAI_OVAL_BOWL_PITCH_CONTAINMENT_FAIL_CLOSED=PASS"
+          Write-Host "NEXTAI_OVAL_BOWL_REVIEW_ONLY_AND_NO_STRUCTURAL_DESIGN=PASS"
