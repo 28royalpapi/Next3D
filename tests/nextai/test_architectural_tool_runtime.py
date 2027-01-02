@@ -82,7 +82,17 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("tests/fixtures/architectural-building-model-v2-nurbs-smoke.json", workflow)
         self.assertIn("nextai.validate_architectural_building_model_v2", workflow)
         self.assertIn("NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_NURBS_AREA_M2", workflow)
-        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 70", workflow)
+        self.assertIn("MCP stdio returned $($responses.Count) responses; expected 75", workflow)
+        planner = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalOrthogonalPolygonPlanner.cs").read_text(encoding="utf-8")
+        self.assertIn("sharedBoundaryGraphConnected", planner)
+        self.assertIn("walkable_access_status", planner)
+        for marker in (
+            "NEXT3D_PROFILE_BUILDING_USE_COMPATIBILITY=PASS",
+            "NEXT3D_EXPLICIT_AREA_FAIL_CLOSED=PASS",
+            "NEXT3D_MIXED_USE_ROOM_FUNCTION_GOVERNANCE=PASS",
+            "NEXT3D_DISCONNECTED_ROOM_TOPOLOGY_GATE=PASS",
+        ):
+            self.assertIn(marker, workflow)
         self.assertIn("NEXT3D_DOG_LEG_STAIR_COMPONENT_PROFILE=PASS", workflow)
         self.assertIn("NEXT3D_WALL_ASSEMBLY_COMPONENT_PROFILES=PASS", workflow)
         self.assertIn('component_profile_id = "dog_leg_stair"', workflow)
@@ -234,6 +244,12 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("ArchitecturalSpaceProgramCatalog.GetCatalogue()", self.program)
         self.assertIn("ArchitecturalSpaceProgramCatalog.GetProfile(", self.program)
         self.assertIn("ArchitecturalSpaceProgramCatalog.ResolveProgram(", self.program)
+        resolver = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalSpaceProgramCatalog.cs").read_text(encoding="utf-8")
+        self.assertIn("applicable_building_uses", resolver)
+        self.assertIn("PROFILE_NOT_APPLICABLE_TO_BUILDING_USE", resolver)
+        self.assertIn("ROOM_FUNCTIONAL_USE_REQUIRED", resolver)
+        self.assertIn("invalid_explicit_value", resolver)
+        self.assertIn("profile_applicability_checks", resolver)
         self.assertIn("residential-and-workplace-room-profiles.v1.json", self.project)
         self.assertIn("nextai-architectural-space-profile-catalogue.v1.schema.json", self.project)
         self.assertIn("nextai.get_architectural_space_profiles", self.program)
