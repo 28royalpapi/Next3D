@@ -146,15 +146,20 @@ internal static class ArchitecturalSpaceProgramCatalog
             profileIdByRoom[id] = profileId;
 
             string? requestedFunctionalUse = OptionalText(room, "functional_use");
-            string? effectiveFunctionalUse = requestedFunctionalUse;
-            if (string.Equals(buildingUse, "mixed_use", StringComparison.OrdinalIgnoreCase))
+            bool mixedUseProject = string.Equals(buildingUse, "mixed_use", StringComparison.OrdinalIgnoreCase);
+            bool functionalUseConflict = !mixedUseProject &&
+                !string.IsNullOrWhiteSpace(requestedFunctionalUse) &&
+                !string.Equals(requestedFunctionalUse, buildingUse, StringComparison.OrdinalIgnoreCase);
+            string? effectiveFunctionalUse = mixedUseProject ? requestedFunctionalUse : buildingUse;
+            if (mixedUseProject && string.IsNullOrWhiteSpace(requestedFunctionalUse))
             {
-                if (string.IsNullOrWhiteSpace(requestedFunctionalUse))
-                    unresolved.Add(id + ": mixed-use projects must declare this room's functional_use before its profile can be checked or spatial planning can begin.");
+                unresolved.Add(id + ": mixed-use projects must declare this room's functional_use before its profile can be checked or spatial planning can begin.");
             }
-            else if (string.IsNullOrWhiteSpace(effectiveFunctionalUse))
+            else if (functionalUseConflict)
             {
-                effectiveFunctionalUse = buildingUse;
+                unresolved.Add(id + ": room functional_use '" + requestedFunctionalUse +
+                    "' conflicts with single-use project building_use '" + buildingUse +
+                    "'. Use mixed_use for a multi-use project or correct the room function.");
             }
 
             if (profile.ValueKind == JsonValueKind.Object)
@@ -166,7 +171,11 @@ internal static class ArchitecturalSpaceProgramCatalog
                         .Where(item => item.Length > 0).ToArray()
                     : Array.Empty<string>();
 
-                if (string.IsNullOrWhiteSpace(effectiveFunctionalUse))
+                if (functionalUseConflict)
+                {
+                    applicabilityStatus = "ROOM_FUNCTIONAL_USE_CONFLICTS_WITH_BUILDING_USE";
+                }
+                else if (string.IsNullOrWhiteSpace(effectiveFunctionalUse))
                 {
                     applicabilityStatus = "ROOM_FUNCTIONAL_USE_REQUIRED";
                 }
@@ -191,6 +200,7 @@ internal static class ArchitecturalSpaceProgramCatalog
                     space_id = id,
                     profile_id = profileId,
                     building_use = buildingUse,
+                    requested_functional_use = requestedFunctionalUse,
                     functional_use = effectiveFunctionalUse,
                     allowed_building_uses = allowedUses,
                     status = applicabilityStatus,
@@ -311,6 +321,7 @@ internal static class ArchitecturalSpaceProgramCatalog
                 id,
                 name,
                 profile_id = profileId,
+                requested_functional_use = requestedFunctionalUse,
                 functional_use = effectiveFunctionalUse,
                 target_area_m2 = area > 0 ? area : (double?)null,
                 requested_min_area_m2 = requestedMinimum,
