@@ -1616,10 +1616,13 @@ jobs:
           Write-Host "NEXT3D_MIXED_USE_SPACE_ASSIGNMENT_REQUIRED=PASS"
 
           $unknownUsageResponse = $responses | Where-Object { $_.id -eq 104 } | Select-Object -First 1
-          if ($null -eq $unknownUsageResponse -or $unknownUsageResponse.result.isError -ne $true -or
-              $unknownUsageResponse.result.content[0].text -notlike "*references unknown building usage zone*") {
-            throw ("An unknown space usage-zone reference was not rejected: " +
-              ($unknownUsageResponse | ConvertTo-Json -Depth 40 -Compress))
+          $unknownUsage = $unknownUsageResponse.result.structuredContent
+          if ($null -eq $unknownUsageResponse -or
+              $unknownUsage.validation_status -ne "FAIL" -or
+              @($unknownUsage.errors | Where-Object { $_ -like "*references unknown building usage zone*" }).Count -ne 1 -or
+              $unknownUsage.mutation_permitted -ne $false) {
+            throw ("An unknown space usage-zone reference was not rejected by the geometry/semantic validator: " +
+              ($unknownUsage | ConvertTo-Json -Depth 40 -Compress))
           }
           Write-Host "NEXT3D_UNKNOWN_USAGE_ZONE_REFERENCE_REJECTED=PASS"
 
