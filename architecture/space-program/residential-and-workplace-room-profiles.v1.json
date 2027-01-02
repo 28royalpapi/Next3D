@@ -100,7 +100,18 @@
         "width": 2600,
         "depth": 3100
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "bedroom_standard",
@@ -192,7 +203,18 @@
         "width": 2000,
         "depth": 2300
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "guest_bedroom",
@@ -281,7 +303,18 @@
         "width": 1950,
         "depth": 2300
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "child_bedroom",
@@ -370,7 +403,18 @@
         "width": 1950,
         "depth": 2200
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "living_room",
@@ -470,7 +514,18 @@
         "width": 2750,
         "depth": 3650
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "formal_sitting_room",
@@ -558,7 +613,18 @@
         "width": 2600,
         "depth": 3400
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "family_lounge",
@@ -646,7 +712,18 @@
         "width": 2450,
         "depth": 3100
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "dining_room",
@@ -732,7 +809,18 @@
         "width": 2200,
         "depth": 2800
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "kitchen",
@@ -832,7 +920,18 @@
         "width": 2150,
         "depth": 2750
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "pantry",
@@ -1015,7 +1114,19 @@
         "width": 1450,
         "depth": 1700
       },
-      "solver_exterior_window_preference": false
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_sanitary_window",
+        "width_mm": 600,
+        "height_mm": 600,
+        "sill_height_mm": 1500,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true,
+        "privacy_strategy": "high_sill_and_obscure_glazing"
+      }
     },
     {
       "profile_id": "shared_bathroom",
@@ -1111,7 +1222,19 @@
         "width": 1350,
         "depth": 1650
       },
-      "solver_exterior_window_preference": false
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_sanitary_window",
+        "width_mm": 600,
+        "height_mm": 600,
+        "sill_height_mm": 1500,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true,
+        "privacy_strategy": "high_sill_and_obscure_glazing"
+      }
     },
     {
       "profile_id": "external_access_bathroom",
@@ -1201,7 +1324,19 @@
         "width": 1250,
         "depth": 1550
       },
-      "solver_exterior_window_preference": false
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_sanitary_window",
+        "width_mm": 600,
+        "height_mm": 600,
+        "sill_height_mm": 1500,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true,
+        "privacy_strategy": "high_sill_and_obscure_glazing"
+      }
     },
     {
       "profile_id": "guest_wc",
@@ -1385,7 +1520,18 @@
         "width": 1450,
         "depth": 1700
       },
-      "solver_exterior_window_preference": false
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "study",
@@ -1472,7 +1618,18 @@
         "width": 1800,
         "depth": 2150
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "home_office",
@@ -1561,7 +1718,18 @@
         "width": 1950,
         "depth": 2350
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "foyer",
@@ -1648,7 +1816,18 @@
         "width": 1450,
         "depth": 1950
       },
-      "solver_exterior_window_preference": false
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "store_room",
@@ -2131,7 +2310,18 @@
         "width": 1950,
         "depth": 2350
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "meeting_room_6p",
@@ -2216,7 +2406,18 @@
         "width": 2100,
         "depth": 2750
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "fitness_room",
@@ -2320,7 +2521,18 @@
         "width": 2950,
         "depth": 1950
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "classroom",
@@ -2419,7 +2631,18 @@
         "width": 5850,
         "depth": 3900
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "teaching_laboratory",
@@ -2518,7 +2741,18 @@
         "width": 6250,
         "depth": 3900
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "clinic_consultation_room",
@@ -2618,7 +2852,18 @@
         "width": 2950,
         "depth": 2300
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "inpatient_patient_room",
@@ -2719,7 +2964,18 @@
         "width": 3250,
         "depth": 2600
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "accessible_toilet_room",
@@ -2821,7 +3077,19 @@
         "width": 1950,
         "depth": 1650
       },
-      "solver_exterior_window_preference": false
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_sanitary_window",
+        "width_mm": 600,
+        "height_mm": 600,
+        "sill_height_mm": 1500,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true,
+        "privacy_strategy": "high_sill_and_obscure_glazing"
+      }
     },
     {
       "profile_id": "hotel_guest_room",
@@ -2920,7 +3188,18 @@
         "width": 3250,
         "depth": 2500
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "reception_waiting_area",
@@ -3022,7 +3301,18 @@
         "width": 3900,
         "depth": 2600
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "restaurant_dining_room",
@@ -3122,7 +3412,18 @@
         "width": 6500,
         "depth": 3900
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "commercial_kitchen",
@@ -3221,7 +3522,18 @@
         "width": 5200,
         "depth": 3250
       },
-      "solver_exterior_window_preference": false
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "retail_sales_floor",
@@ -3322,7 +3634,18 @@
         "width": 7800,
         "depth": 4900
       },
-      "solver_exterior_window_preference": true
+      "solver_exterior_window_preference": true,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "warehouse_storage_bay",
@@ -3419,7 +3742,18 @@
         "width": 9750,
         "depth": 6500
       },
-      "solver_exterior_window_preference": false
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     },
     {
       "profile_id": "plant_room",
@@ -3524,7 +3858,18 @@
         "width": 3900,
         "depth": 2750
       },
-      "solver_exterior_window_preference": false
+      "solver_exterior_window_preference": false,
+      "solver_window_proposal": {
+        "proposal_id": "legacy_habitable_window",
+        "width_mm": 1200,
+        "height_mm": 1200,
+        "sill_height_mm": 900,
+        "preset": "Fixed",
+        "dimension_status": "proposed",
+        "value_status": "legacy_draft_design_proposal_unreviewed",
+        "statutory": false,
+        "requires_project_confirmation": true
+      }
     }
   ],
   "relationship_roles": {
@@ -3639,5 +3984,14 @@
     "statutory": false,
     "requires_project_confirmation": true,
     "provenance_note": "These two values are migrated from the previous Next3D internal solver defaults. They have not been independently reviewed, are not statutory minima or universal code requirements, and may be overridden by explicit project/user dimensions."
+  },
+  "solver_window_placement_policy": {
+    "schema_version": "nextai.architectural-solver-window-placement-policy.v1",
+    "default_corner_clearance_mm": 300,
+    "default_window_to_opening_clearance_mm": 300,
+    "value_status": "legacy_draft_design_proposal_unreviewed",
+    "statutory": false,
+    "requires_project_confirmation": true,
+    "provenance_note": "These placement clearances are migrated from the previous Next3D internal solver defaults. They have not been independently reviewed, are not statutory minima or universal code requirements, and may be overridden by explicit project/user dimensions."
   }
 }
