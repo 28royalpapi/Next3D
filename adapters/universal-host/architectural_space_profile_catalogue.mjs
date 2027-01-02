@@ -35,7 +35,14 @@ export function loadArchitecturalSpaceProfileCatalogue() {
       !Array.isArray(parsed.distributed_reserve_categories) ||
       !parsed.solver_layout_zones ||
       !Array.isArray(parsed.solver_layout_zones.x_bands) ||
-      !Array.isArray(parsed.solver_layout_zones.y_depths)) {
+      !Array.isArray(parsed.solver_layout_zones.y_depths) ||
+      !parsed.solver_access_policy ||
+      parsed.solver_access_policy.schema_version !== "nextai.architectural-solver-access-policy.v1" ||
+      parsed.solver_access_policy.value_status !== "legacy_draft_design_proposal_unreviewed" ||
+      parsed.solver_access_policy.statutory !== false ||
+      parsed.solver_access_policy.requires_project_confirmation !== true ||
+      !(Number(parsed.solver_access_policy.default_minimum_shared_wall_mm) > 0) ||
+      !(Number(parsed.solver_access_policy.default_ensuite_door_width_mm) > 0)) {
     throw new Error("The versioned Next3D architectural space-program catalogue is incomplete or missing solver zoning data.");
   }
   if (parsed.profile_count !== parsed.profiles.length) {
