@@ -1498,7 +1498,42 @@
           "uniqueItems": true
         },
         "parameters": {
-          "type": "object"
+          "type": "object",
+          "properties": {
+            "height_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Explicit component vertical extent in millimetres; never inferred by the renderer."
+            },
+            "base_elevation_mm": {
+              "type": "number",
+              "description": "Explicit local/site vertical offset in millimetres for a raised or recessed component footprint."
+            },
+            "height_status": {
+              "enum": [
+                "confirmed",
+                "proposed",
+                "assumed",
+                "unknown"
+              ],
+              "description": "Evidence status for the supplied height. Non-confirmed heights render as proposed wireframe envelopes."
+            }
+          },
+          "additionalProperties": true,
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "height_status"
+                ]
+              },
+              "then": {
+                "required": [
+                  "height_mm"
+                ]
+              }
+            }
+          ]
         },
         "material_assembly_id": {
           "type": [
