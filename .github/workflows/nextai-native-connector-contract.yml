@@ -1257,11 +1257,16 @@ jobs:
             params = @{ name = "nextai.get_architectural_component_profiles"; arguments = @{ component_type = "wall_assembly" } }
           } | ConvertTo-Json -Depth 30 -Compress
           $messages += $wallProfilesCall
+          $qualityReviewCall = @{
+            jsonrpc = "2.0"; id = 92; method = "tools/call"
+            params = @{ name = "nextai.review_architectural_design_quality"; arguments = @{ building_model_json = $v2BuildingModelJson } }
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += $qualityReviewCall
 
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 68) { throw "MCP stdio returned $($responses.Count) responses; expected 68 (notification has no response)." }
+          if ($responses.Count -ne 69) { throw "MCP stdio returned $($responses.Count) responses; expected 69 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1270,6 +1275,7 @@ jobs:
             "nextai.get_building_typology",
             "nextai.architectural_building_model_v2_contract",
             "nextai.validate_architectural_building_model_v2",
+            "nextai.review_architectural_design_quality",
             "nextai.get_architectural_space_profiles",
             "nextai.get_architectural_component_profiles",
             "nextai.get_architectural_component_profile",
@@ -1657,6 +1663,26 @@ jobs:
           }
           Write-Host "NEXT3D_DOG_LEG_STAIR_COMPONENT_PROFILE=PASS"
           Write-Host "NEXT3D_WALL_ASSEMBLY_COMPONENT_PROFILES=PASS"
+          $qualityReviewResponse = $responses | Where-Object { $_.id -eq 92 } | Select-Object -First 1
+          $qualityReview = $qualityReviewResponse.result.structuredContent
+          $geometryGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "geometry_semantic_integrity" })[0]
+          $projectBasisGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "project_code_basis" })[0]
+          if ($null -eq $qualityReviewResponse -or
+              $qualityReview.schema_version -ne "nextai.architectural-design-quality-review.v1" -or
+              $qualityReview.review_status -ne "BLOCKED_PENDING_PROJECT_BASIS" -or
+              $qualityReview.geometry_semantic_validation -ne "PASS" -or
+              $geometryGate.status -ne "PASS" -or
+              $projectBasisGate.status -ne "BLOCKED" -or
+              $null -ne $qualityReview.score -or
+              $qualityReview.mutation_permitted -ne $false -or
+              $qualityReview.code_compliance_status -ne "NOT_ASSESSED" -or
+              @($qualityReview.findings | Where-Object { $_.finding_id -eq "PROJECT_DESIGN_BASIS_INCOMPLETE" }).Count -ne 1 -or
+              @($qualityReview.findings | Where-Object { $_.finding_id -eq "DAYLIGHT_OPENING_NOT_MODELLED" }).Count -ne 1 -or
+              @($qualityReview.findings | Where-Object { $_.finding_id -eq "DOOR_SWING_ENVELOPE_UNCONFIRMED" }).Count -ne 1) {
+            throw ("Next3D architectural design-quality review did not return the expected non-compensatory findings: " +
+              ($qualityReview | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_ARCHITECTURAL_DESIGN_QUALITY_REVIEW=PASS"
           Write-Host "NEXTAI_ARCHITECTURAL_BUILDING_MODEL_V2_MCP_RUNTIME=PASS"
 
           # External reasoning clients retrieve the same versioned Next3D playbook
