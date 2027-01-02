@@ -10,6 +10,7 @@ SCHEMA = ROOT / "adapters" / "universal-host" / "architectural-building-model.v2
 VALIDATOR = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalBuildingModelV2Validator.cs"
 QUALITY = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalDesignQualityReview.cs"
 SCHEDULES = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceScheduleService.cs"
+POLYGON_PLANNER = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalOrthogonalPolygonPlanner.cs"
 BRIEF = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalBriefIntakeService.cs"
 PROGRAM = ROOT / "apps" / "NextAI.McpServer" / "Program.cs"
 WORKFLOW = ROOT / ".github" / "workflows" / "nextai-architectural-parametric-geometry.yml"
@@ -22,6 +23,7 @@ class ArchitecturalCirculationConnectivityTests(unittest.TestCase):
         cls.validator = VALIDATOR.read_text(encoding="utf-8")
         cls.quality = QUALITY.read_text(encoding="utf-8")
         cls.schedules = SCHEDULES.read_text(encoding="utf-8")
+        cls.polygon_planner = POLYGON_PLANNER.read_text(encoding="utf-8")
         cls.brief = BRIEF.read_text(encoding="utf-8")
         cls.program = PROGRAM.read_text(encoding="utf-8")
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
@@ -47,6 +49,12 @@ class ArchitecturalCirculationConnectivityTests(unittest.TestCase):
         self.assertIn("vertical_route_connectivity = \"NOT_ASSESSED_CROSS_LEVEL_LANDING_LINKS_NOT_MODELED_BY_THIS_CHECK\"", self.validator)
         self.assertIn("accessibility_compliance = \"NOT_ASSESSED\"", self.validator)
         self.assertIn("mutation_permitted = false", self.validator)
+
+    def test_polygon_floorplate_area_is_converted_from_square_mm_to_square_m(self):
+        self.assertIn("Math.Abs(SignedArea(points)) / 1_000_000.0", self.polygon_planner)
+        self.assertIn("gross_area_m2 = Round(outer.Area)", self.polygon_planner)
+        self.assertIn("hole_area_m2 = Round(holes.Sum(item => item.Area))", self.polygon_planner)
+        self.assertIn("usable_area_m2 = Round(usableArea)", self.polygon_planner)
 
     def test_quality_review_exposes_non_compensatory_circulation_gate(self):
         self.assertIn("LEVEL_CIRCULATION_ORIGIN_NOT_DECLARED", self.quality)
