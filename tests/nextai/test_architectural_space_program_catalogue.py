@@ -59,6 +59,22 @@ class ArchitecturalSpaceProgramCatalogueTests(unittest.TestCase):
         self.assertIn("must be separated from", source)
         self.assertIn("requested_relationship_checks", source)
 
+    def test_required_relationship_roles_are_typed_and_resolve_to_allowed_profiles(self):
+        profiles = {profile["profile_id"] for profile in self.catalogue["profiles"]}
+        roles = self.catalogue["relationship_roles"]
+        self.assertIn("served_bedroom", roles)
+        role = roles["served_bedroom"]
+        self.assertEqual(role["relationship_type"], "serves")
+        self.assertEqual(role["source_reference_property"], "ensuite_for_room_id")
+        self.assertTrue(set(role["allowed_target_profile_ids"]).issubset(profiles))
+        ensuite = next(profile for profile in self.catalogue["profiles"]
+                       if profile["profile_id"] == "ensuite_bathroom")
+        self.assertIn("served_bedroom", ensuite["relationships"]["must"])
+        source = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalSpaceProgramCatalog.cs").read_text(encoding="utf-8")
+        self.assertIn("relationshipRoles.TryGetProperty", source)
+        self.assertIn("INCOMPATIBLE_TARGET_PROFILE", source)
+        self.assertIn("REQUIRED_RELATIONSHIP_RESOLVED", source)
+
     def test_master_bedroom_profile_supplies_rich_guidance_and_proposed_area(self):
         result = solve_floorplan({
             "floor_plate": {"width_mm": 10000, "depth_mm": 10000},
