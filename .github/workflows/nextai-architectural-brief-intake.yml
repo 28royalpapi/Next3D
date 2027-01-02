@@ -99,17 +99,32 @@ jobs:
             }
           } | ConvertTo-Json -Depth 30 -Compress
 
+          $ovalStadiumBrief = @{
+            schema_version = "nextai.architectural-design-brief.v1"
+            building_use = "sports_recreation"
+            site = @{ boundary_mm = @(@(-110000,-90000),@(110000,-90000),@(110000,90000),@(-110000,90000)); north_reference = "north points to positive Y" }
+            venue = @{
+              venue_type = "football_stadium"
+              sport_ids = @("association_football")
+              target_spectator_capacity = 20000
+              stand_configuration = "continuous_elliptical_bowl"
+              bowl_orientation_degrees = 0
+              field_of_play = @{ length_mm = 100000; width_mm = 65000; centre_mm = @(0,0); orientation_degrees = 0 }
+            }
+          } | ConvertTo-Json -Depth 30 -Compress
+
           $messages = @(
             (@{ jsonrpc = "2.0"; id = 1; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $partialBrief } } } | ConvertTo-Json -Depth 40 -Compress),
             (@{ jsonrpc = "2.0"; id = 2; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $conceptReadyBrief } } } | ConvertTo-Json -Depth 40 -Compress),
             (@{ jsonrpc = "2.0"; id = 3; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $mixedUseBrief } } } | ConvertTo-Json -Depth 40 -Compress),
-            (@{ jsonrpc = "2.0"; id = 4; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $sportsVenueBrief } } } | ConvertTo-Json -Depth 40 -Compress)
+            (@{ jsonrpc = "2.0"; id = 4; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $sportsVenueBrief } } } | ConvertTo-Json -Depth 40 -Compress),
+            (@{ jsonrpc = "2.0"; id = 5; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $ovalStadiumBrief } } } | ConvertTo-Json -Depth 40 -Compress)
           )
 
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP brief-intake runtime exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 4) { throw "Expected four MCP brief-assessment responses; received $($responses.Count)." }
+          if ($responses.Count -ne 5) { throw "Expected four MCP brief-assessment responses; received $($responses.Count)." }
 
           $partial = ($responses | Where-Object { $_.id -eq 1 }).result.structuredContent
           if ($partial.status -ne "BRIEF_REQUIRES_USER_INPUT" -or
@@ -150,5 +165,15 @@ jobs:
             throw ("Stadium brief without pitch geometry, capacity and stand configuration was not held for user input: " + ($sports | ConvertTo-Json -Depth 40 -Compress))
           }
           Write-Host "NEXT3D_STADIUM_FIELD_AND_SPECTATOR_BRIEF_REQUIRED=PASS"
+
+          $oval = ($responses | Where-Object { $_.id -eq 5 }).result.structuredContent
+          if ($oval.status -ne "BRIEF_REQUIRES_USER_INPUT" -or
+              $oval.can_begin_concept_planning -ne $false -or
+              @($oval.questions | Where-Object { $_.question_id -eq "STADIUM_OVAL_BOWL_GEOMETRY_AND_SEATING_BRIEF" -and $_.blocks_concept_planning -eq $true }).Count -ne 1 -or
+              $oval.geometry_created -ne $false -or
+              $oval.mutation_permitted -ne $false) {
+            throw ("Continuous oval stadium without ellipse axes, tier/row/aisle inputs and concourse depth was not blocked: " + ($oval | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_STADIUM_OVAL_BOWL_GEOMETRY_AND_SEATING_BRIEF_REQUIRED=PASS"
 
           Write-Host "NEXT3D_ARCHITECTURAL_BRIEF_INTAKE_RUNTIME=PASS"
