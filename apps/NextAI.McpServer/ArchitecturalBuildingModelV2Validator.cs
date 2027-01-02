@@ -368,8 +368,24 @@ internal static class ArchitecturalBuildingModelV2Validator
                     $"Furniture/fixture '{id}' has an invalid status.");
             }
             if (component.TryGetProperty("parameters", out JsonElement parameters) && parameters.ValueKind != JsonValueKind.Null)
+            {
                 Require(parameters.ValueKind == JsonValueKind.Object,
                     $"Furniture/fixture '{id}'.parameters must be an object.");
+                if (parameters.TryGetProperty("height_mm", out JsonElement height) && height.ValueKind != JsonValueKind.Null)
+                    Require(Finite(height, $"furniture/fixture[{id}].parameters.height_mm") > 0,
+                        $"Furniture/fixture '{id}' height_mm must be positive when supplied.");
+                if (parameters.TryGetProperty("base_elevation_mm", out JsonElement baseElevation) && baseElevation.ValueKind != JsonValueKind.Null)
+                    _ = Finite(baseElevation, $"furniture/fixture[{id}].parameters.base_elevation_mm");
+                if (parameters.TryGetProperty("height_status", out JsonElement heightStatus) && heightStatus.ValueKind != JsonValueKind.Null)
+                {
+                    Require(heightStatus.ValueKind == JsonValueKind.String &&
+                            heightStatus.GetString() is "confirmed" or "proposed" or "assumed" or "unknown",
+                        $"Furniture/fixture '{id}' height_status must be confirmed, proposed, assumed or unknown.");
+                    Require(parameters.TryGetProperty("height_mm", out JsonElement suppliedHeight) &&
+                            suppliedHeight.ValueKind == JsonValueKind.Number,
+                        $"Furniture/fixture '{id}' cannot declare height_status without height_mm.");
+                }
+            }
 
             List<PolygonComponent> geometry = GeometryToSite(
                 RequiredObject(component, "geometry"), context, frameId,
