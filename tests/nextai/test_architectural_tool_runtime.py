@@ -145,7 +145,7 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         self.assertIn("native_application_commands_used = false", store)
         self.assertIn("scene_index", store)
         self.assertIn("revision_history", store)
-        self.assertIn("INTERNAL_2D_FLOOR_PLAN_SVG_AVAILABLE_WPF_VIEWPORT_AND_3D_RENDERER_PENDING", store)
+        self.assertIn("INTERNAL_WPF_PLAN_AND_AXONOMETRIC_PROJECTION_AVAILABLE_ADVANCED_DRAWING_VIEWS_PENDING", store)
         self.assertIn('name = "nextai.get_architectural_workspace_plan_view"', self.program)
         self.assertIn("ArchitecturalWorkspaceProjectStore.GetPlanView(", self.program)
         renderer_path = ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceSvgRenderer.cs"
@@ -178,6 +178,8 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         viewport = viewport_path.read_text(encoding="utf-8")
         self.assertIn("Action<string, string>? onObjectSelected", viewport)
         self.assertIn("NEXT3D SELECTION", viewport)
+        self.assertIn("selectedObjectId ??", viewport)
+        self.assertIn("selectedObjectType ??", viewport)
         self.assertIn('onObjectSelected?.Invoke(wall.Id, "wall")', viewport)
         self.assertIn('onObjectSelected?.Invoke(opening.Id, opening.Kind)', viewport)
         self.assertIn('onObjectSelected?.Invoke(axis.GridId + "/" + axis.AxisId, "grid_axis")', viewport)
