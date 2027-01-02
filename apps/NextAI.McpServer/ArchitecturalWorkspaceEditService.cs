@@ -121,9 +121,10 @@ internal static class ArchitecturalWorkspaceEditService
     {
         Require(!string.IsNullOrWhiteSpace(projectId) && !string.IsNullOrWhiteSpace(previewId),
             "project_id and preview_id are required.");
-        Require(Pending.TryGetValue(previewId, out PendingPreview? preview),
-            "This architectural edit preview is unavailable or has expired. Create a new preview.");
-        Require(preview is not null && string.Equals(preview.ProjectId, projectId, StringComparison.Ordinal),
+        if (!Pending.TryGetValue(previewId, out PendingPreview? preview) || preview is null)
+            throw new InvalidDataException(
+                "This architectural edit preview is unavailable or has expired. Create a new preview.");
+        Require(string.Equals(preview.ProjectId, projectId, StringComparison.Ordinal),
             "The preview does not belong to the requested Next3D project.");
         Require(DateTimeOffset.UtcNow <= preview.ExpiresAtUtc,
             "This architectural edit preview has expired. Create a new preview.");
