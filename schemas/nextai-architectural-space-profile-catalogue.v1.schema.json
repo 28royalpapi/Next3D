@@ -153,7 +153,10 @@
         "value_status",
         "statutory",
         "requires_project_confirmation",
-        "provenance_note"
+        "provenance_note",
+        "default_internal_door_width_mm",
+        "default_exterior_entry_door_width_mm",
+        "default_window_opening_width_mm"
       ],
       "properties": {
         "schema_version": {
@@ -178,7 +181,19 @@
         },
         "provenance_note": {
           "type": "string",
-          "minLength": 100
+          "minLength": 180
+        },
+        "default_internal_door_width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "default_exterior_entry_door_width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "default_window_opening_width_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
         }
       }
     },
