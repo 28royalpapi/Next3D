@@ -293,7 +293,7 @@ internal static class ArchitecturalWorkspaceProjectStore
     private static object BuildSceneIndex(JsonElement model, string projectId, int revision, string hash)
     {
         var buildings = new List<object>();
-        int levelCount = 0, spaceCount = 0, wallCount = 0, openingCount = 0, voidCount = 0, routeCount = 0;
+        int levelCount = 0, spaceCount = 0, furnitureFixtureCount = 0, wallCount = 0, openingCount = 0, voidCount = 0, routeCount = 0;
         int componentCount = 0, roofFormCount = 0, facadeComponentCount = 0, floorBuildUpCount = 0, ceilingSystemCount = 0;
         foreach (JsonElement building in model.GetProperty("buildings").EnumerateArray())
         {
@@ -316,6 +316,12 @@ internal static class ArchitecturalWorkspaceProjectStore
                 componentCount += floorBuildUps.GetArrayLength() + ceilingSystems.GetArrayLength() +
                     facadeComponents.GetArrayLength() + componentInstances.GetArrayLength();
                 spaceCount += spaces.GetArrayLength();
+                foreach (JsonElement space in spaces.EnumerateArray())
+                {
+                    if (space.TryGetProperty("furniture_and_fixtures", out JsonElement furniture) &&
+                        furniture.ValueKind == JsonValueKind.Array)
+                        furnitureFixtureCount += furniture.GetArrayLength();
+                }
                 wallCount += walls.GetArrayLength();
                 openingCount += openings.GetArrayLength();
                 voidCount += voids.GetArrayLength();
@@ -370,6 +376,7 @@ internal static class ArchitecturalWorkspaceProjectStore
                 building_count = buildings.Count,
                 level_count = levelCount,
                 space_count = spaceCount,
+                furniture_fixture_count = furnitureFixtureCount,
                 wall_count = wallCount,
                 opening_count = openingCount,
                 void_count = voidCount,
