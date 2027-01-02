@@ -1397,10 +1397,80 @@ jobs:
           } | ConvertTo-Json -Depth 40 -Compress
           $messages += $qualityReviewCall
 
+          # L-shaped concave envelope. The two rooms fit side-by-side within
+          # the lower wing and share a boundary; the 5 x 5 m notch remains empty.
+          $concavePolygonRequest = @{
+            schema_version = "nextai.orthogonal-polygonal-space-plan-request.v1"
+            units = "mm"
+            project_id = "orthogonal-concave-smoke"
+            building_id = "building-1"
+            level_id = "ground"
+            building_use = "residential"
+            floor_plate = @{
+              outer_boundary_mm = @(@(0,0),@(12000,0),@(12000,5000),@(7000,5000),@(7000,10000),@(0,10000))
+              holes = @()
+            }
+            entry_space_id = "living"
+            rooms = @(
+              @{ id = "living"; name = "Living Room"; profile_id = "living_room"; target_area_m2 = 24.0 },
+              @{ id = "master"; name = "Master Bedroom"; profile_id = "master_bedroom"; target_area_m2 = 16.0; must_be_adjacent_to = @("living") }
+            )
+            maximum_search_nodes = 20000
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += (@{
+            jsonrpc = "2.0"; id = 99; method = "tools/call"
+            params = @{ name = "nextai.solve_orthogonal_polygonal_space_plan"; arguments = @{ request_json = $concavePolygonRequest } }
+          } | ConvertTo-Json -Depth 50 -Compress)
+
+          # Square shell with a 2 x 2 m internal atrium. The 12 m2 bedroom
+          # allocation is kept completely outside the 4 m2 void.
+          $holePolygonRequest = @{
+            schema_version = "nextai.orthogonal-polygonal-space-plan-request.v1"
+            units = "mm"
+            project_id = "orthogonal-hole-smoke"
+            building_id = "building-1"
+            level_id = "ground"
+            building_use = "residential"
+            floor_plate = @{
+              outer_boundary_mm = @(@(0,0),@(10000,0),@(10000,10000),@(0,10000))
+              holes = @(@(@(4000,4000),@(6000,4000),@(6000,6000),@(4000,6000)))
+            }
+            entry_space_id = "bedroom"
+            rooms = @(
+              @{ id = "bedroom"; name = "Bedroom"; profile_id = "bedroom_standard"; target_area_m2 = 12.0 }
+            )
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += (@{
+            jsonrpc = "2.0"; id = 100; method = "tools/call"
+            params = @{ name = "nextai.solve_orthogonal_polygonal_space_plan"; arguments = @{ request_json = $holePolygonRequest } }
+          } | ConvertTo-Json -Depth 50 -Compress)
+
+          # A sloped outer edge is outside this orthogonal solver's declared
+          # geometry family and must be rejected instead of boxed-in.
+          $slopedPolygonRequest = @{
+            schema_version = "nextai.orthogonal-polygonal-space-plan-request.v1"
+            units = "mm"
+            project_id = "sloped-boundary-rejection-smoke"
+            building_id = "building-1"
+            level_id = "ground"
+            building_use = "residential"
+            floor_plate = @{
+              outer_boundary_mm = @(@(0,0),@(10000,0),@(9000,10000),@(0,10000))
+              holes = @()
+            }
+            rooms = @(
+              @{ id = "living"; name = "Living Room"; profile_id = "living_room"; target_area_m2 = 24.0 }
+            )
+          } | ConvertTo-Json -Depth 40 -Compress
+          $messages += (@{
+            jsonrpc = "2.0"; id = 101; method = "tools/call"
+            params = @{ name = "nextai.solve_orthogonal_polygonal_space_plan"; arguments = @{ request_json = $slopedPolygonRequest } }
+          } | ConvertTo-Json -Depth 50 -Compress)
+
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 76) { throw "MCP stdio returned $($responses.Count) responses; expected 76 (notification has no response)." }
+          if ($responses.Count -ne 79) { throw "MCP stdio returned $($responses.Count) responses; expected 79 (notification has no response)." }
           $qualityReviewResponse = $responses | Where-Object { $_.id -eq 92 } | Select-Object -First 1
           $qualityReview = $qualityReviewResponse.result.structuredContent
           $qualityBasisGate = @($qualityReview.gates | Where-Object { $_.gate_id -eq "project_code_basis" })
@@ -1436,6 +1506,48 @@ jobs:
               ($qualityReview | ConvertTo-Json -Depth 50 -Compress))
           }
           Write-Host "NEXT3D_ARCHITECTURAL_QUALITY_REVIEW_RUNTIME=PASS"
+
+          $concaveResponse = $responses | Where-Object { $_.id -eq 99 } | Select-Object -First 1
+          $concave = $concaveResponse.result.structuredContent
+          $concaveRequired = @($concave.requested_adjacency_checks | Where-Object { $_.satisfied -eq $true })
+          if ($null -eq $concaveResponse -or $concaveResponse.result.isError -eq $true -or
+              $concave.status -ne "CANDIDATE_LAYOUT_READY_FOR_REVIEW" -or
+              $concave.floor_plate.geometry_kind -ne "orthogonal_polygon_with_optional_holes" -or
+              [Math]::Abs([double]$concave.floor_plate.usable_area_m2 - 95.0) -gt 0.001 -or
+              $concave.placed_room_count -ne 2 -or $concave.requested_room_count -ne 2 -or
+              $concaveRequired.Count -ne 1 -or
+              $concave.adjacency_graph_connectivity.status -ne "CONNECTED_BY_SHARED_BOUNDARIES_ONLY" -or
+              $concave.adjacency_graph_connectivity.entry_touches_outer_boundary -ne $true -or
+              $concave.adjacency_graph_connectivity.doors_and_openings_verified -ne $false -or
+              $concave.solver_access_policy.statutory -ne $false -or
+              $concave.mutation_permitted -ne $false) {
+            throw ("Concave polygonal room planning failed its geometry, adjacency or review-only contract: " +
+              ($concave | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_CONCAVE_ORTHOGONAL_FLOORPLATE_ROOM_PLAN=PASS"
+
+          $holeResponse = $responses | Where-Object { $_.id -eq 100 } | Select-Object -First 1
+          $holePlan = $holeResponse.result.structuredContent
+          if ($null -eq $holeResponse -or $holeResponse.result.isError -eq $true -or
+              $holePlan.status -ne "CANDIDATE_LAYOUT_READY_FOR_REVIEW" -or
+              [Math]::Abs([double]$holePlan.floor_plate.gross_area_m2 - 100.0) -gt 0.001 -or
+              [Math]::Abs([double]$holePlan.floor_plate.hole_area_m2 - 4.0) -gt 0.001 -or
+              [Math]::Abs([double]$holePlan.floor_plate.usable_area_m2 - 96.0) -gt 0.001 -or
+              $holePlan.placed_room_count -ne 1 -or $holePlan.floor_plate.holes.Count -ne 1 -or
+              $holePlan.adjacency_graph_connectivity.entry_touches_outer_boundary -ne $true -or
+              $holePlan.mutation_permitted -ne $false) {
+            throw ("Polygonal atrium/void area accounting failed: " +
+              ($holePlan | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_INTERNAL_FLOORPLATE_VOID_EXCLUSION=PASS"
+
+          $slopedResponse = $responses | Where-Object { $_.id -eq 101 } | Select-Object -First 1
+          if ($null -eq $slopedResponse -or $slopedResponse.result.isError -ne $true -or
+              $slopedResponse.result.structuredContent.message -notmatch "sloped edge") {
+            throw ("The orthogonal polygon planner did not fail closed on a sloped edge: " +
+              ($slopedResponse | ConvertTo-Json -Depth 30 -Compress))
+          }
+          Write-Host "NEXT3D_SLOPED_FLOORPLATE_FAIL_CLOSED=PASS"
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
