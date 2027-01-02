@@ -1976,6 +1976,15 @@ jobs:
               -not $planView.svg.Contains('data-geometry-status="proposed"') -or
               -not $planView.svg.Contains('id="grid-main-grid-A"') -or
               -not $planView.svg.Contains('id="grid-main-grid-1"') -or
+              -not $planView.svg.Contains('id="dimension-overall-width"') -or
+              -not $planView.svg.Contains('id="dimension-overall-depth"') -or
+              -not $planView.svg.Contains('bbox 10 × 8 m') -or
+              $planView.object_counts.overall_dimension_count -ne 2 -or
+              $planView.object_counts.room_bounding_extent_annotation_count -ne 1 -or
+              $planView.dimension_annotations.clear_dimensions_claimed -ne $false -or
+              $planView.dimension_annotations.statutory_or_accessibility_clearance_claimed -ne $false -or
+              $planView.dimension_annotations.overall_floor_plate_width_mm -le 0 -or
+              $planView.dimension_annotations.overall_floor_plate_depth_mm -le 0 -or
               $planView.object_counts.space_count -ne 1 -or
               $planView.object_counts.wall_count -ne 1 -or
               $planView.object_counts.opening_count -ne 1 -or
