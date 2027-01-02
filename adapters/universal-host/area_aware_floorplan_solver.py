@@ -951,6 +951,7 @@ def _automatic_exterior_window_openings(
 
     for room_id, item in room_by_id.items():
         name = str(item["name"])
+        lowered = name.casefold()
         space_type = str(item["space_type"]).casefold()
         if space_type in {"stair", "lift", "corridor", "shaft", "void"}:
             continue
