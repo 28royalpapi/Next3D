@@ -1118,6 +1118,47 @@ jobs:
           } | ConvertTo-Json -Depth 30 -Compress
           $messages += $workspaceAfterComponentPreviewCall
 
+          # Preview a batch that adds one profile-bound sofa, soft-removes the
+          # old sofa and changes the coffee-table vertical extent. None of these
+          # candidate edits may alter the canonical saved revision.
+          $secondarySofa = @{
+            id = "sofa-secondary"
+            component_profile_id = "sofa_two_seater"
+            component_type = "furniture"
+            dimension_status = "proposed"
+            approval_status = "proposed"
+            status = "proposed"
+            parameters = @{ height_mm = 850; height_status = "proposed" }
+            geometry = @{
+              kind = "polygon"
+              components = @(@{
+                outer_ring = @{ kind = "linear"; points = @(@(7000,1000),@(8700,1000),@(8700,1900),@(7000,1900)) }
+                holes = @()
+              })
+            }
+          }
+          $componentLifecycleRequest = @{
+            schema_version = "nextai.architectural-workspace-edit-request.v1"
+            project_id = "runtime-smoke-project"
+            expected_revision = 1
+            expected_model_sha256 = $v2BuildingModelHash
+            operations = @(
+              @{ operation = "add_space_component"; building_id = "runtime-smoke-building"; level_id = "ground"; space_id = "space-living"; component = $secondarySofa },
+              @{ operation = "remove_space_component"; building_id = "runtime-smoke-building"; level_id = "ground"; space_id = "space-living"; component_id = "sofa-main" },
+              @{ operation = "set_space_component_vertical_extent"; building_id = "runtime-smoke-building"; level_id = "ground"; space_id = "space-living"; component_id = "coffee-table-main"; height_mm = 460; height_status = "proposed"; base_elevation_mm = 0 }
+            )
+          } | ConvertTo-Json -Depth 60 -Compress
+          $componentLifecyclePreviewCall = @{
+            jsonrpc = "2.0"; id = 61; method = "tools/call"
+            params = @{ name = "nextai.preview_architectural_workspace_edit"; arguments = @{ request_json = $componentLifecycleRequest } }
+          } | ConvertTo-Json -Depth 60 -Compress
+          $messages += $componentLifecyclePreviewCall
+          $workspaceAfterComponentLifecyclePreviewCall = @{
+            jsonrpc = "2.0"; id = 62; method = "tools/call"
+            params = @{ name = "nextai.get_architectural_workspace_project"; arguments = @{ project_id = "runtime-smoke-project" } }
+          } | ConvertTo-Json -Depth 30 -Compress
+          $messages += $workspaceAfterComponentLifecyclePreviewCall
+
           # Resolve a wall-assembly profile and the dog-leg stair profile through
           # the actual MCP runtime. These are Next3D component semantics, not
           # external CAD/BIM commands.
@@ -1136,7 +1177,7 @@ jobs:
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP server exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 60) { throw "MCP stdio returned $($responses.Count) responses; expected 60 (notification has no response)." }
+          if ($responses.Count -ne 62) { throw "MCP stdio returned $($responses.Count) responses; expected 62 (notification has no response)." }
           if ($responses[0].result.serverInfo.name -ne "nextai-local-workspace") { throw "MCP initialize response is invalid." }
           $tools = $responses[1].result.tools
           $expectedTools = @(
@@ -1340,6 +1381,29 @@ jobs:
               ($componentEditPreview | ConvertTo-Json -Depth 50 -Compress))
           }
           Write-Host "NEXT3D_ROOM_COMPONENT_TYPED_EDIT_PREVIEW_NO_MUTATION=PASS"
+          $componentLifecycleResponse = $responses | Where-Object { $_.id -eq 61 } | Select-Object -First 1
+          $componentLifecyclePreview = $componentLifecycleResponse.result.structuredContent
+          $afterLifecycleResponse = $responses | Where-Object { $_.id -eq 62 } | Select-Object -First 1
+          $afterLifecycle = $afterLifecycleResponse.result.structuredContent
+          $lifecycleOperations = @($componentLifecyclePreview.changes | ForEach-Object { $_.operation } | Sort-Object -Unique)
+          if ($null -eq $componentLifecycleResponse -or
+              $componentLifecycleResponse.result.isError -eq $true -or
+              $componentLifecyclePreview.status -ne "architectural_edit_preview_ready" -or
+              $componentLifecyclePreview.approval_required -ne $true -or
+              $componentLifecyclePreview.canonical_project_mutated -ne $false -or
+              $componentLifecyclePreview.proposed_geometry_validation.validation_status -ne "PASS_GEOMETRY_AND_SEMANTIC_CONTRACT" -or
+              "add_space_component" -notin $lifecycleOperations -or
+              "remove_space_component" -notin $lifecycleOperations -or
+              "set_space_component_vertical_extent" -notin $lifecycleOperations -or
+              $null -eq $afterLifecycleResponse -or
+              $afterLifecycle.manifest.current_revision -ne 1 -or
+              $afterLifecycle.model.buildings[0].levels[0].spaces[0].furniture_and_fixtures.Count -ne 2 -or
+              $afterLifecycle.model.buildings[0].levels[0].spaces[0].furniture_and_fixtures[0].status -ne "present" -or
+              $afterLifecycle.model.buildings[0].levels[0].spaces[0].furniture_and_fixtures[1].parameters.height_mm -ne 450) {
+            throw ("Next3D room-component add/remove/vertical-extent preview was invalid or mutated the saved model: " +
+              ($componentLifecyclePreview | ConvertTo-Json -Depth 50 -Compress))
+          }
+          Write-Host "NEXT3D_ROOM_COMPONENT_ADD_REMOVE_VERTICAL_EDIT_PREVIEW_NO_MUTATION=PASS"
           Write-Host "NEXT3D_ARCHITECTURAL_EDIT_PREVIEW_NO_MUTATION=PASS"
           $planViewResponse = $responses | Where-Object { $_.id -eq 52 } | Select-Object -First 1
           $planView = $planViewResponse.result.structuredContent
