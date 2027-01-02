@@ -44,6 +44,14 @@ class StadiumOvalBowlModelCompilerTests(unittest.TestCase):
         self.assertIn("planDocument.RootElement.Clone()", self.compiler)
         self.assertIn('planning_disposition = "requires_clarification"', self.compiler)
 
+    def test_v2_overlap_validation_checks_both_polygon_hole_sets(self):
+        validator = (ROOT / "apps" / "NextAI.McpServer" /
+                     "ArchitecturalBuildingModelV2Validator.cs").read_text(encoding="utf-8")
+        self.assertIn("PointInComponent", validator)
+        self.assertIn("component.Holes.All", validator)
+        self.assertIn("PointInComponent(p, x, tolerance) && PointInComponent(p, y, tolerance)", validator)
+        self.assertIn("PointInComponent(p, y, tolerance) && PointInComponent(p, x, tolerance)", validator)
+
     def test_compiler_calls_the_real_building_model_v2_validator(self):
         self.assertIn("ArchitecturalBuildingModelV2Validator.Validate(modelJson)", self.compiler)
         self.assertIn("PASS_GEOMETRY_AND_SEMANTIC_CONTRACT", self.compiler)
