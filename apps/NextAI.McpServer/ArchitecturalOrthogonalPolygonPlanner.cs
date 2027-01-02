@@ -88,9 +88,8 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
                 space.Id + " cannot require adjacency to itself.");
             Require(!space.SeparateFromIds.Contains(space.Id, StringComparer.Ordinal),
                 space.Id + " cannot be separated from itself.");
-            foreach (string separatedProfile in space.SeparateFromProfiles)
-                Require(spaces.Any(other => other.ProfileId == separatedProfile || other.Id == separatedProfile),
-                    space.Id + " requires separation from profile '" + separatedProfile + "', but no matching space is present.");
+            // A separation rule constrains a matching room when it is present;
+            // it does not require the project to contain that room type.
         }
 
         double totalRoomArea = spaces.Sum(item => item.AreaM2);
@@ -144,15 +143,13 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
                 space, outer, holes, placed, minX, maxX, minY, maxY, entrySpaceId))
             {
                 searchNodes++;
-                if (searchNodes > bestPartial.Count || placed.Count > bestPartial.Count)
-                {
-                    bestPartial = new Dictionary<string, Rectangle>(placed, StringComparer.Ordinal);
-                }
-
                 if (!RespectsPlacedRelationships(space, candidate, placed, byId, minimumSharedWall))
                     continue;
 
                 placed[space.Id] = candidate;
+                if (placed.Count > bestPartial.Count)
+                    bestPartial = new Dictionary<string, Rectangle>(placed, StringComparer.Ordinal);
+
                 if (PlacedRelationshipsRemainPossible(placed, byId, minimumSharedWall) &&
                     Search(index + 1))
                     return true;
@@ -377,9 +374,9 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
 
     private static List<Space> ReadSpaces(JsonElement array)
     {
-        JsonElement catalogue = JsonDocument.Parse(JsonSerializer.Serialize(
-            ArchitecturalSpaceProgramCatalog.GetCatalogue())).RootElement;
-        var profileRoot = catalogue.GetProperty("catalogue");
+        using JsonDocument catalogueDocument = JsonDocument.Parse(JsonSerializer.Serialize(
+            ArchitecturalSpaceProgramCatalog.GetCatalogue()));
+        JsonElement profileRoot = catalogueDocument.RootElement.GetProperty("catalogue");
         var profiles = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         var aliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (JsonElement profile in profileRoot.GetProperty("profiles").EnumerateArray())
@@ -450,7 +447,9 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
         {
             Require(byId.TryGetValue(room.EnsuiteForRoomId!, out Space? served),
                 room.Id + " references missing served bedroom '" + room.EnsuiteForRoomId + "'.");
-            var role = profileRoot.GetProperty("relationship_roles").GetProperty("served_bedroom");
+            Require(profileRoot.TryGetProperty("relationship_roles", out JsonElement roleRoot) &&
+                    roleRoot.TryGetProperty("served_bedroom", out JsonElement role),
+                "The room-profile catalogue is missing its served_bedroom relationship role.");
             bool allowed = role.GetProperty("allowed_target_profile_ids").EnumerateArray()
                 .Any(item => string.Equals(item.GetString(), served!.ProfileId, StringComparison.Ordinal));
             Require(allowed, room.Id + " must reference a compatible bedroom profile through ensuite_for_room_id.");
@@ -578,6 +577,10 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
             foreach (string targetId in space.SeparateFromIds)
                 if (placed.TryGetValue(targetId, out Rectangle b) && SharedWall(a, b) > Epsilon)
                     return false;
+            foreach (string profileId in space.SeparateFromProfiles)
+                foreach (Space other in byId.Values.Where(item => item.ProfileId == profileId && item.Id != space.Id))
+                    if (placed.TryGetValue(other.Id, out Rectangle b) && SharedWall(a, b) > Epsilon)
+                        return false;
         }
         return true;
     }
@@ -701,6 +704,13 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
             Require(hole.Area < outer.Area, "An internal floor-plate hole cannot be as large as the outer boundary.");
             Require(hole.Points.All(point => PointLocation(point, outer.Points) == 1),
                 "Every hole vertex must be strictly inside the outer floor-plate boundary.");
+            for (int i = 0; i < hole.Points.Count; i++)
+            {
+                Point2 a = hole.Points[i], b = hole.Points[(i + 1) % hole.Points.Count];
+                Point2 midpoint = new((a.X + b.X) / 2.0, (a.Y + b.Y) / 2.0);
+                Require(PointLocation(midpoint, outer.Points) == 1,
+                    "Every internal-hole edge must remain strictly inside the outer floor-plate boundary.");
+            }
             Require(!RingsIntersect(outer, hole), "A floor-plate hole intersects the outer boundary.");
         }
         for (int i = 0; i < holes.Count; i++)
@@ -747,17 +757,21 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
 
     private static bool SegmentsIntersect(Point2 a, Point2 b, Point2 c, Point2 d)
     {
-        bool abC = Orientation(a, b, c), abD = Orientation(a, b, d);
-        bool cdA = Orientation(c, d, a), cdB = Orientation(c, d, b);
+        int abC = Orientation(a, b, c), abD = Orientation(a, b, d);
+        int cdA = Orientation(c, d, a), cdB = Orientation(c, d, b);
         if (abC != abD && cdA != cdB) return true;
-        return OnSegment(a, c, d) || OnSegment(b, c, d) ||
-            OnSegment(c, a, b) || OnSegment(d, a, b);
+        return (abC == 0 && OnSegment(c, a, b)) ||
+            (abD == 0 && OnSegment(d, a, b)) ||
+            (cdA == 0 && OnSegment(a, c, d)) ||
+            (cdB == 0 && OnSegment(b, c, d));
     }
 
-    private static bool Orientation(Point2 a, Point2 b, Point2 c)
+    private static int Orientation(Point2 a, Point2 b, Point2 c)
     {
         double cross = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
-        return cross > Epsilon;
+        double tolerance = Epsilon * Math.Max(1.0, Math.Sqrt(DistanceSquared(a, b)));
+        if (Math.Abs(cross) <= tolerance) return 0;
+        return cross > 0 ? 1 : -1;
     }
 
     private static double SignedArea(IReadOnlyList<Point2> points)
@@ -788,18 +802,23 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
         return number;
     }
 
-    private static double OptionalPositive(JsonElement value, string key)
+    private static double? OptionalPositive(JsonElement value, string key)
     {
         if (!value.TryGetProperty(key, out JsonElement item) || item.ValueKind == JsonValueKind.Null)
-            return 0;
+            return null;
         double number = ReadFinite(item, key);
         Require(number > 0, key + " must be positive when supplied.");
         return number;
     }
 
-    private static int? OptionalInt(JsonElement value, string key) =>
-        value.TryGetProperty(key, out JsonElement item) && item.ValueKind == JsonValueKind.Number &&
-        item.TryGetInt32(out int result) ? result : null;
+    private static int? OptionalInt(JsonElement value, string key)
+    {
+        if (!value.TryGetProperty(key, out JsonElement item) || item.ValueKind == JsonValueKind.Null)
+            return null;
+        Require(item.ValueKind == JsonValueKind.Number && item.TryGetInt32(out int result),
+            key + " must be an integer when supplied.");
+        return item.GetInt32();
+    }
 
     private static string[] ReadStringArray(JsonElement value, string key)
     {
@@ -831,10 +850,14 @@ internal static class ArchitecturalOrthogonalPolygonPlanner
         return value.GetProperty(key);
     }
 
-    private static JsonElement OptionalArray(JsonElement value, string key) =>
-        value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out JsonElement item)
-            ? item
-            : default;
+    private static JsonElement OptionalArray(JsonElement value, string key)
+    {
+        if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty(key, out JsonElement item) ||
+            item.ValueKind == JsonValueKind.Null)
+            return default;
+        Require(item.ValueKind == JsonValueKind.Array, key + " must be an array when supplied.");
+        return item;
+    }
 
     private static string RequiredText(JsonElement value, string key) =>
         OptionalText(value, key) is string result && !string.IsNullOrWhiteSpace(result)
