@@ -50,6 +50,10 @@
                       LogicalName="NextAI.McpServer.architectural-design-language-catalogue.v1.json" />
     <EmbeddedResource Include="../../schemas/nextai-architectural-design-language-catalogue.v1.schema.json"
                       LogicalName="NextAI.McpServer.nextai-architectural-design-language-catalogue.v1.schema.json" />
+    <EmbeddedResource Include="../../architecture/design-quality/assessment-rubric.v1.json"
+                      LogicalName="NextAI.McpServer.architectural-design-quality-rubric.v1.json" />
+    <EmbeddedResource Include="../../schemas/nextai-architectural-design-quality-rubric.v1.schema.json"
+                      LogicalName="NextAI.McpServer.nextai-architectural-design-quality-rubric.v1.schema.json" />
     <EmbeddedResource Include="../../architecture/sports-venues/space-programme.v1.json"
                       LogicalName="NextAI.McpServer.sports-venue-space-programme.v1.json" />
     <EmbeddedResource Include="../../schemas/nextai-sports-venue-space-programme.v1.schema.json"
