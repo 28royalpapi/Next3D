@@ -53,22 +53,22 @@ internal static class ArchitecturalWorkspaceScheduleService
         int buildingCount = 0;
         int levelCount = 0;
         int unmatchedProfileCount = 0;
-        foreach (JsonElement building in Array(model, "buildings"))
+        foreach (JsonElement building in Items(model, "buildings"))
         {
             buildingCount++;
             string buildingId = Text(building, "id");
-            foreach (JsonElement level in Array(building, "levels"))
+            foreach (JsonElement level in Items(building, "levels"))
             {
                 levelCount++;
                 string levelId = Text(level, "id");
                 string levelName = Text(level, "name");
                 var levelAreaKeys = areaByRoom.Keys
                     .Where(key => key.StartsWith(levelId + "::", StringComparison.Ordinal))
-                    .ToArray();
+                    .ToItems();
                 double levelNetRoomArea = levelAreaKeys.Sum(key => areaByRoom[key]);
 
                 int roomCount = 0;
-                foreach (JsonElement space in Array(level, "spaces"))
+                foreach (JsonElement space in Items(level, "spaces"))
                 {
                     roomCount++;
                     string spaceId = Text(space, "id");
@@ -108,13 +108,13 @@ internal static class ArchitecturalWorkspaceScheduleService
                         adjacent_to = CloneArray(space, "adjacent_to"),
                         separated_from = CloneArray(space, "separated_from"),
                         boundary_wall_ids = CloneArray(space, "boundary_wall_ids"),
-                        furniture_fixture_count = Array(space, "furniture_and_fixtures").Count(),
+                        furniture_fixture_count = Items(space, "furniture_and_fixtures").Count(),
                         source_status = Text(space, "dimension_status") is "confirmed" or "measured"
                             ? "SOURCE_DIMENSION_CONFIRMED_OR_MEASURED"
                             : "DRAFT_OR_UNCONFIRMED_SOURCE"
                     });
 
-                    foreach (JsonElement fixture in Array(space, "furniture_and_fixtures"))
+                    foreach (JsonElement fixture in Items(space, "furniture_and_fixtures"))
                     {
                         fixtureRows.Add(new
                         {
@@ -136,7 +136,7 @@ internal static class ArchitecturalWorkspaceScheduleService
                     }
                 }
 
-                foreach (JsonElement wall in Array(level, "walls"))
+                foreach (JsonElement wall in Items(level, "walls"))
                 {
                     string wallType = Text(wall, "wall_type");
                     JsonElement layerStack = wall.TryGetProperty("layer_stack", out JsonElement layers)
@@ -165,7 +165,7 @@ internal static class ArchitecturalWorkspaceScheduleService
                     });
                 }
 
-                foreach (JsonElement opening in Array(level, "openings"))
+                foreach (JsonElement opening in Items(level, "openings"))
                 {
                     string kind = Text(opening, "kind");
                     string openingId = Text(opening, "id");
@@ -205,7 +205,7 @@ internal static class ArchitecturalWorkspaceScheduleService
                     });
                 }
 
-                foreach (JsonElement route in Array(level, "vertical_routes"))
+                foreach (JsonElement route in Items(level, "vertical_routes"))
                 {
                     verticalRouteRows.Add(new
                     {
@@ -226,7 +226,7 @@ internal static class ArchitecturalWorkspaceScheduleService
 
                 foreach (string collection in new[] { "floor_build_ups", "ceiling_systems", "component_instances" })
                 {
-                    foreach (JsonElement component in Array(level, collection))
+                    foreach (JsonElement component in Items(level, collection))
                     {
                         levelComponentRows.Add(new
                         {
@@ -260,7 +260,7 @@ internal static class ArchitecturalWorkspaceScheduleService
 
             foreach (string collection in new[] { "roof_forms", "facade_components" })
             {
-                foreach (JsonElement component in Array(building, collection))
+                foreach (JsonElement component in Items(building, collection))
                 {
                     var row = new
                     {
@@ -332,13 +332,13 @@ internal static class ArchitecturalWorkspaceScheduleService
         };
     }
 
-    private static IEnumerable<JsonElement> Array(JsonElement owner, string property)
+    private static IEnumerable<JsonElement> Items(JsonElement owner, string property)
     {
         if (owner.ValueKind == JsonValueKind.Object &&
             owner.TryGetProperty(property, out JsonElement value) &&
             value.ValueKind == JsonValueKind.Array)
-            return value.EnumerateArray().Select(item => item.Clone()).ToArray();
-        return Array.Empty<JsonElement>();
+            return value.EnumerateItems().Select(item => item.Clone()).ToItems();
+        return System.Array.Empty<JsonElement>();
     }
 
     private static JsonElement CloneArray(JsonElement owner, string property)
@@ -374,9 +374,6 @@ internal static class ArchitecturalWorkspaceScheduleService
         owner.TryGetProperty(property, out JsonElement value) &&
         value.TryGetInt32(out int result)
             ? result : null;
-
-    private static IEnumerable<JsonElement> Array(JsonElement owner, string property, bool unused = false) =>
-        Array(owner, property);
 
     private static void Require(bool condition, string message)
     {
