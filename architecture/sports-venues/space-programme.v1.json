@@ -1,0 +1,616 @@
+{
+  "schema_version": "nextai.sports-venue-space-programme.v1",
+  "catalogue_status": "partial_specialist_design_guideline_library",
+  "numeric_values_policy": "This catalogue defines functional scope, flow relationships and required design inputs. It deliberately supplies no room-area minima, spectator fixture counts, exit widths, aisle widths, seat pitches, row depths, riser limits or statutory quotas. Those values must come from explicit project requirements and the exact verified jurisdictional code basis; no profile is statutory or independently approved.",
+  "purpose": "Help NextAI reason about specialist sports venues without forcing stadium, arena, pool or gym spaces into residential room categories. The catalogue is a functional programme, not a complete sports-venue design pack.",
+  "venue_families": [
+    "sports_stadium",
+    "indoor_arena",
+    "sports_hall",
+    "gymnasium",
+    "swimming_centre",
+    "multi_sport_complex",
+    "athletics_venue"
+  ],
+  "profiles": [
+    {
+      "profile_id": "stadium_public_arrival_plaza",
+      "label": "Public arrival plaza",
+      "functional_description": "External gathering, arrival distribution, queueing and pre-event orientation space.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "public",
+      "user_groups": [
+        "Spectators",
+        "visitors",
+        "public transport users",
+        "event stewards"
+      ],
+      "spatial_relationships": "Connect to public approach, drop-off, ticketing/security and principal entrances; avoid conflict with emergency access and service yards.",
+      "required_project_inputs": "Arrival mode split; event and non-event demand; queue/holding strategy; weather protection; universal step-free approach; signage and wayfinding.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "ticketing_and_security_screening",
+      "label": "Ticketing and security screening",
+      "functional_description": "Controlled entry sequence for ticket validation, searches and spectator screening.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "controlled_public",
+      "user_groups": [
+        "Spectators",
+        "ticketing staff",
+        "security staff"
+      ],
+      "spatial_relationships": "Between public arrival and controlled spectator concourse; maintain separation between searched and non-searched flows; provide staff-only support.",
+      "required_project_inputs": "Queue modelling basis; screening technology; gate throughput; prohibited-item policy; accessible screening; event mode and non-event mode.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "spectator_entry_lobby",
+      "label": "Spectator entry lobby",
+      "functional_description": "Threshold and distribution zone after controlled entry, directing spectators to seating sectors and amenities.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "controlled_public",
+      "user_groups": [
+        "Spectators",
+        "stewards",
+        "visitors"
+      ],
+      "spatial_relationships": "Connect to entrance gates, concourses, vertical circulation and assigned seating sectors; avoid crossing athlete, media or service routes.",
+      "required_project_inputs": "Sector zoning; ticket scanning; orientation; information points; crowd distribution; accessible orientation.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "spectator_concourse",
+      "label": "Spectator concourse",
+      "functional_description": "Horizontal circulation and amenity distribution serving seating blocks, toilets, concessions and vertical routes.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "controlled_public",
+      "user_groups": [
+        "Spectators",
+        "stewards",
+        "retail operators",
+        "cleaning teams"
+      ],
+      "spatial_relationships": "Connect to vomitories, stairs/lifts, toilets, concessions, first aid and emergency exits; separate back-of-house replenishment where feasible.",
+      "required_project_inputs": "Peak and event-mode flows; sector catchments; queue spill zones; vertical circulation; emergency discharge; accessible routes; service replenishment.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "spectator_vomitory",
+      "label": "Spectator vomitory",
+      "functional_description": "Controlled passage connecting concourse circulation to a seating block or stand aisle.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "controlled_public",
+      "user_groups": [
+        "Spectators",
+        "stewards",
+        "emergency responders"
+      ],
+      "spatial_relationships": "Connect concourse directly to assigned seating block and aisle; align with seating geometry; do not obstruct accessible viewing routes or cross-service routes.",
+      "required_project_inputs": "Opening location; clear width basis; door/gate behaviour; entry/exit direction; sightline impact; crowd-flow and evacuation validation.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "seating_stand_block",
+      "label": "Spectator seating stand block",
+      "functional_description": "Organised spectator seating zone with rows, aisles, landings and a defined viewing sector.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "ticketed_spectator",
+      "user_groups": [
+        "Spectators",
+        "stewards",
+        "cleaning and maintenance staff"
+      ],
+      "spatial_relationships": "Connect to vomitories, aisles, vomitory exits and accessible platforms; maintain sector separation and independent wayfinding.",
+      "required_project_inputs": "Target capacity; seat pitch; row depth; riser geometry; aisle layout; row access; sightlines; C-value basis; seat type; standing/sitting mode.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "accessible_spectator_viewing_platform",
+      "label": "Accessible spectator viewing platform",
+      "functional_description": "Step-free spectator viewing area with wheelchair positions, companion seating and inclusive amenities.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "ticketed_spectator_accessible",
+      "user_groups": [
+        "Spectators with mobility/access needs",
+        "companions",
+        "stewards"
+      ],
+      "spatial_relationships": "Connect to step-free routes, accessible toilets, concessions and emergency assistance points; distribute across viewing sectors where required by the project/code.",
+      "required_project_inputs": "User needs; distribution strategy; companion seating; sightline and view quality; accessible route; emergency refuge/assistance strategy; exact governing accessibility basis.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "spectator_toilet_block",
+      "label": "Spectator sanitary facility",
+      "functional_description": "Public sanitary accommodation distributed by spectator sector and event operating mode.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "controlled_public",
+      "user_groups": [
+        "Spectators",
+        "cleaning teams",
+        "facility operators"
+      ],
+      "spatial_relationships": "Connect to concourse with clear wayfinding; distribute to avoid concentrated queues; provide separate replenishment and maintenance strategy.",
+      "required_project_inputs": "Fixture counts from occupancy and adopted code basis; user groups; gender/inclusive policy; peak interval; accessible provision; cleaning and queuing.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "accessible_sanitary_facility",
+      "label": "Accessible sanitary facility",
+      "functional_description": "Accessible WC/changing or assisted-use sanitary room serving spectators and staff as required.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "controlled_public_accessible",
+      "user_groups": [
+        "People requiring accessible or assisted facilities",
+        "companions",
+        "carers",
+        "staff"
+      ],
+      "spatial_relationships": "Locate on a step-free route near principal spectator areas and accessible viewing zones; preserve privacy and assisted access.",
+      "required_project_inputs": "Facility type; user requirements; assistance/transfer needs; exact accessibility code edition; sanitary fixture schedule; door and turning clearances.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "food_beverage_concession",
+      "label": "Food and beverage concession",
+      "functional_description": "Point-of-sale and service area for spectator food and beverage purchase.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "controlled_public",
+      "user_groups": [
+        "Spectators",
+        "concession staff",
+        "suppliers"
+      ],
+      "spatial_relationships": "Fronts onto concourse; connects to secure back-of-house preparation/replenishment; queue zones must not obstruct circulation or exit routes.",
+      "required_project_inputs": "Menu and service model; transaction rate; queue layout; point-of-sale; waste handling; refrigeration; replenishment windows.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "food_preparation_back_of_house",
+      "label": "Food preparation and back-of-house",
+      "functional_description": "Controlled food preparation, storage and staff support for concession or hospitality operations.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "staff_service",
+      "user_groups": [
+        "Catering staff",
+        "suppliers",
+        "cleaning teams"
+      ],
+      "spatial_relationships": "Connect to concessions and service route; separate from public queues, refuse and chemical storage; coordinate deliveries and cold storage.",
+      "required_project_inputs": "Food service model; hygiene basis; equipment schedule; storage; extraction; drainage; cold chain; waste and delivery route.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "vip_hospitality_lounge",
+      "label": "VIP and hospitality lounge",
+      "functional_description": "Premium event accommodation with controlled access, hospitality and viewing interface.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "restricted_hospitality",
+      "user_groups": [
+        "VIP guests",
+        "hospitality staff",
+        "security",
+        "catering"
+      ],
+      "spatial_relationships": "Connect to dedicated arrival/vertical circulation, hospitality seating/viewing, toilets and catering; maintain controlled separation from general spectator and service flows.",
+      "required_project_inputs": "Guest capacity; service level; access control; viewing requirement; catering model; acoustic/privacy needs; event/non-event use.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "team_home_changing",
+      "label": "Home team changing suite",
+      "functional_description": "Athlete changing and pre/post-event support accommodation for the home team.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "athlete_restricted",
+      "user_groups": [
+        "Home team athletes",
+        "coaches",
+        "medical staff",
+        "kit staff"
+      ],
+      "spatial_relationships": "Connect to player tunnel, warm-up/preparation areas, medical/physio and team-only access; keep separate from public and opponent flows.",
+      "required_project_inputs": "Sport-specific team size; roster and staff; equipment; locker strategy; shower/WC provision; recovery/medical support; security and privacy.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "team_visitor_changing",
+      "label": "Visiting team changing suite",
+      "functional_description": "Athlete changing and support accommodation for visiting teams.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "athlete_restricted",
+      "user_groups": [
+        "Visiting athletes",
+        "coaches",
+        "medical staff",
+        "kit staff"
+      ],
+      "spatial_relationships": "Connect to player tunnel and athlete-only route; provide equitable operational relationship to home team facilities without unnecessary cross-flow.",
+      "required_project_inputs": "Sport-specific team size; roster and staff; equipment; showers/WCs; recovery support; security; separation and privacy.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "officials_changing",
+      "label": "Officials and referee changing suite",
+      "functional_description": "Dedicated changing, briefing and preparation for match officials.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "officials_restricted",
+      "user_groups": [
+        "Referees",
+        "judges",
+        "match officials",
+        "official assistants"
+      ],
+      "spatial_relationships": "Connect to officials' secure arrival, pitch/tunnel route and briefing; remain separate from public and team-only spaces.",
+      "required_project_inputs": "Officials headcount; sport-specific equipment; secure route; shower/WC needs; briefing and waiting provision.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "players_tunnel",
+      "label": "Player and officials tunnel",
+      "functional_description": "Secure route between controlled team/official areas and field of play.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "athlete_restricted",
+      "user_groups": [
+        "Athletes",
+        "officials",
+        "medical attendants",
+        "authorised event staff"
+      ],
+      "spatial_relationships": "Connect directly to team changing and field access; do not intersect uncontrolled public, media or vehicle routes.",
+      "required_project_inputs": "Entry sequence; field access point; player procession; clear dimensions; security; emergency access; weather protection; event operations.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "first_aid_and_medical_room",
+      "label": "First aid and medical room",
+      "functional_description": "Immediate clinical response and treatment room for spectator or event incidents.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "controlled_staff",
+      "user_groups": [
+        "Medical staff",
+        "injured persons",
+        "authorised responders"
+      ],
+      "spatial_relationships": "Provide identifiable access from spectator areas and emergency response route; distinguish spectator medical from athlete treatment where required.",
+      "required_project_inputs": "Medical service level; staffing; equipment; patient privacy; ambulance handover; accessibility; clinical waste and handwashing.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "event_control_room",
+      "label": "Event operations control room",
+      "functional_description": "Central coordination space for event command, operations, communications and incident response.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "restricted_staff",
+      "user_groups": [
+        "Event director",
+        "venue operations",
+        "stewards",
+        "emergency liaison"
+      ],
+      "spatial_relationships": "Connect to secure staff circulation and relevant surveillance/communications systems; coordinate with security and broadcast control without public access.",
+      "required_project_inputs": "Operating roles; staffing; monitoring; communications; resilience; power/data; visibility; incident command plan.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "security_control_room",
+      "label": "Security and surveillance control room",
+      "functional_description": "Secure security monitoring, access control and incident management centre.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "restricted_staff",
+      "user_groups": [
+        "Security officers",
+        "control operators",
+        "authorised emergency responders"
+      ],
+      "spatial_relationships": "Connect to event control and secure technical/service routes; controlled access; ensure surveillance coverage strategy has a defined operator workflow.",
+      "required_project_inputs": "Threat model; monitoring positions; camera coverage schedule; access control; evidence retention; power/data resilience; privacy policy.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "broadcast_control_room",
+      "label": "Broadcast and production control room",
+      "functional_description": "Technical production space controlling live event image, sound, replay and transmission.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "restricted_media",
+      "user_groups": [
+        "Broadcast engineers",
+        "directors",
+        "production staff"
+      ],
+      "spatial_relationships": "Connect to camera/network infrastructure, commentary and media work zones; protect technical access and avoid spectator/service conflicts.",
+      "required_project_inputs": "Rights-holder needs; production format; equipment racks; power/cooling; cable routing; acoustic treatment; sightlines and camera platforms.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "media_press_workroom",
+      "label": "Media and press workroom",
+      "functional_description": "Press work, briefing, interview and reporting accommodation.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "restricted_media",
+      "user_groups": [
+        "Journalists",
+        "photographers",
+        "press officers"
+      ],
+      "spatial_relationships": "Connect to media arrival, mixed zone, interview/press conference and media circulation; separate media routes from team changing areas.",
+      "required_project_inputs": "Media accreditation; desk and power/data needs; interview schedule; acoustic separation; secure access; event and non-event modes.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "media_mixed_zone",
+      "label": "Media mixed zone",
+      "functional_description": "Controlled interview area between athlete routes and media work areas.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "restricted_media",
+      "user_groups": [
+        "Accredited media",
+        "athletes",
+        "press officers",
+        "security"
+      ],
+      "spatial_relationships": "Connect to player tunnel exit and media work/press areas through controlled transition; prevent uncontrolled public access and secure team-changing areas.",
+      "required_project_inputs": "Interview capacity; barrier arrangement; camera positions; acoustic conditions; simultaneous team flows; privacy and safeguarding.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "stadium_equipment_store",
+      "label": "Stadium equipment store",
+      "functional_description": "Secure storage for event equipment, seating accessories, cleaning and operational materials.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "staff_service",
+      "user_groups": [
+        "Venue operations",
+        "stewards",
+        "maintenance",
+        "event contractors"
+      ],
+      "spatial_relationships": "Connect to service circulation and the operational zones it serves; avoid blocking public routes and emergency exits.",
+      "required_project_inputs": "Inventory; storage system; loading access; security; handling equipment; fire/load restrictions from verified project basis.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "pitch_maintenance_store",
+      "label": "Field-of-play maintenance store",
+      "functional_description": "Storage and preparation space for pitch maintenance equipment and field consumables.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "grounds_service",
+      "user_groups": [
+        "Groundskeepers",
+        "maintenance staff"
+      ],
+      "spatial_relationships": "Connect to pitch/service access and groundskeeping workshop; keep chemical/fuel/material storage separated by approved safety strategy.",
+      "required_project_inputs": "Playing surface type; equipment dimensions; maintenance frequency; charging/fuel; washdown; chemicals; drainage and environmental controls.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "groundskeeping_workshop",
+      "label": "Groundskeeping workshop",
+      "functional_description": "Workspace for repair, setup and maintenance of pitch and grounds equipment.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "grounds_service",
+      "user_groups": [
+        "Groundskeepers",
+        "technicians",
+        "maintenance staff"
+      ],
+      "spatial_relationships": "Connect to equipment store, service yard and pitch maintenance route; separate from public and food-preparation zones.",
+      "required_project_inputs": "Equipment maintenance tasks; workbench/tools; ventilation; power; water; drainage; hazardous materials controls.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "waste_and_service_compound",
+      "label": "Waste, loading and service compound",
+      "functional_description": "External back-of-house interface for deliveries, waste collection and service vehicle activity.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "staff_service_external",
+      "user_groups": [
+        "Suppliers",
+        "waste contractors",
+        "venue operations",
+        "security"
+      ],
+      "spatial_relationships": "Connect to service road, loading, waste holding and internal service circulation; separate from spectator arrival, emergency routes and player access.",
+      "required_project_inputs": "Vehicle types; delivery schedule; waste streams; refrigeration; odour/noise control; security; reversing/turning; environmental controls.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "staff_welfare_room",
+      "label": "Staff welfare and briefing room",
+      "functional_description": "Staff rest, briefing, welfare and operational support space.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "staff_restricted",
+      "user_groups": [
+        "Stewards",
+        "security",
+        "cleaning",
+        "catering and venue staff"
+      ],
+      "spatial_relationships": "Connect to staff entry and staff-only circulation; support shift change and briefing without crossing public queueing.",
+      "required_project_inputs": "Staff numbers by shift; training/briefings; lockers; food/rest; welfare; safeguarding and accessibility.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    },
+    {
+      "profile_id": "plant_and_technical_services",
+      "label": "Plant and technical services rooms",
+      "functional_description": "Technical accommodation for building services, event power, communications and venue operations.",
+      "venue_types": [
+        "sports_stadium",
+        "indoor_arena",
+        "multi_sport_complex"
+      ],
+      "access_class": "technical_restricted",
+      "user_groups": [
+        "Facilities engineers",
+        "authorised technicians"
+      ],
+      "spatial_relationships": "Connect to maintainable service routes and external plant access; coordinate risers and technical distribution; isolate noisy/hot equipment from sensitive occupancies.",
+      "required_project_inputs": "MEP load schedules; redundancy; maintenance access; ventilation/cooling; acoustic/noise; fire strategy; equipment clearances; resilience.",
+      "area_and_dimension_policy": "No default area or clearance is supplied. Ask the user or derive from a verified, selected occupancy/code method after the project jurisdiction and edition are confirmed.",
+      "statutory": false,
+      "implementation_status": "functional_programme_profile_only"
+    }
+  ]
+}
