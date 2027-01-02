@@ -5,6 +5,8 @@ on:
     branches: [nextai-phase3-action-planning-20261228]
     paths:
       - "apps/NextAI.McpServer/ArchitecturalBriefIntakeService.cs"
+      - "apps/NextAI.McpServer/ArchitecturalDesignBriefSchema.cs"
+      - "apps/NextAI.McpServer/NextAI.McpServer.csproj"
       - "schemas/nextai-architectural-design-brief.v1.schema.json"
       - "tests/nextai/test_architectural_brief_intake_contract.py"
       - "apps/NextAI.McpServer/Program.cs"
@@ -13,6 +15,8 @@ on:
   pull_request:
     paths:
       - "apps/NextAI.McpServer/ArchitecturalBriefIntakeService.cs"
+      - "apps/NextAI.McpServer/ArchitecturalDesignBriefSchema.cs"
+      - "apps/NextAI.McpServer/NextAI.McpServer.csproj"
       - "schemas/nextai-architectural-design-brief.v1.schema.json"
       - "tests/nextai/test_architectural_brief_intake_contract.py"
       - "apps/NextAI.McpServer/Program.cs"
@@ -134,13 +138,14 @@ jobs:
             (@{ jsonrpc = "2.0"; id = 3; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $mixedUseBrief } } } | ConvertTo-Json -Depth 40 -Compress),
             (@{ jsonrpc = "2.0"; id = 4; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $sportsVenueBrief } } } | ConvertTo-Json -Depth 40 -Compress),
             (@{ jsonrpc = "2.0"; id = 5; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $ovalStadiumBrief } } } | ConvertTo-Json -Depth 40 -Compress),
-            (@{ jsonrpc = "2.0"; id = 6; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $regionalStyleBrief } } } | ConvertTo-Json -Depth 40 -Compress)
+            (@{ jsonrpc = "2.0"; id = 6; method = "tools/call"; params = @{ name = "nextai.assess_architectural_design_brief"; arguments = @{ brief_json = $regionalStyleBrief } } } | ConvertTo-Json -Depth 40 -Compress),
+            (@{ jsonrpc = "2.0"; id = 7; method = "tools/call"; params = @{ name = "nextai.get_architectural_design_brief_schema"; arguments = @{} } } | ConvertTo-Json -Depth 40 -Compress)
           )
 
           $output = $messages | dotnet $server
           if ($LASTEXITCODE -ne 0) { throw "NextAI MCP brief-intake runtime exited with code $LASTEXITCODE." }
           $responses = @($output | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
-          if ($responses.Count -ne 6) { throw "Expected four MCP brief-assessment responses; received $($responses.Count)." }
+          if ($responses.Count -ne 7) { throw "Expected four MCP brief-assessment responses; received $($responses.Count)." }
 
           $partial = ($responses | Where-Object { $_.id -eq 1 }).result.structuredContent
           if ($partial.status -ne "BRIEF_REQUIRES_USER_INPUT" -or
@@ -197,5 +202,16 @@ jobs:
             throw ("A named regional style without references/fidelity/cultural context did not trigger the refinement question: " + ($regionalStyle | ConvertTo-Json -Depth 40 -Compress))
           }
           Write-Host "NEXT3D_ARCHITECTURAL_PRECEDENT_AND_FIDELITY_QUESTION=PASS"
+
+          $schemaTool = @($responses[1].result.tools | Where-Object { $_.name -eq "nextai.get_architectural_design_brief_schema" })
+          $briefSchema = ($responses | Where-Object { $_.id -eq 7 }).result.structuredContent
+          if ($schemaTool.Count -ne 1 -or
+              $briefSchema.schema_version -ne "nextai.architectural-design-brief.v1" -or
+              $briefSchema.schema.'$id' -ne "nextai.architectural-design-brief.v1" -or
+              $null -eq $briefSchema.schema.properties.design_preferences -or
+              $null -eq $briefSchema.schema.properties.venue) {
+            throw ("The canonical typed architectural design brief schema was not available through MCP: " + ($briefSchema | ConvertTo-Json -Depth 40 -Compress))
+          }
+          Write-Host "NEXT3D_ARCHITECTURAL_DESIGN_BRIEF_SCHEMA_MCP_RETRIEVAL=PASS"
 
           Write-Host "NEXT3D_ARCHITECTURAL_BRIEF_INTAKE_RUNTIME=PASS"
