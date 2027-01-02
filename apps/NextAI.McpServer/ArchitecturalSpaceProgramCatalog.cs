@@ -66,10 +66,20 @@ internal static class ArchitecturalSpaceProgramCatalog
 
     public static bool ContainsProfile(string profileId)
     {
-        if (string.IsNullOrWhiteSpace(profileId)) return false;
+        string key = (profileId ?? string.Empty).Trim();
+        if (key.Length == 0) return false;
         using JsonDocument document = Load();
-        return document.RootElement.GetProperty("profiles").EnumerateArray().Any(profile =>
-            string.Equals(profile.GetProperty("profile_id").GetString(), profileId, StringComparison.Ordinal));
+        foreach (JsonElement profile in document.RootElement.GetProperty("profiles").EnumerateArray())
+        {
+            if (string.Equals(profile.GetProperty("profile_id").GetString(), key, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (profile.TryGetProperty("aliases", out JsonElement aliases) &&
+                aliases.ValueKind == JsonValueKind.Array &&
+                aliases.EnumerateArray().Any(alias =>
+                    string.Equals(alias.GetString(), key, StringComparison.OrdinalIgnoreCase)))
+                return true;
+        }
+        return false;
     }
 
     public static object ResolveProgram(string requestJson)
