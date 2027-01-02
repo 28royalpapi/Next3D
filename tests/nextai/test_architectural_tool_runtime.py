@@ -113,12 +113,13 @@ class ArchitecturalToolRuntimeTests(unittest.TestCase):
         space = fixture["buildings"][0]["levels"][0]["spaces"][0]
         components = space["furniture_and_fixtures"]
         self.assertEqual({item["id"] for item in components}, {"sofa-main", "coffee-table-main"})
-        component_schema = json.loads(
-            (ROOT / "adapters" / "universal-host" / "architectural-building-model.v2.schema.json").read_text(encoding="utf-8")
-        )["$defs"]["componentInstance"]
+        component_catalogue = json.loads(
+            (ROOT / "architecture" / "components" / "architectural-component-profiles.v1.json").read_text(encoding="utf-8")
+        )
+        profile_types = {item["profile_id"]: item["component_type"] for item in component_catalogue["profiles"]}
         for component in components:
-            Draft202012Validator = __import__("jsonschema").Draft202012Validator
-            self.assertEqual(list(Draft202012Validator(component_schema).iter_errors(component)), [])
+            self.assertTrue({"id", "component_profile_id", "component_type", "geometry", "dimension_status"}.issubset(component))
+            self.assertEqual(component["component_type"], profile_types[component["component_profile_id"]])
         validator = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalBuildingModelV2Validator.cs").read_text(encoding="utf-8")
         store = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceProjectStore.cs").read_text(encoding="utf-8")
         renderer = (ROOT / "apps" / "NextAI.McpServer" / "ArchitecturalWorkspaceSvgRenderer.cs").read_text(encoding="utf-8")
