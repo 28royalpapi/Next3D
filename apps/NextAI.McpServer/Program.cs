@@ -565,6 +565,24 @@ internal static class Program
             },
             new
             {
+                name = "nextai.review_architectural_design_quality",
+                title = "Review preliminary architectural design quality",
+                description =
+                    "Run a read-only preliminary architectural design-quality screen after the canonical v2 geometry/semantic validator. Checks exact room-profile matching and draft area guidance, declared daylight/window relationships, operable-window preferences, door clear-opening data, explicit door-swing evidence, furniture/clearance warnings, and whether external/party/compartment wall layer stacks are modelled. Missing confirmed jurisdiction, approving authority, exact code edition or amendment disposition blocks code-aware review. This screen calculates no aggregate score and cannot compensate for a blocker with unrelated good results. It does not perform statutory code compliance, fire/egress calculations, accessibility calculations, daylight simulation, thermal/acoustic/moisture calculations, structural design or professional approval. All unassessed gates remain explicit.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        building_model_json = new { type = "string", minLength = 2, maxLength = 1000000 }
+                    },
+                    required = new[] { "building_model_json" },
+                    additionalProperties = false
+                },
+                annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false }
+            },
+            new
+            {
                 name = "nextai.architectural_building_model_v2_contract",
                 title = "Get the semantic architectural building model v2 contract",
                 description =
