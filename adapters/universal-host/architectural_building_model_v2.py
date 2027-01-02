@@ -564,16 +564,51 @@ def _geometry_contains(outer_components, inner_components, tolerance: float, fie
             )
 
 
+def _point_in_component(point, component, tolerance: float) -> bool:
+    return (
+        _point_location(point, component["outer"], tolerance) == 1
+        and all(_point_location(point, hole, tolerance) == -1 for hole in component["holes"])
+    )
+
+
+def _interior_samples(ring):
+    points = ring[:-1] if len(ring) > 1 and _dist(ring[0], ring[-1]) <= 1e-7 else ring
+    if len(points) < 3:
+        return
+    centre = (
+        sum(point[0] for point in points) / len(points),
+        sum(point[1] for point in points) / len(points),
+    )
+    yield centre
+    count = len(points)
+    for index, point in enumerate(points):
+        following = points[(index + 1) % count]
+        midpoint = ((point[0] + following[0]) / 2.0, (point[1] + following[1]) / 2.0)
+        yield (
+            midpoint[0] * 0.999999 + centre[0] * 0.000001,
+            midpoint[1] * 0.999999 + centre[1] * 0.000001,
+        )
+
+
 def _components_overlap(a_components, b_components, tolerance: float) -> bool:
     for a in a_components:
         for b in b_components:
             if _rings_properly_cross(a["outer"], b["outer"], tolerance):
                 return True
-            if _point_location(a["outer"][0], b["outer"], tolerance) == 1 and \
-               all(_point_location(a["outer"][0], hole, tolerance) == -1 for hole in b["holes"]):
+            # Both samples must be in the actual source area and target area.
+            # A ring's centroid may lie in its own hole; treating it as filled
+            # falsely reports a field wholly inside a courtyard/stadium void.
+            if any(
+                _point_in_component(point, a, tolerance)
+                and _point_in_component(point, b, tolerance)
+                for point in _interior_samples(a["outer"])
+            ):
                 return True
-            if _point_location(b["outer"][0], a["outer"], tolerance) == 1 and \
-               all(_point_location(b["outer"][0], hole, tolerance) == -1 for hole in a["holes"]):
+            if any(
+                _point_in_component(point, b, tolerance)
+                and _point_in_component(point, a, tolerance)
+                for point in _interior_samples(b["outer"])
+            ):
                 return True
     return False
 
