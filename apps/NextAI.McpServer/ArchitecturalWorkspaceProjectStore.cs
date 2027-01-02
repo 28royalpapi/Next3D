@@ -378,9 +378,21 @@ internal static class ArchitecturalWorkspaceProjectStore
                 "3d_model"
             },
             renderer_contract = "The Next3D internal SVG floor-plan renderer consumes the canonical semantic scene model directly. Retrieve a per-level vector review drawing with nextai.get_architectural_workspace_plan_view; no external CAD/BIM application is required.",
-            rendering_status = "INTERNAL_2D_FLOOR_PLAN_SVG_AVAILABLE_WPF_VIEWPORT_AND_3D_RENDERER_PENDING",
-            available_view_types = new[] { "floor_plan_per_level_svg_v1" },
-            not_yet_rendered_view_types = new[] { "3d_model", "front_elevation", "rear_elevation", "left_elevation", "right_elevation", "building_sections", "reflected_ceiling_plan", "roof_plan" },
+            rendering_status = "INTERNAL_WPF_PLAN_AND_AXONOMETRIC_PROJECTION_AVAILABLE_ADVANCED_DRAWING_VIEWS_PENDING",
+            available_view_types = new[]
+            {
+                "multi_level_floor_plan_wpf",
+                "axonometric_model_projection_wpf",
+                "floor_plan_per_level_svg_v1"
+            },
+            not_yet_rendered_view_types = new[]
+            {
+                "orthographic_front_elevation", "orthographic_rear_elevation",
+                "orthographic_left_elevation", "orthographic_right_elevation",
+                "building_sections", "reflected_ceiling_plan", "roof_plan",
+                "dimensioned_construction_sheets", "automated_room_door_window_schedules",
+                "true_solid_model_editing"
+            },
             native_application_commands_used = false
         };
     }
